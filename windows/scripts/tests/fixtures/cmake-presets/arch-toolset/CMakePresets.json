@@ -1,0 +1,11 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "p", "hidden": true, "architecture": {"value": "x64", "strategy": "external"}, "toolset": "v143", "cmakeExecutable": "/p/cmake"},
+    {"name": "v", "inherits": "p", "architecture": "arm64", "toolset": {"strategy": "set"}}
+  ],
+  "packagePresets": [
+    {"name": "pp", "hidden": true, "configurePreset": "v", "configFile": "p.cmake", "generators": ["TGZ"]},
+    {"name": "vp", "inherits": "pp"}
+  ]
+}

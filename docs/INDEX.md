@@ -31,7 +31,8 @@ The two halves of one topic often split:
 | How to allow the `bindFlt`/`wcifs` filters on a Dev Drive | **here** | True for any repo on a Dev Drive |
 | Dart's `copySync`/`renameSync` failing on a bind mount | OmniAccelerANT | Only matters because that app is Flutter |
 | `--isolation process` caps, and never using it for `docker build` | **here** | A property of the engine and image |
-| Which CMake presets a project ships | the project | Nobody else has those presets |
+| Which CMake presets a project ships, and their names | the project | Nobody else has those presets |
+| The hidden base presets those presets inherit | **here** | Every C++ consumer sets them alike |
 | The `#requires -Version 7.0` rule for the build modules | **here** | A property of the modules |
 | Which of those modules a project imports | the project | Its own build |
 
@@ -224,7 +225,7 @@ Wiring a new project: [Start here](#start-here).
 | **The LLM gateway** — APISIX in front of the GenieX lanes: aliases, per-client keys, the GenieX rules (tools prompt, overflow fallback, T=0, timeouts), `serve-stack.sh`, the e2e test and the acceptance procedure | [llm-stack README, Gateway](../linux/llm-stack/README.md#gateway) |
 | **Benchmarking an LLM endpoint** — speed *and* correctness, TTFT vs decode, concurrent lanes, named backends (`ollama`, `geniex-*`), and the capability benchmarks (coding, tool calling, the agent loop, embeddings, sweeps). **Lives in OrchestrANT now**: the `orchestrant.benchmark` runner plus `benchmarks/` (tools, viewer, tracked results, roadmap and the 2026-09-05 panel review) | [OrchestrANT benchmarks](https://github.com/Kataglyphis/OrchestrANT/tree/main/benchmarks) |
 | **Connecting a model to the NAS** (Word/Excel/PDF/images) — why the Hexagon NPU cannot read a page, the OCR-model shortlist and file-type routing, the `bench_docs.py` bake-off design, and the machine-topology corrections. **Lives in OrchestrANT now**, beside the census tool and its tests | [OrchestrANT benchmarks](https://github.com/Kataglyphis/OrchestrANT/tree/main/benchmarks/docs/nas-document-ai.md) |
-| **A model answers fast but wrong** (whitespace, random multilingual tokens) — GGUF tensor types, the sub-4-bit i-quant bug | [`geniex-local-ai-setup.md` § Debugged: i-quants](geniex-local-ai-setup.md), tool: [inspect_gguf.py](https://github.com/Kataglyphis/OrchestrANT/tree/main/benchmarks/inspect_gguf.py) |
+| **A model answers fast but wrong** (whitespace, random multilingual tokens) — GGUF tensor types, the sub-4-bit i-quant bug | [`geniex-local-ai-setup.md` § 1n, i-quants](geniex-local-ai-setup.md#i-quants-below-4-bits), tool: [inspect_gguf.py](https://github.com/Kataglyphis/OrchestrANT/tree/main/benchmarks/inspect_gguf.py) |
 
 ### Also owned here, not under `docs/`
 
@@ -247,10 +248,12 @@ Wiring a new project: [Start here](#start-here).
 | The composite actions exercised against themselves — what a green tick does and does not prove | [`../.github/actions/README.md`](../.github/actions/README.md), `../.github/workflows/actions-selftest.yml` |
 | The submodule-pin invariant as a lane a consumer can `uses:` | [`adopting-in-a-new-project.md` § 9](adopting-in-a-new-project.md), `../.github/workflows/submodule-pins.yml` |
 | **Generated output committed to a consumer's index**: the shared `Repo.GeneratedArtifacts.Tests.ps1` and the repo's `generated-artifacts.txt`; why `**/__pycache__/` matches nothing | [`adopting-in-a-new-project.md` § 9](adopting-in-a-new-project.md#9-quality-gates) |
+| **A C++ consumer's CMake presets**: the hidden `kataglyphis-*` bases in `cmake/presets/`, the census that proves a move kept every value, and the shared `CMakePresets.Integrity.Tests.ps1` over the graph and the `Build-Windows.config.psd1` rows | [`../cmake/README.md`](../cmake/README.md#presets) |
 | Workflow file and display names across the family (`linux-x64.yml`, `Linux x64 · …`), and the 2026-09-24 rename table | [`adopting-in-a-new-project.md` § Workflow file names and display names](adopting-in-a-new-project.md#workflow-file-names-and-display-names) |
 | How long the shared lanes keep package, report and hand-off artifacts (`artifact-retention-days`) | [`python-ci.md` § How long the artifacts live](python-ci.md#how-long-the-artifacts-live) |
 | One Linux arch per caller of the Python lane (`arches`) | [`python-ci.md` § One arch per caller](python-ci.md#one-arch-per-caller-the-arches-input) |
 | **A Python repo's Windows CI build** without a `Build-Windows.ps1` of its own: `Invoke-PythonCiBuild.ps1` and the repo's `scripts\windows\python-ci.psd1` | [`python-ci.md` § The Windows build driver](python-ci.md#the-windows-build-driver) |
+| **A CMake product's Windows build** (configurations, gates, bundle, staged tests, MSIX) with a thin `Build-Windows.ps1`: `Invoke-CmakeProductBuild.ps1` and the repo's `scripts\windows\Build-Windows.config.psd1` | [`cmake-product-build.md`](cmake-product-build.md) |
 
 ### Backlogs, history and archives
 

@@ -48,6 +48,7 @@ KNOWN_SLUGS=(crlf-guard shellcheck stdout-returns copy-coverage context-paths cr
              gate-registry \
              shared-config \
              cmake-format \
+             cmake-presets \
              doc-links doc-dupes doc-prose sbom)
 
 _in_csv() {  # _in_csv needle csv
@@ -275,6 +276,9 @@ check_cmake_format() {
   )
 }
 run_check cmake-format "cmake-format check" check_cmake_format
+
+# The base presets the C++ consumers include, read by the same module their integrity suite uses.
+run_check cmake-presets "CMake base presets" bash linux/scripts/verify-cmake-presets.sh
 
 # 7. Runtime PATH/LD_LIBRARY_PATH/PKG_CONFIG_PATH match runtime-paths.env.
 if [ -f linux/scripts/04-runtime/verify-runtime-paths.sh ]; then

@@ -34,6 +34,12 @@ check() { # check <repo-file> <live-file>
 
 check "buildkitd.toml" "${LIVE_TOML}"
 check "buildkit.service-override.conf" "${LIVE_DROPIN}"
+check "reclaim-build-space.service" "${HOME}/.config/systemd/user/reclaim-build-space.service"
+check "reclaim-build-space.timer" "${HOME}/.config/systemd/user/reclaim-build-space.timer"
+if [ "$(systemctl --user is-enabled reclaim-build-space.timer 2>/dev/null)" != enabled ]; then
+  echo "NOTE: reclaim-build-space.timer is not enabled — systemctl --user enable --now reclaim-build-space.timer"
+  DRIFT=1
+fi
 
 if [ "${DRIFT}" = "1" ] && [ "${STRICT}" = "1" ]; then
   exit 1

@@ -356,6 +356,9 @@ registry that is already timing out.
 Both landed 2026-08-31, after the r3 disk emergency forced a controlled chain
 stop at 19 G free.
 
+Before it trims, a preflight that is short of what the run needs calls `linux/host-config/reclaim-build-space.sh` and measures again
+([linux-host-setup.md § B7a](linux-host-setup.md#b7a-automatic-reclaim)).
+
 **Preflight trim.** `_chain_disk_preflight` used to *print* `rm -rf
 ${bc_dir}/*` and abort, leaving the reclaim to a human. It now calls
 `_disk_guard_trim_cache_export` (`01-core/disk-guard.sh`) first:
@@ -1353,7 +1356,9 @@ The rules:
 3. One resolver decides which compiler cache runs: `compiler_cache_launcher()` in
    `01-core/common.sh`, at runtime, per call. Hence:
    - Never spell a cache tool's name at a call site: a literal in the shared
-     `cmake-cache-linker.sh` decides for every consumer at once.
+     `cmake-cache-linker.sh` decides for every consumer at once. When the resolver finds no
+     cache, the call site pins no launcher and lets the resolver's warning stand; it never names
+     `ccache` as a fallback. `append_cmake_cache_linker_args` fails when `common.sh` is not loaded.
    - Send a new call site through the resolver; never copy the decision. Copies shipped inert
      twice, so `verify-critical-fixes.sh` refuses the shapes that did it.
    - Keep both mounts on every heavy RUN: the fallback has to land somewhere.
@@ -1930,7 +1935,7 @@ lanes, plus one entry being saved, fits inside the quota:
 - one key per preset that is worth it;
 - each capped with the `env` input (sccache keeps its most recent entries under the cap).
 
-`enabled: auto` saves on pushes to the default branch only (since 2026-09-29). The
+`enabled: auto` saves on pushes and scheduled runs on the default branch only (since 2026-09-29). The
 deletion works per branch, so a release push to `main` would otherwise have stored a
 second generation of every key: about 7.3 GB more in BeschleunigerBallett. Every other
 branch, and every pull request and dispatch, restores the default branch's entry, which

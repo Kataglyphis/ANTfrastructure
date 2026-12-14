@@ -406,6 +406,131 @@ Windows and Linux arm64 both fetch the public Community zip at `QNN_SDK_VERSION`
 ## 2026-12-10 — Scoop installer pin moves to `4d2e09dd…` (Windows base)
 
 Upstream rotated `get.scoop.sh` again, and the base stage's gate rejected the new bytes on all four attempts. Verified before the bump: `get.scoop.sh` and the GitHub raw `install.ps1` hash identically to the new value. The pin in `versions.env` moved, and `Dockerfile.base` followed through `sync_versions.py`.
+## 2026-12-14 — The nightly gate: cheap gates on develop, a nightly round when develop moved, `Nightly verdict` for `main`
+
+- New reusable `nightly-gate.yml` and `linux/scripts/nightly-changed.sh`. The gate lists the caller's earlier completed runs on `develop` through the Actions API, leaves out this run and cancelled runs, and outputs `run`, `previous-sha` and `previous-conclusion`. `run` is `true` with no earlier run, with `force`, off `develop`, or when the newest earlier run graded another commit. A failed read fails the job.
+- New action `nightly-verdict` (`linux/scripts/nightly-verdict.sh`) for the `Nightly verdict` job: red on a failed or cancelled gate or lane and on a moved `develop` whose every lane was skipped, and an unmoved `develop` copies the earlier conclusion.
+- `compiler-cache-save` with `enabled: auto`, and `container-ci-windows.yml`'s cache save, also save on a scheduled run of the default branch.
+- `build-docs.yml` and `docs-pages.yml` take `publish-on-schedule` (default `false`). `await-green-runs.sh` takes `AWAIT_EVENT` (default `push`); `build-docs.yml` passes `schedule` in a scheduled run and `push` otherwise, so a dispatch still waits on the commit's push runs.
+- Additive: no caller changes, and no repository's triggers change here. `branch-and-release-strategy.md` describes the model (local verification before a merge into `develop`, the nightly run, the `main` ruleset), `adopting-in-a-new-project.md` holds the `nightly.yml` template, `ci-build-triggers.md` says no consumer runs it yet.
+- Proven: new suites `test-nightly-changed.sh`, `test-nightly-verdict.sh` and `test-compiler-cache-save.sh`, new cases in `test-await-green-runs.sh` and `test-docs-site.sh`; 22 new mutants bite (`release.nightly-*`, `actions.compiler-cache-save-schedule`, `windows-lane.compiler-cache-save-schedule`, `docs-site.await-green-event*`, `docs-site.build-docs-*-schedule`, `docs-site.docs-pages-publish-on-schedule`).
+- Not proven: a real scheduled run, the API's ordering of the runs list, and a ruleset holding against `git push <sha>:main`. The hub's own nightly run proves them.
+
+## 2026-12-14 — Renovate clones the hub's docs submodule
+
+- Lock maintenance #733 failed its artifact update: `docs/uv.lock` takes the Sphinx theme by path from `third_party/DocumANTation`, which Renovate did not clone.
+- `.github/renovate.json` sets `cloneSubmodules`; the shared preset does not, so consumers clone nothing extra.
+- New suite `test-renovate-submodule-locks.sh` ties a locked path source inside a submodule to that setting; two mutants.
+
+## 2026-12-14 — The OpenVINO plugin EP moves to 1.9.0, which builds against ONNX Runtime 1.31
+
+- `ORT_OPENVINO_EP_VERSION` 1.8.1 → 1.9.0, with its archive sha256. The amd64 media build failed in `onnxruntime-ep-openvino`: 1.8.1's `ov_factory.cc` uses `Ort::Experimental::EpContextConfig`, which ONNX Runtime 1.31.1 names `Ort::EpContextConfig`; 1.9.0 uses the new name. Its `deps.cmake` pins (GSL, JSON, googletest) and the OpenVINO 2026.4 floor are unchanged. Its new protobuf and ONNX fetch (`cmake/onnx_proto.cmake`) only runs when `OVEP_PLUGIN_PRODUCTION_BUILD` is OFF; our build sets it ON.
+- Not proven: the plugin build itself; the next amd64 media run proves it.
+
+## 2026-12-14 — The target Cargo receipts no longer depend on the image's environment
+
+- `target_cargo_pipeline_tests.py` runs its bash captures without `TARGET_ARCH`, `TARGETARCH`, `CC`, `CXX`, `CHILD_STATE` and `BINDING` from the caller. The receipts freeze `declare -p`, and the current family image exports `TARGET_ARCH`, so all 1728 receipts read `declare -x` and the suite failed unmutated, taking its 43 mutation entries with it.
+- Proven: the suite passes in the image with `TARGET_ARCH` exported and with it unset; all 43 `lib.target-cargo-*` entries bite.
+
+## 2026-12-14 — The QNN cache mount is shared, and no call site names ccache
+
+- The five QNN-resolving RUNs of `Dockerfile.media` mount `qnn-sdk-<arch>` with `sharing=shared`. With `locked`, the amd64 chain's `onnxruntime-gpu` and `onnxruntime-genai-verify` steps waited 14 to 16 minutes each behind litert, tvm and the app wheelhouse, which hold the mount for their whole build, though QNN is off on amd64. `qnn_pinned_community_zip` now fetches into `qairt-<v>.zip.<pid>.part` and renames only a verified download onto the zip; a failed fetch leaves no file.
+- `append_cmake_cache_linker_args` takes the resolver's pick even where no `ccache` binary exists, pins nothing when the resolver finds no cache, and no longer hides the resolver's warning or falls back to `ccache` by name. A caller without `common.sh` fails loudly.
+- IREE's wheelhouse does the same: no `ccache` fallback, ccache's size and sloppiness only when the resolver picked ccache, and the log names the real launcher instead of "IREE ccache ON". A failed cache setup stops the build. ccache's limit is read with `ccache --get-config max_size`; the old `awk` never matched `ccache -p`.
+- Proven: `test-iree-compiler-cache.sh` (new), new cases in `test-cmake-compiler-cache-pin.sh` and `test-qnn-community-zip.sh`, and eight mutants that each turn their suite red. Not proven: a chain run with the shared mount; the next amd64 media run should show both onnxruntime steps finishing in seconds.
+
+## 2026-12-13 — The markdown builder: a clean start page, family links and an API reference
+
+- The README start page keeps the title and the tagline as its hero. The header logo (the sidebar shows it) and the generated badge block (GitHub keeps it) are dropped.
+- A link into a family submodule, such as `third_party/ANTfrastructure/docs/INDEX.md`, lands on that page of the repository's own docs site when DocumANTation's `family.json` says the site publishes it, else on its GitHub URL on `develop`. Until the hub's DocumANTation pin carries `family.json`, every such link goes to GitHub.
+- `build-docs.yml` and `docs-pages.yml` take `api: rustdoc|dartdoc` with `builder: markdown`. The hub's driver builds the reference into the site's `api/`, the sidebar gets an "API reference" entry, and the link gate and the sidebar check cover it. `docs-site.sh plan` refuses `api` with another builder or value.
+- Suites: `stage_markdown_site_tests.py`, `test-docs-site.sh` and `test-docs-sidebars.sh -k callers`, with eighteen `docs-site.*` mutation recipes.
+
+## 2026-12-13 — FuzzTest: the Abseil floor fails the configure, NOMINMAX on FuzzTest's Windows targets, IWYU reads compiler-rt's headers
+
+- `kataglyphis_add_fuzztest` reads the `absl_TAG` in FuzzTest's `cmake/BuildDependencies.cmake` and the populated Abseil's `ABSL_LTS_RELEASE_VERSION` and `ABSL_LTS_RELEASE_PATCH_LEVEL`. It fails the configure when that Abseil is older or is not an LTS, when no `abseil-cpp` was populated, and when FuzzTest pins no LTS. Before, an older Abseil (the first declaration wins) failed only at generate, as a missing `absl::` target. The public functions, both options, the ASan match and the `-O1` macro are unchanged.
+- On Windows it defines `NOMINMAX` (PRIVATE) on every compiled target in FuzzTest's tree: a FuzzTest `main` source includes `windows.h` before `std::min`. A consumer no longer needs a global define.
+- `code_quality_run_iwyu` passes `-idirafter <clang++ -print-resource-dir>/include` after `--`, before `CODE_QUALITY_IWYU_ARGS`. The image's IWYU (clang 19) has no compiler-rt `sanitizer/*.h`, so an ASan fuzz unit stopped with a fatal error and turned a consumer's static analysis red. Without `clang++` on `PATH` nothing is added.
+- Proven: the new compiler-less `test-cmake-fuzztest.sh`, and two new cases in `test-code-quality-iwyu.sh`, the one without `clang++` in a private `PATH` sandbox. These mutants bite: `lib.fuzztest-abseil-floor-compare`, `lib.fuzztest-abseil-floor-unreadable`, `lib.fuzztest-abseil-floor-unpopulated`, `lib.fuzztest-abseil-floor-non-lts`, `lib.fuzztest-abseil-floor-wired`, `lib.fuzztest-windows-nominmax`, `lib.iwyu-reads-compiler-rt-headers` and `lib.iwyu-resource-include-needs-clang`.
+- Not proven: a real FuzzTest configure, a clang-cl build without the global `NOMINMAX`, and IWYU over a real ASan unit. The consumer PRs that adopt this commit prove them.
+
+## 2026-12-13 — Fallback fonts from a read-only store, and the GCC 16.2 span crash reduced
+
+- `test-fetch-fallback-fonts.sh` covers a lock-sized store: 16 fonts of two families place with every download refused and no cache made under a read-only parent, and a store file with a wrong SHA-256 gives way to the verified cache copy. Three mutants (`fallback-fonts.store-first`, `store-verified`, `no-cache-when-stored`) are caught; the store cases share one offline fetch helper.
+- The GCC 16.2 `std::span` member entry in `linux-cross-failures.md` gains the reduced case inside the consumer tree, the flags it needs, and the standalone trigger: the span-taking `vertex` functions reached through `Mesh`.
+
+## 2026-12-14 — The CPU torch's oneDNN check reads what torch built with
+
+- The amd64 chain's media stage built the CPU torch for 71 minutes, then failed its own check: `CMakeCache.txt lacks USE_MKLDNN:BOOL=ON`. Torch 2.15 configures through scikit-build-core and `cmake/EnvVarForwarding.cmake`, which stores a forwarded `USE_*` as a STRING (`USE_MKLDNN:STRING=1`); the cache keeps it even when a dependent option drops it.
+- `_torch_assert_openblas_omp` now reads oneDNN from `build/env_forwarded.txt`, the effective values torch records at the end of configure. The BLAS and libgomp lines still come from the cache.
+- Cases in `test-torch-rocm-build.sh` for the 2.15 layout, a dropped option and a missing record; two mutants.
+
+## 2026-12-13 — CPython staging and the media apt reset keep the cross indexes and the gcc hold
+
+- With #724 the arm64 sources file survives into the Python step, but an earlier layer wiped `/var/lib/apt/lists`. `_python_cross_enable_multiarch_apt` ran `apt-get update` only when it wrote the file, so `libbz2-dev:arm64` and the other target dev packages were unknown and the compiler stage failed.
+- The target part is now `_python_cross_target_apt_index`: it updates whenever the arch has no index in the lists dir, file or no file.
+- New suite `test-python-cross-apt-index.sh`, three mutants.
+- The media stage then failed in the torch wheel step: `libgfortran5` wanted `1ubuntu1.1` against the foreign `libgcc-s1` at `1ubuntu1`. Dockerfile.media's apt reset deleted all of `/etc/apt/preferences.d`, the gcc hold included. It now keeps `000-cross-gcc-multiarch.pref`; new suite `test-media-keeps-gcc-hold.sh`, two mutants.
+- The torch wheel step then failed to extract the pinned torch tarball: root in the rootless build cannot chown to its uid 454766. `torch_fetch_source` extracts with `--no-same-owner`; a case in `test-torch-wheelhouse.sh`, one mutant.
+
+## 2026-12-13 — Four docs say what the C++ consumers adopt
+
+- `windows-container-build-performance.md`: OmniAccelerANT, OxidANT and AccelerANTgine leave root selection to `Invoke-RepoContainerBuild.ps1` through `-ExcludeRootEntries`, AccelerANTgine also through `-ExcludeRootPatterns`. The old sentence said that was all they passed; they also pass `-InboundExclude`, and OmniAccelerANT and OxidANT `-KeepDirs`.
+- `windows-sources-and-smoke.md`: a consumer config names its workspace variable in `Build.WorkspaceRootEnv`, as Ballett's and OxidANT's do. A config without it makes `Get-BuildWorkspaceConfig` read every environment variable as the root (CON348 follow-up b).
+- `cmake/README.md`: `include(CrashDump)` belongs in the top-level `CMakeLists.txt`. Included lower, it leaves a sibling directory's executables without the handler and says nothing (CON348 follow-up a).
+- `shared-script-libraries.md`: the harness list names `t_suite_init`, `t_mktemp`, `t_logged` and `t_fn_src`; `t_summary` removes every `t_mktemp` path. A suite may run under `set -euo pipefail`, as many hub suites do; the old text said suites never set `-e`.
+
+## 2026-12-13 — The arm64 run job can borrow the hub's Vulkan loader
+
+- `container-ci-windows.yml` takes `vulkan-loader`, off by default. Set, the run job fetches the hub's installer in a sparse checkout of `develop` and runs `Install-LavapipeHost.ps1 -Arch arm64 -LoaderOnly` before `run-command`. `GITHUB_PATH` hands the loader to `run-command`, the installed setup's command and `test-command`. The version and SHA256 come from `versions.env`, so no caller copies a LunarG URL or hash.
+- `-LoaderOnly` (`Install-LavapipeHost.ps1`, `Install-LavapipeRuntime`) skips Mesa: no 7-Zip, no ICD, no driver variable and no HKLM registration, so the runner still has no Vulkan device. Without the switch nothing changes.
+- Tests: `test-container-ci-windows-vulkan-loader.sh` reads the input and the steps, `Lavapipe.HostLoaderOnly.Tests.ps1` runs the host script over stub modules, and `Lavapipe.Acquisition.Tests.ps1` has three loader-only cases. Twelve recipes back them. Not proven: a `windows-11-arm` run, since no caller sets the input yet.
+
+## 2026-12-13 — Build space is reclaimed automatically
+
+- The owner asked for an automatic reclaim of build space and chose its scope. The new `linux/host-config/reclaim-build-space.sh` runs from a daily timer at 04:00, and only when less than 300 GB is free. It removes, cheapest first: old handoff folders, untagged images, unused volumes, the BuildKit layer cache through `prune-safe.sh` (keep 120 GB), local images ghcr.io still serves, and cache exports nothing wrote to for 14 days. It stops at the floor.
+- It keeps the cachemounts, compile-cache and compose volumes, and every image ghcr.io does not serve. While a build or container runs, it changes nothing.
+- The chain preflight calls it when the run, the runtime lane included, would not fit.
+- `disk-hogs.sh` reported "Chain running: no" beside a running chain, because it only looked for `kataglyphis-*` units. It now uses the same process check and says "Build running".
+- `apply-host-config.sh` installs the timer, and `verify-host-config.sh` reports it when it is missing.
+- The ghcr manifest query is now one function, `_runtime_registry_head`, shared by the runtime push and the reclaim.
+- New suite `test-reclaim-build-space.sh`, and preflight cases in `test-storage-sdk-refactors.sh`. 19 mutants, all caught. A dry run on this host kept the chain's local `:base` and `:cross-compiler-amd64`, which ghcr.io does not serve, and would remove the published `:latest`.
+
+## 2026-12-13 — One Windows driver for the CMake products
+
+- `windows/scripts/build/Invoke-CmakeProductBuild.ps1` over `WindowsCMakeProduct.Common.psm1` builds a CMake product on Windows from its `scripts\windows\Build-Windows.config.psd1` (CON350). It runs the configurations, the gates, the portable bundle, PE hardening, the staged cross tests and the MSIX. A consumer that adopts it keeps a thin `Build-Windows.ps1` and a module of named hook functions ([`docs/cmake-product-build.md`](docs/cmake-product-build.md)). The C++ consumers still run their own `Build-Windows.ps1` until their PRs land.
+- Changed for a consumer that adopts the driver: the step names in its log and summary JSON. Every configuration is `Configure/Build: <preset>`, plus ` (cross, <arch>)` on a cross build, where a consumer's Release step was `Release build/package: …` or `ClangCL Release Build`. The tidy step is `clang-tidy (Src)`, and the arch in `Portable bundle (<arch>)`, `PE hardening (<arch>)` and `Stage tests (<arch>)` is `amd64` or `arm64`, never `x64`. The consumer PRs follow these names in anything that matches a step.
+- The settings are checked before the log opens: an unknown key, a configuration `Build.Order` does not list, a staged suite built after `Build.ProductRow`, `Msix` without `Bundle` or `Hooks.MsixStage` and a section without a key it needs each throw. `Assert-ConfigKeySet` (`WindowsConfig.Common`) names the file and the key's full path.
+- `Get-WebDavEnvironmentSettings` (`WindowsWebDav.Common`) reads the WebDAV values from the `WEBDAV_*` environment, so no driver takes them as plain-text parameters.
+- `New-StagedTestTree` and `Copy-StagedTestSources` (`WindowsCrossBundle.Common`) stage a cross test tree: the suites, their DLL closure, the runner and `tests.json`. `allowed_skips` is written whenever the row has the key, so an empty list still refuses every skip.
+- `Invoke-StagedTests.ps1` reads `debug_crt`: it resolves that arch's debug CRT and `ucrtbased.dll` on the runner before the first test, and puts them first on PATH only while that entry runs. A run job that supplies them itself keeps working.
+- Fixed: `Get-BuildWorkspaceConfig` joined every environment value into the workspace path when neither `WORKSPACE_ROOT_ENV` nor `Build.WorkspaceRootEnv` named a variable. Callers that set one were not affected.
+- Tests: `CmakeProductBuild.Tests.ps1`, `CrossBundle.StagedTree.Tests.ps1`, `StagedTests.DebugCrt.Tests.ps1` and the harness-style `WindowsConfig.KeySet.Tests.ps1` and `WindowsWebDav.Environment.Tests.ps1` run on Linux, so the Linux mutation shards, which carry no Pester, run all 30 mutation recipes. `WindowsConfig.Common.Tests.ps1` and `WindowsWebDav.Common.Tests.ps1` cover `Assert-ConfigKeySet`, the unnamed workspace variable and `Get-WebDavEnvironmentSettings` as well, so both modules stay above their 90% Pester coverage floor. Not yet proven: the Windows lane of this change, and either consumer's lanes on the driver.
+
+## 2026-12-13 — The base presets get a preflight slug and one spelling (CON349, CON352)
+
+- The owner accepted all five CON352 unifications. The base now gives `kataglyphis-linux-debug-tsan-clang` the directory `build-tsan-clang/`, `kataglyphis-linux-release-clang` `build/`, and `kataglyphis-windows-relwithdebinfo-clang-cl` `build-clangcl-relwithdebinfo/`. `kataglyphis-test` and `cmake/README.md` name the test presets `test-<configure preset>`, and a consumer no longer overrides `COMPILER_CACHE`, so the GNU presets cache through sccache too. The consumer adoption PRs carry the renames.
+- The new preflight slug `cmake-presets` runs `linux/scripts/verify-cmake-presets.sh`. The base must read as CMake reads it, hold only hidden `kataglyphis-*` presets, and break no graph rule of `WindowsCMakePresets.Common.psm1`. The gate needs `pwsh`, and without it the gate fails.
+- The gate registry now credits a gate with the subject it loads: a PowerShell module it passes to `Import-Module`, or the `.json` it reads by default. So the `cmake-presets.*` recipes credit that slug, and the `mutation-family:cmake-presets` row in `gate-proofs.allow` is gone. A `.json` a gate only names stays someone else's.
+- The consumer inventory drops `flutter-permission-handler`: the repository no longer exists, so every run failed at its clone before grading anyone. It declares the three onnxruntime source mirrors, which the fleet reuse scan counts as active owned repositories. The declared list now names 22 repositories.
+- The module keeps its 95 % coverage floor in `Invoke-Tests.ps1`, and `$minTests` stays as develop has it (owner).
+- Proven in the CI image: `test-cmake-presets-gate.sh`, `test-cmake-presets-base.sh` (the TSan preset now configures into `build-tsan-clang/`), `test-gate-registry.sh` with a case for the new rule, and the resolver harness over the regenerated golden census. All 35 `cmake-presets.*` and the three new `gate-registry.*` recipes are caught. Not proven: the hub's Windows lane, and either consumer on the renamed presets.
+
+## 2026-12-13 — Hidden CMake base presets for the C++ consumers (CON349)
+
+- `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets and the `kataglyphis-test` test preset. A C++ consumer includes it, keeps every visible preset and inherits per preset ([`cmake/README.md`](cmake/README.md#presets)). The two consumers had carried the same generator, compiler, cache and build-type blocks twice.
+- Coverage stays off unless a preset inherits `kataglyphis-coverage`; no composed base turns it on (owner).
+- `WindowsCMakePresets.Common.psm1` reads a presets file with its includes, applies CMake's inheritance rules and prints the census, one line per resolved field of every visible preset. A move onto the bases must leave that census unchanged. It reads every field of presets version 10. A string `architecture` or `toolset` counts as the value, and CMake inherits the value and the strategy apart. `cmakeExecutable` and the package `configFile` are not inherited, as in CMake 4.4.
+- The shared suite `shared/windows/tests/CMakePresets.Integrity.Tests.ps1` grades a consumer's graph and its `Build-Windows.config.psd1` rows. Consumers run it from the submodule instead of keeping a copy. Its repo-root lookup is now `Resolve-ConsumerRepoRoot` in `WindowsRepoHygiene.Common`, which the pin and generated-artifacts suites use too.
+- The consumer inventory has a `cmake-presets` class, and the hub's Windows lane runs on a change under `cmake/presets/`.
+- Proven here, in the CI image: the Pester suite (14 tests, 98.9 % command coverage of the module), the harness twin, the shared-suite runner over passing, broken, Linux-only and psd1-less consumers, and `test-cmake-presets-base.sh` against real CMake. Under each of the 28 `cmake-presets.*` mutants and the two repo-root mutants, its suite goes red. PSScriptAnalyzer and the strict complexity report find nothing in the touched PowerShell. Both consumers' presets, rewritten onto the bases in a scratch copy, gave a census identical to their current one.
+- Not proven: the hub's Windows lane with the new suites, and either consumer's move, build or CI run on the bases. `$minTests` in `Invoke-Tests.ps1` stays as it is.
+
+## 2026-12-13 — The gcc pin restores the indexes of installed arches
+
+- The amd64 chain on develop after #720 still stopped in the compiler stage. The toolchain step builds arm64 first, then riscv64, and the switch to riscv64 pruned the arm64 sources while `libgcc-s1:arm64` stayed installed. With no arm64 index, no version was common to every arch, so the pin fell back to `1ubuntu1.1`, which riscv64 lacks.
+- `cross_pin_foreign_libgcc` now restores the sources of every installed arch it compares, through `cross_ensure_installed_foreign_arch_sources`, and runs `apt-get update` before it reads the versions.
+- Reproduced in a container of the base image (arm64, then riscv64); two new cases in `test-cross-apt.sh`.
 
 ## 2026-12-13 — Cross builds hold gcc at the version every arch has
 

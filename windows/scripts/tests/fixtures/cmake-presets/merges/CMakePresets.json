@@ -1,0 +1,15 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "p", "hidden": true, "environment": {"A": "1", "B": "2"}, "cacheVariables": {"K": {"type": "BOOL", "value": "ON"}}, "warnings": {"dev": true, "deprecated": true}, "errors": null},
+    {"name": "c", "inherits": "p", "environment": {"B": null, "C": "3"}, "warnings": {"dev": false}}
+  ],
+  "testPresets": [
+    {"name": "tp", "hidden": true, "filter": {"include": {"name": "a", "label": "L"}, "exclude": {"name": "x"}}, "output": {"verbosity": "verbose"}},
+    {"name": "t", "inherits": "tp", "configurePreset": "c", "filter": {"include": {"name": "b"}}, "output": {}}
+  ],
+  "packagePresets": [
+    {"name": "pp", "hidden": true, "variables": {"V": "1"}, "output": {"debug": true}, "generators": ["TGZ"]},
+    {"name": "pk", "inherits": "pp", "configurePreset": "c", "variables": {"W": "2"}, "output": {"verbose": true}}
+  ]
+}

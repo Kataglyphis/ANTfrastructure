@@ -137,6 +137,14 @@ Describe 'Harness text trees' {
             Assert-FixtureTreeContent -Root $root -Expected @{ 'nested [folder]/file.txt' = 'replacement' }
         }
     }
+
+    It 'lists a tree in ordinal order: the top level by name, or every file by its relative path' {
+        Invoke-InTestDir -Files @{ 'b_x/one.txt' = '1'; 'B-y.txt' = '2'; 'a.txt' = '3' } -Body { param($dir)
+            Assert-Equal 'B-y.txt,a.txt,b_x' (Get-TestOrdinalListing -Root $dir) 'upper case before lower, directories by name'
+            Assert-Equal 'B-y.txt,a.txt,b_x/one.txt' (Get-TestOrdinalListing -Root $dir -Recurse) 'files only, / on every host'
+            Assert-Equal 'one.txt' (Get-TestOrdinalListing -Root (Join-Path $dir 'b_x') -Recurse) 'paths relative to -Root'
+        }
+    }
 }
 
 Describe 'Dockerfile stage fixtures' {

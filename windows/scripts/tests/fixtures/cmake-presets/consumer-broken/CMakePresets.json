@@ -1,0 +1,24 @@
+{
+  "version": 10,
+  "include": ["third_party/ANTfrastructure/cmake/presets/KataglyphisPresets.json"],
+  "configurePresets": [
+    {"name": "linux-debug-clang", "inherits": "kataglyphis-linux-debug-clang"},
+    {"name": "x64-ClangCL-Windows-Debug", "inherits": "kataglyphis-windows-debug-clang-cl"},
+    {"name": "x64-ClangCL-Windows-Profile", "inherits": "kataglyphis-windows-profile-clang-cl"},
+    {"name": "x64-ClangCL-Windows-Release", "inherits": "kataglyphis-windows-release-clang-cl"},
+    {"name": "orphan", "inherits": "kataglyphis-nope"},
+    {"name": "mixed", "inherits": ["kataglyphis-linux-debug-clang", "kataglyphis-linux-debug-gnu"]},
+    {"name": "x64-ClangCL-Windows-Debug-Copy", "inherits": "kataglyphis-windows-debug-clang-cl"}
+  ],
+  "buildPresets": [
+    {"name": "linux-debug-clang", "configurePreset": "linux-debug-clang"},
+    {"name": "on-base", "configurePreset": "kataglyphis-debug"}
+  ],
+  "testPresets": [
+    {"name": "linux-debug-clang", "inherits": "kataglyphis-test", "configurePreset": "linux-debug-clang"}
+  ],
+  "workflowPresets": [
+    {"name": "linux-debug-clang", "steps": [{"type": "configure", "name": "linux-debug-clang"}, {"type": "build", "name": "linux-debug-clang"}, {"type": "test", "name": "linux-debug-clang"}]},
+    {"name": "build-first", "steps": [{"type": "build", "name": "linux-debug-clang"}]}
+  ]
+}

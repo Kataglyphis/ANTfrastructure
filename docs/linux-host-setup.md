@@ -657,8 +657,8 @@ first and skip cleanup when the reserve already passes. Use
 `PRUNE_KEEP_GB=120 PRUNE_DUP_CACHEMOUNTS=0` by default; the documented mid-run
 minimum below remains available. Preserve and compare cachemount IDs and required
 local image identities before and after, then rerun the original disk guard.
-This authorization does not cover surplus-cachemount removal, arbitrary file or
-image deletion, or a recurring timer.
+This authorization does not cover surplus-cachemount removal or arbitrary file or
+image deletion. The recurring reclaim is [§ B7a](#b7a-automatic-reclaim).
 
 **Mid-run, use `PRUNE_KEEP_GB>=100`.** Smaller budgets evict the in-flight
 lanes' fresh layers and buy recompile churn; the kata-buildcache media slugs,
@@ -706,6 +706,66 @@ local resource recovery, not image, binary-licence or finished-consumer acceptan
 Actual cleanup `owner-container-cleanup-20261115-1` verified the immutable remote manifests and matching local configs for the obsolete published default ARM64 and RISC-V Android copies, then removed only those two tags without force while all engine record types and outer build units were idle. Free space rose from 189,957,455,872 to 222,812,606,464 bytes: 32,855,150,592 bytes reclaimed. All 42 cachemount IDs and their 121,139,314,688 bytes, plus all 48 unselected image identities, were preserved. The cleanup unit completed with status 0 and was stopped; its receipt is under `logs/host-maintenance/owner-container-cleanup-20261115-1/`. The unchanged 180-GiB reserve passed afterward; fresh admission remains required before another build.
 
 Runtime5's automatic guardian performed six keep-100 worker invocations. Its third cleanup reclaimed 63,756,185,600 bytes before the later failure and package import completed; both concurrent smoke and wrapper then exhausted disk while materializing native contexts. After all engine record types, containers and outer builds became idle, `runtime5-terminal-idle-reclaim-20261115-1` reclaimed another 93,190,426,624 bytes (128,614,940,672 to 221,805,367,296), preserved all 42 cachemount IDs/121,139,314,688 bytes and all 48 image identities, and was sealed/stopped. These are resource receipts, not FINAL acceptance. The existing [serial smoke option](local-proof-workflows.md#ordinary-local-runtime) retains the same test before the wrapper; fresh source qualification and resource admission remain required for another attempt.
+
+### B7a. Automatic reclaim
+
+`linux/host-config/reclaim-build-space.sh` frees build space on its own. The owner
+authorized it to run without asking, from a daily timer and from the chain
+preflight. It only reads the disk until free space is below its floor.
+
+```bash
+bash linux/host-config/reclaim-build-space.sh --dry-run            # what it would remove
+bash linux/host-config/reclaim-build-space.sh --min-free-gb=300    # what the timer runs
+bash linux/host-config/reclaim-build-space.sh --always --dry-run   # every step, room or not
+```
+
+It never runs beside a build: it skips, and changes nothing, while a chain,
+`nerdctl build`, `buildctl build`, a push, pull, save, load or run, or any
+container is running. A check that cannot answer counts as busy. The processes
+it descends from do not count, so a chain's own preflight can call it.
+
+The steps run cheapest to rebuild first. After each step it measures again and
+stops once the floor is met:
+
+1. `handoffs`: OCI handoff folders older than six hours under
+   `cross-stage-contexts` and `runtime-build-contexts`. A finished or stopped
+   chain leaves them behind.
+2. `dangling`: untagged images (`nerdctl image prune -f`, without `-a`).
+3. `volumes`: unused volumes. It keeps compose volumes, which hold a stack's
+   data such as models and chats, and every volume whose name marks a compile
+   cache (`sccache`, `ccache`, `cargo`, `uv-cache`).
+4. `layers`: `prune-safe.sh` with `PRUNE_KEEP_GB=120`. The cachemounts survive,
+   and the script proves it.
+5. `published`: a local `ghcr.io` tag whose digest ghcr.io still serves, so a
+   pull brings the bytes back. A `--no-push` chain's output is not on ghcr.io,
+   so it stays. When the registry does not answer, every image stays.
+6. `exports`: folders in `~/.cache/kata-buildcache` that nothing wrote to for
+   14 days (`--export-age-days`).
+
+Exit code 0 means the floor is met, or the run was skipped or a dry run.
+3 means every step ran and the disk is still below the floor; the unit then
+shows as failed. What is left is the owner's call, and `disk-hogs.sh` finds it.
+2 means a bad argument.
+
+The timer `reclaim-build-space.timer` starts the service daily at 04:00
+with `--min-free-gb=300`, about what a full amd64 chain needs.
+`apply-host-config.sh` installs both units from the checkout it runs in, and
+`verify-host-config.sh` reports a missing or disabled timer. Run them from the
+owner's checkout, then:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now reclaim-build-space.timer
+journalctl --user -u reclaim-build-space.service     # what the last run removed
+```
+
+The chain preflight calls the same script when free space is below what the
+run needs, the runtime lane included, and then measures again.
+`CROSS_PREFLIGHT_RECLAIM=0` turns that off. `FORCE_LOW_DISK=1` and a dry run skip it.
+
+It never touches the BuildKit cachemounts, compile-cache volumes,
+compose volumes, images ghcr.io does not serve, and anything outside the stores
+above, such as checkouts, `~/.cache/kataglyphis` and the owner's files.
 
 ### B8. ghcr registry hygiene
 
@@ -1719,7 +1779,8 @@ ncdu /
 ```
 
 Container images and the build cache are the usual answer. Reclaim those through
-`linux/host-config/prune-safe.sh`, which is written to spare the compile-cache
+`linux/host-config/reclaim-build-space.sh` ([§ B7a](#b7a-automatic-reclaim)) or
+`linux/host-config/prune-safe.sh`. Both are written to spare the compile-cache
 mounts — a plain `docker system prune` throws away the ccache/sccache tiers and
 the next build pays for it.
 

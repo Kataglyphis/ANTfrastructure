@@ -275,7 +275,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-ONNX-Runtime-plugin-EP-for-Intel-OpenVINO-libon-c6f62ee2",
       "name": "ONNX Runtime plugin EP for Intel OpenVINO (libonnxruntime_providers_openvino_plugin.so, /usr/local/lib/onnxruntime-ep-openvino; amd64)",
-      "versionInfo": "1.8.1",
+      "versionInfo": "1.9.0",
       "downloadLocation": "https://github.com/onnxruntime/onnxruntime-ep-openvino",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",

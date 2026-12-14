@@ -21,6 +21,12 @@ on:
           DocumANTation theme, site doc/api).
         type: string
         default: ''
+      api:
+        description: >-
+          builder markdown: rustdoc or dartdoc builds that API reference with the hub's driver into
+          the site's api/, with an "API reference" entry in the sidebar.
+        type: string
+        default: ''
       guides:
         description: >-
           builder dartdoc or rustdoc: the Markdown guides rendered beside the API pages, one
@@ -79,10 +85,15 @@ on:
         description: Also publish a workflow_dispatch run on develop or main.
         type: boolean
         default: false
+      publish-on-schedule:
+        description: Also publish a scheduled run on develop or main, such as a nightly run.
+        type: boolean
+        default: false
       await-green:
         description: >-
           Publish only after every other push-started run of the same commit completed green
-          (success, skipped or neutral). Reads the runs with contents: read, so public repositories only.
+          (success, skipped or neutral); in a scheduled run, every other scheduled run. Reads the
+          runs with contents: read, so public repositories only.
         type: boolean
         default: false
       await-green-timeout-minutes:
@@ -152,6 +163,7 @@ jobs:
     env:
       DOCS_COMMAND: ${{ inputs.command }}
       DOCS_BUILDER: ${{ inputs.builder }}
+      DOCS_API: ${{ inputs.api }}
       DOCS_GUIDES: ${{ inputs.guides }}
       DOCS_ARTIFACT: ${{ inputs.artifact }}
       DOCS_SITE_DIR: ${{ inputs.site-dir }}
@@ -201,7 +213,7 @@ jobs:
         if: inputs.artifact == ''
         uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop
         with:
-          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES ${{ inputs.container-args }}
+          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES ${{ inputs.container-args }}
           # One command: script is docker run's argv, so a shell && would run its second half on the runner.
           script: bash ${{ steps.plan.outputs.hub }}/linux/scripts/docs-site.sh build ${{ steps.plan.outputs.site-dir }}
 
@@ -242,7 +254,8 @@ jobs:
       inputs.await-green
       && inputs.publish
       && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
-      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch)
+      || (github.event_name == 'schedule' && inputs.publish-on-schedule))
     runs-on: ${{ inputs.runner }}
     # The script's own timeout is the limit; this only stops a hung runner.
     timeout-minutes: 360
@@ -271,6 +284,8 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           TIMEOUT_MINUTES: ${{ inputs.await-green-timeout-minutes }}
           REQUIRE_JOBS: ${{ inputs.await-green-jobs }}
+          # A dispatch keeps waiting on the commit's push runs, as before scheduled runs counted.
+          AWAIT_EVENT: ${{ github.event_name == 'schedule' && 'schedule' || 'push' }}
         run: bash await-green-tools/linux/scripts/await-green-runs.sh
 
   publish:
@@ -285,7 +300,8 @@ jobs:
       && needs.await-green.outputs.withheld != 'true'
       && inputs.publish
       && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
-      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch)
+      || (github.event_name == 'schedule' && inputs.publish-on-schedule))
     runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ inputs.publish-timeout-minutes }}
     # One upload per repository and site at a time, never cancelled half-way: the library deletes what it has not uploaded yet.

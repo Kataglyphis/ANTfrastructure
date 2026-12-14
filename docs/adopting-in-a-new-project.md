@@ -450,6 +450,96 @@ The lanes below are reusable workflows, each called with
   `CONTAINER_SECRET_ENV` secret, one `KEY=value` per line, which reaches docker as an
   `--env-file`.
 
+### The nightly workflow
+
+A repository on the [nightly model](branch-and-release-strategy.md#nightly) copies this
+`nightly.yml` and names its own lanes. Each lane workflow needs `workflow_call`. The C++
+consumers add their Windows x64 lane; the others leave it out.
+
+```yaml
+name: Nightly · develop when it moved
+
+on:
+  schedule:
+    - cron: '37 1 * * *'   # an odd minute of its own per repository
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Run the lanes even when develop did not move.
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One nightly run per ref at a time; a new one waits instead of cancelling a round.
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  changed:
+    permissions:
+      contents: read
+      actions: read
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/nightly-gate.yml@develop
+    with:
+      force: ${{ inputs.force == true }}
+
+  # Each lane: the union of what its own jobs ask for.
+  linux-x64:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/linux-x64.yml
+    secrets: inherit
+
+  mutations:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mutation-gates.yml
+    secrets: inherit
+
+  # The lanes gate the publish through needs:, so await-green stays off here.
+  docs:
+    needs: [changed, linux-x64]
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docs.yml   # passes publish-on-schedule: true to build-docs.yml
+    secrets: inherit
+
+  windows-x64:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows-x64.yml
+    secrets: inherit
+
+  # Never skipped: a skipped required check counts as passed.
+  verdict:
+    name: Nightly verdict
+    needs: [changed, linux-x64, mutations, docs, windows-x64]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: Kataglyphis/ANTfrastructure/.github/actions/nightly-verdict@develop
+        with:
+          needs: ${{ toJSON(needs) }}
+```
+
+- Grant each lane the union of what its jobs ask for, such as `actions: write` for a cache
+  save. A called workflow gets at most the calling job's grant ([how a repository implements it](branch-and-release-strategy.md#how-a-repository-implements-it)).
+- `force: ${{ inputs.force == true }}`, not `${{ inputs.force }}`: a scheduled run has no
+  inputs, and the comparison hands the boolean input a boolean.
+- Add the nightly workflow's name to the repository's `retry-disk-refusal.yml`, and its
+  badge to the README.
+
 ### Workflow file names and display names
 
 Owner decision 2026-09-24, for every repository in the family, this one included.
@@ -621,7 +711,9 @@ Import-BuildModule @('WindowsScripts.Shared', 'WindowsBuild.Common', ...)
 ```
 
 Run the app with a sibling `Start-Windows.ps1`. Project-specific modules go in
-`<scripts>/windows/modules/`, which the resolver checks after this repo.
+`<scripts>/windows/modules/`, which the resolver checks after this repo. A new CMake product's
+`Build-Windows.ps1` is a thin wrapper over the hub's `Invoke-CmakeProductBuild.ps1`
+([`cmake-product-build.md` § The wrapper](cmake-product-build.md#the-wrapper)).
 
 **The verb carries the meaning.** The family uses three of PowerShell's approved verbs in narrower
 senses than the approved-verb list gives them: `Start-` launches the built application, `Invoke-`
@@ -700,11 +792,14 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | A PE file's machine and the target's expected machine | `Get-PeFileMachine`, `Get-PeMachineType` | [`WindowsTargetArch.Common.psm1`](../windows/scripts/modules/WindowsTargetArch.Common.psm1) | reading `e_lfanew` and keeping a local architecture map |
 | Installer and runtime smoke checks with counted failures | `Initialize-SmokeTestRun`, `Assert-Test`, `Get-SmokeTestSummary` | [`WindowsSmokeTest.Common.psm1`](../windows/scripts/modules/WindowsSmokeTest.Common.psm1) | a local `Test-Check` function and failure counter |
 | One `Build.Configurations` row of a `Build-Windows.config.psd1`, its `BuildDirEnv` / `PresetEnv` overrides applied | `Get-BuildConfigurationRow` | same file | a `Get-BuildConfiguration` per build script |
+| A `CMakePresets.json` read with its includes and CMake's inheritance rules; the census of every resolved value | `Read-CMakePresetGraph`, `Resolve-CMakePreset`, `Get-CMakePresetCensus` | [`WindowsCMakePresets.Common.psm1`](../windows/scripts/modules/WindowsCMakePresets.Common.psm1) | `ConvertFrom-Json` and a local `inherits` walk |
+| The consumer root a shared suite grades: `-RepoRoot`, else the first set `-EnvName` variable (`GITHUB_WORKSPACE`), else the cwd's top level | `Resolve-ConsumerRepoRoot` | [`WindowsRepoHygiene.Common.psm1`](../windows/scripts/modules/WindowsRepoHygiene.Common.psm1) | a third copy of that fallback in a suite |
 | Build logging and steps | `New-BuildContext`, `Invoke-BuildStep`, `Invoke-BuildExternal`, `Write-BuildLog*` | [`WindowsBuild.Common.psm1`](../windows/scripts/modules/WindowsBuild.Common.psm1) | ad-hoc `Write-Host` wrappers |
 | `cmake --build` argument order, target, configuration and parallel flags | `Get-CmakeBuildArgs` | [`WindowsCMake.Common.psm1`](../windows/scripts/modules/WindowsCMake.Common.psm1) | another local package-build argument array |
 | What NSIS or WiX said when a `--target package` step failed (the tail of each `_CPack_Packages` log) | `Write-CPackGeneratorLog` | same file | a package step that ends at CPack's "Problem running NSIS command" |
 | `CI_COMPILER_CACHE` into container-local directories and back, and whether this sccache may keep a clang-cl module build's cache | `Restore-CiCompilerCache`, `Save-CiCompilerCache`, `Test-SccacheModuleSafe` | same file, [`build-cache-tiers.md`](build-cache-tiers.md) | a robocopy `/MOVE` pair in the build script |
 | A Python repo's Windows CI build: pytest legs, gating static analysis, packaging | `Invoke-PythonCiBuild.ps1` and a `scripts\windows\python-ci.psd1` | [`python-ci.md` § The Windows build driver](python-ci.md#the-windows-build-driver) | a `Build-Windows.ps1` with its own `Write-Log*`, `Invoke-Step` and uv shims |
+| A new CMake product's Windows build: configurations, gates, portable bundle, staged cross tests, MSIX | `Invoke-CmakeProductBuild.ps1`, a `scripts\windows\Build-Windows.config.psd1` and a module of hook functions | [`cmake-product-build.md`](cmake-product-build.md) | a new `Build-Windows.ps1` that runs its own configure, bundle, staging and MSIX steps |
 | Tool guards, workspace paths, a hub pin from `versions.env` | `Assert-Command`, `Resolve-WorkspacePath`, `Get-ANTfrastructurePin` | [`WindowsScripts.Shared.psm1`](../windows/scripts/modules/WindowsScripts.Shared.psm1) | a second implementation, or a `versions.env` regex |
 | Logging inside a container | `Start-ContainerLog`, `Write-ContainerLog`, `Invoke-ContainerLoggedCommand` | [`WindowsContainerLog.Common.psm1`](../windows/scripts/modules/WindowsContainerLog.Common.psm1) | a `Say`/`Run-Logged` pair per script |
 | CI version stamping (bash) | `version_util.sh --github-env`, `--resolve-ci`, `--normalize` | [`version_util.sh`](../linux/scripts/02-toolchain/rust/version_util.sh) | re-reading `VERSION.txt` or `Cargo.toml` yourself |
@@ -912,6 +1007,11 @@ that does not call one its tree needs:
 8. **PowerShell-only consumers** call `powershell-quality.yml@develop`; it runs
    PSScriptAnalyzer and complexity over `lint-path` rooted at the caller and uploads JSON. `strict: true`
    makes complexity findings fatal when the consumer has removed its debt.
+9. C++ consumers inherit the hub's hidden base presets and keep their visible ones
+   ([`cmake/README.md`](../cmake/README.md#presets)). The presets suite,
+   `shared/windows/tests/CMakePresets.Integrity.Tests.ps1`, grades the graph and the rows of
+   `scripts/windows/Build-Windows.config.psd1`. Run it like the generated-artifacts suite, with
+   `version: '6.2.0'`. A consumer with a visible Windows configure preset needs that file.
 
 Still hub-only: the hub's own git hooks; consumers get the pair of § 8
 ([The git hooks, by reference](#the-git-hooks-by-reference)).
@@ -923,6 +1023,7 @@ Still hub-only: the hub's own git hooks; consumers get the pair of § 8
 - [ ] Entry points named and shaped as in § 8
 - [ ] Windows build script built on `WindowsContainerBuild.Reuse`, ending in a delivery check (where the consumer has a Windows lane)
 - [ ] Linux build uses a container-native build dir and a cargo cache volume
+- [ ] A C++ consumer's presets inherit the hub's bases, and the presets suite runs (§ 9)
 - [ ] No consumer copy of anything that exists upstream (check before writing) — the manifest drift gate and the lint aggregator of § 9 are the mechanism
 - [ ] `.antfrastructure-shared.manifest` declared; `sync-shared-config.sh --check` green
 - [ ] `run-lint-gates.sh` wired as a wrapper and as the reusable `lint-gates.yml` lane; ratchets on with freeze files committed

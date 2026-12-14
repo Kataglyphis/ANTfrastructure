@@ -113,6 +113,60 @@ function(_kataglyphis_fuzztest_match_address_sanitizer fuzztest_binary_dir)
   endforeach()
 endfunction()
 
+# The first abseil-cpp declaration wins over FuzzTest's own, and an older Abseil only fails later as a missing absl:: target.
+function(_kataglyphis_fuzztest_check_abseil_floor fuzztest_source_dir abseil_source_dir)
+  set(_tag_regex "^set\\(absl_TAG[ \t]+([0-9]+\\.[0-9]+)[ \t]*\\)")
+  set(_dependencies "${fuzztest_source_dir}/cmake/BuildDependencies.cmake")
+  set(_tag_lines "")
+  if(EXISTS "${_dependencies}")
+    file(STRINGS "${_dependencies}" _tag_lines REGEX "${_tag_regex}")
+  endif()
+  if(NOT
+     _tag_lines
+     MATCHES
+     "${_tag_regex}")
+    message(FATAL_ERROR "${_dependencies} sets no absl_TAG: FuzzTest no longer pins an Abseil LTS; "
+                        "check its Abseil before moving the pin")
+  endif()
+  set(_wanted "${CMAKE_MATCH_1}")
+
+  set(_config "${abseil_source_dir}/absl/base/config.h")
+  if(NOT abseil_source_dir OR NOT EXISTS "${_config}")
+    message(FATAL_ERROR "No populated FetchContent abseil-cpp (no ${_config}); "
+                        "declare and populate Abseil before kataglyphis_add_fuzztest")
+  endif()
+  file(STRINGS "${_config}" _lts_lines REGEX "^#define[ \t]+ABSL_LTS_RELEASE_(VERSION|PATCH_LEVEL)[ \t]+[0-9]+")
+  set(_version "")
+  set(_patch "")
+  foreach(_line IN LISTS _lts_lines)
+    if(_line MATCHES "^#define[ \t]+ABSL_LTS_RELEASE_VERSION[ \t]+([0-9]+)")
+      set(_version "${CMAKE_MATCH_1}")
+    elseif(_line MATCHES "^#define[ \t]+ABSL_LTS_RELEASE_PATCH_LEVEL[ \t]+([0-9]+)")
+      set(_patch "${CMAKE_MATCH_1}")
+    endif()
+  endforeach()
+  if(_version STREQUAL "" OR _patch STREQUAL "")
+    message(FATAL_ERROR "Abseil at ${abseil_source_dir} is not an LTS release; FuzzTest pins ${_wanted}")
+  endif()
+  set(_have "${_version}.${_patch}")
+  if(_have VERSION_LESS _wanted)
+    message(FATAL_ERROR "Abseil ${_have} is older than the ${_wanted} FuzzTest pins in ${_dependencies}; "
+                        "the first abseil-cpp declaration wins, so raise the consumer's tag")
+  endif()
+  message(STATUS "Abseil ${_have} meets FuzzTest's absl_TAG ${_wanted}")
+endfunction()
+
+# A FuzzTest source includes windows.h before std::min; PRIVATE keeps the define off the consumer's own code.
+function(_kataglyphis_fuzztest_define_nominmax fuzztest_binary_dir)
+  if(NOT WIN32)
+    return()
+  endif()
+  _kataglyphis_fuzztest_compiled_targets("${fuzztest_binary_dir}" _targets)
+  foreach(_target IN LISTS _targets)
+    target_compile_definitions("${_target}" PRIVATE NOMINMAX)
+  endforeach()
+endfunction()
+
 # Adds FuzzTest (and its ANTLR, RE2 and grammar fetches) out of the default and install graphs; needs abseil declared first.
 function(kataglyphis_add_fuzztest fuzztest_source_dir)
   include(FetchContent)
@@ -141,6 +195,9 @@ function(kataglyphis_add_fuzztest fuzztest_source_dir)
     "${_binary_dir}"
     EXCLUDE_FROM_ALL
     SYSTEM)
+  # Fails the configure below FuzzTest's absl_TAG, before generate reports it as a missing absl:: target.
+  FetchContent_GetProperties(abseil-cpp SOURCE_DIR _abseil_source_dir)
+  _kataglyphis_fuzztest_check_abseil_floor("${fuzztest_source_dir}" "${_abseil_source_dir}")
 
   # json_grammar runs a target-arch generator at build time, which a cross build cannot; no suite uses grammars.
   foreach(
@@ -153,6 +210,7 @@ function(kataglyphis_add_fuzztest fuzztest_source_dir)
       set_target_properties(${_grammar_target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
     endif()
   endforeach()
+  _kataglyphis_fuzztest_define_nominmax("${_binary_dir}")
   if(MSVC)
     foreach(_antlr_target antlr4_static antlr4_shared)
       if(TARGET ${_antlr_target})

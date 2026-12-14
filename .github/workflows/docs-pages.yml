@@ -16,6 +16,10 @@ on:
         description: As build-docs.yml's builder; markdown suits a repository whose docs are its Markdown.
         type: string
         default: ''
+      api:
+        description: As build-docs.yml's api.
+        type: string
+        default: ''
       guides:
         description: As build-docs.yml's guides.
         type: string
@@ -36,6 +40,10 @@ on:
         description: Also deploy a workflow_dispatch run on develop or main.
         type: boolean
         default: false
+      publish-on-schedule:
+        description: Also deploy a scheduled run on develop or main, such as a nightly run.
+        type: boolean
+        default: false
 
 jobs:
   site:
@@ -44,6 +52,7 @@ jobs:
     with:
       command: ${{ inputs.command }}
       builder: ${{ inputs.builder }}
+      api: ${{ inputs.api }}
       guides: ${{ inputs.guides }}
       site-dir: ${{ inputs.site-dir }}
       link-allow: ${{ inputs.link-allow }}
@@ -56,10 +65,11 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     needs: site
-    # As build-docs.yml's publish: no pull request, develop and main only, a dispatch only when asked.
+    # As build-docs.yml's publish: no pull request, develop and main only, a dispatch or a scheduled run only when asked.
     if: >-
       (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
-      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch))
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch)
+      || (github.event_name == 'schedule' && inputs.publish-on-schedule))
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:

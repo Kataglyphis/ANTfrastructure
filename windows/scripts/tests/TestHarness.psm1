@@ -201,6 +201,16 @@ function Write-TestFileTree {
     }
 }
 
+# Ordinal, so the order a listing records never depends on the host's culture.
+function Get-TestOrdinalListing {
+    param([Parameter(Mandatory)][string]$Root, [switch]$Recurse)
+    $names = [string[]]@(if ($Recurse) {
+            Get-ChildItem -LiteralPath $Root -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath($Root, $_.FullName) -replace '\\', '/' }
+        } else { Get-ChildItem -LiteralPath $Root -Name })
+    [Array]::Sort($names, [StringComparer]::Ordinal)
+    return $names -join ','
+}
+
 function Get-TestJsonFile {
     param([Parameter(Mandatory)][string]$Path)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "JSON file not found: $Path" }
@@ -269,7 +279,7 @@ function Invoke-InTestScriptDir {
 
 Export-ModuleMember -Function Invoke-InTestScriptDir
 
-Export-ModuleMember -Function Get-TestFileTreeEntry, Write-TestFileTree, Get-TestJsonFile, Get-TestDockerfileStages, Get-TestDockerfileStagesFromPath, Get-TestDockerfileStageFacts
+Export-ModuleMember -Function Get-TestFileTreeEntry, Write-TestFileTree, Get-TestOrdinalListing, Get-TestJsonFile, Get-TestDockerfileStages, Get-TestDockerfileStagesFromPath, Get-TestDockerfileStageFacts
 
 function New-TestBatchTool {
     param([Parameter(Mandatory)][string]$Directory, [Parameter(Mandatory)][string]$Name,

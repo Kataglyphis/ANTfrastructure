@@ -283,7 +283,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       ([linux-accelerator-images.md](docs/linux-accelerator-images.md#openvino-and-its-onnx-runtime-plugin)):
       1. OpenVINO `OPENVINO_VERSION` 2026.5.0 at `OPENVINO_COMMIT`, from source into `/opt/openvino` in a
          new `openvino` media stage, with system TBB and every CMake download off; `000-openvino.conf`.
-      2. Intel's plugin EP `onnxruntime-ep-openvino` 1.8.1 (`38-build-openvino-plugin-ep.sh`) over the
+      2. Intel's plugin EP `onnxruntime-ep-openvino` 1.9.0 (`38-build-openvino-plugin-ep.sh`) over the
          chain CPU prefix, in its own stage, with seeded GSL, nlohmann_json and googletest, G2, the
          census contract, the verify stage and `accel_openvino_plugin_verdict`; `ORT_OPENVINO_EP_ROOT`.
       3. FFmpeg's `--enable-libopenvino` against `/opt/openvino` only, fatal on amd64.
@@ -2718,6 +2718,56 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       checks that at configure time (a runtime test cannot, `cargo test` always unwinds), and lets a superproject
       override MANIFEST; plus `CARGO_TEST_ARGS` in `cargo_test.sh` and a `tsan-aslr` input on
       `prepare-linux-ci-host`. Blocked until AccelerANTgine's text pilot nears its bridge.
+- [ ] **CON350 — one Windows driver for the CMake products** [M, ★★; owner decision 2026-12-13]. **In source
+      since 2026-12-13:** `Invoke-CmakeProductBuild.ps1` over `WindowsCMakeProduct.Common.psm1` runs a CMake product's
+      configurations, gates, portable bundle, staged cross tests and MSIX from its `Build-Windows.config.psd1`, with
+      named hook functions (`docs/cmake-product-build.md`). `New-StagedTestTree` stages the cross test tree, and
+      `Invoke-StagedTests.ps1` resolves the debug CRT for a `debug_crt` entry. Left: the C++ consumers
+      replace their `Build-Windows.ps1` bodies with the thin wrapper, move their pins and follow the new step names
+      (CHANGELOG); a Windows x64 and an arm64 cross run of each, diffed against its develop baseline, proves parity.
+      Docs that land with those PRs, since the hub docs describe the consumers' own scripts until then: the C++
+      consumers' rows of `gpl-windows-installers.md` name the hook functions and the hub step; `windows-cross-builds.md`
+      says the consumers run the driver, names their `Bundle.RequireCompleteInstall` and their run jobs' `debug_crt`
+      entries in place of the debug CRT they put on PATH.
+- [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 shipped `KataglyphisFuzzTest.cmake`.
+      AccelerANTgine #20 is closed and BeschleunigerBallett #63 is superseded. In source 2026-12-13:
+      `kataglyphis_add_fuzztest` fails the configure below FuzzTest's `absl_TAG`, defines `NOMINMAX` on FuzzTest's
+      Windows targets, and the IWYU runner reads compiler-rt's headers, so an ASan fuzz unit stays readable
+      (`test-cmake-fuzztest.sh`, the `lib.fuzztest-*` recipes). Left: one new AccelerANTgine PR and one new
+      BeschleunigerBallett PR adopt the module. Each pins the hub develop commit that carries the Abseil floor and
+      FuzzTest `main` `9a8a0332`, with `branch = main`; BeschleunigerBallett's `release.yml` waits on its `fuzz.yml`. A
+      last hub PR then updates the BeschleunigerBallett riscv64 row. Done when both consumer PRs merge on develop.
+- [ ] **CON348 — the C++ consumers adopt what the hub already has** [S, ★]. **In the hub since 2026-12-13:** the
+      `vulkan-loader` input of `container-ci-windows.yml` installs the hub's pinned arm64 Vulkan loader in the run
+      job (`Install-LavapipeHost.ps1 -LoaderOnly`; `test-container-ci-windows-vulkan-loader.sh`,
+      `Lavapipe.HostLoaderOnly.Tests.ps1`, twelve recipes), and four docs now say what the consumers adopt: root
+      selection, the workspace config, the `CrashDump` include and the bash harness. Left: BeschleunigerBallett sets
+      `vulkan-loader: true` and drops its own VulkanRT-ARM64 download; both consumers move their pins and take the
+      rest of the move (their BACKLOGs). Follow-ups, (a) and (c) not in source yet: (a) `CrashDump.cmake` takes
+      the handler path inside `kataglyphis_add_crash_dump` from `CMAKE_CURRENT_FUNCTION_LIST_DIR`, or fails when
+      it is empty, with a sibling-directory case in `test-cmake-crash-dump.sh`; BeschleunigerBallett's Debug
+      `compileTestSuite` silently lost the handler this way. (b) `Get-BuildWorkspaceConfig` falls back to the repo
+      root when no workspace variable is named, instead of reading the whole `Env:` drive, with a case in
+      `WindowsConfig.Common.Tests.ps1` (in source with CON350). (c) A skip mode in `verify-test-reports.py` for
+      pytest JUnit, so AccelerANTgine's `check-junit-skips.py` can go.
+- [ ] **CON349 — hidden CMake base presets both C++ consumers inherit** [M, ★★; owner, reuse program]. **In source
+      since 2026-12-13:** `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets
+      and the `kataglyphis-test` test preset; a consumer includes it and keeps every visible name and resolved value
+      ([`cmake/README.md`](cmake/README.md#presets)). Coverage stays off unless a preset inherits
+      `kataglyphis-coverage` (owner). `WindowsCMakePresets.Common.psm1` reads the include graph with CMake's
+      inheritance rules and prints the census; the shared `CMakePresets.Integrity.Tests.ps1` grades a consumer's graph
+      and its `Build-Windows.config.psd1` rows; `test-cmake-presets-base.sh` reads the base through real CMake; the
+      preflight slug `cmake-presets` owns the base and the reader; 35 `cmake-presets.*` recipes. The module's 95 %
+      coverage floor stays, and `$minTests` stays as it is (owner, 2026-12-13). Left: each consumer includes the file,
+      inherits per preset with an empty census diff, replaces its own presets suite with the hub's and bumps its pin;
+      the hub's Windows lane runs the new Pester suites once.
+- [ ] **CON352 — one spelling for the C++ consumers' preset names and build directories** [S, ★; owner].
+      **Decided 2026-12-13, the owner accepted all five:** (1) TSan with clang is `linux-debug-tsan-clang` in
+      `build-tsan-clang/`; (2) Linux clang Release builds in `build/`; (3) clang-cl RelWithDebInfo builds in
+      `build-clangcl-relwithdebinfo/`; (4) a test preset is named `test-<configure preset>`; (5) the GNU presets drop
+      their `COMPILER_CACHE=ccache` override, so the base's sccache applies. **In source since 2026-12-13:** the base
+      carries (1) to (3) as `binaryDir`, and `kataglyphis-test` and `cmake/README.md` name (4) and (5). Left: the
+      consumer adoption PRs carry the renames, each in its own repo.
 
 ## Open — hub tooling and the dev host
 
@@ -3306,11 +3356,6 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
 - [ ] **CON341 — `:latest-esp` add-on: the ESP stack leaves `:latest`** [M, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`). Code: take the ESP install out of `linux/Dockerfile.package` and build it as an add-on FROM the published `:latest`, pinned by digest, with the `esp32` row and its smoke. Done when the next chain's `OK esp32` runs on `:latest-esp`, and `:latest` has no `/opt/esp32`. In source 2026-12-08: `linux/Dockerfile.esp`, `build-addon-image.sh --addon esp`, `smoke-esp-image.sh`, `CROSS_ESP_IMAGE=1` (`docs/addon-images.md`). Left: the chain proof, the same as CON309.
 - [ ] **CON342 — `:latest-android` add-on: the Android stack leaves `:latest`** [L, ★★]. Owner decision 2026-12-08 (`docs/decisions.md`), the second step after the slim profile. Code: drop the Android COPY lines from `linux/Dockerfile.package`, add the amd64 add-on, and write the migration list of the Android lanes. Done when the chain builds `:latest-android`, and `:latest` has no `/opt/android`. In source 2026-12-09. The chain proof waits for the lean tag's (owner decision 2026-12-08).
   Owner 2026-12-08: code preparation now, proof with the chain build. Owner 2026-12-09: the directory goes on arm64 and riscv64 too, so `:latest` keeps no `/opt/android` on any arch. `prune-host-payload.sh` removes it there, and the readers take a missing directory as payload-off. Status: in source 2026-12-10. Open: the chain build, and `:latest` checked on arm64 and riscv64.
-- [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 shipped
-      `Kataglyphis FuzzTest` as one CMake setup, its gate family and its changelog entry, from the hub branch
-      `feat/cxx-fuzztest-module` (pushed 2026-12-08, tip `1047a6039`). AccelerANTgine (#20) and BeschleunigerBallett (#63)
-      still pin hub commit `50f493435` from that branch; they re-pin to `c348c5c08` or a later develop commit before they merge.
-      It merged as `792288542`. Done when both consumer PRs merge on develop.
 - [ ] **CON346 — the live-site cost rows come from one host, not from CI** [S, ★]. `docs/scripts/mutation-costs.json` has the rows for `test-check-live-site.sh` as local measurements from one machine (PR #631). Done when a green CI round supplies them.
 
 ## Monitoring, backups and the develop gates, 2026-12-02 and 03

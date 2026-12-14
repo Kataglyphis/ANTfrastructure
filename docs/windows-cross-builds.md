@@ -289,11 +289,13 @@ not `VULKAN_VERSION`, because some SDK point releases ship no runtime zip. The l
 prefix. Any download or extraction failure stops before later work and keeps its
 downloaded evidence. The image caller retains PE-machine and ICD checks plus amd64
 registration. The host caller retains its environment settings and elevated-only
-registration. The host entry imports `WindowsScripts.Shared.psm1` directly, without
+registration. With `-LoaderOnly` the host fetches the loader alone and names no ICD. It then
+sets no driver variable and registers nothing, which the
+[arm64 run job](#consumer-cross-lanes-container-ci-windowsyml) relies on. The host entry imports `WindowsScripts.Shared.psm1` directly, without
 `-Force`, so `Test-Elevated` is visible in its script scope. The image module's private
 import does not expose that command. Stubbed acquisition and host-visibility tests
 cover the shared pins, failure order and this scope boundary; the device gates above
-prove runtime behavior.
+prove runtime behavior. A stubbed host run covers `-LoaderOnly`.
 
 ## The Vulkan validation layer
 
@@ -565,8 +567,9 @@ is the same file an x64 lane uses with `target-arch: amd64`:
      glob against the test working directory, uploaded as `<artifact-name>-test-results`
      (OrchestrANT's arm64 pytest is the first consumer).
    - **`windows/scripts/build/Invoke-StagedTests.ps1` prints that line.** It is
-     self-contained, since the runner has no checkout. A consumer's build copies it and a
-     `tests.json` into the test directory. Each entry names one binary and how to count it:
+     self-contained, since the runner has no checkout. `New-StagedTestTree`
+     (`WindowsCrossBundle.Common`) copies it into the test directory and writes the `tests.json`
+     there. Each entry names one binary and how to count it:
      `gtest` from googletest's `[  PASSED  ]`/`[  FAILED  ]`/`[  SKIPPED ]` summary, `cargo`
      from libtest's `test result:` lines, `pytest` from pytest's final `== N passed … ==` line
      (errors count as failures, xfails as skips), `exitcode` as one test. A failing test is
@@ -584,7 +587,9 @@ is the same file an x64 lane uses with `target-arch: amd64`:
      skip not on it, and a listed test that passed, failed or did not run, each count as a
      failure and are named, so a test that never runs on Windows cannot hide in the skip count.
      An empty list refuses every skip; the field on a `cargo`, `pytest` or `exitcode` entry is an
-     error.
+     error. An entry's `debug_crt` names the arch of a `/MDd` suite. The runner resolves that
+     arch's debug CRT and `ucrtbased.dll` before the first test, and puts them first on PATH only
+     while that entry runs. A runner without them fails before any test starts.
    - **A local run grades the same line.** `Invoke-StagedTests.ps1 -AssertVerdict` throws after
      printing it when a test failed or none passed; `Assert-StagedTestVerdict -Lines`
      (`WindowsTesting.Common`) reads it out of captured output with the same two rules and
@@ -631,8 +636,11 @@ All three lanes went green on their first CI runs, 2026-09-25:
 
 **The runner is a GPU-less Windows 11 client.** It has `opengl32.dll`, which Server Core lacks,
 but no Vulkan loader. BeschleunigerBallett's engine imports `vulkan-1.dll`, which a device gets
-from its GPU driver. Its run job therefore borrows the Khronos loader from LunarG's arm64
-runtime, pinned by SHA256, for that one run. The product never ships the loader.
+from its GPU driver. A caller that needs the loader sets `vulkan-loader: true`. The run job then
+checks out the hub's installer and runs `Install-LavapipeHost.ps1 -Arch arm64 -LoaderOnly`
+before `run-command`. That installs the Khronos loader alone, at the pins in `versions.env`, and
+puts its directory on `PATH` for every later step. No ICD comes with it, so Vulkan still finds
+no device. The product never ships the loader.
 
 **The product folder carries its own DLL closure.** A clean arm64 device has no VC++ redist
 and none of `C:\runtime`, so step 3's import walk fails any import the folder does not hold.
@@ -644,8 +652,8 @@ on a closure DLL of the wrong machine. A DLL loaded by name at run time (ONNX Ru
 a seed. Names found in no search directory are left to the device, and the walk grades them.
 
 OxidANT, AccelerANTgine and BeschleunigerBallett take the search directories from
-`Get-ProductDllSearchPath` (each in its `scripts/windows/Build-Windows.ps1`, BeschleunigerBallett's
-checked 2026-10-19), so all three look in the same order:
+`Get-ProductDllSearchPath`, each in its `scripts/windows/Build-Windows.ps1`. So does the hub's
+`Invoke-CmakeProductBuild.ps1`, and all look in the same order:
 1. `$env:ONNX_ROOT\bin`, so an ORT-family import resolves to the chain build;
 2. `C:\runtime\bin`, the media stack;
 3. `VCToolsRedistDir\<x64|arm64>\Microsoft.VC*.CRT`, the VC++ runtime, app-local.
@@ -655,7 +663,7 @@ checked 2026-10-19), so all three look in the same order:
 added in that order, and the build dir's `.msi`, `.zip`, NSIS setups and an `.exe` named like one of
 them copied to `packages`. An NSIS setup is found by its first header at a 512-byte boundary
 (`Test-NsisSetup`), so a test `.exe` is never shipped and a setup of any name is. With `-RequireCompleteInstall` a DLL the closure has to add throws, because
-the installers pack the install tree and would all lack it; AccelerANTgine wants that, and
+the installers pack the install tree and would all lack it. AccelerANTgine wants that, and
 BeschleunigerBallett does not set it yet. `-Runner` takes the build's logged cmake call.
 
 `New-PortableBundle -ForbidBuildTimeFiles` refuses an install tree that ships headers, CMake or pkg-config packages or import and static libraries (`Assert-InstallTreeLayout`, with `-AllowBuildTimeFile` for an SDK's own); a bundle once carried 52 gtest and gmock files (CON299). `linux/scripts/06-packaging/check-install-tree.sh <root> [--allow <path>]` applies the same rule to a Linux package tree.
@@ -681,7 +689,7 @@ media stack and may lack the VC++ runtime too. A CMake consumer whose packages c
 fills the closure into a directory it names at configure time as
 `KATAGLYPHIS_PACKAGE_DLL_DIR`. `CPackCommon.cmake` installs that directory's DLLs beside the
 executables (`kataglyphis_install_package_dlls`), so the MSI, the ZIP, the NSIS installer and
-a `cmake --install` bundle all ship them. On 2026-09-25 AccelerANTgine sets it; BeschleunigerBallett's
+a `cmake --install` bundle all ship them. AccelerANTgine sets it, and BeschleunigerBallett's
 build does not yet.
 
 **A CMake consumer names the target at configure time.** `Get-CrossConfigureArgs`
@@ -708,11 +716,12 @@ installs the VC++ runtime without `vcruntime140_1.dll`: the arm64 redist folder 
 file as ARM64EC, an x64-machine PE that only x64 and ARM64EC code imports, and the arch gate
 refuses it (measured in AccelerANTgine's first cross build).
 
-A cross lane builds Release, Profile and - since 2026-10-03 - the Debug (ASan) configuration:
+A cross lane builds Release, Profile and the Debug (ASan) configuration:
 VS 2026's toolset carries the aarch64 runtime DLL and `lib/arm64` the import libs, and
 `Sanitizers.cmake` picks dir and lib names from `CMAKE_SYSTEM_PROCESSOR`. The Debug suite is a
 `/MDd` build, so the run job supplies the debug CRT and `ucrtbased.dll` from its own VS and
-Windows SDK - neither is redistributable. Anything that runs a test, a benchmark or a PGO
+Windows SDK; neither is redistributable. A `tests.json` entry with `debug_crt` has
+`Invoke-StagedTests.ps1` put them on PATH itself. Anything that runs a test, a benchmark or a PGO
 training pass cannot run on the amd64 host: that is what the run job is for.
 
 ## Sequencing: rebuild base twice, on purpose

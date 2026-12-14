@@ -43,7 +43,7 @@ rather than an uninitialised checkout.
 | `CompilerWarnings.cmake` | `myproject_set_project_warnings` — the per-compiler warning set |
 | `CorrosionToolchain.cmake` | `kataglyphis_configure_corrosion_target(target ADDRESS_SANITIZER bool)` — the configured CC/CXX and matching native C++ bridge flags, Windows system libraries and CRT/iterator settings; clang-cl Debug ASan uses the release CRT. Consumers choose the target and sanitizer policy. |
 | `CPackCommon.cmake` | `kataglyphis_cpack_common` — the CPack *wiring*: generator selection per platform, the architecture-normalised package name, and the NSIS, WiX, DEB and AppImage blocks. A **macro**, because CPack reads `CPACK_*` out of the scope that runs `include(CPack)`. Every per-product value is an argument; `VENDOR` and `WIX_UPGRADE_GUID` are mandatory, the latter because the two consumers it was hoisted from were carrying the *same* MSI upgrade code. On Windows it also installs the DLL closure a build script staged in `KATAGLYPHIS_PACKAGE_DLL_DIR` beside the executables (`kataglyphis_install_package_dlls`), and an arm64 package gets the VC++ runtime without the ARM64EC `vcruntime<ver>_1.dll` (`kataglyphis_arm64_system_runtime_libs`) — [`windows-cross-builds.md`](../docs/windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml). On Linux, `kataglyphis_install_linux_closure` bundles what a clean machine lacks into `lib/<PRIVATE_DIR>` — [`linux-build-basics.md`](../docs/linux-build-basics.md#linux-packages-that-run-outside-the-image) |
-| `CrashDump.cmake` | `kataglyphis_add_crash_dump(<exe>)` — on Windows with cl or clang-cl, compiles a handler into the executable that, when `KATAGLYPHIS_CRASH_DUMP_DIR` is set at run time, writes `<exe>.<pid>.dmp` there for an unhandled exception on any thread, prints the exception and the faulting thread's `module+0xRVA` frames on stderr, and chains to the previous filter so the exit code stays. A Release link also writes a PDB (`/DEBUG /OPT:REF /OPT:ICF`). Not covered: a stack overflow, a crash under ASan (its own report wins) and a process that later replaces the filter — [`failure-modes.md`](../docs/failure-modes.md#a-windows-test-exits-0xc0000005-with-no-gtest-line-and-no-dump) |
+| `CrashDump.cmake` | `kataglyphis_add_crash_dump(<exe>)` — on Windows with cl or clang-cl, compiles a handler into the executable that, when `KATAGLYPHIS_CRASH_DUMP_DIR` is set at run time, writes `<exe>.<pid>.dmp` there for an unhandled exception on any thread, prints the exception and the faulting thread's `module+0xRVA` frames on stderr, and chains to the previous filter so the exit code stays. A Release link also writes a PDB (`/DEBUG /OPT:REF /OPT:ICF`). Include it from the top-level `CMakeLists.txt`, before the `add_subdirectory` calls: `include_guard(GLOBAL)` leaves the handler's path in the first includer's directory scope, so an executable whose directory does not inherit that scope silently gets no handler. Not covered: a stack overflow, a crash under ASan (its own report wins) and a process that later replaces the filter — [`failure-modes.md`](../docs/failure-modes.md#a-windows-test-exits-0xc0000005-with-no-gtest-line-and-no-dump) |
 | `Doxygen.cmake` | `enable_doxygen` — configures `Doxyfile.in` from the caller's source dir |
 | `EmbedTextFile.cmake` | `kataglyphis_embed_text_file` — a text file compiled in as `inline constexpr std::string_view`, written as a char array because MSVC refuses a string literal over 16380 bytes; CRLF embeds as LF |
 | `GccHeaderUnits.cmake` | `kataglyphis_enable_gcc_header_units(HEADER_MAP <map.json> [DROP_DEFINE_PREFIXES <name>...] [DROP_FLAG_PREFIXES <flag>...] [DROP_INCLUDE_PREFIXES <dir>...] [CANONICAL_FLAGS <from=to>...])` — GNU only: routes module compiles through `linux/scripts/gcc_header_unit_launcher.py`, which builds the mapped headers once per flag set — [`../docs/gcc-header-units.md`](../docs/gcc-header-units.md) |
@@ -51,7 +51,7 @@ rather than an uninitialised checkout.
 | `Hardening.cmake` | `myproject_enable_hardening`; under `MSVC` (which clang-cl sets) it leaves `/CETCOMPAT` off an ARM64 target, whose link refuses it; with GCC or Clang on Linux it turns on PIE and links with `-z relro -z now` (CON294), which `06-packaging/verify-elf-hardening.sh` checks in the package |
 | `InterproceduralOptimization.cmake` | `myproject_enable_ipo` — IPO on when `check_ipo_supported` passes |
 | `KataglyphisAppImage.cmake` | `kataglyphis_provision_appimagetool`, `kataglyphis_appimagetool_pin` — appimagetool from the immutable release tag pinned in `linux/scripts/01-core/versions.env`, checksum-verified, **fatal** on mismatch or download failure |
-| `KataglyphisFuzzTest.cmake` | FuzzTest for a consumer: `kataglyphis_fuzztest_setup_flags` (coverage-guided mode under `KATAGLYPHIS_FUZZING_MODE`, at `-O1` in Debug, where `-O0` sends the trace-cmp hook into recursion), `kataglyphis_fuzztest_enabled` (clang or clang-cl, Debug or a `KATAGLYPHIS_RELEASE_TESTS` Release tree, never TSan), `kataglyphis_add_fuzztest` (FuzzTest and its ANTLR/RE2 fetches out of the default and install graphs, the tree's ASan on abseil and FuzzTest so their container layouts agree) and `kataglyphis_add_fuzz_suite` (one ctest-registered suite). `linux/scripts/fuzztest-run.sh` and the reusable `.github/workflows/fuzz.yml` run the coverage-guided tree from a kept corpus — [§ Fuzzing](#fuzzing) |
+| `KataglyphisFuzzTest.cmake` | FuzzTest for a consumer: `kataglyphis_fuzztest_setup_flags` (coverage-guided mode under `KATAGLYPHIS_FUZZING_MODE`, at `-O1` in Debug, where `-O0` sends the trace-cmp hook into recursion), `kataglyphis_fuzztest_enabled` (clang or clang-cl, Debug or a `KATAGLYPHIS_RELEASE_TESTS` Release tree, never TSan), `kataglyphis_add_fuzztest` (FuzzTest and its ANTLR/RE2 fetches out of the default and install graphs, the tree's ASan on abseil and FuzzTest so their container layouts agree, a configure error below FuzzTest's Abseil, `NOMINMAX` on its Windows targets) and `kataglyphis_add_fuzz_suite` (one ctest-registered suite). `linux/scripts/fuzztest-run.sh` and the reusable `.github/workflows/fuzz.yml` run the coverage-guided tree from a kept corpus — [§ Fuzzing](#fuzzing) |
 | `KataglyphisFetchData.cmake` | `kataglyphis_fetch_data` — the files or scenes a data lock pins, through the hub's `fetch-data-lock.py`, at configure or in `cmake -P` — [`data-repositories.md`](../docs/data-repositories.md#the-hubs-fetcher) |
 | `KataglyphisFlutterUnwinder.cmake` | `kataglyphis_flutter_unwinder_first(<runner>)` — on Linux, links `gcc_s` with `--no-as-needed` ahead of `flutter`, so `libgcc_s.so.1` leads a Flutter runner's NEEDED list and its `_Unwind_*` win over the 3.50 engine's. Call it before the runner links `flutter`: a later call fails the configure. Windows and macOS runners are left alone. The gate for the built runner: [`code-quality-tooling.md`](../docs/code-quality-tooling.md#the-flutter-linux-unwinder-order) |
 | `KataglyphisCMakeHelpers.cmake` | `kataglyphis_collect_module_interfaces` — globs C++20 module interface units; plus `kataglyphis_set_module_scan`, `kataglyphis_join_list`, `kataglyphis_append_prefixed_files`, `kataglyphis_add_source_group` and `kataglyphis_apply_runtime_compile_definitions` |
@@ -65,10 +65,56 @@ rather than an uninitialised checkout.
 | `StandardProjectSettings.cmake` | build-type default (`RelWithDebInfo`), `compile_commands.json`, colour diagnostics |
 | `StaticAnalyzers.cmake` | `myproject_enable_clang_tidy` (optional 3rd arg: `--header-filter` regex; report-only, never `--fix`), `myproject_enable_cppcheck` (probes the binary, disables with a warning if unusable) |
 | `Tests.cmake` | `myproject_enable_coverage` — per-compiler coverage flags (GNU, clang, clang-cl incl. explicit `clang_rt.profile` linkage); every build type except Release |
+| `presets/KataglyphisPresets.json` | hidden `kataglyphis-*` configure presets and the `kataglyphis-test` test preset, which a consumer's `CMakePresets.json` includes and inherits — [§ Presets](#presets) |
 
 The `myproject_` prefix is the upstream cpp-best-practices convention these
 modules came from. It is kept deliberately: renaming would touch every call site
 in every consumer for no behavioural gain.
+
+## Presets
+
+`presets/KataglyphisPresets.json` holds hidden base presets only. A consumer includes it and keeps every
+visible preset, so no name a script or a workflow uses changes:
+
+```json
+{
+  "version": 10,
+  "include": ["third_party/ANTfrastructure/cmake/presets/KataglyphisPresets.json"],
+  "configurePresets": [
+    { "name": "linux-debug-clang", "inherits": ["kataglyphis-coverage", "kataglyphis-linux-debug-clang"] }
+  ]
+}
+```
+
+- CMake resolves an `include` relative to the file that names it. Inside the base, `${sourceDir}` is still the
+  consumer's root.
+- The bases come in layers. `kataglyphis-sccache` names the compiler cache. `kataglyphis-linux` and
+  `kataglyphis-windows-clang-cl` add the generator and the host condition. `kataglyphis-linux-clang`,
+  `kataglyphis-linux-gnu` and `kataglyphis-windows-clang-cl` name the compilers.
+- `kataglyphis-debug`, `-profile`, `-relwithdebinfo` and `-release` set the build type and `BUILD_TESTING`.
+  `kataglyphis-hardening`, `kataglyphis-coverage` and `kataglyphis-tsan` switch on one feature each.
+- A composed base joins one platform and one build type, such as `kataglyphis-windows-debug-clang-cl`. A visible
+  preset inherits one composed base plus feature blocks. The first parent wins, so the suite below fails a preset
+  whose parents disagree on a value it does not set itself.
+- Coverage stays off unless a preset inherits `kataglyphis-coverage`. No composed base does, and the fuzz and
+  riscv64 bases set it off.
+- Every composed base sets `binaryDir`. The plain Linux bases share `build/`; TSan, fuzz and riscv64 each have
+  their own, and each Windows base has `build-clangcl-<config>/`. A `Build-Windows.config.psd1` row names it as
+  `BuildDir`.
+- `kataglyphis-test` prints the output of a failed test, stops at the first failure and fails when no test runs.
+  A consumer names each visible test preset `test-<configure preset>`.
+- Every configure preset caches through `kataglyphis-sccache`; a consumer does not override `COMPILER_CACHE`.
+
+A move onto the bases keeps every resolved value. `Get-CMakePresetCensus` in
+`windows/scripts/modules/WindowsCMakePresets.Common.psm1` prints each visible preset's resolved fields, one per
+line. Its diff across the move, or across a pin bump, must be empty.
+
+The shared suite `shared/windows/tests/CMakePresets.Integrity.Tests.ps1` grades a consumer's graph. Every parent
+must exist and be reachable, and no value may depend on the order of a preset's parents. Build, test, package and
+workflow presets must name visible, reachable presets, and each Windows configure preset needs its own `binaryDir`.
+The suite also grades the rows of `scripts/windows/Build-Windows.config.psd1`. A consumer without that file
+passes only while it has no visible Windows configure preset. `-BuildConfigPath` or `BUILD_WINDOWS_CONFIG` names
+another file, which must then exist. Wiring: [`adopting-in-a-new-project.md` § 9](../docs/adopting-in-a-new-project.md#9-quality-gates).
 
 ## Sanitizers: what the modules actually do
 
@@ -118,7 +164,7 @@ One suite per consumer, in three kinds of tree:
 | --- | --- | --- |
 | Every clang or clang-cl Debug tree except TSan | the `FUZZ_TEST`s over their seeds (FuzzTest unit mode), under the tree's sanitizers | ctest, like any suite |
 | A `KATAGLYPHIS_RELEASE_TESTS` Release tree (the arm64 cross lane) | the same, without sanitizers | the staged-test runner |
-| `KATAGLYPHIS_FUZZING_MODE` (preset `linux-fuzz-clang`, Linux clang only) | coverage-guided fuzzing with FuzzTest's own ASan; the project's sanitizers must be off | `linux/scripts/fuzztest-run.sh`, from the reusable `fuzz.yml` |
+| `KATAGLYPHIS_FUZZING_MODE` (preset `linux-fuzz-clang` on the base `kataglyphis-linux-fuzz-clang`, Linux clang only) | coverage-guided fuzzing with FuzzTest's own ASan; the project's sanitizers must be off | `linux/scripts/fuzztest-run.sh`, from the reusable `fuzz.yml` |
 
 ```cmake
 # Top level, after the project's options and before third_party:
@@ -134,9 +180,14 @@ kataglyphis_add_fuzz_suite(fuzzTestSuite SOURCES ${sources} LINK myproject_optio
 ```
 
 Consumers track FuzzTest's `main`. Its `release_2026-06-29` reads an empty byte-vector corpus entry
-past its buffer; `39e5d58` fixed that. FuzzTest from `main` needs no header overlay or force-include
-with abseil `20260817.0`. That holds in unit mode, under ASan and in fuzzing mode. Keep the abseil tag at
-or above the `absl_TAG` in FuzzTest's `cmake/BuildDependencies.cmake`: the first declaration wins.
+past its buffer; a later `main` fixed that. FuzzTest from `main` needs no header overlay or force-include
+with abseil `20260817.0`. That holds in unit mode, under ASan and in fuzzing mode.
+
+The first `abseil-cpp` declaration wins over FuzzTest's own. So `kataglyphis_add_fuzztest` fails the configure
+when that Abseil is not an LTS release, or is older than the `absl_TAG` in FuzzTest's
+`cmake/BuildDependencies.cmake`. It also stops when FuzzTest pins no `absl_TAG`. An Abseil from `find_package`
+stops it too, since the check reads a FetchContent `abseil-cpp`. On Windows it defines `NOMINMAX` on
+FuzzTest's own targets, so a consumer needs no global define.
 
 ## What does NOT belong here
 
@@ -159,6 +210,10 @@ policy, whether C++ modules are mandatory, and the build-type gating all remain
 in the consumer.
 Those stay in the consumer's own `cmake/` — typically a `ProjectOptions.cmake`
 that includes the modules above and composes them.
+
+Presets follow the same line. A base in `presets/` carries only what every consumer sets alike: the generator,
+the compilers, the compiler cache, a build type or one feature switch. Which presets exist, their visible names,
+and every per-project value stay in the consumer's `CMakePresets.json`.
 
 The dividing question is the same one the repo-wide rule asks: *would another
 project want this verbatim?* A sanitizer-support probe, yes. "This project

@@ -110,6 +110,16 @@ on:
         required: false
         type: string
         default: ''
+      vulkan-loader:
+        description: >-
+          arm64 only: install the hub's pinned arm64 Vulkan loader (versions.env's
+          VULKAN_RT_WINDOWS_VERSION, SHA256-checked) before run-command, and put its directory on
+          PATH for every later step, installed-run-command and test-command too. The runner has no
+          GPU driver, so a binary that imports vulkan-1.dll needs it to start. No ICD comes with
+          it: Vulkan still finds no device.
+        required: false
+        type: boolean
+        default: false
       test-artifact-dir:
         description: >-
           arm64 only: the directory the build script stages its test binaries in,
@@ -177,7 +187,7 @@ on:
           Keep the build's compiler cache across runs: a lane id for the actions/cache key,
           empty (the default) for none. The cache is restored into the workspace as
           .ci-cache, the container gets CI_COMPILER_CACHE=C:\ws\.ci-cache, and pushes
-          to the default branch save it after the build. The build script must move it
+          and scheduled runs on the default branch save it after the build. The build script must move it
           to container-local
           directories and back: sccache cannot write to a mounted directory
           (docs/build-cache-tiers.md); WindowsBuild.Common's Restore-CiCompilerCache
@@ -288,10 +298,11 @@ jobs:
           file-args: ${{ inputs.build-args }}
           extra-args: ${{ steps.env.outputs.args }}
 
-      # Default-branch pushes only, like compiler-cache-save's `auto`; other runs restore without spending quota.
+      # Default-branch pushes and scheduled runs only, like compiler-cache-save's `auto`; other runs restore without spending quota.
       - name: Save the compiler cache
         if: >-
-          ${{ always() && inputs.compiler-cache-key != '' && github.event_name == 'push'
+          ${{ always() && inputs.compiler-cache-key != ''
+          && (github.event_name == 'push' || github.event_name == 'schedule')
           && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -394,6 +405,30 @@ jobs:
         with:
           name: ${{ inputs.artifact-name }}
           path: product
+
+      # This job has no checkout; the installer takes its pins from the hub's versions.env, never from the caller.
+      - name: Get the Vulkan loader installer from the hub
+        if: ${{ inputs.vulkan-loader }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Kataglyphis/ANTfrastructure
+          ref: develop
+          path: antfrastructure-tools
+          fetch-depth: 1
+          sparse-checkout: |
+            windows/scripts/host
+            windows/scripts/modules
+            linux/scripts/01-core
+          persist-credentials: false
+
+      # GITHUB_PATH reaches every later step: run-command, the installed setup and test-command.
+      - name: Install the Vulkan loader
+        if: ${{ inputs.vulkan-loader }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $loader = & antfrastructure-tools/windows/scripts/host/Install-LavapipeHost.ps1 -Arch arm64 -LoaderOnly
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $loader.LoaderDir
 
       - name: Run it natively
         if: ${{ inputs.run-command != '' }}

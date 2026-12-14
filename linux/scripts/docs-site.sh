@@ -4,6 +4,9 @@ set -euo pipefail
 
 DOCS_SITE_HUB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
+# Owned at the reader, not in lint-env-knobs.allow: empty is no API reference, as build-docs.yml's api input left unset.
+: "${DOCS_API:=}"
+
 die() { printf '::error title=docs-site: %s::%s\n' "$1" "$2" >&2; exit 1; }
 
 # _docs_site_default_dir <builder>: where that hub driver writes its site.
@@ -42,7 +45,16 @@ _docs_site_guides() {
   done <<<"${DOCS_GUIDES:-}"
 }
 
-# plan: DOCS_COMMAND, DOCS_BUILDER, DOCS_ARTIFACT, DOCS_SITE_DIR, DOCS_GUIDES and DOCS_HUB in; site-dir= and hub= lines out.
+# _docs_site_api_input: DOCS_API is the markdown builder's, and names a driver it can run.
+_docs_site_api_input() {
+  [ "${DOCS_BUILDER:-}" = markdown ] || die "api without the markdown builder" "api adds an API reference to a markdown site; a rustdoc or dartdoc site is one already."
+  case "${DOCS_API}" in
+    rustdoc | dartdoc) ;;
+    *) die "bad api" "api must be rustdoc or dartdoc, got '${DOCS_API}'." ;;
+  esac
+}
+
+# plan: DOCS_COMMAND, DOCS_BUILDER, DOCS_API, DOCS_ARTIFACT, DOCS_SITE_DIR, DOCS_GUIDES and DOCS_HUB in; site-dir= and hub= lines out.
 docs_site_plan() {
   local modes=0 site="${DOCS_SITE_DIR:-}"
   [ -z "${DOCS_COMMAND:-}" ] || modes=$((modes + 1))
@@ -56,6 +68,7 @@ docs_site_plan() {
     esac
     _docs_site_guides
   fi
+  [ -z "${DOCS_API}" ] || _docs_site_api_input
   if [ -n "${DOCS_ARTIFACT:-}" ]; then
     [ -z "${site}" ] || die "site-dir with artifact" "the artifact's root is the site; leave site-dir empty."
     site=.docs-site
@@ -109,6 +122,30 @@ _docs_site_rustdoc() {
   dartdoc_build_render_guides
 }
 
+# _docs_site_api <rustdoc|dartdoc>: that hub driver's reference into the markdown site's api/, over the stager's stub page.
+_docs_site_api() {
+  local site=.docs-markdown/html src crate first
+  case "$1" in
+    rustdoc) DOCS_GUIDES='' _docs_site_rustdoc; src=target/doc ;;
+    dartdoc) DOCS_GUIDES='' _docs_site_dartdoc; src=doc/api ;;
+  esac
+  [ -d "${src}" ] || die "no API reference" "the $1 driver wrote nothing to ${src}."
+  rm -f "${site}/api/index.html"
+  mkdir -p "${site}/api"
+  cp -R "${src}/." "${site}/api/"
+  [ ! -e "${site}/api/index.html" ] || return 0
+  # cargo doc writes no index.html: send /api/ to the root package's crate page, else to the first crate.
+  crate="$( { grep -E '^name\s*=' Cargo.toml 2>/dev/null || true; } | head -n 1 | awk -F'"' '{print $2}')"
+  crate="${crate//-/_}"
+  if [ -z "${crate}" ] || [ ! -f "${site}/api/${crate}/index.html" ]; then
+    first="$( { grep -o '"[A-Za-z0-9_]*"' "${site}/api/crates.js" 2>/dev/null || true; } | head -n 1)"
+    crate="${first//\"/}"
+  fi
+  [ -n "${crate}" ] && [ -f "${site}/api/${crate}/index.html" ] || die "no crate page" "the $1 reference has no index.html and no crate page to send /api/ to."
+  printf '<!DOCTYPE html>\n<html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=%s/index.html"><title>API reference</title></head>\n<body><a href="%s/index.html">API reference</a></body></html>\n' \
+    "${crate}" "${crate}" > "${site}/api/index.html"
+}
+
 # build [<site>]: inside the image, at the repository root; the command or the hub driver the builder names, then check <site>.
 docs_site_build() {
   case "${DOCS_BUILDER:-}" in
@@ -116,7 +153,10 @@ docs_site_build() {
     rustdoc) _docs_site_rustdoc ;;
     python) bash "${DOCS_SITE_HUB}/linux/scripts/02-toolchain/python/ci_build_docs.sh" ;;
     dartdoc) _docs_site_dartdoc ;;
-    markdown) bash "${DOCS_SITE_HUB}/linux/scripts/build-markdown-site.sh" ;;
+    markdown)
+      bash "${DOCS_SITE_HUB}/linux/scripts/build-markdown-site.sh"
+      [ -z "${DOCS_API}" ] || _docs_site_api "${DOCS_API}"
+      ;;
     *) die "unknown builder" "builder must be rustdoc, python, dartdoc or markdown, got '${DOCS_BUILDER}'." ;;
   esac
   [ -n "${1:-}" ] || return 0
@@ -171,6 +211,10 @@ docs_site_check() {
   esac
   command -v node >/dev/null 2>&1 || die "no node" "the sidebar check runs on node, which the family image carries."
   node "${DOCS_SITE_HUB}/linux/scripts/check-docs-sidebars.js" "${site}"
+  # A markdown site's API reference has its own layout, so the check runs over it on its own.
+  if [ -e "${site}/api/crates.js" ] || [ -e "${site}/api/static-assets/docs.dart.js" ]; then
+    node "${DOCS_SITE_HUB}/linux/scripts/check-docs-sidebars.js" "${site}/api"
+  fi
 }
 
 # _docs_site_live_fixtures <dir>: ModelANT's two_cats.jpg, checked through the parity lock, and the tiny GenAI model, for an inference hook.
