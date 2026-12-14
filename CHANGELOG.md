@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The chain autopilot
+
+- New `linux/scripts/chain-autopilot.sh` (owner directive): builds develop's tip one arch at a time, and publishes each green wrapper while the next chain runs.
+- Pushes only `:latest-<arch>`, after a digest pin and the image-env gate; the index moves only over one commit's arches, through every manifest gate.
+- New suite `test-chain-autopilot.sh`; ten mutants. Docs: [`linux-cross-builds.md` § The chain autopilot](docs/linux-cross-builds.md#the-chain-autopilot).
+
 ## 2026-12-14 — Renovate clones the hub's docs submodule
 
 - Lock maintenance #733 failed its artifact update: `docs/uv.lock` takes the Sphinx theme by path from `third_party/DocumANTation`, which Renovate did not clone.

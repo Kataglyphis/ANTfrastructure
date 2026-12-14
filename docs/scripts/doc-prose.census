@@ -152,10 +152,10 @@ docs/linux-build-basics.md | avg-sentence | 19.0
 docs/linux-build-basics.md | long-share | 12.8
 docs/linux-build-basics.md | ids-per-k | 3.2
 docs/linux-build-basics.md | bold-per-k | 5.1
-docs/linux-cross-builds.md | avg-sentence | 18.6
-docs/linux-cross-builds.md | long-share | 11.8
-docs/linux-cross-builds.md | ids-per-k | 4.1
-docs/linux-cross-builds.md | bold-per-k | 8.8
+docs/linux-cross-builds.md | avg-sentence | 18.5
+docs/linux-cross-builds.md | long-share | 11.5
+docs/linux-cross-builds.md | ids-per-k | 4.0
+docs/linux-cross-builds.md | bold-per-k | 8.7
 docs/linux-host-setup.md | avg-sentence | 17.2
 docs/linux-host-setup.md | long-share | 9.3
 docs/linux-host-setup.md | ids-per-k | 3.2
