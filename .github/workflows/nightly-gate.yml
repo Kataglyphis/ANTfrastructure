@@ -1,0 +1,58 @@
+# Whether a nightly run of develop has work: an API comparison with the caller's earlier runs. See docs/branch-and-release-strategy.md#nightly
+name: Nightly · gate (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      force:
+        description: Run the lanes even when develop did not move since the earlier completed run.
+        type: boolean
+        default: false
+    outputs:
+      run:
+        description: "'true' when the lanes should run, 'false' when the earlier run already graded this commit."
+        value: ${{ jobs.changed.outputs.run }}
+      previous-sha:
+        description: The commit of the newest earlier completed run on develop, cancelled runs left out; empty when none.
+        value: ${{ jobs.changed.outputs.previous-sha }}
+      previous-conclusion:
+        description: That run's conclusion; the Nightly verdict copies it when run is 'false'.
+        value: ${{ jobs.changed.outputs.previous-conclusion }}
+
+# The calling job grants actions: read; the runs list of a private repository needs it.
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  changed:
+    name: Did develop move
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+      previous-sha: ${{ steps.decide.outputs.previous-sha }}
+      previous-conclusion: ${{ steps.decide.outputs.previous-conclusion }}
+    steps:
+      # The hub grades its own commit's script; every other caller takes develop's, the ref it calls this workflow at.
+      - name: Get the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Kataglyphis/ANTfrastructure
+          ref: ${{ github.repository == 'Kataglyphis/ANTfrastructure' && github.sha || 'develop' }}
+          path: nightly-gate-tools
+          sparse-checkout: linux/scripts/nightly-changed.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Compare with the earlier completed runs
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          FORCE: ${{ inputs.force }}
+        run: bash nightly-gate-tools/linux/scripts/nightly-changed.sh
