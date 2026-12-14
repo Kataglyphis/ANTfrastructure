@@ -77,6 +77,7 @@ commit changes only docs. The hub's own caller is `.github/workflows/docs.yml`.
 |---|---|---|
 | `command` | `''` | Builds the site: `bash -lc` in the family image at the repository root |
 | `builder` | `''` | A hub driver instead: `rustdoc` (`cargo_build_doc.sh`, site `target/doc`), `python` (`ci_build_docs.sh`, site `docs/build/html`), `dartdoc` (`doc/api` cleared, then `dartdoc_build_main` with DocumANTation's theme after `flutter pub get`, `images/` copied when the repository has one, site `doc/api`) or `markdown` (the repository's Markdown, site `.docs-markdown/html`; [§ The markdown builder](#the-markdown-builder)) |
+| `api` | `''` | `builder: markdown`: `rustdoc` or `dartdoc` builds that API reference into the site's `api/`, with an "API reference" sidebar entry ([§ The markdown builder](#the-markdown-builder)). `docs-site.sh plan` refuses it with any other builder or value |
 | `guides` | `''` | `builder: dartdoc` or `rustdoc`: the Markdown guides rendered beside the API pages, one `<source>\|<slug>\|<nav title>` per line (a YAML `\|` block), sources relative to the repository root. dartdoc writes `guide-<slug>.html` at the site root; rustdoc writes it beside the root package's `<crate>/index.html`, whose page it reuses, and lists every guide atop each page's sidebar. `docs-site.sh plan` refuses it with any other source, a source outside the checkout, and a slug that is not `[A-Za-z0-9_-]` |
 | `artifact` | `''` | A site an earlier job of the run uploaded; nothing is built |
 | `site-dir` | `''` | The built site, relative to the repository root; required with `command`, empty with `artifact` |
@@ -91,7 +92,7 @@ commit changes only docs. The hub's own caller is `.github/workflows/docs.yml`.
 | `await-green` | `false` | Publish only once the commit's other push runs are green. See `await-green` above |
 | `await-green-timeout-minutes` | `180` | How long `await-green` waits before it fails. A whole number from 1 to 350; its job stops at 360 |
 | `await-green-jobs` | `''` | With `await-green`: job names, one per line, that must pass. Without one, nothing publishes |
-| `publish-timeout-minutes` | `30` | The publish job's limit. An upload it cuts off saves no sync state, so a file too large to finish in time is retried from scratch on every run: BeschleunigerBallett's 61 MB demo scene at about 74 kB/s never landed under 30 |
+| `publish-timeout-minutes` | `30` | The publish job's limit. An upload it cuts off saves no sync state, so a file too large to finish in time is retried from scratch on every run |
 | `server-dir` | `''` | Remote directory; empty is the FTP login directory, every family site's docroot |
 | `submodules` | `recursive` | `actions/checkout` submodules. Pass a value as an expression (`${{ 'true' }}`): actionlint reads a bare `'true'` as a bool |
 | `container-args` | `''` | Extra `docker run` arguments for the build, verbatim: never untrusted text |
@@ -114,38 +115,58 @@ with their deploy steps (below).
 
 ### Moving a repository onto it
 
-What each repository changes, read 2026-10-19 from its `develop`. Each one seeds
-`link-allow` from its first run's findings (`verify_site_links.py <site> --print-keys`) or
-fixes them.
+Every family site calls this workflow. A repository that moves onto it seeds `link-allow` from its
+first run's findings (`verify_site_links.py <site> --print-keys`), or fixes them.
 
-| Repository | Today | Change |
+| Repository | Caller | Source |
 |---|---|---|
-| ANTfrastructure | `linux-x64.yml` called `build-docs.yml` under a cancelling group | done: `docs.yml`, `command: bash linux/scripts/build-docs.sh`, `site-dir: docs/_build/html`, `hub-path: .` |
-| OrchestrANT, WebDavClient | `python-ci-linux.yml` published from its x64 build job, on any push | nothing: its new `docs` job calls this workflow with `artifact: python-docs-site` and publishes on `develop` and `main` only; optional `docs-link-allow` |
-| OxidANT | `reusable-linux.yml` built rustdoc and published with `continue-on-error: true` | a `docs.yml` with `builder: rustdoc`; the `docs` input, both docs steps and the three secrets leave `reusable-linux.yml` and `linux-x64.yml`. Its 11-crate site has 20 `missing <module>/dispatcher` keys from `tracing`'s blanket-impl docs, so it needs an allow file. Since 2026-10-21 its eight `docs/` pages ride along as `guides` |
-| OmniAccelerANT | `reusable-linux.yml` published `doc/api` after the whole native lane | a `docs.yml` with `command: bash scripts/linux/generate-docs.sh`, `site-dir: doc/api`; `run-docs` off, the deploy step and its three secrets go |
-| AccelerANTgine | `reusable-linux.yml` published from the clang x64 build, whose docs carry its coverage, on every event but a dispatch, pull requests included | artifact mode: the deploy step becomes an `upload-artifact` of `docs/build/html/` named `accelerantgine-docs-site` (`include-hidden-files: true`, `if-no-files-found: error`), and `linux-x64.yml` gets a `docs` job that `needs: build-ubuntu26_04_clang-x64` with `artifact: accelerantgine-docs-site` |
-| BeschleunigerBallett | `reusable-linux.yml` published on every event but a dispatch, pull requests included, with `continue-on-error: true` | artifact mode as AccelerANTgine: upload `docs/build/html/` as `bb-docs-site` after the wasm budget step; `linux-x64.yml` gets a `docs` job, `needs: build-x64`, `if: ${{ !cancelled() }}` |
-| ANThology | `docs.yml` ran `dart doc` after the Dart checks, in the same job | done (c3615ca): a `docs` job with `command: bash scripts/build-docs.sh`, `site-dir: doc/api`, because the builder took no guide list then. It can move to `builder: dartdoc` with `guides: docs/getting-started.md\|getting-started\|Getting started`: run twice in `:latest` over its checkout, 1071 documents, 0 findings, 57 s, the rebuild 29 s |
-| jotrockenmitlocken | `web.yml` published `doc/api` with no `if:`, after the whole web build | a `docs` job with `command: bash scripts/ci-container-steps.sh dart-doc`, `site-dir: doc/api`, `container-args: --platform linux/amd64`, secrets from `DOC_WEBSITE_*`. Its three web-app deploys stay on `deploy-over-ftp`: an app ships its own `.htaccess` |
+| ANTfrastructure | `docs.yml` | `command: bash linux/scripts/build-docs.sh`, `hub-path: .` |
+| OrchestrANT, WebDavClient | the hub's `python-ci-linux.yml` | `artifact: python-docs-site` |
+| OxidANT | `docs.yml` | `builder: rustdoc` with `guides` |
+| OmniAccelerANT | `docs.yml` | `command: bash scripts/linux/build-docs-site.sh` |
+| AccelerANTgine, BeschleunigerBallett | a `docs` job in `linux-x64.yml` | the artifact of their Linux build |
+| ANThology | `docs.yml` | `command: bash scripts/build-docs.sh` |
+| jotrockenmitlocken | a `docs` job in `web.yml` | `command: bash scripts/ci-container-steps.sh dart-doc` |
+| ModelANT, AssetANT | `docs-pages.yml` | `builder: markdown` |
 
 DocumANTation publishes to GitHub Pages and is not an FTP site.
 
 ## The markdown builder
 
-`builder: markdown` builds a site from a repository whose docs are its Markdown: no `conf.py`,
-no Sphinx project, nothing to keep in step. `linux/scripts/build-markdown-site.sh` runs
-`stage_markdown_site.py`, then `build-docs.sh` over the staged tree with the hub's docs stack
-and DocumANTation's theme:
+`builder: markdown` builds a site from a repository's Markdown: no `conf.py`, no Sphinx project.
+`linux/scripts/build-markdown-site.sh` runs `stage_markdown_site.py`, then `build-docs.sh` over the
+staged tree with the hub's docs stack and DocumANTation's theme.
 
-- `README.md` is the start page; its HTML `<h1>` becomes the page title.
-- Every other tracked `.md` page keeps its path, `docs/` first, then `CHANGELOG.md`,
-  `BACKLOG.md` and `AGENTS.md` last. `third_party/` and `.github/` are not pages.
-- A link to a staged page stays on the site. A link to any other tracked file or directory,
-  such as `LICENSE` or `scripts/`, becomes its GitHub URL on `develop`. A GitHub URL of a staged page
-  becomes a site link.
-- `images/` is copied, and `images/logo.svg` is the site's logo.
-- Sphinx runs with `-W`: a link to nothing fails the build.
+The start page is the README:
+
+- Its HTML `<h1>` becomes the page title, and the header's tagline the hero line under it.
+- The header's logo is dropped, since the sidebar shows `images/logo.svg`.
+- The generated badge block between the `readme-badges` markers is dropped. GitHub keeps it.
+
+The other pages and their links:
+
+- Every other tracked `.md` page keeps its path: `docs/` first, then `CHANGELOG.md`, `BACKLOG.md`
+  and `AGENTS.md` last. `third_party/` and `.github/` are not pages.
+- A link to a staged page stays on the site, and a GitHub URL of a staged page becomes a site link.
+- A link to any other tracked file or directory, such as `LICENSE` or `scripts/`, becomes its
+  GitHub URL on `develop`.
+- A link into a family submodule, such as `third_party/ANTfrastructure/docs/INDEX.md`, lands on that
+  page of the repository's own docs site. DocumANTation's `family.json` says where each site
+  publishes its pages. A page it does not publish gets the GitHub URL on `develop`, and so does
+  every page while the hub's pin lacks `family.json`. Links into other projects' submodules stay
+  as written.
+- `images/` is copied. Sphinx runs with `-W`, so a link to nothing fails the build.
+
+`api: rustdoc` or `api: dartdoc` adds the API reference:
+
+1. The stager adds an "API reference" entry to the sidebar, before the tail pages, with a stub
+   page at `api/index.md`. It refuses a repository that has its own pages under `api/`.
+2. After the Sphinx build, `docs-site.sh` runs the hub's driver (`cargo_build_doc.sh` or
+   `dartdoc_build_main`) and copies its output over the site's `api/`.
+3. rustdoc writes no `index.html`, so `api/index.html` sends the reader to the root package's crate
+   page, or to the first crate in `crates.js`.
+4. The link gate checks the whole site. The [sidebar check](#the-sidebar-toggle-check) runs over the
+   Sphinx pages and, in its own layout, over `api/`.
 
 Locally, from the repository root: `bash third_party/ANTfrastructure/linux/scripts/build-markdown-site.sh`,
 then open `.docs-markdown/html/index.html`. Outside the image it syncs the hub's `docs/uv.lock`.
@@ -155,7 +176,7 @@ Keep `.docs-markdown/` in `.gitignore`.
 
 `.github/workflows/docs-pages.yml` builds with `build-docs.yml` (`publish: false`) and deploys the
 checked site to GitHub Pages, for a repository with no FTP site of its own. It takes `command` or
-`builder` and the build inputs `guides`, `site-dir`, `link-allow` and `submodules`; the hub's
+`builder` and the build inputs `api`, `guides`, `site-dir`, `link-allow` and `submodules`; the hub's
 `.htaccess` and 404 page stay out, since Pages is no Apache. It deploys a push to `develop` or
 `main`, never a pull request. A dispatch or a scheduled run deploys with `publish-on-dispatch` or
 `publish-on-schedule`.

@@ -1,0 +1,251 @@
+{
+  "version": 10,
+  "$comment": "Hidden bases only: a consumer includes this file and keeps its visible presets. See cmake/README.md#presets",
+  "configurePresets": [
+    {
+      "name": "kataglyphis-sccache",
+      "hidden": true,
+      "cacheVariables": {
+        "COMPILER_CACHE": "sccache"
+      }
+    },
+    {
+      "name": "kataglyphis-linux",
+      "hidden": true,
+      "inherits": "kataglyphis-sccache",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_VERBOSE_MAKEFILE": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "kataglyphis-linux-clang",
+      "hidden": true,
+      "inherits": "kataglyphis-linux",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++"
+      }
+    },
+    {
+      "name": "kataglyphis-linux-gnu",
+      "hidden": true,
+      "inherits": "kataglyphis-linux",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_CXX_COMPILER": "g++"
+      }
+    },
+    {
+      "name": "kataglyphis-windows-clang-cl",
+      "hidden": true,
+      "inherits": "kataglyphis-sccache",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_VERBOSE_MAKEFILE": "ON",
+        "CMAKE_C_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang-cl"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "kataglyphis-debug",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILD_TESTING": "TRUE"
+      }
+    },
+    {
+      "name": "kataglyphis-profile",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "BUILD_TESTING": "TRUE"
+      }
+    },
+    {
+      "name": "kataglyphis-relwithdebinfo",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "BUILD_TESTING": "FALSE"
+      }
+    },
+    {
+      "name": "kataglyphis-release",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_TESTING": "FALSE"
+      }
+    },
+    {
+      "name": "kataglyphis-hardening",
+      "hidden": true,
+      "cacheVariables": {
+        "myproject_ENABLE_HARDENING": "ON"
+      }
+    },
+    {
+      "name": "kataglyphis-coverage",
+      "hidden": true,
+      "$comment": "Coverage stays off unless a preset inherits this block; no composed base does.",
+      "cacheVariables": {
+        "myproject_ENABLE_COVERAGE": "ON"
+      }
+    },
+    {
+      "name": "kataglyphis-tsan",
+      "hidden": true,
+      "$comment": "Sanitizers.cmake drops TSan beside ASan, so ASan goes off here.",
+      "cacheVariables": {
+        "myproject_ENABLE_SANITIZER_THREAD": "ON",
+        "myproject_ENABLE_SANITIZER_ADDRESS": "OFF"
+      }
+    },
+    {
+      "name": "kataglyphis-linux-debug-clang",
+      "hidden": true,
+      "inherits": ["kataglyphis-linux-clang", "kataglyphis-debug"],
+      "binaryDir": "${sourceDir}/build/",
+      "installDir": "${sourceDir}/build/"
+    },
+    {
+      "name": "kataglyphis-linux-profile-clang",
+      "hidden": true,
+      "inherits": ["kataglyphis-linux-clang", "kataglyphis-profile"],
+      "binaryDir": "${sourceDir}/build/",
+      "installDir": "${sourceDir}/build/"
+    },
+    {
+      "name": "kataglyphis-linux-relwithdebinfo-clang",
+      "hidden": true,
+      "inherits": ["kataglyphis-linux-clang", "kataglyphis-relwithdebinfo"],
+      "binaryDir": "${sourceDir}/build/",
+      "installDir": "${sourceDir}/build/"
+    },
+    {
+      "name": "kataglyphis-linux-release-clang",
+      "hidden": true,
+      "inherits": ["kataglyphis-linux-clang", "kataglyphis-release"],
+      "binaryDir": "${sourceDir}/build/",
+      "installDir": "${sourceDir}/build/"
+    },
+    {
+      "name": "kataglyphis-linux-debug-tsan-clang",
+      "hidden": true,
+      "inherits": ["kataglyphis-linux-clang", "kataglyphis-debug", "kataglyphis-tsan"],
+      "binaryDir": "${sourceDir}/build-tsan-clang/",
+      "installDir": "${sourceDir}/build-tsan-clang/"
+    },
+    {
+      "name": "kataglyphis-linux-fuzz-clang",
+      "hidden": true,
+      "$comment": "FuzzTest's fuzzing mode brings its own ASan; fuzz.yml and fuzztest-run.sh default to build-fuzz.",
+      "inherits": ["kataglyphis-linux-clang", "kataglyphis-debug"],
+      "binaryDir": "${sourceDir}/build-fuzz/",
+      "installDir": "${sourceDir}/build-fuzz/",
+      "cacheVariables": {
+        "KATAGLYPHIS_FUZZING_MODE": "ON",
+        "myproject_ENABLE_SANITIZER_ADDRESS": "OFF",
+        "myproject_ENABLE_SANITIZER_UNDEFINED": "OFF",
+        "myproject_ENABLE_COVERAGE": "OFF"
+      }
+    },
+    {
+      "name": "kataglyphis-linux-debug-gnu",
+      "hidden": true,
+      "inherits": ["kataglyphis-linux-gnu", "kataglyphis-debug"],
+      "binaryDir": "${sourceDir}/build/",
+      "installDir": "${sourceDir}/build/"
+    },
+    {
+      "name": "kataglyphis-linux-profile-gnu",
+      "hidden": true,
+      "inherits": ["kataglyphis-linux-gnu", "kataglyphis-profile"],
+      "binaryDir": "${sourceDir}/build/",
+      "installDir": "${sourceDir}/build/"
+    },
+    {
+      "name": "kataglyphis-linux-relwithdebinfo-gnu",
+      "hidden": true,
+      "inherits": ["kataglyphis-linux-gnu", "kataglyphis-relwithdebinfo"],
+      "binaryDir": "${sourceDir}/build/",
+      "installDir": "${sourceDir}/build/"
+    },
+    {
+      "name": "kataglyphis-linux-release-gnu",
+      "hidden": true,
+      "inherits": ["kataglyphis-linux-gnu", "kataglyphis-release"],
+      "binaryDir": "${sourceDir}/build/",
+      "installDir": "${sourceDir}/build/"
+    },
+    {
+      "name": "kataglyphis-linux-riscv64-cross",
+      "hidden": true,
+      "$comment": "riscv64_cross_env exports the toolchain file; see docs/riscv64-cross-test-lanes.md",
+      "inherits": ["kataglyphis-linux", "kataglyphis-debug"],
+      "toolchainFile": "$env{RISCV64_CMAKE_TOOLCHAIN_FILE}",
+      "binaryDir": "${sourceDir}/build-riscv64/",
+      "installDir": "${sourceDir}/build-riscv64/",
+      "cacheVariables": {
+        "Rust_CARGO_TARGET": "riscv64gc-unknown-linux-gnu",
+        "myproject_ENABLE_COVERAGE": "OFF",
+        "myproject_ENABLE_SANITIZER_ADDRESS": "OFF",
+        "myproject_ENABLE_SANITIZER_UNDEFINED": "OFF"
+      }
+    },
+    {
+      "name": "kataglyphis-windows-debug-clang-cl",
+      "hidden": true,
+      "inherits": ["kataglyphis-windows-clang-cl", "kataglyphis-debug"],
+      "binaryDir": "${sourceDir}/build-clangcl-debug/",
+      "installDir": "${sourceDir}/build-clangcl-debug/"
+    },
+    {
+      "name": "kataglyphis-windows-profile-clang-cl",
+      "hidden": true,
+      "inherits": ["kataglyphis-windows-clang-cl", "kataglyphis-profile"],
+      "binaryDir": "${sourceDir}/build-clangcl-profile/",
+      "installDir": "${sourceDir}/build-clangcl-profile/"
+    },
+    {
+      "name": "kataglyphis-windows-relwithdebinfo-clang-cl",
+      "hidden": true,
+      "inherits": ["kataglyphis-windows-clang-cl", "kataglyphis-relwithdebinfo"],
+      "binaryDir": "${sourceDir}/build-clangcl-relwithdebinfo/",
+      "installDir": "${sourceDir}/build-clangcl-relwithdebinfo/"
+    },
+    {
+      "name": "kataglyphis-windows-release-clang-cl",
+      "hidden": true,
+      "inherits": ["kataglyphis-windows-clang-cl", "kataglyphis-release"],
+      "binaryDir": "${sourceDir}/build-clangcl-release/",
+      "installDir": "${sourceDir}/build-clangcl-release/"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "kataglyphis-test",
+      "hidden": true,
+      "$comment": "A consumer names each visible test preset test-<its configure preset>.",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    }
+  ]
+}

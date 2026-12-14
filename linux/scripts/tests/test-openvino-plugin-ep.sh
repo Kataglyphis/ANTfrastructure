@@ -8,7 +8,7 @@ ROOT="${TESTS_DIR}/../.."
 DF="${ROOT}/Dockerfile.media"
 IFS=$'\n\t'
 
-# cmake/deps.cmake of onnxruntime-ep-openvino v1.8.1, recorded: three git dependencies, googletest made available unconditionally.
+# cmake/deps.cmake of onnxruntime-ep-openvino v1.9.0, recorded: three git dependencies, googletest made available unconditionally.
 plugin_ep_declared_git "${TESTS_DIR}/fixtures/onnxruntime-ep-openvino-deps.cmake.txt" > "${_T}/declared.txt"
 
 t_case "versions.env's pins seed exactly the repositories and tags upstream declares, googletest included"

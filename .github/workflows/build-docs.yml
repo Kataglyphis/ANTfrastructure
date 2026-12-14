@@ -21,6 +21,12 @@ on:
           DocumANTation theme, site doc/api).
         type: string
         default: ''
+      api:
+        description: >-
+          builder markdown: rustdoc or dartdoc builds that API reference with the hub's driver into
+          the site's api/, with an "API reference" entry in the sidebar.
+        type: string
+        default: ''
       guides:
         description: >-
           builder dartdoc or rustdoc: the Markdown guides rendered beside the API pages, one
@@ -157,6 +163,7 @@ jobs:
     env:
       DOCS_COMMAND: ${{ inputs.command }}
       DOCS_BUILDER: ${{ inputs.builder }}
+      DOCS_API: ${{ inputs.api }}
       DOCS_GUIDES: ${{ inputs.guides }}
       DOCS_ARTIFACT: ${{ inputs.artifact }}
       DOCS_SITE_DIR: ${{ inputs.site-dir }}
@@ -206,7 +213,7 @@ jobs:
         if: inputs.artifact == ''
         uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop
         with:
-          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES ${{ inputs.container-args }}
+          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES ${{ inputs.container-args }}
           # One command: script is docker run's argv, so a shell && would run its second half on the runner.
           script: bash ${{ steps.plan.outputs.hub }}/linux/scripts/docs-site.sh build ${{ steps.plan.outputs.site-dir }}
 
