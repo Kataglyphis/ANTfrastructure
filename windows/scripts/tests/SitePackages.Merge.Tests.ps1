@@ -30,13 +30,6 @@ function script:Invoke-InMergeDir([scriptblock]$Body) {
     Invoke-InTestDir { param($d) & $Body (Join-Path $d 'dest') (Join-Path $d 'core') (Join-Path $d 'tvm') }
 }
 
-# The exact spelling of every file under -Root, ordinal order, comma-joined.
-function script:Get-ExactListing([string]$Root) {
-    $names = [string[]]@(Get-ChildItem -LiteralPath $Root -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath($Root, $_.FullName) -replace '\\', '/' })
-    [Array]::Sort($names, [StringComparer]::Ordinal)
-    return $names -join ','
-}
-
 Describe 'Get-DistInfoVersion and Find-SitePackagesVersionConflict' {
 
     It 'reads the PEP 503 name and the version off each dist-info directory, and skips other directories' {
@@ -112,7 +105,7 @@ Describe 'Merge-SitePackageTree' {
             New-CythonBranch $core 'core' @{ 'README.txt' = 'base'; 'av/__init__.py' = 'core' }
             New-CythonBranch $tvm 'tvm-wins' @{ 'README.txt' = 'base'; 'tvm/__init__.py' = 'tvm' }
             Merge-SitePackageTree -Source $core, $tvm -Destination $dest *> $null
-            Assert-Equal 'Cython/Shadow.py,README.txt,av/__init__.py,cython-3.3.0.dist-info/RECORD,tvm/__init__.py' (Get-ExactListing $dest)
+            Assert-Equal 'Cython/Shadow.py,README.txt,av/__init__.py,cython-3.3.0.dist-info/RECORD,tvm/__init__.py' (Get-TestOrdinalListing -Root $dest -Recurse)
             Assert-Equal 'tvm-wins' ([IO.File]::ReadAllText((Join-Path $dest 'Cython\Shadow.py'))) 'the later branch wins a file both carry'
             Assert-Equal 0 $global:LASTEXITCODE "robocopy's success code must not leak"
         }
@@ -123,7 +116,7 @@ Describe 'Merge-SitePackageTree' {
             New-CythonBranch $core 'core'
             New-SitePackagesFixture -Root $tvm -DistInfo 'Cython-3.2.9.dist-info'
             Assert-Throws { Merge-SitePackageTree -Source $core, $tvm -Destination $dest *> $null } -MessagePattern '(?s)mixed install.*cython is 3\.3\.0'
-            Assert-Equal '' (Get-ExactListing $dest) 'nothing was copied'
+            Assert-Equal '' (Get-TestOrdinalListing -Root $dest -Recurse) 'nothing was copied'
         }
     }
 

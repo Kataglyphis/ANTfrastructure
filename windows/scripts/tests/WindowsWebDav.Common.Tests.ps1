@@ -105,6 +105,48 @@ Describe 'WindowsWebDav.Common' {
     }
   }
 
+  Context 'Get-WebDavEnvironmentSettings' {
+    BeforeAll {
+      # Every spelling is set or cleared, so the runner's own WebDAV variables never reach a case.
+      function Get-WebDavSettingsFrom {
+        param([hashtable]$Values)
+        $vars = @{}
+        foreach ($name in 'WEBDAV_HOSTNAME', 'WEB_DAV_HOSTNAME', 'WEBDAV_USERNAME', 'WEB_DAV_USERNAME', 'WEBDAV_PASSWORD',
+          'WEB_DAV_PASSWORD', 'REMOTE_BASE_PATH', 'WEB_DAV_REMOTE_BASE_PATH', 'WEBDAV_LOCAL_BASE_PATH', 'WEB_DAV_LOCAL_BASE_PATH') {
+          $vars[$name] = $Values[$name]
+        }
+        Invoke-WithEnv $vars { Get-WebDavEnvironmentSettings -WorkspacePath 'D:\workspace' }
+      }
+    }
+
+    It 'takes each WEBDAV_* spelling first and defaults the local folder to the workspace' {
+      $settings = Get-WebDavSettingsFrom @{ WEBDAV_HOSTNAME = 'dav.a'; WEB_DAV_HOSTNAME = 'dav.b'; WEBDAV_USERNAME = ''
+        WEB_DAV_USERNAME = 'bob'; WEBDAV_PASSWORD = 'pw'; WEB_DAV_REMOTE_BASE_PATH = 'certs' }
+      $settings.Host | Should -Be 'dav.a'
+      $settings.User | Should -Be 'bob'
+      $settings.Pass | Should -Be 'pw'
+      $settings.Remote | Should -Be 'certs'
+      $settings.Local | Should -Be 'D:\workspace'
+    }
+
+    It 'keeps an explicit local folder, the WEBDAV_* spelling first' {
+      $settings = Get-WebDavSettingsFrom @{ WEB_DAV_HOSTNAME = 'h'; WEB_DAV_USERNAME = 'u'; WEB_DAV_PASSWORD = 'p'
+        REMOTE_BASE_PATH = 'r'; WEBDAV_LOCAL_BASE_PATH = 'E:\one'; WEB_DAV_LOCAL_BASE_PATH = 'E:\two' }
+      $settings.Local | Should -Be 'E:\one'
+      $settings.Remote | Should -Be 'r'
+    }
+
+    It 'returns nothing while the host, user, password or remote is unset' {
+      $complete = @{ WEB_DAV_HOSTNAME = 'h'; WEB_DAV_USERNAME = 'u'; WEB_DAV_PASSWORD = 'p'; WEB_DAV_REMOTE_BASE_PATH = 'r' }
+      Get-WebDavSettingsFrom $complete | Should -Not -BeNullOrEmpty
+      foreach ($missing in @($complete.Keys)) {
+        $values = $complete.Clone()
+        $values.Remove($missing)
+        Get-WebDavSettingsFrom $values | Should -BeNullOrEmpty -Because "$missing is unset"
+      }
+    }
+  }
+
   Context 'Get-WebDavClientRequirement' {
     It 'installs the pinned commit from its source archive, never through git' {
       # A git requirement recurses into the client's old submodule chain and hits Git for Windows' gitdir limit.

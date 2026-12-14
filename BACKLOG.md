@@ -2721,6 +2721,17 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       checks that at configure time (a runtime test cannot, `cargo test` always unwinds), and lets a superproject
       override MANIFEST; plus `CARGO_TEST_ARGS` in `cargo_test.sh` and a `tsan-aslr` input on
       `prepare-linux-ci-host`. Blocked until AccelerANTgine's text pilot nears its bridge.
+- [ ] **CON350 — one Windows driver for the CMake products** [M, ★★; owner decision 2026-12-13]. **In source
+      since 2026-12-13:** `Invoke-CmakeProductBuild.ps1` over `WindowsCMakeProduct.Common.psm1` runs a CMake product's
+      configurations, gates, portable bundle, staged cross tests and MSIX from its `Build-Windows.config.psd1`, with
+      named hook functions (`docs/cmake-product-build.md`). `New-StagedTestTree` stages the cross test tree, and
+      `Invoke-StagedTests.ps1` resolves the debug CRT for a `debug_crt` entry. Left: the C++ consumers
+      replace their `Build-Windows.ps1` bodies with the thin wrapper, move their pins and follow the new step names
+      (CHANGELOG); a Windows x64 and an arm64 cross run of each, diffed against its develop baseline, proves parity.
+      Docs that land with those PRs, since the hub docs describe the consumers' own scripts until then: the C++
+      consumers' rows of `gpl-windows-installers.md` name the hook functions and the hub step; `windows-cross-builds.md`
+      says the consumers run the driver, names their `Bundle.RequireCompleteInstall` and their run jobs' `debug_crt`
+      entries in place of the debug CRT they put on PATH.
 - [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 shipped `KataglyphisFuzzTest.cmake`.
       AccelerANTgine #20 is closed and BeschleunigerBallett #63 is superseded. In source 2026-12-13:
       `kataglyphis_add_fuzztest` fails the configure below FuzzTest's `absl_TAG`, defines `NOMINMAX` on FuzzTest's
@@ -2735,12 +2746,13 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `Lavapipe.HostLoaderOnly.Tests.ps1`, twelve recipes), and four docs now say what the consumers adopt: root
       selection, the workspace config, the `CrashDump` include and the bash harness. Left: BeschleunigerBallett sets
       `vulkan-loader: true` and drops its own VulkanRT-ARM64 download; both consumers move their pins and take the
-      rest of the move (their BACKLOGs). Follow-ups, none in source yet: (a) `CrashDump.cmake` takes the handler path
-      inside `kataglyphis_add_crash_dump` from `CMAKE_CURRENT_FUNCTION_LIST_DIR`, or fails when it is empty, with a
-      sibling-directory case in `test-cmake-crash-dump.sh`; BeschleunigerBallett's Debug `compileTestSuite` silently
-      lost the handler this way. (b) `Get-BuildWorkspaceConfig` falls back to the repo root when no workspace variable
-      is named, instead of reading the whole `Env:` drive, with a case in `WindowsConfig.Common.Tests.ps1`. (c) A skip
-      mode in `verify-test-reports.py` for pytest JUnit, so AccelerANTgine's `check-junit-skips.py` can go.
+      rest of the move (their BACKLOGs). Follow-ups, (a) and (c) not in source yet: (a) `CrashDump.cmake` takes
+      the handler path inside `kataglyphis_add_crash_dump` from `CMAKE_CURRENT_FUNCTION_LIST_DIR`, or fails when
+      it is empty, with a sibling-directory case in `test-cmake-crash-dump.sh`; BeschleunigerBallett's Debug
+      `compileTestSuite` silently lost the handler this way. (b) `Get-BuildWorkspaceConfig` falls back to the repo
+      root when no workspace variable is named, instead of reading the whole `Env:` drive, with a case in
+      `WindowsConfig.Common.Tests.ps1` (in source with CON350). (c) A skip mode in `verify-test-reports.py` for
+      pytest JUnit, so AccelerANTgine's `check-junit-skips.py` can go.
 - [ ] **CON349 — hidden CMake base presets both C++ consumers inherit** [M, ★★; owner, reuse program]. **In source
       since 2026-12-13:** `cmake/presets/KataglyphisPresets.json` holds 27 hidden `kataglyphis-*` configure presets
       and the `kataglyphis-test` test preset; a consumer includes it and keeps every visible name and resolved value

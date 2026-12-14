@@ -5,7 +5,7 @@
 
 Set-StrictMode -Version Latest
 
-foreach ($sibling in 'WindowsTargetArch.Common', 'WindowsMsvcRuntimeNotice.Common', 'WindowsMsiLicense.Common') {
+foreach ($sibling in 'WindowsTargetArch.Common', 'WindowsMsvcRuntimeNotice.Common', 'WindowsMsiLicense.Common', 'WindowsScripts.Shared') {
     Import-Module (Join-Path $PSScriptRoot "$sibling.psm1") -DisableNameChecking -ErrorAction Stop
 }
 
@@ -208,5 +208,108 @@ function New-PortableBundle {
     return [pscustomobject]@{ Bundle = $bundle; Packages = $packages; Added = $added; Installers = @($installers | ForEach-Object Name) }
 }
 
+function Get-StagedTestName([System.Collections.IDictionary]$Suite) {
+    if ($Suite['Name']) { return [string]$Suite['Name'] }
+    return Split-Path -Leaf ([string]$Suite['Source'])
+}
+
+# One tests.json entry; args, allowed_skips and debug_crt appear only when the row names them.
+function ConvertTo-StagedTestEntry {
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Suite)
+    if (-not $Suite['Kind']) { throw "The staged suite $(Get-StagedTestName $Suite) names no Kind (gtest, cargo, pytest or exitcode)" }
+    $entry = [ordered]@{ exe = Get-StagedTestName $Suite; kind = [string]$Suite['Kind'] }
+    if ($Suite.Contains('Args')) { $entry['args'] = [object[]]@($Suite['Args'] | Where-Object { $null -ne $_ }) }
+    # Presence, never truthiness: [] refuses every skip, while an entry without the key has none graded.
+    if ($Suite.Contains('AllowedSkips')) { $entry['allowed_skips'] = [object[]]@($Suite['AllowedSkips'] | Where-Object { $null -ne $_ }) }
+    if ($Suite['DebugCrt']) { $entry['debug_crt'] = [string]$Suite['DebugCrt'] }
+    return $entry
+}
+
+# Copies one suite under its staged name, plus its .pdb when the row asks; returns the source.
+function Copy-StagedTestSuite {
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Suite, [Parameter(Mandatory)][string]$Destination)
+    $source = [string]$Suite['Source']
+    # A crash dump's module+RVA frames get names only from the suite's PDB.
+    $pdb = if ($Suite['Pdb']) { [IO.Path]::ChangeExtension($source, '.pdb') }
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "No staged suite at $source" }
+    if ($pdb -and -not (Test-Path -LiteralPath $pdb -PathType Leaf)) { throw "No $pdb beside $source" }
+    Copy-Item -LiteralPath $source -Destination (Join-Path $Destination (Get-StagedTestName $Suite)) -ErrorAction Stop
+    if ($pdb) { Copy-Item -LiteralPath $pdb -Destination $Destination -ErrorAction Stop }
+    return $source
+}
+
+<#
+.SYNOPSIS
+    Copies -Directories recursively, then -Files, from -SourceRoot to the same relative paths under -Destination.
+.DESCRIPTION
+    The sources a staged suite reads at run time, which it finds by walking up from its own directory. / and \ both
+    separate a relative path.
+#>
+function Copy-StagedTestSources {
+    [CmdletBinding()]
+    param(
+        [string]$SourceRoot = '',
+        [Parameter(Mandatory)][string]$Destination,
+        [string[]]$Directories = @(),
+        [string[]]$Files = @()
+    )
+    $copies = @($Directories | ForEach-Object { @{ Rel = $_; Recurse = $true } }) + @($Files | ForEach-Object { @{ Rel = $_; Recurse = $false } })
+    if ($copies.Count -gt 0 -and -not $SourceRoot) { throw 'Copy-StagedTestSources needs -SourceRoot to copy from' }
+    foreach ($copy in $copies) {
+        $rel = $copy.Rel -replace '[\\/]', [IO.Path]::DirectorySeparatorChar
+        $target = Join-Path $Destination $rel
+        $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target)
+        Copy-Item -LiteralPath (Join-Path $SourceRoot $rel) -Destination $target -Recurse:$copy.Recurse -Force -ErrorAction Stop
+    }
+}
+
+<#
+.SYNOPSIS
+    The staged test tree container-ci-windows.yml's run job downloads: suites, their DLL closure, the runner and tests.json.
+.DESCRIPTION
+    In this order: -Suites, each with its .pdb when Pdb is set, then the DLLs they import, -Extra, the -DebugSuite with the
+    VS-toolset runtimes beside it, -Directories and -Files from -SourceRoot, Invoke-StagedTests.ps1, tests.json. A row is
+    @{ Source; Name; Kind; Args; AllowedSkips; Pdb; DebugCrt }, Name defaulting to Source's leaf; its entry carries args,
+    allowed_skips and debug_crt only when the row does. See docs/windows-cross-builds.md § Consumer cross lanes.
+.PARAMETER Extra
+    { param($Tests, $SearchDirectory) } after the closure: stages run-time files and returns the closure paths it copied.
+.OUTPUTS
+    [pscustomobject] Tests, Staged (the staged suite names), Closure and Manifest (the tests.json entries).
+#>
+function New-StagedTestTree {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Destination,
+        [Parameter(Mandatory)][System.Collections.IDictionary[]]$Suites,
+        [Parameter(Mandatory)][string[]]$SearchDirectory,
+        [ValidateSet('amd64', 'arm64')][string]$Arch = 'arm64',
+        [scriptblock]$Extra,
+        [System.Collections.IDictionary]$DebugSuite,
+        [string]$SourceRoot = '',
+        [string[]]$Directories = @(),
+        [string[]]$Files = @(),
+        [string]$VsRuntimeScript = (Join-Path $PSScriptRoot '..' 'build' 'Copy-Arm64VsRuntime.ps1'),
+        [string]$RunnerScript = (Join-Path $PSScriptRoot '..' 'build' 'Invoke-StagedTests.ps1')
+    )
+    $rows = @($Suites) + @(if ($DebugSuite) { $DebugSuite })
+    # Before the first copy, so a row without a Kind leaves no half-staged tree behind.
+    $manifest = @($rows | ForEach-Object { ConvertTo-StagedTestEntry -Suite $_ })
+    Initialize-BuildDirectory -Path $Destination -Empty
+    $sources = @(foreach ($suite in $Suites) { Copy-StagedTestSuite -Suite $suite -Destination $Destination })
+    $closure = @(Copy-PeImportClosure -Path $sources -SearchDirectory $SearchDirectory -Destination $Destination -Arch $Arch)
+    if ($Extra) { $closure += @(& $Extra $Destination $SearchDirectory) }
+    # The Debug (ASan) suite cannot run in the container; its VS-toolset runtimes travel beside it, the debug CRT does not.
+    if ($DebugSuite) {
+        $null = Copy-StagedTestSuite -Suite $DebugSuite -Destination $Destination
+        & $VsRuntimeScript -InstallDir $Destination -Flat | Out-Host
+    }
+    Copy-StagedTestSources -SourceRoot $SourceRoot -Destination $Destination -Directories $Directories -Files $Files
+    Copy-Item -LiteralPath $RunnerScript -Destination $Destination -ErrorAction Stop
+    ConvertTo-Json -InputObject $manifest -Depth 4 | Set-Content -LiteralPath (Join-Path $Destination 'tests.json') -Encoding utf8
+    return [pscustomobject]@{
+        Tests = $Destination; Staged = @($rows | ForEach-Object { Get-StagedTestName $_ }); Closure = $closure; Manifest = $manifest
+    }
+}
+
 Export-ModuleMember -Function Get-CrossConfigureArgs, Get-WindowsPackageArch, Get-ProductDllSearchPath, Get-PeImportClosure, Copy-PeImportClosure,
-    New-PortableBundle, Assert-InstallTreeLayout
+    New-PortableBundle, Assert-InstallTreeLayout, New-StagedTestTree, Copy-StagedTestSources
