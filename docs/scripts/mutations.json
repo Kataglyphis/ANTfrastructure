@@ -5770,8 +5770,8 @@
  {
   "id": "sccache.launcher-env-guarded",
   "target": "linux/scripts/01-core/cmake-cache-linker.sh",
-  "find": "      compiler_cache_launcher_env 2>/dev/null || true",
-  "replace": "      compiler_cache_launcher_env",
+  "find": "    compiler_cache_launcher_env || return $?\n    _accla_launcher",
+  "replace": "    compiler_cache_launcher_env\n    _accla_launcher",
   "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
   "why": "this file documents running WITHOUT 01-core and the next line falls back to ccache for exactly that reason; a bare call is rc 127 under set -e and aborts the stage instead of degrading"
  },
@@ -10934,16 +10934,16 @@
  {
   "id": "ort-chain.g2-genai-fetch-uv",
   "target": "linux/Dockerfile.media",
-  "find": "ort-provenance.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
-  "replace": "ort-provenance.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \\\n    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "find": "ort-provenance.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "replace": "ort-provenance.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \\\n    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
   "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
   "why": "GenAI's G2 RUN grades the uv cache the GenAI build RUN fetched into"
  },
  {
   "id": "ort-chain.g2-genai-fetch-pip",
   "target": "linux/Dockerfile.media",
-  "find": "    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
-  "replace": "    --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "find": "    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "replace": "    --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
   "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
   "why": "GenAI's G2 RUN grades the pip cache the GenAI build RUN fetched into"
  },
@@ -32107,8 +32107,8 @@
  {
   "id": "lib.cmake-linker-pins-env-launcher",
   "target": "linux/scripts/01-core/cmake-cache-linker.sh",
-  "find": "_accla_launcher=\"${CMAKE_CXX_COMPILER_LAUNCHER:-${CMAKE_C_COMPILER_LAUNCHER}}\"",
-  "replace": "_accla_launcher=\"\"",
+  "find": "local _accla_launcher=\"${CMAKE_CXX_COMPILER_LAUNCHER:-${CMAKE_C_COMPILER_LAUNCHER:-}}\"",
+  "replace": "local _accla_launcher=\"\"",
   "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
   "why": "a launcher that only travels in the environment loses to a FORCEd cache entry"
  },
@@ -77179,5 +77179,69 @@
   "replace": "\"${src_dir}/build/CMakeCache.txt\" 2>/dev/null && return 0",
   "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
   "why": "torch 2.15 keeps a forwarded USE_ as a STRING in the cache, stale once its dependent option drops"
+ },
+ {
+  "id": "cross-build.cache-linker-takes-the-resolvers-pick",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "  _flag_disabled \"${USE_CCACHE:-true}\" && return 0\n",
+  "replace": "  _flag_disabled \"${USE_CCACHE:-true}\" && return 0\n  command -v ccache >/dev/null 2>&1 || return 0\n",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "a stage with sccache but no ccache binary compiled uncached, its launcher never pinned"
+ },
+ {
+  "id": "cross-build.cache-linker-names-no-cache-tool",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "_accla_launcher=\"$(compiler_cache_launcher)\" || _accla_launcher=\"\"",
+  "replace": "_accla_launcher=\"$(compiler_cache_launcher)\" || _accla_launcher=ccache",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "a fallback named at the call site overrides the one resolver for every consumer"
+ },
+ {
+  "id": "cross-build.cache-linker-needs-the-resolver",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "  _accla_require_resolver || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "a caller that never loaded common.sh used to get ccache by name, with no warning of the missing wiring"
+ },
+ {
+  "id": "wheels-source.iree-takes-the-resolvers-pick",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "find": "    _iree_launcher=\"$(compiler_cache_launcher)\" || _iree_launcher=\"\"\n",
+  "replace": "    _iree_launcher=\"$(compiler_cache_launcher)\" || _iree_launcher=ccache\n",
+  "test": "bash linux/scripts/tests/test-iree-compiler-cache.sh",
+  "why": "IREE's LLVM build fell back to ccache by name and said nothing when no cache was usable"
+ },
+ {
+  "id": "wheels-source.iree-ccache-knobs-only-for-ccache",
+  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
+  "find": "        ccache) _iree_ccache_env ;;\n",
+  "replace": "        ccache) ;;\n",
+  "test": "bash linux/scripts/tests/test-iree-compiler-cache.sh",
+  "why": "a ccache fallback without its size and sloppiness evicts IREE's LLVM before the next run"
+ },
+ {
+  "id": "cross-build.qnn-fetch-renames-in-whole",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "        local part=\"${dest}.${BASHPID}.part\"\n",
+  "replace": "        local part=\"${dest}\"\n",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "the QNN cache mount is shared, so a stage could read the zip another stage is still writing"
+ },
+ {
+  "id": "cross-build.qnn-failed-fetch-leaves-nothing",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "            rm -f \"${part}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "a half-written download would sit in the shared cache mount for the next stage"
+ },
+ {
+  "id": "cross-build.qnn-cache-mount-shared",
+  "target": "linux/Dockerfile.media",
+  "find": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,",
+  "replace": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
  }
 ]
