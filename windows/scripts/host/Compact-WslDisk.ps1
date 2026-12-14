@@ -24,7 +24,10 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# The hub's host modules need pwsh 7, so this 5.1 script carries its own small helpers.
+$scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScriptRoot } else { Split-Path $PSScriptRoot -Parent }
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostElevation.Common.psm1')
+
+# The other host modules need pwsh 7, so this 5.1 script carries its own small helpers.
 
 function Get-OptionalProperty {
     param($InputObject, [string]$Name)
@@ -138,13 +141,6 @@ function Show-VhdxState {
     return $state
 }
 
-function Assert-Administrator {
-    $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
-    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw 'Run this from an Administrator shell: diskpart and fsutil need it.'
-    }
-}
-
 function Get-WslRegistry {
     $root = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss'
     if (-not (Test-Path $root)) { throw "No WSL distro is registered: $root is missing" }
@@ -210,7 +206,7 @@ function Invoke-CompactWslDisk {
     $null = Show-VhdxState -Label 'end' -Path $target.Vhdx
 }
 
-if (-not $WhatIfPreference) { Assert-Administrator }
+if (-not $WhatIfPreference) { Assert-HostAdministrator -Message 'Run this from an Administrator shell: diskpart and fsutil need it.' }
 $null = New-Item -ItemType Directory -Force -Path $LogDir -WhatIf:$false
 $log = Join-Path $LogDir ('Compact-WslDisk-{0}.log' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $null = Start-Transcript -Path $log -WhatIf:$false

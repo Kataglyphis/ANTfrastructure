@@ -168,9 +168,10 @@ that in a consumer. When adding to the hub:
 - PowerShell 7 (pwsh) is the standard shell and the Windows containers' default SHELL. Every
   `.ps1`/`.psm1` declares `#requires -Version 7.0` on line 1 (or directly under the SPDX header),
   before any `param()`.
-- Three tracked files omit it on purpose, each pinned 5.1-parsable by a suite. Two are the script
+- Four tracked files omit it on purpose, each pinned 5.1-parsable by a suite. Two are the script
   that installs pwsh and the delete guard, which must not fail open on a host without `pwsh`.
-  The third, `Compact-WslDisk.ps1`, runs in a fresh Administrator shell. The two
+  `Compact-WslDisk.ps1` runs in a fresh Administrator shell, and it imports the fourth,
+  `WindowsHostElevation.Common.psm1`. The two
   scripts in `linux/ansible/scripts/` omit it too: they can run under Windows PowerShell 5.1 on a
   managed host. Two Pester suites also lack it: `HostMaintenance.ToolLookup.Tests.ps1` and
   `StevedoreInventory.Tests.ps1`.

@@ -78075,5 +78075,37 @@
   "replace": "if ($match.Count -gt 1) { throw",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
   "why": "an unknown distro must be refused, not resolved to nothing"
+ },
+ {
+  "id": "host.elevation-guard-refuses-non-admin",
+  "target": "windows/scripts/modules/WindowsHostElevation.Common.psm1",
+  "find": "if (-not $Principal.IsInRole(",
+  "replace": "if ($false -and -not $Principal.IsInRole(",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "a process outside the Administrators role must be refused before it touches a disk"
+ },
+ {
+  "id": "host.elevation-guard-asks-the-admin-role",
+  "target": "windows/scripts/modules/WindowsHostElevation.Common.psm1",
+  "find": "IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+  "replace": "IsInRole([Security.Principal.WindowsBuiltInRole]::User)",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "the guard must ask for the Administrators role, not any role the user holds"
+ },
+ {
+  "id": "host.elevation-guard-clear-disk-space-wired",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "    Assert-HostAdministrator -Message 'Administrator rights are required.'",
+  "replace": "    Write-Verbose 'Administrator rights are required.'",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "the sanctioned disk reclaim must stay behind the shared elevation guard"
+ },
+ {
+  "id": "host.elevation-guard-compact-wsl-disk-wired",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if (-not $WhatIfPreference) { Assert-HostAdministrator -Message",
+  "replace": "if (-not $WhatIfPreference) { Write-Verbose -Message",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "the WSL compact must stay behind the shared elevation guard"
  }
 ]
