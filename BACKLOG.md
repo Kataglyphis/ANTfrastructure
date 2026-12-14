@@ -3114,10 +3114,10 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `docs/shared-script-libraries.md` 27595, `docs/linux-accelerator-images.md` 26053,
       `docs/cross-build-verification.md` 23125, `docs/build-cache-tiers.md` 21784,
       `docs/consumer-image-contract.md` 20712, `docs/linux-cross-failures.md` 19817, `docs/linux-cross-builds.md`
-      18541, `docs/windows-cross-builds.md` 18514, `docs/geniex-local-ai-setup.md` 18256, `docs/windows-rocm.md`
+      18541, `docs/windows-cross-builds.md` 18514, `docs/geniex-local-ai-setup.md` 5802, `docs/windows-rocm.md`
       16735, `docs/windows-build-lanes.md` 15676, `docs/windows-failures.md` 15017, `docs/local-proof-workflows.md`
       13568, `docs/windows-build-invariants.md` 13530, `docs/windows-build-resources.md` 12259,
-      `docs/third-party-licenses.md` 11983, `docs/windows-build-matrix.md` 11932, `docs/linux-host-setup.md` 11073,
+      `docs/third-party-licenses.md` 11987, `docs/windows-build-matrix.md` 11932, `docs/linux-host-setup.md` 11073,
       `docs/windows-host-setup.md` 10366, `docs/onnxruntime-single-source.md` 10127,
       `docs/windows-sources-and-smoke.md` 9998, `docs/docs-sites.md` 9856, `docs/python-ci.md` 9812,
       `docs/gate-operations.md` 9193, `docs/dependency-rewrite-driver.md` 8982,
