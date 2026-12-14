@@ -292,6 +292,8 @@ t_assert_eq 'download|https://github.com/pytorch/pytorch/releases/download/v2.15
 t_assert_eq 'download|https://github.com/pytorch/vision/archive/refs/tags/v0.29.2.tar.gz|bb|stream' "$(_fetch torchvision)"
 t_assert_ok test -f "$_work/dest-torch/sub/f"
 t_assert_eq "" "$(compgen -G "$_work/torch-src.*")" "the archive is removed"
+t_case "torch_fetch_source: the tarball extracts without its owners, which a rootless build cannot map (mutation)"
+t_assert_contains "$(tar() { printf 'tar|%s\n' "$*" >> "$_work/fetch-events"; command tar "$@"; }; _fetch torch)" "tar|--no-same-owner -xzf"
 t_case "torch_fetch_source: any other ref is a clone of that ref, and a wrong sha fails the fetch"
 PYTORCH_REF=0123abc TORCHVISION_REF=main
 t_assert_eq 'clone|https://github.com/pytorch/pytorch.git 0123abc '"$_work"'/dest-torch --recursive --shallow-submodules' "$(_fetch torch)"
