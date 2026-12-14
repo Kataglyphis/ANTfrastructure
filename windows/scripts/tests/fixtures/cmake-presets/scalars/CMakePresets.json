@@ -1,0 +1,10 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "c"}
+  ],
+  "buildPresets": [
+    {"name": "p", "hidden": true, "configurePreset": "c", "targets": ["all"], "jobs": 8, "cleanFirst": true, "configuration": "Debug", "verbose": true},
+    {"name": "b", "inherits": "p", "targets": [], "jobs": 0, "cleanFirst": false, "configuration": ""}
+  ]
+}

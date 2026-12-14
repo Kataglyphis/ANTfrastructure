@@ -702,6 +702,8 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | A PE file's machine and the target's expected machine | `Get-PeFileMachine`, `Get-PeMachineType` | [`WindowsTargetArch.Common.psm1`](../windows/scripts/modules/WindowsTargetArch.Common.psm1) | reading `e_lfanew` and keeping a local architecture map |
 | Installer and runtime smoke checks with counted failures | `Initialize-SmokeTestRun`, `Assert-Test`, `Get-SmokeTestSummary` | [`WindowsSmokeTest.Common.psm1`](../windows/scripts/modules/WindowsSmokeTest.Common.psm1) | a local `Test-Check` function and failure counter |
 | One `Build.Configurations` row of a `Build-Windows.config.psd1`, its `BuildDirEnv` / `PresetEnv` overrides applied | `Get-BuildConfigurationRow` | same file | a `Get-BuildConfiguration` per build script |
+| A `CMakePresets.json` read with its includes and CMake's inheritance rules; the census of every resolved value | `Read-CMakePresetGraph`, `Resolve-CMakePreset`, `Get-CMakePresetCensus` | [`WindowsCMakePresets.Common.psm1`](../windows/scripts/modules/WindowsCMakePresets.Common.psm1) | `ConvertFrom-Json` and a local `inherits` walk |
+| The consumer root a shared suite grades: `-RepoRoot`, else the first set `-EnvName` variable (`GITHUB_WORKSPACE`), else the cwd's top level | `Resolve-ConsumerRepoRoot` | [`WindowsRepoHygiene.Common.psm1`](../windows/scripts/modules/WindowsRepoHygiene.Common.psm1) | a third copy of that fallback in a suite |
 | Build logging and steps | `New-BuildContext`, `Invoke-BuildStep`, `Invoke-BuildExternal`, `Write-BuildLog*` | [`WindowsBuild.Common.psm1`](../windows/scripts/modules/WindowsBuild.Common.psm1) | ad-hoc `Write-Host` wrappers |
 | `cmake --build` argument order, target, configuration and parallel flags | `Get-CmakeBuildArgs` | [`WindowsCMake.Common.psm1`](../windows/scripts/modules/WindowsCMake.Common.psm1) | another local package-build argument array |
 | What NSIS or WiX said when a `--target package` step failed (the tail of each `_CPack_Packages` log) | `Write-CPackGeneratorLog` | same file | a package step that ends at CPack's "Problem running NSIS command" |
@@ -915,6 +917,11 @@ that does not call one its tree needs:
 8. **PowerShell-only consumers** call `powershell-quality.yml@develop`; it runs
    PSScriptAnalyzer and complexity over `lint-path` rooted at the caller and uploads JSON. `strict: true`
    makes complexity findings fatal when the consumer has removed its debt.
+9. C++ consumers inherit the hub's hidden base presets and keep their visible ones
+   ([`cmake/README.md`](../cmake/README.md#presets)). The presets suite,
+   `shared/windows/tests/CMakePresets.Integrity.Tests.ps1`, grades the graph and the rows of
+   `scripts/windows/Build-Windows.config.psd1`. Run it like the generated-artifacts suite, with
+   `version: '6.2.0'`. A consumer with a visible Windows configure preset needs that file.
 
 Still hub-only: the hub's own git hooks; consumers get the pair of § 8
 ([The git hooks, by reference](#the-git-hooks-by-reference)).
@@ -926,6 +933,7 @@ Still hub-only: the hub's own git hooks; consumers get the pair of § 8
 - [ ] Entry points named and shaped as in § 8
 - [ ] Windows build script built on `WindowsContainerBuild.Reuse`, ending in a delivery check (where the consumer has a Windows lane)
 - [ ] Linux build uses a container-native build dir and a cargo cache volume
+- [ ] A C++ consumer's presets inherit the hub's bases, and the presets suite runs (§ 9)
 - [ ] No consumer copy of anything that exists upstream (check before writing) — the manifest drift gate and the lint aggregator of § 9 are the mechanism
 - [ ] `.antfrastructure-shared.manifest` declared; `sync-shared-config.sh --check` green
 - [ ] `run-lint-gates.sh` wired as a wrapper and as the reusable `lint-gates.yml` lane; ratchets on with freeze files committed

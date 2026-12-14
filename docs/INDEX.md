@@ -31,7 +31,8 @@ The two halves of one topic often split:
 | How to allow the `bindFlt`/`wcifs` filters on a Dev Drive | **here** | True for any repo on a Dev Drive |
 | Dart's `copySync`/`renameSync` failing on a bind mount | OmniAccelerANT | Only matters because that app is Flutter |
 | `--isolation process` caps, and never using it for `docker build` | **here** | A property of the engine and image |
-| Which CMake presets a project ships | the project | Nobody else has those presets |
+| Which CMake presets a project ships, and their names | the project | Nobody else has those presets |
+| The hidden base presets those presets inherit | **here** | Every C++ consumer sets them alike |
 | The `#requires -Version 7.0` rule for the build modules | **here** | A property of the modules |
 | Which of those modules a project imports | the project | Its own build |
 
@@ -249,6 +250,7 @@ Wiring a new project: [Start here](#start-here).
 | The composite actions exercised against themselves — what a green tick does and does not prove | [`../.github/actions/README.md`](../.github/actions/README.md), `../.github/workflows/actions-selftest.yml` |
 | The submodule-pin invariant as a lane a consumer can `uses:` | [`adopting-in-a-new-project.md` § 9](adopting-in-a-new-project.md), `../.github/workflows/submodule-pins.yml` |
 | **Generated output committed to a consumer's index**: the shared `Repo.GeneratedArtifacts.Tests.ps1` and the repo's `generated-artifacts.txt`; why `**/__pycache__/` matches nothing | [`adopting-in-a-new-project.md` § 9](adopting-in-a-new-project.md#9-quality-gates) |
+| **A C++ consumer's CMake presets**: the hidden `kataglyphis-*` bases in `cmake/presets/`, the census that proves a move kept every value, and the shared `CMakePresets.Integrity.Tests.ps1` over the graph and the `Build-Windows.config.psd1` rows | [`../cmake/README.md`](../cmake/README.md#presets) |
 | Workflow file and display names across the family (`linux-x64.yml`, `Linux x64 · …`), and the 2026-09-24 rename table | [`adopting-in-a-new-project.md` § Workflow file names and display names](adopting-in-a-new-project.md#workflow-file-names-and-display-names) |
 | How long the shared lanes keep package, report and hand-off artifacts (`artifact-retention-days`) | [`python-ci.md` § How long the artifacts live](python-ci.md#how-long-the-artifacts-live) |
 | One Linux arch per caller of the Python lane (`arches`) | [`python-ci.md` § One arch per caller](python-ci.md#one-arch-per-caller-the-arches-input) |

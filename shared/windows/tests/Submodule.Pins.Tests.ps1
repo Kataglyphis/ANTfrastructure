@@ -24,30 +24,14 @@ Describe 'Submodule pins' {
         $repoRootArg = $RepoRoot
         $doRecurse = [bool]$Recurse
 
-        $candidates = @(
-            $repoRootArg
-            $env:ANTFRASTRUCTURE_PIN_CHECK_REPO_ROOT
-            $env:GITHUB_WORKSPACE
-        )
-        $resolvedRoot = $null
-        foreach ($candidate in $candidates) {
-            if (-not [string]::IsNullOrWhiteSpace($candidate)) {
-                if (-not (Test-Path -LiteralPath $candidate -PathType Container)) {
-                    throw "Submodule pin check: repo root '$candidate' does not exist."
-                }
-                $resolvedRoot = (Resolve-Path -LiteralPath $candidate).Path
-                break
-            }
+        # Relative to this file, never a stale vendored copy; -Global so the exports reach every It body.
+        $modulePath = Join-Path $PSScriptRoot '..\..\..\windows\scripts\modules\WindowsRepoHygiene.Common.psm1'
+        if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) {
+            throw "Submodule pin check: WindowsRepoHygiene.Common not found at $modulePath"
         }
-        if (-not $resolvedRoot) {
-            # The cwd, not $PSScriptRoot, whose top level inside a consumer is the submodule.
-            $topLevel = (& git rev-parse --show-toplevel 2>$null | Select-Object -First 1)
-            if ([string]::IsNullOrWhiteSpace($topLevel)) {
-                throw ('Submodule pin check: no repo root. Pass -RepoRoot, set ' +
-                    'ANTFRASTRUCTURE_PIN_CHECK_REPO_ROOT, or run from inside the repository.')
-            }
-            $resolvedRoot = (Resolve-Path -LiteralPath $topLevel.Trim()).Path
-        }
+        Import-Module $modulePath -Force -Global -DisableNameChecking
+        $resolvedRoot = Resolve-ConsumerRepoRoot -RepoRoot $repoRootArg -Label 'Submodule pin check' `
+            -EnvName 'ANTFRASTRUCTURE_PIN_CHECK_REPO_ROOT', 'GITHUB_WORKSPACE'
 
         function ConvertFrom-PinsStatusLine {
             param([string[]]$Line)
@@ -80,13 +64,6 @@ Describe 'Submodule pins' {
         }
 
         $script:PinsRepoRoot = $resolvedRoot
-
-        # Relative to this file, never a stale vendored copy; -Global so the exports reach every It body.
-        $modulePath = Join-Path $PSScriptRoot '..\..\..\windows\scripts\modules\WindowsRepoHygiene.Common.psm1'
-        if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) {
-            throw "Submodule pin check: WindowsRepoHygiene.Common not found at $modulePath"
-        }
-        Import-Module $modulePath -Force -Global -DisableNameChecking
 
         # Status flags: ' ' clean, '+' away from the recorded commit, '-' not initialised, 'U' conflicted.
         $script:PinsStatus = @(ConvertFrom-PinsStatusLine -Line @(Get-SubmoduleStatusLine -RepoRoot $script:PinsRepoRoot))

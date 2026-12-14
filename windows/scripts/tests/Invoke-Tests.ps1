@@ -181,6 +181,7 @@ function Get-CoverageTargets {
         'WindowsMsix.Signing.Tests.ps1' = @{ Module = 'WindowsMsix.Signing.psm1'; MinimumPercent = 80 }
         'WindowsContainerImage.Bootstrap.Coverage.Tests.ps1' = @{ Module = 'WindowsContainerImage.Bootstrap.psm1'; MinimumPercent = 100 }
         'WindowsVulkanValidation.Common.Tests.ps1' = @{ Module = 'WindowsVulkanValidation.Common.psm1'; MinimumPercent = 80 }
+        'WindowsCMakePresets.Common.Tests.ps1' = @{ Module = 'WindowsCMakePresets.Common.psm1'; MinimumPercent = 95 }
     }
 }
 

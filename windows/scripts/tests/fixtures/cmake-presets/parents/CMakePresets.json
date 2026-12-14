@@ -1,0 +1,10 @@
+{
+  "version": 10,
+  "include": ["a.json", "b.json"],
+  "configurePresets": [
+    {"name": "orphan", "inherits": "nope"},
+    {"name": "x", "inherits": "y"},
+    {"name": "y", "inherits": "x"},
+    {"name": "ok"}
+  ]
+}
