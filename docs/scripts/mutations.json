@@ -75328,6 +75328,14 @@
   "why": "an import that re-enabled the GIL only warns, so the proof must read the GIL state after it"
  },
  {
+  "id": "torch-rocm.logged-stream-not-returned",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "| Tee-Object -FilePath $log | Out-Host",
+  "replace": "| Tee-Object -FilePath $log",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmSourceBuild.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-mutation.json",
+  "why": "a build stream in the pipeline turned the venv path into an array and failed the rocm torch build venv phase"
+ },
+ {
   "id": "rocm-stack.windows-torch-twin-table-mount",
   "target": "windows/Dockerfile.torch",
   "find": "    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=C:\\bkmnt\\free-threaded-twins.txt `\n",

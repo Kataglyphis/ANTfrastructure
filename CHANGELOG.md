@@ -21,6 +21,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The rocm torch build venv keeps one path
+
+- The rocm chain failed in `Dockerfile.torch`, phase `2. build venv`: `Cannot process argument transformation on parameter 'Python'`. `Invoke-TorchRocmLogged` tee'd the build stream into the pipeline, so `New-TorchRocmBuildVenv` returned uv's output lines along with the venv path.
+- The logger now sends the stream to the console with `Out-Host`, so no caller's return value can carry it; `Install-TorchRocmBuiltWheel` drops its `Out-Null` workaround. A new test asserts the call returns nothing, and one mutant restores the leak and is caught.
+
 ## 2026-12-14 — wslc storage frees itself
 
 - Owner request: wslc storage must shrink over time without the owner, like the Stevedore tasks. A wslc session disk is a dynamic VHDX that only grows. On this host, marking it sparse and running `fstrim` in the session gave freed blocks back to C:; without the flag nothing came back.

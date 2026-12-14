@@ -185,7 +185,8 @@ function Invoke-TorchRocmLogged {
     Write-Host "  log: $log"
     Push-Location $WorkingDir
     try {
-        & cmd.exe /s /c " $CommandLine 2>&1" | Tee-Object -FilePath $log
+        # Out-Host: the stream belongs to the console, never to a caller's return value.
+        & cmd.exe /s /c " $CommandLine 2>&1" | Tee-Object -FilePath $log | Out-Host
         $code = $LASTEXITCODE
     } finally { Pop-Location }
     if ($code -ne 0) { throw "$LogName failed (exit $code); full log: $log" }
@@ -218,9 +219,8 @@ function Install-TorchRocmBuiltWheel {
         [Parameter(Mandatory)][string]$LogPrefix, [Parameter(Mandatory)][string]$ImportCode, [string]$AbiTag = '')
     $wheel = Join-Path $SourceDir "dist\$(Get-TorchRocmWheelName -Distribution $Distribution -BuildVersion $BuildVersion -PythonTag $PythonTag -AbiTag $AbiTag)"
     if (-not (Test-Path -LiteralPath $wheel -PathType Leaf)) { throw "$Distribution build left no $wheel" }
-    # Out-Null: the streamed build output belongs to the console; this function returns the wheel path alone.
-    Invoke-TorchRocmLogged -CommandLine "uv pip install --python ""$Python"" --no-deps ""$wheel""" -WorkingDir $WorkDir -LogName "$LogPrefix-install.log" | Out-Null
-    Invoke-TorchRocmLogged -CommandLine """$Python"" -c ""$ImportCode""" -WorkingDir $WorkDir -LogName "$LogPrefix-import.log" | Out-Null
+    Invoke-TorchRocmLogged -CommandLine "uv pip install --python ""$Python"" --no-deps ""$wheel""" -WorkingDir $WorkDir -LogName "$LogPrefix-install.log"
+    Invoke-TorchRocmLogged -CommandLine """$Python"" -c ""$ImportCode""" -WorkingDir $WorkDir -LogName "$LogPrefix-import.log"
     return $wheel
 }
 
