@@ -17934,10 +17934,18 @@
  {
   "id": "docs-site.workflow-guides-reach-container",
   "target": ".github/workflows/build-docs.yml",
-  "find": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES ${{ inputs.container-args }}",
-  "replace": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER ${{ inputs.container-args }}",
+  "find": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "replace": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API ${{ inputs.container-args }}",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "plan reads DOCS_GUIDES on the runner, but the build runs in the container, where a missing -e builds a site without its guides"
+ },
+ {
+  "id": "docs-site.workflow-api-reaches-container",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "replace": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "plan reads DOCS_API on the runner, but the build runs in the container, where a missing -e builds a markdown site without its API reference"
  },
  {
   "id": "docs-site.sidebars-click-changes-state",
