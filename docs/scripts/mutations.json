@@ -17958,10 +17958,18 @@
  {
   "id": "docs-site.workflow-guides-reach-container",
   "target": ".github/workflows/build-docs.yml",
-  "find": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES ${{ inputs.container-args }}",
-  "replace": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER ${{ inputs.container-args }}",
+  "find": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "replace": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API ${{ inputs.container-args }}",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "plan reads DOCS_GUIDES on the runner, but the build runs in the container, where a missing -e builds a site without its guides"
+ },
+ {
+  "id": "docs-site.workflow-api-reaches-container",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "replace": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "plan reads DOCS_API on the runner, but the build runs in the container, where a missing -e builds a markdown site without its API reference"
  },
  {
   "id": "docs-site.sidebars-click-changes-state",
@@ -77187,6 +77195,142 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-cross-apt.sh",
   "why": "an apt update on every pin costs a full index fetch per target install"
+ },
+ {
+  "id": "docs-site.markdown-badges-hidden",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    text = BADGES.sub(\"\", text)\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the generated badge table renders as a wall of images under the title; GitHub keeps it, the site has the sidebar"
+ },
+ {
+  "id": "docs-site.markdown-logo-once",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    rest = text[header.end() :].lstrip(\"\\n\")",
+  "replace": "    rest = block + text[header.end() :]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the README header's logo repeats the one the sidebar already shows"
+ },
+ {
+  "id": "docs-site.markdown-hero",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "(f'<p class=\"hero-section\">{hero}</p>\\n\\n' if hero else \"\")",
+  "replace": "\"\"",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "without its tagline the start page opens on the first paragraph and says nowhere what the project is"
+ },
+ {
+  "id": "docs-site.markdown-family-site",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        if published:\n",
+  "replace": "        if False:\n",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a link into a family submodule must land on that repository's own docs site when it publishes the page"
+ },
+ {
+  "id": "docs-site.markdown-family-github",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        return f\"https://github.com/{repo}/{kind}/develop/{inner}\".rstrip(\"/\") + anchor",
+  "replace": "        return \"\"",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a submodule path is no page of this site, so without the GitHub URL the link fails the -W build"
+ },
+ {
+  "id": "docs-site.markdown-family-only",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            if other.split(\"/\", 1)[0].lower() == owner",
+  "replace": "            if other",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "another project's docs layout is unknown, so its links are left as written"
+ },
+ {
+  "id": "docs-site.markdown-api-entry",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        entries.insert(at, f\"API reference <{API_PAGE[: -len('.md')]}>\")",
+  "replace": "        pass",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the api input's reference is reachable only through this sidebar entry"
+ },
+ {
+  "id": "docs-site.markdown-api-reserved",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if api and any(p.startswith(\"api/\") for p in pages):",
+  "replace": "    if False:",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the API reference is copied over api/, so a page there would vanish from the site"
+ },
+ {
+  "id": "docs-site.plan-api-markdown-only",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "  [ \"${DOCS_BUILDER:-}\" = markdown ] || die \"api without the markdown builder\"",
+  "replace": "  true || die \"api without the markdown builder\"",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "api beside another builder would be silently ignored, and the caller would believe its reference published"
+ },
+ {
+  "id": "docs-site.plan-api-kind",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "    *) die \"bad api\"",
+  "replace": "    __never__) die \"bad api\"",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "an unknown api value would build no reference and leave a dead sidebar entry"
+ },
+ {
+  "id": "docs-site.build-api-runs",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "      [ -z \"${DOCS_API}\" ] || _docs_site_api \"${DOCS_API}\"",
+  "replace": "      true",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "the api input is a promise to build the reference with the hub's driver"
+ },
+ {
+  "id": "docs-site.build-api-copied",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "  cp -R \"${src}/.\" \"${site}/api/\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "the driver writes its own directory; only the copy puts the reference into the published site"
+ },
+ {
+  "id": "docs-site.build-api-rustdoc-index",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "  [ ! -e \"${site}/api/index.html\" ] || return 0\n",
+  "replace": "  return 0\n",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "cargo doc writes no index.html, so the sidebar's API reference entry would be a dead link"
+ },
+ {
+  "id": "docs-site.build-api-first-crate",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "    crate=\"${first//\\\"/}\"",
+  "replace": "    crate=\"\"",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "a workspace root has no package, so /api/ must send the reader to a crate crates.js lists"
+ },
+ {
+  "id": "docs-site.workflow-api-env",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "      DOCS_API: ${{ inputs.api }}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "plan validates and the build reads the api input only as this environment name"
+ },
+ {
+  "id": "docs-site.workflow-api-container",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "-e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES",
+  "replace": "-e DOCS_BUILDER -e DOCS_GUIDES",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "the build runs in the image, which sees only the names passed with -e"
+ },
+ {
+  "id": "docs-site.check-api-reference",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "    node \"${DOCS_SITE_HUB}/linux/scripts/check-docs-sidebars.js\" \"${site}/api\"",
+  "replace": "    true",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k callers",
+  "why": "the API reference is rustdoc's or dartdoc's layout, which the check of the Sphinx root never opens"
  },
  {
   "id": "host.reclaim-skips-while-a-build-runs",

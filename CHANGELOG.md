@@ -21,12 +21,24 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — The OpenVINO plugin EP moves to 1.9.0, which builds against ONNX Runtime 1.31
+
+- `ORT_OPENVINO_EP_VERSION` 1.8.1 → 1.9.0, with its archive sha256. The amd64 media build failed in `onnxruntime-ep-openvino`: 1.8.1's `ov_factory.cc` uses `Ort::Experimental::EpContextConfig`, which ONNX Runtime 1.31.1 names `Ort::EpContextConfig`; 1.9.0 uses the new name. Its `deps.cmake` pins (GSL, JSON, googletest) and the OpenVINO 2026.4 floor are unchanged. Its new protobuf and ONNX fetch (`cmake/onnx_proto.cmake`) only runs when `OVEP_PLUGIN_PRODUCTION_BUILD` is OFF; our build sets it ON.
+- Not proven: the plugin build itself; the next amd64 media run proves it.
+
 ## 2026-12-14 — The QNN cache mount is shared, and no call site names ccache
 
 - The five QNN-resolving RUNs of `Dockerfile.media` mount `qnn-sdk-<arch>` with `sharing=shared`. With `locked`, the amd64 chain's `onnxruntime-gpu` and `onnxruntime-genai-verify` steps waited 14 to 16 minutes each behind litert, tvm and the app wheelhouse, which hold the mount for their whole build, though QNN is off on amd64. `qnn_pinned_community_zip` now fetches into `qairt-<v>.zip.<pid>.part` and renames only a verified download onto the zip; a failed fetch leaves no file.
 - `append_cmake_cache_linker_args` takes the resolver's pick even where no `ccache` binary exists, pins nothing when the resolver finds no cache, and no longer hides the resolver's warning or falls back to `ccache` by name. A caller without `common.sh` fails loudly.
 - IREE's wheelhouse does the same: no `ccache` fallback, ccache's size and sloppiness only when the resolver picked ccache, and the log names the real launcher instead of "IREE ccache ON". A failed cache setup stops the build. ccache's limit is read with `ccache --get-config max_size`; the old `awk` never matched `ccache -p`.
 - Proven: `test-iree-compiler-cache.sh` (new), new cases in `test-cmake-compiler-cache-pin.sh` and `test-qnn-community-zip.sh`, and eight mutants that each turn their suite red. Not proven: a chain run with the shared mount; the next amd64 media run should show both onnxruntime steps finishing in seconds.
+
+## 2026-12-13 — The markdown builder: a clean start page, family links and an API reference
+
+- The README start page keeps the title and the tagline as its hero. The header logo (the sidebar shows it) and the generated badge block (GitHub keeps it) are dropped.
+- A link into a family submodule, such as `third_party/ANTfrastructure/docs/INDEX.md`, lands on that page of the repository's own docs site when DocumANTation's `family.json` says the site publishes it, else on its GitHub URL on `develop`. Until the hub's DocumANTation pin carries `family.json`, every such link goes to GitHub.
+- `build-docs.yml` and `docs-pages.yml` take `api: rustdoc|dartdoc` with `builder: markdown`. The hub's driver builds the reference into the site's `api/`, the sidebar gets an "API reference" entry, and the link gate and the sidebar check cover it. `docs-site.sh plan` refuses `api` with another builder or value.
+- Suites: `stage_markdown_site_tests.py`, `test-docs-site.sh` and `test-docs-sidebars.sh -k callers`, with eighteen `docs-site.*` mutation recipes.
 
 ## 2026-12-13 — FuzzTest: the Abseil floor fails the configure, NOMINMAX on FuzzTest's Windows targets, IWYU reads compiler-rt's headers
 

@@ -203,6 +203,13 @@ t_assert_contains "$(CHROME_EXECUTABLE='' t_out bash "${SCRIPTS}/docs-site.sh" c
 t_assert_rc 1 env CHROME_EXECUTABLE="${_chrome}" bash "${SCRIPTS}/docs-site.sh" check "${_tmp}/dead" --if-chrome
 t_assert_rc 1 bash "${SCRIPTS}/docs-site.sh" check "${_tmp}/works" --bogus
 
+t_case "docs-site.sh check also clicks a markdown site's API reference, which has its own layout"
+cp -R "${_tmp}/works" "${_tmp}/with-api"
+cp -R "${_tmp}/dead" "${_tmp}/with-api/api"
+t_assert_rc 0 bash "${SCRIPTS}/docs-site.sh" check "${_tmp}/with-api"
+: > "${_tmp}/with-api/api/crates.js"
+t_assert_rc 1 bash "${SCRIPTS}/docs-site.sh" check "${_tmp}/with-api"
+
 t_case "build-docs.yml builds and clicks in one container command, since its script is docker run's argv"
 t_assert_grep "${SCRIPTS}/../../.github/workflows/build-docs.yml" '^          script: bash \$\{\{ steps\.plan\.outputs\.hub \}\}/linux/scripts/docs-site\.sh build \$\{\{ steps\.plan\.outputs\.site-dir \}\}$'
 t_assert_rc 0 env -u DOCS_BUILDER DOCS_COMMAND=true bash "${SCRIPTS}/docs-site.sh" build "${_tmp}/works"
