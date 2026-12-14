@@ -21,6 +21,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — A graded variant uploads while the next one builds
+
+- Owner standard: `Invoke-BkVariantChain.ps1` now pushes each graded variant through a `-PushOnly` child beside the next build by default; `-SerialPush` restores the in-build push. `-Repository` defaults to `IMAGE_REGISTRY_PREFIX`. A source test pins both, and two mutants are caught.
+
 ## 2026-12-14 — A graded build's stamp can be read back
 
 - A `-PushOnly` child must repeat the graded run's `BUILD_DATE`, which no log records. `windows/scripts/host/Get-BkImageLabel.ps1` reads the `created` label of local `bk-*` images without admin, from the delegated inspect task's raw `image inspect` logs, and writes it to `logs/bk-image-labels.txt`. One test on a fixture case, and a mutant that hides a missing tag is caught.

@@ -4,9 +4,11 @@ Part of [Windows builds](windows-builds.md): the build matrix, the build command
 
 ## Several variants in one run
 
-`windows\Invoke-BkVariantChain.ps1 -Repository <repo> [-Variant default,nvidia,rocm] [-ConcurrentPush]` runs
-`Build-Buildkit.ps1` once per variant, in turn. Without the switch each build pushes its own tag, as a direct driver
-call does. With it, each build ends at its gates and a `-PushOnly` child uploads beside the next variant's build.
+`windows\Invoke-BkVariantChain.ps1 [-Variant default,nvidia,rocm] [-TargetArch arm64] [-SerialPush]` runs
+`Build-Buildkit.ps1` once per variant, in turn, and pushes each to `IMAGE_REGISTRY_PREFIX` (or `-Repository`). Each
+build ends at its gates, and a `-PushOnly` child uploads it beside the next variant's build: the owner's standard.
+`-SerialPush` makes each build push its own tag instead, as a direct driver call with `-PushRef` does.
+Set `SCCACHE_WEBDAV_ENDPOINT` for the compiler cache; the push child does not use it.
 
 - The child re-solves `final` with the build's `-BuildDate`, so the final stage, smoke gate and publish gate are cache
   hits of the graded solve. A cache miss rebuilds and re-grades instead of pushing ungraded bytes.
@@ -14,7 +16,7 @@ call does. With it, each build ends at its gates and a `-PushOnly` child uploads
   interrupted run kills their process trees.
 - The child publishes no memory budget or preseed and writes no phase file: those belong to the building variant.
   Its logs are `bk-<chain>-push-<variant>-*`, its console `bk-<chain>-push-<variant>-console.{out,err}.log`.
-- `-ConcurrentPush` takes one `-BuildArg` at most, because an array cannot cross `pwsh -File`. `-BuildOption` takes
+- The concurrent push takes one `-BuildArg` at most, because an array cannot cross `pwsh -File`. `-BuildOption` takes
   only knobs that cannot change the final solve.
 
 A build that ran without `-BuildDate` keeps its stamp only in the image's `org.opencontainers.image.created` label. `windows\scripts\host\Get-BkImageLabel.ps1 -Tag bk-winamd64,bk-winamd64-nvidia` reads it without admin: it starts the delegated `InspectBuildStorage` task ([Delegated maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)) and takes the label from that run's raw `image inspect` logs. It writes one JSON line per tag to `logs\bk-image-labels.txt` and ends with a `=== DONE exit N ===` line. Pass that value as the push child's `-BuildDate`; any other stamp rebuilds torch and final.

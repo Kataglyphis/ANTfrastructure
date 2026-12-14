@@ -20,7 +20,7 @@ function Assert-BkVariantChainRequest {
     $unknown = @($BuildOption.Keys | Where-Object { $_ -notin $script:BuildOnlyOption })
     if ($unknown.Count -gt 0) { throw "-BuildOption $($unknown -join ', ') is not a build-only knob; allowed: $($script:BuildOnlyOption -join ', ')" }
     # pwsh -File delivers one string for an array: docs/windows-build-invariants.md § Never cross a pwsh process boundary with an array parameter.
-    if ($ConcurrentPush -and $BuildArg.Count -gt 1) { throw '-ConcurrentPush passes -BuildArg over a process boundary, which holds one KEY=VALUE; use the serial mode for more' }
+    if ($ConcurrentPush -and $BuildArg.Count -gt 1) { throw '-ConcurrentPush passes -BuildArg over a process boundary, which holds one KEY=VALUE; use -SerialPush for more' }
 }
 
 function Get-BkVariantChainStep {

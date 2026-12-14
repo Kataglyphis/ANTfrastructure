@@ -4,31 +4,39 @@
 
 <#
 .SYNOPSIS
-    Builds and pushes several Windows variants in one run; -ConcurrentPush takes each upload off the next build's path.
+    Builds and pushes several Windows variants in one run; each upload runs beside the next build unless -SerialPush.
 .DESCRIPTION
     See docs/windows-builds.md § Several variants in one run.
 .PARAMETER BuildOption
     Driver parameters for the builds that cannot change the final solve, e.g. @{ ConcurrentAux = $true }.
 .EXAMPLE
-    .\windows\Invoke-BkVariantChain.ps1 -Repository ghcr.io/kataglyphis/kataglyphis_beschleuniger -ConcurrentPush
+    .\windows\Invoke-BkVariantChain.ps1 -Variant default,nvidia,rocm
 #>
 [CmdletBinding()]
 param(
     [ValidateSet('default', 'nvidia', 'rocm')]
     [string[]]$Variant = @('default', 'nvidia', 'rocm'),
-    [Parameter(Mandatory)][string]$Repository,
+    # Empty: versions.env's IMAGE_REGISTRY_PREFIX, the public package.
+    [string]$Repository = '',
     # The driver validates the arch, and it owns the full stage list.
     [string]$TargetArch = 'amd64',
     [string[]]$Stages,
     [string[]]$BuildArg,
     [hashtable]$BuildOption = @{},
-    [switch]$ConcurrentPush
+    # Owner standard: a graded variant uploads while the next one builds; this switch pushes inside each build instead.
+    [switch]$SerialPush
 )
+$ConcurrentPush = -not $SerialPush
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 Import-Module (Join-Path $PSScriptRoot 'scripts\modules\WindowsBkVariantChain.Common.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'scripts\modules\WindowsScripts.Shared.psm1') -Force
+if (-not $Repository) {
+    $Repository = (ConvertFrom-VersionsEnv -Path (Join-Path (Split-Path $PSScriptRoot -Parent) 'linux\scripts\01-core\versions.env'))['IMAGE_REGISTRY_PREFIX']
+    if (-not $Repository) { throw 'versions.env has no IMAGE_REGISTRY_PREFIX; pass -Repository' }
+}
 
 $driver = Join-Path $PSScriptRoot 'Build-Buildkit.ps1'
 $logDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'logs\windows-build-logs'

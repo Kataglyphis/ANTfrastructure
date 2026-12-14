@@ -175,3 +175,18 @@ Describe 'Build-Buildkit.ps1 -PushOnly' {
         foreach ($pattern in $wiring) { Assert-Match $pattern $src }
     }
 }
+
+Describe 'Invoke-BkVariantChain.ps1: uploading beside the next build is the default' {
+    $src = Get-RepoText 'windows\Invoke-BkVariantChain.ps1'
+
+    It 'pushes concurrently unless -SerialPush, and offers no -ConcurrentPush to forget' {
+        Assert-False ($src -match '\[switch\]\$ConcurrentPush') 'an opt-in switch would make the serial push the default again'
+        Assert-Match '\[switch\]\$SerialPush' $src 'the opt-out'
+        Assert-Match '(?m)^\$ConcurrentPush = -not \$SerialPush\s*$' $src 'the plan and the chain take the inverted switch'
+    }
+
+    It 'pushes to versions.env''s IMAGE_REGISTRY_PREFIX when no -Repository is named' {
+        Assert-Match "(?m)^\s+\[string\]\`$Repository = '',\s*$" $src 'no repository needed, empty default'
+        Assert-Match "\['IMAGE_REGISTRY_PREFIX'\]" $src 'the one source of the public package name'
+    }
+}

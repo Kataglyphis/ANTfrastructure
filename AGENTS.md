@@ -139,8 +139,8 @@ The rules below stay here:
 
 ### Windows Container Build
 
-Build non-admin with `windows\Build-Buildkit.ps1`, inspect `bk-*` images from an admin shell, and
-set up a fresh machine with [`windows-host-setup.md`](docs/windows-host-setup.md). The lane:
+Build non-admin with `windows\Build-Buildkit.ps1`; ship with `windows\Invoke-BkVariantChain.ps1`, which uploads each
+graded variant beside the next build. New host: [`windows-host-setup.md`](docs/windows-host-setup.md). The lane:
 [`windows-builds.md` § The Windows lane as AGENTS.md carried it](docs/windows-builds.md#the-windows-lane-as-agentsmd-carried-it)
 and [`windows-build-lanes.md`](docs/windows-build-lanes.md).
 
