@@ -51,6 +51,11 @@
 - `ORT_OPENVINO_EP_VERSION` 1.8.1 → 1.9.0, with its archive sha256. The amd64 media build failed in `onnxruntime-ep-openvino`: 1.8.1's `ov_factory.cc` uses `Ort::Experimental::EpContextConfig`, which ONNX Runtime 1.31.1 names `Ort::EpContextConfig`; 1.9.0 uses the new name. Its `deps.cmake` pins (GSL, JSON, googletest) and the OpenVINO 2026.4 floor are unchanged. Its new protobuf and ONNX fetch (`cmake/onnx_proto.cmake`) only runs when `OVEP_PLUGIN_PRODUCTION_BUILD` is OFF; our build sets it ON.
 - Not proven: the plugin build itself; the next amd64 media run proves it.
 
+## 2026-12-14 — The target Cargo receipts no longer depend on the image's environment
+
+- `target_cargo_pipeline_tests.py` runs its bash captures without `TARGET_ARCH`, `TARGETARCH`, `CC`, `CXX`, `CHILD_STATE` and `BINDING` from the caller. The receipts freeze `declare -p`, and the current family image exports `TARGET_ARCH`, so all 1728 receipts read `declare -x` and the suite failed unmutated, taking its 43 mutation entries with it.
+- Proven: the suite passes in the image with `TARGET_ARCH` exported and with it unset; all 43 `lib.target-cargo-*` entries bite.
+
 ## 2026-12-14 — The QNN cache mount is shared, and no call site names ccache
 
 - The five QNN-resolving RUNs of `Dockerfile.media` mount `qnn-sdk-<arch>` with `sharing=shared`. With `locked`, the amd64 chain's `onnxruntime-gpu` and `onnxruntime-genai-verify` steps waited 14 to 16 minutes each behind litert, tvm and the app wheelhouse, which hold the mount for their whole build, though QNN is off on amd64. `qnn_pinned_community_zip` now fetches into `qairt-<v>.zip.<pid>.part` and renames only a verified download onto the zip; a failed fetch leaves no file.
@@ -114,6 +119,17 @@
 - `apply-host-config.sh` installs the timer, and `verify-host-config.sh` reports it when it is missing.
 - The ghcr manifest query is now one function, `_runtime_registry_head`, shared by the runtime push and the reclaim.
 - New suite `test-reclaim-build-space.sh`, and preflight cases in `test-storage-sdk-refactors.sh`. 19 mutants, all caught. A dry run on this host kept the chain's local `:base` and `:cross-compiler-amd64`, which ghcr.io does not serve, and would remove the published `:latest`.
+
+## 2026-12-13 — One Windows driver for the CMake products
+
+- `windows/scripts/build/Invoke-CmakeProductBuild.ps1` over `WindowsCMakeProduct.Common.psm1` builds a CMake product on Windows from its `scripts\windows\Build-Windows.config.psd1` (CON350). It runs the configurations, the gates, the portable bundle, PE hardening, the staged cross tests and the MSIX. A consumer that adopts it keeps a thin `Build-Windows.ps1` and a module of named hook functions ([`docs/cmake-product-build.md`](docs/cmake-product-build.md)). The C++ consumers still run their own `Build-Windows.ps1` until their PRs land.
+- Changed for a consumer that adopts the driver: the step names in its log and summary JSON. Every configuration is `Configure/Build: <preset>`, plus ` (cross, <arch>)` on a cross build, where a consumer's Release step was `Release build/package: …` or `ClangCL Release Build`. The tidy step is `clang-tidy (Src)`, and the arch in `Portable bundle (<arch>)`, `PE hardening (<arch>)` and `Stage tests (<arch>)` is `amd64` or `arm64`, never `x64`. The consumer PRs follow these names in anything that matches a step.
+- The settings are checked before the log opens: an unknown key, a configuration `Build.Order` does not list, a staged suite built after `Build.ProductRow`, `Msix` without `Bundle` or `Hooks.MsixStage` and a section without a key it needs each throw. `Assert-ConfigKeySet` (`WindowsConfig.Common`) names the file and the key's full path.
+- `Get-WebDavEnvironmentSettings` (`WindowsWebDav.Common`) reads the WebDAV values from the `WEBDAV_*` environment, so no driver takes them as plain-text parameters.
+- `New-StagedTestTree` and `Copy-StagedTestSources` (`WindowsCrossBundle.Common`) stage a cross test tree: the suites, their DLL closure, the runner and `tests.json`. `allowed_skips` is written whenever the row has the key, so an empty list still refuses every skip.
+- `Invoke-StagedTests.ps1` reads `debug_crt`: it resolves that arch's debug CRT and `ucrtbased.dll` on the runner before the first test, and puts them first on PATH only while that entry runs. A run job that supplies them itself keeps working.
+- Fixed: `Get-BuildWorkspaceConfig` joined every environment value into the workspace path when neither `WORKSPACE_ROOT_ENV` nor `Build.WorkspaceRootEnv` named a variable. Callers that set one were not affected.
+- Tests: `CmakeProductBuild.Tests.ps1`, `CrossBundle.StagedTree.Tests.ps1`, `StagedTests.DebugCrt.Tests.ps1` and the harness-style `WindowsConfig.KeySet.Tests.ps1` and `WindowsWebDav.Environment.Tests.ps1` run on Linux, so the Linux mutation shards, which carry no Pester, run all 30 mutation recipes. `WindowsConfig.Common.Tests.ps1` and `WindowsWebDav.Common.Tests.ps1` cover `Assert-ConfigKeySet`, the unnamed workspace variable and `Get-WebDavEnvironmentSettings` as well, so both modules stay above their 90% Pester coverage floor. Not yet proven: the Windows lane of this change, and either consumer's lanes on the driver.
 
 ## 2026-12-13 — The base presets get a preflight slug and one spelling (CON349, CON352)
 
