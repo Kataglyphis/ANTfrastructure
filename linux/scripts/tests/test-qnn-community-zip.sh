@@ -31,7 +31,7 @@ warn() { printf 'WARN %s\n' "$*" >&2; }
 err() { printf 'ERR %s\n' "$*" >&2; exit 1; }
 arch_oci() { printf 'arm64\n'; }
 FETCH_LOG="${FETCH_LOG:?}"
-download_verified_file() { printf '%s %s %s\n' "$1" "$2" "$3" >> "${FETCH_LOG}"; printf 'zipbytes\n' > "$3"; }
+download_verified_file() { printf '%s %s %s\n' "$1" "$2" "${3%.*.part}" >> "${FETCH_LOG}"; printf '%s\n' "$3" >> "${FETCH_LOG}.dest"; [ -z "${FETCH_FAIL:-}" ] || { printf 'half' > "$3"; return 1; }; printf 'zipbytes\n' > "$3"; }
 download_verify_sha256() { [ -f "$2" ] && [ "$1" = "$(cat "${QNN_SDK_CACHE_DIR}/.verified" 2>/dev/null)" ]; }
 STUBS
   t_fn_src "${QNN_SH}" qnn_community_zip_url
@@ -41,7 +41,7 @@ STUBS
 
 # Fresh child shells isolate resolver state while environment values retain their argument boundaries.
 _run() {
-  env -i PATH="${PATH}" TMPDIR="${TMPDIR}" FETCH_LOG="${FETCH_LOG}" \
+  env -i PATH="${PATH}" TMPDIR="${TMPDIR}" FETCH_LOG="${FETCH_LOG}" FETCH_FAIL="${FETCH_FAIL:-}" \
     QNN_SDK_SOURCE="${QNN_SDK_SOURCE:-community}" QNN_SDK_CACHE_DIR="${QNN_SDK_CACHE_DIR:?}" \
     QNN_SDK_VERSION="${QNN_SDK_VERSION:-}" QNN_SDK_ZIP_SHA256="${QNN_SDK_ZIP_SHA256:-}" \
     QNN_SDK_EXTRACT_DIR="${QNN_SDK_EXTRACT_DIR:-}" bash -c '
@@ -76,6 +76,18 @@ t_assert_eq "${CACHE}/qairt-2.51.1.261002.zip
 rc=0" "${_out}" "the zip's path on stdout"
 t_assert_eq "${_url} abcdef ${CACHE}/qairt-2.51.1.261002.zip" "$(cat "${FETCH_LOG}")" "one verified download, the sha as sha256sum wants it"
 t_assert_eq "zipbytes" "$(cat "${CACHE}/qairt-2.51.1.261002.zip")" "the downloader wrote the cache file"
+
+t_case "the fetch lands under its own name in the shared cache mount and is renamed in whole (mutation)"
+_dest="$(tail -n 1 "${FETCH_LOG}.dest")"
+t_assert_contains "${_dest}" "${CACHE}/qairt-2.51.1.261002.zip." "a per-process name beside the zip"
+t_assert_contains "${_dest}" ".part" "never the zip a parallel stage may be reading"
+t_assert_eq "" "$(find "${CACHE}" -name '*.part')" "the rename left no partial file"
+
+t_case "a failed fetch leaves neither a zip nor a partial file behind (mutation)"
+_fail_cache="$(t_mktemp -d)"
+_out="$(FETCH_FAIL=1 QNN_SDK_CACHE_DIR="${_fail_cache}" QNN_SDK_VERSION=2.51.1.261002 QNN_SDK_ZIP_SHA256=abcdef _run qnn_pinned_community_zip)"
+t_assert_eq "rc=1" "${_out}" "the build stops"
+t_assert_eq "" "$(find "${_fail_cache}" -type f)" "no half-written bytes for the next stage to trust"
 
 t_case "a cache hit that verifies is not downloaded again; one that does not verify is"
 : > "${FETCH_LOG}"
@@ -112,5 +124,10 @@ for _layout in plain spaced; do
   t_assert_eq "zipbytes" "$(cat "${_cache}/qairt-2.51.1.261002.zip")" "the complete cache directory received the bytes"
   t_assert_eq "${_url} ${_zipsha} ${_cache}/qairt-2.51.1.261002.zip" "$(cat "${FETCH_LOG}")" "the downloader received complete arguments"
 done
+
+t_case "every QNN cache mount in the media stage is shared, so no stage waits on another's whole build (mutation)"
+_df="${TESTS_DIR}/../../Dockerfile.media"
+t_assert_eq "5" "$(grep -o 'target=/var/cache/qnn-sdk,sharing=shared,' "${_df}" | grep -c .)" "the five QNN-resolving RUNs"
+t_assert_eq "0" "$(grep -c 'target=/var/cache/qnn-sdk,sharing=locked' "${_df}")" "a locked mount held ONNX Runtime idle for half an hour behind litert, tvm and IREE"
 
 t_summary
