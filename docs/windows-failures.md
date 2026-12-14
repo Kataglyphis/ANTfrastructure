@@ -446,6 +446,14 @@ normal authenticated configuration. See the [local proof workflow](gate-operatio
 
 **Fix.** The RUN mounts a cache at `C:\rocm-tarball-cache`, and `Install-Rocm.ps1 -TarballCacheDir` downloads there. Only the tree fills the scratch. A cached copy that matches the pin is reused, and another release's tarball is removed. `Rocm.TarballCache.Tests.ps1` holds the mount and the reuse.
 
+### IREE fails to install: `No space left on device`
+
+**Symptom.** The rocm `media-tvm-built` stage builds all 9,360 IREE steps, then its install stops: `file INSTALL cannot copy file ".../_mlir_libs/MLIRPythonSupport-mlir.lib" ... No space left on device`. The host still has 80 GB free.
+
+**Cause.** CPython, TVM and IREE ran in one RUN, and their trees shared its 20 GB scratch. On rocm, IREE also builds the HIP driver and the rocm backend, so it is larger than on cpu or nvidia ([§ The 20 GB RUN scratch](windows-build-resources.md#the-20-gb-run-scratch)).
+
+**Fix.** The stage has two RUNs. The first stops after TVM, and the second starts at IREE with a fresh scratch. `SourceBuild.IreeScratch.Tests.ps1` holds the split, and `BuildKit.MountStub.Tests.ps1` holds each RUN's module set.
+
 ### The WebGPU wheel check finds no `WebGpuExecutionProvider`
 
 **Symptom.** The rocm onnx stage fails in phase 6: `WebGPU EP: the wheel lists [DnnlExecutionProvider, DmlExecutionProvider, XnnpackExecutionProvider, CPUExecutionProvider], no WebGpuExecutionProvider`, after the WebGPU EP compiled and linked.

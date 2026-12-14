@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — IREE builds in its own RUN, out of TVM's scratch
+
+- The third rocm run failed in `media-tvm-built` after all 9,360 IREE steps: its install hit `No space left on device` while the host had 80 GB free. CPython, TVM and IREE shared one 20 GB RUN scratch, and on rocm IREE also builds the HIP driver and the rocm backend.
+- The stage now has two RUNs. The first runs `Build-MediaTvmAll.ps1 -Until 'TVM'`, the second `-ResumeFrom 'IREE'` with a fresh scratch. Each mounts only what its scripts load: the IREE RUN has no CPython or TVM script and no `WindowsTvm.Common.psm1`, the TVM RUN no IREE script or patches. Target CPython installs under `C:\runtime\python`, so the IREE RUN still finds it.
+- Tests: a split case in `SourceBuild.IreeScratch.Tests.ps1`, a per-RUN module set in `BuildKit.MountStub.Tests.ps1`, and the RUN counts in the free-threaded and sccache suites. Three new mutants; the IREE cache-mount mutant now targets the IREE RUN; the ten `lib.media-direct-tvm-*` mutants follow the TVM RUN, and nine `lib.media-direct-iree-*` cover the IREE RUN. All 23 are caught.
+- Not proven: the split on a real chain. The rocm chain restarts with it.
+
 ## 2026-12-14 — The WebGPU gates prove the static plugin's registration, not a provider list
 
 **Symptom.** The rocm chain `20261214-063653` passed the ROCm layer, then stopped in `media-core-built-onnx`, phase 6: `WebGPU EP: the wheel lists [DnnlExecutionProvider, DmlExecutionProvider, XnnpackExecutionProvider, CPUExecutionProvider], no WebGpuExecutionProvider`. `onnxruntime_providers_webgpu.lib` had compiled and linked.

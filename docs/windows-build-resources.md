@@ -137,10 +137,15 @@ So IREE builds in the scratch again. The media-tvm RUN mounts no IREE cache. The
 build script keeps the tree under the source checkout. A local run without the
 mount always took that path. A full scratch stops the step with the error above.
 It never yields a smaller image. The mount code stays dormant until the scratch
-run is proven: the junctions and the per-run directory. If IREE outgrows the
-scratch, it splits into separate RUNs. One data point: the failed run's tree on
-the mount held 3.0 GB at step 6,810 of 9,000. LLVM was 2.6 GB of it. The links,
-the free-threaded twin and the wheels were still to come.
+run is proven: the junctions and the per-run directory. One data point: the
+failed run's tree on the mount held 3.0 GB at step 6,810 of 9,000. LLVM was 2.6 GB
+of it. The links, the free-threaded twin and the wheels were still to come.
+
+IREE has its own RUN. The first RUN of `media-tvm-built` builds CPython and TVM
+and stops (`-Until 'TVM'`). The second starts at IREE (`-ResumeFrom 'IREE'`) with a
+fresh scratch. On rocm, IREE adds the HIP driver and the rocm backend. In one RUN
+it ran out of space at its install, after CPython and TVM had filled about 14 GB
+([failure entry](windows-failures.md#iree-fails-to-install-no-space-left-on-device)).
 
 A downloaded archive fills the scratch too. The ROCm tarball is 5.2 GB. Its tree
 is 15.2 GB. Both did not fit. So the tarball goes to a cache mount

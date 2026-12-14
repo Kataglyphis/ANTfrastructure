@@ -29,10 +29,14 @@ Describe 'IREE build root and the cache mount' {
         @($right.FindAll({ param($node) $node -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object { $_.Value })
     }
 
-    function Get-TvmRunCacheTarget {
+    function Get-TvmStageRun {
         $parsed = Get-TestDockerfileStagesFromPath -Path (Join-Path (Get-RepoRoot) 'windows\Dockerfile.media-builder') -JoinContinuations -IgnoreComments -TrimLines
-        $run = @($parsed.ByName['media-tvm-built'].Lines | Where-Object { $_ -match '^RUN\s' -and $_ -match 'Build-MediaTvmAll\.ps1' })
-        if ($run.Count -ne 1) { throw "expected one media-tvm RUN, found $($run.Count)" }
+        @($parsed.ByName['media-tvm-built'].Lines | Where-Object { $_ -match '^RUN\s' -and $_ -match 'Build-MediaTvmAll\.ps1' })
+    }
+
+    function Get-TvmRunCacheTarget {
+        $run = @(Get-TvmStageRun | Where-Object { $_ -match 'Build-IreeFromSource\.ps1' })
+        if ($run.Count -ne 1) { throw "expected one RUN that builds IREE, found $($run.Count)" }
         foreach ($mount in [regex]::Matches($run[0], '--mount=type=cache,target=(?<target>[^,\s]+),id=(?<id>[^,\s]+)')) {
             [pscustomobject]@{ Target = $mount.Groups['target'].Value; Id = $mount.Groups['id'].Value }
         }
@@ -57,6 +61,16 @@ Describe 'IREE build root and the cache mount' {
         Assert-True (@(Get-TvmRunCacheTarget).Count -gt 0) 'the scan still finds the RUN''s other cache mounts'
         $mount = @(Get-TvmRunCacheTarget | Where-Object { $_.Target -eq $literal -or $_.Id -like 'iree-build-*' })
         Assert-Equal 0 $mount.Count "renames fail on a cache mount, so $literal must stay unmounted"
+    }
+
+    It 'builds IREE in its own RUN, after a RUN that stops at TVM, so IREE gets a fresh scratch (mutation)' {
+        # See docs/windows-build-resources.md § The 20 GB RUN scratch.
+        $runs = @(Get-TvmStageRun)
+        Assert-Equal 2 $runs.Count 'one RUN for CPython and TVM, one for IREE'
+        Assert-Match "-Until 'TVM'" $runs[0] 'the first RUN stops after TVM'
+        Assert-False ($runs[0] -match 'Build-IreeFromSource\.ps1') 'the first RUN cannot build IREE'
+        Assert-Match "-ResumeFrom 'IREE'" $runs[1] 'the second RUN starts at IREE'
+        Assert-False ($runs[1] -match 'Build-TvmFromSource\.ps1|Build-TargetCpython\.ps1') 'the IREE RUN rebuilds neither TVM nor CPython'
     }
 
     It 'gives each RUN a fresh bulk dir on the mount, never a name an earlier RUN populated (mutation)' {
