@@ -76,12 +76,24 @@ function Get-RancherDesktopLeftover {
     $found
 }
 
+function Get-WslcMaintenanceTaskName {
+    <# .SYNOPSIS The scheduled task that frees this user's wslc storage. #>
+    'ANTfrastructure-WslcMaintenance'
+}
+
+function Get-WslcMaintenanceTask {
+    <# .SYNOPSIS The storage task's name when it is registered, else $null. #>
+    $name = Get-WslcMaintenanceTaskName
+    if (Get-ScheduledTask -TaskName $name -ErrorAction Ignore) { $name } else { $null }
+}
+
 function Get-WslcHostState {
     <# .SYNOPSIS One view of the wslc host state for the installer and the host check. #>
     param(
         [AllowEmptyString()][string]$Exe = (Resolve-WslcExe),
         [version]$MinVersion = (Get-WslcMinVersion),
-        [AllowEmptyCollection()][string[]]$Leftover = (Get-RancherDesktopLeftover)
+        [AllowEmptyCollection()][string[]]$Leftover = (Get-RancherDesktopLeftover),
+        [AllowEmptyString()][string]$MaintenanceTask = (Get-WslcMaintenanceTask)
     )
     $version = Get-WslcVersion -Exe $Exe
     [pscustomobject]@{
@@ -89,9 +101,10 @@ function Get-WslcHostState {
         Version    = $version
         MinVersion = $MinVersion
         Current    = [bool]($version -and $version -ge $MinVersion)
-        Leftover   = @($Leftover)
+        Leftover        = @($Leftover)
+        MaintenanceTask = $MaintenanceTask
     }
 }
 
 Export-ModuleMember -Function Get-WslcMinVersion, ConvertFrom-WslcVersionText, Resolve-WslcExe, Get-WslcVersion,
-    Get-WslDistroName, Get-RancherDesktopLeftover, Get-WslcHostState
+    Get-WslDistroName, Get-RancherDesktopLeftover, Get-WslcMaintenanceTaskName, Get-WslcMaintenanceTask, Get-WslcHostState

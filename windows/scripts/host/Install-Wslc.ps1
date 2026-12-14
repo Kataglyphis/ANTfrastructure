@@ -66,12 +66,19 @@ function Write-LeftoverReport {
     param([Parameter(Mandatory)][pscustomobject]$State)
     if ($State.Leftover.Count -eq 0) { Write-Step 'rancher    : nothing left of Rancher Desktop' 'Green'; return }
     foreach ($item in $State.Leftover) { Write-Step "rancher    : $item is still here" 'Yellow' }
-    Write-Step '             take Rancher Desktop off through Settings > Apps; see Moving off Rancher Desktop in docs/linux-containers-on-windows.md' 'Cyan'
+    Write-Step '             see Moving off Rancher Desktop in docs/linux-containers-on-windows.md: the uninstaller keeps its distros' 'Cyan'
+}
+
+function Install-StorageTask {
+    param([Parameter(Mandatory)][pscustomobject]$State)
+    if (-not $State.Current) { Write-Step 'storage    : would install the wslc storage task once wslc is current'; return }
+    & (Join-Path $PSScriptRoot 'Install-WslcMaintenance.ps1') -ReportOnly:$ReportOnly
 }
 
 Write-Step ('install-wslc {0}' -f $(if ($ReportOnly) { 'REPORT ONLY' } else { 'APPLY' })) 'Cyan'
 $state = Update-Wsl -State (Get-WslcHostState)
 Test-WslcRun -State $state
 Invoke-ImagePull -State $state
+Install-StorageTask -State $state
 Write-LeftoverReport -State $state
 Write-Step 'DONE. Verify with:  pwsh -File windows\scripts\host\Test-HostSetup.ps1' 'Cyan'

@@ -104,14 +104,15 @@ Describe 'Test-HostSetup: Linux containers' {
     Mock Write-Host { }
   }
 
-  It 'passes a current wslc, and warns on an old one and on each Rancher leftover, never failing' -ForEach @(
-    @{ Version = [version]'3.0.5'; Current = $true; Leftover = @(); Warn = 0 }
-    @{ Version = [version]'3.0.1'; Current = $false; Leftover = @('folder x'); Warn = 2 }
-    @{ Version = $null; Current = $false; Leftover = @('WSL distro rancher-desktop', 'folder x'); Warn = 3 }
+  It 'passes a current wslc with its storage task, and warns on an old one, each Rancher leftover and a missing task, never failing' -ForEach @(
+    @{ Exe = 'wslc.exe'; Version = [version]'3.0.5'; Current = $true; Leftover = @(); Task = 'T'; Warn = 0 }
+    @{ Exe = 'wslc.exe'; Version = [version]'3.0.1'; Current = $false; Leftover = @('folder x'); Task = $null; Warn = 3 }
+    @{ Exe = $null; Version = $null; Current = $false; Leftover = @('WSL distro rancher-desktop', 'folder x'); Task = $null; Warn = 3 }
   ) {
     $script:Fail = 0
     $script:Warn = 0
-    Test-HostLinuxContainers -State ([pscustomobject]@{ Version = $Version; MinVersion = [version]'3.0.5'; Current = $Current; Leftover = $Leftover })
+    $state = [pscustomobject]@{ Exe = $Exe; Version = $Version; MinVersion = [version]'3.0.5'; Current = $Current; Leftover = $Leftover; MaintenanceTask = $Task }
+    Test-HostLinuxContainers -State $state
     $script:Warn | Should -Be $Warn
     $script:Fail | Should -Be 0
   }

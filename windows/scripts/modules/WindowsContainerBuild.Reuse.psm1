@@ -954,6 +954,7 @@ function Invoke-ContainerBuild {
 }
 
 Export-ModuleMember -Function @(
+    'Invoke-ContainerClientCommand',
     'Get-ReusableBuildContainer',
     'Get-ContainerEnvArgs',
     'Get-HostSccacheS3ExecEnv',

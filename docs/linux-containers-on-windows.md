@@ -209,11 +209,54 @@ image's uid 1001 cannot `chmod` its files. Chown the clone to `1001:1001` once f
 container of the same image, leaving its submodules alone if another lane mounts them. The same
 trick sets up a named volume: [§ Persisting the cargo cache](#persisting-the-cargo-cache).
 
+## Freeing wslc storage
+
+Each wslc session keeps its images, containers and volumes in one virtual disk:
+`wslc\sessions\<session>\storage.vhdx` under the local app-data folder. That disk only grows. A
+removed image frees space inside it, not on C:. Two things give the space back without you:
+
+- The disk is a sparse file, so space the guest trims becomes a hole Windows can reuse.
+  `Install-WslcMaintenance.ps1` sets the flag once, while no container runs.
+- A daily task, `ANTfrastructure-WslcMaintenance`, removes what nothing needs, then runs `fstrim`
+  inside the session.
+
+Install it once per user, without admin. `Install-Wslc.ps1` installs it too.
+
+```powershell
+pwsh -File windows\scripts\host\Install-WslcMaintenance.ps1              # install; idempotent
+pwsh -File windows\scripts\host\Invoke-WslcMaintenance.ps1               # preview one pass
+pwsh -File windows\scripts\host\Install-WslcMaintenance.ps1 -Unregister  # take the task off
+```
+
+The task runs daily at 04:30 and 30 minutes after logon. It runs its own copy of the scripts, so a
+branch switch cannot break it. Its logs, `last-run.json` and `history.log`, sit beside that copy.
+
+A pass plans from one snapshot and removes by exact ID or reference, never forced:
+
+| What goes | When |
+|---|---|
+| A container that is not running | created at least 7 days ago |
+| A dangling image | always |
+| An unused image from another registry | below 150 GiB free on the disk's drive |
+| An unused family image (`ghcr.io/kataglyphis/`) | below 60 GiB free; the next CI-image run pulls it again |
+| An anonymous volume no container mounts | always |
+
+A named volume is a cache and always stays. An image a container uses stays, whatever the free
+space. A refused removal is recorded, the pass goes on, and the run exits 1. wslc warns on
+stderr about its settings and carries on. So wslc's exit code fails a pass, and its stderr goes
+into the report.
+
+The task reaches only its own user's session. wslc started from an elevated shell keeps a second
+session, `wslc-cli-admin-<user>`, with its own disk. A pass names it in its warnings. Run wslc
+from a normal shell. Empty that second session from an elevated shell with `wslc images` and
+`wslc rmi` once it is no longer needed.
+
 ## Moving off Rancher Desktop
 
-wslc replaces Rancher Desktop on Windows. Take it off the host through Settings → Apps, then run
-`Install-Wslc.ps1` or `Test-HostSetup.ps1`: both name every distro and folder it left behind. Its virtual
-disk held about 390 GB here; the disk report lists what is left.
+wslc replaces Rancher Desktop on Windows. Take it off through Settings → Apps. The uninstaller
+keeps its two WSL distros, `rancher-desktop` and `rancher-desktop-data`. The data distro's disk
+held about 390 GB here. `wsl --unregister` on each deletes its disk for good. Then run
+`Install-Wslc.ps1` or `Test-HostSetup.ps1`: both name every distro and folder still left.
 
 ## Setting up WSL2 itself
 

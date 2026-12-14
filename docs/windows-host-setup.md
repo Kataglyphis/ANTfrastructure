@@ -587,11 +587,15 @@ pwsh -File windows\scripts\host\Install-Wslc.ps1 -PullImage    # also pull the C
 
 The floor is `WSLC_MIN_VERSION` in `tool-pins.env`. Below it the script runs `wsl --update`, which
 asks for elevation itself, and fails if the update did not reach the floor. It names what Rancher
-Desktop left behind (its WSL distros and data folder) and removes nothing; take Rancher Desktop
-off through Settings → Apps.
+Desktop left behind (its WSL distros and data folder) and removes nothing; see
+[Moving off Rancher Desktop](linux-containers-on-windows.md#moving-off-rancher-desktop).
 
-Verify: `Test-HostSetup.ps1` prints `[PASS] wslc <version> runs Linux containers`. A missing
-wslc or a Rancher leftover only warns there, since the Windows image build needs neither.
+It also installs the daily storage task through `Install-WslcMaintenance.ps1`. The session disk
+then gives space back without you ([Freeing wslc storage](linux-containers-on-windows.md#freeing-wslc-storage)).
+
+Verify: `Test-HostSetup.ps1` prints `[PASS] wslc <version> runs Linux containers` and
+`[PASS] wslc storage task ... is registered`. A missing wslc, a missing task or a Rancher leftover
+only warns there, since the Windows image build needs none of them.
 
 ---
 

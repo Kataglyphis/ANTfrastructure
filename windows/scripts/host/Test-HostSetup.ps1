@@ -306,8 +306,11 @@ function Test-HostLinuxContainers {
     elseif ($State.Version) { Write-Check WARN "wslc $($State.Version) is below the floor $($State.MinVersion)" 'run-in-ci-image.sh and -Engine wslc are proven from the floor up' $fix }
     else { Write-Check WARN 'wslc not found - no Linux containers on this host' 'docs/linux-containers-on-windows.md' $fix }
     foreach ($item in $State.Leftover) {
-        Write-Check WARN "Rancher Desktop left $item" 'retired for wslc; its disk can hold hundreds of GB' 'Settings > Apps, then: wsl -l -v'
+        Write-Check WARN "Rancher Desktop left $item" 'retired for wslc; its disk can hold hundreds of GB' 'wsl --unregister <distro>; see docs/linux-containers-on-windows.md'
     }
+    if (-not $State.Exe) { return }
+    if ($State.MaintenanceTask) { Write-Check PASS "wslc storage task $($State.MaintenanceTask) is registered" }
+    else { Write-Check WARN 'no wslc storage task - session disks only grow' 'docs/linux-containers-on-windows.md' 'pwsh -File windows\scripts\host\Install-WslcMaintenance.ps1  (non-admin)' }
 }
 
 Test-HostLinuxContainers -State (Get-WslcHostState)

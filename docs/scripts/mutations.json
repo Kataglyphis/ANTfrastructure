@@ -39937,6 +39937,126 @@
   "why": "the Windows image build needs no Linux containers, so an old wslc must not fail the host"
  },
  {
+  "id": "host.wslc-maint-running-container-kept",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "if ($c.State -notin 'exited', 'created', 'dead') { continue }",
+  "replace": "if ($false) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "a running container is never removed"
+ },
+ {
+  "id": "host.wslc-maint-container-age",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "if ($age -lt $MaxAge) { continue }",
+  "replace": "if ($false) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "a stopped container stays a week before it goes"
+ },
+ {
+  "id": "host.wslc-maint-used-image-kept",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "if ($ref -in $used -or $i.ID -in $used -or [string]$i.Containers -notin '0', 'N/A') { continue }",
+  "replace": "if ($false) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "an image a container uses stays whatever the free space"
+ },
+ {
+  "id": "host.wslc-maint-tagged-floor",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "if (-not $family -and $FreeBytes -lt $TaggedFloorBytes)",
+  "replace": "if (-not $family)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "unused tagged images go only below the tagged-image floor"
+ },
+ {
+  "id": "host.wslc-maint-family-floor",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "if ($family -and $FreeBytes -lt $FamilyFloorBytes)",
+  "replace": "if ($family -and $FreeBytes -lt $TaggedFloorBytes)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "the family CI image goes only below the lower family floor"
+ },
+ {
+  "id": "host.wslc-maint-named-volume-kept",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "if ([string]$v.Labels -notmatch '(^|,)com\\.docker\\.volume\\.anonymous=') { continue }",
+  "replace": "if ($false) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "a named volume is a cache and always stays"
+ },
+ {
+  "id": "host.wslc-maint-mounted-volume-kept",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "        if ($v.Name -in $mounted) { continue }",
+  "replace": "        if ($false) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "a volume a container mounts stays"
+ },
+ {
+  "id": "host.wslc-maint-exit-code-fails",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "if ($result.ExitCode -ne 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "a failed wslc call must fail loudly"
+ },
+ {
+  "id": "host.wslc-maint-preview-only",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "if (-not $Apply) { $report.stderr = @(Get-WslcStderr); return [pscustomobject]$report }",
+  "replace": "if ($false) { $report.stderr = @(Get-WslcStderr); return [pscustomobject]$report }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "a preview removes and trims nothing"
+ },
+ {
+  "id": "host.wslc-maint-refusal-continues",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "$s.outcome = \"failed: $($_.Exception.Message)\"",
+  "replace": "throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "one refused removal must not stop the rest of the pass"
+ },
+ {
+  "id": "host.wslc-maint-sparse-when-idle",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "if ($running.Count -gt 0) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "the session is stopped for the sparse flag only while no container runs"
+ },
+ {
+  "id": "host.wslc-maint-trims",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "'run', '/usr/sbin/fstrim', '-v', '/var/lib/docker'",
+  "replace": "'run', '/bin/true'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "without a trim freed space never reaches Windows"
+ },
+ {
+  "id": "host.wslc-maint-history-bounded",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "Select-Object -Last $MaxLines",
+  "replace": "Select-Object -Last 100000",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "the task's history log must stay bounded"
+ },
+ {
+  "id": "host.wslc-maint-payload-has-reuse",
+  "target": "windows/scripts/modules/WindowsWslc.Maintenance.psm1",
+  "find": "        'windows\\scripts\\modules\\WindowsContainerBuild.Reuse.psm1'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Maintenance.Tests.ps1 -ResultFile logs/code-quality/wslc-maint-mutation.json",
+  "why": "the task's copy must hold every module the pass imports"
+ },
+ {
+  "id": "host.host-setup-wslc-task-warns",
+  "target": "windows/scripts/host/Test-HostSetup.ps1",
+  "find": "else { Write-Check WARN 'no wslc storage task",
+  "replace": "else { Write-Check PASS 'no wslc storage task",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a host without the storage task must be told its wslc disk only grows"
+ },
+ {
   "id": "host.run-image-empty-workspace",
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "bash -lc \"${EMPTY_CHECK}; git config",

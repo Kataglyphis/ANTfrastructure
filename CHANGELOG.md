@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — wslc storage frees itself
+
+- Owner request: wslc storage must shrink over time without the owner, like the Stevedore tasks. A wslc session disk is a dynamic VHDX that only grows. On this host, marking it sparse and running `fstrim` in the session gave freed blocks back to C:; without the flag nothing came back.
+- New `Install-WslcMaintenance.ps1` (non-admin, idempotent, `-ReportOnly`, `-Unregister`) copies the payload under the user's local app data, marks the session disk sparse while no container runs, and registers `ANTfrastructure-WslcMaintenance` daily at 04:30 and 30 minutes after logon. `Install-Wslc.ps1` calls it, and `Test-HostSetup.ps1` warns when the task is missing.
+- New `Invoke-WslcMaintenance.ps1` previews by default; `-Apply` plans from one snapshot and removes old stopped containers, dangling images, unmounted anonymous volumes, and unused images below 150 GiB (other registries) or 60 GiB (family images) free, then trims. Named volumes always stay. wslc's exit code decides failure; its stderr goes into the report. `WindowsContainerBuild.Reuse.psm1` now exports `Invoke-ContainerClientCommand`, which the module reuses.
+- The Rancher Desktop uninstaller kept both WSL distros and the 392 GB data disk; the docs and both scripts now say so. The elevated session `wslc-cli-admin-<user>` (38 GB here) is out of a user task's reach, and each pass names it.
+
 ## 2026-12-14 — Linux containers on Windows run in wslc, not Rancher Desktop
 
 - Owner decision: a Windows host runs Linux images with WSL containers (`wslc.exe`); a Linux host keeps rootless nerdctl from the nerdctl-full bundle. Rancher Desktop's 392 GB disk was the largest item in the disk report.
