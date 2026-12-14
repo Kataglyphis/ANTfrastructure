@@ -1,9 +1,10 @@
 # CI Build Triggers: which lanes run when
 
 **The rule is [`branch-and-release-strategy.md`](branch-and-release-strategy.md)**
-(owner, 2026-10-15): a push to `develop` runs the Linux x64 lane, every other lane
-runs when a commit message asks with `[ci <lane>]` or when started by hand, and a
-push to `main` runs every lane and releases only when all are green. The
+(owner, 2026-10-15). A pull request into `develop` runs the cheap gates, and `develop`
+runs its Linux x64 lane nightly when it moved. Every other lane runs when a commit message
+asks with `[ci <lane>]` or when started by hand. A push to `main` runs every lane and
+releases only when all are green. The
 repositories move to it one at a time, so this page says what each one does today.
 The file names are one per platform and arch since 2026-09-24
 ([`adopting-in-a-new-project.md` § Workflow file names and display names](adopting-in-a-new-project.md#workflow-file-names-and-display-names)).
@@ -22,7 +23,8 @@ The file names are one per platform and arch since 2026-09-24
 jotrockenmitlocken builds and deploys its site on every push (`web.yml`), and ANThology
 and DocumANTation run only their docs; none of the three has a platform lane to request.
 
-No consumer runs a `nightly.yml` yet. A repository that adopts the
+No consumer runs a `nightly.yml` yet; this hub does
+([below](#this-repositorys-lanes)). A repository that adopts the
 [nightly model](branch-and-release-strategy.md#nightly) runs only the cheap gates on a pull
 request and a push to `develop`. Its Linux x64 lane, mutation gates and docs then run in the
 nightly run, which skips them when `develop` did not move.
@@ -45,15 +47,16 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 
 | Workflow | Shown as | Trigger | What it runs |
 |---|---|---|---|
-| `linux-x64.yml` | Linux x64 · preflight + mutation gate | every push and PR to `main`/`develop`, and dispatch | the shell preflight gate suite and its mutation gate as eight sharded jobs; a recursive checkout in which `verify_submodule_cycles.py` fails any submodule, at any depth, that vendors this hub again |
-| `docs.yml` | Docs · build + publish | every push and PR to `main`/`develop`, and dispatch | the hub's site through `build-docs.yml`: `build-docs.sh`, the link gate, and on a push the upload |
-| `windows-x64.yml` | Windows x64 · script tests | push/PR that touches `windows/**`, `shared/windows/**`, `.github/actions/**`, `versions.env`, `cmake/CrashDump.cmake`, `cmake/crash_dump/**` or the workflow itself, and dispatch | PowerShell lint, strict complexity with an uploaded JSON report, `windows/scripts/tests`, and targeted Pester coverage reports |
+| `nightly.yml` | Nightly · develop when it moved | 01:07 UTC daily, and dispatch (input `force`) | `nightly-gate.yml`, then `linux-x64.yml` and `docs.yml` when `develop` moved, then the `Nightly verdict` job ([Nightly](branch-and-release-strategy.md#nightly)) |
+| `linux-x64.yml` | Linux x64 · preflight + mutation gate | `nightly.yml`, a push to `main`, a PR to `main`/`develop`, and dispatch | the shell preflight gate suite and its mutation gate as nine sharded jobs; a recursive checkout in which `verify_submodule_cycles.py` fails any submodule, at any depth, that vendors this hub again. A PR runs only that `submodule-cycles` job |
+| `docs.yml` | Docs · build + publish | `nightly.yml`, a push to `main`, a PR to `main`/`develop`, and dispatch | the Sphinx configuration type check, then the hub's site through `build-docs.yml`: `build-docs.sh`, the link gate, and on a push to `main` or a nightly run the upload. A PR runs only the type check |
+| `windows-x64.yml` | Windows x64 · script tests | a push to `main`/`develop` that touches `windows/**`, `shared/windows/**`, `.github/actions/**`, `versions.env`, `cmake/CrashDump.cmake`, `cmake/crash_dump/**` or the workflow itself, and dispatch | PowerShell lint, strict complexity with an uploaded JSON report, `windows/scripts/tests`, and targeted Pester coverage reports |
 | `python-refactor.yml` | Python refactor · patch preview | dispatch or `workflow_call`, with one tracked Python file path | pinned safe Ruff fixes and formatting, quality checks, then an uploaded patch and logs; read-only repository token |
 | `python-static.yml` | Python static analysis (reusable) | dispatch or `workflow_call` | uv-locked Ruff and ty over tracked Python; reports findings by default and gates them with `strict: true` |
 | `code-quality-report.yml` | Code quality measurements (reusable) | dispatch or `workflow_call` | rooted size, complexity, duplication and consumer-to-hub Bash/PowerShell reuse reports under ignored `logs/`; owned nonfork callers fail if their pinned Hub lacks the reuse scanner |
 | `windows-arm64.yml` | Windows arm64 · bundle device gate | daily, dispatch, and a push that touches the gate's files | a `windows-2025` job packs the published `:winarm64` runtime bundle, a `windows-11-arm` job runs `Test-Arm64Bundle.ps1` over it |
 | `windows-nsis-probe.yml` | Windows x64 · NSIS setup probe | dispatch | `Measure-NsisSetup.ps1` in the published `:winamd64` image over a release's x64 bundle ZIP: makensis version, zlib and solid-LZMA time, peak RAM and size, the 7-Zip listing, a PNG `.ico` and a silent Start-menu shortcut install; uploads `nsis-probe.json` and proves no shipped installer |
-| `llm-stack-serving.yml` | LLM stack · serving | push/PR that touches `linux/llm-stack/**` | the compose shape and the backend registry. The NAS census test left with the census tool for OrchestrANT on 2026-09-15 |
+| `llm-stack-serving.yml` | LLM stack · serving | a push to `main`/`develop` or any PR that touches `linux/llm-stack/**` | the compose shape and the backend registry. The NAS census test left with the census tool for OrchestrANT on 2026-09-15 |
 | `submodule-pins.yml` | Submodule pins (reusable) | push/PR that touches `.gitmodules`, `third_party/**`, the pin suite, the Pester action or its shared module installer; also `workflow_call` | the submodule-pin invariant suite, including consumers that use a separate hub checkout |
 | `actions-selftest.yml` | Composite actions · self-test | push/PR that touches `.github/actions/**`, Mondays, and dispatch | the composite actions under `.github/actions/` exercised against themselves; dispatch adds the deep Windows lane |
 | `consumer-inventory.yml` | Consumers · inventory | Mondays, dispatch, and push/PR that touches its own inputs | clones every repo in `.github/consumers.json` and grades who still calls each hub entry point; files an issue when a reference dangles |
@@ -62,17 +65,25 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 | `sbom.yml` | SBOM | Mondays, dispatch | SBOM generation |
 | `stale-docs-check.yml` | Docs · stale check | Mondays, dispatch | stale doc references and broken script paths |
 | `ort-web-parity.yml` | Docs · ORT Web detector parity | push to `develop` that touches its files, Mondays, dispatch | DEIM on the two-cats photo in each ORT Web build of the amd64 image in headless Chrome, against the native CPU run; uploads `ort-web-parity` ([`docs-sites.md`](docs-sites.md#detector-parity-of-the-ort-web-builds)) |
-| `develop-red.yml` | Develop red · watch | twice an hour, dispatch | one `develop-red` issue per family workflow whose `develop` run is red, closed once it is green ([`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md#a-red-develop-opens-an-issue)) |
+| `develop-red.yml` | Develop red · watch | hourly, dispatch | one `develop-red` issue per family workflow whose `develop` run is red, closed once it is green ([`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md#a-red-develop-opens-an-issue)) |
 | `develop-red-selftest.yml` | Develop red · self-test | dispatch | fails or passes as its `outcome` input says, to prove the watch |
 | `fleet-health.yml` | Fleet health · weekly | Mondays 09:00 UTC, dispatch | `fleet-health.py --clone --compare previous-run` over the four AI repos; uploads `fleet-health-json`, fails only on exit 2 and keeps one `fleet-health` issue while a code metric regresses ([`fleet-health.md`](fleet-health.md#the-workflow)) |
 
-The Hub's `linux-x64.yml` uses one concurrency group per ref. On `develop`, a new
-push leaves the running preflight and eight mutation shards alive; GitHub keeps the
-latest pending run and starts it after the active run ends. Earlier pending runs can
-be replaced. Pull requests and `main` still cancel an older active run in their own
-group. A dispatch on `develop` shares that branch's group. This policy preserves a
-complete quality verdict during consecutive `develop` pushes; it does not change
-the jobs, shards or timeouts.
+The hub runs the [nightly model](branch-and-release-strategy.md#nightly). A pull request
+into `develop` runs only the cheap jobs:
+
+- `submodule-cycles` and `Type-check Sphinx configuration`
+- `verify` (`renovate-entrypoint.yml`) and `audit` (`security-audit.yml`)
+- the path-filtered `actions-selftest.yml`
+
+Preflight, the nine mutation shards and the site build skip there by a job-level `if:`.
+They run in `nightly.yml`, whose `Nightly verdict` grades the `develop` head.
+
+The Hub's `linux-x64.yml` uses one concurrency group per ref. On `develop`, a newer
+nightly or dispatched run leaves the running preflight and mutation shards alive. GitHub
+keeps the latest pending run and starts it after the active run ends. Pull requests and
+`main` still cancel an older active run in their own group. This policy keeps a verdict
+whole; it does not change the jobs, shards or timeouts.
 
 The `workflow_call` ones run when a caller runs:
 

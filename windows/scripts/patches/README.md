@@ -116,7 +116,7 @@ when that file is absent. A new patch directory needs a `Get-PatchRepoMap` entry
 source pin in `Get-PatchRefs`, or the check reports FAIL for it. Local accounting fixtures
 check every current static patch's mapping, source-pin selection and explicit override
 precedence before any clone; they do not prove upstream application. CI runs the real check as the `patch-drift` job of
-`.github/workflows/windows-x64.yml`, on every change under `windows/` or to `versions.env`.
+`.github/workflows/windows-x64.yml`. It runs on a push to `develop` or `main` that changes `windows/` or `versions.env`.
 
 ONNX first tries the Microsoft release. Only after a failed clone does it fetch the pinned
 commit from our mirror (`ONNXRUNTIME_MIRROR_REPO`), then from the ROCm fork.

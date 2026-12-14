@@ -3,7 +3,8 @@
 **Owner rule for every repository of the family (2026-10-15).** It replaces the
 2026-09-24 rule that every platform lane runs on every push. Which repository follows it
 today: [`ci-build-triggers.md`](ci-build-triggers.md). A repository moves to the nightly
-model below in its own change; until then its Linux x64 lane runs on every push and PR.
+model below in its own change; until then its Linux x64 lane runs on every push and PR. This
+hub moved first ([the hub's own nightly run](#the-hubs-own-nightly-run)).
 
 ## The rule
 
@@ -76,6 +77,24 @@ conclusion, so a red night stays red until a new commit or a forced run.
   without develop pushes.
 - Stagger the cron minute per repository, on an odd minute, so the nightly runs do not
   queue for the same runners.
+
+### The hub's own nightly run
+
+The hub's [`nightly.yml`](../.github/workflows/nightly.yml) runs at 01:07 UTC, before every
+consumer's, since the consumers call the hub at `develop`. It differs from the
+[template](adopting-in-a-new-project.md#the-nightly-workflow) in three ways:
+
+- It calls `./.github/workflows/nightly-gate.yml` and `./.github/actions/nightly-verdict`
+  from its own commit, not from `develop`.
+- Its lanes are `linux-x64.yml` (preflight, the nine mutation shards, `submodule-cycles`) and
+  `docs.yml` (the type check, the site and its publish). The hub has no Windows build lane:
+  `windows-x64.yml` runs PowerShell script tests on a push that touches them.
+- `linux-x64.yml` and `docs.yml` keep `pull_request` for their cheap jobs. Preflight, the
+  mutation shards and the site skip a pull request by a job-level `if:`, so the required
+  checks on `develop` name only the cheap jobs.
+
+`linux-x64.yml` and `docs.yml` keep a push to `main`, which grades and publishes the
+release branch; they have no push to `develop` any more.
 
 ## The `main` ruleset
 
@@ -355,10 +374,10 @@ A calling job looks the same in both:
     (2026-10-15).
 - **Hub exception.** ANTfrastructure's own `linux-x64.yml` does not use this consumer
   caller pattern. It keeps `group: linux-x64-${{ github.ref }}` and evaluates
-  `cancel-in-progress: ${{ github.ref != 'refs/heads/develop' }}`. Consecutive
-  `develop` pushes leave the active preflight and mutation shards running, with the
-  latest pending run following them; PR and `main` runs still cancel stale active
-  runs. A dispatch on `develop` shares the same group. See
+  `cancel-in-progress: ${{ github.ref != 'refs/heads/develop' }}`. A newer nightly or
+  dispatched run on `develop` leaves the active preflight and mutation shards running, with
+  the latest pending run following them; PR and `main` runs still cancel stale active
+  runs. See
   [Hub CI triggers](ci-build-triggers.md#this-repositorys-lanes).
 - **A dry run.** OmniAccelerANT's `release.yml` takes a `dry-run` input: dispatched on
   `develop` it publishes nothing ([first release](#before-a-repositorys-first-release)) and is
