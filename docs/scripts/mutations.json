@@ -76394,8 +76394,8 @@
  {
   "id": "sccache.tvm-ffi-ninja",
   "target": "windows/scripts/modules/WindowsTvm.Common.psm1",
-  "find": "$compilerEnv = @{ CMAKE_GENERATOR = 'Ninja' }",
-  "replace": "$compilerEnv = @{}",
+  "find": "CMAKE_GENERATOR = 'Ninja'; CC = 'clang-cl'",
+  "replace": "CC = 'clang-cl'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-version-mutation.json",
   "why": "scikit-build-core's default Visual Studio generator ignores a compiler launcher."
  },
@@ -79713,5 +79713,21 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
   "why": "an already installed port keeps its old triplet's build and names no compiler."
+ },
+ {
+  "id": "tvm.ffi-cc-clang-cl",
+  "target": "windows/scripts/modules/WindowsTvm.Common.psm1",
+  "find": "@{ CMAKE_GENERATOR = 'Ninja'; CC = 'clang-cl'; CXX = 'clang-cl' }",
+  "replace": "@{ CMAKE_GENERATOR = 'Ninja' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-mutation.json",
+  "why": "Ninja alone takes MSVC's cl and link.exe for tvm-ffi."
+ },
+ {
+  "id": "tvm.fresh-wheel-clang-cl",
+  "target": "windows/scripts/build/Build-TvmFromSource.ps1",
+  "find": "            Invoke-WithProcessEnvironment -Environment (Get-TvmFfiCompilerEnvironment) -ScriptBlock {\n",
+  "replace": "            & {\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-mutation.json",
+  "why": "a fresh scikit-build tree configures again and takes MSVC's cl."
  }
 ]

@@ -339,7 +339,10 @@ function Install-TvmNativePythonWheel {
         Invoke-CpythonPip -Python $py -Arguments @('wheel', '.', '--no-deps', '--no-build-isolation', '-w', $wheelOut, "--config-settings=build-dir=$BuildDir") -Optional
         if (-not (Test-Path (Join-Path $wheelOut '*.whl'))) {
             Write-Warning 'build-dir reuse produced no wheel -- retrying with a fresh scikit-build tree (full recompile)'
-            Invoke-CpythonPip -Python $py -Arguments @('wheel', '.', '--no-deps', '--no-build-isolation', '-w', $wheelOut)
+            # A fresh tree configures again, and without CC CMake takes MSVC's cl.
+            Invoke-WithProcessEnvironment -Environment (Get-TvmFfiCompilerEnvironment) -ScriptBlock {
+                Invoke-CpythonPip -Python $py -Arguments @('wheel', '.', '--no-deps', '--no-build-isolation', '-w', $wheelOut)
+            }
         }
     } finally {
         Pop-Location
