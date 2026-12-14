@@ -1,0 +1,10 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "win", "hidden": true, "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"}},
+    {"name": "w1", "inherits": "win", "binaryDir": "${sourceDir}/out/"},
+    {"name": "w2", "inherits": "win", "binaryDir": "${sourceDir}\\OUT"},
+    {"name": "w3", "inherits": "win", "binaryDir": "${sourceDir}/other/"},
+    {"name": "lin", "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"}, "binaryDir": "${sourceDir}/out/"}
+  ]
+}

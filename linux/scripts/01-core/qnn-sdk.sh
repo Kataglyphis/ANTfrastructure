@@ -27,8 +27,13 @@ qnn_pinned_community_zip() {
         info "QNN: pinned Community zip ${version} already in ${QNN_SDK_CACHE_DIR}" >&2
     else
         info "QNN: fetching the pinned Community zip ${version} (asset mirror first)" >&2
-        download_verified_file "$(qnn_community_zip_url "${version}")" "${sha,,}" "${dest}" \
-            || err "QNN: the Community zip ${version} could not be fetched or did not match QNN_SDK_ZIP_SHA256"
+        # The cache mount is shared across parallel stages, so a fetch lands under its own name and is renamed in whole.
+        local part="${dest}.${BASHPID}.part"
+        if ! download_verified_file "$(qnn_community_zip_url "${version}")" "${sha,,}" "${part}"; then
+            rm -f "${part}"
+            err "QNN: the Community zip ${version} could not be fetched or did not match QNN_SDK_ZIP_SHA256"
+        fi
+        mv -f "${part}" "${dest}"
     fi
     printf '%s\n' "${dest}"
 }

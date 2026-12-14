@@ -1,0 +1,11 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "b", "displayName": "Gr\u00fc\u00dfe"},
+    {"name": "B"},
+    {"name": "a", "hidden": true}
+  ],
+  "workflowPresets": [
+    {"name": "wf", "description": "W", "steps": [{"type": "configure", "name": "b"}]}
+  ]
+}

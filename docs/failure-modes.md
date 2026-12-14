@@ -268,6 +268,7 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 - [Cerbero: a checksum fails once](linux-cross-failures.md#cerbero-a-checksum-fails-once)
 - [`import hailo_platform` fails: `_pyhailort` is a 4 KB module](linux-cross-failures.md#import-hailo_platform-fails-_pyhailort-is-a-4-kb-module)
 - [`cmake --list-presets`: `Unrecognized "version" field`](linux-cross-failures.md#cmake---list-presets-unrecognized-version-field)
+- [`cmake --preset`: `File not found` for `KataglyphisPresets.json`](linux-cross-failures.md#cmake---preset-file-not-found-for-kataglyphispresetsjson)
 - [`set: pipefail\r: invalid option name`](linux-cross-failures.md#set-pipefailr-invalid-option-name)
 - [A Flutter web app's `/icons/` 404 on Apache](linux-cross-failures.md#a-flutter-web-apps-icons-404-on-apache)
 - [Emoji draw as empty boxes on a self-hosted Flutter web app](linux-cross-failures.md#emoji-draw-as-empty-boxes-on-a-self-hosted-flutter-web-app)

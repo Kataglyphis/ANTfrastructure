@@ -1,0 +1,15 @@
+{
+  "version": 10,
+  "configurePresets": [
+    {"name": "l", "hidden": true, "description": "own, never inherited", "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"}},
+    {"name": "w", "hidden": true, "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"}},
+    {"name": "both", "inherits": ["l", "w"]},
+    {"name": "settled", "inherits": ["l", "w"], "condition": null},
+    {"name": "single", "inherits": "l"}
+  ],
+  "testPresets": [
+    {"name": "t1", "hidden": true, "output": {"verbosity": "verbose", "debug": true}},
+    {"name": "t2", "hidden": true, "output": {"verbosity": "default", "debug": true}},
+    {"name": "t", "inherits": ["t1", "t2"], "configurePreset": "single"}
+  ]
+}
