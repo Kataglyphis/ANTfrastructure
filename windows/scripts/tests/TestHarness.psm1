@@ -435,6 +435,19 @@ function New-TestPeFile {
             [BitConverter]::GetBytes($Machine) + [System.Text.Encoding]::ASCII.GetBytes($Tag)))
 }
 
+# A PE as far as Test-PeRichHeader reads: e_lfanew 0x80, a DOS stub with or without MSVC's marker.
+function New-TestStubPeFile {
+    param([Parameter(Mandatory)][string]$Path, [switch]$Rich)
+    $bytes = [byte[]]::new(0x100)
+    $bytes[0] = 0x4D; $bytes[1] = 0x5A
+    [BitConverter]::GetBytes([int]0x80).CopyTo($bytes, 0x3C)
+    if ($Rich) { [Text.Encoding]::ASCII.GetBytes('Rich').CopyTo($bytes, 0x70) }
+    [Text.Encoding]::ASCII.GetBytes("PE`0`0").CopyTo($bytes, 0x80)
+    $null = New-Item -ItemType Directory -Force (Split-Path $Path)
+    [IO.File]::WriteAllBytes($Path, $bytes)
+}
+Export-ModuleMember -Function New-TestStubPeFile
+
 # IMAGE_EXPORT_DIRECTORY at -Rva with its tables and names; -Forward points every function into it (a forwarder).
 function New-OrtTestExportTable {
     param([uint32]$Rva, [string[]]$Name, [switch]$Forward)

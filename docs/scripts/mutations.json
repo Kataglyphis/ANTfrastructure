@@ -76297,7 +76297,7 @@
  },
  {
   "id": "sccache.pyav-rich-gate",
-  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
   "find": "if ($msvc.Count) { throw",
   "replace": "if ($false) { throw",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
@@ -76305,7 +76305,7 @@
  },
  {
   "id": "sccache.pyav-rich-gate-empty",
-  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
   "find": "if ($modules.Count -eq 0) { throw",
   "replace": "if ($false) { throw",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
@@ -79641,5 +79641,77 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
   "why": "unwired, a missing import library stays missing."
+ },
+ {
+  "id": "vcpkg.overlay-triplets",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": " \"--overlay-triplets=$tripletDir\" 2>&1",
+  "replace": " 2>&1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "without the overlay vcpkg uses its stock triplets, which build with cl and link.exe."
+ },
+ {
+  "id": "vcpkg.triplet-linker",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "\"-DCMAKE_LINKER=$($tool['lld-link'])\", ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "CMake would pick the link.exe vcvars puts on PATH."
+ },
+ {
+  "id": "vcpkg.triplet-target",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "\"-DCMAKE_C_COMPILER_TARGET=$triple\", ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "clang-cl without a target builds x64 objects for the arm64 triplet."
+ },
+ {
+  "id": "vcpkg.triplet-rc-flags",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": ",\n        # vcpkg's rc.exe code page flag; CMake hands RC flags to clang-cl's preprocessor too, which rejects it.\n        '-DCMAKE_RC_FLAGS=/DWIN32'",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "vcpkg's /c65001 then reaches clang-cl and every port with a .rc fails."
+ },
+ {
+  "id": "vcpkg.compiler-check-cl",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "$_ -notmatch '[\\\\/]clang-cl\\.exe$'",
+  "replace": "$false",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "a cl.exe vcpkg detected must fail the install."
+ },
+ {
+  "id": "vcpkg.compiler-check-none",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "if (-not $found -or @(",
+  "replace": "if (@(",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "an install that named no compiler proves nothing."
+ },
+ {
+  "id": "vcpkg.compiler-check-wired",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "    Assert-VcpkgClangCompiler -Package $pkg -Output $installOut\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "unwired, the compiler check never runs."
+ },
+ {
+  "id": "vcpkg.base-rich-gate",
+  "target": "windows/scripts/build/Test-Toolchain.ps1",
+  "find": "Assert-LldLinkedModule -BuildDir 'C:\\vcpkg\\installed' -Label 'vcpkg' -Include '*.dll'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "only the Rich header proves which linker vcpkg used."
+ },
+ {
+  "id": "vcpkg.remove-before-install",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "    $null = & \"$VcpkgDir\\vcpkg.exe\" remove $pkg 2>&1\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "an already installed port keeps its old triplet's build and names no compiler."
  }
 ]

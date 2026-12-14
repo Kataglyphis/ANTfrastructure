@@ -1009,8 +1009,8 @@ lane is byte-identical.
 Two more facts worth keeping: PyAV is a setuptools extension, so it builds with whatever `cl`, `link`
 and `lib` come first on `PATH`. `Get-PyavCompilerEnvironment` puts shims there for clang-cl, lld-link
 and llvm-lib, with `--target=aarch64-pc-windows-msvc` on this lane. The link and lib shims come from
-`New-LlvmLinkerShim`, and `Assert-LldLinkedModule` fails a module that carries MSVC's Rich header; both
-live in `WindowsSccacheShim.Build.psm1`, which the torchvision build uses too. The `-CrossStage` staging path is the cross lane's replacement
+`New-LlvmLinkerShim` in `WindowsSccacheShim.Build.psm1`, which the torchvision build uses too.
+`Assert-LldLinkedModule` in `WindowsTargetArch.Common.psm1` fails a module that carries MSVC's Rich header. The `-CrossStage` staging path is the cross lane's replacement
 for `Install-StagedPythonWheel`/`Test-PythonImport`, which stay mandatory on amd64 (the same switch takes
 that native path there).
 
@@ -1419,6 +1419,7 @@ A build system that is not told otherwise picks MSVC's tool, so each one is told
 | meson archiver (GStreamer, dav1d, x264) | `lib.exe` | `AR=llvm-lib` | `SourceBuild.ClangToolchainRouting.Tests.ps1`, `SourceBuild.FfmpegCodecs.Tests.ps1` |
 | setuptools (PyAV, torchvision) | `cl.exe`, `link.exe`, `lib.exe` from `PATH` | shims from `New-LlvmLinkerShim` first on `PATH` | `Build.GstreamerSccacheShim.Tests.ps1` |
 | FFmpeg import libraries `makedef` left out | `lib.exe /def` | `llvm-lib /def`, with a `LIBRARY` line, since llvm-lib has no `/name` | `SourceBuild.ClangToolchainRouting.Tests.ps1` |
+| vcpkg (zlib, both triplets) | `cl.exe`, `link.exe`, `lib.exe`, `rc.exe` | overlay triplets of the stock names from `Install-Vcpkg.ps1` | `Build.VcpkgClangTriplet.Tests.ps1` |
 | clang-cl linking on its own (launcher, smoke probes) | `link.exe` | `CLANG_DEFAULT_LINKER=lld` in the patched LLVM | `Build.LlvmFromSource.Tests.ps1` |
 
 lld-link writes no Rich header and MSVC's `link.exe` always does, so `Assert-LldLinkedModule` fails a

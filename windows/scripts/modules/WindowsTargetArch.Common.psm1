@@ -289,6 +289,19 @@ function Test-PeRichHeader {
     return $stubEnd -gt 0x40 -and [System.Text.Encoding]::ASCII.GetString($bytes, 0x40, $stubEnd - 0x40).Contains('Rich')
 }
 
+function Assert-LldLinkedModule {
+    <#
+    .SYNOPSIS
+        Throws when -BuildDir holds no module, or one carries MSVC's Rich header, which lld-link never writes.
+    #>
+    param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$Label, [string[]]$Include = @('*.pyd'))
+    $modules = @(Get-ChildItem -LiteralPath $BuildDir -Recurse -File -Include $Include -ErrorAction SilentlyContinue)
+    if ($modules.Count -eq 0) { throw "${Label}: no $($Include -join ', ') under $BuildDir to check the linker of" }
+    $msvc = @($modules | Where-Object { Test-PeRichHeader -Path $_.FullName } | ForEach-Object Name)
+    if ($msvc.Count) { throw "${Label}: MSVC's linker built $($msvc -join ', '), not lld-link" }
+    Write-Host "${Label}: $($modules.Count) modules under $BuildDir linked by lld-link"
+}
+
 function Read-PeLayout {
     # The bytes, sections and data directories every PE directory reader needs; throws on a non-PE, naming $Caller.
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Caller)
@@ -740,6 +753,7 @@ Export-ModuleMember -Function @(
     'Test-BytePrefix',
     'Read-PeLayout',
     'Test-PeRichHeader',
+    'Assert-LldLinkedModule',
     'Get-PeImportNames',
     'Get-PeExportNames',
     'Get-OrtPluginEpExportGap',

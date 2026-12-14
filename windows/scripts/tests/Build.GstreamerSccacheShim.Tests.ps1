@@ -7,6 +7,7 @@ Describe 'Build-GstreamerFromSource: meson compiles through the sccache shim (hu
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-GstreamerFromSource.ps1' -FunctionName 'Format-MesonExeList')
     $script:GstText = (Get-TestScriptAst -ScriptPath 'windows\scripts\build\Build-GstreamerFromSource.ps1').Extent.Text
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsSccacheShim.Build.psm1') -Force -DisableNameChecking
+    Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsTargetArch.Common.psm1') -Force -DisableNameChecking
 
     It 'writes a shim that runs the named sccache on the named compiler, builds it for the x64 host with LIB cleared, and restores LIB (mutation)' {
         Invoke-InTestDir { param($d)
@@ -63,14 +64,11 @@ exit 0
         Invoke-InTestDir { param($d)
             $lib = (New-Item -ItemType Directory -Path "$d\build\lib\pkg").FullName
             Assert-Throws -MessagePattern 'X: no \*\.pyd under' { Assert-LldLinkedModule -BuildDir "$d\build" -Label X }
-            Set-Content -LiteralPath "$lib\a.pyd" -Value 'lld'
-            Set-Content -LiteralPath "$lib\b.pyd" -Value 'msvc'
-            function global:Test-PeRichHeader { param($Path) (Get-Content -LiteralPath $Path -Raw).Trim() -eq 'msvc' }
-            try {
-                Assert-Throws -MessagePattern "X: MSVC's linker built b\.pyd" { Assert-LldLinkedModule -BuildDir "$d\build" -Label X 6>$null }
-                Remove-Item -LiteralPath "$lib\b.pyd"
-                Assert-LldLinkedModule -BuildDir "$d\build" -Label X 6>$null
-            } finally { Remove-Item Function:\global:Test-PeRichHeader }
+            New-TestStubPeFile -Path "$lib\a.pyd"
+            New-TestStubPeFile -Path "$lib\b.pyd" -Rich
+            Assert-Throws -MessagePattern "X: MSVC's linker built b\.pyd" { Assert-LldLinkedModule -BuildDir "$d\build" -Label X 6>$null }
+            Remove-Item -LiteralPath "$lib\b.pyd"
+            Assert-LldLinkedModule -BuildDir "$d\build" -Label X 6>$null
         }
     }
 

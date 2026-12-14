@@ -15,22 +15,11 @@ function New-FakeLlvm([string]$Root, [switch]$NoResourceDir) {
     return $llvm
 }
 
-# A file that is a PE as far as Test-PeRichHeader reads: MZ, e_lfanew 0x80, a DOS stub with or without MSVC's marker.
-function New-FakePe([string]$Path, [switch]$Rich) {
-    $bytes = [byte[]]::new(0x100)
-    $bytes[0] = 0x4D; $bytes[1] = 0x5A
-    [BitConverter]::GetBytes([int]0x80).CopyTo($bytes, 0x3C)
-    if ($Rich) { [Text.Encoding]::ASCII.GetBytes('Rich').CopyTo($bytes, 0x70) }
-    [Text.Encoding]::ASCII.GetBytes("PE`0`0").CopyTo($bytes, 0x80)
-    New-Item -ItemType Directory -Force (Split-Path $Path) | Out-Null
-    [IO.File]::WriteAllBytes($Path, $bytes)
-}
-
 # A site-packages with line-profiler's dist-info: its pyd, and the kernprof launcher uv writes to Scripts.
 function New-LineProfilerSite([string]$Root, [switch]$MsvcPyd) {
     $site = Join-Path $Root 'Lib\site-packages'
-    New-FakePe (Join-Path $site 'line_profiler\_line_profiler.cp315-win_amd64.pyd') -Rich:$MsvcPyd
-    New-FakePe (Join-Path $Root 'Scripts\kernprof.exe') -Rich
+    New-TestStubPeFile (Join-Path $site 'line_profiler\_line_profiler.cp315-win_amd64.pyd') -Rich:$MsvcPyd
+    New-TestStubPeFile (Join-Path $Root 'Scripts\kernprof.exe') -Rich
     $info = Join-Path $site 'line_profiler-5.0.2.dist-info'
     New-Item -ItemType Directory -Force $info | Out-Null
     Set-Content (Join-Path $info 'RECORD') @(
