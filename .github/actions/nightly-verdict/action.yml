@@ -1,7 +1,7 @@
 name: 'Nightly verdict'
 description: >-
   The verdict of a nightly run that starts with nightly-gate.yml. Fails when the gate job or any
-  lane failed or was cancelled. When develop did not move, it copies the earlier run's conclusion,
+  lane failed or was cancelled, or when develop moved and every lane was skipped. When develop did not move, it copies the earlier run's conclusion,
   so the skipped lanes never read as a pass. Call it in a job named `Nightly verdict` with
   `if: always()` that needs the gate and every lane. See docs/branch-and-release-strategy.md#nightly.
 

@@ -63,7 +63,7 @@ rerun of the same commit counts like a scheduled run.
 The last job is `Nightly verdict`. It runs with `if: always()`, needs the gate and every
 lane, and calls the hub's [`nightly-verdict`](../.github/actions/README.md#nightly-verdict)
 action. The action fails when the gate or a lane failed or was cancelled. A lane that its
-own `if:` left out passes. When develop did not move, the action copies the earlier
+own `if:` left out passes, but a moved `develop` with every lane skipped is red. When develop did not move, the action copies the earlier
 conclusion, so a red night stays red until a new commit or a forced run.
 
 - `gh workflow run nightly.yml --ref develop -f force=true` grades the head at once, for

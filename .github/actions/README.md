@@ -243,7 +243,8 @@ its cases: `linux/scripts/tests/test-requested-lanes.sh`.
 ### `nightly-verdict`
 The `Nightly verdict` of a `nightly.yml` that starts with `nightly-gate.yml`. Call it in a job
 named `Nightly verdict` with `if: always()` that needs the gate and every lane. It fails when the
-gate or a lane failed or was cancelled; a lane its own `if:` left out passes. When `develop` did
+gate or a lane failed or was cancelled. A lane its own `if:` left out passes. A moved `develop`
+with no lane run is red. When `develop` did
 not move, it copies the earlier run's conclusion. Inputs: `needs` (required, the job's
 `toJSON(needs)`), `gate` (default `changed`, the gate's job id). The model it serves:
 [`docs/branch-and-release-strategy.md`](../../docs/branch-and-release-strategy.md#nightly); its

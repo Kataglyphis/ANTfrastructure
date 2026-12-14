@@ -77053,6 +77053,14 @@
   "why": "a verdict job that does not need the gate cannot tell an unmoved develop from a pass"
  },
  {
+  "id": "release.nightly-verdict-nothing-ran",
+  "target": "linux/scripts/nightly-verdict.sh",
+  "find": "if [ \"${passed}\" -eq 0 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-nightly-verdict.sh",
+  "why": "a moved develop whose every lane was skipped built nothing and must not pass"
+ },
+ {
   "id": "actions.compiler-cache-save-schedule",
   "target": ".github/actions/compiler-cache-save/action.yml",
   "find": " || \"${EVENT_NAME}\" == schedule",

@@ -27,6 +27,13 @@ t_case "a lane its if: left out is skipped and passes"
 _verdict "$(_needs success true "" linux-x64=success windows-x64=skipped)"
 t_assert_eq 0 "${rc}"
 
+t_case "develop moved but every lane was skipped, or there is no lane: red"
+_verdict "$(_needs success true "" linux-x64=skipped docs=skipped)"
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" "nightly-verdict: nothing ran"
+_verdict "$(_needs success true "")"
+t_assert_eq 1 "${rc}"
+
 t_case "a failed lane, and a cancelled one, are red and named"
 _verdict "$(_needs success true "" linux-x64=failure docs=skipped)"
 t_assert_eq 1 "${rc}"

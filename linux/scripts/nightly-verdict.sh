@@ -50,4 +50,10 @@ if [ -n "${red}" ]; then
   while IFS= read -r line; do printf '::error title=nightly-verdict: red lane::%s\n' "${line}"; done <<<"${red}"
   exit 1
 fi
+# A round in which every lane was skipped built nothing, so it proves nothing.
+passed="$(jq -r --arg g "${gate}" '[to_entries[] | select(.key != $g and .value.result == "success")] | length' <<<"${NEEDS}")"
+if [ "${passed}" -eq 0 ]; then
+  printf '::error title=nightly-verdict: nothing ran::develop moved, but no lane succeeded; every lane was skipped\n'
+  exit 1
+fi
 printf 'every lane passed or was not asked for\n'
