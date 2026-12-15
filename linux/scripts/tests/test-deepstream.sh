@@ -212,7 +212,7 @@ else
 fi
 
 t_case "apt may not bring in a distro GStreamer"
-_apt() { bash -c 'source "$1"; apt-get() { case " $* " in *" -s "*) printf "Inst %s (1 x)\n" $PULL;; esac; return 0; }; ds_apt_install libfoo-dev' _ "${DS}" 2>&1; }
+_apt() { bash -c 'source "$1"; apt_update_retry() { "$@"; }; apt-get() { case " $* " in *" -s "*) printf "Inst %s (1 x)\n" $PULL;; esac; return 0; }; ds_apt_install libfoo-dev' _ "${DS}" 2>&1; }
 t_assert_contains "$(PULL="libfoo-dev libgstreamer1.0-0" _apt)" "would install a distro GStreamer: libgstreamer1.0-0"
 t_assert_eq "" "$(PULL="libfoo-dev libyaml-cpp0.8" _apt)" "a GStreamer-free plan installs"
 
