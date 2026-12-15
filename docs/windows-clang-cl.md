@@ -8,6 +8,7 @@ uses, and the smoke gate that proves no MSVC linker output ships. The cross lane
 
 Everything this repository compiles for Windows uses clang-cl, links with lld-link and archives with
 llvm-lib, on both lanes. MSVC stays in the image for its headers, libraries and SDK, not as a tool.
+Two MSVC tools remain, by owner decision: [§ The two MSVC tools left](#the-two-msvc-tools-left).
 A build system that is not told otherwise picks MSVC's tool, so each one is told:
 
 | Build | MSVC default it had | What names the LLVM tool | Test |
@@ -78,9 +79,19 @@ Configure fails when a Ninja file still names armasm64, or when either rule lost
 `Test-LlvmAssemblers.ps1` proved the route: all 146 KleidiAI kernels and all 21 MLAS arm64
 kernels give the same code and exported symbols as the armasm64 route.
 
-MLAS amd64 keeps ml64. llvm-ml fails 36 of its 37 `.asm` files on MASM dialect gaps (`.const`
-outside a section, typed `extern`, `ifdif` text items).
+## The two MSVC tools left
 
-nvcc keeps MSVC's `cl` as its host compiler. Given clang-cl, nvcc stops with "Host compiler targets
-unsupported OS", and `-allow-unsupported-compiler` does not lift that check. clang's own CUDA
-frontend is no way out: the image's LLVM builds no NVPTX target. `Test-NvccClangCl.ps1` shows both.
+The owner accepted these two exceptions. Each has a probe that reopens the question when a tool
+moves.
+
+- **ml64 assembles MLAS amd64.** llvm-ml fails 36 of its 37 `.asm` files on MASM dialect gaps:
+  `.const` outside a section, typed `extern` and `ifdif` text items. Rerun
+  `Test-LlvmAssemblers.ps1` after an LLVM or ORT bump. When its `mlas-amd64` line shows no
+  `LLVM-FAILS`, route those files through llvm-ml.
+- **cl is nvcc's host compiler.** Given clang-cl, nvcc stops with "Host compiler targets
+  unsupported OS", and `-allow-unsupported-compiler` does not lift that check. clang's own CUDA
+  frontend is no way out: the image's LLVM builds no NVPTX target. Rerun `Test-NvccClangCl.ps1`
+  after a CUDA bump.
+
+Neither tool links anything. The Rich-header gate fails any module they feed that MSVC's linker
+wrote, on the nvidia image too.
