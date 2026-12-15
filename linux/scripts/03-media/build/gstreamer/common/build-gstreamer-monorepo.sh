@@ -130,7 +130,6 @@ _gst_monorepo_env_setup() {
 
 _gst_monorepo_python_config() {
   local target_python_libdir=""
-  local target_python_pkgconfig_dir=""
 
   prepare_cross_python_build_config
   [ "${python_feature}" = "enabled" ] && cross_build_is_active || return 0
@@ -151,14 +150,8 @@ _gst_monorepo_python_config() {
     fi
   fi
 
-  if command -v cross_target_python_pkgconfig_dir >/dev/null 2>&1; then
-    target_python_pkgconfig_dir="$(cross_target_python_pkgconfig_dir 2>/dev/null || true)"
-    if [ -n "${target_python_pkgconfig_dir}" ]; then
-      case ":${PKG_CONFIG_PATH:-}:" in
-        *":${target_python_pkgconfig_dir}:"*) ;;
-        *) export PKG_CONFIG_PATH="${target_python_pkgconfig_dir}${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}" ;;
-      esac
-    fi
+  if command -v cross_prepend_target_python_pkg_config_path >/dev/null 2>&1; then
+    cross_prepend_target_python_pkg_config_path || true
   fi
 }
 
