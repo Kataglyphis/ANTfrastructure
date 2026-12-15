@@ -198,6 +198,9 @@ Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for
   automatic. Without registration, foreign-arch execs fail with `exec format
   error` — including wrong-arch NATIVE tool sub-builds inside "no-emulation"
   cross stages (the IREE tblgen failure mode).
+  The unit writes the install shell's PATH for the setup tool and nerdctl into
+  `Environment=`, because a user unit starts with systemd's PATH, which misses a
+  `$HOME/.local` stack. The install refuses when either tool is not on PATH.
 - **Registry access** (GHCR) for pushing intermediate and final images
 - **Disk space**: far more than the ~50GB+ this line used to say. The chain's disk
   preflight (`_chain_disk_preflight` in `build-cross-chain.sh`) budgets 60 GB per
