@@ -64,11 +64,13 @@ runs:
     - name: docker run
       # Explicit bash runs with pipefail, without which `| tee` would mask docker's exit code.
       shell: bash
+      # The consumers' entry scripts refuse a host run without the marker; before extra-args, so a caller's -e wins.
       run: |
         if [ -n "${{ inputs.log-file }}" ]; then
           mkdir -p "$(dirname "${{ inputs.log-file }}")"
           docker run --rm \
             -e GATES_GITHUB_ANNOTATIONS=1 \
+            -e KATAGLYPHIS_IN_CONTAINER=1 \
             ${{ inputs.extra-args }} \
             -v ${{ github.workspace }}:${{ inputs.workdir }} \
             -w ${{ inputs.workdir }} \
@@ -77,6 +79,7 @@ runs:
         else
           docker run --rm \
             -e GATES_GITHUB_ANNOTATIONS=1 \
+            -e KATAGLYPHIS_IN_CONTAINER=1 \
             ${{ inputs.extra-args }} \
             -v ${{ github.workspace }}:${{ inputs.workdir }} \
             -w ${{ inputs.workdir }} \

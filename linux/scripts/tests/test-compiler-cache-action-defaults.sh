@@ -9,14 +9,16 @@ ROOT="$(cd "${TESTS_DIR}/../../.." && pwd)"
 _defaults() {
   "${_PY}" - "$1" "$2" <<'PY'
 import sys
+
 import yaml
 
-doc = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
+with open(sys.argv[1], encoding="utf-8") as fh:
+    doc = yaml.safe_load(fh)
 node = doc
 for key in sys.argv[2].split("/"):
     node = node[True if key == "on" and True in node else key]
 for name in sorted(node):
-    if name.endswith("mounts") or name.endswith("env"):
+    if name.endswith(("mounts", "env")):
         print(f"{name.removeprefix('cache-')}={node[name].get('default', '')}")
 PY
 }

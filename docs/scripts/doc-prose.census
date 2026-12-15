@@ -1,10 +1,10 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
 * | words | 3000
 .github/actions/README.md | avg-sentence | 21.5
-.github/actions/README.md | long-share | 20.1
+.github/actions/README.md | long-share | 19.9
 .github/actions/README.md | ids-per-k | 2.3
 .github/actions/README.md | bold-per-k | 3.3
-.github/actions/README.md | words | 4856
+.github/actions/README.md | words | 4890
 AGENTS.md | avg-sentence | 13.6
 AGENTS.md | long-share | 1.1
 AGENTS.md | ids-per-k | 0.0
@@ -22,11 +22,11 @@ docs/INDEX.md | avg-sentence | 13.2
 docs/INDEX.md | long-share | 0.0
 docs/INDEX.md | ids-per-k | 0.0
 docs/INDEX.md | bold-per-k | 0.0
-docs/adopting-in-a-new-project.md | avg-sentence | 18.2
-docs/adopting-in-a-new-project.md | long-share | 11.5
+docs/adopting-in-a-new-project.md | avg-sentence | 17.9
+docs/adopting-in-a-new-project.md | long-share | 11.1
 docs/adopting-in-a-new-project.md | ids-per-k | 3.0
 docs/adopting-in-a-new-project.md | bold-per-k | 10.1
-docs/adopting-in-a-new-project.md | words | 8936
+docs/adopting-in-a-new-project.md | words | 9065
 docs/agentic-loop-build-matrix.md | avg-sentence | 19.7
 docs/agentic-loop-build-matrix.md | long-share | 14.3
 docs/agentic-loop-build-matrix.md | ids-per-k | 0.0
@@ -179,11 +179,11 @@ docs/linux-build-basics.md | long-share | 12.8
 docs/linux-build-basics.md | ids-per-k | 3.2
 docs/linux-build-basics.md | bold-per-k | 5.1
 docs/linux-build-basics.md | words | 6081
-docs/linux-cross-builds.md | avg-sentence | 18.6
-docs/linux-cross-builds.md | long-share | 11.8
-docs/linux-cross-builds.md | ids-per-k | 4.1
-docs/linux-cross-builds.md | bold-per-k | 8.8
-docs/linux-cross-builds.md | words | 18540
+docs/linux-cross-builds.md | avg-sentence | 18.5
+docs/linux-cross-builds.md | long-share | 11.5
+docs/linux-cross-builds.md | ids-per-k | 4.0
+docs/linux-cross-builds.md | bold-per-k | 8.7
+docs/linux-cross-builds.md | words | 18911
 docs/linux-cross-failures.md | words | 19900
 docs/linux-host-setup.md | avg-sentence | 17.1
 docs/linux-host-setup.md | long-share | 8.8
@@ -203,7 +203,7 @@ docs/mistral-vibe-glm-setup.md | avg-sentence | 12.9
 docs/mistral-vibe-glm-setup.md | long-share | 2.6
 docs/mistral-vibe-glm-setup.md | ids-per-k | 4.0
 docs/mistral-vibe-glm-setup.md | bold-per-k | 17.0
-docs/mutation-gate.md | words | 7253
+docs/mutation-gate.md | words | 7272
 docs/onnxruntime-single-source.md | avg-sentence | 16.8
 docs/onnxruntime-single-source.md | long-share | 7.8
 docs/onnxruntime-single-source.md | ids-per-k | 4.0
@@ -224,11 +224,11 @@ docs/python-app-bundles.md | long-share | 4.1
 docs/python-app-bundles.md | ids-per-k | 2.6
 docs/python-app-bundles.md | bold-per-k | 5.8
 docs/python-app-bundles.md | words | 7413
-docs/python-ci.md | avg-sentence | 19.3
-docs/python-ci.md | long-share | 12.7
+docs/python-ci.md | avg-sentence | 19.2
+docs/python-ci.md | long-share | 12.6
 docs/python-ci.md | ids-per-k | 4.8
 docs/python-ci.md | bold-per-k | 9.2
-docs/python-ci.md | words | 9812
+docs/python-ci.md | words | 9866
 docs/qnn-linux.md | avg-sentence | 23.2
 docs/qnn-linux.md | long-share | 25.0
 docs/qnn-linux.md | ids-per-k | 3.6
@@ -267,7 +267,7 @@ docs/shared-script-libraries.md | avg-sentence | 16.2
 docs/shared-script-libraries.md | long-share | 6.9
 docs/shared-script-libraries.md | ids-per-k | 1.7
 docs/shared-script-libraries.md | bold-per-k | 2.8
-docs/shared-script-libraries.md | words | 27772
+docs/shared-script-libraries.md | words | 27777
 docs/shell-and-container-gates.md | words | 5722
 docs/size-and-complexity-gates.md | words | 6162
 docs/slang-shader-compilation.md | avg-sentence | 17.6
