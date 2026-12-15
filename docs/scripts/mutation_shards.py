@@ -128,7 +128,8 @@ def main() -> int:
                 seen.setdefault(cmd, []).extend(rows)
     commands = {str(e["test"]) for e in load_path(args.manifest)}
     rows = table(seen, commands)
-    with open(args.write, "w", encoding="utf-8") as fh:
+    # LF on every host, or a refresh from a Windows clone rewrites every line of the committed table.
+    with open(args.write, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(rows, indent=1, sort_keys=True) + "\n")
     print(f"{args.write}: {len(rows)} of {len(commands)} test command(s) costed from {len(args.from_log)} log(s)")
     return 0 if rows else 1

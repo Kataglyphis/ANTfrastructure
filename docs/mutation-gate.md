@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10166 entries** over **1257 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10169 entries** over **1259 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
 entries. That was a one-off measurement that scales with the manifest, not a current
 figure.
@@ -359,24 +359,24 @@ python3 docs/scripts/mutation_shards.py --from-log logs/code-quality/mutations-r
 recipe. The slowest job took 1,060-1,155 s. Every id bit exactly once, and the shards held
 491 or 492 distinct commands between them, one baseline each.
 
-A stale table still proves every entry exactly once; it only balances worse. Refresh it
-when a suite got markedly faster or slower, from runs after that change only. The table
+A stale table still proves every entry once; it only balances worse. Refresh it when a
+suite got markedly faster or slower, from runs after that change only. The table
 takes each command's median, so older runs keep the old weight. A table built across a
 speedup of `test-runtime-image-gates.sh` (25.6 s to 14.9 s per run) planned the shards
 26.6% apart. Rebuilt from the four runs after the speedup, they came out even. Without
-`--shard-costs` the gate keeps `entries[K::N]`, which is what consumers and
-`validate_consumer_mutations.py` use. `test-mutation-shards.sh` proves the partition, the
+`--shard-costs` the gate keeps `entries[K::N]`, as consumers and
+`validate_consumer_mutations.py` do. `test-mutation-shards.sh` proves the partition, the
 grouping, the split, the balance and the interleaving.
 
-Keep each job under about 24 minutes. When one gets close, make the costliest commands
-cheaper first. Give a suite `-k` sections and prove each recipe on the cheapest section
-that bites it.
+Keep each job under about 24 minutes. When one gets close, cheapen the costliest commands
+first. Give a suite `-k` sections and prove each recipe on the cheapest section
+that bites it. Two commands once overran shard 5: `test-bump-coverage.sh` built a regex
+per key and spec, and each `test-python-deb-depends.sh` recipe ran all three suites.
 
 The 30-minute budget includes job setup and cleanup. In one CI run,
 [shard 0](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/39793092934/job/119873728596)
-proved all 532 selected entries, printed a passed preflight summary, and was then canceled
-at the job boundary. Eight shards halve that 532-entry slice without sampling or raising
-the timeout. Baseline failures still fail.
+proved all 532 entries, passed, and was canceled at the job boundary. Baseline failures
+still fail.
 
 The shards install no Pester. So a recipe whose test is a Pester-style suite (`BeforeAll`,
 `Context` and the other Pester-only keywords) skips there. It then fails every run as a

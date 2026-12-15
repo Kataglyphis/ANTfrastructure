@@ -35037,7 +35037,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "if uncertain:\n                raise ValueError(f\"unproven earlier ELF search path for {name}: {path}\")",
   "replace": "if False and uncertain:\n                raise ValueError(f\"unproven earlier ELF search path for {name}: {path}\")",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "an earlier host search path must not be hidden by a later bundled candidate"
  },
  {
@@ -35045,7 +35045,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "if environment_candidate and uncertain:",
   "replace": "if False and environment_candidate and uncertain:",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "legacy RPATH must not be treated as lower priority than a launcher library path"
  },
  {
@@ -35053,7 +35053,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "kind != 3 or not elf.dynamic_segments",
   "replace": "False or not elf.dynamic_segments",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "an executable named as a shared library aborts the loader rather than satisfying the dependency"
  },
  {
@@ -35061,7 +35061,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "value & 0x08000000",
   "replace": "value & 0",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "an ET_DYN position-independent executable cannot be loaded as a shared library"
  },
  {
@@ -35069,7 +35069,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "            host = host | {soname for soname in bundled if soname in startup and soname in cache and",
   "replace": "            host = host | {soname for soname in bundled if False and soname in startup and soname in cache and",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "a plugin's bundled copy must not hide the host zlib that the program mapped at startup"
  },
  {
@@ -35077,7 +35077,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
   "find": "    if unreachable:\n        raise ValueError",
   "replace": "    if False and unreachable:\n        raise ValueError",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a host export the loader's hash lookup cannot reach must not count as one"
  },
  {
@@ -35085,7 +35085,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
   "find": "    if len(chains) != count - symoffset:",
   "replace": "    if False and len(chains) != count - symoffset:",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a GNU hash chain that disagrees with the dynamic symbols must fail the scan"
  },
  {
@@ -38093,7 +38093,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if match is None or not current:\n            raise ValueError(f\"malformed symbols line in {origin}: {line!r}\")\n",
   "replace": "        if match is None or not current:\n            continue\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "a parse warning must not pass as a clean scan, the metadata-review finding"
  },
  {
@@ -38101,7 +38101,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "            if len(parts) != 2:\n                raise ValueError(f\"malformed symbols header in {origin}: {line!r}\")\n",
   "replace": "            if len(parts) != 2:\n                continue\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "a header with no template must not pass"
  },
  {
@@ -38109,7 +38109,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if not best or version_newer(version, best):\n",
   "replace": "        if not best or version > best:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "string order puts 9 above 13.1 and ignores epochs"
  },
  {
@@ -38117,7 +38117,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if not best or version_newer(best, version):\n",
   "replace": "        if not best or version_newer(version, best):\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "a node exists from its first version, not its newest symbol"
  },
  {
@@ -38125,7 +38125,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "    if result.returncode not in (0, 1):\n        raise ValueError(f\"dpkg cannot compare {left} and {right}\")\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "a dpkg failure must not read as an order"
  },
  {
@@ -38133,7 +38133,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "            raise ValueError(f\"{origin} lists no version node {node} for {soname}\")\n",
   "replace": "            continue\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "metadata missing a needed node cannot vouch for a minimum"
  },
  {
@@ -38141,7 +38141,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "    if entry is None or entry.template != f\"{owner} #MINVER#\":\n",
   "replace": "    if entry is None:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "a custom template means this minimum is not the whole dependency"
  },
  {
@@ -38149,7 +38149,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        print(f\"deb-depends: {owner} installs no symbols file; its Depends stays unversioned\", file=sys.stderr)\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "an unversioned result must say so in the build log"
  },
  {
@@ -38157,7 +38157,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "    return (minimums | symbols) - {\"0\"}\n",
   "replace": "    return minimums | symbols\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "version 0 is Debian's mark for no minimum"
  },
  {
@@ -38165,7 +38165,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if node and node != \"Base\":\n",
   "replace": "        if node:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "@Base is no version node"
  },
  {
@@ -38173,7 +38173,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "            if soname in host:\n                nodes.setdefault(soname, set()).update(wanted)\n",
   "replace": "            nodes.setdefault(soname, set()).update(wanted)\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "an ELF that gets the soname from the bundle must not raise the host package's minimum"
  },
  {
@@ -38181,7 +38181,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "        packages.add(f\"{owner} (>= {bound})\" if bound else owner)\n",
   "replace": "        packages.add(owner)\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "an unversioned Depends is the CON188 failure: dpkg configures, then the loader fails"
  },
  {
@@ -71188,7 +71188,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "    stated = any(compatible_bundled_elf(directory / name, bundle, path) for directory in launcher_library_dirs(bundle))\n",
   "replace": "    stated = False\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "the unpatched module's core in capi is bundled, not a host package the DEB must depend on"
  },
  {
@@ -71196,7 +71196,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "    suffix = library_suffix + ('${external_library_path}' if external else '')\n",
   "replace": "    suffix = '${external_library_path}' if external else ''\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "a launcher with a stated library path must still parse, on both glibc paths"
  },
  {
@@ -75396,7 +75396,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "    owners.pop(\"libc6\", None)\n",
   "replace": "    owners.pop(\"libc6\", None)\n    owners.pop(\"libopengl0\", None)\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "the GL dispatch libraries stay with the host, so the .deb must declare each of their packages"
  },
  {
@@ -75428,7 +75428,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "            minimums.add(version)\n",
   "replace": "            pass\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "an unversioned GLib symbol has no node; only its own line in the symbols file gives a minimum"
  },
  {
@@ -75436,7 +75436,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        elif not node:\n            raise ValueError(f\"{origin} lists no symbol {name} for {soname}, by name or pattern\")\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "an unversioned symbol the metadata lacks would leave the dependency unbounded without a word"
  },
  {
@@ -75444,7 +75444,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if PATTERN_TAGS & tags:\n",
   "replace": "        if False:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a c++ or regex name is a pattern; read as a literal it hides that the symbol has no line of its own"
  },
  {
@@ -75452,7 +75452,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if \"regex\" in tags and re.search(pattern, f\"{name}@Base\"):\n",
   "replace": "        if False:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a symbol the symbols file names only through a regex pattern still takes that pattern's version"
  },
  {
@@ -75460,7 +75460,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if \"c++\" in tags and name.startswith(\"_Z\") and pattern == f\"{demangled(name)}@Base\":\n",
   "replace": "        if \"c++\" in tags and pattern == f\"{name}@Base\":\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "dpkg matches a c++ pattern only against a mangled name, so a C symbol it seems to name has no line"
  },
  {
@@ -75468,7 +75468,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "    if entry is None:\n        unversioned_refs(soname, refs, origin)\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "an unversioned host symbol of a soname the symbols file does not list has no bound and must fail (CON188)"
  },
  {
@@ -75476,7 +75476,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "            unversioned_refs(soname, refs.get(soname, set()), f\"{owner}, which installs no symbols file,\")\n",
   "replace": "            pass\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a package without a symbols file cannot bound an unversioned symbol it exports, so the scan must fail (CON188)"
  },
  {
@@ -75484,7 +75484,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "    symbols = symbol_minimums(soname, refs, entry, origin) if entry is not None else set()\n",
   "replace": "    symbols = symbol_minimums(soname, refs, entry, origin) if entry is not None and entry.template == f\"{owner} #MINVER#\" else set()\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a template with alternatives still needs a line for every unversioned symbol, even though it sets no bound"
  },
  {
@@ -75492,7 +75492,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
   "find": "        if defined or binding != 1 or not name:\n",
   "replace": "        if defined or not name:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a weak undefined symbol may stay missing, so it must not raise the minimum"
  },
  {
@@ -75500,7 +75500,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
   "find": "                refs.setdefault(soname, set()).add((name, found))\n",
   "replace": "                refs.setdefault(soname, set()).add((name, \"\"))\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "an unversioned reference binds to the exporter's default version, whose node decides the minimum"
  },
  {
@@ -75508,7 +75508,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
   "find": "        for soname in order:\n            found = exports(cache_paths[soname], open_elf).get(name)\n",
   "replace": "        for soname in []:\n            found = exports(cache_paths[soname], open_elf).get(name)\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "GLib exports carry no version, so only an export check ties a reference to its library"
  },
  {
@@ -75516,7 +75516,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "            refs.setdefault(soname, set()).update(pairs)\n",
   "replace": "            pass\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "the scanner must hand each importer's symbol references to the bound"
  },
  {
@@ -81449,5 +81449,13 @@
   "replace": "[Math]::Floor($delay / 2)",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
   "why": "the jitter must not stretch the documented budget by half"
+ },
+ {
+  "id": "lib.bump-coverage-quoted-literals-overlap",
+  "target": "docs/scripts/bump_coverage.py",
+  "find": "_QUOTED = re.compile(r\"(?=[\\\"']([A-Za-z0-9_]+)[\\\"'])\")",
+  "replace": "_QUOTED = re.compile(r\"[\\\"']([A-Za-z0-9_]+)[\\\"']\")",
+  "test": "bash linux/scripts/tests/test-bump-coverage.sh",
+  "why": "one findall without the lookahead consumes a closing quote and misses a key literal written right after another, a coverage a per-key search found"
  }
 ]
