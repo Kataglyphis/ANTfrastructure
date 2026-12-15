@@ -80079,6 +80079,22 @@
   "why": "a (commit, arch) the loop already built must not be retried until develop moves"
  },
  {
+  "id": "cross-build.autopilot-red-keeps-build-logs",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  ap_archive_build_logs \"${sha}\" \"${arch}\" \"${tree}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a red chain's per-stage logs must be archived before its worktree is reaped"
+ },
+ {
+  "id": "cross-build.autopilot-keeps-newest-log-archives",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "tail -n +\"$(( AP_KEEP_LOGS + 1 ))\"",
+  "replace": "tail -n +\"$(( AP_KEEP_LOGS + 2 ))\"",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the log archive is capped at --keep-logs red chains, or it fills the disk"
+ },
+ {
   "id": "cross-build.autopilot-publishing-arch-skipped",
   "target": "linux/scripts/chain-autopilot.sh",
   "find": "    if ap_publish_busy \"${arch}\"; then continue; fi",

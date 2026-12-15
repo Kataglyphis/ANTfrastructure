@@ -66,6 +66,33 @@ t_assert_eq 0 "$([ -e "${AP_STATE}/rotation" ] && echo 1 || echo 0)" "no rotatio
 t_case "one run id per commit, whatever the arch"
 t_assert_eq "$(ap_run_id "${TIP}")" "ap-0123456789ab"
 
+t_case "a red chain's per-stage logs outlive its reap; nothing else is copied"
+fresh redlogs
+tree="${work}/autopilot-0123456-arm64"; mkdir -p "${tree}/logs/build-logs"
+printf 'media log\n' > "${tree}/logs/build-logs/media-arm64.log"
+printf 't,cpu\n' > "${tree}/logs/build-logs/resources-ap.csv"
+printf 'x' > "${tree}/logs/build-logs/blob.tar"
+ap_on_red "${TIP}" arm64 "${tree}" 1
+dest="${AP_STATE}/logs/0123456-arm64-build-logs"
+t_assert_grep "${dest}/media-arm64.log" "media log"
+t_assert_ok test -f "${dest}/resources-ap.csv"
+t_assert_eq 0 "$([ -e "${dest}/blob.tar" ] && echo 1 || echo 0)" "only logs and csv"
+t_assert_grep "${AP_STATE}/history.log" "build-logs=${dest}"
+t_assert_grep "${AP_STATE}/reap" "autopilot-0123456-arm64"
+
+t_case "a red tree without build logs is recorded, not fatal"
+fresh nologs
+t_assert_rc 0 ap_archive_build_logs "${TIP}" amd64 "${work}/no-such-tree"
+t_assert_grep "${AP_STATE}/history.log" "logs-missing"
+
+t_case "only the newest --keep-logs archives stay"
+fresh keep
+AP_KEEP_LOGS=2
+for i in 1 2 3; do mkdir -p "${AP_STATE}/logs/000000${i}-amd64-build-logs"; touch -d "2026-01-0${i}" "${AP_STATE}/logs/000000${i}-amd64-build-logs"; done
+ap_archive_build_logs "${TIP}" amd64 "${work}/autopilot-0123456-arm64"
+t_assert_eq "0000003-amd64-build-logs 0123456-amd64-build-logs" "$(cd "${AP_STATE}/logs" && ls -d -- *-build-logs | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')" "the two newest stay"
+AP_KEEP_LOGS=10
+
 t_case "a red chain is recorded with its stage and its tree is reaped"
 fresh red
 printf '{"stages":{"compiler":{"status":"done"},"media":{"status":"failed"}}}' > "${AP_STATE}/logs/0123456-amd64.status.json"
