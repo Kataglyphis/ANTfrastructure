@@ -143,7 +143,7 @@ run_check() {
 
 # 0. Only git's w/ column counts: buildkit snapshots the worktree. See docs/gate-reports.md#crlf-guard-the-worked-example
 check_crlf_guard() {
-  bash linux/scripts/verify-shell-eol.sh .
+  bash linux/scripts/verify-shell-eol.sh . --shebang-attrs
 }
 run_check crlf-guard "working-tree CRLF guard"    check_crlf_guard
 

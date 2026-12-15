@@ -35,6 +35,12 @@
 - The new `pre-merge-commit` hook runs `test-doc-numbers.sh` when a merge changes the manifest, and stops a merge whose totals went stale.
 - `test-merge-append-only.sh`, 14 mutants (`doc-numbers.merge-*`); [`parallel-branch-merges.md`](docs/parallel-branch-merges.md).
 
+## 2026-12-15 — Every shebang file is pinned LF
+
+- On a Windows clone (`core.autocrlf=true`) at develop `4601580fe`, run in the CI image, `test-onnx-wasm-passes.sh` failed 5/58 and `test-onnx-web-cache.sh` 25/79 with `env: $'python3\r': No such file or directory`. The extension-less python3 fixture `tests/fixtures/webgpu-native/node` had no LF attribute, so it was checked out CRLF. The same image ran both suites green from a WSL clone. That blocked the pre-push mutants `lib.onnx-webgpu-wasm-*` and `lib.onnx-wasm-proof-docker-*` on that host.
+- `.gitattributes` pins the 43 unpinned `#!` files LF (`shared/python/**/*.py`, `linux/**/*.js`, `linux/**/*.sh.tpl`, the fixture). Preflight's `crlf-guard` now runs `verify-shell-eol.sh --shebang-attrs`, which fails on any tracked `#!` file that resolves neither `eol=lf` nor `-text`. It fails on the Linux runner too; consumers' calls are unchanged.
+- Five `test-crlf-guard.sh` cases, one of them a `core.autocrlf=true` clone; four mutants (`crlf-guard.shebang-*`); [`gate-reports.md` § Every shebang file is pinned LF](docs/gate-reports.md#every-shebang-file-is-pinned-lf).
+
 ## 2026-12-15 — An object built without sccache fails the step
 
 - The amd64 media log at develop `5a479554e` printed `Cache errors` 33, 6 and 25 and 16 "ran without the cache" compiles in green steps. On the host, with the pinned sccache 0.21.0, CMake and meson configure probes reproduce both: a probe for a missing header or a flag GCC lacks counts a cache error, and meson's `find_library` query (`-c --print-search-dirs`, no object) or a failing input counted a bypass. None of them lost a cache entry.

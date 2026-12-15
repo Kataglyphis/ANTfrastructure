@@ -244,6 +244,37 @@ extension-less script (`#!/usr/bin/env bash\r`) is in scope for this gate and
 for `shellcheck` alike, and `shellcheck.crlf-shebang` pins it. The fix was one
 edit in `lint-shell.sh`, that gate's scope owner, not a second classifier here.
 
+#### Every shebang file is pinned LF
+
+The bytes check above only fires on a clone that already has the CR, and a
+Linux runner never does: git checks out LF there whatever the attributes say.
+On a Windows clone with `core.autocrlf=true`, every file that has no `eol=lf`
+or `-text` attribute is checked out CRLF. A `#!` file among them breaks when it
+runs, in any interpreter. The extension-less python3 fixture
+`tests/fixtures/webgpu-native/node` broke `test-onnx-wasm-passes.sh` and
+`test-onnx-web-cache.sh` that way: `env: $'python3\r': No such file or
+directory`. Both suites passed in CI and from a WSL clone, and failed in the
+same CI image from the Windows clone.
+
+So preflight runs the guard with `--shebang-attrs`. It reads the first line of
+every tracked regular file and fails naming each `#!` file whose
+`git check-attr text eol` resolves neither `eol: lf` nor `text: unset`. The fix
+is a `text eol=lf` rule in `.gitattributes`. The check grades attributes, not
+bytes, so it fails on the Linux runner too. `run-lint-gates.sh` passes no flag,
+so a consumer's guard is unchanged. It costs about a quarter second on an ext4
+clone.
+
+`tests/test-crlf-guard.sh` clones a fixture with `core.autocrlf=true` and shows
+the unpinned shebang gain a CR and the pinned one keep LF. It names an unpinned
+file, a path with a space, and clears an `eol=lf` and a `-text` pin.
+`crlf-guard.shebang-attr-blind` counts every file pinned.
+`crlf-guard.shebang-attr-unset-only` drops the `-text` arm.
+`crlf-guard.shebang-path-split` cuts the path one character short, which names `tool:`.
+`crlf-guard.shebang-attrs-not-asked` drops the flag from preflight.
+
+It does not see an untracked file, or a CR that a tool writes into a pinned
+file. The bytes check catches the second one, for shell scripts only.
+
 ### Flags
 
 | flag | use |
