@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT
 # cargo-retry.cmd against a cmd.exe copy named cargo.exe, which runs a fixture batch in place of cargo.
 
-Describe 'cargo-retry.cmd' {
+# The wrapper is a cmd batch, so only a Windows host can run it.
+if ($IsWindows) { Describe 'cargo-retry.cmd' {
     It 'keeps stdout and stderr apart, so Corrosion can read the native-static-libs note from stderr' {
         Invoke-InTestDir { param($dir)
             Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\cmd.exe') -Destination (Join-Path $dir 'cargo.exe')
@@ -20,4 +21,4 @@ Describe 'cargo-retry.cmd' {
             Assert-Match 'native-static-libs: kernel32\.lib synchronization\.lib' (Get-Content -Raw -LiteralPath $errPath)
         }
     }
-}
+} }
