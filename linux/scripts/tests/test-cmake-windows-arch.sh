@@ -77,6 +77,8 @@ kataglyphis_install_msvc_runtime_notice(_n)"
 }
 t_assert_eq "./licenses/msvc-runtime/README.txt ./licenses/msvc-runtime/Redist.txt " \
   "$(_notice_files '"C:/crt/msvcp140.dll;C:/crt/vcruntime140.dll"')" "the runtime installs its notice"
+t_assert_eq "./licenses/msvc-runtime/README.txt ./licenses/msvc-runtime/Redist.txt " \
+  "$(_notice_files '"C:/omp/vcomp140.dll"')" "the OpenMP runtime alone installs the notice too"
 t_assert_eq "" "$(_notice_files '"C:/crt/other.dll"')" "no runtime, no notice"
 
 t_summary

@@ -223,7 +223,7 @@ function(kataglyphis_install_msvc_runtime_notice out_var)
     _libs
     INCLUDE
     REGEX
-    "[/\\\\](msvcp140[^/\\\\]*|vcruntime140[^/\\\\]*|concrt140|vccorlib140)\\.dll$")
+    "[/\\\\](msvcp140[^/\\\\]*|vcruntime140[^/\\\\]*|concrt140|vccorlib140|vcomp140)\\.dll$")
   if(NOT _libs)
     return()
   endif()

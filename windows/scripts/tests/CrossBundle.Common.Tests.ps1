@@ -58,12 +58,12 @@ Describe 'Get-WindowsPackageArch' {
 }
 
 Describe 'Get-ProductDllSearchPath' {
-    It 'searches the chain ORT, then the media stack, then the target arch''s VC++ runtime, and only what exists' {
+    It 'searches the chain ORT, then the media stack, then the target arch''s VC++ CRT and OpenMP runtime, and only what exists' {
         Invoke-InTestDir { param($dir)
             $onnx = Join-Path $dir 'onnx'; $runtime = Join-Path $dir 'runtime\bin'; $redist = Join-Path $dir 'redist'
             $null = New-Item -ItemType Directory -Force -Path "$onnx\bin", $runtime, "$redist\x64\Microsoft.VC145.CRT", "$redist\arm64\Microsoft.VC145.CRT", "$redist\arm64\Microsoft.VC145.OPENMP"
             Invoke-WithEnv @{ ONNX_ROOT = $onnx; VCToolsRedistDir = $redist } {
-                Assert-Equal "$onnx\bin|$runtime|$redist\arm64\Microsoft.VC145.CRT" ((Get-ProductDllSearchPath -Arch arm64 -RuntimeBin $runtime) -join '|') 'arm64: chain ORT, media stack, the arm64 CRT only'
+                Assert-Equal "$onnx\bin|$runtime|$redist\arm64\Microsoft.VC145.CRT|$redist\arm64\Microsoft.VC145.OPENMP" ((Get-ProductDllSearchPath -Arch arm64 -RuntimeBin $runtime) -join '|') 'arm64: chain ORT, media stack, the arm64 CRT and OpenMP'
                 Assert-Equal "$onnx\bin|$runtime|$redist\x64\Microsoft.VC145.CRT" ((Get-ProductDllSearchPath -Arch amd64 -RuntimeBin $runtime) -join '|') 'amd64 takes the x64 CRT'
             }
             Invoke-WithEnv @{ ONNX_ROOT = $null; VCToolsRedistDir = $null } {
