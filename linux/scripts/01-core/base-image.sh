@@ -485,11 +485,11 @@ install_sccache_pinned() {
   fi
 
   # The hub's own build while no release carries its fixes: shared/upstream/sccache/README.md
-  if [ -z "${SCCACHE_DOWNLOAD_BASE:-}" ]; then
-    warn "SCCACHE_DOWNLOAD_BASE unset -- keeping the apt sccache"
+  if [ -z "${SCCACHE_LINUX_DOWNLOAD_BASE:-}" ]; then
+    warn "SCCACHE_LINUX_DOWNLOAD_BASE unset -- keeping the apt sccache"
     return 0
   fi
-  local url="${SCCACHE_DOWNLOAD_BASE}${ver}/sccache-v${ver}-${target}.tar.gz"
+  local url="${SCCACHE_LINUX_DOWNLOAD_BASE}${ver}/sccache-v${ver}-${target}.tar.gz"
   # Hosts without root set SCCACHE_INSTALL_DIR; images keep /usr/local/bin.
   local dest="${SCCACHE_INSTALL_DIR:-/usr/local/bin}"
   # A private directory: a fixed /tmp name could be pre-created, or the archive swapped after its digest check.

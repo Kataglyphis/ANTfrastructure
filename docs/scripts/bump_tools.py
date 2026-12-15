@@ -221,18 +221,12 @@ def _node_for(key: str, cur: str) -> str:
 
 
 def spec_sccache(cur: str) -> SpecResult:
-    """mozilla/sccache's newest stable release; each installed asset's sha256 is GitHub's digest, moved with the tag."""
+    """mozilla/sccache's newest stable release for Windows, its zip's sha256 moved with the tag; Linux pins the hub build by hand."""
     v = bv.gh_latest("mozilla/sccache", pattern=r"^v\d+\.\d+\.\d+$").removeprefix("v")
     extras: dict[str, str] = {}
     if v != cur and bv.WRITE_MODE:
-        for key, asset in (
-            ("SCCACHE_LINUX_X86_64_SHA256", "x86_64-unknown-linux-musl.tar.gz"),
-            ("SCCACHE_LINUX_AARCH64_SHA256", "aarch64-unknown-linux-musl.tar.gz"),
-            ("SCCACHE_LINUX_RISCV64_SHA256", "riscv64gc-unknown-linux-musl.tar.gz"),
-            ("SCCACHE_WINDOWS_ZIP_SHA256", "x86_64-pc-windows-msvc.zip"),
-        ):
-            extras[key] = bv.gh_asset_digest("mozilla/sccache", f"v{v}", f"sccache-v{v}-{asset}")
-        extras["SCCACHE_WINDOWS_VERSION"] = v
+        extras["SCCACHE_WINDOWS_ZIP_SHA256"] = bv.gh_asset_digest(
+            "mozilla/sccache", f"v{v}", f"sccache-v{v}-x86_64-pc-windows-msvc.zip")
     return v, extras
 
 
