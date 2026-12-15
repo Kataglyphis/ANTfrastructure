@@ -33,6 +33,11 @@ param(
     [ValidateRange(1, 3650)]
     [int]$BuildTreeOlderThanDays = 3,
 
+    # Folders whose idle children are agent scratch: each child goes only when every git tree in it is finished.
+    [string[]]$ScratchRoot = @(),
+    [ValidateRange(1, 3650)]
+    [int]$ScratchOlderThanDays = 7,
+
     # With -StoreHusksOnly: delete only these reviewed husks; each must still be eligible.
     [string[]]$HuskPath = @(),
 
@@ -71,7 +76,8 @@ function Get-StoreHuskPolicy {
 # The allowlist, root plus leaf pattern per rule, is the whole security boundary: adding a rule is a reviewed change.
 function Get-ReclaimRules {
     param([int]$TempAgeDays = 7, [switch]$StoreHusksOnly, [switch]$UserScopeOnly,
-        [string[]]$BuildTreeRoot = @(), [string[]]$BuildTreeLeaf = @('build-clangcl-*'), [int]$BuildTreeAgeDays = 3)
+        [string[]]$BuildTreeRoot = @(), [string[]]$BuildTreeLeaf = @('build-clangcl-*'), [int]$BuildTreeAgeDays = 3,
+        [string[]]$ScratchRoot = @(), [int]$ScratchAgeDays = 7)
 
     $repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
     $huskDays = (Get-StoreHuskPolicy).RecoveryDays
@@ -109,6 +115,9 @@ function Get-ReclaimRules {
         foreach ($leaf in $BuildTreeLeaf) {
             $rules += @{ Root = $root; Leaf = $leaf; Kind = 'Directory'; MinAgeDays = $BuildTreeAgeDays; AgeByNewest = $true; What = 'stale build tree' }
         }
+    }
+    foreach ($root in $ScratchRoot) {
+        $rules += @{ Root = $root; Leaf = '*'; Kind = 'Directory'; MinAgeDays = $ScratchAgeDays; AgeByNewest = $true; GitGuard = $true; What = 'agent scratch' }
     }
 
     # A rule without a root is dropped, never resolved against the current directory.
@@ -198,6 +207,60 @@ function Assert-BuildTreeRoots {
     }
 }
 
+function Assert-ScratchRoots {
+    # A scratch root that is a checkout would offer its own source folders; one on a protected root would offer someone's data.
+    param([AllowEmptyCollection()][string[]]$Roots)
+    foreach ($root in $Roots) {
+        if (Test-Protected $root) { throw "Scratch root is or holds a protected root: $root" }
+        if (Test-Path -LiteralPath (Join-Path $root '.git')) { throw "Scratch root is itself a git checkout: $root" }
+    }
+}
+
+function Get-GitLines {
+    # stdout lines of one git call, or $null when git fails: a failed probe reads as unfinished, never as clean.
+    param([Parameter(Mandatory)][string]$Repo, [Parameter(Mandatory)][string[]]$Arguments)
+    $lines = @(& git -C $Repo @Arguments 2>$null)
+    if ($LASTEXITCODE -ne 0) { return $null }
+    return ,$lines
+}
+
+function Get-UnfinishedRepoReason {
+    # Why one git tree still holds work: changes, a stash, commits on no remote, or a worktree outside the folder.
+    param([Parameter(Mandatory)][string]$Repo, [Parameter(Mandatory)][string]$Folder)
+    $checks = @(
+        @{ Args = @('status', '--porcelain', '--ignore-submodules=none'); Why = 'uncommitted or untracked changes' }
+        @{ Args = @('stash', 'list'); Why = 'a stash' }
+        @{ Args = @('rev-list', '-n', '1', '--branches', 'HEAD', '--not', '--remotes'); Why = 'commits on no remote' }
+    )
+    foreach ($check in $checks) {
+        $lines = Get-GitLines -Repo $Repo -Arguments $check.Args
+        if ($null -eq $lines) { return "git cannot read $Repo" }
+        if ($lines.Count) { return "$($check.Why) in $Repo" }
+    }
+    $trees = Get-GitLines -Repo $Repo -Arguments @('worktree', 'list', '--porcelain')
+    if ($null -eq $trees) { return "git cannot read $Repo" }
+    $inside = [IO.Path]::GetFullPath($Folder).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    foreach ($line in @($trees | Where-Object { $_ -like 'worktree *' })) {
+        $tree = [IO.Path]::GetFullPath($line.Substring(9)).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+        if (-not $tree.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) { return "a worktree outside the folder: $($line.Substring(9))" }
+    }
+    return ''
+}
+
+function Get-UnfinishedScratchReason {
+    # '' when the folder may go: no running program inside it and every git tree in it finished.
+    param([Parameter(Mandatory)][string]$Path)
+    $inside = [IO.Path]::GetFullPath($Path).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase) })
+    if ($running.Count) { return "a running program: $($running[0].Path)" }
+    try { $marks = @(Get-ChildItem -LiteralPath $Path -Recurse -Force -Filter '.git' -ErrorAction Stop) } catch { return 'unreadable tree' }
+    foreach ($mark in $marks) {
+        $why = Get-UnfinishedRepoReason -Repo (Split-Path -Parent $mark.FullName) -Folder $Path
+        if ($why) { return $why }
+    }
+    return ''
+}
+
 function Get-StoreHuskStamp {
     param([Parameter(Mandatory)][string]$Name)
     $match = [regex]::Match($Name, '^(?:containerd|buildkitd|docker)\.bak-(\d{8}-\d{6})$', 'IgnoreCase')
@@ -270,8 +333,9 @@ function New-ReclaimPlanEntry {
     $ageDays = ($Now - $newest).TotalDays
     if ($ageDays -lt $Rule.MinAgeDays) { return }
     $linked = Test-HasReparsePoint $Item.FullName
+    $reason = if ($linked) { 'junction/symlink or unreadable tree' } elseif ($Rule['GitGuard']) { Get-UnfinishedScratchReason -Path $Item.FullName } else { '' }
     [pscustomobject]@{ Path = $Item.FullName; What = $Rule.What; AgeDays = [math]::Round($ageDays, 1); SizeGB = Get-EntrySizeGB $Item.FullName
-        Linked = $linked; Store = $false; Eligible = -not $linked; Reason = $(if ($linked) { 'junction/symlink or unreadable tree' } else { '' }) }
+        Linked = $linked; Store = $false; Eligible = -not $reason; Reason = $reason }
 }
 
 function Get-ReclaimPlan {
@@ -518,7 +582,7 @@ function Assert-StevedoreSelectors {
 }
 
 function Invoke-StevedoreOnlyMode {
-    if ($AllowDuringBuild -or $NoDaemonPrune -or $StoreHusksOnly -or $HuskPath.Count -or $PlanJson -or $UserScopeOnly -or $BuildTreeRoot.Count) { throw 'StevedoreOnly cannot be combined with other cleanup selectors.' }
+    if ($AllowDuringBuild -or $NoDaemonPrune -or $StoreHusksOnly -or $HuskPath.Count -or $PlanJson -or $UserScopeOnly -or $BuildTreeRoot.Count -or $ScratchRoot.Count) { throw 'StevedoreOnly cannot be combined with other cleanup selectors.' }
     $targets = @(Get-StevedoreTargets -Tags $ImageTag -Ids $ExpectedImageId)
     $containers = @(Get-StevedoreTargets -Tags $ContainerId -Ids $ExpectedContainerImageId -Container)
     $bin = Join-Path $env:ProgramFiles 'Stevedore\bin'
@@ -557,6 +621,12 @@ function Invoke-ReclaimDeletion {
         if (Test-ReclaimTargetRefused $t 'SKIP (protected): ') { continue }
         if ($t.Store) { Remove-ReclaimStoreHusk -Entry $t -Result $result; continue }
         if ($t.Linked -or (Test-HasReparsePoint $t.Path)) { Write-HostMaintenanceMessage ('SKIP (junction/symlink or unreadable tree): ' + $t.Path) 'Yellow'; continue }
+        if (-not $t.Eligible) { continue }
+        # Asked again at delete time: work can land in agent scratch between the plan and the delete.
+        if ($t.What -eq 'agent scratch') {
+            $why = Get-UnfinishedScratchReason -Path $t.Path
+            if ($why) { Write-HostMaintenanceMessage ('SKIP ({0}): {1}' -f $why, $t.Path) 'Yellow'; continue }
+        }
         try {
             Remove-Item -LiteralPath $t.Path -Recurse -Force -ErrorAction Stop
             $result.FreedGB += $t.SizeGB
@@ -576,7 +646,8 @@ function Invoke-FreeDiskSpace {
         return 2
     }
     $buildRoots = @(Split-ReclaimList -Values $BuildTreeRoot)
-    try { Assert-BuildTreeRoots -Roots $buildRoots } catch {
+    $scratchRoots = @(Split-ReclaimList -Values $ScratchRoot)
+    try { Assert-BuildTreeRoots -Roots $buildRoots; Assert-ScratchRoots -Roots $scratchRoots } catch {
         Write-HostMaintenanceMessage ('REFUSING THE WHOLE RUN: ' + $_.Exception.Message) 'Red'
         return 2
     }
@@ -584,7 +655,7 @@ function Invoke-FreeDiskSpace {
     $daemonPrune = -not ($NoDaemonPrune -or $StoreHusksOnly -or $UserScopeOnly)
     $resolved = @(Get-ReclaimPlan -Rules (Get-ReclaimRules -TempAgeDays $TempOlderThanDays -StoreHusksOnly:$StoreHusksOnly `
         -UserScopeOnly:$UserScopeOnly -BuildTreeRoot $buildRoots -BuildTreeLeaf (Split-ReclaimList -Values $BuildTreeLeaf) `
-        -BuildTreeAgeDays $BuildTreeOlderThanDays))
+        -BuildTreeAgeDays $BuildTreeOlderThanDays -ScratchRoot $scratchRoots -ScratchAgeDays $ScratchOlderThanDays))
     $plan = @(Select-StoreHuskPlan -Plan $resolved -HuskPath $HuskPath)
 
     # Fail closed: one target on a protected root means the resolution is wrong, so nothing runs.

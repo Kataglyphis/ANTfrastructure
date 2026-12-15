@@ -60,7 +60,10 @@ Then it works cheapest to rebuild first, and measures the drive again after each
    7 days, and the build trees (`build-clangcl-*`, or each
    `--windows-build-leaf=PATTERN`) of every `--windows-build-root=DIR`, a Windows
    checkout given by its WSL path. A build tree goes when nothing in it was
-   written for `--build-tree-age-days`. It needs no elevation.
+   written for `--build-tree-age-days`. Each `--windows-scratch-root=DIR` adds
+   finished agent scratch
+   ([windows-disk-usage.md § Procedure](windows-disk-usage.md#procedure), step 5).
+   It needs no elevation.
 2. When `docker.exe` is installed and its engine runs Windows containers:
    dangling images and build cache (`docker.exe image prune -f`,
    `docker.exe builder prune -f`).
