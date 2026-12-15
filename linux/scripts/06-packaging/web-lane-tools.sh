@@ -563,7 +563,6 @@ wlt_produce() {
   if [ -n "${reason}" ]; then echo "NOTE: web-lane producer: ${target} ${status}: ${reason}"; fi
   echo "OK: web-lane producer: manifests for ${target} in ${out}/${triple}"
   dump_compiler_cache_stats
-  return 0
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
