@@ -224,6 +224,13 @@ function Get-GitLines {
     return ,$lines
 }
 
+function Test-PathInFolder {
+    # The trailing separator keeps C:\ab from counting as inside C:\a; NTFS paths compare case-insensitively.
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Folder)
+    $full = foreach ($p in $Path, $Folder) { [IO.Path]::GetFullPath($p).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar }
+    return $full[0].StartsWith($full[1], [StringComparison]::OrdinalIgnoreCase)
+}
+
 function Get-UnfinishedRepoReason {
     # Why one git tree still holds work: changes, a stash, commits on no remote, or a worktree outside the folder.
     param([Parameter(Mandatory)][string]$Repo, [Parameter(Mandatory)][string]$Folder)
@@ -239,10 +246,9 @@ function Get-UnfinishedRepoReason {
     }
     $trees = Get-GitLines -Repo $Repo -Arguments @('worktree', 'list', '--porcelain')
     if ($null -eq $trees) { return "git cannot read $Repo" }
-    $inside = [IO.Path]::GetFullPath($Folder).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
     foreach ($line in @($trees | Where-Object { $_ -like 'worktree *' })) {
-        $tree = [IO.Path]::GetFullPath($line.Substring(9)).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
-        if (-not $tree.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) { return "a worktree outside the folder: $($line.Substring(9))" }
+        $tree = $line.Substring(9)
+        if (-not (Test-PathInFolder -Path $tree -Folder $Folder)) { return "a worktree outside the folder: $tree" }
     }
     return ''
 }
@@ -250,8 +256,7 @@ function Get-UnfinishedRepoReason {
 function Get-UnfinishedScratchReason {
     # '' when the folder may go: no running program inside it and every git tree in it finished.
     param([Parameter(Mandatory)][string]$Path)
-    $inside = [IO.Path]::GetFullPath($Path).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
-    $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase) })
+    $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (Test-PathInFolder -Path $_.Path -Folder $Path) })
     if ($running.Count) { return "a running program: $($running[0].Path)" }
     try { $marks = @(Get-ChildItem -LiteralPath $Path -Recurse -Force -Filter '.git' -ErrorAction Stop) } catch { return 'unreadable tree' }
     foreach ($mark in $marks) {

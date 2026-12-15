@@ -6,6 +6,7 @@
 $script:reclaim = Join-Path (Get-RepoRoot) 'windows\scripts\host\Clear-DiskSpace.ps1'
 # Dot-sourced whole, so $PSScriptRoot resolves the checkout scratch; the script's own guard keeps it from running.
 . $script:reclaim
+Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.GitFixtures.psm1') -ErrorAction Stop
 
 # A real run in a child pwsh: TEMP and one checkout in a sandbox, docker and buildctl stand-ins that only record a call.
 function Invoke-UserScopeRun {
@@ -36,6 +37,32 @@ function New-UserScopeSandbox {
     New-AgedDirs $Sandbox @('co/.git', 'co/build-clangcl-old/obj', 'temp/stale', 'temp/fresh') @('co/build-clangcl-old/obj', 'co/build-clangcl-old', 'temp/stale')
 }
 
+# Shape is 'root|leaf|kind|age'; every rule here must age a tree by its newest file.
+function Assert-AgedRule {
+    param([object[]]$Rules, [string]$Shape)
+    Assert-Equal 1 $Rules.Count
+    Assert-Equal $Shape (($Rules[0].Root, $Rules[0].Leaf, $Rules[0].Kind, $Rules[0].MinAgeDays) -join '|')
+    Assert-True $Rules[0].AgeByNewest 'the rule must age by the newest file'
+}
+
+# A root guard's answer to a plain folder, then a checkout, then the hub checkout, a protected root; '' means accepted.
+function Assert-RootGuard {
+    param([string]$Guard, [string]$Plain, [string]$Checkout)
+    Invoke-InTestDir {
+        param($d)
+        Assert-RootAnswer $Guard $d $Plain
+        $null = New-Item -ItemType Directory -Force -Path (Join-Path $d '.git')
+        Assert-RootAnswer $Guard $d $Checkout
+    }
+    Assert-RootAnswer $Guard (Get-RepoRoot) 'protected root'
+}
+
+function Assert-RootAnswer {
+    param([string]$Guard, [string]$Root, [string]$Pattern)
+    if (-not $Pattern) { & $Guard -Roots @($Root); return }
+    Assert-Throws { & $Guard -Roots @($Root) } -MessagePattern $Pattern
+}
+
 Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unelevated' {
     It 'selects user temp, the checkout scratch and the build trees, never a store, ProgramData or Windows temp' {
         $rules = Invoke-WithEnv @{ TEMP = 'C:\Users\fixture\AppData\Local\Temp' } {
@@ -46,10 +73,7 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
         foreach ($rule in $rules) {
             Assert-False ("$($rule.Root)" -match 'ProgramData|\\Windows\\') "an elevated root reached the user scope: $($rule.Root)"
         }
-        $tree = @($rules | Where-Object { $_.What -eq 'stale build tree' })
-        Assert-Equal 1 $tree.Count
-        Assert-Equal 'C:\co|build-clangcl-*|Directory|4' (($tree[0].Root, $tree[0].Leaf, $tree[0].Kind, $tree[0].MinAgeDays) -join '|')
-        Assert-True $tree[0].AgeByNewest 'a build tree must be aged by its newest file'
+        Assert-AgedRule @($rules | Where-Object { $_.What -eq 'stale build tree' }) 'C:\co|build-clangcl-*|Directory|4'
     }
 
     It 'keeps the full rule table without the switch, and adds build trees to it' {
@@ -77,14 +101,7 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
     }
 
     It 'refuses a build-tree root that is no checkout or is a protected root' {
-        Invoke-InTestDir {
-            param($d)
-            Assert-Throws { Assert-BuildTreeRoots -Roots @($d) } -MessagePattern 'not a git checkout'
-            $null = New-Item -ItemType Directory -Force -Path (Join-Path $d '.git')
-            Assert-BuildTreeRoots -Roots @($d)
-        }
-        # The hub's own checkout is a protected root, and a checkout.
-        Assert-Throws { Assert-BuildTreeRoots -Roots @((Get-RepoRoot)) } -MessagePattern 'protected root'
+        Assert-RootGuard 'Assert-BuildTreeRoots' -Plain 'not a git checkout' -Checkout ''
     }
 
     It 'applies to stale temp and build trees only, without calling either daemon' {
@@ -139,34 +156,22 @@ function Set-TreeAged {
 # A clone of a bare origin with one pushed commit, in Root/Name.
 function New-PushedClone {
     param([string]$Root, [string]$Name)
-    $origin = Join-Path $Root "$Name-origin.git"
-    $clone = Join-Path $Root $Name
-    & git init -q --bare $origin
-    & git clone -q $origin $clone 2>$null
-    Set-Content -LiteralPath (Join-Path $clone 'f') -Value x
-    & git -C $clone add f
-    & git -C $clone -c user.name=t -c user.email=t@t.invalid commit -q -m c
-    & git -C $clone push -q origin HEAD 2>$null
+    $origin = New-TestGitRepository -Path (Join-Path $Root "$Name-origin.git") -Bare
+    $clone = New-TestGitRepository -Path (Join-Path $Root $Name) -CloneFrom $origin
+    Add-TestGitCommit -Path $clone -Files @{ f = 'x' }
+    $null = Invoke-TestGitCommand -Path $clone -ArgumentList @('push', '-q', 'origin', 'HEAD')
     return $clone
 }
 
 Describe 'Clear-DiskSpace.ps1 -ScratchRoot: agent scratch goes only when its git work is finished' {
     It 'adds one guarded rule per scratch root, aged by the newest file' {
         $rules = @(Get-ReclaimRules -UserScopeOnly -ScratchRoot @('C:\scratch') -ScratchAgeDays 5 | Where-Object { $_.What -eq 'agent scratch' })
-        Assert-Equal 1 $rules.Count
-        Assert-Equal 'C:\scratch|*|Directory|5' (($rules[0].Root, $rules[0].Leaf, $rules[0].Kind, $rules[0].MinAgeDays) -join '|')
-        Assert-True $rules[0].AgeByNewest 'scratch must be aged by its newest file'
+        Assert-AgedRule $rules 'C:\scratch|*|Directory|5'
         Assert-True $rules[0].GitGuard 'scratch must pass the git guard'
     }
 
     It 'refuses a scratch root that is a checkout or a protected root' {
-        Invoke-InTestDir {
-            param($d)
-            Assert-ScratchRoots -Roots @($d)
-            $null = New-Item -ItemType Directory -Force -Path (Join-Path $d '.git')
-            Assert-Throws { Assert-ScratchRoots -Roots @($d) } -MessagePattern 'itself a git checkout'
-        }
-        Assert-Throws { Assert-ScratchRoots -Roots @((Get-RepoRoot)) } -MessagePattern 'protected root'
+        Assert-RootGuard 'Assert-ScratchRoots' -Plain '' -Checkout 'itself a git checkout'
     }
 
     It 'names the unfinished work in a git tree, and passes a finished one' {
@@ -179,7 +184,7 @@ Describe 'Clear-DiskSpace.ps1 -ScratchRoot: agent scratch goes only when its git
             & git -C $clone stash push -q -u -m t
             Assert-Match '^a stash' (Get-UnfinishedScratchReason -Path $clone)
             & git -C $clone stash drop -q
-            & git -C $clone -c user.name=t -c user.email=t@t.invalid commit -q --allow-empty -m local
+            $null = Invoke-TestGitCommand -Path $clone -ArgumentList @('commit', '-q', '--allow-empty', '-m', 'local')
             Assert-Match '^commits on no remote' (Get-UnfinishedScratchReason -Path $clone)
             & git -C $clone push -q origin HEAD 2>$null
             & git -C $clone worktree add -q (Join-Path $d 'outside') 2>$null

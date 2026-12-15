@@ -506,20 +506,18 @@ A relocation moves no version, so the script proves the daemons now execute from
 diffing. Without that, applying host config after a rootless install silently
 reverted `buildkitd` to `/usr/local` — invisible until a build failed.
 
-On a new host, create the units first: `containerd-rootless-setuptool.sh install`, then
-`containerd-rootless-setuptool.sh install-buildkit`. The setup tool enables a unit only if it
-is still healthy 3 s after its first start. A slow first `buildkitd` therefore stays disabled,
-and after a restart a chain fails with `no buildkit host is available`. The installer
-enables both units; a dry run names them. `verify-host-config.sh` fails, even without
-`--strict`, on a unit that is disabled or stopped, and prints the fix:
+On a new host, run `containerd-rootless-setuptool.sh install`, then its `install-buildkit`.
+The tool enables a unit only if it is healthy 3 s after its first start. So a slow first
+`buildkitd` stays disabled, and after a restart a chain fails with
+`no buildkit host is available`. The installer enables both units. `verify-host-config.sh`
+fails on a disabled or stopped unit, even without `--strict`, and prints the fix:
 
 ```bash
 systemctl --user enable --now buildkit.service
 ```
 
-Running the CI image from inside WSL (`linux/scripts/run-in-ci-image.sh`) also needs the
-host's `iptables`. Without it a container start fails with `failed to locate iptables`.
-`verify-host-config.sh` fails on a rootless host that lacks it:
+`run-in-ci-image.sh` inside WSL needs the host's `iptables`, or a container start fails
+with `failed to locate iptables`. `verify-host-config.sh` fails on a rootless host without it:
 
 ```bash
 sudo apt install -y iptables
@@ -890,10 +888,9 @@ and the key is stored unchecked. `--clear` removes the file.
 ### B10. Ghost-watch
 
 A build host runs for days, and an orphaned process runs with it
-([B11](#b11-background-jobs-and-test-processes) names the two that did). What stops new ones is in the repo: `run-tests.sh`
-and the mutation gate kill each test's process group when it ends, times out or the run is
-interrupted, and agents start background jobs as systemd units
-([B11](#b11-background-jobs-and-test-processes)). Ghost-watch is the safety net for what still slips through.
+([B11](#b11-background-jobs-and-test-processes) names the two that did). `run-tests.sh` and the
+mutation gate kill each test's process group when it ends, times out or the run is
+interrupted. Agents start background jobs as systemd units. Ghost-watch catches what still slips through.
 Non-root:
 
 ```bash
