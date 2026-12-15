@@ -184,7 +184,7 @@ docs/linux-cross-builds.md | long-share | 11.5
 docs/linux-cross-builds.md | ids-per-k | 4.0
 docs/linux-cross-builds.md | bold-per-k | 8.7
 docs/linux-cross-builds.md | words | 18911
-docs/linux-cross-failures.md | words | 19899
+docs/linux-cross-failures.md | words | 19887
 docs/linux-host-setup.md | avg-sentence | 17.0
 docs/linux-host-setup.md | long-share | 8.8
 docs/linux-host-setup.md | ids-per-k | 3.1
@@ -262,7 +262,7 @@ docs/shared-script-libraries.md | avg-sentence | 16.2
 docs/shared-script-libraries.md | long-share | 6.9
 docs/shared-script-libraries.md | ids-per-k | 1.7
 docs/shared-script-libraries.md | bold-per-k | 2.8
-docs/shared-script-libraries.md | words | 27740
+docs/shared-script-libraries.md | words | 27736
 docs/shell-and-container-gates.md | words | 5722
 docs/size-and-complexity-gates.md | words | 6162
 docs/slang-shader-compilation.md | avg-sentence | 15.5
