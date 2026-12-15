@@ -153,11 +153,17 @@ _df_env() {
 
 _pkg_env_dirs() { _df_env "${PKG_DF}" "$@"; }
 
+# <var>...: the library's defaults for these, sourced with each one unset.
+_lib_defaults() {
+  local -a _unset=()
+  local _v
+  for _v in "$@"; do _unset+=(-u "${_v}"); done
+  # shellcheck disable=SC2016 # expanded by the inner bash
+  env "${_unset[@]}" bash -c 'source "$1" >/dev/null 2>&1; shift; for v in "$@"; do printf "%s\n" "${!v}"; done' _ "${CCSH}" "$@" | paste -sd' ' -
+}
+
 t_case "Dockerfile.package's cache ENV equals compiler-cache.sh's defaults"
-_lib_dirs="$(env -u CCACHE_DIR -u SCCACHE_DIR bash -c '
-  # shellcheck disable=SC1090
-  source "$1" >/dev/null 2>&1; printf "%s %s" "${CCACHE_DIR}" "${SCCACHE_DIR}"' _ "${CCSH}")"
-t_assert_eq "$(_pkg_env_dirs CCACHE_DIR SCCACHE_DIR)" "${_lib_dirs}"
+t_assert_eq "$(_pkg_env_dirs CCACHE_DIR SCCACHE_DIR)" "$(_lib_defaults CCACHE_DIR SCCACHE_DIR)"
 
 # The caps and server knobs cross the same rootfs handoff, so they repeat Dockerfile.base's four.
 _cache_knobs=(CCACHE_MAXSIZE SCCACHE_CACHE_SIZE SCCACHE_IDLE_TIMEOUT SCCACHE_ERROR_LOG)
@@ -165,6 +171,16 @@ t_case "Dockerfile.package's cache caps equal Dockerfile.base's"
 _base_knobs="$(_df_env "${BASE_DF}" "${_cache_knobs[@]}")"
 t_assert_eq "$(wc -w <<< "${_base_knobs}" | tr -d ' ')" "4"
 t_assert_eq "$(_pkg_env_dirs "${_cache_knobs[@]}")" "${_base_knobs}"
+
+# The library owns the cap; base, its config file and base-image.sh repeat it. See docs/build-cache-tiers.md#the-compiler-cache-cap
+t_case "Dockerfile.base's caps, its config.toml size and base-image.sh's fallback equal compiler-cache.sh's defaults"
+_lib_caps="$(_lib_defaults CCACHE_MAXSIZE SCCACHE_CACHE_SIZE)"
+t_assert_eq "$(_df_env "${BASE_DF}" CCACHE_MAXSIZE SCCACHE_CACHE_SIZE)" "${_lib_caps}"
+_lib_gib="${_lib_caps##* }"
+t_assert_ok grep -qE '^[0-9]+G$' <<<"${_lib_gib}"
+t_assert_eq "$(sed -n "s|.*'size = \([0-9]*\)'.*|\1|p" "${BASE_DF}")" "$(( ${_lib_gib%G} * 1073741824 ))" \
+  "the baked config.toml cap applies whenever SCCACHE_CONF is read alone"
+t_assert_eq "$(sed -n 's|^BASE_IMAGE_CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-\([^}]*\)}"$|\1|p' "${CCSH%/*}/base-image.sh")" "${_lib_caps%% *}"
 
 t_case "MUTATION: the shipped cache dirs must not sit in the consumer's /workspace"
 t_assert_eq "$(_pkg_env_dirs CCACHE_DIR SCCACHE_DIR | grep -c -e '/workspace' || true)" "0"
