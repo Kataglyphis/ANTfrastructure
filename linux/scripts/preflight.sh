@@ -34,6 +34,7 @@ KNOWN_SLUGS=(crlf-guard shellcheck stdout-returns copy-coverage context-paths cr
              advert-keys \
              masked-decls \
              trailing-conditional \
+             run-and-lists \
              knob-order \
              comment-size \
              code-size \
@@ -222,6 +223,8 @@ run_check advert-keys "advertised version keys" ${PREFLIGHT_PYTHON} linux/script
 run_check masked-decls "masked declarations" ${PREFLIGHT_PYTHON} linux/scripts/verify_masked_assignments.py
 # A trailing bare test or `&&` list returns its status and kills set -e callers.
 run_check trailing-conditional "trailing-conditional returns" ${PREFLIGHT_PYTHON} linux/scripts/verify_trailing_conditional.py
+# A failed && member under set -e only ends its list, so a later command in the RUN decides its exit.
+run_check run-and-lists "RUN && errexit" ${PREFLIGHT_PYTHON} linux/scripts/verify_run_and_lists.py
 # A knob defaulted inside one function and read before it runs stops a chain hours in under set -u.
 run_check knob-order "knob default order" ${PREFLIGHT_PYTHON} linux/scripts/verify_knob_order.py
 run_check comment-size "comment block size" ${PREFLIGHT_PYTHON} linux/scripts/verify_comment_size.py

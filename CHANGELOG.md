@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — A failed Arm NN build fails its RUN, and Arm NN configures under CMake 4.5
+
+- The arm64 media armnn step ended `DONE` after a failed configure (chain at `5a479554e`). Its RUN chained the ACL, Arm NN and verify scripts with `&&` and ran the sccache drain after them. Bash ignores `set -e` for a non-final `&&` member, so the drain's 0 became the step's status. The scripts' EXIT traps were not involved.
+- The armnn RUN and the LLVM RUN's `apt-get update && apt-get install` now use `;`. The new `run-and-lists` preflight gate fails any `set -e` RUN where a later command would hide a failed `&&` member. It found those two and nothing else in the Linux Dockerfiles.
+- CMake 4.5 rejects Arm NN v26.12's unquoted, empty `source_group` name (`profiling/common/src`). `patches/armnn/001-quote-source-group-name.patch` quotes it; the real v26.12 source fails to configure under 4.5.1 without it and passes with it.
+- `test-run-and-lists.sh` (35 assertions, the real armnn RUN with a failing stub build among them) and `test-armnn-source-group-patch.sh`; 11 mutants (`run-and-lists.*`, `armnn.*`). [linux-cross-failures.md](docs/linux-cross-failures.md#a-run-logs-a-failure-ends-done-and-a-later-copy-reports-optarmnn-not-found).
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).

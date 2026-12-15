@@ -506,13 +506,13 @@ LABEL kataglyphis.step=armnn
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/build/armnn,target=/opt/scripts/03-media/build/armnn,readonly \
     --mount=type=bind,source=linux/scripts/03-media/runtime/verify-media-artifacts.sh,target=/opt/scripts/03-media/runtime/verify-media-artifacts.sh,readonly \
     --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
-    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,readonly \
-    --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
+    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,readonly --mount=type=bind,source=linux/scripts/01-core/apply-patch.sh,target=/opt/scripts/core/apply-patch.sh,readonly \
+    --mount=type=bind,source=linux/scripts/patches/armnn/001-quote-source-group-name.patch,target=/opt/scripts/patches/armnn/001-quote-source-group-name.patch,readonly --mount=type=secret,id=sccache_s3,required=false --mount=type=tmpfs,target=/tmp \
     set -euo pipefail; \
     case "${TARGET_ARCH:-${TARGETARCH:-}}" in \
         arm64|aarch64) \
-            bash /opt/scripts/03-media/build/armnn/build-arm-compute-library.sh && \
-            bash /opt/scripts/03-media/build/armnn/build-armnn.sh && \
+            bash /opt/scripts/03-media/build/armnn/build-arm-compute-library.sh; \
+            bash /opt/scripts/03-media/build/armnn/build-armnn.sh; \
             bash /opt/scripts/03-media/runtime/verify-media-artifacts.sh armnn ;; \
         *) \
             echo "Skipping Arm NN build (arm64 only, got ${TARGET_ARCH:-${TARGETARCH:-}})"; \
