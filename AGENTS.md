@@ -159,8 +159,8 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
 - Freeze the closure between cache-hitting runs, keep `buildkitd.toml`'s GC budget, and restart
   buildkitd only between runs.
 - Mount files, not directories ([exceptions](docs/build-cache-tiers.md#14-whole-directory-mounts-the-named-exceptions)).
-- `compiler_cache_launcher()` alone decides the compiler cache. Never name a cache tool at a call
-  site, and keep both cache mounts on every RUN that compiles.
+- `compiler_cache_launcher()` alone decides the compiler cache. It is sccache, or the stage fails.
+  Never name a cache tool at a call site. Keep the sccache mount on every RUN that compiles.
 - A host with the S3 file fails its build when that level is unreachable;
   `KATAGLYPHIS_SCCACHE_S3=off` is the only opt-out
   ([caching discipline](docs/build-cache-tiers.md#caching-discipline)).

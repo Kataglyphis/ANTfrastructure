@@ -88,11 +88,16 @@ t_assert_contains "${args}" "-DCCACHE_BINARY=${LAUNCHER}" "sccache is pinned alt
 t_assert_contains "${args}" "PIN=${LAUNCHER}"
 t_assert_contains "${args}" "ENV-SET" "the server address is set in the compiling shell"
 
-t_case "no usable cache pins nothing, and the resolver's warning reaches the log (mutation)"
-args="$(_linker 'compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { echo "WARN no usable compiler cache" >&2; return 1; }')"
-t_assert_contains "${args}" "WARN no usable compiler cache"
+t_case "a dead sccache fails the configure, pins nothing, and its error reaches the log (mutation)"
+args="$(_linker 'compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { echo "ERROR: sccache is unusable" >&2; return 1; }')"
+t_assert_contains "${args}" "ERROR: sccache is unusable"
+t_assert_contains "${args}" "RC=1"
 t_assert_eq "0" "$(printf '%s\n' "${args}" | grep -c -e LAUNCHER -e CCACHE_BINARY || true)" "no launcher is named, ccache least of all"
+
+t_case "the USE_SCCACHE=0 opt-out pins nothing and configures uncached"
+args="$(_linker 'compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { return 0; }')"
 t_assert_contains "${args}" "PIN="
+t_assert_eq "0" "$(printf '%s\n' "${args}" | grep -c -e LAUNCHER -e CCACHE_BINARY || true)" "an empty pick pins nothing"
 
 t_case "a caller without the resolver fails loudly instead of getting ccache by name (mutation)"
 args="$(_linker '')"

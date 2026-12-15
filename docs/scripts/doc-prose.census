@@ -1,11 +1,11 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
 * | words | 3000
-.github/actions/README.md | avg-sentence | 21.6
-.github/actions/README.md | long-share | 20.6
+.github/actions/README.md | avg-sentence | 21.5
+.github/actions/README.md | long-share | 20.1
 .github/actions/README.md | ids-per-k | 2.3
 .github/actions/README.md | bold-per-k | 3.3
-.github/actions/README.md | words | 4850
-AGENTS.md | avg-sentence | 13.7
+.github/actions/README.md | words | 4856
+AGENTS.md | avg-sentence | 13.6
 AGENTS.md | long-share | 1.1
 AGENTS.md | ids-per-k | 0.0
 AGENTS.md | bold-per-k | 0.0
@@ -45,11 +45,11 @@ docs/branch-and-release-strategy.md | long-share | 11.9
 docs/branch-and-release-strategy.md | ids-per-k | 2.3
 docs/branch-and-release-strategy.md | bold-per-k | 10.3
 docs/branch-and-release-strategy.md | words | 3787
-docs/build-cache-tiers.md | avg-sentence | 20.8
-docs/build-cache-tiers.md | long-share | 19.4
-docs/build-cache-tiers.md | ids-per-k | 5.5
+docs/build-cache-tiers.md | avg-sentence | 20.7
+docs/build-cache-tiers.md | long-share | 19.1
+docs/build-cache-tiers.md | ids-per-k | 5.6
 docs/build-cache-tiers.md | bold-per-k | 8.4
-docs/build-cache-tiers.md | words | 22209
+docs/build-cache-tiers.md | words | 22303
 docs/build-parallelism-memory-tuning.md | avg-sentence | 19.1
 docs/build-parallelism-memory-tuning.md | long-share | 17.3
 docs/build-parallelism-memory-tuning.md | ids-per-k | 3.7
@@ -178,7 +178,7 @@ docs/linux-build-basics.md | avg-sentence | 19.0
 docs/linux-build-basics.md | long-share | 12.8
 docs/linux-build-basics.md | ids-per-k | 3.2
 docs/linux-build-basics.md | bold-per-k | 5.1
-docs/linux-build-basics.md | words | 6076
+docs/linux-build-basics.md | words | 6081
 docs/linux-cross-builds.md | avg-sentence | 18.6
 docs/linux-cross-builds.md | long-share | 11.8
 docs/linux-cross-builds.md | ids-per-k | 4.1
@@ -215,8 +215,8 @@ docs/overview.md | long-share | 7.6
 docs/overview.md | ids-per-k | 8.7
 docs/overview.md | bold-per-k | 11.5
 docs/overview.md | words | 3714
-docs/project-info.md | avg-sentence | 18.8
-docs/project-info.md | long-share | 11.8
+docs/project-info.md | avg-sentence | 18.6
+docs/project-info.md | long-share | 10.8
 docs/project-info.md | ids-per-k | 4.0
 docs/project-info.md | bold-per-k | 8.9
 docs/python-app-bundles.md | avg-sentence | 16.0

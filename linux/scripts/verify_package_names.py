@@ -66,7 +66,7 @@ MUST_FIND = (
     ("linux/scripts/01-core/cpython-dev-packages.sh", "libsqlite3-dev", "CPython dev-package table"),
     ("linux/scripts/03-media/runtime/so-package-map.txt", "libevent-2.1-7t64", "soname->package map"),
     ("linux/scripts/01-core/setup-rocm-repo.sh", "ca-certificates", "bare apt-get install"),
-    ("linux/scripts/01-core/common.sh", "ccache", "host installer helper"),
+    ("linux/scripts/02-toolchain/core.sh", "sccache", "host installer helper"),
 )
 MUST_NOT_FIND = (
     ("linux/scripts/01-core/cross-apt.sh", "exited", "word from an echo string"),

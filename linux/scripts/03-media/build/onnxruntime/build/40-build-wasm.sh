@@ -10,13 +10,10 @@ parse_common_args "$@"
 detect_jobs
 
 # Emscripten puts this in front of every clang call (config.COMPILER_WRAPPER); the hub sccache parses emcc's -iwithsysroot (shared/upstream/sccache/README.md).
-compiler_cache_launcher_env 2>/dev/null || true
-if EM_COMPILER_WRAPPER="$(compiler_cache_launcher)"; then
-  export EM_COMPILER_WRAPPER
-  info "EM_COMPILER_WRAPPER=${EM_COMPILER_WRAPPER} (emcc's clang calls go through the compiler cache)"
-else
-  unset EM_COMPILER_WRAPPER
-fi
+compiler_cache_launcher_env || exit $?
+EM_COMPILER_WRAPPER="$(compiler_cache_launcher)" || exit $?
+export EM_COMPILER_WRAPPER
+info "EM_COMPILER_WRAPPER=${EM_COMPILER_WRAPPER} (emcc's clang calls go through the compiler cache)"
 
 # wasm32 output ignores the target arch, so whichever arch finds the shared cache empty builds it for all.
 

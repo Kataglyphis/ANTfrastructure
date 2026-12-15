@@ -29,7 +29,7 @@ BACKEND_REPAIR_HASHES = {
     'linux/scripts/local-proof/proof_profiles.py': 'd1887350ebff052ff8cae43be5d8dced431424279739f3ee643bfcaf6c4e6b5d',
     'linux/scripts/03-media/build/migraphx/stage-backend-install.py': 'fe1e27fdd1ae4e5679c9ec79f63d516d18fde2070063aa9725137cd70131e012',
     'linux/scripts/06-packaging/media-payloads.sh': '70950e1c7457e20216d38efcf4dd52f3fe95a9aafcd221d310917c53d4dd6c0a',
-    'linux/Dockerfile.amd': '631090abcfb3b4d265dea81499ddd0867a4d925be58a48be0e44c6eb4a16ef91',
+    'linux/Dockerfile.amd': '66abbc0379ba1b7d865fa19d720a6857abc778c714955b410303d8f3c0bf5662',
     'linux/Dockerfile.package': '47e650b3785be519f99bafd6a9b1b609fb9578f7ba6cebc8d033458986b7ed6b',
 }
 RUNTIME_REPAIR_HASHES = {

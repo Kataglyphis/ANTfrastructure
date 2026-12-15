@@ -124,11 +124,10 @@ CMAKE_PROJECT_TOP_LEVEL_INCLUDES='/operator path/first.cmake;/second.cmake' _was
 t_assert_eq 0 "${status}" "${output}"
 t_assert_contains "$(cat "${work}/args.asyncify")" "<CMAKE_PROJECT_TOP_LEVEL_INCLUDES=/operator path/first.cmake;/second.cmake;${work}/lib/webgpu-factory-probe/wasm.cmake>"
 t_assert_contains "$(cat "${work}/args.jspi")" "<CMAKE_PROJECT_TOP_LEVEL_INCLUDES=/operator path/first.cmake;/second.cmake;${work}/lib/webgpu-factory-probe/wasm.cmake>"
-t_case "without a compiler cache emcc runs bare, and the build still runs every pass"
+t_case "without a usable sccache the wasm build fails before any pass, never compiling uncached"
 FIXTURE_NO_CACHE=1 _wasm_case '' false 0 0
-t_assert_eq 0 "${status}" "${output}"
-t_assert_eq "wrapper:unset" "$(grep '^wrapper:' "${work}/events" | sort -u)" "no launcher, no EM_COMPILER_WRAPPER"
-t_assert_eq $'build:simd\nbuild:jsep' "$(grep '^build:' "${work}/events")"
+t_assert_eq 1 "${status}" "${output}"
+t_assert_eq "" "$(grep '^build:' "${work}/events" 2>/dev/null)" "no pass ran"
 
 for pass in simd jsep; do
   t_case "${pass} mandatory build failure stops later passes"

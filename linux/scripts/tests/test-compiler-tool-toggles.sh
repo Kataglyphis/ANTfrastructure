@@ -29,7 +29,7 @@ command() {
 }
 cross_build_is_active() { return 1; }
 info() { printf 'INFO:%s\n' "$*"; }
-compiler_cache_launcher_env() { printf 'environment\n' >> "$work/calls"; export TOOL_ENV=retained; return 7; }
+compiler_cache_launcher_env() { printf 'environment\n' >> "$work/calls"; export TOOL_ENV=retained; return 0; }
 compiler_cache_launcher() { printf 'launcher\n' >> "$work/calls"; printf '%s' sccache-guard; }
 fixture_cc() {
   local arg
@@ -69,8 +69,7 @@ _tool_toggle_expected_calls() {
     [ "$2" = 0 ] || printf '<-fuse-ld=lld>'
     printf '<-O2><-DKEEP=1><SOURCE><-o><OUTPUT><-lm><-pthread>'
   else
-    printf 'lookup:ccache'
-    if [ "$2" = 1 ] && [ -z "$3" ]; then printf '\nenvironment\nlauncher'; fi
+    if [ "$2" = 1 ] && [ -z "$3" ]; then printf 'environment\nlauncher'; fi
   fi
 }
 
@@ -78,7 +77,8 @@ _tool_toggle_case() {
   local consumer="$1" flag="$2" available="$3" context="$4" strict="$5" preconfigured="$6" failure="$7"
   local enabled=1 expected_calls expected_out expected_rc=0 actual_rc=0
   case "$flag" in 0|false|FALSE|no|NO|off|OFF) enabled=0 ;; esac
-  [ "$available" = 1 ] || enabled=0
+  # ffmpeg's lld probe needs the binary; ONNX Runtime's cache needs only the switch, since sccache is not ccache.
+  if [ "$consumer" = ffmpeg ] && [ "$available" != 1 ]; then enabled=0; fi
   : > "$WORK/calls"
   bash "$WORK/worker.sh" "$TESTS_DIR/test-harness.sh" "$TESTS_DIR/shell-context-fixture.sh" "$UTILS" "$FFMPEG" "$WORK/ort-functions.sh" "$WORK" "$consumer" "$flag" "$available" "$context" "$strict" "$preconfigured" "$failure" > "$WORK/out" 2> "$WORK/err" || actual_rc=$?
   if [ "$consumer" = ffmpeg ]; then
@@ -91,7 +91,7 @@ _tool_toggle_case() {
     expected_out=$'ARGS:<original>\nENV:unset\nRETURNED:0'
     if [ "$enabled" = 1 ]; then
       if [ -n "$preconfigured" ]; then
-        expected_out="INFO:ccache already configured via environment (CMAKE_C_COMPILER_LAUNCHER=${preconfigured})"$'\n'"ARGS:<original><--cmake_extra_defines><CMAKE_C_COMPILER_LAUNCHER=${preconfigured}><CMAKE_CXX_COMPILER_LAUNCHER=${preconfigured}><CCACHE_BINARY=${preconfigured}>"$'\nENV:unset\nRETURNED:0'
+        expected_out="INFO:compiler cache already configured via environment (CMAKE_C_COMPILER_LAUNCHER=${preconfigured})"$'\n'"ARGS:<original><--cmake_extra_defines><CMAKE_C_COMPILER_LAUNCHER=${preconfigured}><CMAKE_CXX_COMPILER_LAUNCHER=${preconfigured}><CCACHE_BINARY=${preconfigured}>"$'\nENV:unset\nRETURNED:0'
       else
         expected_out=$'INFO:Using sccache-guard for faster compilation (via cmake_extra_defines)\nARGS:<original><--cmake_extra_defines><CMAKE_C_COMPILER_LAUNCHER=sccache-guard><CMAKE_CXX_COMPILER_LAUNCHER=sccache-guard><CCACHE_BINARY=sccache-guard>\nENV:retained\nRETURNED:0'
       fi
