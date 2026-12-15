@@ -27,6 +27,10 @@ _cc_warn() {
   printf '[CACHE] WARNING: %s\n' "$*" >&2
 }
 
+_cc_error() {
+  printf '[CACHE] ERROR: %s\n' "$*" >&2
+}
+
 _lld_available() {
   command -v ld.lld >/dev/null 2>&1 || command -v lld >/dev/null 2>&1
 }
@@ -211,11 +215,22 @@ dump_compiler_cache_stats() {
       _cc_warn "sccache: ${_req} compile requests, 0 cache hits — cache may be dead"
     fi
   fi
-  # The launcher writes one line per bypassed compile here; this report counts and clears them.
-  local _bypass_log="${TMPDIR:-/tmp}/sccache-fallbacks.log" _bypassed
+  # The launcher writes one line per object it built without the cache; this report names, clears and fails on them.
+  local _bypass_log="${TMPDIR:-/tmp}/sccache-fallbacks.log" _bypassed _lost=0
   if [ -s "${_bypass_log}" ]; then
     _bypassed="$(awk 'END { print NR }' "${_bypass_log}")"
     printf 'sccache-launcher: %s compile(s) ran without the cache since the last report\n' "${_bypassed}" >&2
+    sed 's/^/sccache-launcher:   uncached: /' "${_bypass_log}" >&2
     rm -f "${_bypass_log}"
+    _cc_error "sccache: ${_bypassed} object(s) built without the cache (docs/build-cache-tiers.md#what-counts-as-a-bypass)"
+    _lost=1
   fi
+  # Other cache errors are compiles that failed in sccache's preprocessor, such as a configure probe; a read error lost a hit.
+  local _read_errors
+  _read_errors="$(printf '%s' "${_json:-}" | sed -n 's/.*"cache_read_errors":\([0-9][0-9]*\).*/\1/p')"
+  if [ "${_read_errors:-0}" -gt 0 ]; then
+    _cc_error "sccache: ${_read_errors} cache read error(s): a stored entry could not be read (docs/build-cache-tiers.md#what-counts-as-a-bypass)"
+    _lost=1
+  fi
+  return "${_lost}"
 }

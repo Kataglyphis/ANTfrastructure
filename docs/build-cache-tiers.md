@@ -1517,14 +1517,6 @@ its production-path scan pass without observations. Its fake subshell-loss
 control injects then clears inherited socket/port values only in its own child;
 the real parent cache address and statistics remain available.
 
-**A bypass shows up in the logs.** The first bypass of a build prints a `::warning`
-annotation that names the server. Each bypass also appends a line to
-`${TMPDIR:-/tmp}/sccache-fallbacks.log`. `cmake_build_main` clears that file before
-its build. It calls `dump_compiler_cache_stats` at the job end, also when the build
-fails. The dump counts the lines and clears them, so a job that ran uncached says how
-many compiles did. It also prints `Cache size` beside `Max cache size`. Read the two
-against each other before changing `SCCACHE_CACHE_SIZE`.
-
 **The launcher is a bash script (2026-10-21).** dash drops every variable whose
 name is not a shell identifier before it runs a child, so under `#!/bin/sh` cargo's
 `CARGO_BIN_EXE_burn-demos` never reached rustc and a hyphenated binary's
@@ -1538,6 +1530,41 @@ Off Windows, with `COMPILER_CACHE=sccache`, it now sets the guarded launcher
 beside it in the hub (`linux/scripts/01-core/sccache-launcher.sh`), which runs
 sccache from `PATH`. ccache and Windows keep their bare binary, and
 `test-cmake-cache-launcher.sh` pins all three.
+
+### What counts as a bypass
+
+A bypass is an object the compiler wrote after sccache failed twice: a lost cache
+entry. The launcher then runs the compiler itself, and two outcomes lose nothing,
+so they are not counted:
+
+- **The compiler fails too.** The input was bad, as a configure probe's often is.
+- **The call succeeds but writes no `-o` object.** It was a query: meson's
+  `find_library` runs `cc testfile.c -o output.obj -c --print-search-dirs`, and
+  sccache fails with `failed to zip up compiler outputs`.
+
+Each bypass appends `<object> :: <sccache's last error line>` to
+`${TMPDIR:-/tmp}/sccache-fallbacks.log`; the first also prints a `::warning` that
+names the server. `cmake_build_main` clears the file before its build.
+`dump_compiler_cache_stats` names each line, clears the file and **returns 1**,
+as it does when sccache's `cache_read_errors` is above zero. The media EXIT trap
+(`_media_exit_cache_report`) and `cmake_build_main` turn that into a red step; a
+failed build keeps its own status. Nothing is budgeted or allowlisted.
+
+sccache's other `Cache errors` do not fail a step. They are calls its preprocessor
+rejected, such as a probe for a missing header or for a flag GCC lacks, and fatal
+errors, which the bypass rule covers. All are failing compiles, which sccache
+never stores. One amd64 media log had 33, 6 and 25 of them in the onnxruntime,
+openvino and gstreamer steps, beside 45, 9 and 129 failed configure checks.
+CMake's `try_compile` reaches the launcher through the exported
+`CMAKE_<LANG>_COMPILER_LAUNCHER`. The same log's 16 "ran without the cache" lines
+came from the old rule, which counted every second failure: on the host, the old
+launcher counted meson's query and a failing input, and the new one counts
+neither.
+
+Not covered: a probe that sccache's preprocessor rejects but the bare compiler
+accepts still reads as "not found"; a bypass with no `-o` is always counted.
+
+Read `Cache size` beside `Max cache size` before changing `SCCACHE_CACHE_SIZE`.
 
 ### Disabled caching and the error log
 
@@ -1578,56 +1605,21 @@ covers both modes and every log case. Its read-only log case depends on the uid,
 run the suite as uid 1001 as well as root. `test-compiler-cache.sh` checks the
 Dockerfile step.
 
-### What was measured about the ENOENT class
+### The ENOENT class and the single retry
 
-From the 2026-09-01 run, 3062 bypasses:
-
-* **2952x** `sccache: encountered fatal error` + `failed to spawn <compiler> …
-  No such file or directory (os error 2)`, on sccache's OWN `-E` preprocessor
-  pass. It is **intermittent** (~10–40% of compiles) and appears **in the
-  heavily parallel steps only**. The compiler path is absolute, the cwd is a
-  **live build dir**, and the direct fallback of that same argv **succeeds right
-  after** — so neither a missing compiler nor sccache's scrubbed env explains it.
-* **110x** `sccache: error: failed to execute compile` + `Failed to send data to
-  or receive data from server` — the sccache server died mid-build.
-
-Root cause **FOUND 2026-09-05**, and it is not inside sccache's spawn at all: the
-client was addressing another container's server. See
+Most measured bypasses were `sccache: encountered fatal error` with `failed to
+spawn <compiler> … No such file or directory (os error 2)`, on sccache's own `-E`
+pass. They came in the parallel steps only, and the direct run of the same argv
+succeeded. A few were `failed to execute compile` after the server died. The cause
+was a client that addressed another container's server; see
 [the server address section](#the-server-address-must-be-exported-where-the-compiles-run).
 
-### The single retry (2026-09-03)
-
-Because the direct fallback of the same argv succeeds immediately afterwards,
-the launcher **retries once** before giving up the cache entry. A bypass was
-never a correctness problem — it compiles fine, it just discards the cache, and
-that is the entire cost of this bug.
-
-The retry is bounded: a second sccache-internal failure falls through to the
-direct compile exactly as before, and a real compiler error surfacing on the
-retry is handed back untouched rather than re-run.
-
-#### The retry's own measurement — ANSWERED, and the answer is negative
-
-The retry doubles as the experiment: `retry succeeded (cache kept)` versus
-`failed twice` in a build log says directly whether the class is transient. That
-count was taken on the 2026-09-03 media-arm64 build and the question is
-**answered — do not re-run it**:
-
-| outcome | count |
-|---|---|
-| `retry succeeded (cache kept)` | **27** |
-| `failed twice` | **514** |
-
-**The retry stays** — it costs nothing and 27 recovered entries are 27 recovered
-entries — but it is a mitigation, not the fix.
-
-**Read that table by STEP, not as one rate (2026-09-05).** Splitting the same log
-by BuildKit vertex dissolves the "5%": every one of the 514 sits in `#24` (litert,
-364), `#34` (ORT genai, 100) and `#45` (pyav, 50), and all 27 recoveries sit in
-`#29` (TVM) — which has no failures of the other kind at all. Four containers,
-each all-or-nothing, not one population recovering 5% of the time. A per-request
-property inside one server cannot produce that segregation; a per-CONTAINER one
-does, which is what the next section shows it was.
+The launcher retries once before it gives up the cache entry. A second sccache
+failure falls through to the direct run, and a real compiler error on the retry
+is handed back without a re-run. The retry is a mitigation, not the fix: one
+media-arm64 log had 27 recovered entries against 514 double failures, and each
+step was all one kind, which points at the container and not at the request.
+Do not re-run that measurement.
 
 ### The server address must be exported where the compiles run
 
