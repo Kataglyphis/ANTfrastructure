@@ -110,7 +110,8 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
             New-UserScopeSandbox $d
             $run = Invoke-UserScopeRun $d @('-BuildTreeRoot', "$d/co")
             Assert-Equal 0 $run.Exit $run.Out
-            Assert-Match 'build-clangcl-old' $run.Out
+            # The plan table may cut a long path, so the match stops at the leaf's stem.
+            Assert-Match 'co[\\/]build-clangcl' $run.Out
             Assert-True (Test-Path -LiteralPath "$d/co/build-clangcl-old") 'a report deleted the build tree'
             Assert-True (Test-Path -LiteralPath "$d/temp/stale") 'a report deleted temp'
         }
@@ -125,6 +126,6 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
             Assert-True (Test-Path -LiteralPath "$d/temp/stale") 'the refused run deleted something'
         }
         $raw = Get-Content -Raw $script:reclaim
-        Assert-Match '\$StoreHusksOnly -or \$UserScopeOnly -or \$BuildTreeRoot\.Count\)' $raw 'StevedoreOnly no longer refuses the user-scope selectors'
+        Assert-Match '-or \$UserScopeOnly -or \$BuildTreeRoot\.Count\) \{ throw .StevedoreOnly cannot' $raw 'StevedoreOnly no longer refuses the user-scope selectors'
     }
 }
