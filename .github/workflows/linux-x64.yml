@@ -197,6 +197,7 @@ jobs:
           sparse-checkout: |
             linux/scripts/pr-verdict.sh
             linux/scripts/lib/needs-verdict.sh
+            linux/scripts/lib/log-bootstrap.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Every needed job succeeded

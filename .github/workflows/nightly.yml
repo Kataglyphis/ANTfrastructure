@@ -71,6 +71,7 @@ jobs:
             .github/actions/nightly-verdict
             linux/scripts/nightly-verdict.sh
             linux/scripts/lib/needs-verdict.sh
+            linux/scripts/lib/log-bootstrap.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: ./.github/actions/nightly-verdict

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # A clone gets no core.hooksPath, so its commits and pushes run no gate until someone installs the hooks.
+# shellcheck source=log-bootstrap.sh
+source "${BASH_SOURCE[0]%/*}/log-bootstrap.sh" || return
 
 # _git_hooks_under <root> <path>: a relative core.hooksPath or git dir is read from the work tree.
 _git_hooks_under() {

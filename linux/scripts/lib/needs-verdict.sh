@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Shared by nightly-verdict.sh and pr-verdict.sh: which of a caller's toJSON(needs) jobs is red.
+# shellcheck source=log-bootstrap.sh
+source "${BASH_SOURCE[0]%/*}/log-bootstrap.sh" || return
 
 # needs_require <title> <jq test> <what NEEDS must be>: 2 unless NEEDS is JSON that passes the test.
 needs_require() {
