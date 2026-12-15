@@ -477,8 +477,8 @@ profile, and the host had to be rebuilt by hand).
   use `-StoreHusksOnly` to disable it for husk cleanup. Refuses the destructive half while a build
   looks live unless `-AllowDuringBuild`.
 - Parameters: `-Apply`, `-KeepGB` (buildkit free-space target, default 100), `-TempOlderThanDays`,
-  `-AllowDuringBuild`, `-NoDaemonPrune`, `-StoreHusksOnly`, `-HuskPath`, `-PlanJson`,
-  `-StevedoreOnly`, `-ImageTag`, `-ExpectedImageId`, `-ContainerId`, `-ExpectedContainerImageId`,
+  `-AllowDuringBuild`, `-NoDaemonPrune`, `-{StoreHusks,Stevedore,UserScope}Only`, `-HuskPath`, `-PlanJson`,
+  [`-BuildTree{Root,Leaf,OlderThanDays}`](windows-disk-usage.md#procedure), `-ImageTag`, `-ExpectedImageId`, `-ContainerId`, `-ExpectedContainerImageId`,
   `-RegularCache`, `-StevedoreNamespace`, `-ContainerdAddress`, `-BuildkitAddress`.
 - For agent operation, use the delegated entrypoints: `Invoke-StevedoreMaintenance.ps1` reads
   and reclaims without elevation, `Install-StevedoreMaintenance.ps1 -Apply -Replace` installs or

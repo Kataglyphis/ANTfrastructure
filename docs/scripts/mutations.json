@@ -80493,7 +80493,7 @@
  {
   "id": "host.reclaim-build-trees-skip-mounted-volumes",
   "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "    if volume_in_use \"${volume}\" \"${dir}\" \"${mounts}\"; then",
+  "find": "    if volume_in_use \"${volume}\" \"${dir}\" \"${MOUNTS}\"; then",
   "replace": "    if false; then",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "a container that started after the busy check may be writing into the volume"
@@ -80501,8 +80501,8 @@
  {
   "id": "host.reclaim-build-trees-unreadable-mounts-keep",
   "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "  if ! mounts=\"$(running_mounts)\"; then",
-  "replace": "  if ! mounts=\"$(running_mounts || true)\"; then",
+  "find": "  if MOUNTS=\"$(running_mounts)\"; then return 0; fi",
+  "replace": "  MOUNTS=\"$(running_mounts || true)\"; return 0",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "mounts that cannot be read may hide a container using the volume"
  },
@@ -80525,16 +80525,16 @@
  {
   "id": "host.reclaim-build-trees-dry-run-removes-nothing",
   "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "      if [ \"${DRY}\" = 1 ]; then\n        say \"would remove stale build tree",
-  "replace": "      if false; then\n        say \"would remove stale build tree",
+  "find": "  if [ \"${DRY}\" = 1 ]; then\n    say \"would remove $1",
+  "replace": "  if false; then\n    say \"would remove $1",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "a dry run that deletes is the one outcome a preview must rule out"
  },
  {
   "id": "host.reclaim-build-trees-age-must-be-positive",
   "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "  _disk_guard_positive_integer \"${BUILD_TREE_AGE_DAYS}\" || usage",
-  "replace": "  :",
+  "find": "\"${EXPORT_AGE_DAYS}\" \"${BUILD_TREE_AGE_DAYS}\"; do",
+  "replace": "\"${EXPORT_AGE_DAYS}\"; do",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "an age of zero reclaims a tree a build is writing right now"
  },
@@ -80921,5 +80921,277 @@
   "replace": "        if False:\n            raise DuplicateKey(",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k stale",
   "why": "last-wins JSON lets a text merge join two mutants into one object, and the first never runs"
+ },
+ {
+  "id": "host.reclaim-clones-keep-fresh",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  if [ -n \"${fresh}\" ]; then printf 'written within %s days' \"${CLONE_AGE_DAYS}\"; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a clone written within days can be an agent's work in progress"
+ },
+ {
+  "id": "host.reclaim-clones-keep-uncommitted",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  if [ -n \"${changes}\" ]; then printf 'uncommitted changes'; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "uncommitted or untracked files exist nowhere else"
+ },
+ {
+  "id": "host.reclaim-clones-keep-stash",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  if git -C \"$1\" rev-parse -q --verify refs/stash >/dev/null 2>&1; then printf 'a stash'; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a stash is work that no remote holds"
+ },
+ {
+  "id": "host.reclaim-clones-keep-unpushed",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  if [ \"${ahead}\" != 0 ]; then printf '%s unpushed commit(s)' \"${ahead}\"; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "an unpushed commit is lost with the clone"
+ },
+ {
+  "id": "host.reclaim-clones-keep-unpushed-submodule",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  if [ \"${ahead}\" != 0 ]; then printf '%s unpushed submodule commit(s)' \"${ahead}\"; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a pushed gitlink can name a submodule commit that only this clone holds"
+ },
+ {
+  "id": "host.reclaim-clones-keep-in-use",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  if clone_path_in_use \"${clone}\" \"${OPEN_PATHS}\"; then printf 'a process works in it'; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a process working in the clone would lose its files under it"
+ },
+ {
+  "id": "host.reclaim-clones-keep-mounted",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  if clone_mounted \"${clone}\" \"${MOUNTS}\"; then printf 'a running container mounts it'; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a running container works on the clone through its mount"
+ },
+ {
+  "id": "host.reclaim-clones-unreadable-mounts-keep-all",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  load_mounts \"every work clone\" || return 0",
+  "replace": "  load_mounts \"every work clone\" || true",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "mounts that cannot be read would let a mounted clone look idle"
+ },
+ {
+  "id": "host.reclaim-clones-keep-unmerged",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  printf 'not merged into origin/%s' \"${default}\"\n  return 1",
+  "replace": "  printf 'not merged into origin/%s' \"${default}\"\n  return 0",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "an open branch's clone is the agent's place to continue"
+ },
+ {
+  "id": "host.reclaim-clones-keep-on-failed-origin",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "    || { printf 'origin did not answer'; return 1; }",
+  "replace": "    || true",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "an origin that does not answer cannot say the branch is done"
+ },
+ {
+  "id": "host.reclaim-clones-fetch-in-quarantine",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  if ! GIT_OBJECT_DIRECTORY=\"${store}\" GIT_ALTERNATE_OBJECT_DIRECTORIES=\"${clone}/.git/objects\" origin_git -C \"${clone}\" \\",
+  "replace": "  if ! origin_git -C \"${clone}\" \\",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "the check must not write into a clone it may keep"
+ },
+ {
+  "id": "host.reclaim-clones-keep-on-failed-fetch",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "    2) printf 'the fetch of origin/%s failed' \"${default}\"; return 1 ;;",
+  "replace": "    2) printf 'merged into origin/%s' \"${default}\"; return 0 ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a failed fetch cannot prove the branch merged"
+ },
+ {
+  "id": "host.reclaim-clones-never-github",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "  path_under_roots keep \"$(realpath -m -- \"$1\")\" \"$(realpath -m -- \"${HOME}/GitHub\")\"",
+  "replace": "  false",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "~/GitHub holds the owner's own checkouts, which no rule may delete"
+ },
+ {
+  "id": "host.reclaim-clones-dry-run-removes-nothing",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if [ \"${DRY}\" = 1 ]; then\n    say \"would remove $1",
+  "replace": "  if false; then\n    say \"would remove $1",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a dry run that deletes is the one outcome a preview must rule out"
+ },
+ {
+  "id": "host.reclaim-clones-volumes-not-shared",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "    if other=\"$(clone_slug_shared \"${clone}\" \"${slug}\")\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "another checkout of the same name uses the same sccache and build volumes"
+ },
+ {
+  "id": "host.reclaim-clones-volumes-not-mounted",
+  "target": "linux/host-config/reclaim-work-clones.sh",
+  "find": "    if [ -z \"${dir}\" ] || volume_in_use \"${volume}\" \"${dir}\" \"${MOUNTS}\"; then",
+  "replace": "    if [ -z \"${dir}\" ]; then",
+  "test": "bash linux/scripts/tests/test-reclaim-work-clones.sh",
+  "why": "a running container writes into its mounted volume"
+ },
+ {
+  "id": "host.reclaim-windows-floor-met-touches-nothing",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if drive_has_floor \"${WINDOWS_DRIVE}\" \"${WINDOWS_MIN_FREE_GB}\"; then\n    say",
+  "replace": "  if false; then\n    say",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "above the floor every Windows step costs a cold cache for no reason"
+ },
+ {
+  "id": "host.reclaim-windows-skips-while-a-build-runs",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if [ -n \"${busy}\" ]; then\n    wsay \"SKIPPED the Windows step",
+  "replace": "  if false; then\n    wsay \"SKIPPED the Windows step",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a prune under a running Windows build takes the layers it uses"
+ },
+ {
+  "id": "host.reclaim-windows-running-container-is-busy",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if [ -n \"${running}\" ]; then printf 'a Windows container is running",
+  "replace": "  if false; then printf 'a Windows container is running",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "the persistent build container stays up between builds, so a running one may be building"
+ },
+ {
+  "id": "host.reclaim-windows-client-process-is-busy",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if [ -n \"${clients}\" ]; then printf 'a container client runs on Windows",
+  "replace": "  if false; then printf 'a container client runs on Windows",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a docker.exe or buildctl.exe process is a build or pull in flight"
+ },
+ {
+  "id": "host.reclaim-windows-unknown-processes-are-busy",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "|| { printf 'tasklist.exe failed'; return 0; }",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a process check that cannot answer must not read as no build"
+ },
+ {
+  "id": "host.reclaim-windows-engine-must-run-windows",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "    windows) WINDOWS_DOCKER=1 ;;",
+  "replace": "    *) WINDOWS_DOCKER=1 ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "an engine for Linux containers or none at all is not the Windows store this step frees"
+ },
+ {
+  "id": "host.reclaim-windows-user-scope-only",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "-File \"${script}\" -UserScopeOnly",
+  "replace": "-File \"${script}\"",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "unelevated, the full allowlist reaches stores and Windows temp it cannot or must not touch"
+ },
+ {
+  "id": "host.reclaim-windows-dry-run-reports-only",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  [ \"${DRY}\" = 1 ] || args+=(-Apply)",
+  "replace": "  args+=(-Apply)",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a dry run must not let Clear-DiskSpace.ps1 delete"
+ },
+ {
+  "id": "host.reclaim-windows-dry-run-prunes-nothing",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if [ \"${DRY}\" = 1 ]; then wsay \"would run: docker.exe $*\"; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a dry run must not remove images"
+ },
+ {
+  "id": "host.reclaim-windows-stops-at-the-floor",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if windows_floor_reached; then wsay \"floor met; stopping before the Windows container cache\"; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "past the floor each later step costs a rebuild or a pull"
+ },
+ {
+  "id": "host.reclaim-windows-images-last",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if windows_floor_reached; then wsay \"floor met; stopping before unused Windows images\"; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "tagged images cost a pull, so they go only when the cache was not enough"
+ },
+ {
+  "id": "host.reclaim-windows-still-below-fails",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if [ \"${WINDOWS_SHORT}\" = 1 ]; then printf 3;",
+  "replace": "  if [ \"${WINDOWS_SHORT}\" = 1 ]; then printf 0;",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a timer that cannot reach the Windows floor must show as failed"
+ },
+ {
+  "id": "windows-lane.cleanup-user-scope-no-stores",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "    $rules = @()\n    if (-not $UserScopeOnly) {",
+  "replace": "    $rules = @()\n    if ($true) {",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "an unelevated run must not select the store husks"
+ },
+ {
+  "id": "windows-lane.cleanup-user-scope-no-daemons",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "$daemonPrune = -not ($NoDaemonPrune -or $StoreHusksOnly -or $UserScopeOnly)",
+  "replace": "$daemonPrune = -not ($NoDaemonPrune -or $StoreHusksOnly)",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "daemon GC needs elevation and prunes layers a build may want"
+ },
+ {
+  "id": "windows-lane.cleanup-build-tree-newest-file",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "$newest = if ($Rule['AgeByNewest']) { Get-NewestWriteTime -Path $Item.FullName } else { $Item.LastWriteTime }",
+  "replace": "$newest = $Item.LastWriteTime",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "a build rewrites files deep inside, not the top folder, so the folder's own time calls a live tree stale"
+ },
+ {
+  "id": "windows-lane.cleanup-build-tree-root-is-checkout",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "if (-not (Test-Path -LiteralPath (Join-Path $root '.git'))) { throw",
+  "replace": "if ($false) { throw",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "a root that is no checkout makes any build-* folder in it a candidate"
+ },
+ {
+  "id": "windows-lane.cleanup-build-tree-root-not-protected",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "if (Test-Protected $root) { throw",
+  "replace": "if ($false) { throw",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "a protected root as build-tree root would offer its children for deletion"
+ },
+ {
+  "id": "windows-lane.cleanup-user-scope-excludes-husks-only",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "    if ($StoreHusksOnly -and $UserScopeOnly) {",
+  "replace": "    if ($false) {",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "two selectors at once would silently drop one of them"
  }
 ]

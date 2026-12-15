@@ -4,7 +4,7 @@ Description=Build-space reclaim (docs/linux-host-setup.md B7a)
 [Service]
 Type=oneshot
 Environment=PATH=%h/.local/bin:@NERDCTL_PREFIX@/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/bin/env bash @HUB_ROOT@/linux/host-config/reclaim-build-space.sh --min-free-gb=300
+ExecStart=/usr/bin/env bash @HUB_ROOT@/linux/host-config/reclaim-build-space.sh --min-free-gb=300 --work-clones --windows
 Nice=19
 IOSchedulingClass=idle
 TimeoutStartSec=3h
