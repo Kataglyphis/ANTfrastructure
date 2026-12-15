@@ -23,15 +23,15 @@ load_pins() {
   local ver='' base='' sha_x86='' sha_arm='' sha_rv=''
   [ -f "${PIN_FILE}" ] || { printf '[ERROR] %s is missing\n' "${PIN_FILE}" >&2; return 1; }
   load_raw_pin_if_empty ver SCCACHE_LINUX_VERSION "${PIN_FILE}" || return 1
-  load_raw_pin_if_empty base SCCACHE_DOWNLOAD_BASE "${PIN_FILE}" || return 1
+  load_raw_pin_if_empty base SCCACHE_LINUX_DOWNLOAD_BASE "${PIN_FILE}" || return 1
   load_raw_pin_if_empty sha_x86 SCCACHE_LINUX_X86_64_SHA256 "${PIN_FILE}" || return 1
   load_raw_pin_if_empty sha_arm SCCACHE_LINUX_AARCH64_SHA256 "${PIN_FILE}" || return 1
   load_raw_pin_if_empty sha_rv SCCACHE_LINUX_RISCV64_SHA256 "${PIN_FILE}" || return 1
-  SCCACHE_LINUX_VERSION="${ver}" SCCACHE_DOWNLOAD_BASE="${base}"
+  SCCACHE_LINUX_VERSION="${ver}" SCCACHE_LINUX_DOWNLOAD_BASE="${base}"
   SCCACHE_LINUX_X86_64_SHA256="${sha_x86}" SCCACHE_LINUX_AARCH64_SHA256="${sha_arm}" SCCACHE_LINUX_RISCV64_SHA256="${sha_rv}"
-  export SCCACHE_LINUX_VERSION SCCACHE_DOWNLOAD_BASE SCCACHE_LINUX_X86_64_SHA256 SCCACHE_LINUX_AARCH64_SHA256 SCCACHE_LINUX_RISCV64_SHA256
-  pin_format_ok SCCACHE_LINUX_VERSION '^[0-9]+\.[0-9]+\.[0-9]+$' "a dotted version" || return 1
-  pin_format_ok SCCACHE_DOWNLOAD_BASE '^https://.+/v$' "an https release base ending in /v" || return 1
+  export SCCACHE_LINUX_VERSION SCCACHE_LINUX_DOWNLOAD_BASE SCCACHE_LINUX_X86_64_SHA256 SCCACHE_LINUX_AARCH64_SHA256 SCCACHE_LINUX_RISCV64_SHA256
+  pin_format_ok SCCACHE_LINUX_VERSION '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-f]{7}-[a-z0-9]+)?$' "a dotted version, or a hub build id" || return 1
+  pin_format_ok SCCACHE_LINUX_DOWNLOAD_BASE '^https://.+/(sccache-)?v$' "an https release base ending in /v or /sccache-v" || return 1
   pin_format_ok SCCACHE_LINUX_X86_64_SHA256 '^[0-9a-f]{64}$' "a sha256" || return 1
   pin_format_ok SCCACHE_LINUX_AARCH64_SHA256 '^[0-9a-f]{64}$' "a sha256" || return 1
   pin_format_ok SCCACHE_LINUX_RISCV64_SHA256 '^[0-9a-f]{64}$' "a sha256" || return 1
@@ -48,13 +48,13 @@ default_install_dir() {
 
 install_dir() { printf '%s\n' "${SCCACHE_INSTALL_DIR:-$(default_install_dir)}"; }
 
-# Whole-token match: a substring would take 10.21.0 for 0.21.0.
+# Whole-token match, so 10.21.0 is not 0.21.0; separators fold, since the hub id 0.21.0-3d067ce-x prints as 0.21.0+3d067ce.x.
 reports_pin() {
   local out
   [ -x "$1" ] || return 1
-  out="$(timeout 10 "$1" --version 2>/dev/null | head -n 1 || true)"
+  out="$(timeout 10 "$1" --version 2>/dev/null | head -n 1 | tr '+-' '..' || true)"
   case " ${out} " in
-    *" ${SCCACHE_LINUX_VERSION} "*) return 0 ;;
+    *" ${SCCACHE_LINUX_VERSION//-/.} "*) return 0 ;;
     *) return 1 ;;
   esac
 }

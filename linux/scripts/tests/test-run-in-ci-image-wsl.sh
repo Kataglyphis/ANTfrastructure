@@ -36,11 +36,13 @@ chmod +x "${w}/bin/"*
 
 # The host the fakes play: Git Bash with Rancher's distro and a checkout on C:, unless a case changes one.
 UNAME=MINGW64_NT-10.0 RANCHER=1 ROOT=C:/GitHub/Repo
+# The runner mounts the host's S3 key file on its own, so the suite points it at a path of its own.
+export KATAGLYPHIS_SCCACHE_S3_FILE="${w}/host-key/sccache-s3.env"
 
 # _run [runner options...]: one runner call with the fakes first on PATH, its stderr in ${w}/err.
 _run() {
   rm -f "${w}/wsl.args" "${w}/host.args"
-  env -u WSL_DISTRO_NAME PATH="${w}/bin:${PATH}" FAKE_UNAME="${UNAME}" FAKE_RANCHER="${RANCHER}" FAKE_WIN_ROOT="${ROOT}" \
+  env -u WSL_DISTRO_NAME -u KATAGLYPHIS_SCCACHE_S3 PATH="${w}/bin:${PATH}" FAKE_UNAME="${UNAME}" FAKE_RANCHER="${RANCHER}" FAKE_WIN_ROOT="${ROOT}" \
     bash "${RUNNER}" "${w}/repo" --image example/ci:latest "$@" -- true 2>"${w}/err"
 }
 
@@ -81,6 +83,22 @@ else
   t_assert_eq 1 "$(t_rc test -e "${w}/wsl.args")" "no wsl.exe call"
   t_assert_grep "${w}/host.args" '^run '
 fi
+
+t_case "through Rancher's distro a host key file is left out with a notice, not a failure"
+mkdir -p "${w}/host-key"
+printf 'SCCACHE_BUCKET=test-bucket\n' > "${KATAGLYPHIS_SCCACHE_S3_FILE}"
+chmod 600 "${KATAGLYPHIS_SCCACHE_S3_FILE}"
+_run
+t_assert_eq 0 "$?" "the run passes without the S3 level"
+t_assert_no_grep "${w}/wsl.args" '/run/secrets'
+t_assert_no_grep "${w}/wsl.args" 'sccache-s3-level'
+t_assert_grep "${w}/err" "S3 level off [(]rancher-desktop cannot mount ${KATAGLYPHIS_SCCACHE_S3_FILE}; run from a native engine for the S3 level[)], "
+
+t_case "through Rancher's distro an explicit --secret-file is still refused"
+_run --secret-file "${KATAGLYPHIS_SCCACHE_S3_FILE}"
+t_assert_eq 2 "$?" "an explicit key file exits 2"
+t_assert_grep "${w}/err" "is not passed through Rancher's distro"
+rm -rf "${w}/host-key"
 
 t_case "a linked worktree is refused by name before any engine call, a submodule's relative gitdir is not"
 printf 'gitdir: C:/GitHub/Repo/.git/worktrees/side\n' > "${w}/repo/.git"

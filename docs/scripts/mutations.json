@@ -39603,7 +39603,7 @@
  {
   "id": "host.run-image-rootless-keeps-callers-tar",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "[[ \" ${ENVS[*]%%=*} \" == *\" TAR_OPTIONS \"* ]] || ENVS+=",
+  "find": "has_env TAR_OPTIONS || ENVS+=",
   "replace": "ENVS+=",
   "test": "bash linux/scripts/tests/test-proof-workflows.sh",
   "why": "A TAR_OPTIONS the caller passed is the caller's choice; the default must not follow it and win."
@@ -39743,6 +39743,142 @@
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "A worktree's gitdir is a host path the container cannot open; without the refusal every git gate fails as not a checkout."
+ },
+ {
+  "id": "host.run-image-s3-auto-mount",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  SECRET_FILE=\"${S3_KEY_FILE}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "A host with the S3 key file must get the level in every local run without a consumer passing --secret-file."
+ },
+ {
+  "id": "host.run-image-s3-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [ \"${NO_S3_LEVEL}\" -eq 1 ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "--no-s3-level must leave a present host key file out of the run."
+ },
+ {
+  "id": "host.run-image-s3-env-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [[ \"${KATAGLYPHIS_SCCACHE_S3:-on}\" =~ ^(0|off|false|no)$ ]]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "KATAGLYPHIS_SCCACHE_S3=off is the hub's one host opt-out, so the runner must honour it too."
+ },
+ {
+  "id": "host.run-image-s3-mode-refused",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"$(stat -c '%a' \"${S3_KEY_FILE}\")\" = 600 ] \\\n",
+  "replace": "  true \\\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "A host key file others can read must fail loudly, not be mounted."
+ },
+ {
+  "id": "host.run-image-s3-explicit-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -n \"${SECRET_FILE}\" ]; then\n  S3_LEVEL=\"on (--secret-file",
+  "replace": "if false; then\n  S3_LEVEL=\"on (--secret-file",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "An explicit --secret-file must not be replaced by the host's default key file."
+ },
+ {
+  "id": "host.run-image-s3-contradiction-refused",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${SECRET_FILE}\" ] || [ \"${NO_S3_LEVEL}\" -eq 0 ] || die",
+  "replace": "true || die",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "--secret-file with --no-s3-level asks for both; the runner must refuse rather than pick one."
+ },
+ {
+  "id": "host.run-image-s3-server-prestart",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "source /opt/scripts/core/sccache-s3-level.sh && sccache_start_server; fi; ",
+  "replace": "fi; ",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "A server the first compile autostarts has no S3 level, and the drain then fails the run."
+ },
+ {
+  "id": "host.run-image-s3-rancher-skip",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [ \"${VIA_RANCHER}\" -eq 1 ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "Rancher's distro cannot mount the host key file; the auto default must skip it there instead of failing every run."
+ },
+ {
+  "id": "host.run-image-sccache-status-line",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "printf 'run-in-ci-image.sh: sccache: disk level %s, S3 level %s, RUSTC_WRAPPER %s; KATAGLYPHIS_IN_CONTAINER=%s\\n' \\\n",
+  "replace": "printf '' \\\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A reader of the log must see which cache levels and defaults the run had."
+ },
+ {
+  "id": "host.run-image-sccache-default-volume",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${SCCACHE_VOLUME}\" ] || ARGS+=(--mount",
+  "replace": "true || ARGS+=(--mount",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A disk level inside the container dies with it, so a run without a caller's volume caches nothing between runs."
+ },
+ {
+  "id": "host.run-image-sccache-volume-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ \"${NO_SCCACHE_VOLUME}\" -eq 1 ]; then\n  DISK_LEVEL+=",
+  "replace": "if false; then\n  DISK_LEVEL+=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "--no-sccache-volume must leave the default volume out."
+ },
+ {
+  "id": "host.run-image-sccache-caller-volume-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [[ \"${DISK_LEVEL}\" != volume\\ * ]]; then",
+  "replace": "elif true; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A caller's own volume at the sccache directory must not get a second mount there."
+ },
+ {
+  "id": "host.run-image-sccache-volume-name-lowercase",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  SCCACHE_VOLUME=\"${SCCACHE_VOLUME,,}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A volume name with capitals or spaces would be refused by the engine."
+ },
+ {
+  "id": "host.run-image-rustc-wrapper-default",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if ! has_env RUSTC_WRAPPER; then\n  # The image's copy first",
+  "replace": "if false; then\n  # The image's copy first",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The image ships RUSTC_WRAPPER empty, so without the default no cargo compile in a local run reaches sccache."
+ },
+ {
+  "id": "host.run-image-rustc-wrapper-image-first",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "for __rw in /opt/scripts/core/sccache-launcher.sh /workspace/third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh; do",
+  "replace": "for __rw in /workspace/third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh /opt/scripts/core/sccache-launcher.sh; do",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The image's launcher matches the image's sccache; the checkout's copy is the fallback."
+ },
+ {
+  "id": "host.run-image-in-container-default",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=(KATAGLYPHIS_IN_CONTAINER=1)",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The consumers' build scripts refuse a host run and read this to know they are in the container."
+ },
+ {
+  "id": "host.run-image-in-container-caller-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=",
+  "replace": "ENVS+=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A KATAGLYPHIS_IN_CONTAINER the caller passes is the caller's choice; the default must not follow it."
  },
  {
   "id": "quality-report.perf-engine-security-option",
@@ -76504,6 +76640,14 @@
   "why": "a former opt-out that skips the FAIL would let a RUN finish without the level it was given"
  },
  {
+  "id": "lib.sccache-s3-host-key-file-xdg",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env",
+  "replace": "${HOME:-/root}/.config/kataglyphis/sccache-s3.env",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "set-sccache-s3-level.sh writes the key under XDG_CONFIG_HOME; a reader that ignores it misses the key."
+ },
+ {
   "id": "actions.disk-check-wired",
   "target": ".github/actions/prepare-linux-ci-host/action.yml",
   "find": "      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\"\n",
@@ -78187,6 +78331,76 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
   "why": "a page that is not there must stop the gate with its name",
+  "id": "sccache.hub-build-id-names-the-rev",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "a release named for one rev but built from another hides which sccache the images run"
+ },
+ {
+  "id": "sccache.hub-iwithsysroot-in-the-key",
+  "target": "shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch",
+  "find": "take_arg!(\"-iwithsysroot\", PathBuf, CanBeSeparated, PreprocessorArgumentPath),",
+  "replace": "take_arg!(\"-iwithsysroot\", PathBuf, CanBeSeparated, PassThrough),",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "an include path outside the preprocessor arguments would hand an emcc build another sysroot's object"
+ },
+ {
+  "id": "sccache.hub-patches-are-git-am",
+  "target": "shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch",
+  "find": "From 1d21bf3fda8529bf484f745abc43ee0e8d8a9b3c Mon Sep 17 00:00:00 2001\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "build-sccache.sh applies patches with git am, which refuses a plain diff"
+ },
+ {
+  "id": "sccache.linux-installs-the-hub-build",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot",
+  "replace": "SCCACHE_LINUX_VERSION=0.21.0",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "mozilla's 0.21.0 refuses every emcc compile, so the wasm build would run uncached"
+ },
+ {
+  "id": "sccache.linux-base-is-its-own-key",
+  "target": "linux/scripts/01-core/base-image.sh",
+  "find": "local url=\"${SCCACHE_LINUX_DOWNLOAD_BASE}${ver}",
+  "replace": "local url=\"${SCCACHE_DOWNLOAD_BASE}${ver}",
+  "test": "bash linux/scripts/tests/test-sccache-pinned-install.sh",
+  "why": "the shared base is Windows' mozilla release, where no hub-id asset exists"
+ },
+ {
+  "id": "sccache.host-accepts-the-hub-id",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "'^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9a-f]{7}-[a-z0-9]+)?$'",
+  "replace": "'^[0-9]+\\.[0-9]+\\.[0-9]+$'",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "the host installer would refuse the pin every Linux image installs"
+ },
+ {
+  "id": "sccache.host-readback-folds-separators",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "| head -n 1 | tr '+-' '..' || true)",
+  "replace": "| head -n 1 || true)",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "the hub build prints 0.21.0+3d067ce.x, so the read-back would call a good install a failure"
+ },
+ {
+  "id": "lib.onnx-wasm-emcc-through-the-resolver",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "  export EM_COMPILER_WRAPPER\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "an unexported wrapper never reaches emcc, and the wasm RUN compiles thousands of objects uncached"
+ },
+ {
+  "id": "lib.onnx-wasm-launcher-env-in-this-shell",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "compiler_cache_launcher_env 2>/dev/null || true\nif EM_COMPILER_WRAPPER",
+  "replace": "if EM_COMPILER_WRAPPER",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "the server address set inside the launcher's command substitution never reaches the compiles",
   "id": "linux-lane.hub-preflight-not-on-pr",
   "target": ".github/workflows/linux-x64.yml",
   "find": "  preflight:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
@@ -78297,5 +78511,213 @@
   "replace": "    permissions:\n      contents: read\n    uses: ./.github/workflows/windows-x64.yml\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "an unmoved develop would take a windows-2025 runner every night for a verdict it copies anyway"
+ },
+ {
+  "id": "host.reclaim-build-trees-run-at-any-free-space",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    say \"step ${step#reclaim_} (age-based: runs at any free space)\"",
+  "replace": "    if floor_met; then break; fi",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a timer that waits for a full disk lets finished build trees fill it first"
+ },
+ {
+  "id": "host.reclaim-build-trees-age-the-whole-tree",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "find \"${tree}\" -newermt",
+  "replace": "find \"${tree}\" -maxdepth 0 -newermt",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a build writes deep inside its tree, so the top folder's own mtime calls a live tree stale"
+ },
+ {
+  "id": "host.reclaim-build-trees-keep-fresh",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      [ -z \"${newest}\" ] || continue",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a fresh tree can belong to a build that pauses between steps"
+ },
+ {
+  "id": "host.reclaim-build-trees-default-age-3-days",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "BUILD_TREE_AGE_DAYS=3",
+  "replace": "BUILD_TREE_AGE_DAYS=30",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a month of one-off build trees filled the disk before"
+ },
+ {
+  "id": "host.reclaim-build-trees-skip-mounted-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    if volume_in_use \"${volume}\" \"${dir}\" \"${mounts}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a container that started after the busy check may be writing into the volume"
+ },
+ {
+  "id": "host.reclaim-build-trees-unreadable-mounts-keep",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if ! mounts=\"$(running_mounts)\"; then",
+  "replace": "  if ! mounts=\"$(running_mounts || true)\"; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "mounts that cannot be read may hide a container using the volume"
+ },
+ {
+  "id": "host.reclaim-build-trees-only-build-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "grep -e '-build$' || true",
+  "replace": "cat",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "other volumes hold caches and data that are not one tree per build"
+ },
+ {
+  "id": "host.reclaim-build-trees-named-volumes-replace-the-match",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if [ \"${#BUILD_VOLUMES[@]}\" -gt 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "--build-volume must limit the step to the volumes the caller names"
+ },
+ {
+  "id": "host.reclaim-build-trees-dry-run-removes-nothing",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      if [ \"${DRY}\" = 1 ]; then\n        say \"would remove stale build tree",
+  "replace": "      if false; then\n        say \"would remove stale build tree",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a dry run that deletes is the one outcome a preview must rule out"
+ },
+ {
+  "id": "host.reclaim-build-trees-age-must-be-positive",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  _disk_guard_positive_integer \"${BUILD_TREE_AGE_DAYS}\" || usage",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "an age of zero reclaims a tree a build is writing right now"
+ },
+ {
+  "id": "host.reclaim-build-trees-beside-unrelated-containers",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      \"container \"*|\"containers: \"*) ;;",
+  "replace": "      __never__) ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a long-running service container would block the step for good, and the trees fill the disk"
+ },
+ {
+  "id": "host.reclaim-build-process-stops-every-step",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      *) return 1 ;;\n    esac\n  done <<< \"$1\"",
+  "replace": "      *) ;;\n    esac\n  done <<< \"$1\"",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a running build may be writing the very tree the age check calls stale"
+ },
+ {
+  "id": "host.reclaim-container-skips-floor-steps",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if [ -n \"${busy}\" ]; then\n    say \"SKIPPED the floor-driven steps",
+  "replace": "  if false; then\n    say \"SKIPPED the floor-driven steps",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "the floor-driven steps delete layers and images a running container may use"
+ },
+ {
+  "id": "host.reclaim-keeps-build-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  case \"$1\" in *-build) return 0 ;; esac",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a full disk must not wipe a whole build volume; its stale trees go by age instead"
+ },
+ {
+  "id": "host.wsl-compact-room-needs-reserve",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "$needBytes = $holeBytes + $ReserveBytes",
+  "replace": "$needBytes = $holeBytes",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "clearing the sparse flag must leave the reserve free, not just fit the holes"
+ },
+ {
+  "id": "host.wsl-compact-room-guard-refuses",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "Ok = ($FreeBytes -ge $needBytes)",
+  "replace": "Ok = $true",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "the free-space guard must refuse a drive that cannot take the filled holes"
+ },
+ {
+  "id": "host.wsl-compact-native-stderr-is-output",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "    $ErrorActionPreference = 'Continue'\n    $output",
+  "replace": "    $output",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "wsl's stderr note must not stop a 5.1 run whose exit code is 0"
+ },
+ {
+  "id": "host.wsl-compact-native-exit-code-decides",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if ($exitCode -ne 0) { throw",
+  "replace": "if ($exitCode -lt 0) { throw",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "a native step with a non-zero exit code must fail the run"
+ },
+ {
+  "id": "host.wsl-compact-wait-has-deadline",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if ((Get-Date) -ge $deadline) { throw",
+  "replace": "if ($false) { throw",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "the WSL stop wait must give up at its deadline"
+ },
+ {
+  "id": "host.wsl-compact-running-counts-known-names",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "Where-Object { $Known -contains $_ })",
+  "replace": "Where-Object { $_ })",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "wsl's no-distro sentence must not count as a running distro"
+ },
+ {
+  "id": "host.wsl-compact-strips-long-path-prefix",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "$basePath = $basePath -replace '^\\\\\\\\\\?\\\\', ''",
+  "replace": "$basePath = $basePath",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "diskpart and Get-Item do not take the registry's long-path form"
+ },
+ {
+  "id": "host.wsl-compact-unknown-distro-refused",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if ($match.Count -ne 1) { throw",
+  "replace": "if ($match.Count -gt 1) { throw",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "an unknown distro must be refused, not resolved to nothing"
+ },
+ {
+  "id": "host.elevation-guard-refuses-non-admin",
+  "target": "windows/scripts/modules/WindowsHostElevation.Common.psm1",
+  "find": "if (-not $Principal.IsInRole(",
+  "replace": "if ($false -and -not $Principal.IsInRole(",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "a process outside the Administrators role must be refused before it touches a disk"
+ },
+ {
+  "id": "host.elevation-guard-asks-the-admin-role",
+  "target": "windows/scripts/modules/WindowsHostElevation.Common.psm1",
+  "find": "IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+  "replace": "IsInRole([Security.Principal.WindowsBuiltInRole]::User)",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "the guard must ask for the Administrators role, not any role the user holds"
+ },
+ {
+  "id": "host.elevation-guard-clear-disk-space-wired",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "    Assert-HostAdministrator -Message 'Administrator rights are required.'",
+  "replace": "    Write-Verbose 'Administrator rights are required.'",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "the sanctioned disk reclaim must stay behind the shared elevation guard"
+ },
+ {
+  "id": "host.elevation-guard-compact-wsl-disk-wired",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if (-not $WhatIfPreference) { Assert-HostAdministrator -Message",
+  "replace": "if (-not $WhatIfPreference) { Write-Verbose -Message",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "the WSL compact must stay behind the shared elevation guard"
  }
 ]

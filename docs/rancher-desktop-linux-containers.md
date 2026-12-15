@@ -559,16 +559,55 @@ Inside the distro, four guards stop one build from taking the host down.
 
 A headless browser on a software GPU takes every core and grows until the cap. Leave that run to CI.
 
-### The virtual disk only grows
+### Getting disk space back from WSL
 
-WSL2's ext4 disk never shrinks on its own. Reclaim it the same way as the
-[Docker VHD](windows-builds.md):
+A distro's `ext4.vhdx` grows as the guest writes. Space freed inside the guest
+returns to Windows only while the file is sparse. Work through three steps.
 
-```powershell
-wsl --shutdown
-cd C:\WSL\Ubuntu24.04
-Optimize-VHD -Path .\ext4.vhdx -Mode Full
-```
+1. Find the space. In the distro, `bash linux/host-config/disk-hogs.sh` lists the
+   largest folders and names the tool that owns each kind
+   ([§ B7](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches)).
+   On the C++ consumers' hosts, finished build trees in the `-build` volumes are the
+   usual answer.
+2. Free it in the guest. `reclaim-build-space.sh` removes stale build trees and,
+   below its floor, more. Its daily timer is the automatic path
+   ([§ B7a](linux-host-setup.md#b7a-automatic-reclaim)).
+3. Return it to Windows. Check the file first, from an Administrator shell:
+
+   ```powershell
+   fsutil sparse queryflag "$env:LOCALAPPDATA\wsl\<distro-guid>\ext4.vhdx"
+   ```
+
+   A sparse file needs nothing more: the guest mounts ext4 with `discard`, so a
+   freed block returns to C: at once. A file that is not sparse needs one compact:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File windows\scripts\host\Compact-WslDisk.ps1
+   ```
+
+   It runs in Windows PowerShell 5.1 as Administrator and takes 5 to 20 minutes.
+   It finds the vhdx of the default distro in the registry (`-Distro` picks another)
+   and logs to `%USERPROFILE%\claude-logs`. `-WhatIf` shows the steps and changes nothing.
+   It shuts WSL down and clears the sparse flag, which `diskpart compact vdisk` needs.
+   It compacts the file and sets it sparse again. Each step prints the file's allocated
+   size and the drive's free space.
+
+`sparseVhd=true` in `.wslconfig` applies only to a distro created after it was set.
+An older file stays dense until `wsl --manage <distro> --set-sparse true`.
+
+Traps:
+
+- Setting the flag alone, then `sudo fstrim -v /`, gives back almost nothing. While
+  the file was dense, the guest already discarded its freed blocks. The host marked
+  them unmapped, and a later trim never releases them again. Only the compact does.
+- Clearing the sparse flag writes zeros into every hole. The drive needs that much
+  free space, plus a reserve. The script checks it before it clears the flag.
+- `wsl --manage --set-sparse` writes "Sparse VHDs are experimental" to stderr. Windows
+  PowerShell 5.1 with `$ErrorActionPreference = 'Stop'` and `2>&1` turns that line
+  into a terminating error, although the command succeeded. The script treats a native
+  tool's stderr as output and lets its exit code decide.
+- The script omits `#requires -Version 7.0`, unlike the hub's other scripts: a fresh
+  Administrator shell is 5.1. Its suite keeps it 5.1-parsable.
 
 ### No network inside WSL once a VPN connects
 

@@ -762,6 +762,10 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       and Android runs.
 ## Open — Linux image (all arches)
 
+- [ ] **Back to mozilla's sccache once it parses `-iwithsysroot`** [S, ★★]. The hub's build
+      (`shared/upstream/sccache/`) carries the one-line fix emcc needs. When a mozilla release
+      has it, point `SCCACHE_LINUX_DOWNLOAD_BASE`, `SCCACHE_LINUX_VERSION` and the sha256 pins back at
+      mozilla, move them back from `MANUAL` into `spec_sccache`, and empty `patches/`.
 - [b] **CON44 — `LP_NATIVE_VECTOR_WIDTH=256` in the image** [S, ★★]. Mesa 26.0.8's lavapipe
       compiles its BVH radix sort for 8-lane subgroups, but llvmpipe's subgroup is its vector
       width / 32: 4 lanes on arm64 NEON and riscv64, where every acceleration-structure build
