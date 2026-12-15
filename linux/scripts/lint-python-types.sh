@@ -68,7 +68,7 @@ mapfile -d '' -t quality_files < <(git ls-files -z -- '.claude/hooks/*.py' 'docs
   'linux/scripts/owned_nerdctl_args.py' 'linux/scripts/owned-nerdctl.py' \
   'linux/scripts/qairt-key-handoff.py' 'linux/scripts/qairt-private-transfer.py' \
   'linux/scripts/layer-audit.py' 'linux/scripts/lib/cmakelang-py315.py' \
-  'linux/scripts/lib/fetch-data-lock.py' 'linux/scripts/lib/dartdoc-guides.py' 'linux/scripts/lib/stage-ort-web.py' 'linux/scripts/lib/docs-family-menu.py' \
+  'linux/scripts/lib/fetch-data-lock.py' 'linux/scripts/lib/dartdoc-guides.py' 'linux/scripts/lib/stage-ort-web.py' 'linux/scripts/lib/docs-family-menu.py' 'linux/scripts/lib/graphviz-page.py' \
   'linux/scripts/renovate_audit.py' 'linux/scripts/renovate_cmake.py' 'linux/scripts/renovate_gradle.py' \
   'linux/scripts/renovate_locator.py' 'linux/scripts/renovate_pep_git.py' \
   'linux/scripts/renovate_planner.py' 'linux/scripts/renovate_uv_exports.py' \
@@ -112,7 +112,7 @@ mapfile -d '' -t parameter_return_files < <(git ls-files -z -- \
   'linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py' \
   'linux/scripts/05-frameworks/flutter/check-web-artefacts.py' \
   'linux/scripts/05-frameworks/flutter/version-web-build.py' \
-  'linux/scripts/lib/docs-family-menu.py' \
+  'linux/scripts/lib/docs-family-menu.py' 'linux/scripts/lib/graphviz-page.py' \
   'linux/llm-stack/tests/gateway_e2e/conftest.py' \
   'linux/llm-stack/tests/gateway_e2e/gw_client.py' \
   'linux/llm-stack/tests/gateway_e2e/test_e2e_ops.py' \
@@ -215,7 +215,7 @@ windows_environment_checked_files=('windows/scripts/build/litert-wheel-smoke.py'
 [ "${#py_files[@]}" -gt 0 ] || { echo "No tracked Python files found" >&2; exit 2; }
 [ "${#quality_files[@]}" -gt 0 ] || { echo "No tracked Python quality or test scripts found" >&2; exit 2; }
 [ "${#windows_quality_files[@]}" -gt 0 ] || { echo "No tracked Windows Python certificate scripts found" >&2; exit 2; }
-[ "${#parameter_return_files[@]}" -eq 158 ] || { echo "Expected 158 tracked parameter and public-return targets, found ${#parameter_return_files[@]}" >&2; exit 2; }
+[ "${#parameter_return_files[@]}" -eq 159 ] || { echo "Expected 159 tracked parameter and public-return targets, found ${#parameter_return_files[@]}" >&2; exit 2; }
 jetson_dockerfile="${ROOT}/linux/Dockerfile.torch"
 [ -f "${jetson_dockerfile}" ] || { echo "Torch Dockerfile is missing for the Jetson type gate" >&2; exit 2; }
 grep -Fq 'source=linux/jetson-webcam/app.py,target=/tmp/venv-probe-ty/jetson-webcam-app.py,ro' "${jetson_dockerfile}" || {

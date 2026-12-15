@@ -79253,8 +79253,8 @@
  {
   "id": "docs-site.markdown-api-entry",
   "target": "linux/scripts/stage_markdown_site.py",
-  "find": "        (\"Reference\", [f\"API reference <{API_PAGE[: -len('.md')]}>\"] if api else []),",
-  "replace": "        (\"Reference\", []),",
+  "find": "    if start.api:\n        groups",
+  "replace": "    if False:\n        groups",
   "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
   "why": "the api input's reference is reachable only through this sidebar entry"
  },
@@ -79301,10 +79301,82 @@
  {
   "id": "docs-site.markdown-html-images",
   "target": "linux/scripts/stage_markdown_site.py",
-  "find": "            self.raw_images.add(path)\n",
-  "replace": "            pass\n",
+  "find": "        self.raw_images.add(path)\n",
+  "replace": "",
   "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
   "why": "Sphinx copies no image an HTML <img> shows, so the page would show a broken picture"
+ },
+ {
+  "id": "docs-site.beside-keeps-own-index",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if {f\"{base}index.md\", f\"{base}index.rst\"} & set(files):",
+  "replace": "    if False:",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a site with a start page of its own would get a second one"
+ },
+ {
+  "id": "docs-site.beside-never-overwrites",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        if base + page in files:",
+  "replace": "        if False:",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a tracked page would be replaced by the root's page of the same name"
+ },
+ {
+  "id": "docs-site.beside-orphans",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    own = [f for f in own if not ORPHAN.match((root / f).read_text(encoding=\"utf-8\"))]\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a page that says it is no part of the sidebar would be in it"
+ },
+ {
+  "id": "docs-site.beside-own-address",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            return next((f for f in (stem + \".md\", stem + \".rst\") if f in self.files), path), frag",
+  "replace": "            return path, frag",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a README row that names a page by its address would list it as built elsewhere"
+ },
+ {
+  "id": "docs-site.beside-rst-anchor",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "\"\" if resolved.endswith(\".rst\") else frag)",
+  "replace": "frag)",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "MyST fails the build on an anchor of a reStructuredText page"
+ },
+ {
+  "id": "docs-site.beside-index-groups",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if index in guides:\n        grouped",
+  "replace": "    if False:\n        grouped",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the hub's 160 pages would stand in one list"
+ },
+ {
+  "id": "docs-site.python-builder-start-page",
+  "target": "linux/scripts/02-toolchain/python/ci_build_docs.sh",
+  "find": "python3 \"$SCRIPT_DIR/../../stage_markdown_site.py\" --beside --root \"$WORKSPACE_ROOT\" \"$WORKSPACE_ROOT/docs/source\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
+  "why": "a Python package without an index page would have no site"
+ },
+ {
+  "id": "docs-site.docs-build-start-page",
+  "target": "linux/scripts/lib/docs-build.sh",
+  "find": "  docs_build_start_page || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lib-docs-build.sh",
+  "why": "a C++ product without an index page would have no site"
+ },
+ {
+  "id": "docs-site.graphs-page",
+  "target": "linux/scripts/lib/docs-build.sh",
+  "find": "  if [[ -z \"${generator}\" && -n \"${DOCS_BUILD_SVG_SOURCE_DIR:-}\" ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-lib-docs-build.sh",
+  "why": "the staged graphs would be on no page"
  },
  {
   "id": "docs-site.markdown-api-reserved",

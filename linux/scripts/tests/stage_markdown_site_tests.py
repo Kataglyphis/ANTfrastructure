@@ -132,9 +132,9 @@ class StageTests(unittest.TestCase):
         self.assertIn('\n[Releases](', self.index)
 
     def test_a_topic_that_repeats_the_title_is_not_shown_twice(self) -> None:
-        page = S.StartPage(self.root, S.Linker(REPO, 'develop', self.pages, self.pages), '', api=True)
+        page = S.StartPage(self.root, S.Linker(REPO, 'develop', self.pages, self.pages), api=True)
         cards = page.cards('## Documentation\n\n| lab | [x](lab/README.md) |\n')
-        self.assertIn('Lab\n:link: lab/README.html\n:link-type: url\n\n\n:::', cards)
+        self.assertIn('Lab\n:link: lab/README.html\n:link-type: url\n\n\n```', cards)
         self.assertIn('{grid-item-card} API reference\n:link: api/index.html', cards)
 
     def test_shown_images_are_published_wherever_they_lie(self) -> None:
@@ -213,6 +213,103 @@ class StageTests(unittest.TestCase):
         self.assertIn('project_name="Thing"', conf)
         self.assertIn('html_logo = "images/logo.svg"', conf)
         self.assertTrue((self.dest / 'images/logo.svg').is_file())
+
+
+BESIDE_README = f'''<div align="center">
+  <h1>Thing</h1>
+  <h4>A tagline.</h4>
+</div>
+
+![plot](lab/plot.png) <img src="lab/photo.webp">
+
+## Documentation
+
+| Topic | Read |
+| --- | --- |
+| Second by name | [b](https://thing.example/b.html#the-part) |
+| First by name | [a](https://github.com/Owner/Thing/blob/develop/{DOCS}/source/a.md) |
+| Classes | [API reference](https://thing.example/api/root.html) |
+'''
+
+
+class BesideTests(unittest.TestCase):
+    """A site with its own Sphinx sources: only the start page and the project pages are written."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name).resolve() / 'repo'
+        self.source = self.root / DOCS / 'source'
+        self.family = Path(self.tmp.name) / 'family.json'
+        site = {'name': 'Thing', 'url': 'https://thing.example/', 'repo': REPO, 'pages': f'{DOCS}/source/'}
+        self.family.write_text(json.dumps({'sites': [site]}), encoding='utf-8')
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        self.add(
+            {
+                'README.md': BESIDE_README,
+                'CHANGELOG.md': f'# Changelog\n\n[a]({DOCS}/source/a.md#x) [b]({DOCS}/source/b.rst#y)\n',
+                f'{DOCS}/source/a.md': '# Page A\n',
+                f'{DOCS}/source/b.rst': 'Page B\n======\n\nThe part\n--------\n',
+                f'{DOCS}/source/c.rst': 'The API\n=======\n',
+                f'{DOCS}/source/old.md': '---\norphan: true\n---\n\n# Moved\n',
+                f'{DOCS}/source/_parts/x.md': '# A part\n',
+                'lab/plot.png': 'plot\n',
+                'lab/photo.webp': 'photo\n',
+            }
+        )
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def add(self, files: dict[str, str]) -> None:
+        for name, text in files.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text, encoding='utf-8')
+        subprocess.run(['git', '-C', str(self.root), 'add', '-A'], check=True)
+
+    def index(self) -> str:
+        S.stage_beside(self.root, self.source, REPO, 'develop', self.family)
+        return (self.source / 'index.md').read_text(encoding='utf-8')
+
+    def test_the_sidebar_follows_the_table_and_leaves_parts_and_orphans_out(self) -> None:
+        index = self.index()
+        self.assertIn(':caption: Guides\n:maxdepth: 1\n\nb\na\n```', index)
+        self.assertIn(':caption: Reference\n:maxdepth: 1\n\nc\nAPI reference <api/root>\n```', index)
+        self.assertIn(':caption: Project\n:maxdepth: 1\n\nChangelog <CHANGELOG>\n```', index)
+
+    def test_cards_keep_the_sites_addresses(self) -> None:
+        index = self.index()
+        self.assertIn('{grid-item-card} The part\n:link: b.html#the-part\n', index)
+        self.assertIn('{grid-item-card} Page A\n:link: a.html\n', index)
+        self.assertIn('{grid-item-card} API reference\n:link: api/root.html\n', index)
+
+    def test_project_pages_link_into_the_source_directory(self) -> None:
+        self.index()
+        text = (self.source / 'CHANGELOG.md').read_text(encoding='utf-8')
+        self.assertIn('[a](a.md#x) [b](b.rst)', text)
+
+    def test_the_readmes_images_lie_where_the_theme_publishes_them(self) -> None:
+        index = self.index()
+        for name in ('plot.png', 'photo.webp'):
+            self.assertIn(f'{S.BESIDE_IMAGES}/lab/{name}', index)
+            self.assertTrue((self.source / S.BESIDE_IMAGES / 'lab' / name).is_file())
+
+    def test_a_tracked_index_is_kept(self) -> None:
+        self.add({f'{DOCS}/source/index.rst': 'Own\n===\n'})
+        self.assertEqual(S.stage_beside(self.root, self.source, REPO, 'develop', self.family), [])
+        self.assertFalse((self.source / 'index.md').exists())
+
+    def test_a_tracked_project_page_is_never_overwritten(self) -> None:
+        self.add({f'{DOCS}/source/CHANGELOG.md': '# Another\n'})
+        with self.assertRaises(SystemExit):
+            self.index()
+
+    def test_an_index_page_groups_the_sidebar(self) -> None:
+        listed = '# Map\n\n## One\n\n| x | [c](c.rst) |\n\n## Two\n\n| x | [a](a.md) [c](c.rst) |\n'
+        self.add({f'{DOCS}/source/INDEX.md': listed})
+        index = self.index()
+        self.assertIn(':caption: One\n:maxdepth: 1\n\nINDEX\nc\n```', index)
+        self.assertIn(':caption: Two\n:maxdepth: 1\n\na\n```', index)
+        self.assertIn(':caption: Archive\n:maxdepth: 1\n\nb\n```', index)
 
 
 if __name__ == '__main__':

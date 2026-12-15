@@ -5,10 +5,14 @@ SPDX-License-Identifier: MIT
 
 # The structure of a docs site
 
-Every family docs site has one layout, and its pages are written once, in the repository. A
-repository without Sphinx sources of its own sets `builder: markdown` in its
-[docs workflow](docs-sites.md#the-reusable-workflow) and needs no docs code.
-`linux/scripts/stage_markdown_site.py` writes the start page and the sidebar from the README.
+Every family docs site has one layout, and its pages are written once, in the repository.
+`linux/scripts/stage_markdown_site.py` writes the start page and the sidebar from the README, for two kinds
+of repository:
+
+- **Markdown only:** set `builder: markdown` in the [docs workflow](docs-sites.md#the-reusable-workflow).
+  The repository needs no docs code.
+- **Sphinx sources of its own**, for a C++ or Python API:
+  [keep them, without an index page](#a-site-with-its-own-sphinx-sources).
 
 ## What a reader sees
 
@@ -35,6 +39,25 @@ the header's logo and links to the site itself stay on GitHub.
 - The README, every page under `docs/`, and every Markdown page one of them links to.
 - `CHANGELOG.md`, `BACKLOG.md` and `AGENTS.md`.
 - Never `third_party/` or `.github/`. A Markdown file nobody links to, such as a licence text, stays off.
+
+## A site with its own Sphinx sources
+
+The build writes the start page beside the pages the repository tracks, so they keep their
+addresses. `lib/docs-build.sh`, `ci_build_docs.sh` and the hub's `build-docs.sh` all do it.
+
+1. Track no `index.rst` or `index.md`. A tracked one wins, and nothing is written.
+2. Keep the generated files out of Git: `index.md`, `AGENTS.md`, `BACKLOG.md`, `CHANGELOG.md` and
+   `_static/start/` in the Sphinx source directory.
+3. Give every page a row in the README's table, and set `build_list = "README.md"` in
+   `quality-report.toml`; the agents-drift gate then names a page without one.
+4. Link a page the build writes, such as a C++ reference, by its address on the site. Its row
+   becomes a card and an entry under **Reference**, as does a page with "API" in its title.
+
+A page with `orphan: true` stays out of the sidebar. A source directory with an `INDEX.md` that
+lists its pages in tables gets one sidebar group per heading, and **Archive** for the rest.
+
+Doxygen's graphs need no script either: with `DOCS_BUILD_SVG_SOURCE_DIR` set, `lib/graphviz-page.py`
+writes `graphviz_files.rst`, a page of every SVG.
 
 ## Links and images
 

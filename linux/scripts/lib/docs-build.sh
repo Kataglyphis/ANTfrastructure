@@ -58,14 +58,23 @@ docs_build_copy_static_svg() {
   cp "${svg_dir}"/*.svg "${static_dir}"
 }
 
-# Runs from the Sphinx source dir: generators resolve their outputs relative to it.
+# Runs from the Sphinx source dir: generators resolve their outputs relative to it. With SVGs and no script of its own, a site gets the hub's page of them.
 docs_build_run_generator() {
   local generator
   generator="${DOCS_BUILD_GENERATOR_SCRIPT:-}"
+  if [[ -z "${generator}" && -n "${DOCS_BUILD_SVG_SOURCE_DIR:-}" ]]; then
+    generator="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/graphviz-page.py"
+  fi
   [[ -n "${generator}" ]] || return 0
 
   info "Generating diagrams with ${generator}"
   (cd "$(_docs_build_source_dir)" && "${DOCS_BUILD_PYTHON:-python}" "${generator}")
+}
+
+# The start page and the sidebar from the README, unless the site tracks an index of its own. docs/docs-site-structure.md
+docs_build_start_page() {
+  "${DOCS_BUILD_PYTHON:-python3}" "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/stage_markdown_site.py" \
+    --beside --root "$(_docs_build_root)" "$(_docs_build_source_dir)"
 }
 
 # Sphinx: each target runs in a subshell so the caller's cwd survives.
@@ -79,6 +88,7 @@ docs_build_sphinx() {
   if [[ -z "${targets[0]:-}" ]]; then
     targets=(html linkcheck)
   fi
+  docs_build_start_page || return $?
 
   for target in "${targets[@]}"; do
     info "Running 'make ${target}' in ${docs_dir} (SPHINXOPTS=${sphinxopts})"
