@@ -132,7 +132,7 @@ A step that outgrows the sandbox fails with `No space left on device` while the
 host still has tens of GB. IREE did once, with LLVM in its tree. After the ninja
 build and install, the compiler wheel found 0.3 GB. Its bulk then moved to a cache
 mount. But sccache's renames fail there
-([failure entry](windows-failures.md#sccache-fails-os-error-3-writing-irees-objects)).
+([failure entry](windows-compile-failures.md#sccache-fails-os-error-3-writing-irees-objects)).
 So IREE builds in the scratch again. The media-tvm RUN mounts no IREE cache. The
 build script keeps the tree under the source checkout. A local run without the
 mount always took that path. A full scratch stops the step with the error above.
@@ -145,11 +145,11 @@ IREE has its own RUN. The first RUN of `media-tvm-built` builds CPython and TVM
 and stops (`-Until 'TVM'`). The second starts at IREE (`-ResumeFrom 'IREE'`) with a
 fresh scratch. On rocm, IREE adds the HIP driver and the rocm backend. In one RUN
 it ran out of space at its install, after CPython and TVM had filled about 14 GB
-([failure entry](windows-failures.md#iree-fails-to-install-no-space-left-on-device)).
+([failure entry](windows-gpu-ml-failures.md#iree-fails-to-install-no-space-left-on-device)).
 
 A downloaded archive fills the scratch too. The ROCm tarball is 5.2 GB. Its tree
 is 15.2 GB. Both did not fit. So the tarball goes to a cache mount
-([failure entry](windows-failures.md#the-rocm-tarball-fails-to-extract-no-space-left-on-device)).
+([failure entry](windows-gpu-ml-failures.md#the-rocm-tarball-fails-to-extract-no-space-left-on-device)).
 
 ### Extracted QNN SDK scratch
 

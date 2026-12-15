@@ -7,6 +7,17 @@ SPDX-License-Identifier: MIT
 
 The sections below moved to topic pages. Each heading stays here as a pointer, so links still resolve.
 
+The Windows notes are on eight pages:
+
+- [Windows failures](windows-failures.md): Stevedore, networking and buildkitd
+- [The layer store](windows-layer-failures.md)
+- [Stalled steps and unreadable files](windows-stall-failures.md)
+- [GPU SDKs and ML runtimes](windows-gpu-ml-failures.md)
+- [Media, GStreamer and WebRTC](windows-media-failures.md)
+- [arm64, riscv64 and cross builds](windows-cross-failures.md)
+- [Compile, link and sccache](windows-compile-failures.md)
+- [Scripts, CI and fetches](windows-script-failures.md)
+
 ## Forgejo mirror refuses a history: `gitmodulesUrl: disallowed submodule url`
 
 Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#forgejo-mirror-refuses-a-history-gitmodulesurl-disallowed-submodule-url).
@@ -273,23 +284,23 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 - [A Flutter web app's `/icons/` 404 on Apache](linux-cross-failures.md#a-flutter-web-apps-icons-404-on-apache)
 - [Emoji draw as empty boxes on a self-hosted Flutter web app](linux-cross-failures.md#emoji-draw-as-empty-boxes-on-a-self-hosted-flutter-web-app)
 
-- [`$cdb` is unset during a manual LSM handle scan](windows-failures.md#cdb-is-unset-during-a-manual-lsm-handle-scan)
+- [`$cdb` is unset during a manual LSM handle scan](windows-compile-failures.md#cdb-is-unset-during-a-manual-lsm-handle-scan)
 
 **Windows: the layer store (hcsshim)**
 
-- [`hcsshim::ActivateLayer 0x20` on an AMD Radeon host](windows-failures.md#hcsshimactivatelayer-0x20-on-an-amd-radeon-host)
-- [`ExportLayer 0x3`, spawn flakes, `ExportLayer 0x70` — disk exhaustion in costume](windows-failures.md#exportlayer-0x3-spawn-flakes-exportlayer-0x70--disk-exhaustion-in-costume)
-- [`ExportLayer 0x3` at finalize of a heavy media layer, disk is fine](windows-failures.md#exportlayer-0x3-at-finalize-of-a-heavy-media-layer-disk-is-fine)
-- [Every RUN step reports `DONE 2841.2s` — the same number, whatever it runs](windows-failures.md#every-run-step-reports-done-28412s--the-same-number-whatever-it-runs)
-- [`hcsshim::ActivateLayer failed (0x20)` during build](windows-failures.md#hcsshimactivatelayer-failed-0x20-during-build)
-- [`ActivateLayer 0x20 "file used by another process"` on commit](windows-failures.md#activatelayer-0x20-file-used-by-another-process-on-commit)
-- [`ImportLayer ... (0xb7) "already exists"` — deterministic, burns the retry budget](windows-failures.md#importlayer--0xb7-already-exists--deterministic-burns-the-retry-budget)
-- [`ImportLayer ... (0xb7)` on the SAME chain-IDs across retries](windows-failures.md#importlayer--0xb7-on-the-same-chain-ids-across-retries)
-- [`failed to reimport snapshot` / `failed to write compressed diff` — the hcs-temp flake family](windows-failures.md#failed-to-reimport-snapshot--failed-to-write-compressed-diff--the-hcs-temp-flake-family)
-- [Finalize dies `unknown stream ID 9` on a Windows Update `.msu`](windows-failures.md#finalize-dies-unknown-stream-id-9-on-a-windows-update-msu)
-- [`exporting layers` prints nothing for 20+ minutes](windows-failures.md#exporting-layers-prints-nothing-for-20-minutes)
-- [A stage fails instantly with `exit code: 1` and zero container output](windows-failures.md#a-stage-fails-instantly-with-exit-code-1-and-zero-container-output)
-- [A Python module imports nowhere though its distribution is installed](windows-failures.md#a-python-module-imports-nowhere-though-its-distribution-is-installed)
+- [`hcsshim::ActivateLayer 0x20` on an AMD Radeon host](windows-layer-failures.md#hcsshimactivatelayer-0x20-on-an-amd-radeon-host)
+- [`ExportLayer 0x3`, spawn flakes, `ExportLayer 0x70` — disk exhaustion in costume](windows-layer-failures.md#exportlayer-0x3-spawn-flakes-exportlayer-0x70--disk-exhaustion-in-costume)
+- [`ExportLayer 0x3` at finalize of a heavy media layer, disk is fine](windows-layer-failures.md#exportlayer-0x3-at-finalize-of-a-heavy-media-layer-disk-is-fine)
+- [Every RUN step reports `DONE 2841.2s` — the same number, whatever it runs](windows-stall-failures.md#every-run-step-reports-done-28412s--the-same-number-whatever-it-runs)
+- [`hcsshim::ActivateLayer failed (0x20)` during build](windows-layer-failures.md#hcsshimactivatelayer-failed-0x20-during-build)
+- [`ActivateLayer 0x20 "file used by another process"` on commit](windows-layer-failures.md#activatelayer-0x20-file-used-by-another-process-on-commit)
+- [`ImportLayer ... (0xb7) "already exists"` — deterministic, burns the retry budget](windows-layer-failures.md#importlayer--0xb7-already-exists--deterministic-burns-the-retry-budget)
+- [`ImportLayer ... (0xb7)` on the SAME chain-IDs across retries](windows-layer-failures.md#importlayer--0xb7-on-the-same-chain-ids-across-retries)
+- [`failed to reimport snapshot` / `failed to write compressed diff` — the hcs-temp flake family](windows-layer-failures.md#failed-to-reimport-snapshot--failed-to-write-compressed-diff--the-hcs-temp-flake-family)
+- [Finalize dies `unknown stream ID 9` on a Windows Update `.msu`](windows-layer-failures.md#finalize-dies-unknown-stream-id-9-on-a-windows-update-msu)
+- [`exporting layers` prints nothing for 20+ minutes](windows-layer-failures.md#exporting-layers-prints-nothing-for-20-minutes)
+- [A stage fails instantly with `exit code: 1` and zero container output](windows-stall-failures.md#a-stage-fails-instantly-with-exit-code-1-and-zero-container-output)
+- [A Python module imports nowhere though its distribution is installed](windows-stall-failures.md#a-python-module-imports-nowhere-though-its-distribution-is-installed)
 
 **Windows: container networking**
 
@@ -314,36 +325,36 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 
 **Windows: build content and toolchain**
 
-- [`No match was found` for Pester or PSScriptAnalyzer in Windows CI](windows-failures.md#no-match-was-found-for-pester-or-psscriptanalyzer-in-windows-ci)
-- [`fatal: remote helper 'https' aborted session` during Windows CI checkout](windows-failures.md#fatal-remote-helper-https-aborted-session-during-windows-ci-checkout)
-- [Windows media build crawls; `Building with ninja -j2`](windows-failures.md#windows-media-build-crawls-building-with-ninja--j2)
-- [Rust smoke test: "rustup could not choose a version of cargo/rustc"](windows-failures.md#rust-smoke-test-rustup-could-not-choose-a-version-of-cargorustc)
-- [A GitLab download "succeeds" with HTTP 200 but is a few KB](windows-failures.md#a-gitlab-download-succeeds-with-http-200-but-is-a-few-kb)
-- [`TVM: llvm-config.exe not found on PATH`](windows-failures.md#tvm-llvm-configexe-not-found-on-path)
-- [`TVM ROCm spike: C:\llvm-patched\bin\llvm-config.exe has no AMDGPU target`](windows-failures.md#tvm-rocm-spike-cllvm-patchedbinllvm-configexe-has-no-amdgpu-target)
-- [`TVM: no member named 'matchIntrinsicSignature' in namespace 'llvm::Intrinsic'`](windows-failures.md#tvm-no-member-named-matchintrinsicsignature-in-namespace-llvmintrinsic)
-- [`lld-link: error: undefined symbol` for template instantiations after a green compile](windows-failures.md#lld-link-error-undefined-symbol-for-template-instantiations-after-a-green-compile)
-- [meson cross: `Summary section 'Build environment' already have key 'host cpu'`, then `Subproject "subprojects/glib" required but not found`](windows-failures.md#meson-cross-summary-section-build-environment-already-have-key-host-cpu-then-subproject-subprojectsglib-required-but-not-found)
-- [Windows base: scoop cannot install a pinned tool, 404 on the installer](windows-failures.md#windows-base-scoop-cannot-install-a-pinned-tool-404-on-the-installer)
-- [AArch64 cross compile aborts with `error: fixup value out of range`](windows-failures.md#aarch64-cross-compile-aborts-with-error-fixup-value-out-of-range)
-- [A source build produces UNPATCHED sources and says `SKIP: ... (already applied)`](windows-failures.md#a-source-build-produces-unpatched-sources-and-says-skip--already-applied)
-- [`atlbase.h` not found when building LLVM in the container](windows-failures.md#atlbaseh-not-found-when-building-llvm-in-the-container)
-- [A build script dies with `The term ... is not recognized`, in the container only](windows-failures.md#a-build-script-dies-with-the-term--is-not-recognized-in-the-container-only)
-- [`Test-Elevated` is not recognized during host lavapipe setup](windows-failures.md#test-elevated-is-not-recognized-during-host-lavapipe-setup)
-- [A consumer's CMake says clang-cl "is not able to compile a simple test program"](windows-failures.md#a-consumers-cmake-says-clang-cl-is-not-able-to-compile-a-simple-test-program)
-- [CodeQL `database create` hangs for hours at near-zero CPU](windows-failures.md#codeql-database-create-hangs-for-hours-at-near-zero-cpu)
-- [A Windows chain stops in seconds at `[bk:publish-gate:bk-windows-…]`](windows-failures.md#a-windows-chain-stops-in-seconds-at-bkpublish-gatebk-windows-)
-- [A declaration that masks its command's exit status](windows-failures.md#a-declaration-that-masks-its-commands-exit-status)
-- [RV1-FREETYPE: riscv64 OpenCV freetype/harfbuzz](windows-failures.md#rv1-freetype-riscv64-opencv-freetypeharfbuzz)
-- [A half-fetched dependency that every retry inherits](windows-failures.md#a-half-fetched-dependency-that-every-retry-inherits)
-- [RVV changed what the optimizer can prove](windows-failures.md#rvv-changed-what-the-optimizer-can-prove)
-- [`webrtcbin`'s action signals never reply; `ffi_prep_cif` returns `FFI_BAD_TYPEDEF`](windows-failures.md#webrtcbins-action-signals-never-reply-ffi_prep_cif-returns-ffi_bad_typedef)
-- [`dtlsconnection ... unexpected eof while reading` at the first DTLS step](windows-failures.md#dtlsconnection--unexpected-eof-while-reading-at-the-first-dtls-step)
-- [`static_assert failed: 'unexpected size'` from `std::find` under clang-cl](windows-failures.md#static_assert-failed-unexpected-size-from-stdfind-under-clang-cl)
-- [A Windows test exits `0xC0000005` with no gtest line and no dump](windows-failures.md#a-windows-test-exits-0xc0000005-with-no-gtest-line-and-no-dump)
-- [A smoke check fails and names no finding](windows-failures.md#a-smoke-check-fails-and-names-no-finding)
-- [`the GIL was re-enabled, first by iree._runtime_libs._runtime` on an ARM64 device](windows-failures.md#the-gil-was-re-enabled-first-by-iree_runtime_libs_runtime-on-an-arm64-device)
-- [`onnxinference` exits `0xC0000005` on an ARM64 device](windows-failures.md#onnxinference-exits-0xc0000005-on-an-arm64-device)
+- [`No match was found` for Pester or PSScriptAnalyzer in Windows CI](windows-script-failures.md#no-match-was-found-for-pester-or-psscriptanalyzer-in-windows-ci)
+- [`fatal: remote helper 'https' aborted session` during Windows CI checkout](windows-script-failures.md#fatal-remote-helper-https-aborted-session-during-windows-ci-checkout)
+- [Windows media build crawls; `Building with ninja -j2`](windows-media-failures.md#windows-media-build-crawls-building-with-ninja--j2)
+- [Rust smoke test: "rustup could not choose a version of cargo/rustc"](windows-script-failures.md#rust-smoke-test-rustup-could-not-choose-a-version-of-cargorustc)
+- [A GitLab download "succeeds" with HTTP 200 but is a few KB](windows-media-failures.md#a-gitlab-download-succeeds-with-http-200-but-is-a-few-kb)
+- [`TVM: llvm-config.exe not found on PATH`](windows-gpu-ml-failures.md#tvm-llvm-configexe-not-found-on-path)
+- [`TVM ROCm spike: C:\llvm-patched\bin\llvm-config.exe has no AMDGPU target`](windows-gpu-ml-failures.md#tvm-rocm-spike-cllvm-patchedbinllvm-configexe-has-no-amdgpu-target)
+- [`TVM: no member named 'matchIntrinsicSignature' in namespace 'llvm::Intrinsic'`](windows-gpu-ml-failures.md#tvm-no-member-named-matchintrinsicsignature-in-namespace-llvmintrinsic)
+- [`lld-link: error: undefined symbol` for template instantiations after a green compile](windows-compile-failures.md#lld-link-error-undefined-symbol-for-template-instantiations-after-a-green-compile)
+- [meson cross: `Summary section 'Build environment' already have key 'host cpu'`, then `Subproject "subprojects/glib" required but not found`](windows-media-failures.md#meson-cross-summary-section-build-environment-already-have-key-host-cpu-then-subproject-subprojectsglib-required-but-not-found)
+- [Windows base: scoop cannot install a pinned tool, 404 on the installer](windows-script-failures.md#windows-base-scoop-cannot-install-a-pinned-tool-404-on-the-installer)
+- [AArch64 cross compile aborts with `error: fixup value out of range`](windows-cross-failures.md#aarch64-cross-compile-aborts-with-error-fixup-value-out-of-range)
+- [A source build produces UNPATCHED sources and says `SKIP: ... (already applied)`](windows-script-failures.md#a-source-build-produces-unpatched-sources-and-says-skip--already-applied)
+- [`atlbase.h` not found when building LLVM in the container](windows-compile-failures.md#atlbaseh-not-found-when-building-llvm-in-the-container)
+- [A build script dies with `The term ... is not recognized`, in the container only](windows-script-failures.md#a-build-script-dies-with-the-term--is-not-recognized-in-the-container-only)
+- [`Test-Elevated` is not recognized during host lavapipe setup](windows-script-failures.md#test-elevated-is-not-recognized-during-host-lavapipe-setup)
+- [A consumer's CMake says clang-cl "is not able to compile a simple test program"](windows-compile-failures.md#a-consumers-cmake-says-clang-cl-is-not-able-to-compile-a-simple-test-program)
+- [CodeQL `database create` hangs for hours at near-zero CPU](windows-script-failures.md#codeql-database-create-hangs-for-hours-at-near-zero-cpu)
+- [A Windows chain stops in seconds at `[bk:publish-gate:bk-windows-…]`](windows-script-failures.md#a-windows-chain-stops-in-seconds-at-bkpublish-gatebk-windows-)
+- [A declaration that masks its command's exit status](windows-script-failures.md#a-declaration-that-masks-its-commands-exit-status)
+- [RV1-FREETYPE: riscv64 OpenCV freetype/harfbuzz](windows-cross-failures.md#rv1-freetype-riscv64-opencv-freetypeharfbuzz)
+- [A half-fetched dependency that every retry inherits](windows-script-failures.md#a-half-fetched-dependency-that-every-retry-inherits)
+- [RVV changed what the optimizer can prove](windows-cross-failures.md#rvv-changed-what-the-optimizer-can-prove)
+- [`webrtcbin`'s action signals never reply; `ffi_prep_cif` returns `FFI_BAD_TYPEDEF`](windows-media-failures.md#webrtcbins-action-signals-never-reply-ffi_prep_cif-returns-ffi_bad_typedef)
+- [`dtlsconnection ... unexpected eof while reading` at the first DTLS step](windows-media-failures.md#dtlsconnection--unexpected-eof-while-reading-at-the-first-dtls-step)
+- [`static_assert failed: 'unexpected size'` from `std::find` under clang-cl](windows-compile-failures.md#static_assert-failed-unexpected-size-from-stdfind-under-clang-cl)
+- [A Windows test exits `0xC0000005` with no gtest line and no dump](windows-compile-failures.md#a-windows-test-exits-0xc0000005-with-no-gtest-line-and-no-dump)
+- [A smoke check fails and names no finding](windows-script-failures.md#a-smoke-check-fails-and-names-no-finding)
+- [`the GIL was re-enabled, first by iree._runtime_libs._runtime` on an ARM64 device](windows-gpu-ml-failures.md#the-gil-was-re-enabled-first-by-iree_runtime_libs_runtime-on-an-arm64-device)
+- [`onnxinference` exits `0xC0000005` on an ARM64 device](windows-gpu-ml-failures.md#onnxinference-exits-0xc0000005-on-an-arm64-device)
 
 
 ---
@@ -374,7 +385,7 @@ the store · Stevedore and the docker service · build content and toolchain.
    before debugging the workload (the 2026-08-31/09-01 incident: 2841.2 s
    byte-identical = lost exit notification × 45 min constant; a 240 s probe
    kill then misread it as a hard wedge for a day). Timing table + re-mitigate
-   command: `docs/windows-failures.md` § "Every RUN step reports DONE 2841.2s".
+   command: `docs/windows-stall-failures.md` § "Every RUN step reports DONE 2841.2s".
 
 ---
 
@@ -389,7 +400,7 @@ Moved to [Linux and cross-lane failures](linux-cross-failures.md#linux-and-cross
 
 ## Windows: the layer store (hcsshim)
 
-Moved to [Windows failures](windows-failures.md#windows-the-layer-store-hcsshim).
+Moved to [Windows failures: the layer store (hcsshim)](windows-layer-failures.md) and [stalled steps](windows-stall-failures.md).
 
 ## Windows: container networking
 
@@ -405,7 +416,7 @@ Moved to [Windows failures](windows-failures.md#windows-stevedore-and-the-docker
 
 ## Windows: build content and toolchain
 
-Moved to [Windows failures](windows-failures.md#windows-build-content-and-toolchain).
+Moved to the Windows topic pages listed at the top of this page.
 
 ## The docs lock check asks for setuptools
 

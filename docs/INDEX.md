@@ -39,7 +39,14 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Wiring a new project to the hub: submodule, resolver, actions, hooks, submodule upkeep | [`adopting-in-a-new-project.md`](adopting-in-a-new-project.md) |
 | An error message: symptom, cause, fix | [`failure-modes.md`](failure-modes.md) |
 | Linux and cross-lane failures | [`linux-cross-failures.md`](linux-cross-failures.md) |
-| Windows failures: layer store, networking, buildkitd, Stevedore | [`windows-failures.md`](windows-failures.md) |
+| Windows failures: networking, buildkitd, Stevedore | [`windows-failures.md`](windows-failures.md) |
+| Windows failures: the hcsshim layer store | [`windows-layer-failures.md`](windows-layer-failures.md) |
+| Windows failures: stalled steps, unreadable files | [`windows-stall-failures.md`](windows-stall-failures.md) |
+| Windows failures: GPU SDKs, ONNX Runtime, IREE, TVM, QNN | [`windows-gpu-ml-failures.md`](windows-gpu-ml-failures.md) |
+| Windows failures: FFmpeg, GStreamer, WebRTC | [`windows-media-failures.md`](windows-media-failures.md) |
+| Windows failures: arm64, riscv64, cross builds | [`windows-cross-failures.md`](windows-cross-failures.md) |
+| Windows failures: compile, link, sccache | [`windows-compile-failures.md`](windows-compile-failures.md) |
+| Windows failures: scripts, CI, fetches | [`windows-script-failures.md`](windows-script-failures.md) |
 | GPU, toolchain, CI and cache failures | [`other-failures.md`](other-failures.md) |
 | Prerequisites, tests, roadmap, repository size, the hub's docs build | [`project-info.md`](project-info.md) |
 | Models and scenes outside the code: ModelANT, AssetANT, the SHA-256 lock | [`data-repositories.md`](data-repositories.md) |
