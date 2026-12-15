@@ -15,7 +15,7 @@ _fixture() {
   local d; d="$(mktemp -d)"
   mkdir -p "${d}/docs" "${d}/tools/gate" "${d}/linux/scripts"
   # The gate imports gate_scope.py at module level; without it a fixture gets a traceback, not a verdict.
-  cp "${GATE}" "${REPO_ROOT}/linux/scripts/quality_allow.py"      "${REPO_ROOT}/linux/scripts/gate_scope.py" "${d}/tools/gate/"
+  cp "${GATE}" "${REPO_ROOT}/docs/scripts/consumer_doc_links.py" "${REPO_ROOT}/linux/scripts/quality_allow.py"      "${REPO_ROOT}/linux/scripts/gate_scope.py" "${d}/tools/gate/"
   printf '# Guide\n\n<a id="stable"></a>\n## Real Heading\n\ntext\n' > "${d}/docs/guide.md"
   printf '# Index\n\n- [guide](guide.md)\n' > "${d}/docs/INDEX.md"
   printf '.. toctree::\n\n   guide\n' > "${d}/docs/index.rst"

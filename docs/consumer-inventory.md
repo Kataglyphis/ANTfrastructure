@@ -182,6 +182,32 @@ disabled ratchets or suppressed failure:
    cannot safely grade that call from partial YAML. A detected lint call with
    inactive or nonfatal settings also fails. Malformed workflows with no lint
    reference remain advisory here; their syntax is owned by the workflow lint.
+6. **A consumer links a hub page the list does not record.** The run below
+   is stale, or the consumer links a page or heading the hub no longer has.
+
+## Hub pages consumers link
+
+A consumer's `AGENTS.md` and docs link hub pages and headings. A rename in the
+hub breaks those links at the consumer's next pin, and its doc-link lint goes red.
+`docs/scripts/consumer-doc-links.txt` records each linked page and heading with
+the consumers that link it. The `doc-links` gate fails when a recorded target no
+longer exists in the hub.
+
+To rename a linked page, leave the old page or heading as a short stub that
+links the new place. Move the consumers, refresh the list, then delete the stub.
+Refresh the list from local checkouts:
+
+```bash
+python3 docs/scripts/consumer_doc_links.py --local-root ~/GitHub --write
+```
+
+Rows of consumers not checked out stay as recorded. A link that is already
+broken is never recorded; the refresh prints it as the consumer's defect and
+exits 1. The weekly inventory run scans every clone the same way. It fails on a
+link the list lacks and warns on a link the hub already lacks.
+
+The scan reads tracked text outside `third_party/`. It does not see a page named
+without its `ANTfrastructure/` prefix, or a heading cited only in prose with `§`.
 
 ## Keeping the list true
 
