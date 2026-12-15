@@ -534,7 +534,19 @@ normal authenticated configuration. See the [local proof workflow](gate-operatio
 
 **Cause.** `windows/Dockerfile` mounted `C:\flet-client-pub` as a cache mount and pointed `PUB_CACHE` at it. pub writes into `_temp` and renames each entry into the cache. On the mount, the state an earlier RUN left behind breaks that create-then-rename with `os error 3`, the same loss as [the disk-level note](windows-build-resources.md) records. Not established: which earlier RUN left the `_temp` tree.
 
-**Fix.** The mount is gone. `PUB_CACHE` is `C:\temp\flet-pub`, the RUN's own scratch, the same move the IREE build made for its FetchContent. The cost: pub downloads its packages on every build; the lock pins the versions. Tests: `FletClient.Install.Tests.ps1` asserts the mount is absent and `PUB_CACHE` names the scratch path. Mutation entries: `windows.dockerfile.flet-pub-cache-mount-back` and `windows.dockerfile.flet-pub-cache-dir-back`. Not covered: whether the download time is acceptable for the warm lane. The next chain run past the final stage is the proof.
+**Fix.** The mount is gone. `PUB_CACHE` is `C:\temp\flet-pub`, the RUN's own scratch, the same move the IREE build made for its FetchContent. The cost: pub downloads its packages on every build; the lock pins the versions. Tests: `FletClient.Install.Tests.ps1` asserts the mount is absent and `PUB_CACHE` names the scratch path. Mutation entries: `flet-build.dockerfile-flet-pub-cache-mount-back` and `flet-build.dockerfile-flet-pub-cache-dir-back`. Not covered: whether the download time is acceptable for the warm lane. The next chain run past the final stage is the proof.
+
+### The arm64 final RUN cannot find `C:\opt\OrchestrANT\.venv\Scripts\python.exe`
+
+**Symptom.** On the arm64 chain, the `final` stage stops in the flet client install: `Invoke-FletTrim` reports that the term `C:\opt\OrchestrANT\.venv\Scripts\python.exe` is not recognized.
+
+**Cause.** `windows/Dockerfile` ran the trim with the OrchestrANT venv's python. The torch stage creates that venv, and the cross lane drops the torch stage, so on arm64 `final` builds on media and the venv does not exist.
+
+**Fix.** The trim runs with `$env:PYTHON_BUILD_BIN\python.exe`, the host CPython that the toolchain stage puts on every lane. The trim script needs only the standard library.
+
+**Tests.** `FletClient.Install.Tests.ps1` asserts the call, that the Dockerfile names no OrchestrANT venv, and that the toolchain stage still sets `PYTHON_BUILD_BIN`. Mutant `flet-build.dockerfile-trim-python-venv-back`.
+
+**Not covered.** A real arm64 `final` build; the next arm64 chain proves it.
 
 ### `Cannot process argument transformation on parameter 'ReleaseDir'` after the flet build
 
@@ -544,7 +556,7 @@ normal authenticated configuration. See the [local proof workflow](gate-operatio
 
 **Fix.** Both helpers end in `| Out-Host`, which [the native-output invariant](windows-build-invariants.md#a-functions-native-output-becomes-part-of-its-return-value) requires. The output still reaches the RUN log.
 
-**Tests.** `FletClient.Install.Tests.ps1`, Describe `Build-FletClient with tools that print`: the real helpers run against stand-ins that print, and the test asserts that one path comes back. The older tests mock both helpers, so they never saw the leak. Mutation entries `windows.flet-client.flutter-stdout-leaks-back` and `windows.flet-client.trim-stdout-leaks-back` both bite.
+**Tests.** `FletClient.Install.Tests.ps1`, Describe `Build-FletClient with tools that print`: the real helpers run against stand-ins that print, and the test asserts that one path comes back. The older tests mock both helpers, so they never saw the leak. Mutation entries `flet-build.client-flutter-stdout-leaks-back` and `flet-build.client-trim-stdout-leaks-back` both bite.
 
 **Not covered.** The real flutter output. The MSB8029 warnings: the build directory sits in the container's temp path, and the build still exited 0. Value-returning helpers in other `windows/scripts/` files that run native tools without a sink.
 
@@ -1477,7 +1489,7 @@ count those warnings as the library's in a warning ratchet; do not drop SYSTEM.
 
 **Cause.** Not yet proven. The depayloader passes inter frames before any keyframe, which the patch fixes at stream start. The loss stall is still open. Ruled out: the `request-keyframe` default. A chain built with it (`cpu-chain-console-20261212-011721.txt`) fails the same smoke test. The lab numbers that favoured it (`Test-Vp8DepayLoss.ps1`) did not carry into the chain. Open suspects: the sender (`webrtcsink` with `keyframe-mode=disabled`, `keyframe-max-dist=2000`, CBR at a 150 ms buffer) and the `DISCONT` flag after each reset. Proof: a probe, not yet run.
 
-**Fix.** The gst-plugins-rs patch `windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch`, applied by `Build-GstreamerFromSource.ps1` (Phase 8b) before cargo, makes the stream-start change. Before the stream's first keyframe, the depayloader drops inter frames and requests one upstream; a `seen_keyframe` flag keeps `reset()` from re-arming that wait. `request-keyframe` keeps its upstream default. [`Test-GstRsPatchUnit.ps1`](windows-script-reference.md#test-gstrspatchunitps1) is red on the reverted depayloader and green with the patch. The WebRTC wiring test and mutation `gstreamer-webrtc.vp8-stream-start-wait` guard the wait. This fix does not clear the smoke failure; [the swallowed EOS](#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos) does.
+**Fix.** The gst-plugins-rs patch `windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch`, applied by `Build-GstreamerFromSource.ps1` (Phase 8b) before cargo, makes the stream-start change. Before the stream's first keyframe, the depayloader drops inter frames and requests one upstream; a `seen_keyframe` flag keeps `reset()` from re-arming that wait. `request-keyframe` keeps its upstream default. [`Test-GstRsPatchUnit.ps1`](windows-script-reference.md#test-gstrspatchunitps1) is red on the reverted depayloader and green with the patch. The WebRTC wiring test and mutation `gst.webrtc-vp8-stream-start-wait` guard the wait. This fix does not clear the smoke failure; [the swallowed EOS](#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos) does.
 
 **Not covered.** The loss path and the sender's answer to a keyframe request: the unit probe checks only the stream-start wait, and the pipeline is covered by the smoke gate and `Test-Vp8DepayLoss.ps1`, not by the unit probe ([upstream-windows-patches.md](upstream-windows-patches.md)).
 

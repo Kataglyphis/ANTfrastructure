@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The arm64 final stage trims Flet with the host CPython; PR #745's gates
+
+- Arm64 run `20261215-003516` failed in `final`: `Invoke-FletTrim` could not find `C:\opt\OrchestrANT\.venv\Scripts\python.exe`. The cross lane drops the torch stage that makes that venv. The trim now runs with `$env:PYTHON_BUILD_BIN\python.exe`; test in `FletClient.Install.Tests.ps1`, mutant `flet-build.dockerfile-trim-python-venv-back`.
+- `Test-PyavClangToolchain.ps1` is split into functions; its script body was at cyclomatic 19, over the limit of 15.
+- 45 mutation ids move into declared families (`gst`, `variant-chain`, `rocm-stack`, `host`, `flet-build`), so the gate-registry check passes without new declarations.
+- `OrtWebGpu.ps1` builds the ORT path with a backslash instead of `Join-Path`, which fails on Linux for a `C:` path.
+
 ## 2026-12-14 — Windows re-uploads failed S3 writes
 
 - Arm64 run `20261214-220443` failed in `media-merge` (GStreamer): `sccache-s3-check| FAIL: 37 write(s) to the S3 level failed, and this lane re-uploads none`. The server log shows `write close failed Unexpected (temporary)` and os error 10054 from Garage, all between 22:25:38 and 22:26:23 UTC, while the rocm image upload ran. It is the second such stop after CPU run `20261211-120539`.
@@ -221,7 +228,7 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 
 **Fix.** `002-basedepay-return-push-error.patch` returns the push error. It applies alone and after 001. Details: [windows-failures.md](docs/windows-failures.md#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos).
 
-**Tests.** The unit test `test_vp8_depay_returns_downstream_eos`. `Test-Vp8DepayKeyframeUnit.ps1` became `Test-GstRsPatchUnit.ps1`, which reverts each fix in turn (`gst-rs-patch-unit.run.txt`). The reverted base class fails exactly the new test (`left: Ok(Ok)`, `right: Err(Eos)`), and the reverted VP8 depayloader exactly its 2 tests. With every fix, 193 lib tests pass, 6 of them vp8, with no warnings in the changed files. The wiring It now checks every patch in the folder. Mutations `gstreamer-webrtc.basedepay-patch-wired` and `gstreamer-webrtc.basedepay-returns-push-error` bite.
+**Tests.** The unit test `test_vp8_depay_returns_downstream_eos`. `Test-Vp8DepayKeyframeUnit.ps1` became `Test-GstRsPatchUnit.ps1`, which reverts each fix in turn (`gst-rs-patch-unit.run.txt`). The reverted base class fails exactly the new test (`left: Ok(Ok)`, `right: Err(Eos)`), and the reverted VP8 depayloader exactly its 2 tests. With every fix, 193 lib tests pass, 6 of them vp8, with no warnings in the changed files. The wiring It now checks every patch in the folder. Mutations `gstreamer-webrtc.basedepay-patch-wired` and `gst.webrtc-basedepay-returns-push-error` bite.
 
 **Proof.** The chain `cpu-chain-console-20261213-122223.txt`, resumed at media-merge, exited 0 in 43:02. Its smoke gate passed 298 assertions with 2 skipped, including `[PASS] WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 VP8 frames`, and the build log shows `Applying patch: gst-plugins-rs: basedepay returns the push error`. The one acceptance miss was a teardown `ERROR:` inside a `[WARN]`, fixed in the entry above.
 
@@ -259,9 +266,9 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 
 **Fix.** `001-vp8depay-keyframe-first.patch` waits for and requests the first keyframe at stream start, and keeps `request-keyframe` at its upstream default (false). Details: [windows-failures.md](docs/windows-failures.md#vp8-loopback-decodes-nothing-rtpvp8depay2-starts-without-a-keyframe).
 
-**Tests.** The unit test `test_vp8_waits_for_keyframe`; the WebRTC wiring It in `SourceBuild.GstreamerWebRtc.Tests.ps1`; mutation `gstreamer-webrtc.vp8-stream-start-wait`. `Test-Vp8DepayKeyframeUnit.ps1` is red on the reverted depayloader and green with the patch (191 lib tests ok, 4 of them vp8, no warnings in the changed files).
+**Tests.** The unit test `test_vp8_waits_for_keyframe`; the WebRTC wiring It in `SourceBuild.GstreamerWebRtc.Tests.ps1`; mutation `gst.webrtc-vp8-stream-start-wait`. `Test-Vp8DepayKeyframeUnit.ps1` is red on the reverted depayloader and green with the patch (191 lib tests ok, 4 of them vp8, no warnings in the changed files).
 
-**Proof.** Pending: a probe that isolates the cause, then a `:winamd64` chain with smoke green. CON241 stays open until then. IPv4-only probe (`Test-Vp8IcePairV4Only.ps1`, IPv6 candidates dropped on both sides): the stall stays, so the IPv6 link-local pair is not the cause. Packet count probe (`Test-Vp8PacketCount.ps1`): the sender's sent count and the consumer's received count match at every second, and the consumer reports zero packets lost, so the transport delivers; the stall sits after webrtcbin. Jitter-buffer probe (`Test-Vp8JitterBuffer.ps1`): output flows for the whole run with no sequence break, so the stall is downstream of the jitter buffer. Fix: the depayloader's upstream `assert!(state.pending_frame.is_empty())` panicked when a frame start came before the previous frame's end (a lost marker); the patch now drops the incomplete frame. Regression test `test_vp8_new_frame_start_drops_incomplete_frame` (red without the fix, green with it: 192 lib tests ok, 5 vp8). Mutation `gstreamer-webrtc.vp8-incomplete-frame-drop` bites. Depayloader probe (`Test-Vp8DepayProbe.ps1`, shipped patch): 30 frames a second out for the whole run, no drops. Decoder log: a reconfigure at 0.49 s, then `flow error eos` at 2.15 s and multiqueue drops every buffer after it. EOS trace: the 60-frame EOS (`identity eos-after=60`) is by design; the consumer still does not finish. One run exited 1: `assert!(state.pending_frame.is_empty())` in rtpvp8depay2 (upstream, HEAD line 324) panicked at 21.5 s, before an ICE transport error.
+**Proof.** Pending: a probe that isolates the cause, then a `:winamd64` chain with smoke green. CON241 stays open until then. IPv4-only probe (`Test-Vp8IcePairV4Only.ps1`, IPv6 candidates dropped on both sides): the stall stays, so the IPv6 link-local pair is not the cause. Packet count probe (`Test-Vp8PacketCount.ps1`): the sender's sent count and the consumer's received count match at every second, and the consumer reports zero packets lost, so the transport delivers; the stall sits after webrtcbin. Jitter-buffer probe (`Test-Vp8JitterBuffer.ps1`): output flows for the whole run with no sequence break, so the stall is downstream of the jitter buffer. Fix: the depayloader's upstream `assert!(state.pending_frame.is_empty())` panicked when a frame start came before the previous frame's end (a lost marker); the patch now drops the incomplete frame. Regression test `test_vp8_new_frame_start_drops_incomplete_frame` (red without the fix, green with it: 192 lib tests ok, 5 vp8). Mutation `gst.webrtc-vp8-incomplete-frame-drop` bites. Depayloader probe (`Test-Vp8DepayProbe.ps1`, shipped patch): 30 frames a second out for the whole run, no drops. Decoder log: a reconfigure at 0.49 s, then `flow error eos` at 2.15 s and multiqueue drops every buffer after it. EOS trace: the 60-frame EOS (`identity eos-after=60`) is by design; the consumer still does not finish. One run exited 1: `assert!(state.pending_frame.is_empty())` in rtpvp8depay2 (upstream, HEAD line 324) panicked at 21.5 s, before an ICE transport error.
 
 ## 2026-12-12 — Windows meson setup: cairo and devtools arguments were invalid
 
@@ -299,7 +306,7 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 
 **Fix.** Both helpers end in `| Out-Host`, as [the native-output invariant](docs/windows-build-invariants.md#a-functions-native-output-becomes-part-of-its-return-value) requires. Details: [windows-failures.md](docs/windows-failures.md).
 
-**Tests.** `FletClient.Install.Tests.ps1`: the new Describe `Build-FletClient with tools that print` runs the real helpers against stand-ins that print. Mutation entries `windows.flet-client.flutter-stdout-leaks-back` and `windows.flet-client.trim-stdout-leaks-back` both bite.
+**Tests.** `FletClient.Install.Tests.ps1`: the new Describe `Build-FletClient with tools that print` runs the real helpers against stand-ins that print. Mutation entries `flet-build.client-flutter-stdout-leaks-back` and `flet-build.client-trim-stdout-leaks-back` both bite.
 
 **Not covered.** The outcome of the chain after this fix: the restart is the proof. Value-returning helpers in other `windows/scripts/` files that run native tools without a sink; this change does not audit them.
 
@@ -311,7 +318,7 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 
 **Fix.** The mount is removed. `PUB_CACHE` is `C:\temp\flet-pub`, the RUN's own scratch. Details: [windows-failures.md](docs/windows-failures.md).
 
-**Tests.** `FletClient.Install.Tests.ps1`: 15/15 pass. The test now asserts the mount is absent. Mutation entries `windows.dockerfile.flet-pub-cache-mount-back` and `windows.dockerfile.flet-pub-cache-dir-back` both bite.
+**Tests.** `FletClient.Install.Tests.ps1`: 15/15 pass. The test now asserts the mount is absent. Mutation entries `flet-build.dockerfile-flet-pub-cache-mount-back` and `flet-build.dockerfile-flet-pub-cache-dir-back` both bite.
 
 **Not covered.** Whether the final stage passes end to end; the restart is the proof. The download time for pub packages on every build.
 

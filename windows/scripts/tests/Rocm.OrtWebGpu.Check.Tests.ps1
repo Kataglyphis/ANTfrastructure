@@ -59,7 +59,7 @@ Describe 'rocm-checks\OrtWebGpu.ps1: the spike mode, the DXC DLLs and each inter
             Assert-Match 'cannot be graded' ((& $grade $m '') -join '') 'no EXPECT_ROCM_SPIKES'
             Assert-Match 'ORT_WEBGPU=1, EXPECT_ROCM_SPIKES=0: an onnx stage from the other spike mode' ((& $grade $m '0') -join '') 'stale parent'
             Set-OrtWebGpuFixtureFile -Dir $dir -RelativePath 'bin\dxil.dll' -Content 'leftover'
-            Assert-Match 'bin\\dxil\.dll ships, but nothing loads it since ORT v1\.31\.0' ((& $grade $m '1') -join '') 'a leftover dxil.dll'
+            Assert-Match 'bin[\\/]dxil\.dll ships, but nothing loads it since ORT v1\.31\.0' ((& $grade $m '1') -join '') 'a leftover dxil.dll'
             Remove-Item (Join-Path $dir 'bin\dxil.dll')
             Set-OrtWebGpuFixtureFile -Dir $dir -RelativePath 'bin\dxcompiler.dll' -Content 'swapped'
             Assert-Match 'bin\\dxcompiler\.dll is [0-9a-f]{64}, the build staged' ((& $grade $m '1') -join '') 'other bytes'

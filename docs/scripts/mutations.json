@@ -34465,7 +34465,7 @@
   "why": "a fixed run dir name makes every RUN reuse the names an earlier RUN populated"
  },
  {
-  "id": "windows.flet-client.flutter-stdout-leaks-back",
+  "id": "flet-build.client-flutter-stdout-leaks-back",
   "target": "windows/scripts/build/Install-FletClient.ps1",
   "find": "& $Flutter --suppress-analytics @Arguments | Out-Host",
   "replace": "& $Flutter --suppress-analytics @Arguments",
@@ -34473,7 +34473,7 @@
   "why": "a flutter line on the success stream becomes the return value, and a [string] parameter refuses the array"
  },
  {
-  "id": "windows.flet-client.trim-stdout-leaks-back",
+  "id": "flet-build.client-trim-stdout-leaks-back",
   "target": "windows/scripts/build/Install-FletClient.ps1",
   "find": "& $Python -I $TrimScript --client $ClientDir | Out-Host",
   "replace": "& $Python -I $TrimScript --client $ClientDir",
@@ -34481,7 +34481,7 @@
   "why": "the trim's stdout joins the return value the same way flutter's does"
  },
  {
-  "id": "windows.dockerfile.flet-pub-cache-mount-back",
+  "id": "flet-build.dockerfile-flet-pub-cache-mount-back",
   "target": "windows/Dockerfile",
   "find": "& 'C:\\temp\\nsis-install\\Install-Nsis.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\\nsis'; `",
   "replace": "--mount=type=cache,target=C:\\flet-client-pub,id=flet-client-pub-winamd64,sharing=locked `\n    & 'C:\\temp\\nsis-install\\Install-Nsis.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\\nsis'; `",
@@ -34489,7 +34489,7 @@
   "why": "a whole-directory cache mount under pub's cache makes its create-then-rename fail with os error 3"
  },
  {
-  "id": "windows.dockerfile.flet-pub-cache-dir-back",
+  "id": "flet-build.dockerfile-flet-pub-cache-dir-back",
   "target": "windows/Dockerfile",
   "find": "$env:PUB_CACHE = 'C:\\temp\\flet-pub'; `",
   "replace": "$env:PUB_CACHE = 'C:\\flet-client-pub'; `",
@@ -75456,7 +75456,7 @@
   "why": "the twin ends with 0.4 GB of scratch, too little for a second wheel copy"
  },
  {
-  "id": "torch-rocm.logged-stream-not-returned",
+  "id": "rocm-stack.torch-logged-stream-not-returned",
   "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
   "find": "| Tee-Object -FilePath $log | Out-Host",
   "replace": "| Tee-Object -FilePath $log",
@@ -75464,7 +75464,7 @@
   "why": "a build stream in the pipeline turned the venv path into an array and failed the rocm torch build venv phase"
  },
  {
-  "id": "torch-rocm.build-venv-cmake-unpinned",
+  "id": "rocm-stack.torch-build-venv-cmake-unpinned",
   "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
   "find": "-r requirements-build.txt build cmake==$(\"$CmakeVersion\".Trim())\"",
   "replace": "-r requirements-build.txt build\"",
@@ -75472,7 +75472,7 @@
   "why": "an unpinned build venv took CMake 4.5.1, which refuses torch 2.15's GNU-frontend HIP beside clang-cl"
  },
  {
-  "id": "torch-rocm.build-venv-cmake-reaches-4-5",
+  "id": "rocm-stack.torch-build-venv-cmake-reaches-4-5",
   "target": "linux/scripts/01-core/tool-pins.env",
   "find": "TORCH_ROCM_CMAKE_VERSION=4.4.5",
   "replace": "TORCH_ROCM_CMAKE_VERSION=4.5.1",
@@ -75480,7 +75480,7 @@
   "why": "CMake 4.5's re-include frontend check fails the rocm torch configure at enable_language(HIP)"
  },
  {
-  "id": "driver.rocm-torch-cmake-pin-not-forwarded",
+  "id": "rocm-stack.driver-rocm-torch-cmake-pin-not-forwarded",
   "target": "windows/Build-Buildkit.ps1",
   "find": "            if ($ToolPinTable.ContainsKey('TORCH_ROCM_CMAKE_VERSION')) { $torchArgs['TORCH_ROCM_CMAKE_VERSION'] = $ToolPinTable['TORCH_ROCM_CMAKE_VERSION'] }\n",
   "replace": "",
@@ -75488,7 +75488,7 @@
   "why": "the rocm torch stage would fall back to the ARG default and never see a tool-pins.env bump"
  },
  {
-  "id": "driver.rocm-torch-cmake-pin-not-read",
+  "id": "rocm-stack.driver-rocm-torch-cmake-pin-not-read",
   "target": "windows/Build-Buildkit.ps1",
   "find": " -ToolPinTable (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'TORCH_ROCM_CMAKE_VERSION')))",
   "replace": "))",
@@ -75504,7 +75504,7 @@
   "why": "a tag missing from the inspect case would end green with no stamp"
  },
  {
-  "id": "chain.push-beside-next-build-by-default",
+  "id": "variant-chain.push-beside-next-build-by-default",
   "target": "windows/Invoke-BkVariantChain.ps1",
   "find": "$ConcurrentPush = -not $SerialPush",
   "replace": "$ConcurrentPush = [bool]$SerialPush",
@@ -75512,7 +75512,7 @@
   "why": "every upload would wait inside its own build again, the opposite of the owner's standard"
  },
  {
-  "id": "chain.repository-from-versions-env",
+  "id": "variant-chain.repository-from-versions-env",
   "target": "windows/Invoke-BkVariantChain.ps1",
   "find": "['IMAGE_REGISTRY_PREFIX']",
   "replace": "['IMAGE_REGISTRY']",
@@ -75520,7 +75520,7 @@
   "why": "a chain without -Repository would have no package to push to"
  },
  {
-  "id": "chain.unbound-build-arg-dropped",
+  "id": "variant-chain.unbound-build-arg-dropped",
   "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
   "find": "BuildArg = [string[]]@($Request.BuildArg | Where-Object { $_ });",
   "replace": "BuildArg = $Request.BuildArg;",
@@ -75528,7 +75528,7 @@
   "why": "a plain chain run must not hand the driver an empty -BuildArg"
  },
  {
-  "id": "chain.rocm-only-stages-filtered",
+  "id": "variant-chain.rocm-only-stages-filtered",
   "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
   "find": "($Name -eq 'rocm' -or $_ -notin 'migraphx', 'llama')",
   "replace": "$true",
@@ -75536,7 +75536,7 @@
   "why": "the driver refuses migraphx and llama named on a non-rocm variant"
  },
  {
-  "id": "chain.unnamed-stages-unbound",
+  "id": "variant-chain.unnamed-stages-unbound",
   "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
   "find": "    if ($own.Count -gt 0) { $build['Stages'] = $own }\n",
   "replace": "    $build['Stages'] = $own\n",
@@ -75544,7 +75544,7 @@
   "why": "a bound -Stages makes the driver refuse torch on arm64 and the rocm-only stages elsewhere"
  },
  {
-  "id": "chain.null-stages-unbound",
+  "id": "variant-chain.null-stages-unbound",
   "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
   "find": "Where-Object { $_ -and (",
   "replace": "Where-Object { (",
@@ -77445,7 +77445,7 @@
   "timeout": 45
  },
  {
-  "id": "gstreamer-webrtc.rs-patch-folder-wired",
+  "id": "gst.webrtc-rs-patch-folder-wired",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "Invoke-GstRustPatchFolder -PatchDir (Join-Path $scriptAssetRoot 'patches\\gst-plugins-rs') -SourceDir $rsSrcDir",
   "replace": "Write-Host 'gst-plugins-rs patches not applied'",
@@ -77453,7 +77453,7 @@
   "why": "the patch folder must land after the gst-plugins-rs clone and before cargo, or the plugins ship without the keyframe, flow-return and signaller fixes"
  },
  {
-  "id": "gstreamer-webrtc.rs-patch-folder-refuses-empty",
+  "id": "gst.webrtc-rs-patch-folder-refuses-empty",
   "target": "windows/scripts/modules/WindowsFolderList.Common.psm1",
   "find": "if ($files.Count -eq 0) { throw \"${Owner}: no $Filter in $Dir\" }",
   "replace": "if ($false) { throw \"${Owner}: no $Filter in $Dir\" }",
@@ -77461,7 +77461,7 @@
   "why": "a missing or emptied patch folder must stop the build, not ship the plugins without their fixes"
  },
  {
-  "id": "gstreamer-wayland.vulkan-windowing-x11",
+  "id": "gst.wayland-vulkan-windowing-x11",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:vulkan-windowing=x11',",
   "replace": "'-Dgst-plugins-bad:vulkan-windowing=auto',",
@@ -77470,7 +77470,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-wayland.va-disabled",
+  "id": "gst.wayland-va-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:va=disabled',",
   "replace": "'-Dgst-plugins-bad:va=auto',",
@@ -77479,7 +77479,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.good-cairo-disabled",
+  "id": "gst.cairo-good-cairo-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-good:cairo=disabled',",
   "replace": "'-Dgst-plugins-good:cairo=auto',",
@@ -77488,7 +77488,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.base-pango-disabled",
+  "id": "gst.cairo-base-pango-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-base:pango=disabled',",
   "replace": "'-Dgst-plugins-base:pango=auto',",
@@ -77497,7 +77497,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.bad-analyticsoverlay-disabled",
+  "id": "gst.cairo-bad-analyticsoverlay-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:analyticsoverlay=disabled',",
   "replace": "'-Dgst-plugins-bad:analyticsoverlay=auto',",
@@ -77506,7 +77506,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.bad-rsvg-disabled",
+  "id": "gst.cairo-bad-rsvg-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:rsvg=disabled',",
   "replace": "'-Dgst-plugins-bad:rsvg=auto',",
@@ -77515,7 +77515,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.bad-ttml-disabled",
+  "id": "gst.cairo-bad-ttml-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:ttml=disabled',",
   "replace": "'-Dgst-plugins-bad:ttml=auto',",
@@ -77524,7 +77524,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.python-disabled",
+  "id": "gst.cairo-python-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dpython=disabled',",
   "replace": "'-Dpython=auto',",
@@ -77533,7 +77533,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.devtools-disabled",
+  "id": "gst.cairo-devtools-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Ddevtools=disabled',",
   "replace": "'-Ddevtools=auto',",
@@ -77542,7 +77542,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.no-cairo-win32-arg",
+  "id": "gst.cairo-no-cairo-win32-arg",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:wayland=disabled',",
   "replace": "'-Dgst-plugins-bad:wayland=disabled',\n        '-Dcairo:win32=disabled',",
@@ -77551,7 +77551,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.no-devtools-dots-viewer-arg",
+  "id": "gst.cairo-no-devtools-dots-viewer-arg",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:wayland=disabled',",
   "replace": "'-Dgst-plugins-bad:wayland=disabled',\n        '-Dgst-devtools:dots-viewer=disabled',",
@@ -77560,7 +77560,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-webrtc.vp8-stream-start-wait",
+  "id": "gst.webrtc-vp8-stream-start-wait",
   "target": "windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch",
   "find": "+            if !frame_header.is_keyframe && !self.seen_keyframe.load(Ordering::Relaxed) {",
   "replace": "+            if false && !self.seen_keyframe.load(Ordering::Relaxed) {",
@@ -77569,7 +77569,7 @@
   "timeout": 300
  },
  {
-  "id": "gstreamer-webrtc.vp8-incomplete-frame-drop",
+  "id": "gst.webrtc-vp8-incomplete-frame-drop",
   "target": "windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch",
   "find": "+                state.pending_frame.clear();",
   "replace": "+                // clear removed",
@@ -77857,7 +77857,7 @@
   "why": "a running maintenance task is never revoked"
  },
  {
-  "id": "gstreamer-webrtc.basedepay-returns-push-error",
+  "id": "gst.webrtc-basedepay-returns-push-error",
   "target": "windows/scripts/patches/gst-plugins-rs/002-basedepay-return-push-error.patch",
   "find": "+                return Err(err);",
   "replace": "+                // return removed",
@@ -77866,7 +77866,7 @@
   "timeout": 300
  },
  {
-  "id": "host-output-streams.no-out-host",
+  "id": "host.output-streams-no-out-host",
   "target": "windows/scripts/host/Set-Rdna4Gpu.ps1",
   "find": "        Select-Object $Property | Format-Table -AutoSize | Out-String -Stream | ForEach-Object { Write-Host $_ }",
   "replace": "        Select-Object $Property | Format-Table -AutoSize | Out-Host",
@@ -78027,7 +78027,7 @@
   "why": "a full prune leaves no idle record, and the after-snapshot must still count it"
  },
  {
-  "id": "host-maintenance.empty-sum",
+  "id": "host.maintenance-empty-sum",
   "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
   "find": "    return $total",
   "replace": "    return (@($InputObject) | Measure-Object -Sum).Sum",
@@ -78083,7 +78083,7 @@
   "why": "only the leftovers step may remove a store husk"
  },
  {
-  "id": "host-maintenance.optional-value-absent",
+  "id": "host.maintenance-optional-value-absent",
   "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
   "find": "    if ($null -eq $property) { return $null }",
   "replace": "",
@@ -78091,7 +78091,7 @@
   "why": "an absent member must read as null, or StrictMode fails the whole store inventory"
  },
  {
-  "id": "host-maintenance.optional-value-whole",
+  "id": "host.maintenance-optional-value-whole",
   "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
   "find": "    return , $property.Value",
   "replace": "    return $property.Value",
@@ -78099,7 +78099,7 @@
   "why": "a one-element array value must not unroll into its element"
  },
  {
-  "id": "host-maintenance.record-labels-optional",
+  "id": "host.maintenance-record-labels-optional",
   "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
   "find": "$label = if ($null -ne $labels) { $labels.PSObject.Properties[(Get-HostDisposableContainerLabel)] }",
   "replace": "$label = if ($null -ne $Container.Config.Labels) { $Container.Config.Labels.PSObject.Properties[(Get-HostDisposableContainerLabel)] }",
@@ -78107,7 +78107,7 @@
   "why": "a BuildKit step container has no Config.Labels member, and a strict read failed the live reclaim"
  },
  {
-  "id": "host-maintenance.distinct-list",
+  "id": "host.maintenance-distinct-list",
   "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
   "find": "if (@($Value | Sort-Object -Unique).Count -ne @($Value).Count) { throw $Message }",
   "replace": "if ($false) { throw $Message }",
@@ -78115,7 +78115,7 @@
   "why": "a repeated husk path or manifest file would be planned or trusted twice"
  },
  {
-  "id": "image-inventory.line-tag-one-field",
+  "id": "host.image-inventory-line-tag-one-field",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": "(?<tag>[^|]*)",
   "replace": "(?<tag>.*)",
@@ -78123,7 +78123,7 @@
   "why": "a line with an extra leading field must be refused, not read with a merged tag"
  },
  {
-  "id": "image-inventory.line-size-one-field",
+  "id": "host.image-inventory-line-size-one-field",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": "(?<size>[^|]*)",
   "replace": "(?<size>.*)",
@@ -78131,7 +78131,7 @@
   "why": "a line with an extra field after the size must be refused"
  },
  {
-  "id": "image-inventory.line-time-last-field",
+  "id": "host.image-inventory-line-time-last-field",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": ":\\d{2})[^|]*)$",
   "replace": ":\\d{2}).*)$",
@@ -78139,7 +78139,7 @@
   "why": "a line with an extra field after the creation time must be refused"
  },
  {
-  "id": "image-inventory.line-full-id",
+  "id": "host.image-inventory-line-full-id",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": "[0-9a-f]{64})",
   "replace": "[0-9a-f]{63,64})",
@@ -78147,7 +78147,7 @@
   "why": "Clear-DiskSpace binds the full image ID, so a short one must be refused"
  },
  {
-  "id": "image-inventory.line-case-sensitive",
+  "id": "host.image-inventory-line-case-sensitive",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": "$Line -cnotmatch",
   "replace": "$Line -notmatch",
@@ -78155,7 +78155,7 @@
   "why": "nerdctl prints a lower-case ID, so an upper-case one is not its output"
  },
  {
-  "id": "image-inventory.line-stamp-shape",
+  "id": "host.image-inventory-line-stamp-shape",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": "(?<stamp>\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})",
   "replace": "(?<stamp>.*?)",
@@ -78163,7 +78163,7 @@
   "why": "a missing creation time must be refused with the line, not by a DateTime parse error"
  },
  {
-  "id": "reclaim.protected-target-refused",
+  "id": "host.reclaim-protected-target-refused",
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "    if (-not (Test-Protected $Entry.Path)) { return $false }",
   "replace": "    return $false",
@@ -78211,7 +78211,7 @@
   "why": "only a -Replace carries the installed reader and store over"
  },
  {
-  "id": "gstreamer-webrtc.signaller-queues-before-stop",
+  "id": "gst.webrtc-signaller-queues-before-stop",
   "target": "windows/scripts/patches/gst-plugins-rs/003-signaller-queue-before-stop.patch",
   "find": "+            if let Err(err) = sender.try_send(msg) {",
   "replace": "+            if let Err(err) = sender.start_send(msg) {",
@@ -79561,5 +79561,13 @@
   "replace": ") { return $Check }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
   "why": "a missing level or unparsable stats must not be retried into a pass."
+ },
+ {
+  "id": "flet-build.dockerfile-trim-python-venv-back",
+  "target": "windows/Dockerfile",
+  "find": "-Python \"$env:PYTHON_BUILD_BIN\\python.exe\"",
+  "replace": "-Python 'C:\\opt\\OrchestrANT\\.venv\\Scripts\\python.exe'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-pub-mutation.json",
+  "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage"
  }
 ]

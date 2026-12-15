@@ -166,7 +166,7 @@ function Get-OrtWebGpuGenaiFinding {
     param([string]$Tag, [hashtable]$Report, [switch]$Deviceless)
 
     if ($Report['genai_error']) { return "${Tag}: import onnxruntime_genai failed: $($Report['genai_error'])" }
-    $capiOrt = [System.IO.Path]::GetFullPath((Join-Path "$($Report['capi'])" 'onnxruntime.dll'))
+    $capiOrt = [System.IO.Path]::GetFullPath("$($Report['capi'])\onnxruntime.dll")
     $genaiOrt = if ($Report['genai_ort']) { [System.IO.Path]::GetFullPath("$($Report['genai_ort'])") } else { '' }
     if (-not [string]::Equals($genaiOrt, $capiOrt, [StringComparison]::OrdinalIgnoreCase)) { "${Tag}: GenAI runs on '$genaiOrt', not this interpreter's WebGPU ORT '$capiOrt'" }
     if (-not (Test-OrtWebGpuOutcome "$($Report['genai_session'])" -Deviceless:$Deviceless)) { "${Tag}: GenAI's WebGPU model failed, and not for want of an adapter: $($Report['genai_session'])" }
