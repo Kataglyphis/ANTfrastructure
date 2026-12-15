@@ -20,6 +20,7 @@ help: ## List available targets
 
 hooks: ## Install the versioned git hooks (pre-commit fast gate, pre-push mutation coverage)
 	git config core.hooksPath linux/host-config/git-hooks
+	bash linux/host-config/merge-append-only.sh --install
 	@echo "core.hooksPath -> linux/host-config/git-hooks (pre-commit runs the 8-27s gate; its mutation step is SAMPLED)"
 	@echo "  pre-push adds doc numbers and comment size, staleness over the whole mutation manifest, then the push's own mutations"
 
