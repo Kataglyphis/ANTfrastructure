@@ -234,6 +234,7 @@ Common development targets:
    code-quality-tooling
    gate-operations
    gate-reports
+   line-endings
    mutation-gate
    cpp-and-python-tooling
    size-and-complexity-gates

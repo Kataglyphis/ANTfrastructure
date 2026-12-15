@@ -65,6 +65,19 @@ t_assert_contains "$(FAKE_IMAGE_DATE='' _doctor "${d}/clone")" "no local copy of
 t_assert_contains "$(FAKE_UV=0.0.1 _doctor "${d}/clone")" "uv on PATH is 0.0.1, the pin is ${UV_PIN}"
 t_assert_contains "$(FAKE_UV=0.0.1 _doctor "${d}/clone")" "stale item(s); nothing was changed"
 
+t_case "CRLF on disk over an LF blob, or core.autocrlf=true, is one line each"
+d="$(_clone)"
+git -C "${d}/clone" config core.autocrlf false
+printf 'one\n' > "${d}/clone/a.json" && git -C "${d}/clone" add a.json
+t_assert_contains "$(_doctor "${d}/clone")" "ok     tracked text is LF on disk"
+printf 'one\r\n' > "${d}/clone/a.json"
+t_assert_contains "$(_doctor "${d}/clone")" "STALE  1 tracked file(s) in ${d}/clone are LF in git but CRLF on disk"
+t_assert_eq 1 "$(t_rc _doctor "${d}/clone")" "a CRLF checkout is stale"
+printf 'a.json text eol=crlf\n' > "${d}/clone/.gitattributes"
+t_assert_contains "$(_doctor "${d}/clone")" "ok     tracked text is LF on disk" "eol=crlf asks for those bytes"
+git -C "${d}/clone" config core.autocrlf true
+t_assert_contains "$(_doctor "${d}/clone")" "STALE  core.autocrlf=true in ${d}/clone"
+
 t_case "a root that is not a checkout is a usage error, not a clean report"
 t_assert_eq 2 "$(t_rc bash "${DOCTOR}" "${work}")"
 t_assert_eq 2 "$(t_rc bash "${DOCTOR}")"

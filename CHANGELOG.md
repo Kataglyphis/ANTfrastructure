@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — A commit cannot turn an LF file CRLF, and agent clones are LF
+
+- On 2026-12-15 a commit from a `core.autocrlf=true` Windows clone stored `docs/scripts/mutations.json` and `linux/scripts/tests/binfmt-probe-receipts.json` as CRLF (89,000 lines). The same clones gave the hooks false mutant survivors and broke an extension-less fixture's shebang.
+- New preflight slug `crlf-blobs` (`linux/scripts/verify_blob_eol.py`): a text blob that carries CR where its base blob is LF fails. It grades committed blobs, so Linux CI gives the Windows verdict. Preflight grades `HEAD` against its merge-base with `origin/develop`, or against `HEAD^1` on develop; no base at all exits 2. The pre-commit hook runs it with `--staged`, over the staged files only, through the commit's own index. `-text`, `eol=crlf`, binary and new files pass; a base that already had CR passes. `linux-x64.yml`'s preflight checkout fetches two commits for the parent.
+- `linux/scripts/lib/clone-eol.sh` tells a CRLF checkout by its bytes as well as its config. `dev-doctor.sh` reports it as stale; `run-in-ci-image.sh` warns before it mounts such a clone from a Windows drive. Agent clones on Windows use `git -c core.autocrlf=false clone`, then `git config core.autocrlf false`; the global config stays as it is.
+- `test-blob-eol.sh` (new), `test-precommit-hook.sh`, `test-dev-doctor.sh` and `test-run-in-ci-image-wsl.sh` cover it; 20 mutants (`crlf-blobs.*`, `host.clone-eol-*`, `host.run-image-eol-*`). [`line-endings.md`](docs/line-endings.md) is the new page.
+
 ## 2026-12-15 — `python-static --strict` reports no ruff finding
 
 - The nine findings the strict report listed are fixed: three import blocks sorted (I001), four `noqa: E402` that no gate enables removed (RUF100), `Pattern` from `re` (UP035) and one nested `if` joined (SIM102). No behaviour changes.

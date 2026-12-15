@@ -163,6 +163,16 @@ PREFLIGHT_ONLY="${_FAST_SLUGS}" bash linux/scripts/preflight.sh || {
   exit 1
 }
 
+# Staged blobs against HEAD's only, so it stays cheap. See docs/line-endings.md#the-crlf-blobs-gate
+if [ -n "${_staged_any}" ]; then
+  echo "pre-commit: line endings of $(printf '%s\n' "${_staged_any}" | grep -c .) staged file(s)…"
+  # shellcheck disable=SC2086  # a multi-word PREFLIGHT_PYTHON is a command line
+  GIT_INDEX_FILE="${_index:-$(git rev-parse --git-path index)}" ${_PY} linux/scripts/verify_blob_eol.py --staged || {
+    echo "pre-commit: FAILED — a staged blob gained CR over an LF one (core.autocrlf damage)" >&2
+    exit 1
+  }
+fi
+
 # Lint only what is being committed: the whole tree costs 105s in shellcheck, a
 # handful of files costs nothing. (Do not start this comment with the tool's
 # name -- shellcheck parses such a line as a directive and errors out.)

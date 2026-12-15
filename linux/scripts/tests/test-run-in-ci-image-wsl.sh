@@ -171,4 +171,19 @@ _run
 t_assert_eq 0 "$?" "a submodule checkout's relative gitdir still runs"
 rm -f "${w}/repo/.git"
 
+t_case "a Windows-drive checkout with CRLF over LF blobs is warned about, and still runs"
+git init -q "${w}/repo" && git -C "${w}/repo" config core.autocrlf false
+printf 'one\n' > "${w}/repo/a.json" && git -C "${w}/repo" add a.json
+_run
+t_assert_eq 0 "$?" "an LF checkout runs"
+t_assert_no_grep "${w}/err" 'CRLF on disk'
+printf 'one\r\n' > "${w}/repo/a.json"
+_run
+t_assert_eq 0 "$?" "a warning, not a refusal"
+t_assert_grep "${w}/err" 'WARNING: 1 tracked file.* are LF in git but CRLF on disk'
+t_assert_grep "${w}/err" 'git -c core.autocrlf=false clone'
+UNAME=Linux UNAME_R="${WSL_KERNEL}" ROOT="" _run
+t_assert_no_grep "${w}/err" 'CRLF on disk' "an ext4 checkout is not scanned"
+rm -rf "${w}/repo/.git" "${w}/repo/a.json"
+
 t_summary
