@@ -406,9 +406,9 @@ Describe 'Free-threaded twin wiring' {
     It 'the media stages mount the module, the helper and the twin table, the merge names and COPYs the store, the image bakes both files (mutation)' {
         $media = Get-TwinWiringText 'windows\Dockerfile.media-builder'
         $mount = 'source=linux/scripts/02-toolchain/python/free-threaded-wheel.py,target=C:\bkmnt\free-threaded-wheel.py'
-        Assert-Equal 3 ([regex]::Matches($media, [regex]::Escape($mount))).Count 'ONNX, FFmpeg and media-tvm RUNs'
+        Assert-Equal 4 ([regex]::Matches($media, [regex]::Escape($mount))).Count 'ONNX, FFmpeg and the TVM and IREE RUNs'
         $table = 'source=linux/scripts/03-media/free-threaded-twins.txt,target=C:\bkmnt\free-threaded-twins.txt'
-        Assert-Equal 3 ([regex]::Matches($media, [regex]::Escape($table))).Count 'the twin table in the same three RUNs, one level above modules\'
+        Assert-Equal 4 ([regex]::Matches($media, [regex]::Escape($table))).Count 'the twin table in the same four RUNs, one level above modules\'
         Assert-Match 'WindowsPythonWheel\.Common\.psm1 `\s+C:\\bkmods\\' $media 'media buildmods carries the module'
         $merge = Get-TwinWiringText 'windows\Dockerfile.media-merge-builder'
         Assert-Match 'PYTHON_WHEELS_FREE_THREADED="C:\\runtime\\wheels-free-threaded"' $merge 'the image ENV'

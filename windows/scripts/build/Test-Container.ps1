@@ -1091,14 +1091,13 @@ function Invoke-SmokeNativeProvenance {
     }
 }
 
-# One loopback check for the smoke gate: 60 frames in 90 s, and the module's note is printed as a WARN.
+# One loopback check for the smoke gate: 60 frames in 90 s, then a clean consumer exit.
 function Assert-WebRtcLoopbackSmoke {
     param([string]$Name, [string]$LogDir, [string]$FailMessage, [string]$VideoCaps)
     Assert-Test -Name $Name -Condition {
         $loopback = @{ Frames = 60; TimeoutSeconds = 90; LogDir = $LogDir }
         if ($VideoCaps) { $loopback.VideoCaps = $VideoCaps }
-        $note = Assert-GstWebRtcLoopback @loopback
-        if ($note) { Write-Host "  [WARN] $note" -ForegroundColor Yellow }
+        Assert-GstWebRtcLoopback @loopback
         $true
     } -FailMessage $FailMessage
 }

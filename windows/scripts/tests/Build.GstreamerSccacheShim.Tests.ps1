@@ -29,9 +29,9 @@ exit 0
             Assert-Equal 'LIB=[]' $seen[0] 'built without the target''s libraries'
             Assert-True ($seen -contains '--target=x86_64-pc-windows-msvc') 'an x64 host exe on every lane'
             Assert-True ($seen -contains '-fuse-ld=lld') 'lld-link finds the host libraries itself'
-            $c = [IO.File]::ReadAllText((Join-Path $d shim sccache-shim.c))
-            Assert-True $c.Contains('sccache[] = L"C:\\Users\\X\\.cargo\\bin\\sccache.exe"') 'the sccache path, escaped for C'
-            Assert-True $c.Contains('L"\"%ls\" \"%ls\" %ls", sccache, compiler, p') 'sccache, then the compiler, then the caller''s arguments'
+            $c = [IO.File]::ReadAllText((Join-Path $d shim clang-cl-shim.c))
+            Assert-True $c.Contains('command[] = L"\"C:\\Users\\X\\.cargo\\bin\\sccache.exe\" \"' + ("$d\fake-cc.ps1" -replace '\\', '\\') + '\""') 'sccache, then the compiler, each quoted and escaped for C'
+            Assert-True $c.Contains('L"%ls %ls", command, p') 'the command, then the caller''s arguments'
             Assert-True $c.Contains('return (int)code;') 'the compile''s exit code is meson''s'
         }
     }
@@ -41,7 +41,7 @@ exit 0
             Set-Content -LiteralPath "$d\builder.ps1" -Value '[IO.File]::WriteAllText(("$args" -replace ''.*/Fe(\S+).*'', ''$1''), ''exe''); exit 0'
             $exe = New-SccacheCompilerShim -Sccache 'C:\s\sccache.exe' -Compiler 'C:\VS\bin\cl.exe' -OutDir "$d\shim" -ExeName 'cl.exe' -Builder "$d\builder.ps1" 6>$null
             Assert-Equal (Join-Path $d shim cl.exe) $exe 'setuptools finds cl.exe first on PATH'
-            Assert-True ([IO.File]::ReadAllText((Join-Path $d shim sccache-shim.c)).Contains('compiler[] = L"C:\\VS\\bin\\cl.exe"')) 'the shim runs the real cl.exe, not its builder'
+            Assert-True ([IO.File]::ReadAllText((Join-Path $d shim cl-shim.c)).Contains('command[] = L"\"C:\\s\\sccache.exe\" \"C:\\VS\\bin\\cl.exe\""')) 'the shim runs the real cl.exe, not its builder'
         }
     }
 

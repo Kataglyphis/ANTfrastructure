@@ -62,7 +62,7 @@ Describe 'Portable hidden maintenance instance controls' {
     It 'shares the active-task check at overlap and both revocation boundaries' {
         foreach ($entry in @(
             @{ Path = 'modules/WindowsStevedoreDelegation.Task.psm1'; Count = 1 }
-            @{ Path = 'host/Remove-StevedoreMaintenance.ps1'; Count = 2 }
+            @{ Path = 'modules/WindowsStevedoreDelegation.Security.psm1'; Count = 2 }
         )) {
             $ast = Get-TestScriptAst -ScriptPath (Join-Path (Get-RepoRoot) ('windows/scripts/' + $entry.Path))
             $calls = @($ast.FindAll({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -ceq 'Test-DelegatedMaintenanceTaskActive' }, $true))

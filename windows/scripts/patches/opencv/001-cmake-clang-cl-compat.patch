@@ -60,3 +60,18 @@ index 508ec79..b3b2e1b 100644
      if (CV_CLANG)
        # we remove -Winconsistent-missing-override and -Qunused-arguments
        # just in case we are compiling CUDA with gcc but OpenCV with clang
+diff --git a/cmake/OpenCVCompilerOptions.cmake b/cmake/OpenCVCompilerOptions.cmake
+--- a/cmake/OpenCVCompilerOptions.cmake
++++ b/cmake/OpenCVCompilerOptions.cmake
+@@ -514,9 +514,9 @@ macro(ocv_add_modules_compiler_options)
+   if(CV_GCC OR CV_CLANG OR CV_ICX)
+     ocv_check_flag_support(CXX "-Wcast-function-type-strict" _varname_cxx "")
+     if(${_varname_cxx})
+-      add_compile_options(-Wcast-function-type-strict)
++      add_compile_options($<$<NOT:$<COMPILE_LANGUAGE:CUDA>>:-Wcast-function-type-strict>)  # PATCHED: nvcc forwards it to cl.exe
+     endif()
+-    add_compile_options(-Wimplicit-fallthrough)
++    add_compile_options($<$<NOT:$<COMPILE_LANGUAGE:CUDA>>:-Wimplicit-fallthrough>)
+   endif()
+ endmacro()
+ 

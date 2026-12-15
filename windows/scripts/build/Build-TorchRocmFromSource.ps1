@@ -185,7 +185,8 @@ function Invoke-TorchRocmLogged {
     Write-Host "  log: $log"
     Push-Location $WorkingDir
     try {
-        & cmd.exe /s /c " $CommandLine 2>&1" | Tee-Object -FilePath $log
+        # Out-Host: the stream belongs to the console, never to a caller's return value.
+        & cmd.exe /s /c " $CommandLine 2>&1" | Tee-Object -FilePath $log | Out-Host
         $code = $LASTEXITCODE
     } finally { Pop-Location }
     if ($code -ne 0) { throw "$LogName failed (exit $code); full log: $log" }
@@ -218,9 +219,8 @@ function Install-TorchRocmBuiltWheel {
         [Parameter(Mandatory)][string]$LogPrefix, [Parameter(Mandatory)][string]$ImportCode, [string]$AbiTag = '')
     $wheel = Join-Path $SourceDir "dist\$(Get-TorchRocmWheelName -Distribution $Distribution -BuildVersion $BuildVersion -PythonTag $PythonTag -AbiTag $AbiTag)"
     if (-not (Test-Path -LiteralPath $wheel -PathType Leaf)) { throw "$Distribution build left no $wheel" }
-    # Out-Null: the streamed build output belongs to the console; this function returns the wheel path alone.
-    Invoke-TorchRocmLogged -CommandLine "uv pip install --python ""$Python"" --no-deps ""$wheel""" -WorkingDir $WorkDir -LogName "$LogPrefix-install.log" | Out-Null
-    Invoke-TorchRocmLogged -CommandLine """$Python"" -c ""$ImportCode""" -WorkingDir $WorkDir -LogName "$LogPrefix-import.log" | Out-Null
+    Invoke-TorchRocmLogged -CommandLine "uv pip install --python ""$Python"" --no-deps ""$wheel""" -WorkingDir $WorkDir -LogName "$LogPrefix-install.log"
+    Invoke-TorchRocmLogged -CommandLine """$Python"" -c ""$ImportCode""" -WorkingDir $WorkDir -LogName "$LogPrefix-import.log"
     return $wheel
 }
 
@@ -248,6 +248,13 @@ function Save-TorchRocmRuntimeWheel {
     }
 }
 
+function Get-TorchRocmBuildDepsCommand {
+    # torch's build requirements with cmake held at its pin; see docs/windows-rocm.md § The build venv's cmake.
+    param([Parameter(Mandatory)][string]$VenvPython, [string]$CmakeVersion)
+    if ("$CmakeVersion".Trim() -notmatch '^\d+\.\d+\.\d+$') { throw "TORCH_ROCM_CMAKE_VERSION is '$CmakeVersion', not x.y.z: the build venv's cmake must be pinned" }
+    return "uv pip install --python ""$VenvPython"" -r requirements.txt -r requirements-build.txt build cmake==$("$CmakeVersion".Trim())"
+}
+
 function New-TorchRocmBuildVenv {
     # A uv venv with torch's build requirements on the system ninja; stops unless it reports win-amd64, and the GIL off for the twin.
     param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$Venv, [Parameter(Mandatory)][string]$TorchSrc,
@@ -262,7 +269,8 @@ function New-TorchRocmBuildVenv {
     $want = if ($FreeThreaded) { 'win-amd64 1' } else { 'win-amd64' }
     $got = "$(& $venvPy -c "import sysconfig; print($probe)")".Trim()
     if ($got -ne $want) { throw "build venv $Venv reports platform '$got', not $want" }
-    Invoke-TorchRocmLogged -CommandLine "uv pip install --python ""$venvPy"" -r requirements.txt -r requirements-build.txt build" -WorkingDir $TorchSrc -LogName "$LogPrefix-deps.log"
+    Invoke-TorchRocmLogged -CommandLine (Get-TorchRocmBuildDepsCommand -VenvPython $venvPy -CmakeVersion "$env:TORCH_ROCM_CMAKE_VERSION") `
+        -WorkingDir $TorchSrc -LogName "$LogPrefix-deps.log"
     # The system ninja (>= 1.13.1): PyPI's hangs (1.11.1) or breaks link.exe response files (1.13.0).
     [void](Invoke-ShieldedNative -Label "uv pip uninstall ninja ($LogPrefix)" -Optional -CommandLine "uv pip uninstall --python ""$venvPy"" ninja")
     return $venvPy
@@ -343,19 +351,51 @@ function Assert-TorchRocmTwinBuildTree {
 
 function Get-TorchRocmTwinWheelFinding {
     # The static gates a cp3XYt wheel passes before any store takes it: its tags, and every module importing python3XYt.dll alone.
-    param([Parameter(Mandatory)][string]$Wheel, [Parameter(Mandatory)][string]$AbiTag)
-    return @(@(Get-FreeThreadedWheelFinding -Path $Wheel -PlatformTag 'win_amd64') + @(Get-FreeThreadedWheelImportFinding -Path $Wheel -AbiTag $AbiTag))
+    param([Parameter(Mandatory)][string]$Wheel, [Parameter(Mandatory)][string]$AbiTag, [Parameter(Mandatory)][string]$TorchPythonDll)
+    $want = "python$($AbiTag -replace '^cp', '').dll"
+    $none = "no module of $(Split-Path $Wheel -Leaf) imports $want"
+    $imports = @(Get-FreeThreadedWheelImportFinding -Path $Wheel -AbiTag $AbiTag)
+    # _C.pyd is a stub that calls no Python API, so the installed torch_python.dll is the module that imports the runtime.
+    if ($imports -contains $none -and @(Get-PeImportNames -Path $TorchPythonDll -IncludeDelayLoad) -contains $want) { $imports = @($imports | Where-Object { $_ -ne $none }) }
+    return @(@(Get-FreeThreadedWheelFinding -Path $Wheel -PlatformTag 'win_amd64') + $imports)
+}
+
+function Write-TorchRocmScratchFree {
+    # The RUN's sandbox holds about 20 GB whatever the host has free; see docs/windows-build-resources.md § The 20 GB RUN scratch.
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Step)
+    $gb = [math]::Round([IO.DriveInfo]::new([IO.Path]::GetPathRoot($Path)).AvailableFreeSpace / 1GB, 1)
+    Write-Host "  scratch free: $gb GB ($Step)"
+}
+
+function Clear-TorchRocmTwinRoom {
+    # The twin needs a second rocm trio and wheel in the same scratch, so the GIL wheel's build copy goes once its staged copy matches.
+    param([Parameter(Mandatory)][string]$BuiltWheel, [Parameter(Mandatory)][string]$StagedDir)
+    $built = [IO.FileInfo]::new($BuiltWheel)
+    $staged = [IO.FileInfo]::new((Join-Path $StagedDir $built.Name))
+    if (-not $staged.Exists -or $staged.Length -ne $built.Length) { throw "free-threaded torch: the staged $($staged.FullName) does not match $BuiltWheel, so the build copy stays" }
+    $built.Delete()
+}
+
+function Invoke-TorchRocmHardlinked {
+    # The twin venv dies in this RUN, so uv hardlinks its unpack instead of copying it, which halves the twin's peak scratch.
+    param([Parameter(Mandatory)][scriptblock]$Action)
+    $was = $env:UV_LINK_MODE
+    $env:UV_LINK_MODE = 'hardlink'
+    try { & $Action } finally { $env:UV_LINK_MODE = $was }
 }
 
 function Invoke-TorchRocmFreeThreadedTwin {
     # The warm tree again on a venv of the free-threaded install, so only what includes Python.h rebuilds; returns the twin's path.
     param([Parameter(Mandatory)][string]$TorchSrc, [Parameter(Mandatory)][string]$WorkDir, [Parameter(Mandatory)][string]$RuntimeRequirement,
-        [Parameter(Mandatory)][string]$BuildVersion, [Parameter(Mandatory)][string]$OutputDir)
+        [Parameter(Mandatory)][string]$RuntimeDir, [Parameter(Mandatory)][string]$BuildVersion, [Parameter(Mandatory)][string]$OutputDir)
     $ft = Get-SourceBuildPython -FreeThreaded
     foreach ($need in @($ft.Exe, $ft.Lib)) { if (-not (Test-Path -LiteralPath $need -PathType Leaf)) { throw "free-threaded torch: this image has no $need to build the twin with" } }
     $venv = Join-Path $WorkDir 'venv-ft'
+    Write-TorchRocmScratchFree -Path $WorkDir -Step 'twin start'
     $venvPy = New-TorchRocmBuildVenv -Python $ft.Exe -Venv $venv -TorchSrc $TorchSrc -WorkDir $WorkDir -LogPrefix 'torch-rocm-ft' -FreeThreaded
     Install-TorchRocmRuntimeRequirement -Python $venvPy -Requirement $RuntimeRequirement -WorkDir $WorkDir -LogName 'torch-rocm-ft-runtime.log'
+    Remove-Item -LiteralPath $RuntimeDir -Recurse -Force
+    Write-TorchRocmScratchFree -Path $WorkDir -Step 'twin venv ready'
     $pyTag = Get-TorchRocmPythonTag -Python $venvPy
     $include = Join-Path $WorkDir 'torch-free-threaded.cmake'
     [IO.File]::WriteAllText($include, (Get-TorchRocmTwinProjectInclude) + "`n")
@@ -367,11 +407,13 @@ function Invoke-TorchRocmFreeThreadedTwin {
             -AbiTag "${pyTag}t" -LogPrefix 'torch-rocm-ft' `
             -ImportCode "import sys, torch; assert not sys._is_gil_enabled(), 'import torch enabled the GIL'; print(torch.__version__, torch.version.hip, 'GIL off')"
     } finally { Remove-Item -LiteralPath 'Env:\CMAKE_ARGS' -ErrorAction SilentlyContinue }
+    Write-TorchRocmScratchFree -Path $WorkDir -Step 'twin wheel installed'
     $lines = Assert-TorchRocmTwinBuildTree -BuildDir (Join-Path $TorchSrc 'build')
     Write-Host "free-threaded torch: Py_GIL_DISABLED=1 on $lines compile line(s)"
-    $findings = @(Get-TorchRocmTwinWheelFinding -Wheel $wheel -AbiTag "${pyTag}t")
+    $findings = @(Get-TorchRocmTwinWheelFinding -Wheel $wheel -AbiTag "${pyTag}t" -TorchPythonDll (Join-Path $venv 'Lib\site-packages\torch\lib\torch_python.dll'))
     if ($findings.Count -gt 0) { throw "free-threaded torch: $(Split-Path $wheel -Leaf) fails the cp3XYt gates:`n  $($findings -join "`n  ")" }
-    Copy-Item -LiteralPath $wheel -Destination $OutputDir -Force
+    # A move is a rename on the one scratch volume; a copy needs a wheel's room the twin no longer has.
+    Move-Item -LiteralPath $wheel -Destination $OutputDir -Force
     Assert-TorchRocmStagedWheel -OutputDir $OutputDir -Name (Split-Path $wheel -Leaf)
     Remove-Item -LiteralPath $venv -Recurse -Force
     return (Join-Path $OutputDir (Split-Path $wheel -Leaf))
@@ -402,7 +444,8 @@ try {
     $pins = @{}
     foreach ($k in @([Environment]::GetEnvironmentVariables().Keys | Where-Object { "$_" -like 'TORCH_ROCM_WINDOWS_*' })) { $pins["$k"] = [Environment]::GetEnvironmentVariable("$k") }
     $req = Join-Path $WorkDir 'rocm-runtime.txt'
-    Set-Content -LiteralPath $req -Encoding utf8 -Value @(Save-TorchRocmRuntimeWheel -Dir (Join-Path $WorkDir 'rocm-runtime') -Pin @(Get-TorchRocmRuntimePin -Pins $pins))
+    $runtimeDir = Join-Path $WorkDir 'rocm-runtime'
+    Set-Content -LiteralPath $req -Encoding utf8 -Value @(Save-TorchRocmRuntimeWheel -Dir $runtimeDir -Pin @(Get-TorchRocmRuntimePin -Pins $pins))
     Set-TorchRocmBootstrapEnvironment -GpuTargets $build.GpuTargets
     Install-TorchRocmRuntimeRequirement -Python $venvPy -Requirement $req -WorkDir $WorkDir -LogName 'torch-rocm-runtime.log'
     $pyTag = Get-TorchRocmPythonTag -Python $venvPy
@@ -431,10 +474,14 @@ try {
     $twinPlan = Get-TorchRocmTwinPlan -Verdict $twinRow.Verdict -Evidence $twinRow.Evidence
     Write-Host $twinPlan.Reason
     if ($twinPlan.Build) {
-        $twin = Invoke-TorchRocmFreeThreadedTwin -TorchSrc $torchSrc -WorkDir $WorkDir -RuntimeRequirement $req -BuildVersion $torchVersion -OutputDir $FreeThreadedOutputDir
+        Clear-TorchRocmTwinRoom -BuiltWheel $torchWheel -StagedDir $OutputDir
+        $twin = Invoke-TorchRocmHardlinked {
+            Invoke-TorchRocmFreeThreadedTwin -TorchSrc $torchSrc -WorkDir $WorkDir -RuntimeRequirement $req -RuntimeDir $runtimeDir `
+                -BuildVersion $torchVersion -OutputDir $FreeThreadedOutputDir
+        }
         Write-Host "free-threaded: staged $twin"
     }
-    Remove-Item -LiteralPath (Join-Path $WorkDir 'rocm-runtime') -Recurse -Force
+    if (Test-Path -LiteralPath $runtimeDir) { Remove-Item -LiteralPath $runtimeDir -Recurse -Force }
     Complete-CurrentBuildPhase
 } catch {
     Complete-SourceBuildFailure -Label 'PyTorch ROCm' -ErrorRecord $_

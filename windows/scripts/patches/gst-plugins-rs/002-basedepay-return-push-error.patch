@@ -1,0 +1,70 @@
+diff --git a/net/rtp/src/basedepay/imp.rs b/net/rtp/src/basedepay/imp.rs
+index ad38660..92d4377 100644
+--- a/net/rtp/src/basedepay/imp.rs
++++ b/net/rtp/src/basedepay/imp.rs
+@@ -792,6 +792,8 @@ impl RtpBaseDepay2 {
+                 } else {
+                     gst::debug!(CAT, imp = self, "Failed pushing buffers: {err:?}");
+                 }
++                // Upstream needs the flow return: rtpjitterbuffer ends a live stream only on EOS.
++                return Err(err);
+             }
+ 
+             state = self.state.borrow_mut();
+diff --git a/net/rtp/src/vp8/tests.rs b/net/rtp/src/vp8/tests.rs
+index 20744f2..2f37733 100644
+--- a/net/rtp/src/vp8/tests.rs
++++ b/net/rtp/src/vp8/tests.rs
+@@ -133,6 +133,52 @@ fn test_vp8() {
+     run_test_pipeline(Source::Bin(src), pay, depay, expected_pay, expected_depay);
+ }
+ 
++#[test]
++fn test_vp8_depay_returns_downstream_eos() {
++    // rtpjitterbuffer ends a live stream only when its push returns EOS; the depayloader relays it.
++    use gst::prelude::*;
++
++    init();
++
++    let depay = gst::ElementFactory::make("rtpvp8depay2").build().unwrap();
++    let mut h = gst_check::Harness::with_element(&depay, Some("sink"), Some("src"));
++    h.play();
++
++    let caps = gst::Caps::builder("application/x-rtp")
++        .field("media", "video")
++        .field("clock-rate", 90_000i32)
++        .field("encoding-name", "VP8")
++        .field("payload", 96i32)
++        .build();
++    assert!(h.push_event(gst::event::Caps::new(&caps)));
++    let segment = gst::FormattedSegment::<gst::format::Time>::new();
++    assert!(h.push_event(gst::event::Segment::new(&segment)));
++
++    // A one-packet 320x240 keyframe: RTP header with marker, descriptor with S set, frame header, 30 bytes.
++    let keyframe = |seqnum: u16, timestamp: u32| {
++        let mut packet = vec![0x80u8, 0x80 | 96];
++        packet.extend_from_slice(&seqnum.to_be_bytes());
++        packet.extend_from_slice(&timestamp.to_be_bytes());
++        packet.extend_from_slice(&0x1234_5678u32.to_be_bytes());
++        packet.extend_from_slice(&[
++            0x10, 0x10, 0x00, 0x00, 0x9d, 0x01, 0x2a, 0x40, 0x01, 0xf0, 0x00,
++        ]);
++        packet.resize(packet.len() + 30, 0xaa);
++        let mut buffer = gst::Buffer::from_mut_slice(packet);
++        let pts = gst::ClockTime::from_mseconds(u64::from(timestamp) * 1000 / 90_000);
++        buffer.get_mut().unwrap().set_pts(Some(pts));
++        buffer
++    };
++
++    assert_eq!(h.push(keyframe(0, 0)), Ok(gst::FlowSuccess::Ok));
++    assert_eq!(h.pull().unwrap().size(), 40);
++
++    // An EOS-flagged peer answers every later push with EOS, as decodebin3's multiqueue does.
++    assert!(h.sinkpad().unwrap().send_event(gst::event::Eos::new()));
++
++    assert_eq!(h.push(keyframe(1, 3_000)), Err(gst::FlowError::Eos));
++}
++
+ #[test]
+ fn test_vp8_small_mtu() {
+     init();

@@ -234,30 +234,67 @@ Describe 'Build-GstreamerFromSource.ps1: the WebRTC wiring stays in place' {
         Assert-Match '& cargo @rsArgs' $text
     }
 
+    It 'applies the patch folder to the checkout between the clone and cargo, with the three fixes in it' {
+        $clone = $text.IndexOf("Invoke-GitClone -RepoUrl 'https://github.com/GStreamer/gst-plugins-rs.git'")
+        $apply = $text.IndexOf("Invoke-GstRustPatchFolder -PatchDir (Join-Path `$scriptAssetRoot 'patches\gst-plugins-rs') -SourceDir `$rsSrcDir")
+        $cargo = $text.IndexOf('& cargo @rsArgs')
+        Assert-Equal $true ($clone -ge 0 -and $apply -gt $clone -and $cargo -gt $apply) 'the patch folder lands after the clone and before cargo runs'
+        $names = @(Get-ChildItem -LiteralPath 'windows/scripts/patches/gst-plugins-rs' -Filter '*.patch' -File | Sort-Object Name | ForEach-Object Name)
+        Assert-Equal '001-vp8depay-keyframe-first.patch|002-basedepay-return-push-error.patch|003-signaller-queue-before-stop.patch' ($names -join '|')
+    }
+
+    It 'hands each patch of the folder to Invoke-SourcePatch and names gst-plugins-rs when there is none (mutation)' {
+        $state = New-TestCallState
+        Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsFolderList.Common.psm1') -Force -Global
+        $prelude = 'function Invoke-SourcePatch { param($PatchFile, $SourceDir, $Description) $State.Calls.Add("$(Split-Path -Leaf $PatchFile)|$SourceDir|$Description") }'
+        Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/modules/WindowsGstPlugins.Common.psm1' -FunctionName 'Invoke-GstRustPatchFolder' -Prelude $prelude -FixtureState $state -IncludeControl -Case @(
+            @{ Find = "-Filter '*.patch'"; Replace = "-Filter '*'"; Expected = 'README\.md' }
+            @{ Find = "-Owner 'gst-plugins-rs'"; Replace = "-Owner 'gst'"; Expected = 'gst-plugins-rs: no' }
+        ) -Body { param($State)
+            Invoke-InTestDir { param($dir)
+                $State.Calls.Clear()
+                $empty = New-Item -ItemType Directory -Path (Join-Path $dir 'empty')
+                Write-TestFileTree -Root $dir -Files @{ '001-a.patch' = 'x'; 'README.md' = 'x' }
+                Invoke-MutGstRustPatchFolder -PatchDir $dir -SourceDir 'C:\src'
+                Assert-Equal '001-a.patch|C:\src|gst-plugins-rs: 001-a' ($State.Calls -join ',')
+                Assert-Throws { Invoke-MutGstRustPatchFolder -PatchDir $empty.FullName -SourceDir 'C:\src' } -MessagePattern 'gst-plugins-rs: no \*\.patch in'
+            }
+        }
+    }
+
+    It 'returns a downstream flow error from the depayloader base class, with its regression test' {
+        $patch = Get-Content -LiteralPath 'windows/scripts/patches/gst-plugins-rs/002-basedepay-return-push-error.patch' -Raw
+        Assert-Match '\+\+\+ b/net/rtp/src/basedepay/imp\.rs' $patch
+        Assert-Match '\+                return Err\(err\);' $patch
+        Assert-Match '\+    assert_eq!\(h\.push\(keyframe\(1, 3_000\)\), Err\(gst::FlowError::Eos\)\);' $patch
+    }
+
+    It 'queues each signaller message before stop() can close the channel, with its regression test' {
+        $patch = Get-Content -LiteralPath 'windows/scripts/patches/gst-plugins-rs/003-signaller-queue-before-stop.patch' -Raw
+        Assert-Match '\+\+\+ b/net/webrtc/src/signaller/imp\.rs' $patch
+        Assert-Match '\+            if let Err\(err\) = sender\.try_send\(msg\) \{' $patch
+        Assert-Match '\+        self\.send\(p::IncomingMessage::EndSession\(p::EndSessionMessage \{' $patch
+        Assert-Match '\+        assert_eq!\(\*errors\.lock\(\)\.unwrap\(\), Vec::<String>::new\(\)\);' $patch
+        Assert-False ($patch -match '(?m)^\+.*sender\.send\(') 'no message waits in a spawned task for stop() to close the channel'
+    }
+
     It 'finds each plugin DLL by its exact name, never a wildcard that also matches gstrswebrtc.dll' {
         Assert-False ($text -match 'gst\*\$\(\$plugin\.Name\)\*\.dll') 'gst*webrtc*.dll would pick gstrswebrtc.dll for the webrtc entry'
         Assert-Match 'Join-Path \$gstPluginDir "gst\$\(\$plugin\.Name\)\.dll"' $text
     }
-}
 
-# A failing smoke-gate consumer's logs, verbatim: EOS after 60 frames at 30/s, then the signaller's teardown error.
-$script:teardownOut = @'
-Setting pipeline to PAUSED ...
-Pipeline is live and does not need PREROLL ...
-Setting pipeline to PLAYING ...
-Redistribute latency...
-Got EOS from element "pipeline0".
-EOS received - stopping pipeline...
-Execution ended after 0:00:02.169112200
-Setting pipeline to NULL ...
-Freeing pipeline ...
-'@
-$script:teardownErr = @'
-ERROR: from element /GstPipeline:pipeline0/GstWebRTCSrc:webrtcsrc0: GStreamer encountered a general stream error.
-Additional debug info:
-net\webrtc\src\webrtcsrc\imp.rs(1736): gstrswebrtc::webrtcsrc::imp::BaseWebRTCSrc::connect_signaller::{{closure}}::{{closure}} (): /GstPipeline:pipeline0/GstWebRTCSrc:webrtcsrc0:
-Signalling error: Error: send failed because receiver is gone
-'@
+    It 'waits for and requests the first keyframe at stream start, whatever request-keyframe is set to' {
+        $patch = Get-Content -LiteralPath 'windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch' -Raw
+        Assert-Match '\+            if !frame_header\.is_keyframe && !self\.seen_keyframe\.load\(Ordering::Relaxed\) \{' $patch
+        Assert-False ($patch -match '\+            request_keyframe: true,') 'request-keyframe keeps its upstream default; webrtcsrc cannot set it, so the loss path is not changed here'
+    }
+
+    It 'drops an incomplete frame at a new frame start instead of panicking on the upstream assert' {
+        $patch = Get-Content -LiteralPath 'windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch' -Raw
+        Assert-Match '-            assert!\(state\.pending_frame\.is_empty\(\)\);' $patch
+        Assert-Match '\+                state\.pending_frame\.clear\(\);' $patch
+    }
+}
 
 function Test-GstReadinessFixture {
     param($Module, $Producer, [string]$Condition, [int]$Port = 0, [string]$LogPath = '', [int]$Seconds = 2)
@@ -267,7 +304,7 @@ function Test-GstReadinessFixture {
     return & $Module { param($arguments) Test-GstLoopbackReadiness @arguments } $options
 }
 
-Describe 'Invoke-GstWebRtcLoopback readiness and teardown' {
+Describe 'Invoke-GstWebRtcLoopback readiness and verdict' {
     $gstModule = @(Get-Module WindowsGstPlugins.Common)[0]
 
     It 'stops readiness checks as soon as the producer exits' {
@@ -290,44 +327,20 @@ Describe 'Invoke-GstWebRtcLoopback readiness and teardown' {
         }
     }
 
-    It 'accepts only a post-EOS signaller teardown after the decoded frames arrived' {
-        Invoke-InTestDir { param($dir)
-            $logs = @{ 'consumer-out' = (Join-Path $dir 'out.log'); 'consumer-err' = (Join-Path $dir 'err.log') }
-            Set-Content -LiteralPath $logs['consumer-out'] -Value $script:teardownOut
-            Set-Content -LiteralPath $logs['consumer-err'] -Value $script:teardownErr
-            $result = [pscustomobject]@{ ExitCode = 1; TimedOut = $false; TeardownError = @() }
-            & $gstModule { param($r, $files) Set-GstLoopbackTeardownResult -Result $r -Logs $files -Frames 60 } $result $logs
-            Assert-Equal 0 $result.ExitCode
-            Assert-Match 'receiver is gone' ($result.TeardownError -join ' ')
-        }
-    }
-}
-
-Describe 'Get-GstLoopbackTeardownError (BACKLOG CON68: the frames arrived, the exit code says 1)' {
-
-    It 'names the teardown error when EOS came after the frames and webrtcsrc failed alone' {
-        $lines = @(Get-GstLoopbackTeardownError -ConsumerOut $script:teardownOut -ConsumerErr $script:teardownErr -Frames 60)
-        Assert-True ($lines.Count -gt 0) 'the smoke gate passes this run and shows the lines'
-        Assert-Match 'receiver is gone' ($lines -join ' ')
+    It 'grades the consumer by its own exit code: nothing in the module rewrites it' {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'windows/scripts/modules/WindowsGstPlugins.Common.psm1').Path, [ref]$null, [ref]$null)
+        $writes = @($ast.FindAll({ param($n)
+                    $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                    $n.Left -is [System.Management.Automation.Language.MemberExpressionAst] -and $n.Left.Member.Extent.Text -eq 'ExitCode' }, $true))
+        Assert-Equal 1 $writes.Count 'one write of a loopback ExitCode'
+        Assert-Equal '$result.ExitCode = $consumer.ExitCode' $writes[0].Extent.Text
     }
 
-    It 'leaves a run without EOS failed: the signaller died before the frames' {
-        $out = $script:teardownOut -replace '(?m)^(Got EOS|EOS received).*\r?\n', ''
-        Assert-Equal 0 @(Get-GstLoopbackTeardownError -ConsumerOut $out -ConsumerErr $script:teardownErr -Frames 60).Count
-    }
-
-    It 'leaves a run failed when another element errored too' {
-        $err = $script:teardownErr + "`nERROR: from element /GstPipeline:pipeline0/GstDtlsDec:dtlsdec0: handshake failed"
-        Assert-Equal 0 @(Get-GstLoopbackTeardownError -ConsumerOut $script:teardownOut -ConsumerErr $err -Frames 60).Count
-    }
-
-    It 'leaves a run failed whose EOS came before 60 frames could flow at 30/s' {
-        $out = $script:teardownOut -replace '0:00:02\.169112200', '0:00:00.400000000'
-        Assert-Equal 0 @(Get-GstLoopbackTeardownError -ConsumerOut $out -ConsumerErr $script:teardownErr -Frames 60).Count
-    }
-
-    It 'leaves any other signalling error failed' {
-        $err = $script:teardownErr -replace 'send failed because receiver is gone', 'Connection refused'
-        Assert-Equal 0 @(Get-GstLoopbackTeardownError -ConsumerOut $script:teardownOut -ConsumerErr $err -Frames 60).Count
+    It 'fails a consumer that exits 1 after its frames arrived, as the signaller teardown error did' {
+        $prelude = 'function Invoke-GstWebRtcLoopback { [pscustomobject]@{ ExitCode = 1; TimedOut = $false; Port = 1; Detail = @($script:teardownDetail) } }'
+        $prelude += "`n`$script:teardownDetail = 'consumer-err: Signalling error: Error: send failed because receiver is gone'"
+        Invoke-TestFunctionMutations -ModuleArguments @{ ScriptPath = 'windows/scripts/modules/WindowsGstPlugins.Common.psm1'; FunctionName = @('Assert-GstWebRtcLoopback'); Prelude = $prelude } `
+            -Throws 'exit cleanly \(consumer exit 1\): consumer-err: Signalling error: Error: send failed because receiver is gone' `
+            -Find 'if ($r.ExitCode -ne 0) {' -Replace 'if ($r.ExitCode -notin 0, 1) {' -IncludeControl -Body { Assert-MutGstWebRtcLoopback }
     }
 }

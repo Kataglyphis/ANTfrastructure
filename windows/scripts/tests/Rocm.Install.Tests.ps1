@@ -122,6 +122,7 @@ Describe 'Install-Rocm: the rocm sdk builds FROM the plain base' {
 }
 
 Describe 'Test-RocmImage: rocm-checks aggregation' {
+    Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsFolderList.Common.psm1') -Force
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Test-RocmImage.ps1' -FunctionName 'Get-RocmCheckFinding')
     function New-FakeCheck([string]$Dir, [string]$Name, [string]$Body) {
         Set-Content -LiteralPath (Join-Path $Dir $Name) -Value "#requires -Version 7.0`n$Body" -Encoding utf8
@@ -155,7 +156,7 @@ Describe 'Test-RocmImage: rocm-checks aggregation' {
         Invoke-InTestDir { param($dir)
             $got = @(Get-RocmCheckFinding -ChecksDir $dir)
             Assert-Equal 1 $got.Count 'empty folder'
-            Assert-Match 'no \*\.ps1 checks' $got[0] 'empty folder message'
+            Assert-Match 'rocm-checks: no \*\.ps1 in' $got[0] 'empty folder message'
         }
     }
 
@@ -293,7 +294,8 @@ Describe 'Dockerfile.rocm: PATH and pins' {
     It 'fails closed on the SHA256: the script refuses an empty or malformed pin' {
         $src = Get-Content -Raw (Join-Path (Get-RepoRoot) 'windows\scripts\host\Install-Rocm.ps1')
         Assert-Match '\$TarballSha256 -notmatch ''\^\[0-9a-fA-F\]\{64\}\$''' $src 'SHA256 shape guard present'
-        Assert-Match '-ExpectedSha256 \$TarballSha256' $src 'download verified against the pin'
+        Assert-Match '-Sha256 \$TarballSha256' $src 'the tarball is fetched against the pin'
+        Assert-Match '-ExpectedSha256 \$Pin ' $src 'the download verifies the pin'
     }
 }
 
@@ -641,7 +643,7 @@ Describe 'Dockerfile.rocm and the final stage: the Vulkan loader layers' {
     $pins = ConvertFrom-VersionsEnv -Path (Join-Path $root 'linux\scripts\01-core\versions.env')
 
     It 'declares the loader pins after the ROCm RUN (a Vulkan bump keeps the tarball layer) with versions.env defaults' {
-        $rocmRun = $df.IndexOf("RUN & 'C:\temp\scripts\Install-Rocm.ps1'")
+        $rocmRun = $df.IndexOf("& 'C:\temp\scripts\Install-Rocm.ps1'")
         $vkRun = $df.IndexOf("& 'C:\temp\scripts\Install-VulkanLoader.ps1'")
         Assert-True ($rocmRun -ge 0 -and $vkRun -gt $rocmRun) 'the loader RUN follows the ROCm RUN'
         foreach ($k in 'VULKAN_RT_WINDOWS_VERSION', 'VULKAN_RT_WINDOWS_ZIP_SHA256') {

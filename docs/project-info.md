@@ -223,7 +223,7 @@ be): what left it, and how a checkout from before follows, is in
 
 Some very helpful literature, tutorials, etc.
 
-- [Rancher Desktop](https://rancherdesktop.io/)
+- [WSL](https://github.com/microsoft/WSL)
 - [containerd](https://github.com/containerd/containerd)
 
 ## Reusable Sphinx theme package

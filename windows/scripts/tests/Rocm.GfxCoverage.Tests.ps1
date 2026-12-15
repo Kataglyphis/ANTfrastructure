@@ -45,8 +45,10 @@ Describe 'Install-Rocm: the tarball family serves every ROCM_GFX_TARGETS GPU' {
         $src = Get-Content -Raw (Join-Path (Get-RepoRoot) $script:InstallRocm)
         $family = $src.IndexOf('Assert-RocmWindowsFamilyCoverage -GfxFamily $GfxFamily -Targets $GfxTargets')
         $kernel = $src.IndexOf('Assert-RocmWindowsTargetKernel -Root $InstallDir -Targets $GfxTargets')
-        Assert-True ($family -gt 0 -and $family -lt $src.IndexOf('Invoke-DownloadWithRetry -Url $url')) 'family check precedes the download'
-        Assert-True ($kernel -gt $src.IndexOf('& $tar -xzf $tarball')) 'kernel check follows the extraction'
+        $download = $src.IndexOf('$tarball = Get-RocmWindowsTarball -Url $url')
+        $extract = $src.IndexOf('Invoke-SystemTarExtract -Archive $tarball')
+        Assert-True ($family -gt 0 -and $download -gt $family) 'family check precedes the download'
+        Assert-True ($extract -gt $download -and $kernel -gt $extract) 'kernel check follows the extraction'
         Assert-Match "GfxTargets -EnvironmentVariable 'ROCM_GFX_TARGETS'" $src 'the targets come from the pin'
     }
 }

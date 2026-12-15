@@ -8,7 +8,7 @@ Scope is the **host**, not the images. What goes inside a container is owned by
 [Linux Build Basics](linux-build-basics.md) and
 [Linux Accelerator Images](linux-accelerator-images.md); running Linux
 containers from a Windows host is
-[Rancher Desktop](rancher-desktop-linux-containers.md).
+[WSL containers](linux-containers-on-windows.md).
 
 Every phase ends with a verify command. Run them — a driver that installed
 without error but did not load is the common failure here, and it looks

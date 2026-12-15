@@ -50,6 +50,7 @@ function Get-PatchRefs {
         OPENCV      = ''
         FFMPEG      = 'master'
         GSTREAMER   = '1.29.2'
+        GST_PLUGINS_RS = 'gstreamer-1.29.2'
         LLVM        = 'llvmorg-23.1.0'
         HAILORT     = 'v5.4.0'
         MIGRAPHX    = '95672916ed289d4be9d230a9be732e1bbad97e8c'
@@ -64,6 +65,8 @@ function Get-PatchRefs {
             @{ Ref = 'OPENCV';      Key = 'OPENCV_VERSION' },
             @{ Ref = 'FFMPEG';      Key = 'FFMPEG_VERSION' },
             @{ Ref = 'GSTREAMER';   Key = 'GSTREAMER_VERSION' },
+            # The tag Build-GstreamerFromSource.ps1 clones for its cargo plugins; patches/gst-plugins-rs applies there.
+            @{ Ref = 'GST_PLUGINS_RS'; Key = 'GSTREAMER_VERSION'; Fmt = 'gstreamer-{0}' },
             @{ Ref = 'LLVM';        Key = 'LLVM_WINDOWS_VERSION'; Fmt = 'llvmorg-{0}' },
             # The tag Build-HailortFromSource.ps1 downloads (archive/refs/tags/v<ver>).
             @{ Ref = 'HAILORT';     Key = 'HAILORT_VERSION';      Fmt = 'v{0}' },
@@ -95,6 +98,7 @@ function Get-PatchRepoMap {
         'opencv_contrib' = @{ Url = 'https://github.com/opencv/opencv_contrib.git';   Ref = $Refs.OPENCV }
         'ffmpeg'         = @{ Url = 'https://github.com/FFmpeg/FFmpeg.git';           Ref = $Refs.FFMPEG }
         'gstreamer'      = @{ Url = 'https://github.com/gstreamer/gstreamer.git';     Ref = $Refs.GSTREAMER }
+        'gst-plugins-rs' = @{ Url = 'https://github.com/GStreamer/gst-plugins-rs.git'; Ref = $Refs.GST_PLUGINS_RS }
         'llvm'           = @{ Url = 'https://github.com/llvm/llvm-project.git';       Ref = $Refs.LLVM }
         'hailo'          = @{ Url = 'https://github.com/hailo-ai/hailort.git';        Ref = $Refs.HAILORT }
         'migraphx'       = @{ Url = 'https://github.com/ROCm/AMDMIGraphX.git';        Ref = $Refs.MIGRAPHX }

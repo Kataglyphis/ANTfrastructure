@@ -22,7 +22,9 @@ param(
     [string]$TarballSha256 = '',
     [string]$GfxTargets = '',
     [string]$InstallDir = 'C:\TheRock\build',
-    [string]$TargetArch = ''
+    [string]$TargetArch = '',
+    # A cache mount: the 5.2 GB tarball beside its 15.2 GB tree overflows the 20 GB RUN scratch.
+    [string]$TarballCacheDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -84,6 +86,29 @@ function Get-RocmWindowsTarballUrl {
         throw "Install-Rocm: ROCM_WINDOWS_GFX_FAMILY '$GfxFamily' is not an AMD GPU family name (e.g. gfx120X-all, multiarch)"
     }
     return ('{0}/therock-dist-windows-{1}-{2}.tar.gz' -f $BaseUrl.TrimEnd('/'), $GfxFamily, $Release)
+}
+
+<#
+.SYNOPSIS
+    The pinned tarball in CacheDir: a copy matching the pin is reused, another release's tarball removed.
+#>
+function Get-RocmWindowsTarball {
+    param(
+        [Parameter(Mandatory)][string]$Url,
+        [Parameter(Mandatory)][string]$CacheDir,
+        [Parameter(Mandatory)][string]$Sha256,
+        [scriptblock]$Fetch = { param($Source, $Destination, $Pin) Invoke-DownloadWithRetry -Url $Source -DestinationPath $Destination -ExpectedSha256 $Pin -Description 'ROCm Windows tarball' }
+    )
+    New-Item -ItemType Directory -Force -Path $CacheDir | Out-Null
+    $tarball = Join-Path $CacheDir ([System.IO.Path]::GetFileName($Url))
+    Get-ChildItem -LiteralPath $CacheDir -Filter 'therock-dist-windows-*.tar.gz' -File | Where-Object FullName -ne $tarball | Remove-Item -Force
+    if ((Test-Path -LiteralPath $tarball) -and (Get-FileHash -Algorithm SHA256 -LiteralPath $tarball).Hash -eq $Sha256) {
+        Write-Host "Reusing the verified tarball $tarball"
+        return $tarball
+    }
+    Write-Host "Downloading $Url"
+    & $Fetch $Url $tarball $Sha256
+    return $tarball
 }
 
 <#
@@ -200,14 +225,12 @@ $url = Get-RocmWindowsTarballUrl -Release $RocmRelease -GfxFamily $GfxFamily
 Assert-RocmWindowsFamilyCoverage -GfxFamily $GfxFamily -Targets $GfxTargets
 
 $TempDir = Initialize-ContainerImageTempDirectory -TempDir $TempDir
-$tarball = Join-Path $TempDir ([System.IO.Path]::GetFileName($url))
-Write-Host "Downloading ROCm $RocmRelease ($GfxFamily) for Windows: $url"
-Invoke-DownloadWithRetry -Url $url -DestinationPath $tarball -Description "ROCm $RocmRelease ($GfxFamily) Windows tarball" -ExpectedSha256 $TarballSha256
+$tarball = Get-RocmWindowsTarball -Url $url -CacheDir $(if ($TarballCacheDir) { $TarballCacheDir } else { $TempDir }) -Sha256 $TarballSha256
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-Write-Host "Extracting into $InstallDir ..."
+Write-Host "Extracting ROCm $RocmRelease ($GfxFamily) into $InstallDir ..."
 Invoke-SystemTarExtract -Archive $tarball -Destination $InstallDir -StripComponents 1
-Remove-Item -LiteralPath $tarball -Force -ErrorAction SilentlyContinue
+if (-not $TarballCacheDir) { Remove-Item -LiteralPath $tarball -Force -ErrorAction SilentlyContinue }
 Clear-PendingFileHandle
 
 Assert-RocmWindowsTargetKernel -Root $InstallDir -Targets $GfxTargets

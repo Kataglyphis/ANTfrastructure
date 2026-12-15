@@ -49,19 +49,20 @@ function Get-FlutterFrameworkVersion {
     return [string]$record.frameworkVersion
 }
 
-# PSNativeCommandUseErrorActionPreference is off in the image, so the exit code is checked here.
+# Output goes to the host and the exit code is checked here: PSNativeCommandUseErrorActionPreference is off.
 function Invoke-FletFlutter {
     param([Parameter(Mandatory)][string]$Flutter, [Parameter(Mandatory)][string]$ClientDir, [Parameter(Mandatory)][string[]]$Arguments)
     Push-Location -LiteralPath $ClientDir
     try {
-        & $Flutter --suppress-analytics @Arguments
+        & $Flutter --suppress-analytics @Arguments | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "flutter $($Arguments -join ' ') failed (exit $LASTEXITCODE)" }
     } finally { Pop-Location }
 }
 
+# Output goes to the host, so the trim's lines never become Build-FletClient's return value.
 function Invoke-FletTrim {
     param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$TrimScript, [Parameter(Mandatory)][string]$ClientDir)
-    & $Python -I $TrimScript --client $ClientDir
+    & $Python -I $TrimScript --client $ClientDir | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "flet-client-trim.py refused $ClientDir (exit $LASTEXITCODE)" }
 }
 

@@ -18,6 +18,10 @@ if (Test-Path $gstTargetArchPath) {
 $gstSharedPath = Join-Path $PSScriptRoot 'WindowsScripts.Shared.psm1'
 if (-not (Test-Path -LiteralPath $gstSharedPath -PathType Leaf)) { throw "WindowsGstPlugins.Common: required sibling module not found at $gstSharedPath" }
 Import-Module $gstSharedPath -ErrorAction Stop
+# The patch folder is a folder list; the image and the arm64 bundle carry this sibling beside the module.
+$gstFolderListPath = Join-Path $PSScriptRoot 'WindowsFolderList.Common.psm1'
+if (-not (Test-Path -LiteralPath $gstFolderListPath -PathType Leaf)) { throw "WindowsGstPlugins.Common: required sibling module not found at $gstFolderListPath" }
+Import-Module $gstFolderListPath -ErrorAction Stop
 
 # Keep one private template so callers cannot alter the next build or smoke gate's contract.
 $script:RequiredGstPluginContract = @(
@@ -311,7 +315,9 @@ function Get-GstRustCargoPlan {
     if ($Jobs -gt 0) { $cargoArgs += @('--jobs', "$Jobs") }
     # The cache wrapper as the other Rust builds take it (owner 2026-12-09); docs/windows-builds.md § gst-plugins-rs on Windows.
     $cargoEnv = [ordered]@{ PKG_CONFIG_PATH = $PkgConfigDir }
-    $outDir = Join-Path $TargetDir 'release'
+    # Strings, not Join-Path: the plan is pure data, and Join-Path resolves a C: drive the Linux mutation shards lack.
+    $root = $TargetDir.TrimEnd('\')
+    $outDir = "$root\release"
     # The target's ISA floor (CON265): amd64 compiles for x86-64-v3, arm64 adds nothing.
     $rustFlags = Get-WindowsTargetRustFlags -Arch $gstArch
     # Target-scoped, not RUSTFLAGS, which would replace any rustflags upstream's cargo config sets.
@@ -327,7 +333,7 @@ function Get-GstRustCargoPlan {
     if (Test-WindowsCrossTarget -Arch $gstArch) {
         $triple = Get-RustTargetTriple -Arch $gstArch
         $cargoArgs += @('--target', $triple)
-        $outDir = Join-Path $TargetDir "$triple\release"
+        $outDir = "$root\$triple\release"
         $tripleVar = $triple -replace '-', '_'
         # pkg-config-rs refuses a cross target without this, and PKG_CONFIG_PATH already names only the target's .pc files.
         $cargoEnv['PKG_CONFIG_ALLOW_CROSS'] = '1'
@@ -338,7 +344,7 @@ function Get-GstRustCargoPlan {
         $cargoEnv["AR_$tripleVar"] = 'llvm-lib'
     }
     $dlls = @($cargoPlugins | ForEach-Object {
-        [pscustomobject]@{ Name = $_.Name; File = "gst$($_.Name).dll"; Path = Join-Path $outDir "gst$($_.Name).dll" }
+        [pscustomobject]@{ Name = $_.Name; File = "gst$($_.Name).dll"; Path = "$outDir\gst$($_.Name).dll" }
     })
     return [pscustomobject]@{ Args = $cargoArgs; Env = $cargoEnv; OutDir = $outDir; Dlls = $dlls }
 }
@@ -368,17 +374,11 @@ function Get-GstRustSourceMirrorConfig {
     return (@($toml) -join "`n")
 }
 
-function Get-GstLoopbackTeardownError {
-    # The frames arrived and only webrtcsrc's signaller failed while the pipeline tore down after EOS (BACKLOG CON68); empty for any other failure.
-    param([string]$ConsumerOut, [string]$ConsumerErr, [int]$Frames, [int]$FrameRate = 30)
-    if ($ConsumerOut -notmatch 'Got EOS from element "pipeline0"' -or $ConsumerErr -notmatch 'send failed because receiver is gone') { return @() }
-    $elementErrors = @($ConsumerErr -split "`r?`n" | Where-Object { $_ -match '^ERROR: from element' })
-    if (@($elementErrors | Where-Object { $_ -notmatch 'GstWebRTCSrc:webrtcsrc0' }).Count -gt 0) { return @() }
-    # Nine fractional digits, two more than TimeSpan parses; frames flowing for less than Frames/FrameRate means EOS came early.
-    if ($ConsumerOut -notmatch 'Execution ended after (\d+):(\d\d):(\d\d)\.(\d+)') { return @() }
-    $seconds = [int]$Matches[1] * 3600 + [int]$Matches[2] * 60 + [int]$Matches[3] + [double]"0.$($Matches[4])"
-    if ($seconds -lt 0.9 * $Frames / $FrameRate) { return @() }
-    return @($elementErrors + @($ConsumerErr -split "`r?`n" | Where-Object { $_ -match 'receiver is gone' }))
+function Invoke-GstRustPatchFolder {
+    # The folder is the list, so the build and its unit probe apply one set; windows/scripts/patches/README.md says why each exists.
+    param([Parameter(Mandatory)][string]$PatchDir, [Parameter(Mandatory)][string]$SourceDir)
+    # Not imported here: both callers import WindowsSourceBuild.Patches, which owns Invoke-SourcePatch, before they call this.
+    foreach ($patch in (Get-FolderListFile -Dir $PatchDir -Filter '*.patch' -Owner 'gst-plugins-rs')) { Invoke-SourcePatch -PatchFile $patch.FullName -SourceDir $SourceDir -Description "gst-plugins-rs: $($patch.BaseName)" }
 }
 
 function Wait-GstLoopbackReady {
@@ -416,17 +416,6 @@ function Add-GstLoopbackLogDetail {
     $Result.Detail += "full logs: $LogDir\webrtc-loopback-$Port-*.log"
 }
 
-function Set-GstLoopbackTeardownResult {
-    param($Result, [hashtable]$Logs, [int]$Frames)
-    if ($Result.ExitCode -eq 0 -or $Result.TimedOut -or -not (Test-Path $Logs['consumer-out']) -or -not (Test-Path $Logs['consumer-err'])) { return }
-    $teardown = @(Get-GstLoopbackTeardownError -ConsumerOut (Get-Content -Raw $Logs['consumer-out']) `
-            -ConsumerErr (Get-Content -Raw $Logs['consumer-err']) -Frames $Frames)
-    if ($teardown.Count -gt 0) {
-        $Result.TeardownError = $teardown
-        $Result.ExitCode = 0
-    }
-}
-
 function Invoke-GstWebRtcLoopback {
     # webrtcsink to webrtcsrc over the built-in signalling server on loopback; passes only when the consumer decodes -Frames frames and exits 0.
     [CmdletBinding()]
@@ -435,23 +424,29 @@ function Invoke-GstWebRtcLoopback {
         [int]$Frames = 60,
         [int]$TimeoutSeconds = 90,
         [string]$LogDir = $env:TEMP,
-        [string]$VideoCaps = 'video/x-h264'
+        [string]$VideoCaps = 'video/x-h264',
+        [string]$ProducerExtra = '',
+        [string]$ConsumerTail = '',
+        [string]$ProducerSource = ''
     )
     $exe = (Get-Command $GstLaunch -ErrorAction Stop).Source
     $probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
     $probe.Start()
     $port = ([System.Net.IPEndPoint]$probe.LocalEndpoint).Port
     $probe.Stop()
-    $producerArgs = 'videotestsrc is-live=true ! video/x-raw,format=I420,width=320,height=240,framerate=30/1 ! ' +
-        "webrtcsink run-signalling-server=true signalling-server-host=127.0.0.1 signalling-server-port=$port video-caps=$VideoCaps meta=meta,name=smoke"
+    # -ProducerSource swaps the test source; the default is the live source the smoke gate runs.
+    $source = if ($ProducerSource) { $ProducerSource } else { 'videotestsrc is-live=true' }
+    $producerArgs = "$source ! video/x-raw,format=I420,width=320,height=240,framerate=30/1 ! " +
+        "webrtcsink run-signalling-server=true signalling-server-host=127.0.0.1 signalling-server-port=$port video-caps=$VideoCaps meta=meta,name=smoke$(if ($ProducerExtra) { " $ProducerExtra" })"
     # The capsfilter makes webrtcsrc depayload and decode; without it fakesink takes the RTP packets as they arrive.
-    $consumerArgs = "-e webrtcsrc signaller::uri=ws://127.0.0.1:$port connect-to-first-producer=true ! video/x-raw ! queue ! identity eos-after=$Frames ! fakesink"
+    $tail = if ($ConsumerTail) { $ConsumerTail } else { "queue ! identity eos-after=$Frames ! fakesink" }
+    $consumerArgs = "-e webrtcsrc signaller::uri=ws://127.0.0.1:$port connect-to-first-producer=true ! video/x-raw ! $tail"
     New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
     $logs = @{}
     foreach ($n in 'producer-out', 'producer-err', 'consumer-out', 'consumer-err') { $logs[$n] = Join-Path $LogDir "webrtc-loopback-$port-$n.log" }
     $producer = $null
     $consumer = $null
-    $result = [pscustomobject]@{ ExitCode = -1; TimedOut = $false; Port = $port; Detail = @(); TeardownError = @() }
+    $result = [pscustomobject]@{ ExitCode = -1; TimedOut = $false; Port = $port; Detail = @() }
     # The WebRTC path at INFO: a pair that never connects (no ICE pair, no DTLS) otherwise stalls without a line (CON63, arm64).
     $callerDebug = $env:GST_DEBUG
     if (-not $callerDebug) { $env:GST_DEBUG = '2,webrtcsink:4,webrtcsrc:4,webrtcbin:4,nice:4,dtlsconnection:4' }
@@ -484,14 +479,12 @@ function Invoke-GstWebRtcLoopback {
         }
         Add-GstLoopbackLogDetail -Result $result -Logs $logs -LogDir $LogDir -Port $port
     }
-    Set-GstLoopbackTeardownResult -Result $result -Logs $logs -Frames $Frames
     return $result
 }
 
 function Assert-GstWebRtcLoopback {
-    # The image's smoke gate and the arm64 device gate both grade the loopback here; returns a teardown note (BACKLOG CON68) or ''.
+    # The image's smoke gate and the arm64 device gate both grade the loopback here: any consumer exit but 0 fails, a teardown error included.
     [CmdletBinding()]
-    [OutputType([string])]
     param(
         [string]$GstLaunch = 'gst-launch-1.0',
         [int]$Frames = 60,
@@ -501,11 +494,9 @@ function Assert-GstWebRtcLoopback {
     )
     $r = Invoke-GstWebRtcLoopback -GstLaunch $GstLaunch -Frames $Frames -TimeoutSeconds $TimeoutSeconds -LogDir $LogDir -VideoCaps $VideoCaps
     if ($r.ExitCode -ne 0) {
-        throw ("webrtcsrc did not decode $Frames $VideoCaps frames from webrtcsink (consumer exit $($r.ExitCode)$(if ($r.TimedOut) { ', timed out' })): " +
+        throw ("webrtcsrc did not decode $Frames $VideoCaps frames from webrtcsink and exit cleanly (consumer exit $($r.ExitCode)$(if ($r.TimedOut) { ', timed out' })): " +
             (@($r.Detail) -join ' | '))
     }
-    if (@($r.TeardownError).Count -eq 0) { return '' }
-    return "the frames arrived, then webrtcsrc's signaller failed in teardown (BACKLOG CON68): $(@($r.TeardownError) -join ' | ')"
 }
 
 # webrtcsink's vp8enc and rtpvp8pay settings at its default start-bitrate (gst-plugins-rs net/webrtc/src/webrtcsink/imp.rs).
@@ -604,5 +595,5 @@ function Get-GstOnnxInferenceDiagnosis {
 }
 
 Export-ModuleMember -Function Assert-GstOnnxInferenceRun, Get-RequiredGstPlugin, Write-PkgConfigFile,
-    Get-LibraryLinkName, Assert-PkgConfigModule, Get-GstRustCargoPlan, Get-GstRustSourceMirrorConfig, Invoke-GstWebRtcLoopback,
-    Assert-GstWebRtcLoopback, Get-GstLoopbackTeardownError, Get-GstVp8RealtimePipeline, Get-GstDecodedFrameCount, Assert-GstVp8RealtimeRoundTrip
+    Get-LibraryLinkName, Assert-PkgConfigModule, Get-GstRustCargoPlan, Get-GstRustSourceMirrorConfig, Invoke-GstRustPatchFolder, Invoke-GstWebRtcLoopback,
+    Assert-GstWebRtcLoopback, Get-GstVp8RealtimePipeline, Get-GstDecodedFrameCount, Assert-GstVp8RealtimeRoundTrip

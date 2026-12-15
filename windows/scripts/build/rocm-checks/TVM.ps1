@@ -15,19 +15,6 @@
 
 Set-StrictMode -Version Latest
 
-<#
-.SYNOPSIS
-    The marker's KEY=value lines as a hashtable; $null when the file is absent.
-#>
-function Read-TvmRocmFeatureMarker {
-    param([Parameter(Mandatory)][string]$Path)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
-    $features = @{}
-    foreach ($line in [System.IO.File]::ReadAllLines($Path)) {
-        if ($line -match '^\s*([A-Z_]+)=(.*)$') { $features[$Matches[1]] = $Matches[2].Trim() }
-    }
-    return $features
-}
 
 <#
 .SYNOPSIS
@@ -201,7 +188,7 @@ function Invoke-TvmRocmProbe {
 $tvmRoot = if ($env:TVM_ROOT) { $env:TVM_ROOT } else { 'C:\runtime\lib\tvm' }
 $libDir = if ($env:TVM_LIBRARY_PATH) { $env:TVM_LIBRARY_PATH } else { Join-Path $tvmRoot 'lib' }
 $marker = Join-Path $tvmRoot 'ROCM-FEATURES.txt'
-$features = Read-TvmRocmFeatureMarker -Path $marker
+$features = Read-RocmFeatureMarker -Path $marker
 if ($null -eq $features) {
     "TVM: $marker missing -- the rocm-lane TVM build writes it, so this TVM never took the rocm path"
     return
@@ -215,6 +202,7 @@ if (-not $modules) { 'TVM: WindowsTargetArch.Common.psm1 not found next to the c
 if (-not (Test-Path -LiteralPath (Join-Path $modules 'WindowsNative.Common.psm1'))) { throw 'WindowsNative.Common.psm1 not found beside the TVM ROCm check' }
 Import-Module (Join-Path $modules 'WindowsNative.Common.psm1') -ErrorAction Stop
 Import-Module (Join-Path $modules 'WindowsTargetArch.Common.psm1') -ErrorAction Stop
+Import-Module (Join-Path $modules 'WindowsRocmMarker.Common.psm1') -ErrorAction Stop
 Get-TvmRocmSidecarFinding -LibDir $libDir -Features $features -GetImports { param($p) Get-PeImportNames -Path $p }
 
 $python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1

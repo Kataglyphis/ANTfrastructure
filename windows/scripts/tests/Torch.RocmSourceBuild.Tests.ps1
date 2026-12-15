@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
 # NOT covered: the compile itself, which only a real rocm-lane build of Dockerfile.torch runs.
@@ -32,7 +34,7 @@ Describe 'Build-TorchRocmFromSource: versions and wheel names' {
 
 Describe 'Build-TorchRocmFromSource: the steps both RUNs share' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:TorchRocmBuilder -FunctionName 'Save-TorchRocmTree', 'Assert-TorchRocmTreeVersion',
-        'Get-TorchRocmPythonTag', 'Install-TorchRocmBuiltWheel', 'Get-TorchRocmWheelName')
+        'Get-TorchRocmPythonTag', 'Install-TorchRocmBuiltWheel', 'Get-TorchRocmWheelName', 'Invoke-TorchRocmLogged')
 
     It 'fetches the commit its key pins and holds the tree''s version.txt to the version key' {
         Invoke-InTestDir { param($dir)
@@ -57,11 +59,22 @@ Describe 'Build-TorchRocmFromSource: the steps both RUNs share' {
         Assert-Throws { Get-TorchRocmPythonTag -Python 'fakepy' } 'no tag' -MessagePattern "reports tag 'Traceback'"
     }
 
+    It 'streams a logged command to the console and its log, and returns nothing a caller could mistake for its result' {
+        Invoke-InTestDir { param($dir)
+            $log = Join-Path $dir 'step.log'
+            function Get-PersistentBuildLogPath { param($Name, $FallbackDir) $log }
+            Set-Variable -Name WorkDir -Value $dir  # the logger's fallback log dir, read from its caller's scope
+            $out = @(Invoke-TorchRocmLogged -CommandLine 'echo uv-said-this' -WorkingDir $dir -LogName 'step.log' 6>$null)
+            Assert-Equal 0 $out.Count 'a caller assigning the call gets nothing, so a venv path stays one string'
+            Assert-Match 'uv-said-this' ([IO.File]::ReadAllText($log)) 'the whole stream is on the log'
+            Assert-Throws { Invoke-TorchRocmLogged -CommandLine 'exit 3' -WorkingDir $dir -LogName 'step.log' 6>$null } 'a failing command' -MessagePattern 'step\.log failed \(exit 3\)'
+        }
+    }
+
     It 'installs and imports the exact wheel the build left, and refuses a build that left none' {
         Invoke-InTestDir { param($dir)
             $script:Logged = [System.Collections.Generic.List[string]]::new()
-            # Leaks a line like the real streamer does: the function under test must swallow it, not return it.
-            function Invoke-TorchRocmLogged { param($CommandLine, $WorkingDir, $LogName) $script:Logged.Add("$LogName :: $CommandLine"); Write-Output 'Using Python 3.14.7 environment at: C:\x' }
+            function Invoke-TorchRocmLogged { param($CommandLine, $WorkingDir, $LogName) $script:Logged.Add("$LogName :: $CommandLine") }
             $name = 'torchvision-0.29.0+rocm10.0.0-py3-none-win_amd64.whl'
             $arg = @{ Python = 'py'; SourceDir = $dir; Distribution = 'torchvision'; BuildVersion = '0.29.0+rocm10.0.0'; PythonTag = 'cp314'; WorkDir = $dir; LogPrefix = 'tv'; ImportCode = 'import torchvision' }
             Assert-Throws { Install-TorchRocmBuiltWheel @arg } 'no wheel' -MessagePattern 'torchvision build left no'
@@ -199,5 +212,25 @@ Describe 'Build-TorchRocmFromSource: libomp, the venv shim and the runtime pins'
         $bad = @{}; foreach ($k in $pins.Keys) { $bad[$k] = $pins[$k] }
         $bad['TORCH_ROCM_WINDOWS_ROCM_SHA256'] = 'nope'
         Assert-Throws { @(Get-TorchRocmRuntimePin -Pins $bad) } 'bad hash' -MessagePattern 'ROCM_SHA256'
+    }
+}
+
+Describe 'Build-TorchRocmFromSource: the build venv''s cmake' {
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:TorchRocmBuilder -FunctionName 'Get-TorchRocmBuildDepsCommand')
+
+    It 'installs torch''s build requirements with cmake held at the pin, and refuses an unpinned venv' {
+        $cmd = Get-TorchRocmBuildDepsCommand -VenvPython 'C:\b\venv\Scripts\python.exe' -CmakeVersion ' 4.4.5 '
+        Assert-True ($cmd -match '-r requirements-build\.txt build cmake==4\.4\.5$') "the pin ends the install: $cmd"
+        foreach ($bad in @('', '4.4', 'latest')) {
+            Assert-Throws { Get-TorchRocmBuildDepsCommand -VenvPython 'p' -CmakeVersion $bad } "cmake '$bad'" -MessagePattern 'must be pinned'
+        }
+    }
+
+    It 'tool-pins.env holds that cmake below 4.5, whose re-include check refuses torch 2.15''s GNU-frontend HIP beside clang-cl' {
+        $pins = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\tool-pins.env')
+        $v = [version]$pins['TORCH_ROCM_CMAKE_VERSION']
+        Assert-True ($v -lt [version]'4.5.0') "TORCH_ROCM_CMAKE_VERSION=$v reaches CMake 4.5"
+        $baked = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
+        Assert-False $baked.Contains('TORCH_ROCM_CMAKE_VERSION') 'a versions.env copy would be baked into every Windows stage'
     }
 }

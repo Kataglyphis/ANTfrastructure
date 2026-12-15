@@ -185,7 +185,7 @@ Common development targets:
    sccache-standard
    runtime-services
    gstreamer-tensor-inference
-   rancher-desktop-linux-containers
+   linux-containers-on-windows
    linux-reference
 
 .. toctree::

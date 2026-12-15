@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
 
@@ -303,24 +305,27 @@ Describe 'Build-OnnxFromSource WebGPU: cmake args, configure/install/wheel gates
         }
     }
 
-    It 'the wheel gate: the EP listed, capi''s dxcompiler.dll equal to the staged one and no dxil.dll, DXC''s notice in the wheel' {
+    It 'the wheel gate: the plugin registered, capi''s dxcompiler.dll equal to the staged one and no dxil.dll, DXC''s notice in the wheel (mutation)' {
         $sha = @{ 'dxcompiler.dll' = 'a' * 64 }
-        $ok = @{ providers = @('WebGpuExecutionProvider', 'DmlExecutionProvider', 'CPUExecutionProvider'); dlls = @{ 'dxcompiler.dll' = 'a' * 64 }; dxc_notice = $true }
+        $ok = @{ providers = @('DmlExecutionProvider', 'CPUExecutionProvider'); registered = $true; dlls = @{ 'dxcompiler.dll' = 'a' * 64 }; dxc_notice = $true }
+        $with = { param([hashtable]$Change) $r = $ok.Clone(); foreach ($k in $Change.Keys) { $r[$k] = $Change[$k] }; $r }
         Assert-Equal 0 @(Get-OrtWebGpuWheelFinding -Report $ok -DllSha256 $sha).Count 'healthy'
         Assert-TestSingleFindingCases -Message 'wheel gate' -Cases @(
                 @{ R = $null; P = 'printed no report' }
                 @{ R = @{ error = 'ImportError: x' }; P = 'does not import: ImportError' }
-                @{ R = @{ providers = @('DmlExecutionProvider', 'CPUExecutionProvider'); dlls = $ok.dlls; dxc_notice = $true }; P = 'no WebGpuExecutionProvider' }
-                @{ R = @{ providers = $ok.providers; dlls = @{ 'dxcompiler.dll' = 'b' * 64 }; dxc_notice = $true }; P = 'capi\\dxcompiler\.dll is ''b{64}''' }
-                @{ R = @{ providers = $ok.providers; dlls = @{}; dxc_notice = $true }; P = 'capi\\dxcompiler\.dll is ''''' }
-                @{ R = @{ providers = $ok.providers; dlls = @{ 'dxcompiler.dll' = 'a' * 64; 'dxil.dll' = 'b' * 64 }; dxc_notice = $true }; P = 'capi carries dxil\.dll, which nothing loads since ORT v1\.31\.0' }
-                @{ R = @{ providers = $ok.providers; dlls = $ok.dlls; dxc_notice = $false }; P = 'ThirdPartyNotices\.txt lacks ''DirectXShaderCompiler' }
-                @{ R = @{ providers = $ok.providers; dlls = $ok.dlls }; P = 'ThirdPartyNotices\.txt lacks' }
+                @{ R = (& $with @{ registered = $false }); P = '^WebGPU EP: no WebGpuExecutionProvider plugin is registered \(onnxruntime lists \[DmlExecutionProvider, CPUExecutionProvider\]\)$' }
+                @{ R = (& $with @{ registered = 'unregister answered [''ok'', ''ok'']' }); P = 'registration probe answered ''unregister answered' }
+                @{ R = (& $with @{ registered = $null }); P = 'registration probe answered ''''' }
+                @{ R = (& $with @{ dlls = @{ 'dxcompiler.dll' = 'b' * 64 } }); P = 'capi\\dxcompiler\.dll is ''b{64}''' }
+                @{ R = (& $with @{ dlls = @{} }); P = 'capi\\dxcompiler\.dll is ''''' }
+                @{ R = (& $with @{ dlls = @{ 'dxcompiler.dll' = 'a' * 64; 'dxil.dll' = 'b' * 64 } }); P = 'capi carries dxil\.dll, which nothing loads since ORT v1\.31\.0' }
+                @{ R = (& $with @{ dxc_notice = $false }); P = 'ThirdPartyNotices\.txt lacks ''DirectXShaderCompiler' }
+                @{ R = @{ registered = $true; dlls = $ok.dlls }; P = 'ThirdPartyNotices\.txt lacks' }
         ) -Exercise { param($c) Get-OrtWebGpuWheelFinding -Report $c.R -DllSha256 $sha }
     }
 
     It 'the wheel gate refuses a staged-hash table that is empty, other-keyed or malformed (no vacuous byte check)' {
-        $ok = @{ providers = @('WebGpuExecutionProvider'); dlls = @{ 'dxcompiler.dll' = 'a' * 64 }; dxc_notice = $true }
+        $ok = @{ dxc_notice = $true; registered = $true; dlls = @{ 'dxcompiler.dll' = 'a' * 64 } }
         Assert-TestSingleFindingCases -Message 'staged-hash table' -Cases @(
                 @{ T = @{}; P = 'staged dxcompiler\.dll hash is '''', not a SHA256' }
                 @{ T = @{ 'dxil.dll' = 'a' * 64 }; P = 'staged dxcompiler\.dll hash is '''', not a SHA256' }
@@ -338,12 +343,16 @@ Describe 'Build-OnnxFromSource WebGPU: cmake args, configure/install/wheel gates
                 "$(Get-OrtDxcNoticeTitle) v1.9.2607", 'https://github.com/microsoft/DirectXShaderCompiler',
                 'text of licenses\LICENSE-LLVM.txt', 'text of licenses\LICENSE-MS.txt', 'text of licenses\LICENCE-MIT.txt') 'notices carry: ' 'a second run appends nothing'
             Assert-True $text.StartsWith("_____`n`ndawn`n`nBSD 3-Clause`n") 'ORT''s own notices kept'
-            [System.IO.File]::WriteAllText((Join-Path $pkg '__init__.py'), "def get_available_providers():`n    return ['WebGpuExecutionProvider', 'CPUExecutionProvider']`n")
+            [System.IO.File]::WriteAllText((Join-Path $pkg '__init__.py'), "def get_available_providers():`n    return ['CPUExecutionProvider']`n")
+            New-OrtWebGpuTestBinding -CapiDir (Join-Path $pkg 'capi') -Registered @('WebGpuExecutionProvider')
             Copy-Item -Path (Join-Path $dxc '*.dll') -Destination (Join-Path $pkg 'capi')
             $sha = @{ 'dxcompiler.dll' = (Get-FileHash -LiteralPath (Join-Path $dxc 'dxcompiler.dll')).Hash.ToLowerInvariant() }
             $probe = { Invoke-WithEnv @{ PYTHONPATH = $build } { Get-OrtWebGpuWheelReport -Python (Get-OrtWebGpuTestPython) } }
             $f = @(Get-OrtWebGpuWheelFinding -Report (& $probe) -DllSha256 $sha)
             Assert-Equal 0 $f.Count "healthy fake wheel: $($f -join ' | ')"
+            New-OrtWebGpuTestBinding -CapiDir (Join-Path $pkg 'capi') -Registered @()
+            Assert-Match 'no WebGpuExecutionProvider plugin is registered' (@(Get-OrtWebGpuWheelFinding -Report (& $probe) -DllSha256 $sha) -join '') 'the probe sees the plugin missing'
+            New-OrtWebGpuTestBinding -CapiDir (Join-Path $pkg 'capi') -Registered @('WebGpuExecutionProvider')
             [System.IO.File]::WriteAllText((Join-Path $pkg 'capi\dxil.dll'), 'leftover')
             Assert-Match 'capi carries dxil\.dll' (@(Get-OrtWebGpuWheelFinding -Report (& $probe) -DllSha256 $sha) -join '') 'the probe sees a leftover dxil.dll'
             Remove-Item -LiteralPath (Join-Path $pkg 'capi\dxil.dll')

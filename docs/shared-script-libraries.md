@@ -1435,7 +1435,7 @@ from `ci-image-ref.sh`. The checkout is mounted at `/workspace`, and every direc
 
 `--secret-file FILE` mounts the sccache key file read-only at `/run/secrets/sccache_s3`, where the image's compile launcher reads the S3 level. The file must be mode 600. The command then runs in a subshell and the run ends with `/opt/scripts/core/sccache-s3-level.sh drain`, so the uploads the server still queues reach the bucket before the container exits; a failed drain fails the run. With the level on, the container first starts the sccache server with it. A server that the first compile autostarts has no S3 level, and the drain would fail the run. `tests/test-run-in-ci-image-secret.sh` covers the mount, the drain and both refusals over a fake engine.
 
-**Both sccache levels by default** ([the standard](sccache-standard.md#local-container-runs)). Without `--secret-file` the runner mounts the host's key file the same way when it exists. That is `KATAGLYPHIS_SCCACHE_S3_FILE`, else `${XDG_CONFIG_HOME:-~/.config}/kataglyphis/sccache-s3.env`. A key file that is not mode 600 fails the run. `--no-s3-level` or `KATAGLYPHIS_SCCACHE_S3=off` leaves it out, and `--secret-file` with `--no-s3-level` is refused. Through Rancher's distro the key file is skipped and the start line says why. With no caller volume at `SCCACHE_DIR` (default `/var/cache/sccache`), the named volume `<checkout directory, lowercased>-sccache` is mounted there. `--no-sccache-volume` leaves it out. Without a caller's `--env RUSTC_WRAPPER=…`, the container points `RUSTC_WRAPPER` at the guarded launcher. It takes the image's `/opt/scripts/core/sccache-launcher.sh`, else the checkout's `third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh`, else none. cc-rs wraps only a wrapper named `sccache`, so a build script's C compiles stay direct. `KATAGLYPHIS_IN_CONTAINER=1` reaches the run unless the caller passes its own. One stderr line names all of it, beginning `run-in-ci-image.sh: sccache: disk level …, S3 level on|off (<reason>)`. `tests/test-run-in-ci-image-defaults.sh` covers the defaults.
+**Both sccache levels by default** ([the standard](sccache-standard.md#local-container-runs)). Without `--secret-file` the runner mounts the host's key file the same way when it exists. That is `KATAGLYPHIS_SCCACHE_S3_FILE`, else `${XDG_CONFIG_HOME:-~/.config}/kataglyphis/sccache-s3.env`. A key file that is not mode 600 fails the run. `--no-s3-level` or `KATAGLYPHIS_SCCACHE_S3=off` leaves it out, and `--secret-file` with `--no-s3-level` is refused. Through wslc the key file is skipped and the start line says why. With no caller volume at `SCCACHE_DIR` (default `/var/cache/sccache`), the named volume `<checkout directory, lowercased>-sccache` is mounted there. `--no-sccache-volume` leaves it out. Without a caller's `--env RUSTC_WRAPPER=…`, the container points `RUSTC_WRAPPER` at the guarded launcher. It takes the image's `/opt/scripts/core/sccache-launcher.sh`, else the checkout's `third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh`, else none. cc-rs wraps only a wrapper named `sccache`, so a build script's C compiles stay direct. `KATAGLYPHIS_IN_CONTAINER=1` reaches the run unless the caller passes its own. One stderr line names all of it, beginning `run-in-ci-image.sh: sccache: disk level …, S3 level on|off (<reason>)`. `tests/test-run-in-ci-image-defaults.sh` covers the defaults.
 
 `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'` are exported by the script rather
 than documented for the reader: from Git Bash, MSYS rewrites anything that looks
@@ -1443,17 +1443,14 @@ like a POSIX path into a Windows one, destroys every `-v`/`-w` argument, and
 fails with "expected an absolute path". A note nobody reads is how that keeps
 being rediscovered.
 
-**On a Windows host the Linux images run in Rancher's WSL distro.** From Git Bash or another WSL distro,
-without `--engine`, the helper asks `wsl.exe -d rancher-desktop -e nerdctl version`. When that answers, every
-engine call goes through it. The checkout is then mounted as `/mnt/<drive>/...`. Stevedore's `docker.exe` and
-`nerdctl` on the Windows PATH drive the Windows engine and hold no Linux images. Another distro's `/mnt/c/...` binds an empty directory
-([why](rancher-desktop-linux-containers.md#an-empty-mount-is-not-a-missing-drive)). The helper uses `-e`, not `--`:
-through the distro's shell, a `$( )` in the command would expand there.
-
-A checkout off the Windows drives is refused by name. `RUN_IN_CI_IMAGE_WSL_DISTRO` names another distro, and
-`--engine` skips the detection. With any engine, an empty `/workspace` stops the command with exit 2. Pull the
-image from that distro too (`wsl -d rancher-desktop -- nerdctl pull …`). Its logins live there; a Windows
-`credsStore: wincred` fails outside an interactive logon.
+**On a Windows host the Linux images run in WSL containers.** Without `--engine`, the helper asks
+`wslc.exe --version`. When that answers, it runs the image in wslc, from Git Bash or a WSL distro. wslc mounts the checkout
+by its Windows path (`C:/...`). Stevedore's `docker.exe` and `nerdctl` drive the
+Windows engine and hold no Linux images. A checkout off the Windows drives is refused by name
+([why](linux-containers-on-windows.md#an-empty-mount-is-not-a-missing-drive)). So are `--platform`,
+`--privileged` and `--secret-file`, which wslc cannot pass. wslc prints the image's user and age as JSON.
+Its `--memory` already limits without swap. `--engine` skips the detection; a Linux host never asks wslc.
+With any engine, an empty `/workspace` stops the command with exit 2.
 
 Every directory is a git `safe.directory` in the container (`'*'`, in its throwaway global config). A
 Windows-drive checkout is root-owned to uid 1001, and so are its submodules. Trusting only `/workspace` made
@@ -1483,13 +1480,13 @@ is; the consumers' CI lanes run privileged, so a local run that should match the
 `TAR_OPTIONS=--no-same-owner`
 ([`linux-build-basics.md` § A lane under a rootless engine …](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root)
 has the two failures behind that). An explicit `--user` is kept, and so is a `TAR_OPTIONS` the caller
-passes with `--env`. Docker on a CI runner and Rancher Desktop on Windows are not rootless in this
-sense and keep the image's user.
+passes with `--env`. Docker on a CI runner and wslc on Windows are not rootless in this sense.
+They keep the image's user.
 
 `--memory SIZE` (`12g`) and `--cpus N` (`6`, `2.5`) cap the container. Without them, `RUN_IN_CI_IMAGE_MEMORY`
 and `RUN_IN_CI_IMAGE_CPUS` from the environment do. The swap limit equals the memory limit, so a container at its cap
 is killed instead of swapping the VM full
-([`rancher-desktop-linux-containers.md` § Sizing the VM](rancher-desktop-linux-containers.md#sizing-the-vm-for-container-builds)).
+([`linux-containers-on-windows.md` § Sizing the VM](linux-containers-on-windows.md#sizing-the-vm-for-container-builds)).
 A malformed value is refused before any engine call. The stderr line names the caps.
 The runner exits with the engine's status, so a run killed at its cap exits 137.
 

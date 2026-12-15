@@ -1465,6 +1465,13 @@
               "spdx": "Apache-2.0"
             },
             {
+              "name": "Highway (LiteRT-LM's SIMD library; the Windows bazel build pins this version over LiteRT-LM's WORKSPACE)",
+              "var": "LITERT_LM_HIGHWAY_VERSION",
+              "url": "https://github.com/google/highway",
+              "license": "Apache 2.0 (dual-licensed with BSD 3-Clause; Apache 2.0 taken)",
+              "spdx": "Apache-2.0"
+            },
+            {
               "name": "Apache TVM",
               "var": "TVM_REF",
               "url": "https://tvm.apache.org/",

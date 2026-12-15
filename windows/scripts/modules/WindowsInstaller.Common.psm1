@@ -58,7 +58,8 @@ function Write-StructuredLogEntry {
         [Parameter(Mandatory)][string]$Text
     )
 
-    $entry = "$(Get-Date -Format u)`t$Text"
+    # 'u' on Get-Date prints local time with a Z; sccache's lines are UTC, so the stamps must be too.
+    $entry = "$([datetime]::UtcNow.ToString('u'))`t$Text"
     Write-Host $entry
 
     try {

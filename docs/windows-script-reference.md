@@ -12,8 +12,8 @@ Scan the list, then read the entry. Grouped by where the script lives; every ent
 linkable, and a refusal condition or a trap gets its own paragraph, not a table cell.
 
 - **Chain components — `windows/scripts/build/`**: [`Build-OnnxFromSource.ps1`](#build-onnxfromsourceps1) · [`Build-OnnxGenaiFromSource.ps1`](#build-onnxgenaifromsourceps1) · [`Build-OpencvFromSource.ps1`](#build-opencvfromsourceps1) · [`Build-OpencvGstreamerPlugin.ps1`](#build-opencvgstreamerpluginps1) · [`Build-LitertFromSource.ps1`](#build-litertfromsourceps1) · [`Build-LitertLmBazel.ps1`](#build-litertlmbazelps1) · [`Build-LitertLmFromSource.ps1`](#build-litertlmfromsourceps1) · [`Copy-CudaRuntime.ps1`](#copy-cudaruntimeps1) · [`Build-TvmFromSource.ps1`](#build-tvmfromsourceps1) · [`Build-FfmpegFromSource.ps1`](#build-ffmpegfromsourceps1) · [`Build-GstreamerFromSource.ps1`](#build-gstreamerfromsourceps1) · [`Import-Versions.ps1`](#import-versionsps1) · [`Complete-Container.ps1`](#complete-containerps1) · [`Test-Toolchain.ps1`](#test-toolchainps1) · [`Test-Health.ps1`](#test-healthps1) · [`Test-Container.ps1`](#test-containerps1) · [`Set-TensorrtTree.ps1`](#set-tensorrttreeps1) · [`Copy-TensorrtRuntime.ps1`](#copy-tensorrtruntimeps1)
-- **Host setup and maintenance — `windows/scripts/host/`**: [`Install-Vs.ps1`](#install-vsps1) · [`Install-ScoopTools.ps1`](#install-scooptoolsps1) · [`Install-Vcpkg.ps1`](#install-vcpkgps1) · [`Install-RustToolchain.ps1`](#install-rusttoolchainps1) · [`Install-Cuda.ps1`](#install-cudaps1) · [`Install-Tensorrt.ps1`](#install-tensorrtps1) · [`Publish-ShimPatch.ps1`](#publish-shimpatchps1) · [`Install-NewHost.ps1`](#install-newhostps1) · [`Set-Rdna4Gpu.ps1`](#set-rdna4gpups1) · [`Get-HostDockerState.ps1`](#get-hostdockerstateps1) · [`Reset-ContainerStores.ps1`](#reset-containerstoresps1) · [`Sync-DefenderExclusions.ps1`](#sync-defenderexclusionsps1) · [`Repair-WindowsComponentstore.ps1`](#repair-windowscomponentstoreps1) · [`Test-HostSetup.ps1`](#test-hostsetupps1) · [`Set-ContainerdConfig.ps1`](#set-containerdconfigps1) · [`Optimize-HostVhdx.ps1`](#optimize-hostvhdxps1) · [`Initialize-Pwsh.ps1`](#initialize-pwshps1) · [`Update-HostVhdx.ps1`](#update-hostvhdxps1) · [`Clear-DiskSpace.ps1`](#clear-diskspaceps1)
-- **Diagnostics and probes — `windows/scripts/diagnostics/`**: [`Get-DiskUsageReport.ps1`](#get-diskusagereportps1) · [`Measure-BuildWarnings.ps1`](#measure-buildwarningsps1) · [`Test-BuildCopy.ps1`](#test-buildcopyps1) · [`Find-LsmEventHolder.ps1`](#find-lsmeventholderps1) · [`Test-Rdna4LayerLock.ps1`](#test-rdna4layerlockps1) · [`Test-CudaCache.ps1`](#test-cudacacheps1) · [`Invoke-SccacheCudaLlmDeadlock.ps1`](#invoke-sccachecudallmdeadlockps1) · [`Test-GeniexNpuDriver.ps1`](#test-geniexnpudriverps1)
+- **Host setup and maintenance — `windows/scripts/host/`**: [`Install-Vs.ps1`](#install-vsps1) · [`Install-ScoopTools.ps1`](#install-scooptoolsps1) · [`Install-Vcpkg.ps1`](#install-vcpkgps1) · [`Install-RustToolchain.ps1`](#install-rusttoolchainps1) · [`Install-Cuda.ps1`](#install-cudaps1) · [`Install-Tensorrt.ps1`](#install-tensorrtps1) · [`Publish-ShimPatch.ps1`](#publish-shimpatchps1) · [`Install-NewHost.ps1`](#install-newhostps1) · [`Set-Rdna4Gpu.ps1`](#set-rdna4gpups1) · [`Get-HostDockerState.ps1`](#get-hostdockerstateps1) · [`Reset-ContainerStores.ps1`](#reset-containerstoresps1) · [`Sync-DefenderExclusions.ps1`](#sync-defenderexclusionsps1) · [`Repair-WindowsComponentstore.ps1`](#repair-windowscomponentstoreps1) · [`Test-HostSetup.ps1`](#test-hostsetupps1) · [`Set-ContainerdConfig.ps1`](#set-containerdconfigps1) · [`Optimize-HostVhdx.ps1`](#optimize-hostvhdxps1) · [`Initialize-Pwsh.ps1`](#initialize-pwshps1) · [`Update-HostVhdx.ps1`](#update-hostvhdxps1) · [`Clear-DiskSpace.ps1`](#clear-diskspaceps1) · [`Free-BuildDiskSpace.ps1`](#free-builddiskspaceps1)
+- **Diagnostics and probes — `windows/scripts/diagnostics/`**: [`Get-DiskUsageReport.ps1`](#get-diskusagereportps1) · [`Measure-BuildWarnings.ps1`](#measure-buildwarningsps1) · [`Test-BuildCopy.ps1`](#test-buildcopyps1) · [`Find-LsmEventHolder.ps1`](#find-lsmeventholderps1) · [`Test-Rdna4LayerLock.ps1`](#test-rdna4layerlockps1) · [`Test-CudaCache.ps1`](#test-cudacacheps1) · [`Invoke-SccacheCudaLlmDeadlock.ps1`](#invoke-sccachecudallmdeadlockps1) · [`Test-GeniexNpuDriver.ps1`](#test-geniexnpudriverps1) · [`Test-ImplibMountWrite.ps1`](#test-implibmountwriteps1) · [`Test-PyavClangToolchain.ps1`](#test-pyavclangtoolchainps1) · [`Test-GstRsPatchUnit.ps1`](#test-gstrspatchunitps1)
 - **Reusable modules — `windows/scripts/modules/`**: [`WindowsSourceBuild.Common.psm1`](#windowssourcebuildcommonpsm1) · [`WindowsSmokeTest.Common.psm1`](#windowssmoketestcommonpsm1) · [`WindowsGstPlugins.Common.psm1`](#windowsgstpluginscommonpsm1)
 - **Drivers and entry points**: [`Dockerfile.smoke-gate`](#dockerfilesmoke-gate) · [`Dockerfile.publish-gate`](#dockerfilepublish-gate) · [`patches/litert-lm/patch-assert.cmake`](#patcheslitert-lmpatch-assertcmake) · [`Test-SccacheWrite.ps1` + `Invoke-SccacheWriteProbe.ps1` + `Dockerfile.sccache-write-probe`](#test-sccachewriteps1--invoke-sccachewriteprobeps1--dockerfilesccache-write-probe) · [`Test-OpencvVideoBackends.ps1` + `Invoke-OpencvVideoProbe.ps1` + `Dockerfile.opencv-video-probe`](#test-opencvvideobackendsps1--invoke-opencvvideoprobeps1--dockerfileopencv-video-probe)
 - **No entry here yet** (counted 2026-09-25; the script's header comment is its reference until one is written): `build/` — `Build-HailortFromSource.ps1`, `Build-IreeFromSource.ps1`, `Build-LitertAll.ps1`, `Build-LlvmFromSource.ps1`, `Build-MediaCoreAll.ps1`, `Build-MediaTvmAll.ps1`, `Build-MigraphxFromSource.ps1`, `Build-OrtAmdgpuEpFromSource.ps1`, `Build-ResourceSampler.ps1`, `Build-TargetCpython.ps1`, `Build-ToolchainAll.ps1`, `Build-TorchApp.ps1`, `Copy-TargetPythonDeps.ps1`, `Debug-LitertlmLink.ps1`, `Export-LitertLmBridge.ps1`, `Install-LlamaCpp.ps1`, `Install-TorchRocm.ps1`, `Test-RocmImage.ps1`, `Test-TargetArch.ps1`, `Write-BundleManifest.ps1`. `host/` — `Clear-SccacheMount.ps1`, `Disable-Sleep.ps1`, `Install-DufsService.ps1`, `Install-Rocm.ps1`, `Install-RustDesk.ps1`, `Install-VulkanLoader.ps1`, `Invoke-BkMaterialize.ps1`, `Invoke-BkWarm.ps1`, `Reset-ContainerLocks.ps1`, `Set-BuildkitdGcpolicy.ps1`, `Set-ElevatedWindow.ps1`, `Set-RustDeskDirectAccess.ps1`, `Set-RustDeskPassword.ps1`, `Start-GeniexServers.ps1`; `diagnostics/` — `Get-HostLsm.ps1`, `Get-LsmWaitObject.ps1`, `Get-LsmWaitstack.ps1`, `Get-SiloProcesses.ps1`, `Invoke-DiagnosticProbe.ps1`, `Invoke-LlvmAarch64Layout.ps1`, `Test-Arm64Prereqs.ps1`, `Test-GpuPassthrough.ps1`, `Test-LayerRename.ps1`, `Test-OnnxTuReplay.ps1`, `Test-OpencvCudaCmdshape.ps1`, `Test-ProcessIsolationCommit.ps1`. Several are described on the page that owns their topic ([`windows-cross-builds.md`](windows-cross-builds.md), [`windows-rocm.md`](windows-rocm.md), [`windows-build-lanes.md`](windows-build-lanes.md), the RustDesk three in [`windows-host-setup.md` § Phase F](windows-host-setup.md#phase-f--remote-access-rustdesk-admin)).
@@ -272,6 +272,9 @@ orchestrates the canonical per-concern scripts rather than duplicating them, in 
 5. dufs: scoops it if missing, starts it, registers the ONLOGON task, sets machine
    `SCCACHE_WEBDAV_ENDPOINT` to the host's LAN IP.
 6. The host's `TcpTimedWaitDelay` at 30 s (#179, live after a reboot; `-SkipTcpTimeWait` leaves it).
+7. The delegated build-storage maintenance, through `Install-StevedoreMaintenance.ps1 -Apply -Replace`
+   for the current user (`-ReportOnly` previews it, `-SkipMaintenance` leaves it). It runs after the
+   buildkitd restart, in a child `pwsh`, and a refused setup fails the run.
 
 Idempotent. Every sub-script is called with a HASHTABLE splat: array splatting would bind
 `-ReportOnly`/`-ShimPath` by position (the array-splat rule in AGENTS.md).
@@ -397,6 +400,17 @@ REBUILDING it around its live data, the only reliable reclaim on ReFS guests, wh
   It returns bytes, file count and access-error count; the VHDX caller compares the copy while the
   reclaim caller keeps its report-only zero-size fallback.
 
+#### `Free-BuildDiskSpace.ps1`
+
+Frees C: through `Clear-DiskSpace.ps1` and checks the chain's 40 GB preflight floor. Report by default; `-Apply` needs an elevated shell. It deletes nothing itself.
+
+```powershell
+.\windows\scripts\host\Free-BuildDiskSpace.ps1          # report, exit 2 if C: is below the floor
+.\windows\scripts\host\Free-BuildDiskSpace.ps1 -Apply   # elevated shell: delete what the allowlist lists
+```
+
+Not covered: a husk the reclaim script keeps (younger than 7 days, foreign owner, named volumes); its report says why. See [windows-host-setup.md § Make space for a chain](windows-host-setup.md#make-space-for-a-chain).
+
 #### `Clear-DiskSpace.ps1`
 
 HOST disk reclaim: **the only sanctioned one; never compose an ad-hoc cleanup command** (2026-08-21
@@ -416,6 +430,14 @@ profile, and the host had to be rebuilt by hand).
 - `-StoreHusksOnly` selects only `C:\ProgramData\{containerd,buildkitd,Docker}.bak-*`
   directories and disables every daemon report/prune call, even with `-Apply`. It excludes TEMP,
   logs and checkout scratch. Report with this selector first; apply only after checking the list.
+  Each husk gets a verdict: delete only when the name stamp is at least 7 days old, SYSTEM or
+  Administrators owns it, it is a real directory, its contents are readable and a Docker husk
+  holds no named volumes. The report shows `KEEP` and the reason for every other husk.
+  `-HuskPath` limits the run to reviewed husks, each still eligible. `-PlanJson` writes the plan as
+  JSON for the delegated tasks.
+- A husk is deleted node by node by `WindowsHostMaintenance.TreeDelete.psm1`: each junction or
+  symbolic link is unlinked, never entered, and the verdict is retaken just before. A failed husk
+  delete makes the run exit 1.
 - `-KeepGB` uses GiB, matching the build driver's free-space probes. BuildKit's
   `--free-storage` uses decimal MB: the shared boundary conversion rounds up
   `GiB * 1073741824 / 1000000`; 100 GiB becomes 107375 MB, not 102400 MB.
@@ -446,30 +468,68 @@ profile, and the host had to be rebuilt by hand).
 - Fails the WHOLE run if any resolved candidate lands on a protected root (Program Files, Windows,
   ProgramData outside the container stores, user profiles, AppData, drive roots): that means the
   resolution logic is wrong, not that one target should be skipped.
-- Skips any candidate containing a junction/symlink or an unreadable descendant: an incomplete
-  traversal cannot prove containment. Rechecks the tree immediately before deletion. A skipped
-  or locked husk remains in place; do not bypass its ACLs or use a different deletion tool.
+- Skips any other candidate containing a junction/symlink or an unreadable descendant: an
+  incomplete traversal cannot prove containment. Rechecks the tree immediately before deletion.
+  A skipped or locked candidate remains in place; do not bypass its ACLs or use a different
+  deletion tool.
 - The **file allowlist excludes sccache/ccache/cargo/uv compile caches** and installed software.
   Daemon GC is separate: its existing unfiltered BuildKit prune can select unused cache mounts;
   use `-StoreHusksOnly` to disable it for husk cleanup. Refuses the destructive half while a build
   looks live unless `-AllowDuringBuild`.
 - Parameters: `-Apply`, `-KeepGB` (buildkit free-space target, default 100), `-TempOlderThanDays`,
-  `-AllowDuringBuild`, `-NoDaemonPrune`, `-StoreHusksOnly`, `-StevedoreOnly`, `-ImageTag`,
-  `-ExpectedImageId`, `-ContainerId`, `-ExpectedContainerImageId`, `-RegularCache`,
-  `-StevedoreNamespace`, `-ContainerdAddress`, `-BuildkitAddress`.
-- For recurring agent operation, use the versioned `Install-StevedoreMaintenance.ps1`,
-  `Invoke-StevedoreMaintenance.ps1` and `Remove-StevedoreMaintenance.ps1` entrypoints.
-  The [delegated maintenance runbook](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
-  defines the fixed retention policy, one-time administrator setup, ordinary-user acceptance,
-  protected logs and revocation on this host or a new machine.
+  `-AllowDuringBuild`, `-NoDaemonPrune`, `-StoreHusksOnly`, `-HuskPath`, `-PlanJson`,
+  `-StevedoreOnly`, `-ImageTag`, `-ExpectedImageId`, `-ContainerId`, `-ExpectedContainerImageId`,
+  `-RegularCache`, `-StevedoreNamespace`, `-ContainerdAddress`, `-BuildkitAddress`.
+- For agent operation, use the delegated entrypoints: `Invoke-StevedoreMaintenance.ps1` reads
+  and reclaims without elevation, `Install-StevedoreMaintenance.ps1 -Apply -Replace` installs or
+  upgrades in one elevated step, and `Remove-StevedoreMaintenance.ps1` revokes. The installed
+  tasks run this script as SYSTEM. The [delegated maintenance runbook](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
+  defines the reclaim ladder, the husk rules, setup, acceptance, logs and revocation.
 - Enforced from outside the script too, by the `PreToolUse` guard in
   `.claude/hooks/guard-destructive-deletes.ps1`; behaviour pinned by
   `windows/scripts/tests/Guard.DestructiveDeletes.Tests.ps1`.
+
+#### `Invoke-BuildCachePrune.ps1`
+
+Regular BuildKit cache prune to a free-space target, through `Clear-DiskSpace.ps1`. Report-only unless `-Apply`.
+
+- `-TargetGiB` is required, with no default: a target is a decision, and the 100 GiB default of `Clear-DiskSpace.ps1` must not be taken by accident.
+- The report lists unused, non-shared regular records, least recently used first, until their total covers the gap to the target. It is an estimate; buildctl makes the final choice.
+- `-Apply` needs an elevated shell. The log goes to `logs\windows-host\build-cache-prune-preview.txt` or `...-apply.txt`; the matching `.done` file is written last, with `ok`, `ABORTED: <reason>` or `interrupted`.
+
+```pwsh
+.\windows\scripts\host\Invoke-BuildCachePrune.ps1 -TargetGiB 56          # report only
+.\windows\scripts\host\Invoke-BuildCachePrune.ps1 -TargetGiB 56 -Apply   # elevated shell
+```
+
+#### `Get-StevedoreImageInventory.ps1`
+
+Lists the Stevedore images of the `buildkit` namespace, read-only, so you can choose what `Clear-DiskSpace.ps1 -ImageTag` may remove. It deletes nothing.
+
+- It needs an elevated shell: the containerd pipe is closed to non-admins.
+- Newest first. Each row shows the full image ID, which `-ExpectedImageId` binds to. Untagged images show as `<none>:<none>` and are counted in the header, because `-ImageTag` cannot name them.
+- The log goes to `logs\windows-host\stevedore-images-<stamp>.txt`; the matching `.done` file is written last.
+
+```pwsh
+.\windows\scripts\host\Get-StevedoreImageInventory.ps1   # elevated shell
+```
 
 ### Diagnostics and probes — `windows/scripts/diagnostics/`
 
 Read [`windows-build-invariants.md`](windows-build-invariants.md#when-a-probe-says-the-product-is-broken-suspect-the-probe-first)
 before trusting any verdict here: three probes lied before one told the truth.
+
+#### `Test-ImplibMountWrite.ps1`
+
+Replays the failing nanobind import-library link on the IREE cache mount: the real object files, the attribute variants and the junction variant. It runs in `windows/Dockerfile.implib-probe`, the only probe Dockerfile besides `Dockerfile.probe` that can share the media-tvm RUN's cache id. Run it with `Invoke-DiagnosticProbe.ps1 -Dockerfile Dockerfile.implib-probe -BaseImage local/kataglyphis:bk-windows-toolchain`, and never while a chain runs. It has no unit test: its `[ OK ]` and `[FAIL]` lines are the verdict. It reproduces the mount write; the chain run proves the fix ([failure entry](windows-failures.md#lld-link-error-no-such-file-or-directory-on-a-binding-dlls-import-library)).
+
+#### `Test-PyavClangToolchain.ps1`
+
+Runs the FFmpeg script's `Get-PyavCompilerEnvironment` and `Assert-PyavClangLinked` on the host, with the clang-cl that Visual Studio's Build Tools ship. A setuptools extension builds with clang-cl and lld-link, imports, and passes the gate; an arm64 object comes out as `0xAA64`. It links arm64 only where the ARM64 MSVC libraries exist, and says so when it skips that. It does not cover sccache, Cython output or FFmpeg's headers; the chain's PyAV step does. Run it with `pwsh -File windows/scripts/diagnostics/Test-PyavClangToolchain.ps1`; its `VERDICT` line is the result.
+
+#### `Test-GstRsPatchUnit.ps1`
+
+Proves the gst-plugins-rs patches in the media-merge image. It applies every patch in `windows/scripts/patches/gst-plugins-rs`, then runs the lib tests of each fix's crate (`gst-plugin-rtp` or `gst-plugin-webrtc`) once per fix with only that fix's file reverted: exactly that fix's tests must fail, on assertions. When a fix's test module sits in the fixed file, the reverted file keeps that module. A last run of each crate with every fix must pass every test, with no warnings in the changed files. On a cargo error it prints the first error with its `Caused by` chain. It runs in `windows/Dockerfile.probe`; run it with `Invoke-DiagnosticProbe.ps1 -ProbeScript Test-GstRsPatchUnit.ps1 -BaseImage docker.io/local/kataglyphis:bk-windows-media -VerdictPattern '\[unit\]' -LogName gst-rs-patch-unit.log`. It does not cover the sender's answer to a keyframe request, the signaller's websocket send loop, nor the pipeline. The failures it proves: [the keyframe wait](windows-failures.md#vp8-loopback-decodes-nothing-rtpvp8depay2-starts-without-a-keyframe), [the swallowed EOS](windows-failures.md#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos) and [the signaller's teardown race](windows-failures.md#signalling-error-error-send-failed-because-receiver-is-gone-after-the-loopbacks-eos).
 
 #### `Get-DiskUsageReport.ps1`
 
@@ -602,9 +662,31 @@ The mandatory GStreamer plugin CONTRACT (§ Mandatory GStreamer plugins and
 - `Write-PkgConfigFile`, `Get-LibraryLinkName`, `Assert-PkgConfigModule` (presence AND
   `-MinimumVersion` floors; `pkg-config --exists` alone passes on a `.pc` whose version field is
   empty).
+- `Invoke-GstRustPatchFolder`: applies every `*.patch` in `windows/scripts/patches/gst-plugins-rs`
+  in name order. The build and its unit probe call it, so both apply the same set.
 
 Merge-stage only, deliberately NOT in `WindowsScripts.Shared.psm1` (why:
 § Mandatory GStreamer plugins).
+
+#### `WindowsFolderList.Common.psm1`
+
+`Get-FolderListFile` returns the files of a folder that match a filter, in name order.
+It throws when none match, because Git keeps no empty folder: an empty list means the
+list never shipped. The gst-plugins-rs patch folder and the rocm-checks folder use it.
+The media-merge image and the arm64 bundle carry it beside `WindowsGstPlugins.Common.psm1`.
+
+#### `WindowsRocmMarker.Common.psm1`
+
+`Read-RocmFeatureMarker` reads the `KEY=value` lines of a rocm-lane `ROCM-FEATURES.txt` into
+a hashtable, or returns `$null` without the file. It parses lines itself: `ConvertFrom-StringData`
+reads a backslash in a path value as an escape. The TVM and ORT rocm-checks share it.
+
+#### `WindowsHostMaintenance.Common.psm1` record helpers
+
+`Get-HostOptionalValue` reads a member that may be absent. Under StrictMode a missing member
+throws, and a BuildKit step container's `Config` has no `Labels` member at all. It returns an
+array value whole. `Assert-HostDistinct` refuses a path list with a repeat in any letter case,
+as Windows compares paths; the store-husk selection and the installed manifest use it.
 
 ### Drivers and entry points
 
@@ -854,6 +936,20 @@ and reset callback. It uses `Assert-TestAstCommand` to require the literal
 removes stale files, and requires a failed directory allocation to propagate.
 `WindowsStageDirectory.Fixture.Tests.ps1` breaks each of those guarantees to prove
 the checks fail. It does not build or run the staged application payload.
+
+Four test fixtures share what source-build and host suites used to copy:
+
+- `WindowsSourceBuild.OrderFixture.psm1`: `Select-TestScriptCall` picks the calls to one
+  command, optionally only top-level ones, filtered and counted. `Assert-TestCallOrder`
+  checks that they start in the listed order. The IREE, LiteRT-LM and TVM suites use it. It
+  proves source order, not runtime execution.
+- `WindowsSourceBuild.MesonArgsFixture.psm1`: one `It` per argument `Get-GstMesonSetupArgs`
+  must carry or must refuse.
+- `WindowsSourceBuild.TextPatchFixture.psm1`: writes a file, runs a text patch on it a
+  number of times and returns the result, so a suite can check that the patch is idempotent.
+- `HostMaintenance.Fixture.psm1`: store-husk trees, husk and build-cache records for the
+  host storage suites. `Stevedore.Delegation.Fixture.psm1` builds containers in each
+  `Labels` shape the store reports, the live step container's absent member included.
 
 OpenCV wiring tests use these queries and the shared binder. Structural driver,
 Python, ROCm and smoke suites use the parser helpers; the Torch app census uses the

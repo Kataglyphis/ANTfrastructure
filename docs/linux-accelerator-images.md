@@ -131,7 +131,7 @@ every stage as build-args. Change them there, not per command. The apt forms
 The standard build's release target is the multi-arch manifest `:latest`
 ([`linux-build-basics.md` § Image Hierarchy](linux-build-basics.md#image-hierarchy)
 owns the tag scheme). `:latest-cross` is its retired old name; details in
-[`rancher-desktop-linux-containers.md` § The image: always `:latest`](rancher-desktop-linux-containers.md#the-image-always-latest).
+[`linux-containers-on-windows.md` § The image: always `:latest`](linux-containers-on-windows.md#the-image-always-latest).
 
 ### TensorRT 11
 

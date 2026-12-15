@@ -463,6 +463,7 @@ MANUAL = [
     "LIBVPX_VERSION",
     # Deliberate pins and non-versions
     "PY_SETUPTOOLS_LT82_VERSION",  # deliberate <82 compat pin — pairs with PY_SETUPTOOLS_VERSION
+    "TORCH_ROCM_CMAKE_VERSION",  # deliberate <4.5 pin for torch 2.15's mixed HIP frontend
     "FLATPAK_RUNTIME_VERSION",     # freedesktop runtime BRANCH (26.08), not a package version
     # The owner picks ESP-IDF's release (bump:hold in tool-pins.env); ESP_IDF_COMMIT follows it.
     "ESP_IDF_VERSION",
@@ -487,6 +488,10 @@ MANUAL = [
     # Build-LitertLmBazel.ps1's bazel and git-lfs and their release digests, moved together by hand (recipe in versions.env, hub #185).
     "LITERT_LM_BAZEL_WINDOWS_VERSION", "LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256",
     "GIT_LFS_WINDOWS_VERSION", "GIT_LFS_WINDOWS_AMD64_SHA256",
+    # Set-LitertLmHighwayPin's replacement for LiteRT-LM's Highway pin: re-check it, with its tarball digest, at each LITERT_LM_VERSION.
+    "LITERT_LM_HIGHWAY_VERSION", "LITERT_LM_HIGHWAY_SHA256",
+    # The oldest wslc the Windows drivers are proven on: raised by hand after a proof, never to the newest release.
+    "WSLC_MIN_VERSION",
     # The source-built ai-edge-litert's accelerator carrier: URL + PyPI's digest, and the DLL's own (recipe in versions.env).
     "LITERT_WINDOWS_ACCELERATOR_WHEEL_URL", "LITERT_WINDOWS_ACCELERATOR_WHEEL_SHA256", "LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256",
     # LITERT_VERSION's commit and its .bazelversion's bazel, moved with it; Build-LitertWheelBazel.ps1 throws on a mismatch.

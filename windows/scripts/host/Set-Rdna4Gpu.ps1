@@ -31,6 +31,12 @@ function Invoke-Rdna4DeviceChanges {
     return $failed
 }
 
+function Write-RadeonDeviceList {
+    param([Parameter(Mandatory)][string[]]$Property)
+    Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'Radeon' } |
+        Select-Object $Property | Format-Table -AutoSize | Out-String -Stream | ForEach-Object { Write-Host $_ }
+}
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -50,16 +56,14 @@ if ([string]::IsNullOrWhiteSpace($GpuName)) {
 if (-not $target) {
     $wanted = if ($GpuName) { "'$GpuName'" } else { 'no RDNA4 hazard device' }
     Write-Host "$wanted found (renamed/removed?) - listing Radeons:" -ForegroundColor Yellow
-    Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'Radeon' } |
-        Select-Object Status, FriendlyName, InstanceId | Format-Table -AutoSize | Out-Host
+    Write-RadeonDeviceList -Property Status, FriendlyName, InstanceId
     if (-not $NoPrompt) { Read-Host 'Press ENTER to close' }
     exit 1
 }
 
 $failed = Invoke-Rdna4DeviceChanges -Device @($target) -Disable $Disable
 Write-Host ''
-Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'Radeon' } |
-    Select-Object Status, FriendlyName | Format-Table -AutoSize | Out-Host
+Write-RadeonDeviceList -Property Status, FriendlyName
 if ($failed) {
     Write-Host 'Done WITH FAILURES (see above).' -ForegroundColor Red
 } else {

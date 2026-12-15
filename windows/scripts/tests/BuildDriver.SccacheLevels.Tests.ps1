@@ -106,7 +106,7 @@ Describe 'the sccache stages carry the levels as secrets' {
     # A RUN instruction from its first line through the last backtick-continued one.
     $script:runPattern = '(?m)^RUN --mount=type=cache,target=C:\\sccache,id=sccache-winamd64-2,sharing=shared `\n(?:.*`\n)*.*$'
 
-    It 'mounts every secret the driver can pass on each of the 16 sccache RUNs, each as its RUN-side variable' {
+    It 'mounts every secret the driver can pass on each of the 17 sccache RUNs, each as its RUN-side variable' {
         $runs = 0
         foreach ($df in $script:dockerfiles) {
             foreach ($m in [regex]::Matches($df.Text, $script:runPattern)) {
@@ -116,7 +116,7 @@ Describe 'the sccache stages carry the levels as secrets' {
                 }
             }
         }
-        Assert-Equal 16 $runs 'every sccache RUN of the chain'
+        Assert-Equal 17 $runs 'every sccache RUN of the chain'
     }
 
     It 'declares no endpoint, bucket, region or chain as an ARG and sets none as ENV' {

@@ -84,7 +84,7 @@ if (Test-Path 'C:\ProgramData\docker') { Add-Line ""; Add-Line ("== C:\ProgramDa
 
 # 5. Virtual disks: a VHDX never shrinks by itself after files are deleted
 Add-Line ""
-Add-Line "== VHDX-Dateien (WSL, Rancher, wslc)"
+Add-Line "== VHDX-Dateien (WSL, wslc, Reste von Rancher Desktop)"
 Get-ChildItem "$env:USERPROFILE\AppData\Local\wsl", "$env:USERPROFILE\AppData\Local\wslc",
     "$env:USERPROFILE\AppData\Local\rancher-desktop" -Recurse -File -Filter *.vhdx -ErrorAction SilentlyContinue |
     ForEach-Object { Add-Line ("  {0,9:N1} GB  {1}" -f ($_.Length / 1GB), $_.FullName) }

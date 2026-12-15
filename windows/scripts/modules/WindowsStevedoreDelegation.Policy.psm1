@@ -3,26 +3,59 @@
 Set-StrictMode -Version Latest
 
 function Get-DelegatedRetirementPlan {
-    param([Parameter(Mandatory)]$Snapshot)
+    # A step selects only its own share; whatever the plan does not select is what the preservation check compares.
+    param([Parameter(Mandatory)]$Snapshot, [ValidateSet('', 'leftovers', 'cache', 'intermediates')][string]$Step = '')
     $containers = @($Snapshot.Containers | Where-Object {
-        $_.Disposable -and -not $_.Running -and $_.Status -cin @('created', 'exited', 'stopped', 'dead')
+        ($_.Disposable -or $_.Kind -ceq 'buildkit-step') -and -not $_.Running -and $_.Status -cin @('created', 'exited', 'stopped', 'dead')
     })
     $protectedContainers = @($Snapshot.Containers | Where-Object { $_.Id -cnotin @($containers | ForEach-Object Id) })
     $images = @(foreach ($image in $Snapshot.Images) {
-        $pattern = '^(?:docker.io/)?local/kataglyphis:bk-windows-(?:media-core(?:-(?:onnx|ffmpeg|opencv|hailo))?|media-litert|media-tvm)(?:(?<lane>-(?:nvidia|rocm))|(?<arch>-arm64))?$'
+        $pattern = '^(?:docker.io/)?local/kataglyphis:bk-windows-(?:media-core(?:-(?:onnx|ffmpeg|opencv|hailo))?|media-litert|media-tvm)(?<lane>-(?:nvidia|rocm))?(?<arch>-arm64)?$'
         if ($image.Tag -cnotmatch $pattern) { continue }
         $merge = 'local/kataglyphis:bk-windows-media' + $Matches['lane'] + $Matches['arch']
         if (-not @($Snapshot.Images | Where-Object { ($_.Tag -creplace '^docker.io/', '') -ceq $merge }).Count) { continue }
         if ($image.Config -cin @($protectedContainers | ForEach-Object Image) -or $image.Manifest -cin @($protectedContainers | ForEach-Object Image)) { continue }
         $image
     })
+    $husks = @($Snapshot.Husks | Where-Object { $_.Store -and $_.Eligible })
+    if ($Step -and $Step -cne 'intermediates') { $images = @() }
+    if ($Step -and $Step -cne 'leftovers') { $containers = @(); $husks = @() }
     [pscustomobject]@{
-        Images = $images
-        Containers = $containers
+        Step = $Step; Images = $images; Containers = $containers; Husks = $husks; RegularCache = $Step -ceq 'cache'
         PreservedImages = @($Snapshot.Images | Where-Object { $_.Tag -cnotin @($images | ForEach-Object Tag) })
-        PreservedContainers = $protectedContainers
+        PreservedContainers = @($Snapshot.Containers | Where-Object { $_.Id -cnotin @($containers | ForEach-Object Id) })
+        PreservedHusks = @($Snapshot.Husks | Where-Object { $_.Path -cnotin @($husks | ForEach-Object Path) })
         CacheMounts = @($Snapshot.CacheMounts)
     }
+}
+
+# Cheapest first: leftovers hold nothing anyone needs, cache is rebuilt on demand, and media branches cost a rebuild to resume from.
+function Get-DelegatedReclaimSteps {
+    return @('leftovers', 'cache', 'intermediates')
+}
+
+function Get-DelegatedStepPlan {
+    param([Parameter(Mandatory)][ValidateSet('leftovers', 'cache', 'intermediates')][string]$Step, [Parameter(Mandatory)]$Snapshot)
+    if ($Step -ceq 'leftovers' -and -not $Snapshot.HusksListed) { throw 'The leftovers step needs a snapshot that lists the store husks.' }
+    return Get-DelegatedRetirementPlan $Snapshot -Step $Step
+}
+
+function Get-DelegatedFreeTargetGB {
+    # A cold Dockerfile.base solve drains about 115 GB before its export; see docs/windows-stevedore-and-docker.md#the-reclaim-ladder.
+    return 150
+}
+
+function Get-DelegatedStepSkipReason {
+    param([Parameter(Mandatory)]$Plan, [Parameter(Mandatory)]$Snapshot, [long]$TargetBytes = (Get-DelegatedFreeTargetGB) * 1GB)
+    if ($Plan.Step -ceq 'leftovers') {
+        if ($Plan.Containers.Count -or $Plan.Husks.Count) { return '' }
+        return 'No stopped build-step container and no eligible store husk.'
+    }
+    # Owner policy: idle cache always goes; only media branches, hours to rebuild, wait for the target.
+    if ($Plan.Step -ceq 'intermediates' -and $Snapshot.FreeBytes -ge $TargetBytes) { return 'Capacity target already met.' }
+    if ($Plan.RegularCache -and $Snapshot.UnusedPrivateRegularBytes -le 0) { return 'No unused private regular cache; no exhausted prune repeated.' }
+    if ($Plan.Step -ceq 'intermediates' -and -not $Plan.Images.Count) { return 'No media-branch image whose merged image exists.' }
+    return ''
 }
 
 function Assert-DelegatedPreservation {
@@ -36,4 +69,10 @@ function Assert-DelegatedPreservation {
     if ((@($Plan.CacheMounts | Sort-Object) -join "`n") -cne (@($Snapshot.CacheMounts | Sort-Object) -join "`n")) { throw 'Compiler cache identities differ.' }
 }
 
-Export-ModuleMember -Function Get-DelegatedRetirementPlan, Assert-DelegatedPreservation
+function Assert-DelegatedHuskOutcome {
+    param([Parameter(Mandatory)]$Plan)
+    foreach ($husk in $Plan.Husks) { if (Test-Path -LiteralPath $husk.Path) { throw "Selected store husk remains: $($husk.Path)" } }
+    foreach ($husk in $Plan.PreservedHusks) { if (-not (Test-Path -LiteralPath $husk.Path)) { throw "Retained store husk disappeared: $($husk.Path)" } }
+}
+
+Export-ModuleMember -Function Get-DelegatedFreeTargetGB, Get-DelegatedRetirementPlan, Get-DelegatedReclaimSteps, Get-DelegatedStepPlan, Get-DelegatedStepSkipReason, Assert-DelegatedPreservation, Assert-DelegatedHuskOutcome
