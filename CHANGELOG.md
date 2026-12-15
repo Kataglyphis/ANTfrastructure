@@ -21,6 +21,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — Pins: ruff 0.17.6 → 0.17.7
+
+- `RUFF_VERSION` in `tool-pins.env` and the quality project's `"ruff==0.17.7"`, re-locked with the pinned uv 0.13.7;
+  the SBOM row and both licence footers are regenerated.
+- 0.17.7 reports nothing 0.17.6 did not: the full-ruleset sweep of `lint-python.sh` stays clean on all tracked files,
+  and `python-static.sh --strict` lists the same nine Ruff findings on both versions.
+- The consumers' copies follow in their own repos, or the consumer-pins gate fails there: OrchestrANT's
+  `pyproject.toml` and ruff-pre-commit `rev:`, DocumANTation's `pyproject.toml`.
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
