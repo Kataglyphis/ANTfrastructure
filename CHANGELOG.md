@@ -48,6 +48,11 @@ Every problem of the 2026-12-15 build day, as symptom → cause → fix. This se
 
 Process lessons for the repo: a step that warns and stays green hid ORT Web's absence for two runs, so a component an arch must ship fails its step. An EXIT trap must keep the failing status, or a red RUN reads DONE. A red chain's logs must outlive its worktree, and a fixed runner must be refreshed before the next run. A pipeline that closes early behaves differently under systemd, where SIGPIPE is ignored.
 
+## 2026-12-16 — The `:latest-android` add-on forwards `LITERT_SAMSUNG_DISPATCH`
+
+- `Dockerfile.android-addon` copies the litert android scripts but declared no switch, so `build-android.sh` in the add-on failed with `LITERT_SAMSUNG_DISPATCH is not 0 or 1`. It now declares the ARG and forwards it as an ENV; `build-addon-image.sh` already passes it through `append_version_build_args` (owner decision).
+- `test-litecore-pin.sh` derives every 0/1 `versions.env` switch the litert android scripts read and requires its ARG and ENV in both android Dockerfiles; mutant `android-env.addon-samsung-switch-dropped`. [`qnn-linux.md` § The Samsung Exynos dispatch is off](docs/qnn-linux.md#the-samsung-exynos-dispatch-is-off).
+
 ## 2026-12-15 — LiteRT's Samsung Exynos dispatch is off (owner exception)
 
 - The amd64 chain failed at `Dockerfile.android` `[android-litert 2/2]`: Samsung's portal answers HTTP 403 for AI LiteCore v1.2.0, even to the owner logged in, and neither this host nor the asset mirror holds a copy. The stage then reported the 403 as `headers do not match LITECORE_SHA256`.
