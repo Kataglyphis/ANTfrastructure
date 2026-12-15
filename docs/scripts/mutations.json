@@ -81717,8 +81717,8 @@
  {
   "id": "doc-numbers.merge-totals-keep-ours",
   "target": "docs/scripts/merge_append_only.py",
-  "find": "merged.replace(MASK, TOTALS.search(ours).group(0))",
-  "replace": "merged.replace(MASK, TOTALS.search(theirs).group(0))",
+  "find": "    kept = TOTALS.search(ours)\n",
+  "replace": "    kept = TOTALS.search(theirs)\n",
   "test": "bash linux/scripts/tests/test-merge-append-only.sh",
   "why": "the masked totals line comes back as ours', the side the merge commit is on"
  },

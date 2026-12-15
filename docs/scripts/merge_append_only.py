@@ -40,7 +40,7 @@ def merge_file(base: str, ours: str, theirs: str, marker: str) -> tuple[int, str
     return run.returncode, run.stdout.decode("utf-8")
 
 
-HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.MULTILINE)
 SENTINEL = "merge-append-only: both sides' inserted lines go here\n"
 
 
@@ -119,13 +119,13 @@ def appended_text(accept: Accept) -> Callable[[str, str, str, str], str | None]:
 
 def totals_masked(base: str, ours: str, theirs: str, marker: str) -> str | None:
     """Merge with the derived totals masked, then keep ours'; the merge-commit hook re-checks them."""
-    kept = TOTALS.findall(ours)
-    if len(kept) != 1:
+    kept = TOTALS.search(ours)
+    if kept is None or len(TOTALS.findall(ours)) != 1:
         return None
     rc, merged = merge_file(*(TOTALS.sub(MASK, t) for t in (base, ours, theirs)), marker)
     if rc or merged.count(MASK) != 1:
         return None
-    return merged.replace(MASK, TOTALS.search(ours).group(0))
+    return merged.replace(MASK, kept.group(0))
 
 
 RESOLVERS = {
