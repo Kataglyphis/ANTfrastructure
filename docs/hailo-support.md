@@ -234,9 +234,9 @@ container ([why](linux-cross-failures.md#hailorts-configure-is-slow-while-the-ca
 
 ### Cache caps in the Hailo RUN
 
-The Hailo `RUN` sets `SCCACHE_CACHE_SIZE=30G` and `CCACHE_MAXSIZE=30G`, the values
-in `Dockerfile.base`, and `tests/test-hailo-build.sh` pins the pair to it. Why the
-`RUN` needs them:
+The Hailo `RUN` sets `SCCACHE_CACHE_SIZE` and `CCACHE_MAXSIZE` to
+[the compiler cache cap](build-cache-tiers.md#the-compiler-cache-cap), and
+`tests/test-hailo-build.sh` pins them to `Dockerfile.base`. Why the `RUN` needs them:
 [`build-cache-tiers.md` § The shipped image's cache dirs](build-cache-tiers.md#the-shipped-images-cache-dirs).
 
 ### pyhailort

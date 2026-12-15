@@ -164,7 +164,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target
         HAILO_NESTED_CACHE="${HAILO_NESTED_CACHE}" \
         HAILO_PYHAILORT_IPO="${HAILO_PYHAILORT_IPO}" \
         BUILD_MEM_DIVISOR="${BUILD_MEM_DIVISOR}" \
-        SCCACHE_CACHE_SIZE=30G CCACHE_MAXSIZE=30G \
+        SCCACHE_CACHE_SIZE=48G CCACHE_MAXSIZE=48G \
         bash /opt/scripts/03-media/build/hailo/build-hailort.sh; \
         install -D -m 0644 "${HAILO_PREFIX}/lib/gstreamer-1.0/gsthailo.so" \
           "${GSTREAMER_PREFIX}/lib/multiarch/gstreamer-1.0/gsthailo.so"; \
