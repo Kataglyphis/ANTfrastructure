@@ -61384,8 +61384,8 @@
  {
   "id": "lint-gates.hook-fixture-mutation-workspace",
   "target": "linux/scripts/tests/test-consumer-hooks.sh",
-  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py linux/scripts/verify-shell-eol.sh)",
-  "replace": "docs/scripts/mutation_push.py linux/scripts/verify-shell-eol.sh)",
+  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py linux/scripts/verify-shell-eol.sh\n",
+  "replace": "docs/scripts/mutation_push.py linux/scripts/verify-shell-eol.sh\n",
   "test": "bash linux/scripts/tests/test-consumer-hooks.sh",
   "why": "The real local consumer hook pair must retain every required mutation-runner companion. Removing its copied workspace module must fail clean-push and stale-recipe assertions; this does not qualify downloaded linters or public remotes."
  },
@@ -78741,18 +78741,18 @@
   "why": "a host path to the aggregator names nothing inside the container"
  },
  {
-  "id": "lint-gates.hook-push-container-relative-hub",
-  "target": "shared/linux/templates/git-hooks/pre-push",
-  "find": "\"${_here}\"/*) _gates=(\"${_hub#\"${_here}\"/}/linux/scripts/run-lint-gates.sh\" .) ;;",
-  "replace": "\"${_here}\"/*) _gates=(\"${_hub}/linux/scripts/run-lint-gates.sh\" \"${_root}\") ;;",
-  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "id": "lint-gates.hook-container-relative-path",
+  "target": "linux/scripts/lib/consumer-hook-container.sh",
+  "find": "\"${here}\"/*) printf '%s\\n' \"${full#\"${here}\"/}\" ;;",
+  "replace": "\"${here}\"/*) printf '%s\\n' \"${full}\" ;;",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
   "why": "the container mounts the repository elsewhere, so only a path relative to its root resolves there"
  },
  {
   "id": "lint-gates.hook-push-container-hub-outside-stops",
   "target": "shared/linux/templates/git-hooks/pre-push",
-  "find": "*) echo \"pre-push: the hub at ${_hub} is outside ${_root}, so ${_container} cannot reach it\" >&2; exit 1 ;;",
-  "replace": "*) _gates=(\"${_hub}/linux/scripts/run-lint-gates.sh\" \"${_root}\") ;;",
+  "find": "_rel=\"$(hook_repo_relative pre-push \"the hub\" \"${_hub}\")\" || exit 1",
+  "replace": "_rel=\"$(hook_repo_relative pre-push \"the hub\" \"${_hub}\")\" || _rel=\"${_hub}\"",
   "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
   "why": "a hub outside the repository is not mounted; the push must stop by name, not fail inside the container"
  },
@@ -78811,5 +78811,61 @@
   "replace": "    [ -z",
   "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
   "why": "gst-plugins-rs's cargo would run with RUSTC_WRAPPER unset and compile uncached"
+ },
+ {
+  "id": "lint-gates.hook-container-outside-refused",
+  "target": "linux/scripts/lib/consumer-hook-container.sh",
+  "find": "      return 1 ;;",
+  "replace": "      printf '%s\\n' \"$3\" ;;",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
+  "why": "a path outside the repository is not mounted; the hook must stop by name, not fail inside the container"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-wraps",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "if [ -f \"${_container}\" ]; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "replace": "if false; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "project tools run in the CI image; on the host the consumers' guarded wrapper refuses and every commit stops"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-bare-branch",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "elif [ -f \"${_container}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a host path to the aggregator names nothing inside the container"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-hub-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "_rel=\"$(hook_repo_relative pre-commit \"the hub\" \"${_hub}\")\" || exit 1",
+  "replace": "_rel=\"$(hook_repo_relative pre-commit \"the hub\" \"${_hub}\")\" || _rel=\"${_hub}\"",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a hub outside the repository is not mounted; the commit must stop by name, not fail inside the container"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-index-relative",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "if [ -n \"${_index}\" ] && [ -f \"${_container}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a host path to the index names nothing inside the container, and git commit -a keeps its index in a lock file only there"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-index-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "\"this commit's index\" \"${_index}\")\" || exit 1",
+  "replace": "\"this commit's index\" \"${_index}\")\" || true",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a linked worktree keeps its index outside the repository; without it the staged checks would grade another index"
+ },
+ {
+  "id": "lint-gates.hook-container-physical-spelling",
+  "target": "linux/scripts/lib/consumer-hook-container.sh",
+  "find": "  here=\"$(pwd -P)\"\n",
+  "replace": "  here=\"$(pwd)\"\n",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
+  "why": "a root reached through a symlink, or named C:/... by native git, would never match the path it holds, and every hook would stop"
  }
 ]

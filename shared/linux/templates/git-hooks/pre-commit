@@ -3,6 +3,8 @@
 set -euo pipefail
 
 _hub="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+# shellcheck source=../../../../linux/scripts/lib/consumer-hook-container.sh
+source "${_hub}/linux/scripts/lib/consumer-hook-container.sh"
 _root="$(git rev-parse --show-toplevel)"
 # `git commit -a` and `git commit <path>` build this commit's index in a lock file the plain index does not show yet.
 _index="${GIT_INDEX_FILE:-}"
@@ -12,13 +14,24 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 cd "${_root}"
 
 # The repo's own wrapper carries its flags; the bare aggregator knows none of them.
+_container=scripts/linux/run-in-container.sh
 if [ -f scripts/linux/run-lint-gates.sh ]; then
   _gates=(scripts/linux/run-lint-gates.sh --staged)
+elif [ -f "${_container}" ]; then
+  _rel="$(hook_repo_relative pre-commit "the hub" "${_hub}")" || exit 1
+  _gates=("${_rel}/linux/scripts/run-lint-gates.sh" . --staged)
 else
   _gates=("${_hub}/linux/scripts/run-lint-gates.sh" "${_root}" --staged)
 fi
+if [ -n "${_index}" ] && [ -f "${_container}" ]; then
+  _index="$(hook_repo_relative pre-commit "this commit's index" "${_index}")" || exit 1
+fi
 # As an argument: an exported index would reach every git call the wrapper makes, in any repository.
 if [ -n "${_index}" ]; then _gates+=(--index "${_index}"); fi
+# Project tools run in the CI image, never on the host.
+if [ -f "${_container}" ]; then
+  _gates=("${_container}" bash "${_gates[@]}")
+fi
 echo "pre-commit: ${_gates[*]}"
 bash "${_gates[@]}" </dev/null || {
   echo "pre-commit: FAILED; fix what is named above, or 'git commit --no-verify' and run the gates before the push" >&2
