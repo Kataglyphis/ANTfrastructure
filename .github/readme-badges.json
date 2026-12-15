@@ -8,6 +8,7 @@
   "disk-refusal-selftest.yml": {"label": "Disk retry self-test", "group": "Tools"},
   "ghcr-cleanup.yml": {"label": "GHCR cleanup"},
   "linux-x64.yml": {"group": "Build"},
+  "nightly.yml": {"label": "Nightly", "group": "Build"},
   "ort-web-parity.yml": {"label": "ORT Web parity"},
   "python-refactor.yml": {"label": "Refactor preview"},
   "python-static.yml": {"label": "Python static"},

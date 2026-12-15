@@ -2,7 +2,9 @@
 # Stores this host's key for sccache's shared S3 level (--endpoint URL --access-key-id ID [--bucket B] [--region R] | --report | --clear): docs/linux-host-setup.md#b9-the-shared-s3-level-for-sccache
 set -euo pipefail
 
-FILE="${KATAGLYPHIS_SCCACHE_S3_FILE:-${XDG_CONFIG_HOME:-${HOME}/.config}/kataglyphis/sccache-s3.env}"
+# shellcheck source=linux/scripts/01-core/sccache-s3-level.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../scripts/01-core/sccache-s3-level.sh"
+FILE="$(sccache_s3_host_key_file)"
 ENDPOINT="" KEY_ID="" BUCKET=sccache REGION=garage MODE=set
 
 # Sourced before die(): the logging bootstrap brings its own die, which exits 1.

@@ -75,7 +75,7 @@ for kind in setup gcc dump; do
       if [ "${launcher}" = ccache ]; then tool=ccache; fi
       expected_calls="${tool} --show-stats"
       if [ "${kind}" = setup ]; then expected_calls="ccache -M 1G"$'\n'"${expected_calls}"; fi
-      if [ "${kind}" = dump ] && [ "${launcher}" != ccache ] && [ "${status}" = 0 ]; then expected_calls="${expected_calls}"$'\n'"${expected_calls}"$'\n'"${expected_calls}"; fi
+      if [ "${kind}" = dump ] && [ "${launcher}" != ccache ] && [ "${status}" = 0 ]; then expected_calls="${expected_calls}"$'\n'"${expected_calls}"$'\n'"${expected_calls} --stats-format json"$'\n'"${expected_calls}"; fi
       t_assert_eq "${expected_calls}" "$(cat "${directory}/calls")" 'stats do not start a server or alter cache command arguments'
     done
   done

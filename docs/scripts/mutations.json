@@ -25089,6 +25089,54 @@
   "why": "Raw command availability failures remain observable to direct helper callers."
  },
  {
+  "id": "lib.sccache-cap-bound-full-threshold",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "[ $(( _s * 10 )) -ge $(( _m * 9 )) ]",
+  "replace": "[ $(( _s * 10 )) -ge $(( _m * 8 )) ]",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a cache below 90 % of its cap keeps the dead-cache warning instead of blaming the cap"
+ },
+ {
+  "id": "lib.sccache-cap-bound-hit-ratio",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "[ $(( _h * 2 )) -lt \"${_r}\" ]",
+  "replace": "[ $(( _h * 2 )) -le \"${_r}\" ]",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a full cache that serves half its requests is not reported as thrashing"
+ },
+ {
+  "id": "lib.sccache-cap-bound-zero-cap",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  [ \"${_m}\" -gt 0 ] || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a zero or absent cap never reads as a full cache"
+ },
+ {
+  "id": "lib.sccache-cap-bound-wired",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "    if _sccache_cap_bound \"${_req}\" \"${_hits}\" \"${_size}\" \"${_max}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a full cache that misses names the cap, not a dead cache"
+ },
+ {
+  "id": "lib.sccache-cap-bound-size-field",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "sed -n 's/.*\"cache_size\":",
+  "replace": "sed -n 's/.*cache_size\":",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "the cache size is read from cache_size, never from max_cache_size, which shares the suffix"
+ },
+ {
+  "id": "lib.sccache-cap-bound-mib",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "$(( _size / 1048576 ))",
+  "replace": "$(( _size / 1000000 ))",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "the warning reports both sizes in MiB, as sccache and SCCACHE_CACHE_SIZE count them"
+ },
+ {
   "id": "lib.wheelhouse-sorted-manifest",
   "target": "linux/scripts/01-core/wheelhouse-manifest.sh",
   "find": "LC_ALL=C sort -z",
@@ -39555,7 +39603,7 @@
  {
   "id": "host.run-image-rootless-keeps-callers-tar",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "[[ \" ${ENVS[*]%%=*} \" == *\" TAR_OPTIONS \"* ]] || ENVS+=",
+  "find": "has_env TAR_OPTIONS || ENVS+=",
   "replace": "ENVS+=",
   "test": "bash linux/scripts/tests/test-proof-workflows.sh",
   "why": "A TAR_OPTIONS the caller passed is the caller's choice; the default must not follow it and win."
@@ -39695,6 +39743,142 @@
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "A worktree's gitdir is a host path the container cannot open; without the refusal every git gate fails as not a checkout."
+ },
+ {
+  "id": "host.run-image-s3-auto-mount",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  SECRET_FILE=\"${S3_KEY_FILE}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "A host with the S3 key file must get the level in every local run without a consumer passing --secret-file."
+ },
+ {
+  "id": "host.run-image-s3-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [ \"${NO_S3_LEVEL}\" -eq 1 ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "--no-s3-level must leave a present host key file out of the run."
+ },
+ {
+  "id": "host.run-image-s3-env-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [[ \"${KATAGLYPHIS_SCCACHE_S3:-on}\" =~ ^(0|off|false|no)$ ]]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "KATAGLYPHIS_SCCACHE_S3=off is the hub's one host opt-out, so the runner must honour it too."
+ },
+ {
+  "id": "host.run-image-s3-mode-refused",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"$(stat -c '%a' \"${S3_KEY_FILE}\")\" = 600 ] \\\n",
+  "replace": "  true \\\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "A host key file others can read must fail loudly, not be mounted."
+ },
+ {
+  "id": "host.run-image-s3-explicit-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -n \"${SECRET_FILE}\" ]; then\n  S3_LEVEL=\"on (--secret-file",
+  "replace": "if false; then\n  S3_LEVEL=\"on (--secret-file",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "An explicit --secret-file must not be replaced by the host's default key file."
+ },
+ {
+  "id": "host.run-image-s3-contradiction-refused",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${SECRET_FILE}\" ] || [ \"${NO_S3_LEVEL}\" -eq 0 ] || die",
+  "replace": "true || die",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "--secret-file with --no-s3-level asks for both; the runner must refuse rather than pick one."
+ },
+ {
+  "id": "host.run-image-s3-server-prestart",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "source /opt/scripts/core/sccache-s3-level.sh && sccache_start_server; fi; ",
+  "replace": "fi; ",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "A server the first compile autostarts has no S3 level, and the drain then fails the run."
+ },
+ {
+  "id": "host.run-image-s3-rancher-skip",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [ \"${VIA_RANCHER}\" -eq 1 ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "Rancher's distro cannot mount the host key file; the auto default must skip it there instead of failing every run."
+ },
+ {
+  "id": "host.run-image-sccache-status-line",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "printf 'run-in-ci-image.sh: sccache: disk level %s, S3 level %s, RUSTC_WRAPPER %s; KATAGLYPHIS_IN_CONTAINER=%s\\n' \\\n",
+  "replace": "printf '' \\\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A reader of the log must see which cache levels and defaults the run had."
+ },
+ {
+  "id": "host.run-image-sccache-default-volume",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${SCCACHE_VOLUME}\" ] || ARGS+=(--mount",
+  "replace": "true || ARGS+=(--mount",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A disk level inside the container dies with it, so a run without a caller's volume caches nothing between runs."
+ },
+ {
+  "id": "host.run-image-sccache-volume-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ \"${NO_SCCACHE_VOLUME}\" -eq 1 ]; then\n  DISK_LEVEL+=",
+  "replace": "if false; then\n  DISK_LEVEL+=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "--no-sccache-volume must leave the default volume out."
+ },
+ {
+  "id": "host.run-image-sccache-caller-volume-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [[ \"${DISK_LEVEL}\" != volume\\ * ]]; then",
+  "replace": "elif true; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A caller's own volume at the sccache directory must not get a second mount there."
+ },
+ {
+  "id": "host.run-image-sccache-volume-name-lowercase",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  SCCACHE_VOLUME=\"${SCCACHE_VOLUME,,}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A volume name with capitals or spaces would be refused by the engine."
+ },
+ {
+  "id": "host.run-image-rustc-wrapper-default",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if ! has_env RUSTC_WRAPPER; then\n  # The image's copy first",
+  "replace": "if false; then\n  # The image's copy first",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The image ships RUSTC_WRAPPER empty, so without the default no cargo compile in a local run reaches sccache."
+ },
+ {
+  "id": "host.run-image-rustc-wrapper-image-first",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "for __rw in /opt/scripts/core/sccache-launcher.sh /workspace/third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh; do",
+  "replace": "for __rw in /workspace/third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh /opt/scripts/core/sccache-launcher.sh; do",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The image's launcher matches the image's sccache; the checkout's copy is the fallback."
+ },
+ {
+  "id": "host.run-image-in-container-default",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=(KATAGLYPHIS_IN_CONTAINER=1)",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The consumers' build scripts refuse a host run and read this to know they are in the container."
+ },
+ {
+  "id": "host.run-image-in-container-caller-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=",
+  "replace": "ENVS+=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A KATAGLYPHIS_IN_CONTAINER the caller passes is the caller's choice; the default must not follow it."
  },
  {
   "id": "quality-report.perf-engine-security-option",
@@ -73146,10 +73330,42 @@
  {
   "id": "lib.sccache-s3-check-failed-writes-left",
   "target": "linux/scripts/01-core/sccache-s3-level.sh",
-  "find": "_sccache_s3_reupload_failed || left=\"${failed}\"",
-  "replace": "_sccache_s3_reupload_failed || :",
+  "find": "_sccache_s3_reupload_failed \"${failed}\" || left=\"${failed}\"",
+  "replace": "_sccache_s3_reupload_failed \"${failed}\" || :",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
   "why": "a write the re-upload could not recover stays on one host's disk, which the shared level exists to prevent"
+ },
+ {
+  "id": "sccache.s3-server-logs-opendal-warnings",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "SCCACHE_LOG=\"$(_sccache_s3_log_filter)\" sccache --start-server",
+  "replace": "sccache --start-server",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "sccache 0.21 logs a failed S3 write only at warn, so a server on the default error filter names none and the re-upload finds 0 of 31"
+ },
+ {
+  "id": "sccache.s3-log-filter-keeps-callers",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "*) printf '%s\\n' \"${SCCACHE_LOG:-error},opendal::services=warn\" ;;",
+  "replace": "*) printf '%s\\n' \"error,opendal::services=warn\" ;;",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a debug filter the caller set for a trace must survive the S3 start"
+ },
+ {
+  "id": "sccache.s3-reupload-writes-only",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": ": write (close |abort )?failed' \"$1\"",
+  "replace": ": [a-z]+ (close |abort )?failed' \"$1\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "opendal logs every missed read at warn too, and re-putting those would upload objects that never failed"
+ },
+ {
+  "id": "sccache.s3-reupload-counts-named",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "  if [ \"${n}\" -lt \"${failed}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a failed write the log does not name stays on one disk, so recovering only the named ones must not pass"
  },
  {
   "id": "lib.sccache-s3-check-start-failure-recorded",
@@ -73873,8 +74089,8 @@
  },
  {
   "id": "packaging.openblas-runtime-selected",
-  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
-  "find": "  openblas_select_openmp || { echo \"ERROR: the +openblas torch would load the pthread OpenBLAS\" >&2; exit 1; }\n",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  openblas_select_openmp || { echo \"ERROR: the +openblas torch would load the pthread OpenBLAS\" >&2; return 1; }\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-openblas-torch.sh",
   "why": "CON263: the image keeps Debian's pthread OpenBLAS ahead of the OpenMP one the torch was built for"
@@ -73882,7 +74098,7 @@
  {
   "id": "packaging.openblas-runtime-called",
   "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
-  "find": "  _assert_ffmpeg_so_closure\n  install_openblas_torch_runtime\n",
+  "find": "  _assert_ffmpeg_so_closure\n  openblas_torch_runtime_install \"${LOCAL_WHEELS_DIR:-/opt/wheels}\" || exit 1\n",
   "replace": "  _assert_ffmpeg_so_closure\n",
   "test": "bash linux/scripts/tests/test-openblas-torch.sh",
   "why": "the helper still exists and parses, so a dropped call ships the pthread OpenBLAS silently"
@@ -73894,6 +74110,46 @@
   "replace": "  true || {\n",
   "test": "bash linux/scripts/tests/test-openblas-torch.sh",
   "why": "an alternatives call that silently did nothing must fail, not leave the pthread build linked"
+ },
+ {
+  "id": "packaging.openblas-media-final-installs",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "DEBIAN_FRONTEND=noninteractive openblas_torch_runtime_install /opt/wheels /opt/wheels-free-threaded \\\n",
+  "replace": "true \\\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "media final's free-threaded proof loads the +openblas torch twin with no libopenblas.so.0"
+ },
+ {
+  "id": "packaging.openblas-media-final-reads-the-ft-store",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "openblas_torch_runtime_install /opt/wheels /opt/wheels-free-threaded",
+  "replace": "openblas_torch_runtime_install /opt/wheels",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a lane whose only +openblas torch is the free-threaded twin would skip the runtime"
+ },
+ {
+  "id": "packaging.openblas-media-final-fails-loud",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "    || { echo \"FATAL: the OpenMP OpenBLAS the chain's +openblas torch loads is not installed\" >&2; exit 1; }\n",
+  "replace": "    || true\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a failed install would surface later as an unexplained torch load error in the proof"
+ },
+ {
+  "id": "packaging.openblas-runtime-scans-every-dir",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  for dir in \"$@\"; do\n    compgen -G \"${dir}/torch-*+openblas-*.whl\"",
+  "replace": "  for dir in \"${1:-}\"; do\n    compgen -G \"${dir}/torch-*+openblas-*.whl\"",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "only the first wheel store would decide, missing the free-threaded twin"
+ },
+ {
+  "id": "packaging.openblas-runtime-install-checked",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  apt-get install -y --no-install-recommends libopenblas0-openmp || return 1\n",
+  "replace": "  apt-get install -y --no-install-recommends libopenblas0-openmp\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a failed apt install would select nothing and still pass"
  },
  {
   "id": "lib.usable-cpus-native-quota-caps",
@@ -76416,6 +76672,14 @@
   "why": "a former opt-out that skips the FAIL would let a RUN finish without the level it was given"
  },
  {
+  "id": "lib.sccache-s3-host-key-file-xdg",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env",
+  "replace": "${HOME:-/root}/.config/kataglyphis/sccache-s3.env",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "set-sccache-s3-level.sh writes the key under XDG_CONFIG_HOME; a reader that ignores it misses the key."
+ },
+ {
   "id": "actions.disk-check-wired",
   "target": ".github/actions/prepare-linux-ci-host/action.yml",
   "find": "      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\"\n",
@@ -77899,6 +78163,118 @@
   "replace": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,",
   "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
   "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
+ },
+ {
+  "id": "linux-lane.hub-preflight-not-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  preflight:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
+  "replace": "  preflight:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "preflight costs every pull request its full round again, which the nightly run already grades"
+ },
+ {
+  "id": "linux-lane.hub-mutations-not-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  mutations:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
+  "replace": "  mutations:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nine mutation shards on every pull request are the cost the nightly model removes"
+ },
+ {
+  "id": "linux-lane.hub-callable",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  workflow_dispatch:\n  workflow_call:\n",
+  "replace": "  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nightly.yml cannot call a lane without workflow_call, and the whole run fails at start"
+ },
+ {
+  "id": "linux-lane.hub-no-push",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "on:\n  pull_request:\n",
+  "replace": "on:\n  push:\n    branches: [main, develop]\n  pull_request:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to develop or main would run preflight and the shards again on a commit the nightly run grades"
+ },
+ {
+  "id": "docs-site.hub-site-not-on-pr",
+  "target": ".github/workflows/docs.yml",
+  "find": "    if: github.event_name != 'pull_request'\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the site build pulls the family image on every pull request, which the nightly run already builds"
+ },
+ {
+  "id": "docs-site.hub-publishes-nightly",
+  "target": ".github/workflows/docs.yml",
+  "find": "      publish-on-schedule: true\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "without develop pushes the hub's develop site would never be published again"
+ },
+ {
+  "id": "release.hub-nightly-local-gate",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    uses: ./.github/workflows/nightly-gate.yml\n",
+  "replace": "    uses: Kataglyphis/ANTfrastructure/.github/workflows/nightly-gate.yml@develop\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a dispatch on a hub branch must grade that branch's gate, not develop's"
+ },
+ {
+  "id": "release.hub-nightly-docs-after-linux",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    needs: [changed, linux-x64]\n",
+  "replace": "    needs: changed\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a docs lane beside a red Linux lane publishes a site of a commit that failed"
+ },
+ {
+  "id": "release.hub-nightly-verdict-always",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    if: always()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict skipped after a red lane reads as passed on main"
+ },
+ {
+  "id": "release.hub-nightly-verdict-needs-every-lane",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    needs: [changed, linux-x64, docs, windows-x64]\n",
+  "replace": "    needs: [changed, linux-x64, docs]\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a lane the verdict does not need can fail while the verdict is green"
+ },
+ {
+  "id": "release.hub-nightly-retried",
+  "target": ".github/workflows/retry-disk-refusal.yml",
+  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly · develop when it moved\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a disk refusal in the nightly docs lane would leave develop red until the next night"
+ },
+ {
+  "id": "windows-lane.hub-callable",
+  "target": ".github/workflows/windows-x64.yml",
+  "find": "  workflow_dispatch:\n  workflow_call:\n",
+  "replace": "  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nightly.yml cannot call the Windows lane without workflow_call, and the whole run fails at start"
+ },
+ {
+  "id": "windows-lane.hub-no-push",
+  "target": ".github/workflows/windows-x64.yml",
+  "find": "on:\n  workflow_dispatch:\n",
+  "replace": "on:\n  push:\n    branches: [develop]\n  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to develop would take a windows-2025 runner per merge again"
+ },
+ {
+  "id": "release.hub-nightly-windows-gated",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    if: needs.changed.outputs.run == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/windows-x64.yml\n",
+  "replace": "    permissions:\n      contents: read\n    uses: ./.github/workflows/windows-x64.yml\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "an unmoved develop would take a windows-2025 runner every night for a verdict it copies anyway"
  },
  {
   "id": "host.reclaim-build-trees-run-at-any-free-space",
