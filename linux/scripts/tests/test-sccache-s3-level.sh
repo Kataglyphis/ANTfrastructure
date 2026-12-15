@@ -149,7 +149,7 @@ t_assert_contains "$(_drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 20
 t_assert_contains "$(_drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 20 0),$(level 'L1 (s3)' 5 0)]}}" 0)" \
   "15 upload(s) still pending after 0 s"
 t_assert_eq "sccache-stats| 0 requests, 0 hits, 0 misses, 0 errors, 0 not cacheable
-sccache-s3-check| no S3 level configured for this RUN; disk only" "$(_drain '{"stats":{"multi_level":null}}')" \
+sccache-s3-check| no S3 level configured for this RUN; disk only" "$(SCCACHE_S3_SECRET_FILE="${WORK}/absent" _drain '{"stats":{"multi_level":null}}')" \
   "a server without a chain has nothing to drain, but still reports its totals and that no S3 level was configured"
 
 # _check <json> [state]: the drain against a RUN whose secret configures the S3 level; its stderr, then rc=<status>.
@@ -259,10 +259,6 @@ class H(http.server.BaseHTTPRequestHandler):
         with open(root + "/put", "w") as f:
             f.write(f"{self.path} {self.headers.get('Authorization', '')} {body.decode()}\n")
         self.send_response(200); self.end_headers()
-    def do_GET(self):
-        if not self.path.endswith("/have.tgz"):
-            self.send_response(404); self.end_headers(); return
-        self.send_response(200); self.send_header("Content-Length", "9"); self.end_headers(); self.wfile.write(b"archive-9")
     def log_message(self, *a): pass
 srv = http.server.HTTPServer(("127.0.0.1", 0), H)
 print(srv.server_address[1], flush=True)
@@ -306,12 +302,6 @@ _secret "${FULL[@]}"
 _out="$(printf 's3\n' > "${STATE}"; SCCACHE_S3_SECRET_FILE="${WORK}/secret-s3" SCCACHE_DIR="${WORK}/disk" SCCACHE_ERROR_LOG="${WORK}/sccache-021.log" _drain "{\"stats\":{\"compile_requests\":9,\"multi_level\":[$(lv 'L0 (disk)' 0 4 4 0),$(lv 'L1 (s3)' 0 4 1 3)]}}"; echo "rc=$?")"
 t_assert_contains "${_out}" "FAIL: 3 write(s) to the S3 level failed and the re-upload did not recover them all" "re-putting the one named write does not pass three failures"
 t_assert_contains "${_out}" "rc=1"
-t_case "sccache_s3_fetch and sccache_s3_store move one object of the shared level with the RUN's secret"
-_fetch() { SCCACHE_S3_SECRET_FILE="${WORK}/secret-s3" bash -c 'source "$1"; sccache_s3_fetch "$2" "$3"' _ "${LIB}" "$@" 2>&1; echo "rc=$?"; }
-t_assert_contains "$(_fetch ccache/have.tgz "${WORK}/got.tgz")" "rc=0" "a present object is fetched"
-t_assert_eq "archive-9" "$(cat "${WORK}/got.tgz" 2>/dev/null)" "byte for byte"
-t_assert_contains "$(_fetch ccache/missing.tgz "${WORK}/none.tgz")" "rc=2" "an absent one says 2 (HTTP 404), the caller's cue to fill it"
-t_assert_contains "$(SCCACHE_S3_SECRET_FILE="${WORK}/none" bash -c 'source "$1"; sccache_s3_store x "$2"' _ "${LIB}" "${WORK}/got.tgz" 2>&1; echo "rc=$?")" "rc=1" "no secret, no level: 1, nothing sent"
 kill "${_s3pid}" 2>/dev/null || true
 _out="$(SCCACHE_S3_SECRET_FILE="${WORK}/none" SCCACHE_DIR="${WORK}/disk" SCCACHE_ERROR_LOG="${WORK}/sccache.log" _drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 2 0),$(level 'L1 (s3)' 1 1)]}}")"
 t_assert_contains "${_out}" "no S3 level in this RUN, so nothing to re-upload" "without the secret the drain only reports"

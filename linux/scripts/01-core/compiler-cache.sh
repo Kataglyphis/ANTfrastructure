@@ -178,6 +178,18 @@ setup_lld_linker() {
   _cc_info "lld linker enabled: LDFLAGS contains ${lld_flag}"
 }
 
+# _sccache_cap_bound REQ HITS SIZE MAX: a cache within 10 % of its cap that served under half the requests thrashes.
+_sccache_cap_bound() {
+  local _r="$1" _h="$2" _s="$3" _m="$4" _v
+  for _v in "${_r}" "${_h}" "${_s}" "${_m}"; do
+    case "${_v}" in ''|*[!0-9]*) return 1 ;; esac
+  done
+  [ "${_m}" -gt 0 ] || return 1
+  [ $(( _s * 10 )) -ge $(( _m * 9 )) ] || return 1
+  [ $(( _h * 2 )) -lt "${_r}" ] || return 1
+  return 0
+}
+
 # Call after each media build step; stderr survives the 2 MiB step-log clip, and zero hits warns of a dead cache.
 dump_compiler_cache_stats() {
   if command -v sccache >/dev/null 2>&1; then
@@ -187,8 +199,15 @@ dump_compiler_cache_stats() {
     _hits="$(sccache --show-stats 2>/dev/null | awk '/^Cache hits[[:space:]]+[0-9]+[[:space:]]*$/ { print $NF; exit }')"
     case "${_req}" in ''|*[!0-9]*) _req=0 ;; esac
     case "${_hits}" in ''|*[!0-9]*) _hits=0 ;; esac
+    # Exact bytes: the text report rounds both sizes to whole GiB.
+    local _json _size _max
+    _json="$(sccache --show-stats --stats-format json 2>/dev/null || true)"
+    _size="$(printf '%s' "${_json}" | sed -n 's/.*"cache_size":\([0-9][0-9]*\).*/\1/p')"
+    _max="$(printf '%s' "${_json}" | sed -n 's/.*"max_cache_size":\([0-9][0-9]*\).*/\1/p')"
     compiler_cache_stats_for_launcher sccache '^(Compile requests|Cache hits|Cache misses|Cache (read |write )?errors|Cache timeouts|Forced recaches|Non-cacheable|Unsupported|Errors|Cache location|Cache size|Max cache size)' >&2
-    if [ "${_req}" -gt 0 ] && [ "${_hits}" -eq 0 ]; then
+    if _sccache_cap_bound "${_req}" "${_hits}" "${_size}" "${_max}"; then
+      _cc_warn "sccache: cache full ($(( _size / 1048576 )) of $(( _max / 1048576 )) MiB) with ${_hits} hits in ${_req} compile requests — the cap is below this build's working set, so LRU evicts each entry before the next run reads it; size SCCACHE_CACHE_SIZE from an uncapped cold run (docs/build-cache-tiers.md#a-full-cache-that-misses-is-a-cap-below-the-working-set)"
+    elif [ "${_req}" -gt 0 ] && [ "${_hits}" -eq 0 ]; then
       _cc_warn "sccache: ${_req} compile requests, 0 cache hits — cache may be dead"
     fi
   fi

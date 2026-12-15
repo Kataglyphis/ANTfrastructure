@@ -69,7 +69,7 @@ for kind in setup gcc dump; do
       t_assert_eq '' "$(cat "${directory}/err")" 'tool diagnostics stay suppressed'
     fi
     expected_calls="sccache --show-stats"
-    if [ "${kind}" = dump ] && [ "${status}" = 0 ]; then expected_calls="${expected_calls}"$'\n'"${expected_calls}"$'\n'"${expected_calls}"; fi
+    if [ "${kind}" = dump ] && [ "${status}" = 0 ]; then expected_calls="${expected_calls}"$'\n'"${expected_calls}"$'\n'"${expected_calls} --stats-format json"$'\n'"${expected_calls}"; fi
     t_assert_eq "${expected_calls}" "$(cat "${directory}/calls")" 'stats do not start a server, alter cache arguments or ask ccache'
   done
 done
