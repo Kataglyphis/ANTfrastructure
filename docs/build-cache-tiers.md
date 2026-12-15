@@ -416,9 +416,6 @@ budget respected, no-op when ample, protected slugs, never aborts under
 
 ### 3.2 In-stage disk watchdog and the runtime-lane gate (B2)
 
-Landed 2026-09-01, after the r2 rebuild died with `no image was built` on the
-amd64 wrapper export.
-
 **What actually happened.** `_chain_stage_disk_guard` runs *between* stages
 only. The runtime lane is ONE stage that contains three per-arch wrapper builds,
 so nothing sampled disk inside it. The evidence from
@@ -430,20 +427,15 @@ so nothing sampled disk inside it. The evidence from
 | 02:55–03:23 | 88 → **4 G** | amd64 wrapper build + export, no sampling at all |
 | 03:23:12 | 4 G | `level=fatal msg="no image was built"` → push fails 4× → `Arch amd64 failed during build` |
 
-`grep -c disk-guard` over the whole log returns **0**. The last *measured*
-headroom was comfortable; the drain happened entirely inside the stage that
-followed.
+The log has no `disk-guard` line: the drain happened inside the next stage.
 
 **The watchdog.** `_chain_disk_watch_start` backgrounds
 `_disk_guard_watch_loop` for the duration of the runtime helper and
 `_chain_disk_watch_stop` reaps it on **both** the success and the failure path.
 Each tick:
 
-* logs `[disk-watch] <N>G free on <dir>` — an unconditional sample, so the
-  chain log alone reconstructs the disk trajectory of a finished run. This is
-  also what makes an *external* reclaim visible: the two large mid-run jumps in
-  the r2 CSV (+138 G at 02:03, +271 G at 03:25) were operator prunes in another
-  terminal and left no trace anywhere in the chain's own log;
+* logs `[disk-watch] <N>G free on <dir>`, so the chain log alone shows the
+  disk trajectory, external reclaims included;
 * below `CROSS_DISK_GUARD_GB` it calls the same `_disk_guard_trim_cache_export`
   as § 3.1 — keep-floor and all — and then `_disk_guard_reclaim_record`, which
   emits exactly one `[disk-reclaim]` line per reclaim **including the reclaim
@@ -484,8 +476,7 @@ in-stage watch threshold instead of trimming mid-run.
 
 Measured (CON141): the 2026-10-20 3-arch run went 456 → 80 G (376 G), amd64 alone
 on 2026-10-21 299 → 134 G (165 G), and the 2026-10-22 rerun, with every wrapper
-local, 289 → 93 G (196 G). A fresh 3-arch run needs 415 G, that rerun 265 G. The
-old gate asked for 120 G once and passed the 289 G entry.
+local, 289 → 93 G (196 G). A fresh 3-arch run needs 415 G, that rerun 265 G.
 
 The same gate (`linux/scripts/lib-chain-runtime-disk.sh`) sizes the lane's concurrent wrapper builds. `RUNTIME_BUILD_JOBS` (default 1, in turn) asks for up
 to that many, never more than the arches. The sum above is the end state whatever the order, so concurrency adds
@@ -512,12 +503,8 @@ stops the lane at its start. A refused `rmi` is a `WARN`, never a failure.
 The resource summary's `samples below N GB free disk` uses the disk-watch floor
 (`CROSS_DISK_GUARD_GB`) as N, so `0` there means the lane never reached the trim.
 
-The start-of-run preflight gained the same term as an **advisory** warning on
-top of its existing `need_gb`, for the same reason: at chain start the earlier
-stages' consumption is still unknown, so the honest enforcement point is lane
-entry, where free space is actually measured against what is about to be spent.
-The r2 run would have been refused at 02:55 with 88 G — hours before it died,
-and after a trim that might have rescued it.
+The start-of-run preflight only warns about the same term: lane entry is where
+free space is measured against what is about to be spent.
 
 
 ### 3.2.1 The buildkit-store fallback (DISK1)
@@ -707,11 +694,28 @@ still listed after its own `rmi` joins the protected set rather than staying the
 head of the list forever — the same spin the cache-export victim loop guards
 against.
 
-**The give-up warning names the store it did not look in.** When nothing was
-reclaimable, `[disk-reclaim]` now adds how many tagged images the store holds and
-says *stop the lane, then reclaim* — because "NOTHING was reclaimable" read like
-an environment limit when it was a coverage gap. `linux/host-config/prune-safe.sh`
-remains the operator-facing tool for the BuildKit half.
+When nothing was reclaimable, `[disk-reclaim]` also counts the store's tagged
+images and says *stop the lane, then reclaim*. `linux/host-config/prune-safe.sh`
+remains the operator tool for the BuildKit half.
+
+### 3.2.3 The pre-stage gate aims at the measured need
+
+The guard after a stage aims at `CROSS_DISK_GUARD_GB`, blind to what the next
+stage spends: media once started with room and ended nearly full.
+`_chain_pre_stage_disk_gate` runs before every stage but the runtime lane.
+
+After a stage, `_chain_stage_disk_record` takes the free space at its start, subtracts the
+lowest sample the resource monitor took meanwhile (or the end state), and
+appends the drop to `$XDG_STATE_HOME/kataglyphis/chain-stage-disk-need.tsv`,
+keyed by stage and arch set. The need is the largest of the last five drops,
+plus `CROSS_DISK_GUARD_GB`.
+
+Below the need, the gate reclaims as the guard after a stage does: images, then
+cache exports by age with the same protected slugs, then the store. Still short,
+it refuses the stage before it starts. `FORCE_LOW_DISK=1` is the only override,
+and `DISK_PREFLIGHT=0` turns the gate off. A stage with no recorded drop starts
+and records one. Not covered: the stages the per-arch pipeline takes, and a drop
+the in-stage watch hid by trimming, which records low.
 
 ### 3.3 Runtime-failure summary (B3)
 
