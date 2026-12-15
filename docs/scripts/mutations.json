@@ -77971,5 +77971,117 @@
   "replace": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,",
   "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
   "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
+ },
+ {
+  "id": "linux-lane.hub-preflight-not-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  preflight:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
+  "replace": "  preflight:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "preflight costs every pull request its full round again, which the nightly run already grades"
+ },
+ {
+  "id": "linux-lane.hub-mutations-not-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  mutations:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
+  "replace": "  mutations:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nine mutation shards on every pull request are the cost the nightly model removes"
+ },
+ {
+  "id": "linux-lane.hub-callable",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  workflow_dispatch:\n  workflow_call:\n",
+  "replace": "  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nightly.yml cannot call a lane without workflow_call, and the whole run fails at start"
+ },
+ {
+  "id": "linux-lane.hub-no-push",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "on:\n  pull_request:\n",
+  "replace": "on:\n  push:\n    branches: [main, develop]\n  pull_request:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to develop or main would run preflight and the shards again on a commit the nightly run grades"
+ },
+ {
+  "id": "docs-site.hub-site-not-on-pr",
+  "target": ".github/workflows/docs.yml",
+  "find": "    if: github.event_name != 'pull_request'\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the site build pulls the family image on every pull request, which the nightly run already builds"
+ },
+ {
+  "id": "docs-site.hub-publishes-nightly",
+  "target": ".github/workflows/docs.yml",
+  "find": "      publish-on-schedule: true\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "without develop pushes the hub's develop site would never be published again"
+ },
+ {
+  "id": "release.hub-nightly-local-gate",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    uses: ./.github/workflows/nightly-gate.yml\n",
+  "replace": "    uses: Kataglyphis/ANTfrastructure/.github/workflows/nightly-gate.yml@develop\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a dispatch on a hub branch must grade that branch's gate, not develop's"
+ },
+ {
+  "id": "release.hub-nightly-docs-after-linux",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    needs: [changed, linux-x64]\n",
+  "replace": "    needs: changed\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a docs lane beside a red Linux lane publishes a site of a commit that failed"
+ },
+ {
+  "id": "release.hub-nightly-verdict-always",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    if: always()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict skipped after a red lane reads as passed on main"
+ },
+ {
+  "id": "release.hub-nightly-verdict-needs-every-lane",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    needs: [changed, linux-x64, docs, windows-x64]\n",
+  "replace": "    needs: [changed, linux-x64, docs]\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a lane the verdict does not need can fail while the verdict is green"
+ },
+ {
+  "id": "release.hub-nightly-retried",
+  "target": ".github/workflows/retry-disk-refusal.yml",
+  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly · develop when it moved\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a disk refusal in the nightly docs lane would leave develop red until the next night"
+ },
+ {
+  "id": "windows-lane.hub-callable",
+  "target": ".github/workflows/windows-x64.yml",
+  "find": "  workflow_dispatch:\n  workflow_call:\n",
+  "replace": "  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nightly.yml cannot call the Windows lane without workflow_call, and the whole run fails at start"
+ },
+ {
+  "id": "windows-lane.hub-no-push",
+  "target": ".github/workflows/windows-x64.yml",
+  "find": "on:\n  workflow_dispatch:\n",
+  "replace": "on:\n  push:\n    branches: [develop]\n  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to develop would take a windows-2025 runner per merge again"
+ },
+ {
+  "id": "release.hub-nightly-windows-gated",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    if: needs.changed.outputs.run == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/windows-x64.yml\n",
+  "replace": "    permissions:\n      contents: read\n    uses: ./.github/workflows/windows-x64.yml\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "an unmoved develop would take a windows-2025 runner every night for a verdict it copies anyway"
  }
 ]

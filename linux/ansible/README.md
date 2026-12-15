@@ -432,9 +432,10 @@ with a mirror push.
 
 ## Checks
 
-[`.github/workflows/ansible.yml`](../../.github/workflows/ansible.yml) runs on each change here or in
-`../monitoring`: `--syntax-check` of every playbook, ansible-lint with [`.ansible-lint`](.ansible-lint) and
-[`.yamllint`](.yamllint), and the alert rules' tests. The gitignored host_vars are absent there; the playbooks parse
+[`.github/workflows/ansible.yml`](../../.github/workflows/ansible.yml) runs when a pull request into
+`develop` or `main`, or a push to `develop`, changes this directory or `../monitoring`. It runs `--syntax-check` of
+every playbook, ansible-lint with [`.ansible-lint`](.ansible-lint) and [`.yamllint`](.yamllint), and the alert rules'
+tests. The gitignored host_vars are absent there; the playbooks parse
 without them. By hand on pi-1, ansible-lint runs in a throwaway container, so nothing is installed on the host:
 
 ```bash
