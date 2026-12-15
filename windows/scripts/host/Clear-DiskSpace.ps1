@@ -42,6 +42,7 @@ $script:cleanupBoundParameters = @($PSBoundParameters.Keys)
 
 $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScriptRoot } else { Split-Path $PSScriptRoot -Parent }
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostMaintenance.Common.psm1')
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostElevation.Common.psm1')
 
 
 # The allowlist, root plus leaf pattern per rule, is the whole security boundary: adding a rule is a reviewed change.
@@ -321,8 +322,7 @@ function Invoke-StevedoreRegularPrune {
 }
 
 function Assert-StevedoreAdmin {
-    $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
-    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Administrator rights are required.' }
+    Assert-HostAdministrator -Message 'Administrator rights are required.'
 }
 
 function Assert-StevedoreReclaimOptions {
