@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The Windows prologue retries a rate-limited image pull
+
+- Three Windows runs of the consumers died in `prepare-windows-container-host`'s pull on `toomanyrequests` from GHCR, 4 s into the layer downloads, before any build. The pull was logged in: the consumers pass `GHCR_PAT`, and the login step reported `Login Succeeded!`.
+- The step now calls `Invoke-ContainerImagePull` (`WindowsContainerImage.Common`): up to 5 attempts, 15 s doubling to at most 120 s, a log line per attempt, and the last exit code passed on. Downloaded layers stay, so a retry resumes.
+- `Test-TransientRegistryError` classifies the output's last 40 lines with the bash classifier's pattern (`cross-stage-build.sh`), plus Windows' `forcibly closed` and `no such host`. `manifest unknown`, `unauthorized` and `denied` fail at once.
+- New Pester suite `ContainerImage.PullRetry.Tests.ps1`, nine mutants (`lib.image-pull-*`).
+
 ## 2026-12-15 — `run-in-ci-image.sh` in WSL prefers the distro's own engine
 
 - PR #745 made the runner default to `wslc.exe` whenever the host was not plain Linux and wslc answered. In a WSL distro with wslc installed, every run from a checkout on the ext4 disk then stopped with `is not on a Windows drive, so wslc cannot mount it`, and the S3 level was off under wslc.
