@@ -87,15 +87,14 @@ function Get-Module {
         Assert-True ($parent -match '(?m)^\$analyzerModule = Get-AnalyzerModule$') 'parent selects the pin'
     }
 
-    It 'runs for action edits on push and pull requests' {
+    It 'runs in every nightly run, action edits included' {
         $check = {
             param([string]$text)
-            foreach ($triggerName in @('push', 'pull_request')) {
-                $section = [regex]::Match($text, "(?ms)^  ${triggerName}:\r?\n(?<body>.*?)(?=^  (?:push|pull_request):|^permissions:)").Groups['body'].Value
-                Assert-True ($section -match '(?m)^      - ''\.github/actions/\*\*''\r?$') "$triggerName watches .github/actions"
-            }
+            $nightly = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) '.github/workflows/nightly.yml'))
+            Assert-True ($text -match '(?m)^  workflow_call:\r?$') 'the Windows lane is callable'
+            Assert-True ($nightly -match '(?m)^    uses: \./\.github/workflows/windows-x64\.yml\r?$') 'nightly.yml calls the Windows lane'
         }
-        Assert-WorkflowMutation -Workflow '.github/workflows/windows-x64.yml' -Original "      - '.github/actions/**'" -Replacement '' -Check $check
+        Assert-WorkflowMutation -Workflow '.github/workflows/windows-x64.yml' -Original '  workflow_call:' -Replacement '' -Check $check
     }
 
     It 'installs the hub pin in Windows lanes and the reusable quality workflow' {

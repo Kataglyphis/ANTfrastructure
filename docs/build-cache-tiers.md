@@ -1970,6 +1970,30 @@ the cold build, and the warm release build took 782 s against 533 s without a ca
 hashing for no hits. With room (1.1 GB each) the same builds took 257 s and 349 s. Size a cap
 from a cold run's saved size, with headroom.
 
+### A full cache that misses is a cap below the working set
+
+sccache's disk cache evicts the least recently used entry. A CI build compiles its units in
+about the same order every run. When one run outgrows the cap, it evicts its own first entries
+before it ends. The saved archive holds only the tail of the build. The next run then misses
+from its first compile on, so the hit rate falls to zero, not to a fraction. The hash keys stay
+stable; the entries are gone.
+
+A C++ consumer's clang debug lane with coverage, measured in two fresh containers each:
+
+| Cap | Cold run leaves | Second cold run hits |
+|---|---|---|
+| none | 1,688 MiB | 574 of 586 |
+| 1,200 MiB | 1,229 MiB | 0 of 586 |
+
+`dump_compiler_cache_stats` reads exact sizes from `sccache --show-stats --stats-format json`.
+The text report rounds them to whole GiB. A cache within 10 % of its cap that served under half
+the requests prints `cache full (… of … MiB)` and `the cap is below this build's working set`.
+It no longer prints `cache may be dead` then.
+
+The fix is a cap above the working set. Run the lane once uncapped, read `Cache size`, and add
+headroom. A higher zstd level does not close such a gap: level 12 saved 7 % on that lane. The
+cap spends the repository's cache quota (above), so the warning only names it.
+
 ## The shipped image carries no build-host setting
 
 **A published image's environment names nothing outside the container** (both lanes,
@@ -2101,6 +2125,18 @@ write: the 2026-10-29 arm64 GStreamer RUN lost 3 of 232 objects to `write close 
 (`_sccache_s3_put`; the images carry no S3 client), printing
 `sccache-drain| re-uploaded <n> of <m> failed write(s) from the disk level`. A key the disk level
 has already evicted is named, not invented. Without the secret in the RUN there is nothing to re-put.
+
+**The server logs opendal's warnings.** sccache 0.21 logs a failed level-1 write only at `debug`
+(`Background write to level 1 failed`) and through opendal's logging layer at `warn`
+(`[WARN  opendal::services] service=s3 name=<bucket> path=<k0>/<k1>/<k2>/<key> written=<n>: write close failed RateLimited (temporary) …`).
+With `SCCACHE_LOG` empty or unset, env_logger keeps errors only, so the log named none of 31 failed
+writes and the drain re-put "0 of 0". `sccache_start_server` therefore starts the S3 server with
+`<caller's filter or error>,opendal::services=warn`, and keeps a filter that already names opendal.
+The drain reads only `write … failed` lines: opendal logs every missed read at `warn` too, and those
+objects never failed. When the log names fewer writes than the stats' `write_failures`, the drain
+prints `the server log names <n> of <m> failed write(s)` and the S3 check fails, even if every
+named one went up. sccache 0.21's S3 operator has no retry layer, so one transient error (a 503,
+a timeout, a reset connection) under a compile burst loses the write for good.
 
 ### The S3 level check
 
