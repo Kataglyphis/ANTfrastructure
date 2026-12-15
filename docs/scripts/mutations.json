@@ -18254,8 +18254,8 @@
  {
   "id": "docs-site.build-checks-its-site",
   "target": "linux/scripts/docs-site.sh",
-  "find": "  [ -n \"${1:-}\" ] || return 0\n  docs_site_check \"$1\"\n",
-  "replace": "  [ -n \"${1:-}\" ] || return 0\n",
+  "find": "  _docs_site_family_menu \"$1\"\n  docs_site_check \"$1\"\n",
+  "replace": "  _docs_site_family_menu \"$1\"\n",
   "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k callers",
   "why": "build-docs.yml passes the site to build so the click runs in the image's Chrome, inside the one container command"
  },
@@ -19778,6 +19778,30 @@
   "replace": "  if (false) fail(",
   "test": "bash linux/scripts/tests/test-check-live-site.sh -k files",
   "why": "a check that prints FAIL and exits 0 leaves the job green over a broken site"
+ },
+ {
+  "id": "version-web-build.entry-hash",
+  "target": "linux/scripts/05-frameworks/flutter/version-web-build.py",
+  "find": "    text, entries = ENTRY.subn(lambda m: versioned(web, m), text)",
+  "replace": "    entries = 1",
+  "test": "bash linux/scripts/tests/test-version-web-build.sh",
+  "why": "an unversioned main.dart.wasm is the year-old copy a returning visitor keeps"
+ },
+ {
+  "id": "version-web-build.repeatable",
+  "target": "linux/scripts/05-frameworks/flutter/version-web-build.py",
+  "find": "rules.replace(REVALIDATE, \"\") + REVALIDATE",
+  "replace": "rules + REVALIDATE",
+  "test": "bash linux/scripts/tests/test-version-web-build.sh",
+  "why": "a second local build over the same folder would pile up the same rules"
+ },
+ {
+  "id": "version-web-build.revalidate",
+  "target": "linux/scripts/05-frameworks/flutter/version-web-build.py",
+  "find": "Header set Cache-Control \"no-cache\"",
+  "replace": "Header set Cache-Control \"max-age=600\"",
+  "test": "bash linux/scripts/tests/test-version-web-build.sh",
+  "why": "index.html names the versioned files, so a cached one brings the old build back"
  },
  {
   "id": "fallback-fonts.locked-file-requested",
@@ -69016,6 +69040,14 @@
   "why": "camera=() refuses getUserMedia, and the webcam page is the app's showcase"
  },
  {
+  "id": "docs-site.isolated-etag",
+  "target": "linux/webserver/templates/flutter-web-isolated.htaccess",
+  "find": "        FileETag None\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flutter-web-isolated-htaccess.sh",
+  "why": "with the ETag every revisit loads the whole compressed wasm again"
+ },
+ {
   "id": "docs-site.isolated-https",
   "target": "linux/webserver/templates/flutter-web-isolated.htaccess",
   "find": "    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]\n",
@@ -81449,5 +81481,61 @@
   "replace": "[Math]::Floor($delay / 2)",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
   "why": "the jitter must not stretch the documented budget by half"
+ },
+ {
+  "id": "docs-family-menu.root-per-page",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "root = \"../\" * len(page.relative_to(site).parent.parts)",
+  "replace": "root = \"\"",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a page below the root would ask for the menu's files beside itself and show no bar"
+ },
+ {
+  "id": "docs-family-menu.generated-pages-only",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "if generator is None or body is None",
+  "replace": "if body is None",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a web app or redirect page inside the site would get a bar it has no room for"
+ },
+ {
+  "id": "docs-family-menu.second-run-adds-nothing",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": " or f\"{OUT}/menu.js\" in text",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a rebuild over the same tree would stack a second bar on every page"
+ },
+ {
+  "id": "docs-family-menu.dark-in-dartdoc",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "rules.replace(DARK, DARK_ANYWHERE)",
+  "replace": "rules",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "dartdoc marks dark mode on the body, so the menu would stay light on a dark page"
+ },
+ {
+  "id": "docs-family-menu.markers-are-required",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "    if not found or not closed:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a renamed section in the theme would ship an unstyled menu with a green build"
+ },
+ {
+  "id": "docs-family-menu.own-site-stays-local",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "f\"{ROOT}index.html\" if site[\"current\"] else site[\"url\"]",
+  "replace": "site[\"url\"]",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "the current entry of a local build would lead to the published site"
+ },
+ {
+  "id": "docs-family-menu.build-adds-it",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "  _docs_site_family_menu \"$1\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "without the call no API site has the menu, and nothing else fails"
  }
 ]

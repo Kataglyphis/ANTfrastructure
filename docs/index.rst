@@ -261,6 +261,7 @@ Common development targets:
    ci-build-triggers
    ftp-deploys
    docs-sites
+   docs-family-menu
    github-cli-pipeline-monitoring
    forgejo-local-mirror
    mistral-vibe-glm-setup

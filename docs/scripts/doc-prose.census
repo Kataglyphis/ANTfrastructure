@@ -105,7 +105,7 @@ docs/docs-sites.md | avg-sentence | 14.7
 docs/docs-sites.md | long-share | 6.1
 docs/docs-sites.md | ids-per-k | 1.4
 docs/docs-sites.md | bold-per-k | 1.6
-docs/docs-sites.md | words | 9863
+docs/docs-sites.md | words | 9862
 docs/duplication-and-knob-contracts.md | words | 3670
 docs/failure-modes.md | avg-sentence | 8.5
 docs/failure-modes.md | long-share | 0.9
@@ -404,10 +404,10 @@ linux/scripts/tests/fixtures/migraphx-node-compute-info/README.md | avg-sentence
 linux/scripts/tests/fixtures/migraphx-node-compute-info/README.md | long-share | 0.0
 linux/scripts/tests/fixtures/migraphx-node-compute-info/README.md | ids-per-k | 0.0
 linux/scripts/tests/fixtures/migraphx-node-compute-info/README.md | bold-per-k | 0.0
-linux/webserver/README.md | avg-sentence | 16.4
-linux/webserver/README.md | long-share | 1.5
-linux/webserver/README.md | ids-per-k | 1.8
-linux/webserver/README.md | bold-per-k | 12.7
+linux/webserver/README.md | avg-sentence | 16.0
+linux/webserver/README.md | long-share | 1.3
+linux/webserver/README.md | ids-per-k | 1.6
+linux/webserver/README.md | bold-per-k | 11.2
 shared/agentic-loop/prompts/executor.md | avg-sentence | 25.0
 shared/agentic-loop/prompts/executor.md | long-share | 42.9
 shared/agentic-loop/prompts/executor.md | ids-per-k | 0.0
@@ -441,7 +441,7 @@ shared/templates/README.md | avg-sentence | 10.6
 shared/templates/README.md | long-share | 0.0
 shared/templates/README.md | ids-per-k | 0.0
 shared/templates/README.md | bold-per-k | 0.0
-shared/web/README.md | avg-sentence | 15.8
+shared/web/README.md | avg-sentence | 15.3
 shared/web/README.md | long-share | 0.0
 shared/web/README.md | ids-per-k | 0.0
 shared/web/README.md | bold-per-k | 0.0
