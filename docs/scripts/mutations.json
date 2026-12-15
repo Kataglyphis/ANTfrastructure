@@ -18348,6 +18348,54 @@
   "why": "without the call no API site has the menu, and nothing else fails"
  },
  {
+  "id": "docs-site.markdown-readme-order",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    return [\"README.md\", *first, *rest, *(t for t in TAIL if t in known)]",
+  "replace": "    return [\"README.md\", *sorted([*first, *rest]), *(t for t in TAIL if t in known)]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the sidebar follows the README's documentation table, not the alphabet: getting started comes first"
+ },
+ {
+  "id": "docs-site.markdown-linked-pages-only",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    queue = [\"README.md\", *sorted(f for f in known if f.startswith(\"docs/\"))]",
+  "replace": "    queue = [\"README.md\", *sorted(known - set(TAIL))]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a Markdown file nobody links to, such as a vendored licence text, is no page of the site"
+ },
+ {
+  "id": "docs-site.markdown-cards",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + self.cards(match.group(0)) + rest[at:]",
+  "replace": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + match.group(0) + rest[at:]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the documentation table is the start page's cards; as a table the site opens on a wall of rows"
+ },
+ {
+  "id": "docs-site.markdown-no-self-link",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            head = re.sub(rf\"(?m)^{home}\\s*$\\n?|{home} \u00b7 | \u00b7 {home}\", \"\", head)\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the README's link to the docs site would reload the page the reader is on"
+ },
+ {
+  "id": "docs-site.markdown-title-outside-fences",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if any(MD_H1.match(line) for line in prose_lines(text)):",
+  "replace": "    if any(MD_H1.match(line) for line in text.splitlines()):",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a shell comment in a code block is no title; read as one, the README keeps its centred header and logo"
+ },
+ {
+  "id": "docs-site.markdown-html-images",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            self.raw_images.add(path)\n",
+  "replace": "            pass\n",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "Sphinx copies no image an HTML <img> shows, so the page would show a broken picture"
+ },
+ {
   "id": "docs-site.docs-build-clicks-the-toggles",
   "target": "linux/scripts/lib/docs-build.sh",
   "find": "    [[ \"${target}\" != html ]] || docs_build_check_sidebars || return $?\n",
@@ -78341,8 +78389,8 @@
  {
   "id": "windows-lane.toolchain-tensorrt-dirs",
   "target": "windows/Dockerfile.toolchain-builder",
-  "find": "-Path 'C:\\tensorrt', 'C:\\tensorrt-bundle'\n",
-  "replace": "-Path 'C:\\tensorrt'\n",
+  "find": "-Path 'C:\\tensorrt', 'C:\\tensorrt-bundle' | Out-Null\n",
+  "replace": "-Path 'C:\\tensorrt' | Out-Null\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.SolveOrderParity.Tests.ps1 -ResultFile logs/test-results/trt-sdk-layer-mutation.json",
   "why": "without the bundle dir in the toolchain, the CPU lane's trt-sdk bind has no source"
  },
@@ -79257,54 +79305,6 @@
   "replace": "        (\"Reference\", []),",
   "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
   "why": "the api input's reference is reachable only through this sidebar entry"
- },
- {
-  "id": "docs-site.markdown-readme-order",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "    return [\"README.md\", *first, *rest, *(t for t in TAIL if t in known)]",
-  "replace": "    return [\"README.md\", *sorted([*first, *rest]), *(t for t in TAIL if t in known)]",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "the sidebar follows the README's documentation table, not the alphabet: getting started comes first"
- },
- {
-  "id": "docs-site.markdown-linked-pages-only",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "    queue = [\"README.md\", *sorted(f for f in known if f.startswith(\"docs/\"))]",
-  "replace": "    queue = [\"README.md\", *sorted(known - set(TAIL))]",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "a Markdown file nobody links to, such as a vendored licence text, is no page of the site"
- },
- {
-  "id": "docs-site.markdown-cards",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + self.cards(match.group(0)) + rest[at:]",
-  "replace": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + match.group(0) + rest[at:]",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "the documentation table is the start page's cards; as a table the site opens on a wall of rows"
- },
- {
-  "id": "docs-site.markdown-no-self-link",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "            head = re.sub(rf\"(?m)^{home}\\s*$\\n?|{home} \u00b7 | \u00b7 {home}\", \"\", head)\n",
-  "replace": "",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "the README's link to the docs site would reload the page the reader is on"
- },
- {
-  "id": "docs-site.markdown-title-outside-fences",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "    if any(MD_H1.match(line) for line in prose_lines(text)):",
-  "replace": "    if any(MD_H1.match(line) for line in text.splitlines()):",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "a shell comment in a code block is no title; read as one, the README keeps its centred header and logo"
- },
- {
-  "id": "docs-site.markdown-html-images",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "            self.raw_images.add(path)\n",
-  "replace": "            pass\n",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "Sphinx copies no image an HTML <img> shows, so the page would show a broken picture"
  },
  {
   "id": "docs-site.markdown-api-reserved",

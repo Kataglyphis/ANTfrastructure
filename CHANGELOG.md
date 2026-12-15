@@ -45,6 +45,14 @@
 - `shared/web/README.md` names the Kataglyphis greens. White on the old mint had a contrast of 1.4 on the cookie button.
 - `test-version-web-build.sh` is new and `test-flutter-web-isolated-htaccess.sh` gains a case; four mutations.
 
+## 2026-12-15 — Pins: ruff 0.17.6 → 0.17.7
+
+- `RUFF_VERSION` in `tool-pins.env` and the quality project's `"ruff==0.17.7"`, re-locked with the pinned uv 0.13.7;
+  the SBOM row and both licence footers are regenerated.
+- 0.17.7 reports nothing 0.17.6 did not: the full-ruleset sweep of `lint-python.sh` stays clean on all tracked files,
+  and `python-static.sh --strict` lists the same nine Ruff findings on both versions.
+- The consumers' copies follow in their own repos, or the consumer-pins gate fails there: OrchestrANT's
+  `pyproject.toml` and ruff-pre-commit `rev:`, DocumANTation's `pyproject.toml`.
 ## 2026-12-15 — The riscv64 libcamera binding takes the target python .pc from PKG_CONFIG_PATH
 
 - The riscv64 media stage of the develop chain failed again in libcamera: `ld.lld: error: /usr/local/lib/libpython3.15.so is incompatible with elf64-littleriscv`. The red build log was gone; `buildctl debug logs` recovered the step from BuildKit's build history.
