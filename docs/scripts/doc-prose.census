@@ -229,10 +229,10 @@ docs/python-ci.md | long-share | 12.6
 docs/python-ci.md | ids-per-k | 4.8
 docs/python-ci.md | bold-per-k | 9.2
 docs/python-ci.md | words | 9866
-docs/qnn-linux.md | avg-sentence | 23.2
-docs/qnn-linux.md | long-share | 25.0
-docs/qnn-linux.md | ids-per-k | 3.6
-docs/qnn-linux.md | bold-per-k | 10.3
+docs/qnn-linux.md | avg-sentence | 20.9
+docs/qnn-linux.md | long-share | 19.8
+docs/qnn-linux.md | ids-per-k | 3.2
+docs/qnn-linux.md | bold-per-k | 9.0
 docs/readme-and-docs-gates.md | words | 5307
 docs/repository-family.md | avg-sentence | 14.4
 docs/repository-family.md | long-share | 0.0
