@@ -53,6 +53,19 @@ t_assert_contains "${_df}" '    LITECORE_VERSION=${LITECORE_VERSION} \' "the ENV
 t_assert_contains "${_df}" '    LITECORE_SHA256=${LITECORE_SHA256} \' "the ENV forward of the sha"
 t_assert_contains "${_df}" '    LITERT_SAMSUNG_DISPATCH=${LITERT_SAMSUNG_DISPATCH} \' "the ENV forward of the switch"
 
+t_case "every 0/1 switch the litert android scripts read is an ARG and an ENV in both android Dockerfiles"
+_switches=()
+while IFS= read -r _k; do
+  if grep -rqwe "${_k}" "${ANDROID_DIR}"; then _switches+=("${_k}"); fi
+done < <(grep -oE '^[A-Z][A-Z0-9_]*=[01]([[:space:]]|$)' "${ROOT}/linux/scripts/01-core/versions.env" | cut -d= -f1 || true)
+t_assert_contains " ${_switches[*]} " " LITERT_SAMSUNG_DISPATCH " "the scan finds the Samsung switch, so it is not vacuous"
+for _f in Dockerfile.android Dockerfile.android-addon; do
+  for _k in "${_switches[@]}"; do
+    t_assert_grep "${ROOT}/linux/${_f}" "^ARG ${_k}(=|\$)"
+    t_assert_grep "${ROOT}/linux/${_f}" "^    ${_k}=\\\$\{${_k}\} \\\\\$"
+  done
+done
+
 t_case "build-android.sh asks the helper for the Samsung args and checks the configured build against the switch"
 t_assert_contains "${_src}" 'litert_samsung_dispatch_cmake_args "${litert_tree}" "${PWD}" || exit 1' "the helper runs before configure"
 t_assert_contains "${_src}" '"${LITERT_SAMSUNG_CMAKE_ARGS[@]}"' "its args reach the cmake call"
