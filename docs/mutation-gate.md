@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10168 entries** over **1257 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10176 entries** over **1260 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
 entries. That was a one-off measurement that scales with the manifest, not a current
 figure.
@@ -440,11 +440,9 @@ run is the proof.
 
 ### The pre-commit hook's cost budget
 
-The hook advertised ~11 s. Measured on this tree, the batch commit `06e1e24e` (43 files)
-took it **5m26s**. The mutation step was all of it: a full uncapped run of the 132 entries
-those files own measures **322 s**. AGENTS.md was wrong by a factor of thirty. A hook that
-slow is the one its own header warns about — it teaches `--no-verify`, which is worse than
-no hook.
+The hook advertised ~11 s, but the batch commit `06e1e24e` (43 files) took it **5m26s**,
+nearly all of it the mutation step: 132 entries, **322 s** uncapped. A hook that slow
+teaches `--no-verify`, worse than no hook.
 
 Two things were wrong, and both are fixed in the hook, not in the gate:
 
@@ -504,11 +502,15 @@ to end against a real staged index, with the parts timed separately.
 | mutation step | 8.7 s — all 9 matched entries, no sampling | 13.4 s — 16 of 264, sampled |
 | **hook, end to end** | **15.0 s** | **33.0 s** |
 
-Both columns predate the changed-line selection: they timed the by-file sample. Neither
-column is a worst case. The sample is newest-first and NOT cost-aware. Its cost depends on
-which suite the newest matched entries belong to, not on how many files are staged. A
-one-file commit that happens to stage a *gate* script can cost more than a wide one. A
-commit that touches no mutation target at all skips the step entirely.
+Both columns predate the changed-line selection. Neither is a worst case: the newest-first
+sample is not cost-aware: one staged *gate* script can outcost a wide commit.
+
+**Dockerfile lint**. A hadolint finding reached `develop` because no hook tier ran
+`dockerfile-lint`. The hook hands its staged list to `lint-dockerfiles.sh --staged`, which
+lints only the staged Dockerfiles of its own set, or the whole set when a gate input such as
+`.hadolint.yaml` or `tool-pins.env` is staged. In the CI image a commit with no Dockerfile
+pays 0.7-1.2 s, one Dockerfile 3.9-5.9 s and a gate input 33-36 s (the full gate: 46 s).
+Suite `test-lint-dockerfiles-staged.sh`.
 
 **Derived doc numbers**. When `docs/scripts/mutations.json`, the hook itself or a page
 that quotes their numbers is staged, the hook also runs `test-doc-numbers.sh`. It costs

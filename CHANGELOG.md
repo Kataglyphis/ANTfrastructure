@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The pre-commit hook lints a staged Dockerfile
+
+- hadolint SC2283 in `windows/Dockerfile.toolchain-builder` reached `develop` (fixed in #796, which this change builds on): no hook tier ran `dockerfile-lint`, so only CI saw it.
+- `lint-dockerfiles.sh --staged <list>` lints the staged Dockerfiles of its own set, or the whole set when a gate input (`.hadolint.yaml`, `tool-pins.env`, the lint scripts) is staged; nothing staged, nothing linted. The hook calls it with its staged list and stops the commit on a finding.
+- Cost in the CI image: 0.7-1.2 s for a commit without a Dockerfile, 3.9-5.9 s for one Dockerfile, 33-36 s for a staged gate input. `test-lint-dockerfiles-staged.sh`, two `test-precommit-hook.sh` cases, 8 recipes; [`mutation-gate.md` § The pre-commit hook's cost budget](docs/mutation-gate.md#the-pre-commit-hooks-cost-budget).
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
