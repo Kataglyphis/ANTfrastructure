@@ -496,6 +496,28 @@ t_assert_ok bash -c 'set -euo pipefail
   exit 0'
 rm -rf "${_bk}"
 
+# The pre-stage gate's measured need. See docs/build-cache-tiers.md#323-the-pre-stage-gate-aims-at-the-measured-need
+_sn="$(mktemp -d)"
+printf 'epoch,iso,disk_avail_gb,stage\n100,a,90,x\n200,b,57,x\n300,c,3,x\n400,d,12,x\n' > "${_sn}/r.csv"
+
+t_case "the CSV low point counts only samples since the stage started"
+t_assert_eq "3" "$(_disk_guard_csv_min_free_gb "${_sn}/r.csv" 150)"
+t_assert_eq "12" "$(_disk_guard_csv_min_free_gb "${_sn}/r.csv" 350)"
+t_assert_eq "" "$(_disk_guard_csv_min_free_gb "${_sn}/missing.csv" 0)" "no monitor, no number"
+
+t_case "a recorded peak is the drop from the start, keyed by stage and arch set"
+_disk_guard_stage_need_record "${_sn}/n.tsv" media amd64 86 3
+_disk_guard_stage_need_record "${_sn}/n.tsv" media arm64 86 50
+_disk_guard_stage_need_record "${_sn}/n.tsv" media amd64 "" 3
+t_assert_eq "83" "$(_disk_guard_stage_need_gb "${_sn}/n.tsv" media amd64)"
+t_assert_eq "36" "$(_disk_guard_stage_need_gb "${_sn}/n.tsv" media arm64)"
+t_assert_eq "" "$(_disk_guard_stage_need_gb "${_sn}/n.tsv" sdk amd64)" "an unmeasured stage has no need, not a guess"
+
+t_case "the need is the largest of the last five peaks, so one old outlier ages out"
+for _d in 200 10 20 30 40 50; do _disk_guard_stage_need_record "${_sn}/o.tsv" sdk host "${_d}" 0; done
+t_assert_eq "50" "$(_disk_guard_stage_need_gb "${_sn}/o.tsv" sdk host)"
+rm -rf "${_sn}"
+
 # DISK3: the image-store lever, nerdctl stubbed; see docs/build-cache-tiers.md#322-the-image-store-lever-disk3
 _im="$(mktemp -d)"
 mkdir -p "${_im}/bin" "${_im}/bc"
@@ -558,6 +580,29 @@ t_assert_eq "0" "$(grep -c -e 'rmi ubuntu:24.04' "${NERDCTL_LOG}" || true)" \
   "only this chain's own cross-<stage>-<arch> shape is a candidate"
 t_assert_eq "0" "$(grep -c -e 'rmi ghcr.io/x/y:<none>' "${NERDCTL_LOG}" || true)" \
   "an untagged image is the dangling prune's business, not rmi's"
+
+t_case "the first candidate is taken without writing into a closed pipe"
+# A systemd unit ignores SIGPIPE, so a producer cut short by head -1 printed "write error: Broken pipe".
+_bp="$(mktemp -d)"
+mkdir -p "${_bp}/bin"
+cat > "${_bp}/bin/nerdctl" <<'STUB'
+#!/usr/bin/env bash
+case "$1" in
+  images) for i in $(seq 1000 6000); do printf '2026-09-05 %s\tghcr.io/x/y:cross-media-a%s\n' "${i}" "${i}"; done ;;
+  rmi) printf '%s\n' "$2" >> "${BP_DIR}/rmi"; : > "${BP_DIR}/freed" ;;
+esac
+exit 0
+STUB
+chmod +x "${_bp}/bin/nerdctl"
+BP_DIR="${_bp}" PATH="${_bp}/bin:${PATH}" bash -c '
+  set -u
+  trap "" PIPE
+  source "'"${TESTS_DIR}"'/../01-core/disk-guard.sh"
+  _disk_guard_free_gb() { if [ -e "${BP_DIR}/freed" ]; then printf 200; else printf 28; fi; }
+  _disk_guard_image_store_fallback /tmp 120 "" 0' > "${_bp}/out" 2>&1
+t_assert_no_grep "${_bp}/out" 'Broken pipe|write error'
+t_assert_eq "ghcr.io/x/y:cross-media-a6000" "$(cat "${_bp}/rmi" 2>/dev/null)" "the newest unprotected tag goes first, and alone"
+rm -rf "${_bp}"
 
 # Bounded: without try-each-tag-once the loop never ends, and a hang stalls the mutation gate.
 t_case "a tag that survives its own rmi is tried once, not forever"

@@ -206,8 +206,8 @@ if cross_build_is_active; then
   fi
   echo "libcamera: target libpython $(cross_target_python_library)"
   MESON_SETUP_ARGS+=("-Dpython.build_config=${libcamera_python_config}")
-  # Meson takes python-embed from pkg-config; the build host's copy in /usr/local links amd64 libpython.
-  _meson_cross_pkg_config_libdir() { cross_meson_pkg_config_libdir_python_first "$@"; }
+  # The stage's PKG_CONFIG_PATH names the build host's /usr/local python-3.X.pc, which links amd64 libpython.
+  cross_prepend_target_python_pkg_config_path
 
   # The cross compiler does not reliably search both /usr/include and the multiarch include dir.
   if [ -d /usr/include ]; then
