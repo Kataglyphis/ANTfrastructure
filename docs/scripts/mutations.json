@@ -2616,6 +2616,38 @@
   "why": "the commit carries the index's bytes; a staged CR with LF on disk must stop the commit, which the w/ column never sees"
  },
  {
+  "id": "crlf-guard.shebang-attr-blind",
+  "target": "linux/scripts/verify-shell-eol.sh",
+  "find": "if ((a == \"text:\" && v == \"unset\") || (a == \"eol:\" && v == \"lf\")) pinned[p] = 1",
+  "replace": "pinned[p] = 1",
+  "test": "bash linux/scripts/tests/test-crlf-guard.sh",
+  "why": "a #! file with no eol=lf pin gains a CR shebang in a core.autocrlf clone, which is env: 'python3\\r' in the CI image; counting every file pinned hides it"
+ },
+ {
+  "id": "crlf-guard.shebang-attr-unset-only",
+  "target": "linux/scripts/verify-shell-eol.sh",
+  "find": "(a == \"text:\" && v == \"unset\") || ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-crlf-guard.sh",
+  "why": "-text keeps the stored LF bytes too, so a -text file is pinned; dropping that arm flags the Windows-image trees that rely on it"
+ },
+ {
+  "id": "crlf-guard.shebang-path-split",
+  "target": "linux/scripts/verify-shell-eol.sh",
+  "find": "length(a) - length(v) - 3)",
+  "replace": "length(a) - length(v) - 2)",
+  "test": "bash linux/scripts/tests/test-crlf-guard.sh",
+  "why": "the path is everything before ': <attr>: <value>'; a cut one short names 'tool:', a path no .gitattributes rule can be pasted from"
+ },
+ {
+  "id": "crlf-guard.shebang-attrs-not-asked",
+  "target": "linux/scripts/preflight.sh",
+  "find": "bash linux/scripts/verify-shell-eol.sh . --shebang-attrs",
+  "replace": "bash linux/scripts/verify-shell-eol.sh .",
+  "test": "bash linux/scripts/tests/test-crlf-guard.sh",
+  "why": "a Linux runner checks out LF whatever the attributes, so only the attribute check run by preflight can see an unpinned #! file before a Windows clone breaks"
+ },
+ {
   "id": "python-lint.embedded-extraction-off",
   "target": "linux/scripts/lint-python.sh",
   "find": "  ${_LINT_PY} linux/scripts/extract_embedded_python.py \"${_EMB_DIR}\" \"$@\" >> \"${_EMB_MAP}\"",
