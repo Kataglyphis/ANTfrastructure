@@ -195,9 +195,9 @@ fi
 
 # Compiler cache: a bootstrapped build caches only stage1; a Canadian cross prefixes the caller's CC/CXX.
 if [ "${USE_CCACHE}" = "1" ]; then
-  # The flag keeps its --ccache name for existing callers; it means sccache, with ccache as fallback.
-  compiler_cache_launcher_env 2>/dev/null || true
-  CC_LAUNCHER="$(compiler_cache_launcher || true)"
+  # The flag keeps its --ccache name for existing callers; it means sccache, and a dead sccache stops the build.
+  compiler_cache_launcher_env || exit $?
+  CC_LAUNCHER="$(compiler_cache_launcher)" || exit $?
   if [ -n "${CC_LAUNCHER}" ]; then
     if [ -n "${HOST_TRIPLET}" ]; then
       export CC="${CC_LAUNCHER} ${CC:-${HOST_TRIPLET}-gcc}"
@@ -250,7 +250,7 @@ info "Bootstrap: ${ENABLE_BOOTSTRAP}"
 info "System registration: ${SKIP_SYSTEM_REGISTRATION}"
 info "Strip binaries: ${DO_STRIP:-1}"
 if [ "${USE_CCACHE}" = "1" ]; then
-  info "ccache: enabled"
+  info "compiler cache: enabled (${CC_LAUNCHER:-uncached, USE_SCCACHE off})"
 fi
 info ""
 
@@ -622,7 +622,6 @@ trap 'on_err "${LINENO}" "${BASH_COMMAND}"' ERR
 echo "Building (this will take a long time)..."
 # Zero cache stats once per RUN (the /tmp marker), so the hit rate aggregates over every GCC it builds.
 if [ "${USE_CCACHE}" = "1" ] && [ ! -e /tmp/.gcc-cache-stats-zeroed ]; then
-  ccache -z >/dev/null 2>&1 || true
   sccache --zero-stats >/dev/null 2>&1 || true
   : > /tmp/.gcc-cache-stats-zeroed 2>/dev/null || true
 fi

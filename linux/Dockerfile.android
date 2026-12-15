@@ -269,7 +269,6 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=secret,id=sc
     --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/tmp/wlt/01-core/sccache-s3-level.sh,ro \
     --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/tmp/wlt/01-core/sccache-server-address.sh,ro \
     --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/tmp/wlt/01-core/versions.env,ro \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
     --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
     --mount=type=cache,target=/root/.cache/web-lane-tools,id=web-lane-tools-cross-${TARGET_ARCH},sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/registry,id=cargo-registry-web-lane-tools-${TARGET_ARCH},sharing=locked \
@@ -289,7 +288,7 @@ COPY --chmod=755 linux/scripts/01-core/cross-env.sh linux/scripts/01-core/cross-
 COPY linux/scripts/06-packaging/slang-source.sh linux/scripts/01-core/versions.env /opt/sls/
 LABEL kataglyphis.step=slang-source
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=secret,id=sccache_s3,required=false \
-    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \
+    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \
     --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \
     --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \
     set -euo pipefail; \

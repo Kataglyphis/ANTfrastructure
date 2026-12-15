@@ -21,6 +21,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-14 — sccache is mandatory; nothing falls back to ccache
+
+- Owner decision: sccache is the only compiler cache on the Linux lane. `compiler_cache_launcher` prints the sccache launcher, or fails with an ERROR when sccache is absent or its server does not answer. `USE_SCCACHE=0` stays the deliberate opt-out: the resolver prints nothing and the stage builds uncached, with a warning. `ensure_ccache_env` is gone.
+- Every call site takes the required policy (`|| return $?`, or `|| exit $?` in `build-gcc.sh` and `build-clang.sh`); the `|| true`, `|| x=""` and `|| printf ccache` forms are gone, and so are the callers' own `|| true` around `setup_ccache`, `setup_sccache` and `media_common_init`'s cache setup. `media_compiler_launcher`, the Vulkan SDK and `append_cmake_cache_linker_args` fail when the resolver is not loaded.
+- `compiler-cache.sh`: `setup_ccache` keeps its name for its callers but wires only sccache, `setup_sccache` fails without sccache, and `_resolve_compiler_cache_launcher` has no ccache answer. IREE, ONNX Runtime, hailo, the riscv64 Flutter engine, opencv's CUDA wrap and the GPU helper lost their ccache branches; the app wheelhouse no longer installs ccache.
+- The ccache cache mounts are gone from every RUN except two where ccache is the tool itself: emcc in the ONNX Runtime web build (sccache cannot cache emcc) and cerbero in the Android GStreamer build (cerbero supports only ccache). The four other Android library stages keep it too, since the parity gate holds all five identical. The images still ship ccache for their consumers.
+- ONNX Runtime's cache now turns on with `USE_CCACHE` alone; a missing ccache binary used to keep sccache off that build. The Meson files fail when the resolver is missing or fails; only the opt-out leaves Meson on plain `CC`/`CXX`.
+- `test-compiler-cache-launcher.sh` now accepts only the required policy at every resolver and env call; new cases and mutants pin the failing resolver, the opt-out, the standalone resolver, the Meson files, the riscv64 engine and the compiling RUNs' mounts.
+
 ## 2026-12-14 — Linux installs the hub's sccache, and emcc compiles through it
 
 - `sccache-release.yml` published `sccache-v0.21.0-3d067ce-iwithsysroot`; its `SHA256SUMS` matches all four archives here. Linux now installs it: new key `SCCACHE_LINUX_DOWNLOAD_BASE` (the hub's releases), `SCCACHE_LINUX_VERSION` = `SCCACHE_BUILD_ID`, and the three Linux sha256 pins. Windows keeps mozilla's 0.21.0 zip through `SCCACHE_DOWNLOAD_BASE`: its banner check would reject the hub id, and emcc does not run there.

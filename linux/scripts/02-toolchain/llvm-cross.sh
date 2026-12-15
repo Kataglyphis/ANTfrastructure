@@ -385,12 +385,12 @@ _llvm_cross_setup_and_build() {
       || die "no LLVM triple for Debian multiarch triplet '${triplet}' (${target_label})"
     export PATH="${wrapper_dir}:${PATH}"
 
-    # sccache first, ccache only as fallback. See docs/build-cache-tiers.md
+    # sccache only; a dead sccache stops the build. See docs/build-cache-tiers.md
     # shellcheck disable=SC2034 # filled by name; passed on to the cmake argument builders, which read it through a nameref
     local -a extra_cmake_args=()
     local _xc_launcher
-    compiler_cache_launcher_env 2>/dev/null || true
-    _xc_launcher="$(compiler_cache_launcher || true)"
+    compiler_cache_launcher_env || return $?
+    _xc_launcher="$(compiler_cache_launcher)" || return $?
     _llvm_cross_launcher_cmake_args extra_cmake_args "${_xc_launcher}"
 
     # shellcheck disable=SC2034 # filled by name; read through a nameref in the cmake argument builder

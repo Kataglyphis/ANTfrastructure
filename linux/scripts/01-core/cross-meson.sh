@@ -85,14 +85,17 @@ append_cmake_cross_args() {
 # Sets _MESON_CACHE_LAUNCHER in this shell; the address export must happen here, not in a $( ) that discards it.
 _meson_resolve_cache_launcher() {
   _MESON_CACHE_LAUNCHER=""
-  command -v compiler_cache_launcher >/dev/null 2>&1 || return 0
-  compiler_cache_launcher_env 2>/dev/null || true
-  _MESON_CACHE_LAUNCHER="$(compiler_cache_launcher 2>/dev/null || true)"
+  if ! declare -F compiler_cache_launcher >/dev/null; then
+    printf 'ERROR: the Meson files need 01-core/common.sh, the one compiler-cache resolver\n' >&2
+    return 1
+  fi
+  compiler_cache_launcher_env || return $?
+  _MESON_CACHE_LAUNCHER="$(compiler_cache_launcher)" || return $?
 }
 
 # <compiler>: the Meson binaries entry; with a compiler cache the list form ['launcher', 'cc'], which Meson runs as one command (2026-10-28: GStreamer's C compiles bypassed sccache).
 _meson_compiler_entry() {
-  _meson_resolve_cache_launcher
+  _meson_resolve_cache_launcher || return $?
   if [ -n "${_MESON_CACHE_LAUNCHER}" ]; then printf "['%s', '%s']" "${_MESON_CACHE_LAUNCHER}" "$1"; else printf "'%s'" "$1"; fi
 }
 
@@ -109,7 +112,7 @@ _write_meson_cross_file() {
   # CMake subprojects get their toolchain from [cmake] below, not from the exported CMAKE_* env.
   local target_libdir="/usr/lib/${triplet}"
   # The entries resolve the launcher in a subshell; the address has to land in this shell, where Meson runs.
-  _meson_resolve_cache_launcher
+  _meson_resolve_cache_launcher || return $?
 
   cat > "${path}" <<EOF
 $(_meson_binaries_head "${CC}" "${CXX}" "${AR}" "${STRIP}")
@@ -239,7 +242,7 @@ ensure_meson_native_file() {
     native_cxx_wrapper="$(make_host_compiler_wrapper "${native_wrapper_dir}/native-cxx" "${native_cxx}" "${host_path}")"
     native_cxx="${native_cxx_wrapper}"
   fi
-  _meson_resolve_cache_launcher
+  _meson_resolve_cache_launcher || return $?
 
   cat > "${path}" <<EOF
 $(_meson_binaries_head "${native_cc}" "${native_cxx}" "${native_ar}" "${native_strip}")
@@ -258,18 +261,19 @@ append_meson_cross_flags() {
   local -n meson_cross_flags_ref="${out_name}"
 
   cross_build_enabled || return 0
-  ensure_meson_cross_file
+  ensure_meson_cross_file || return $?
   meson_cross_flags_ref+=(--cross-file "${MESON_CROSS_FILE}")
 }
 
 # [path]: a native build's file with only the cached compilers; Meson ignores CMAKE_*_COMPILER_LAUNCHER, so this is how the cache reaches it (2026-10-28).
 _ensure_meson_cache_native_file() {
   local cc cxx path="${1:-${TMPDIR:-/tmp}/meson-native-cache.ini}"
-  _meson_resolve_cache_launcher
-  [ -n "${_MESON_CACHE_LAUNCHER}" ] || return 1
+  unset MESON_CACHE_NATIVE_FILE
+  _meson_resolve_cache_launcher || return $?
+  [ -n "${_MESON_CACHE_LAUNCHER}" ] || return 0
   cc="$(command -v "${CC:-cc}" 2>/dev/null || true)"
   cxx="$(command -v "${CXX:-c++}" 2>/dev/null || true)"
-  [ -n "${cc}" ] && [ -n "${cxx}" ] || return 1
+  [ -n "${cc}" ] && [ -n "${cxx}" ] || return 0
   _meson_binaries_head "${cc}" "${cxx}" "$(command -v ar)" "$(command -v strip)" > "${path}"
   export MESON_CACHE_NATIVE_FILE="${path}"
 }
@@ -279,10 +283,12 @@ append_meson_native_flags() {
   local -n meson_native_flags_ref="${out_name}"
 
   if cross_build_enabled; then
-    ensure_meson_native_file
+    ensure_meson_native_file || return $?
     meson_native_flags_ref+=(--native-file "${MESON_NATIVE_FILE}")
     return 0
   fi
-  _ensure_meson_cache_native_file || return 0
+  # A failed resolver fails the build; only the opt-out or a missing compiler leaves Meson on CC/CXX.
+  _ensure_meson_cache_native_file || return $?
+  [ -n "${MESON_CACHE_NATIVE_FILE:-}" ] || return 0
   meson_native_flags_ref+=(--native-file "${MESON_CACHE_NATIVE_FILE}")
 }

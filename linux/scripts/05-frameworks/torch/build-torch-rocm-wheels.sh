@@ -54,9 +54,9 @@ rocm_gfx_targets_valid() {
 _torch_cmake_args() {
     local -n _trca_ref="$1"
     local hip_launcher=''
-    torch_append_compiler_cache_args _trca_ref
+    torch_append_compiler_cache_args _trca_ref || return $?
     [ "${flavor}" = rocm ] || return 0
-    compiler_cache_gpu_launcher hip_launcher HIP
+    compiler_cache_gpu_launcher hip_launcher HIP || return $?
     _trca_ref+=("-DCMAKE_HIP_COMPILER=${ROCM_PATH}/lib/llvm/bin/clang++")
     [ -z "${hip_launcher}" ] || _trca_ref+=("-DCMAKE_HIP_COMPILER_LAUNCHER=${hip_launcher}")
 }

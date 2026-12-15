@@ -223,9 +223,9 @@ source_build_acceleration_helpers() {
     if [ -f "${helper}" ]; then
       # shellcheck disable=SC1090
       source "${helper}"
-      setup_ccache
+      setup_ccache || return 1
       if [ "${include_sccache}" = "true" ] && command -v setup_sccache >/dev/null 2>&1; then
-        setup_sccache
+        setup_sccache || return 1
       fi
       setup_lld_linker
       return 0
@@ -703,17 +703,15 @@ install_onnx_native_dependencies() {
 # Cache setup exports must remain in the caller, outside the launcher's command substitution.
 _onnx_compiler_cache_launcher() {
   local -n _onnx_launcher_result="$1"
-  local fallback="${2:-}"
-  compiler_cache_launcher_env 2>/dev/null || true
-  _onnx_launcher_result="$(compiler_cache_launcher 2>/dev/null || printf '%s\n' "${fallback}")"
-  return 0
+  compiler_cache_launcher_env || return $?
+  _onnx_launcher_result="$(compiler_cache_launcher)" || return $?
 }
 
 # The GPU launcher as build.py's define; compiler_cache_gpu_launcher (01-core/common.sh) decides it.
 append_onnx_gpu_cache_args() {
   local -n _onnx_gpu_cache_result="$1"
   local launcher=''
-  compiler_cache_gpu_launcher launcher "$2"
+  compiler_cache_gpu_launcher launcher "$2" || return $?
   [ -z "${launcher}" ] || _onnx_gpu_cache_result+=(--cmake_extra_defines "CMAKE_$2_COMPILER_LAUNCHER=${launcher}")
 }
 
@@ -722,15 +720,15 @@ append_onnx_ccache_build_args() {
   # shellcheck disable=SC2178
   local -n build_args_ref="${build_args_name}"
 
-  if compiler_tool_enabled ccache "${USE_CCACHE:-true}"; then
+  # The switch alone decides: a missing ccache binary once kept sccache off this build.
+  if ! _flag_disabled "${USE_CCACHE:-true}" tool; then
     if [ -z "${CMAKE_C_COMPILER_LAUNCHER:-}" ]; then
-      # The resolved launcher may be sccache, so ccache is only the fallback.
       _ort_launcher=""
-      _onnx_compiler_cache_launcher _ort_launcher ccache
+      _onnx_compiler_cache_launcher _ort_launcher || return $?
       info "Using ${_ort_launcher} for faster compilation (via cmake_extra_defines)"
     else
       _ort_launcher="${CMAKE_CXX_COMPILER_LAUNCHER:-${CMAKE_C_COMPILER_LAUNCHER}}"
-      info "ccache already configured via environment (CMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER})"
+      info "compiler cache already configured via environment (CMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER})"
     fi
     # The environment alone loses to pthreadpool's FORCEd cache entry, so the launcher always travels as a define.
     build_args_ref+=(--cmake_extra_defines)
