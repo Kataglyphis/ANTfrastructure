@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The app venv's protobuf moves to 7.37.0, at a pin
+
+- Owner decision: the family moves to protobuf 7. `assemble-torch-app.sh` installed `protobuf>=6,<7` beside a chain ORT wheel, which would pull OrchestrANT's locked 7.37.0 back to 6 and fail a consumer's exact image-lock check.
+- It now installs `protobuf==${PY_PROTOBUF_VERSION}`; the pin lives in `tool-pins.env`, because only the torch stage reads it, and `setup-torch-venv.sh` exports it or stops. `t_export_pins` also reads `tool-pins.env`.
+- `test-reconcile-local-wheels.sh` holds the install to the pin and the export; three new mutants (`wheels.protobuf-at-pin`, `wheels.protobuf-pin-*`), one re-anchored. The next runtime build proves the image; [`riscv64-venv-parity.md`](docs/riscv64-venv-parity.md#optuna).
+
 ## 2026-12-16 — The `:latest-android` add-on forwards `LITERT_SAMSUNG_DISPATCH`
 
 - `Dockerfile.android-addon` copies the litert android scripts but declared no switch, so `build-android.sh` in the add-on failed with `LITERT_SAMSUNG_DISPATCH is not 0 or 1`. It now declares the ARG and forwards it as an ENV; `build-addon-image.sh` already passes it through `append_version_build_args` (owner decision).

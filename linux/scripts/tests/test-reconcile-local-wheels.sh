@@ -3,7 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-t_export_pins PY_SETUPTOOLS_VERSION
+t_export_pins PY_SETUPTOOLS_VERSION PY_PROTOBUF_VERSION
 SUBJECT="${TESTS_DIR}/../03-media/runtime/assemble-torch-app.sh"
 
 _work="$(mktemp -d)"; trap 'rm -rf "${_work}"' EXIT
@@ -57,8 +57,19 @@ t_assert_contains "${_out}" "--no-deps --force-reinstall" \
 
 t_case "the ORT runtime deps ride along with a local ORT wheel"
 _out="$(_uv_calls "onnxruntime-1.29.0-cp314-cp314-linux_x86_64.whl")"
-t_assert_contains "${_out}" "protobuf>=6,<7" "the wheel declares it and --no-deps skips it"
+t_assert_ok test -n "${PY_PROTOBUF_VERSION}"
+t_assert_contains "${_out}" "uv pip install protobuf==${PY_PROTOBUF_VERSION} flatbuffers" "the wheel declares protobuf, --no-deps skips it, and the pin keeps it on the app lock"
 t_assert_contains "${_out}" "flatbuffers" "same for the second dangling edge"
+
+t_case "setup-torch-venv hands assemble-torch-app.sh the tool-pins.env protobuf pin, or stops"
+t_source_functions "${TESTS_DIR}/../06-packaging/setup-torch-venv.sh" apply_torch_app_env_defaults _stv_pin
+mkdir -p "${_work}/core"
+printf 'PY_PROTOBUF_VERSION=9.8.7\n' > "${_work}/core/tool-pins.env"
+# The child shell reads it, so the pin must be exported, not merely set.
+t_assert_eq "9.8.7" "$(unset PY_PROTOBUF_VERSION; STV_CORE_DIR="${_work}/core" apply_torch_app_env_defaults; bash -c 'printf "%s" "${PY_PROTOBUF_VERSION-unset}"')"
+: > "${_work}/core/tool-pins.env"
+_rc=0; (STV_CORE_DIR="${_work}/core" apply_torch_app_env_defaults) 2>/dev/null || _rc=$?
+t_assert_eq 1 "${_rc}" "a package image without the pin must stop the venv, not install an unpinned protobuf"
 
 t_case "IREE and TVM are partitioned out, not force-reinstalled with the rest"
 _out="$(_uv_calls "iree_base_runtime-3.11.0-cp312-abi3-linux_riscv64.whl" "tvm-0.26.0-cp314-cp314-linux_x86_64.whl")"
