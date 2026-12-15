@@ -37481,6 +37481,22 @@
   "why": "a shadowing or wrong uv after the install is not the pin; the hash only covers the script"
  },
  {
+  "id": "lib.uv-ensure-stale-version-reinstalls",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "if [ \"$uv_have\" != \"$uv_install_version\" ]; then",
+  "replace": "if [ -z \"$uv_found\" ]; then",
+  "test": "bash linux/scripts/tests/test-uv-ensure-installed.sh",
+  "why": "a uv that is present but not the pin must be replaced, not kept because it exists"
+ },
+ {
+  "id": "lib.uv-ensure-shadowing-uv-dies",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "      die \"uv_ensure_installed: ${uv_found} is uv ${uv_have}",
+  "replace": "      info \"uv_ensure_installed: ${uv_found} is uv ${uv_have}",
+  "test": "bash linux/scripts/tests/test-uv-ensure-installed.sh",
+  "why": "an install behind a stale uv earlier on PATH leaves every other shell on the stale one"
+ },
+ {
   "id": "lib.verified-installer-action-pinned",
   "target": ".github/actions/install-deps/action.yml",
   "find": "bash -c 'source \"$1\" && uv_ensure_installed' _ \"${GITHUB_ACTION_PATH}/../../../linux/scripts/01-core/python_uv.sh\"",
