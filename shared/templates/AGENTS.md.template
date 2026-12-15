@@ -1,148 +1,89 @@
 # AGENTS.md
 
 <!--
-TEMPLATE — copy to <your-repo>/AGENTS.md and fill in. Delete these comments.
-
-The point of the layout below is one rule:
-
-    Would this still be true in a different project?
-        yes -> ANTfrastructure owns it. LINK, do not restate.
-        no  -> it belongs here. Write it out.
-
-Section 2 is links only, on purpose. The moment a procedure gets retyped here it
-starts drifting from upstream - that is not hypothetical, see
-ANTfrastructure docs/INDEX.md for the three-broken-copies case that motivated this.
-
-Topic -> owning document: third_party/ANTfrastructure/docs/INDEX.md
+TEMPLATE: copy to <your-repo>/AGENTS.md, fill in, and delete every comment.
+Keep the six numbered headings exactly; the agents-drift gate checks them in order.
+Budget: at most 1500 words, rules and commands only. How a thing works goes to docs/.
+The test for every line: would it still be true in another project?
+  yes -> the hub owns it: link it.  no -> write it here.
+Style: ANTfrastructure docs/writing-docs.md. Topic -> page: docs/INDEX.md.
 -->
 
-Guidance for coding agents (and new contributors) working in <PROJECT>.
-
-Before adding a Bash or PowerShell script or function, search this repo and its
-submodules for the same behavior. Call or extend the owning API and pass this
-project's values as arguments. Add missing shared behavior to ANTfrastructure
-before keeping another local implementation.
+Rules and commands for coding agents and contributors in <PROJECT>. The rules for every family
+repository: [ANTfrastructure `AGENTS.md`](third_party/ANTfrastructure/AGENTS.md#rules-for-every-family-repository).
 
 ## 1. What this project is
 
-<!-- Two or three sentences. What it builds, what language/framework, what the
-     entry points are. Then the map: which directory holds what. -->
+<!-- Two or three sentences: what it builds, in what language, and its entry points. Then the map.
+     Name every package, crate, Dart package and Src/ module once, as one inline list; or set
+     [agents] units = "docs/<page>.md" in quality-report.toml and link that page here. -->
 
-| Path | What lives there |
+<What it is, in two or three sentences.>
+
+| Path | Holds |
 | --- | --- |
-| `src/…` | |
-| `scripts/windows/`, `scripts/linux/` | Thin wrappers over ANTfrastructure drivers + this project's payload |
-| `third_party/ANTfrastructure/` | The submodule that owns every reusable script, module and doc |
+| `src/` | |
+| `scripts/linux/`, `scripts/windows/` | Thin wrappers over the hub's drivers |
+| `third_party/ANTfrastructure/` | The hub: shared scripts, modules, gates and docs |
+
+Units: `<unit>`, `<unit>`.
 
 ## 2. What ANTfrastructure owns — links only
 
-**Do not restate procedures in this section.** One line of orientation, then the
-link. If you catch yourself typing a command that would work in another repo,
-it belongs upstream.
+<!-- Links only. A procedure retyped here drifts from the hub; the doc-dupes gate fails a copy. -->
 
-Start at
-[`third_party/ANTfrastructure/docs/INDEX.md`](third_party/ANTfrastructure/docs/INDEX.md)
-— topic → owning document, so these links stay valid when upstream reorganises.
+Topic to page: [`docs/INDEX.md`](third_party/ANTfrastructure/docs/INDEX.md).
 
-| Topic | Where |
+| Topic | Page |
 | --- | --- |
-| Wiring this repo to ANTfrastructure (resolver, actions, libraries) | `docs/adopting-in-a-new-project.md` |
-| The two bootstrap copies (`Resolve-BuildModule.ps1`, `antfrastructure.sh`) are `body`-mode assets: re-copy from the template, never edit (`sync-shared-config.sh --check`). PowerShell modules resolve hub first, `scripts/windows/modules/` second; a `.psm1`'s own imports are private to it. CMake modules resolve the local `cmake/` first, so a same-named file overrides | `shared/config/README.md` § *The template trees are owners too*, `docs/adopting-in-a-new-project.md` § 1 and § *Reach for these before writing a helper*, `cmake/README.md` |
-| Branches, CI rounds and releases: Linux x64 on every push to `develop`, `[ci <lane>]` or a dispatch for the rest, a release only when every lane is green | `docs/branch-and-release-strategy.md` |
-| The Windows image, its entrypoint and known traps | `docs/windows-builds.md` |
-| Bind mount vs tar-pipe, Dev Drive filter setup, container reuse | `docs/windows-container-build-performance.md` |
-| Linux container builds | `docs/linux-build-basics.md` |
-| clang-format / clang-tidy / cmake-format and the canonical configs | `docs/code-quality-tooling.md` |
-| The five shell-safety bug classes | ANTfrastructure `AGENTS.md` § *Shell safety conventions* |
-| Code comments: one line, only the why; API docs short; gated | ANTfrastructure `AGENTS.md` § *Comments: one line, only the why* |
-| Searching the tree: `rg`, not `grep -r` | ANTfrastructure `AGENTS.md` § *Searching the tree: ripgrep (`rg`)* |
-
-Two facts worth stating here because they bite immediately, not because this
-repo owns them:
-
-- Every ANTfrastructure PowerShell module declares `#requires -Version 7.0`, so the
-  entry scripts do too — launch with `pwsh`, never `powershell`.
-- Workflows resolve ANTfrastructure's composite actions at `@develop`, so an upstream
-  change a workflow depends on must be pushed **before** the consumer change.
+| Wiring this repo to the hub | [`adopting-in-a-new-project.md`](third_party/ANTfrastructure/docs/adopting-in-a-new-project.md) |
+| Branches, CI rounds, releases | [`branch-and-release-strategy.md`](third_party/ANTfrastructure/docs/branch-and-release-strategy.md) |
+| Hub workflows at `@develop`: push the hub change first | [`consumer-workflow-refs.md`](third_party/ANTfrastructure/docs/consumer-workflow-refs.md) |
+| What the CI image holds; running checks in it | [`consumer-image-contract.md`](third_party/ANTfrastructure/docs/consumer-image-contract.md) |
+| The gates and their exceptions | [`code-quality-tooling.md`](third_party/ANTfrastructure/docs/code-quality-tooling.md) |
+| Writing docs and this file | [`writing-docs.md`](third_party/ANTfrastructure/docs/writing-docs.md) |
 
 ## 3. Critical invariant: submodule pins
 
-<!-- Kept here rather than linked away with the rest of section 2 for two
-     reasons: it is the invariant that makes every command in section 4
-     meaningful (they are only supported against the recorded pins), and the
-     coupling list below is genuinely project-specific - nobody upstream can
-     write it for you. -->
+Builds are supported only at the recorded submodule gitlinks. Restore them with
+`git submodule update --checkout --recursive`. To move a pin, update the gitlink and fix the
+fallout in the same change
+([bumping the pin](third_party/ANTfrastructure/docs/adopting-in-a-new-project.md#bumping-the-pin)).
+CI checks the pins with the hub's `submodule-pins.yml` lane
+([§ 9](third_party/ANTfrastructure/docs/adopting-in-a-new-project.md#9-quality-gates)); it does not
+check the couplings below.
 
-Builds are only supported against the **recorded submodule gitlinks** — the commits
-CI builds green. `git submodule update --checkout --recursive` restores every pin. If
-a drifted submodule is what you actually want, update the gitlink **and** fix the
-fallout in the same change. For the newest code instead, `git-sync-branches.sh` puts every
-checkout on its branch tip and leaves a `+` that the next `git submodule update` resets unless
-the gitlinks are committed, innermost repo first: ANTfrastructure
-`docs/adopting-in-a-new-project.md` § *Putting every checkout on its branch*.
-
-<!-- FILL IN: the couplings a pin bump breaks in THIS repo. Shape:
-
-       - `third_party/<X>` pins its own <dependency> (`<var>` in <file>); this
-         repo declares `<var>` first and wins, so it must stay >= the pinned one
-         or configure fails with <the exact error you get>.
-
-     If there are none yet, say so — an empty list that was checked is worth
-     more than a missing section. -->
-
-Drift is guarded by ANTfrastructure's shared suite. It asserts that every configured
-submodule is checked out at all, sits at its recorded commit, and is pinned to a
-commit a fresh clone could restore — a pin that is on no remote branch works only on
-the machine that made it:
-
-```yaml
-- uses: ./third_party/ANTfrastructure/.github/actions/run-pester-suite
-  with:
-    path: third_party/ANTfrastructure/shared/windows/tests/Submodule.Pins.Tests.ps1
-```
-
-The suite takes the repo root as a parameter, falling back to
-`ANTFRASTRUCTURE_PIN_CHECK_REPO_ROOT` and then `GITHUB_WORKSPACE`, and the checkout that
-runs it needs `submodules: true` — without it the suite FAILS rather than passing on
-an empty tree, which is the point. Run it after any pin bump. It does **not** check
-the version couplings above; those are on you.
+<!-- The couplings a pin bump breaks in THIS repo, one line each, or "None." Shape:
+     - `third_party/<X>` pins <dependency>; `<var>` in `<file>` must stay at or above it, or
+       configure fails with `<exact error>`. -->
 
 ## 4. Pitfalls specific to this project
 
-<!-- This is where you write things out in full. The test: would this sentence
-     be false, or meaningless, in another repo? If so it belongs here.
+<!-- One line per rule, each linking the page that explains it. Only what is false or meaningless
+     in another repository: this app's bind-mount trap, this preset layout, this runtime choice. -->
 
-     Good examples of genuinely project-specific knowledge:
-       - "Dart's copySync fails on a bind mount, so junction .dart_tool"
-         (only matters because this app is Flutter)
-       - "this app needs Microsoft's ASan runtime, not LLVM's"
-         (a property of a COM-hosting app, not of the image)
-       - "all presets install into the same runner dir; copy artifacts between runs"
-         (this repo's CMake layout)
-
-     Bad examples - these belong upstream, link instead:
-       - how to allow Dev Drive filters
-       - what --isolation process does
-       - why docker cp into a Windows container copies nothing
--->
+- <rule> ([why](docs/<page>.md#<section>)).
 
 ## 5. Build, run, test
 
-<!-- The commands. Keep them exact and keep them working; a stale command here
-     is worse than no command. Note which are gated (CI opt-in, host-only, GPU). -->
+<!-- Exact commands that work today, and where each runs. Name every workflow file and console
+     script once, as one inline list that links docs/ci.md; or set [agents] workflows =
+     "docs/ci.md" in quality-report.toml and link that page here. -->
 
-Run every check locally in the family image before relying on GitHub runners ([run it locally first](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/consumer-image-contract.md#run-it-locally-first)).
+| Task | Command | Runs in |
+| --- | --- | --- |
+| Install the git hooks, once | `git config core.hooksPath <dir>` | host |
+| Build | `<command>` | CI image |
+| Test | `<command>` | CI image |
+| Lint gates | `bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh . --ratchets` | host |
+| Docs | `<command>` | <host or CI image> |
 
-```bash
-# build
-# test
-# run
-```
+Workflows and console scripts, each described in [docs/ci.md](docs/ci.md): `<name>.yml`, `<script>`.
 
 ## 6. Docs owned by this repo
 
-Docs here follow the hub's [writing rules](https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/writing-docs.md).
-<!-- Link them, never restate them: the doc-dupes gate fails a consumer that copies the hub's wording. -->
+<!-- One row per page this repo owns. A behaviour change updates its page in the same pull request. -->
 
-<!-- Where the project's own documentation lives, and the rule that a change to
-     user-facing behaviour updates its doc in the same PR. -->
+| Page | Owns |
+| --- | --- |
+| [`docs/<page>.md`](docs/<page>.md) | <topic> |

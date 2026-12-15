@@ -464,7 +464,7 @@ orphans its children.
 | `CROSS_NO_LOCAL_CACHE_EXPORT=1` | stops **writing** the local buildcache, but still **reads** the registry inline cache |
 
 The shipped-bytes rule that used to sit here is a RULE, so it stayed in
-`AGENTS.md` § Quick Reference; the saga behind it is
+`AGENTS.md` § Build Workflow; the saga behind it is
 [`cross-build-verification.md`](cross-build-verification.md#verify-the-shipped-bytes).
 
 **Three more knobs**, all detailed in

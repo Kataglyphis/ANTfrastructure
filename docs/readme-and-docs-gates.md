@@ -193,9 +193,10 @@ manifest). `--json` writes `totals.findings`, `totals.checks` and the `items` ro
 
 | check | fails on |
 | --- | --- |
-| `section5-workflow` | a tracked `.github/workflows/*.yml` that section 5 (Build, run, test) does not name |
-| `section5-script` | a `[project.scripts]` key, a Cargo `[[bin]]` or `src/main.rs` package, or an executable a CMake file both adds and installs, that section 5 does not name |
-| `section1-unit` | a top-level Python package, a Cargo crate, a Dart package at most two directories deep, or a first-level `Src/` or `src/` directory that section 1 names by neither path nor name |
+| `section5-workflow` | a tracked `.github/workflows/*.yml` that section 5 (Build, run, test), or its `[agents] workflows` page, does not name |
+| `section5-script` | a `[project.scripts]` key, a Cargo `[[bin]]` or `src/main.rs` package, or an executable a CMake file both adds and installs, that section 5 or its page does not name |
+| `section1-unit` | a top-level Python package, a Cargo crate, a Dart package at most two directories deep, or a first-level `Src/` or `src/` directory that section 1, or its `[agents] units` page, names by neither path nor name |
+| `section1-link`, `section5-link` | a section whose list lives on an `[agents]` page but that has no Markdown link to that page |
 | `headings` | the numbered headings of `shared/templates/AGENTS.md.template` missing or out of order |
 | `duplicate-line` | a line over 40 characters repeated verbatim |
 | `docs-page` | a `.md` or `.rst` page under `[docs] source`, outside `_`-prefixed directories, that `[docs] build_list` does not list by path or toctree entry |
@@ -206,9 +207,23 @@ manifest). `--json` writes `totals.findings`, `totals.checks` and the `items` ro
   `lint-gates.yml`'s `agents-drift: true`, off for every other caller. Here as the preflight slug
   `agents-drift`, which only runs `duplicate-line` over the hub's `AGENTS.md`: the rulebook has no
   numbered sections.
+- **Moving a list out of `AGENTS.md`.** A consumer may keep the unit list and the workflow and
+  console-script list on a docs page instead of in sections 1 and 5:
+
+  ```toml
+  [agents]
+  units = "docs/crates.md"
+  workflows = "docs/ci.md"
+  ```
+
+  With a key set, the gate reads that page instead of the section, and the section must link the
+  page with a Markdown link; a bare path is no link. An unknown key, or a page that is not there,
+  stops the gate with exit 2. Without the table nothing changes, so a hub pin move breaks no
+  consumer.
 - **Not covered.** Prose accuracy: a stale sentence that still names the right file passes. A
-  name counts wherever it stands in its section, and a CMake target built from a variable no
-  literal `set()` or `project()` defines is not counted.
+  name counts wherever it stands in its section or page, and a CMake target built from a variable
+  no literal `set()` or `project()` defines is not counted. The gate does not check that the
+  linked page says what each workflow does.
 
 Fix a finding by naming the thing where the check looks, or by deleting what no longer exists;
 there is no allowlist. `tests/test-agents-drift.sh` takes group names so each `agents-drift.*`
@@ -271,9 +286,9 @@ the stale row, the cross-side rule, the refused hub root and the wiring, and
 
 ## Doc prose (`doc-prose`)
 
-`linux/scripts/verify_doc_prose.py` holds the prose of every tracked `.md` and `.rst` page to its
-rows in a committed census. A value may only fall. The style it measures is in
-[`writing-docs.md`](writing-docs.md).
+`linux/scripts/verify_doc_prose.py` holds the prose and the length of every tracked `.md` and
+`.rst` page to its rows in a committed census. A value may only fall. The style and the budgets it
+measures are in [`writing-docs.md`](writing-docs.md).
 
 Fix a finding by its word:
 
@@ -283,6 +298,8 @@ Fix a finding by its word:
   `python3 linux/scripts/verify_doc_prose.py --write`. It lowers rows and deletes the rows of pages
   that are gone. It never raises a row or adds one.
 - `over the … a page without census rows may have`: rewrite the page until it fits the limits.
+- `over the 3000 a page without a words row may have`: split the page by topic or cut it.
+- `its words row … is within the … limit`: a note; `--write` deletes the row.
 
 | metric | per page |
 | --- | --- |
@@ -290,7 +307,7 @@ Fix a finding by its word:
 | `long-share` | percent of sentences over 30 words |
 | `ids-per-k` | ISO dates, `D<n>` and `CON<n>` ids per 1000 words |
 | `bold-per-k` | bold spans per 1000 words |
-| `words` | the root `AGENTS.md` only: all of its words |
+| `words` | every word of the file, as `wc -w` counts them, code and tables included |
 
 - What counts as prose: paragraphs and list items. A sentence never runs across two of them, so
   a list item without a full stop is its own sentence, and a fragment under three words is none.
@@ -304,9 +321,17 @@ Fix a finding by its word:
 - A new page: without census rows, a page must stay within 22 words per sentence, 15 % of
   sentences over 30 words and 2 dates or ids per 1000 words. Bold has no fixed limit. A row for a new
   page is an exception, and only the owner grants one.
-- The `AGENTS.md` budget: its word count is a census row and may only fall. The hub's target is
-  6000 words, a consumer's 3000, and every run prints the distance. Without a row, the target is the
-  limit.
+- The `AGENTS.md` budget: the hub's target is 3000 words, a consumer's 1500, and every run prints
+  the distance. A file over its target has a words row that may only fall; without a row, the target
+  is the limit.
+- The page ceiling: every other graded page holds at most 3000 words. A page over it has a words
+  row that may only fall, and `--write` deletes the row once the page fits. The census row
+  `* | words | 3000` turns the ceiling on; no census may set it higher.
+- A consumer whose census predates the ceiling has no `*` row. Its long pages without a words row
+  then only print a note, so a hub pin move turns nothing red. One command records them and turns
+  the ceiling on, without changing any existing row:
+  `python3 third_party/ANTfrastructure/linux/scripts/verify_doc_prose.py --root . --seed-words`.
+  The hub holds the ceiling with or without the row.
 
 Where it runs:
 
@@ -315,16 +340,17 @@ Where it runs:
 - In every consumer through `run-lint-gates.sh`. It only reports until the consumer seeds
   `<root>/doc-prose.census` with
   `python3 third_party/ANTfrastructure/linux/scripts/verify_doc_prose.py --root . --seed`, which
-  refuses to overwrite an existing census.
+  writes the `*` row and refuses to overwrite an existing census.
 - `--report` lists every page's figures, longest sentences first.
 
 Not covered: whether a sentence is true or clear, run ids and hashes, prose inside a table, and
-Markdown's indented code blocks, which count as prose.
+Markdown's indented code blocks, which count as prose. The word count does not tell prose from code,
+so a long code block counts against the ceiling; a page under 100 words of prose is not counted.
 
 `tests/test-doc-prose.sh` drives fixture repos and a fixture hub; `-k <section>` picks one group.
 The `doc-prose.*` mutations prove the splitter, the skipped parts, the exemptions, the ratchet in
-both directions, `--write` and `--seed`, the limits at their edges, the word targets and the
-`run-lint-gates.sh` wiring.
+both directions, `--write`, `--seed` and `--seed-words`, the limits at their edges, the word targets,
+the page ceiling and its `*` row, and the `run-lint-gates.sh` wiring.
 
 ## Code-to-docs pointers (`doc-links`)
 

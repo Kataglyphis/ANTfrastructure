@@ -80,7 +80,7 @@ git submodule update --remote --merge third_party/ANTfrastructure
 ```
 
 A bare `git submodule update --remote` is forbidden in this family (`AGENTS.md`
-§ Dependency Updates). `--remote` follows the `branch =` that `.gitmodules` declares for the
+§ Rules for every family repository). `--remote` follows the `branch =` that `.gitmodules` declares for the
 submodule. Commit the pointer with the consuming change and push the hub's `develop` first (§ 0).
 
 ### Putting every checkout on its branch
@@ -764,7 +764,7 @@ for a purely lexical preference. Match the repo you are in.
 
 `set -euo pipefail` applies to **entry points**, not to sourced libraries: a file-scope `set -e`
 in a library leaks into whoever sources it. The hub's own libraries follow the same rule
-(`AGENTS.md` § Development Rules).
+(`AGENTS.md` § Scripts and shared code).
 
 ### Reach for these before writing a helper
 

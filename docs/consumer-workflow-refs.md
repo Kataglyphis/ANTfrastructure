@@ -18,7 +18,7 @@ Each job then runs two sources at once.
 - The scripts a job calls from `third_party/ANTfrastructure` come from the recorded pin.
 - The job bodies that a `uses:` names come from the hub's `develop` at run time.
 
-The two can disagree. Then a consumer's CI runs new job logic with old scripts, or the reverse. A hub push also changes a consumer's CI on its next run, with no commit in the consumer. No gate measures this today.
+The two can disagree. Then a consumer's CI runs new job logic with old scripts, or the reverse. A hub push also changes a consumer's CI on its next run, with no commit in the consumer. No gate measures this today. So push a hub change that a consumer workflow depends on before the consumer change.
 
 A consumer's `AGENTS.md` may state the other rule: builds are supported only against the recorded submodule gitlinks. Then the directive and that rule conflict for workflow bodies. This page does not pick a winner.
 

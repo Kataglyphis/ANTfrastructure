@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Hold each tracked page's prose at its census rows, which may only fall; a page without rows meets fixed limits.
+"""Hold each tracked page's prose and length at its census rows, which may only fall; a page without rows meets fixed limits.
 
-Usage: verify_doc_prose.py [--root DIR] [--census FILE] [--write | --seed] [--report]
+Usage: verify_doc_prose.py [--root DIR] [--census FILE] [--write | --seed | --seed-words] [--report]
 docs/code-quality-tooling.md#doc-prose-doc-prose
 """
 from __future__ import annotations
@@ -27,7 +27,10 @@ METRICS = ("avg-sentence", "long-share", "ids-per-k", "bold-per-k")
 WORDS = "words"
 NEW_PAGE_LIMITS = {"avg-sentence": 22.0, "long-share": 15.0, "ids-per-k": 2.0}
 AGENTS = "AGENTS.md"
-AGENTS_TARGET = {True: 6000, False: 3000}
+AGENTS_TARGET = {True: 3000, False: 1500}
+PAGE_WORDS = 3000
+# The census row `* | words | <n>` holds every page without a words row of its own; --seed-words writes it.
+ALL_PAGES = "*"
 LONG_SENTENCE = 30
 MIN_SENTENCE = 3
 MIN_WORDS = 100
@@ -227,12 +230,13 @@ def graded_pages(root: Path) -> list[str]:
 
 
 def measure(root: Path) -> dict[str, Metrics]:
-    """Every graded page's metrics, plus the root AGENTS.md word count."""
+    """Every graded page's metrics and word count, plus the root AGENTS.md word count."""
     measured: dict[str, Metrics] = {}
     for rel in graded_pages(root):
         text = (root / rel).read_text(encoding="utf-8", errors="replace")
         metrics = page_metrics(rst_blocks(text) if rel.endswith(".rst") else markdown_blocks(text))
         if metrics is not None:
+            metrics[WORDS] = float(len(text.split()))
             measured[rel] = metrics
     agents = root / AGENTS
     if agents.is_file():
@@ -264,10 +268,41 @@ def render(rows: Census, spec: CensusSpec = PROSE) -> str:
     return "\n".join(lines) + "\n"
 
 
-def lowered(census: Census, measured: dict[str, Metrics]) -> Census:
-    """The census with each row moved down to its measurement; rows of pages no longer graded go."""
-    return {key: min(was, measured[key[0]][key[1]]) for key, was in census.items()
+def word_limit(page: str, census: Census, hub: bool) -> float:
+    """AGENTS.md's target, else the census's all-pages row; grade() fails that row above PAGE_WORDS."""
+    if page == AGENTS:
+        return float(AGENTS_TARGET[hub])
+    return census.get((ALL_PAGES, WORDS), float(PAGE_WORDS))
+
+
+def lowered(census: Census, measured: dict[str, Metrics], hub: bool) -> Census:
+    """The census with each row moved down to its measurement; rows of pages no longer graded go, as does a words row within its limit."""
+    rows = {key: min(was, measured[key[0]][key[1]]) for key, was in census.items()
             if key[1] in measured.get(key[0], {})}
+    rows = {key: value for key, value in rows.items() if key[1] != WORDS or value > word_limit(key[0], census, hub)}
+    if (ALL_PAGES, WORDS) in census:
+        rows[(ALL_PAGES, WORDS)] = census[(ALL_PAGES, WORDS)]
+    return rows
+
+
+def seeded(measured: dict[str, Metrics], hub: bool) -> Census:
+    """A first census: every rate, a words row for each page over its limit, and the limit for every other page."""
+    rows = {(page, metric): value for page, values in measured.items() for metric, value in values.items()
+            if metric != WORDS or value > word_limit(page, {}, hub)}
+    rows[(ALL_PAGES, WORDS)] = float(PAGE_WORDS)
+    return rows
+
+
+def seed_words(census_path: Path, census: Census, measured: dict[str, Metrics], hub: bool) -> Census:
+    """Adopt the word limit in an older census: a words row for each page over its limit, and the `*` row; no row changes."""
+    if (ALL_PAGES, WORDS) in census:
+        raise CensusError(f"{census_path.name} holds the word limit already; --write lowers its rows")
+    added = {(page, WORDS): values[WORDS] for page, values in measured.items()
+             if WORDS in values and (page, WORDS) not in census and values[WORDS] > word_limit(page, census, hub)}
+    rows = {**census, **added, (ALL_PAGES, WORDS): float(PAGE_WORDS)}
+    census_path.write_text(render(rows), encoding="utf-8", newline="\n")
+    print(f"doc-prose: --seed-words wrote {len(added)} words row(s) and the {PAGE_WORDS}-word limit to {census_path.name}")
+    return rows
 
 
 def ratchet(page: str, values: Metrics, census: Census) -> list[str]:
@@ -283,21 +318,47 @@ def ratchet(page: str, values: Metrics, census: Census) -> list[str]:
     return problems
 
 
-def limits(page: str, values: Metrics, hub: bool) -> list[str]:
-    caps = {**NEW_PAGE_LIMITS, WORDS: float(AGENTS_TARGET[hub])}
+def limits(page: str, values: Metrics) -> list[str]:
+    caps = NEW_PAGE_LIMITS
     return [f"{page}: {metric} is {now:g}, over the {caps[metric]:g} a page without census rows may have ({STYLE})"
             for metric, now in values.items() if metric in caps and now > caps[metric]]
 
 
-def grade(measured: dict[str, Metrics], census: Census, hub: bool) -> list[str]:
+def words_check(page: str, now: float, row: float | None, limit: float, strict: bool) -> tuple[list[str], list[str]]:
+    """Failures and notes: a row holds a page over its limit and may only fall; without one the limit binds once strict."""
+    if row is not None and now > max(row, limit):
+        grown = f"grew from {row:g} to {now:g}" if row > limit else f"is {now:g}, over its {limit:g}-word limit"
+        return [f"{page}: words {grown}; move the new text to the page that owns it ({STYLE})"], []
+    if row is not None and row > limit and now < row:
+        return [f"{page}: words fell from {row:g} to {now:g}; lower its row in this commit (--write)"], []
+    if row is not None and row <= limit:
+        return [], [f"{page}: its words row {row:g} is within the {limit:g}-word limit; --write deletes it"]
+    if row is None and now > limit:
+        over = f"{page}: words is {now:g}, over the {limit:g} a page without a words row may have; cut or split it ({STYLE})"
+        return ([over], []) if strict else ([], [f"{over}; --seed-words records the pages over it"])
+    return [], []
+
+
+def grade(measured: dict[str, Metrics], census: Census, hub: bool) -> tuple[list[str], list[str]]:
     """Pages with rows ride the ratchet, pages without meet the fixed limits, and rows nothing measures fail."""
-    known = {page for page, _metric in census}
-    stale = sorted({page for page, metric in census if metric not in measured.get(page, {})})
+    rated = {page for page, metric in census if metric in METRICS}
+    stale = sorted({page for page, metric in census if page != ALL_PAGES and metric not in measured.get(page, {})})
     problems = [f"{page}: census rows nothing measures (gone, exempt or under {MIN_WORDS} words); --write deletes them"
                 for page in stale]
+    star = {metric: value for (page, metric), value in census.items() if page == ALL_PAGES}
+    if set(star) - {WORDS} or star.get(WORDS, 0) > PAGE_WORDS:
+        problems.append(f"{ALL_PAGES}: the all-pages row is '{ALL_PAGES} | {WORDS} | <n>', with n at most {PAGE_WORDS}")
+    # Before --seed-words a consumer's census predates the limit, so its long pages only report.
+    strict = hub or WORDS in star
+    notes: list[str] = []
     for page, values in sorted(measured.items()):
-        problems += ratchet(page, values, census) if page in known else limits(page, values, hub)
-    return problems
+        rates = {metric: now for metric, now in values.items() if metric in METRICS}
+        problems += ratchet(page, rates, census) if page in rated else limits(page, rates)
+        if WORDS in values:
+            failed, noted = words_check(page, values[WORDS], census.get((page, WORDS)), word_limit(page, census, hub), strict)
+            problems += failed
+            notes += noted
+    return problems, notes
 
 
 def agents_line(measured: dict[str, Metrics], hub: bool) -> str:
@@ -311,11 +372,12 @@ def agents_line(measured: dict[str, Metrics], hub: bool) -> str:
 
 def report(measured: dict[str, Metrics], census: Census) -> None:
     pages = sorted((p for p in measured if "avg-sentence" in measured[p]), key=lambda p: -measured[p]["avg-sentence"])
-    print(f"{'page':60} {'avg':>5} {'long%':>6} {'ids/k':>6} {'bold/k':>6}  census")
+    print(f"{'page':60} {'avg':>5} {'long%':>6} {'ids/k':>6} {'bold/k':>6} {'words':>6}  census")
     for page in pages:
         m = measured[page]
         rows = "rows" if any(key[0] == page for key in census) else "limits"
-        print(f"{page:60} {m['avg-sentence']:5.1f} {m['long-share']:6.1f} {m['ids-per-k']:6.1f} {m['bold-per-k']:6.1f}  {rows}")
+        print(f"{page:60} {m['avg-sentence']:5.1f} {m['long-share']:6.1f} {m['ids-per-k']:6.1f} {m['bold-per-k']:6.1f}"
+              f" {m[WORDS]:6.0f}  {rows}")
 
 
 def run(root: Path, census_path: Path, hub: bool, args: argparse.Namespace) -> int:
@@ -323,7 +385,7 @@ def run(root: Path, census_path: Path, hub: bool, args: argparse.Namespace) -> i
     if args.seed:
         if census_path.exists():
             raise CensusError(f"{census_path} exists; --seed writes a first census only, --write lowers this one")
-        census_path.write_text(render({(p, m): v for p, values in measured.items() for m, v in values.items()}), encoding="utf-8", newline="\n")
+        census_path.write_text(render(seeded(measured, hub)), encoding="utf-8", newline="\n")
         print(f"doc-prose: seeded {census_path} with {len(measured)} page(s)")
     if not census_path.exists():
         if hub:
@@ -334,13 +396,18 @@ def run(root: Path, census_path: Path, hub: bool, args: argparse.Namespace) -> i
             report(measured, {})
         return 0
     census = load_census(census_path)
+    if args.seed_words:
+        census = seed_words(census_path, census, measured, hub)
     if args.write:
-        census = lowered(census, measured)
+        census = lowered(census, measured, hub)
         census_path.write_text(render(census), encoding="utf-8", newline="\n")
     if args.report:
         report(measured, census)
-    problems = grade(measured, census, hub)
-    print(f"doc-prose: {len(measured)} page(s), {len({p for p, _m in census})} with census rows. {agents_line(measured, hub)}")
+    problems, notes = grade(measured, census, hub)
+    pages = len({p for p, _m in census if p != ALL_PAGES})
+    print(f"doc-prose: {len(measured)} page(s), {pages} with census rows. {agents_line(measured, hub)}")
+    for note in notes:
+        print(f"note: {note}")
     for problem in problems:
         print(f"FAIL: {problem}", file=sys.stderr)
     return 1 if problems else 0
@@ -354,6 +421,8 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--write", action="store_true", help="lower each row to its measurement; never raises or adds one")
     mode.add_argument("--seed", action="store_true", help="write a first census from today's values")
+    mode.add_argument("--seed-words", action="store_true",
+                      help="adopt the word limit in an older census: a words row for each page over it; no row changes")
     parser.add_argument("--report", action="store_true", help="list every page's metrics, longest sentences first")
     args = parser.parse_args(argv)
     try:

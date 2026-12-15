@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts a command as a bounded systemd user unit that keeps the caller's PATH; see AGENTS.md § Background jobs.
+# Starts a command as a bounded systemd user unit that keeps the caller's PATH; see AGENTS.md § Scripts and shared code.
 set -euo pipefail
 
 usage() {
