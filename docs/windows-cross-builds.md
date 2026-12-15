@@ -42,7 +42,7 @@ produce, and which gates keep it honest.
 > `ASM_MARMASM` rule hands the `.S` kernels raw to armasm64, which has no C preprocessor and
 > rejects the `/arch:armv8.2` KleidiAI adds. So the script fetches ORT's own KleidiAI tarball
 > (`deps.txt`, SHA1-checked) and sets the rule, right after KleidiAI's `enable_language`, to
-> [clang](windows-clang-cl.md#kleidiai-assembles-with-clang). ORT gets that tree as
+> [clang](windows-clang-cl.md#arm64-assembly-with-clang). ORT gets that tree as
 > `FETCHCONTENT_SOURCE_DIR_KLEIDIAI`. Proven in `:winamd64`: 178/178 objects, SME2 kernels in
 > `kleidiai.lib`. **Not available at the pinned versions, checked against their sources:**
 > - XNNPACK in LiteRT v2.3.0 (`d89ef666`) forces `XNNPACK_ENABLE_KLEIDIAI` OFF on Windows with a plain `SET`.

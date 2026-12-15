@@ -61,19 +61,25 @@ linked with MSVC, and the section fails and prints it.
 list to the PEs the chain links itself. The gate reads no static libraries, object files or
 wheels that are not installed.
 
-## KleidiAI assembles with clang
+## Arm64 assembly with clang
 
-KleidiAI's `.S` kernels carry two macro branches: armasm syntax under `_MSC_VER`, GNU syntax
-otherwise. `Build-OnnxFromSource.ps1` sets KleidiAI's `ASM_MARMASM` rule to a generated
-`kai-asm.ps1`. It preprocesses the GNU branch (`clang-cl /P /EP /TC /U_MSC_VER`), drops the
-ELF-only `.type`/`.size` that COFF rejects, and assembles with `clang`. Its `-march` holds every
-extension a kernel uses; it only decides what assembles, not the encoding.
-`Test-LlvmAssemblers.ps1` proved the route: all 146 kernels give the same code and exported
-symbols as the old armasm64 route.
+Every arm64 kernel the chain assembles has a GNU-syntax source, and clang assembles it.
+`Build-OnnxFromSource.ps1` writes one wrapper, `gnu-arm64-asm.ps1`. It preprocesses the GNU branch
+(`clang -E -x assembler-with-cpp -U_MSC_VER`), drops the ELF-only `.type`/`.size` that COFF
+rejects, and runs `clang -c`. Its `-march` holds every extension a kernel uses; it only decides
+what assembles, not the encoding. Two rules call it:
 
-MLAS keeps two MSVC assemblers for now. llvm-ml fails 36 of its 37 amd64 `.asm` files on MASM
-dialect gaps (`.const` outside a section, typed `extern`, `ifdif` text items), so ml64 stays. Its
-arm64 `.asm` files exist only in armasm syntax, so armasm64 stays.
+- KleidiAI's `ASM_MARMASM` rule, set right after its `enable_language`.
+- MLAS's arm64 loop in `onnxruntime_mlas.cmake`. ORT ran MSVC's `cl /P` and armasm64 on each
+  `arm64/<k>.asm`; the edit assembles `aarch64/<k>.S`, the same kernel in GNU syntax, and fails
+  configure when that file is missing.
+
+Configure fails when a Ninja file still names armasm64, or when either rule lost the wrapper.
+`Test-LlvmAssemblers.ps1` proved the route: all 146 KleidiAI kernels and all 21 MLAS arm64
+kernels give the same code and exported symbols as the armasm64 route.
+
+MLAS amd64 keeps ml64. llvm-ml fails 36 of its 37 `.asm` files on MASM dialect gaps (`.const`
+outside a section, typed `extern`, `ifdif` text items).
 
 nvcc keeps MSVC's `cl` as its host compiler. Given clang-cl, nvcc stops with "Host compiler targets
 unsupported OS", and `-allow-unsupported-compiler` does not lift that check. clang's own CUDA

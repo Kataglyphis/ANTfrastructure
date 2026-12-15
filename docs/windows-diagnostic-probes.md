@@ -28,7 +28,7 @@ Builds an exe and a DLL with CMake's Visual Studio generator and no toolset, as 
 
 ## `Test-LlvmAssemblers.ps1`
 
-It and `Test-NvccClangCl.ps1` grade each pair through `WindowsToolchainProbe.Common.psm1`. Assembles ORT's MLAS amd64 `.asm` with ml64 and llvm-ml, and KleidiAI's `.S` through armasm64 and through clang, at the pinned sources. It prints `SAME` when the disassembly and exported symbols match, otherwise `DIFFERENT` or which side fails. It does not cover MLAS's arm64 `.asm`, which only armasm64 reads. Run it with `Invoke-DiagnosticProbe.ps1 -ProbeScript Test-LlvmAssemblers.ps1 -BaseImage docker.io/local/kataglyphis:bk-winamd64 -VerdictPattern 'ASM-SUMMARY' -LogName llvm-asm.log`.
+It and `Test-NvccClangCl.ps1` grade each pair through `WindowsToolchainProbe.Common.psm1`. Assembles ORT's MLAS amd64 `.asm` with ml64 and llvm-ml, and each arm64 kernel of KleidiAI and MLAS through armasm64 and its GNU twin through clang, at the pinned sources. It prints `SAME` when the disassembly and exported symbols match, otherwise `DIFFERENT` or which side fails. It runs no kernel. Run it with `Invoke-DiagnosticProbe.ps1 -ProbeScript Test-LlvmAssemblers.ps1 -BaseImage docker.io/local/kataglyphis:bk-winamd64 -VerdictPattern 'ASM-SUMMARY' -LogName llvm-asm.log`.
 
 ## `Test-NvccClangCl.ps1`
 
