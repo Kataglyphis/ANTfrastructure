@@ -23,7 +23,8 @@ clone_parse_arg() {
 }
 
 clone_args_valid() {
-  _disk_guard_positive_integer "${CLONE_AGE_DAYS}" && _disk_guard_positive_integer "${CLONE_FETCH_TIMEOUT}"
+  _disk_guard_positive_integer "${CLONE_AGE_DAYS}" || return 1
+  _disk_guard_positive_integer "${CLONE_FETCH_TIMEOUT}"
 }
 
 # One root per line: those given, or every folder in ~/.cache, whose children are the candidates.

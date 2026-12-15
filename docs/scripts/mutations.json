@@ -78841,8 +78841,8 @@
  {
   "id": "host.reclaim-build-trees-age-must-be-positive",
   "target": "linux/host-config/reclaim-build-space.sh",
-  "find": "  _disk_guard_positive_integer \"${BUILD_TREE_AGE_DAYS}\" || usage",
-  "replace": "  :",
+  "find": "\"${EXPORT_AGE_DAYS}\" \"${BUILD_TREE_AGE_DAYS}\"; do",
+  "replace": "\"${EXPORT_AGE_DAYS}\"; do",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "an age of zero reclaims a tree a build is writing right now"
  },

@@ -50,10 +50,16 @@ parse_args() {
       *) clone_parse_arg "${arg}" || windows_parse_arg "${arg}" || usage ;;
     esac
   done
-  _disk_guard_positive_integer "${MIN_FREE_GB}" || usage
-  _disk_guard_positive_integer "${EXPORT_AGE_DAYS}" || usage
-  _disk_guard_positive_integer "${BUILD_TREE_AGE_DAYS}" || usage
-  clone_args_valid && windows_args_valid || usage
+  args_valid || usage
+}
+
+args_valid() {
+  local value
+  for value in "${MIN_FREE_GB}" "${EXPORT_AGE_DAYS}" "${BUILD_TREE_AGE_DAYS}"; do
+    _disk_guard_positive_integer "${value}" || return 1
+  done
+  clone_args_valid || return 1
+  windows_args_valid
 }
 
 # Runs the command, or only prints it under --dry-run.
