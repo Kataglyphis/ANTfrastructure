@@ -111,6 +111,7 @@ mapfile -d '' -t parameter_return_files < <(git ls-files -z -- \
   'linux/scripts/03-media/runtime/ort-venv-census.py' \
   'linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py' \
   'linux/scripts/05-frameworks/flutter/check-web-artefacts.py' \
+  'linux/scripts/05-frameworks/flutter/version-web-build.py' \
   'linux/llm-stack/tests/gateway_e2e/conftest.py' \
   'linux/llm-stack/tests/gateway_e2e/gw_client.py' \
   'linux/llm-stack/tests/gateway_e2e/test_e2e_ops.py' \

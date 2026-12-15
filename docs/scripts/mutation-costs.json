@@ -3283,6 +3283,10 @@
   "baseline": 13.4,
   "per_entry": 13.75
  },
+ "bash linux/scripts/tests/test-version-web-build.sh": {
+  "baseline": 0.51,
+  "per_entry": 0.51
+ },
  "bash linux/scripts/tests/test-vulkan-cpu-driver.sh": {
   "baseline": 0.11,
   "per_entry": 0.09

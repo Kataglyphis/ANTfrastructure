@@ -101,6 +101,27 @@ fetch, and the glyph draws as an empty box.
   ([`docs/ftp-deploys.md`](../../docs/ftp-deploys.md#the-live-site-check)) names its URL.
 - The fonts are OFL-1.1; the app lists them on its licences page.
 
+## Versioned addresses for a web build
+
+`templates/flutter-web.htaccess` lets a browser keep `.js` and `.wasm` for a year without asking, but Flutter
+gives them the same name in every build. A returning visitor then stays on the old site. Run this after
+`flutter build web` and after the fallback fonts:
+
+```bash
+python3 linux/scripts/05-frameworks/flutter/version-web-build.py build/web
+```
+
+- `index.html` and `flutter_bootstrap.js` name each file with its hash, such as `main.dart.wasm?v=3a7471d49bf4`.
+- Flutter takes only a folder for its engine, so the engine is copied to `canvaskit-<engine revision>/`.
+  `canvaskit/` stays for the smoke test.
+- The built `.htaccess` makes the browser ask again for everything without a version. It also compresses the
+  fonts and drops ETags, which Apache never matches for a compressed file.
+- The app's `web/flutter_bootstrap.js` must carry the `fontFallbackBaseUrl` line of
+  [the fallback fonts](#fallback-fonts-from-the-site); the engine's folder goes in after it.
+- A second run over the same folder changes nothing.
+
+An isolated app does not need it: `flutter-web-isolated.htaccess` revalidates every file.
+
 ## Prerequisites for the browser smoke test
 
 The Playwright script drives a real headless browser, so it needs one. **flatpak

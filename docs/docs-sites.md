@@ -446,15 +446,16 @@ need isolation. OmniAccelerANT's `/app/` takes this template below its docs site
 | Directive | Why |
 |---|---|
 | `Header always set Cross-Origin-Opener-Policy "same-origin"` | one of the two headers that isolate the page |
-| `Header always set Cross-Origin-Embedder-Policy "require-corp"` | the other one; Safari has no `credentialless` |
+| `Header always set Cross-Origin-Embedder-Policy "require-corp"` | the other; Safari has no `credentialless` |
 | `Header always set Permissions-Policy "camera=(self)"` | `getUserMedia` for this origin, and for no embedded frame |
 | `AddType application/wasm .wasm`, `AddType text/javascript .mjs` | the browser refuses a wasm or a module script served under another type |
 | `Header set Cache-Control "no-cache"` | `main.dart.wasm` and `flutter_bootstrap.js` keep their names across builds, so the browser must revalidate them |
+| `FileETag None` | Apache never matches a compressed file's ETag; by date it sends 304 |
 | `SetEnvIf Request_URI ... VERSIONED_PATH` and `Header set Cache-Control "public, max-age=31536000, immutable" env=VERSIONED_PATH` | only `ort/<version>-<build hash>/` and `models/<sha256>/` never change under their name. The guarded line comes after the plain one and overwrites it |
 | The HTTPS redirect, HSTS, `nosniff`, the sync-state `RedirectMatch` and the wasm `DEFLATE` | the root's rules again, so the file also works at a docroot |
 
-The FileInfo rule of the root's file holds here too, with the same `<IfModule>` guards. `SetEnvIf` is in
-FileInfo. `<If>` is not: it needs `AllowOverride All`, so the versioned paths are matched by `SetEnvIf`.
+The root file's FileInfo rule and `<IfModule>` guards hold here too. `SetEnvIf` and
+`FileETag` are in FileInfo. `<If>` is not: it needs `AllowOverride All`, so the versioned paths are matched by `SetEnvIf`.
 
 Apache merges `Header` and `AddType` from the root's file into a subdirectory's. Rewrite rules do not
 merge: a subdirectory file with its own `RewriteRule` replaces the root's, so the template repeats the
@@ -463,8 +464,7 @@ redirect.
 Under COEP `require-corp` the page loads nothing from another origin that sends no CORS or CORP header.
 Build a Flutter app with `--no-web-resources-cdn`, so CanvasKit comes from the app's own origin.
 
-Suite `linux/scripts/tests/test-flutter-web-isolated-htaccess.sh` checks each directive, the guards, the
-order of the two cache lines and the versioned-path patterns against sample paths. The
+Suite `linux/scripts/tests/test-flutter-web-isolated-htaccess.sh` checks all this, and the
 `docs-site.isolated-*` mutations prove it. After a publish, `check-live-site.js <app URL> --isolated`
 checks the headers and `crossOriginIsolated` in Chrome:
 [ftp-deploys.md § The live-site check](ftp-deploys.md#the-live-site-check).

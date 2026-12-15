@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — Returning visitors of a Flutter web app: the new build, and no second download
+
+- **`flutter-web-isolated.htaccess` sets `FileETag None`.** OmniAccelerANT's `/app/` sent its 1.7 MB `main.dart.wasm` again on every visit: Apache adds `-gzip` to the ETag and then never matches it. By date the answer is a 304.
+- **`05-frameworks/flutter/version-web-build.py`**, from jotrockenmitlocken: each file a web build starts from gets its hash into its address, because `flutter-web.htaccess` lets a browser keep `.js` and `.wasm` for a year. [How to use it](linux/webserver/README.md#versioned-addresses-for-a-web-build).
+- `shared/web/README.md` names the Kataglyphis greens. White on the old mint had a contrast of 1.4 on the cookie button.
+- `test-version-web-build.sh` is new and `test-flutter-web-isolated-htaccess.sh` gains a case; four mutations.
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
