@@ -335,7 +335,7 @@ docs/windows-cross-builds.md | long-share | 21.2
 docs/windows-cross-builds.md | ids-per-k | 7.6
 docs/windows-cross-builds.md | bold-per-k | 14.6
 docs/windows-cross-builds.md | words | 18573
-docs/windows-failures.md | words | 20095
+docs/windows-failures.md | words | 20087
 docs/windows-host-setup.md | avg-sentence | 19.2
 docs/windows-host-setup.md | long-share | 15.1
 docs/windows-host-setup.md | ids-per-k | 6.4
