@@ -261,6 +261,7 @@ Common development targets:
    ci-build-triggers
    ftp-deploys
    docs-sites
+   docs-site-structure
    docs-family-menu
    github-cli-pipeline-monitoring
    forgejo-local-mirror

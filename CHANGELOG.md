@@ -21,6 +21,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — One structure for every docs site
+
+- The markdown builder now lays out the whole site from the README: cards from its documentation table, a sidebar
+  in the table's order under Guides, Reference and Project, and no link from the start page to itself. A repository
+  with an API needs no docs code of its own any more (`api: rustdoc` or `api: dartdoc`).
+- A Markdown file nobody links to is no page. Images outside `images/` and HTML images are published. A `# comment`
+  in a code block no longer counts as the README's title, which kept AssetANT's logo and header on the page.
+- New page: [docs-site-structure.md](docs/docs-site-structure.md).
+
 ## 2026-12-15 — The family menu on the dartdoc and rustdoc sites
 
 - `docs-site.sh build <site>` puts the docs theme's family menu on every dartdoc and rustdoc page (OxidANT,

@@ -122,55 +122,20 @@ first run's findings (`verify_site_links.py <site> --print-keys`), or fixes them
 |---|---|---|
 | ANTfrastructure | `docs.yml` | `command: bash linux/scripts/build-docs.sh`, `hub-path: .` |
 | OrchestrANT, WebDavClient | the hub's `python-ci-linux.yml` | `artifact: python-docs-site` |
-| OxidANT | `docs.yml` | `builder: rustdoc` with `guides` |
+| OxidANT | `docs.yml` | `builder: markdown`, `api: rustdoc` |
 | OmniAccelerANT | `docs.yml` | `command: bash scripts/linux/build-docs-site.sh` |
 | AccelerANTgine, BeschleunigerBallett | a `docs` job in `linux-x64.yml` | the artifact of their Linux build |
-| ANThology | `docs.yml` | `command: bash scripts/build-docs.sh` |
-| jotrockenmitlocken | a `docs` job in `web.yml` | `command: bash scripts/ci-container-steps.sh dart-doc` |
+| ANThology | `docs.yml` | `builder: markdown`, `api: dartdoc` |
+| jotrockenmitlocken | a `docs` job in `web.yml` | `builder: markdown`, `api: dartdoc` |
 | ModelANT, AssetANT | `docs-pages.yml` | `builder: markdown` |
 
 DocumANTation publishes to GitHub Pages and is not an FTP site.
 
 ## The markdown builder
 
-`builder: markdown` builds a site from a repository's Markdown: no `conf.py`, no Sphinx project.
-`linux/scripts/build-markdown-site.sh` runs `stage_markdown_site.py`, then `build-docs.sh` over the
-staged tree with the hub's docs stack and DocumANTation's theme.
-
-The start page is the README:
-
-- Its HTML `<h1>` becomes the page title, and the header's tagline the hero line under it.
-- The header's logo is dropped, since the sidebar shows `images/logo.svg`.
-- The generated badge block between the `readme-badges` markers is dropped. GitHub keeps it.
-
-The other pages and their links:
-
-- Every other tracked `.md` page keeps its path: `docs/` first, then `CHANGELOG.md`, `BACKLOG.md`
-  and `AGENTS.md` last. `third_party/` and `.github/` are not pages.
-- A link to a staged page stays on the site, and a GitHub URL of a staged page becomes a site link.
-- A link to any other tracked file or directory, such as `LICENSE` or `scripts/`, becomes its
-  GitHub URL on `develop`.
-- A link into a family submodule, such as `third_party/ANTfrastructure/docs/INDEX.md`, lands on that
-  page of the repository's own docs site. DocumANTation's `family.json` says where each site
-  publishes its pages. A page it does not publish gets the GitHub URL on `develop`, and so does
-  every page while the hub's pin lacks `family.json`. Links into other projects' submodules stay
-  as written.
-- `images/` is copied. Sphinx runs with `-W`, so a link to nothing fails the build.
-
-`api: rustdoc` or `api: dartdoc` adds the API reference:
-
-1. The stager adds an "API reference" entry to the sidebar, before the tail pages, with a stub
-   page at `api/index.md`. It refuses a repository that has its own pages under `api/`.
-2. After the Sphinx build, `docs-site.sh` runs the hub's driver (`cargo_build_doc.sh` or
-   `dartdoc_build_main`) and copies its output over the site's `api/`.
-3. rustdoc writes no `index.html`, so `api/index.html` sends the reader to the root package's crate
-   page, or to the first crate in `crates.js`.
-4. The link gate checks the whole site. The [sidebar check](#the-sidebar-toggle-check) runs over the
-   Sphinx pages and, in its own layout, over `api/`.
-
-Locally, from the repository root: `bash third_party/ANTfrastructure/linux/scripts/build-markdown-site.sh`,
-then open `.docs-markdown/html/index.html`. Outside the image it syncs the hub's `docs/uv.lock`.
-Keep `.docs-markdown/` in `.gitignore`.
+`builder: markdown` builds a site from a repository's README and Markdown pages, with the API
+reference beside them when `api` is set. How a site is laid out, and what the builder does with
+links and images: [docs-site-structure.md](docs-site-structure.md).
 
 ## GitHub Pages
 
@@ -223,11 +188,11 @@ What it checks, in every HTML document of the tree:
   from the site root, because every family site is served at its domain root; a
   relative link that climbs above the root fails even when the build host has a file
   there. External links, `mailto:` and the like are not checked;
-- **every anchor** names an `id` or `<a name>` on its target page, as written or
+- every anchor names an `id` or `<a name>` on its target page, as written or
   decoded (rustdoc writes `impl-From%3CT%3E-for-T`). `#top` always resolves, and a
   rustdoc source range (`lib.rs.html#22-31`) needs both ends;
-- **the root has an `index.html`;**
-- **no link is a Rust path** (`super::Subscriber`, `crate::dispatcher#…`). An intra-doc link
+- the root has an `index.html`;
+- no link is a Rust path (`super::Subscriber`, `crate::dispatcher#…`). An intra-doc link
   rustdoc could not resolve keeps its text as the `href`. `urljoin` would read `super::` as a URL
   scheme and skip it as external. So the gate reports it as `unresolved`, one key per path. A
   scheme with one colon (`tel:`, `urn:`) is still a URL.
@@ -244,14 +209,6 @@ two-way rule of [the allowlist contract](gate-operations.md#the-allowlist-contra
 a finding not frozen fails, and a frozen key that resolves now is STALE and fails.
 `--print-keys` prints the current findings in that shape, to seed the file. A
 missing allow file is a usage error (exit 2), not an empty freeze.
-
-Measured 2026-10-19 in `:latest`:
-
-| Site | Documents | Findings |
-|---|---|---|
-| this hub (Sphinx, DocumANTation 4866eae) | 94 | 3 dead anchors: two Markdown links to a directory in `adopting-in-a-new-project.md` and one in `upstream-windows-patches.md`, which the theme renders as `#../linux/scripts/01-core/`. Fixed the same day: they point at the GitHub tree |
-| OxidANT rustdoc, all 11 crates (`8af8f67`) | 517 | 20 `missing <module>/dispatcher`, one per module of `kataglyphis_webgpu_renderer` |
-| ANThology through `builder: dartdoc` | 1070 | 0, once the builder copied `images/`: the README's `images/logo.png` was the one dead link |
 
 Suite `linux/scripts/tests/test-site-links.sh`; the `site-links.*` mutations prove it.
 
@@ -298,7 +255,7 @@ is a redirect at best, so there it opens each crate page with guides beside it a
 else the first crate of `crates.js`. On each page and width:
 
 - **any uncaught exception or rejection fails**, with its message and source line;
-- **an Exhale tree view** gets its first foldable item clicked on its own text, never its
+- an Exhale tree view gets its first foldable item clicked on its own text, never its
   link: an item that never folds (its script did not run), stays put, or does not unfold
   again fails.
 
@@ -315,45 +272,27 @@ run`'s argv, so a shell `&&` would run on the runner), and for the artifact site
 which skips only where the image sets no `CHROME_EXECUTABLE` (riscv64).
 
 `CHECK_DOCS_SIDEBARS_JOBS` (default 4, at most the CPU count) is how many Chromes check pages
-and widths at once; the report is the same, in page order. `1` checks them in turn (CON126).
+and widths at once; the report is the same, in page order. `1` checks them in turn.
 
-Normal shared Chrome cleanup waits up to five seconds for child exit after sending
-`SIGKILL`, then removes its profile with bounded filesystem retries. A still-running
-profile writer previously caused `ENOTEMPTY` after a successful page check. Sidebar,
-live-site and WebGPU callers await cleanup; exhausted retries, permission failures
-or a child that does not exit remain fatal. All browsers finish cleanup before a
-peer's failure is reported. The immediate process-exit handler only sends the kill.
+The shared launcher cleans up after itself:
 
-`test-chrome-close.sh` uses real Node child processes and injected cleanup failures
-to prove exit-before-removal, bounded retry policy, timeout, fatal errors and peer
-cleanup. The browser/CDP behavior remains covered by the fixture sites below.
-Real Chrome launches terminate their detached process group before reaping the main
-child; standalone child fixtures keep direct termination as their default. Signal
-handlers retain best-effort emergency cleanup. DevTools calls fail after 30 s.
-A slower page's caller passes `send(method, params, timeoutMs)`.
-If endpoint/page discovery, the WebSocket or initial DevTools calls fail before return, the launcher
-cleans its group, profile and signal hooks itself. Cleanup failures retain the startup
-error as well and remain fatal; fake-CDP cases cover this otherwise unowned launch path.
+- It sends `SIGKILL` to Chrome's process group, waits up to five seconds for the exit, then removes
+  the profile with a few retries.
+- A child that does not exit, a permission failure or used-up retries fail the run. Every browser
+  finishes its cleanup before one's failure is reported.
+- A launch that fails half-way cleans its group, profile and signal hooks too, and keeps the first error.
+- DevTools calls fail after 30 s. A slower page's caller passes `send(method, params, timeoutMs)`.
 
-Why (CON121, 2026-10-20): every Sphinx site had dead or unreachable toggles and no gate
-saw it.
+`test-chrome-close.sh` proves this with real Node children and injected failures.
 
-- pydata-sphinx-theme 0.20, which sphinx-book-theme 1.4.0 pins, defaults
-  `navbar_persistent` to the search field and renders its own header, with a hidden
-  `.primary-toggle` and `.secondary-toggle`, before the book theme's article header. Both
-  themes' JS bind `document.querySelector('.primary-toggle')`, the hidden one, so the
-  visible toggles did nothing at any width on the five sites built from PyPI. DocumANTation's
-  `setup_theme()` sets `navbar_persistent: []`.
-- The theme's `custom.css` made `.bd-sidebar-primary` `position: sticky` at every width.
-  Below the drawer breakpoint the sidebar is `position: fixed` with a negative margin;
-  sticky kept it in the flow and moved the article's toggle to x=-242 at 850 px.
+What the theme does so that the toggles work:
 
-Why the exceptions and tree views (CON127, 2026-10-20): Exhale 0.3.7's
-`apply-collapsible-lists.js` is `$(document).ready(...)`, and Sphinx 6 stopped shipping
-jQuery, so every page of AccelerANTgine's and BeschleunigerBallett's sites threw
-`ReferenceError: $ is not defined` and their API trees never folded, while every toggle
-passed. DocumANTation's theme copies a jQuery-free applier over Exhale's when a site
-builds one; Exhale's own `CollapsibleLists.js` needs no jQuery.
+- pydata-sphinx-theme renders its own header with hidden toggles, and both themes' JavaScript binds the
+  first one it finds. `setup_theme()` sets `navbar_persistent: []`, which leaves that header out.
+- Below the drawer breakpoint the sidebar must stay `position: fixed`. A `sticky` rule at every width
+  keeps it in the flow and pushes the toggle off the page.
+- Exhale's `apply-collapsible-lists.js` needs jQuery, which Sphinx no longer ships. The theme copies a
+  jQuery-free one over it.
 
 Suite `linux/scripts/tests/test-docs-sidebars.sh` (fixture sites, one per failure); the
 `docs-site.sidebars-*` and `docs-site.*-clicks-the-toggles` mutations prove it.
@@ -369,7 +308,7 @@ asserts the flag.
 ## Proving a WebGPU page
 
 In the image's headless Chrome 155 a WebGPU canvas screenshots white even when the page renders
-it (CON128). Read the frame back instead:
+it. Read the frame back instead:
 
 ```bash
 node linux/scripts/webgpu-canvas-readback.js <URL | page.html> [--min-colours N] [--wait-ms N] [--screenshot FILE]
@@ -388,10 +327,6 @@ node linux/scripts/webgpu-canvas-readback.js <URL | page.html> [--min-colours N]
   WebGPU one, so `--screenshot` shows it. Exit 1 on fewer than `--min-colours` (2: a cleared
   canvas has one), no frame in 10 s, or a format other than 8-bit RGBA/BGRA; 2 on a usage
   error or no Chrome.
-
-BeschleunigerBallett's published demo (`/webgpu-demo/index.html`), 2026-10-20: 3575 colours for
-the proof of run 39440853860, 3124 from this tool at `--wait-ms 8000`, both `1280x743 rgba8unorm`;
-its plain screenshot was white.
 
 Suite `linux/scripts/tests/test-webgpu-canvas-readback.sh` (the read-back against fakes of the
 WebGPU API, the exported flags, a page with no frame in Chrome); the `docs-site.webgpu-readback-*` mutations prove it.
@@ -420,14 +355,12 @@ address as every docs site, serves exactly the headers of jotrockenmitlocken's d
 rather than `Require all denied`. Each block sits in `<IfModule>`: a missing module drops
 its rules instead of failing the site.
 
-The server, read 2026-10-19 with `curl -sI`: `containerization.jonasheinle.de` and the
-other eight FTP sites answer `Server: Apache` from `85.13.169.97`; `http://` answers 200
-with no redirect; `/.ftp-deploy-sync-state.json` answers 200; an unknown page gets
-Apache's default 404; `/.htaccess` answers 403, so the server config denies `.ht*`
-files itself. Read 2026-11-15: HTML, CSS and JavaScript come back
-`Content-Encoding: gzip` without any `.htaccess` rule, and
-`beschleunigerballette.jonasheinle.de` sent its demo's `.wasm` as `application/wasm` but
-uncompressed, so the template compresses the binary types only.
+What the server does without any `.htaccess`:
+
+- `http://` answers 200 with no redirect, and an unknown page gets Apache's own 404.
+- `/.htaccess` answers 403, but `/.ftp-deploy-sync-state.json` answers 200.
+- HTML, CSS and JavaScript come back compressed. `.wasm` does not, so the template compresses the
+  binary types only.
 
 The family image carries no `httpd`, so the directives are checked by
 `linux/scripts/tests/test-docs-site-htaccess.sh` (each directive, the `<IfModule>` guards

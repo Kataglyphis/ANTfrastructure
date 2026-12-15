@@ -35,7 +35,26 @@ Family: [hub page](third_party/Hub/docs/hub-guide.md#part), [hub readme](third_p
 [hub dir](third_party/Hub/scripts/), [other](third_party/Other/docs/x.md),
 [foreign](third_party/Foreign/README.md).
 
+[**Docs site**](https://thing.example/) · [Releases](https://github.com/Owner/Thing/releases)
+
+## Highlights
+
+<img alt="A lab" src="lab/photo.webp">
+
+## Documentation
+
+| Topic | Read |
+| --- | --- |
+| The lab | [lab](lab/README.md) |
+| What to type | [guide](https://github.com/Owner/Thing/blob/develop/{GUIDE}#usage) |
+| Rules | [AGENTS.md](AGENTS.md) |
+| This site | [site](https://thing.example/) |
+| The hub | [hub page](third_party/Hub/docs/hub-guide.md) |
+
+## Quick start
+
 ```bash
+# a comment, no title
 cat [not a link](LICENSE)
 ```
 '''
@@ -48,7 +67,12 @@ class StageTests(unittest.TestCase):
         files = {
             'README.md': README,
             GUIDE: '# Guide\n\nBack to the [README](../README.md); the [lab](../lab/README.md).\n\n## Usage\n',
-            'lab/README.md': '# Lab\n',
+            f'{DOCS}/a-first-by-name.md': '# A first\n\n![plot](../lab/plot.png)\n',
+            'lab/README.md': '# Lab\n\n[notes](notes.md)\n',
+            'lab/notes.md': '# Notes\n',
+            'lab/photo.webp': 'photo\n',
+            'lab/plot.png': 'plot\n',
+            'licenses/unlinked.md': '# A licence text\n',
             'CHANGELOG.md': '# Changelog\n',
             'AGENTS.md': '# Agents\n',
             'LICENSE': 'MIT\n',
@@ -71,6 +95,7 @@ class StageTests(unittest.TestCase):
         # A family of two sites: Hub publishes docs/, Other publishes nothing from Markdown.
         self.family = Path(self.tmp.name) / 'family.json'
         sites = [
+            {'name': 'Thing', 'url': 'https://thing.example/', 'repo': REPO, 'pages': ''},
             {'name': 'Hub', 'url': 'https://hub.example/', 'repo': 'Owner/Hub', 'pages': 'docs/'},
             {'name': 'Other', 'url': 'https://other.example/', 'repo': 'Owner/Other', 'pages': None},
         ]
@@ -81,9 +106,41 @@ class StageTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def test_readme_first_docs_next_the_tail_last_and_no_vendored_pages(self) -> None:
-        self.assertEqual(self.pages, ['README.md', GUIDE, 'lab/README.md', 'CHANGELOG.md', 'AGENTS.md'])
-        self.assertIn(':hidden:\n:maxdepth: 1\n\ndocs/guide\nlab/README\nCHANGELOG\nAGENTS\n```', self.index)
+    def test_guides_in_the_readmes_order_the_tail_last_and_no_unlinked_or_vendored_page(self) -> None:
+        first = f'{DOCS}/a-first-by-name.md'
+        self.assertEqual(
+            self.pages,
+            ['README.md', GUIDE, 'lab/README.md', first, 'lab/notes.md', 'CHANGELOG.md', 'AGENTS.md'],
+        )
+        guides = ':caption: Guides\n:maxdepth: 1\n\ndocs/guide\nlab/README\ndocs/a-first-by-name\nlab/notes\n```'
+        self.assertIn(guides, self.index)
+        project = ':caption: Project\n:maxdepth: 1\n\nChangelog <CHANGELOG>\nRules for agents <AGENTS>\n```'
+        self.assertIn(project, self.index)
+        self.assertNotIn(':caption: Reference', self.index)
+
+    def test_the_documentation_table_becomes_cards_before_the_other_sections(self) -> None:
+        self.assertIn('{grid-item-card} Lab\n:link: lab/README.html\n:link-type: url\n\nThe lab\n', self.index)
+        self.assertIn('{grid-item-card} Usage\n:link: docs/guide.html#usage\n:link-type: url\n\nWhat to type', self.index)
+        self.assertIn('- The hub: [hub page](https://hub.example/hub-guide.html)', self.index)
+        for gone in ('| Topic |', '- Rules', 'This site'):
+            self.assertNotIn(gone, self.index)
+        at = [self.index.index(h) for h in ('## Documentation', '## Highlights', '## Quick start')]
+        self.assertEqual(at, sorted(at))
+
+    def test_the_start_page_does_not_link_itself(self) -> None:
+        self.assertNotIn('thing.example', self.index)
+        self.assertIn('\n[Releases](', self.index)
+
+    def test_a_topic_that_repeats_the_title_is_not_shown_twice(self) -> None:
+        page = S.StartPage(self.root, S.Linker(REPO, 'develop', self.pages, self.pages), '', api=True)
+        cards = page.cards('## Documentation\n\n| lab | [x](lab/README.md) |\n')
+        self.assertIn('Lab\n:link: lab/README.html\n:link-type: url\n\n\n:::', cards)
+        self.assertIn('{grid-item-card} API reference\n:link: api/index.html', cards)
+
+    def test_shown_images_are_published_wherever_they_lie(self) -> None:
+        self.assertTrue((self.dest / 'lab/plot.png').is_file())
+        self.assertTrue((self.dest / S.EXTRA / 'lab/photo.webp').is_file())
+        self.assertIn(f'html_extra_path=["{S.EXTRA}"]', (self.dest / 'conf.py').read_text(encoding='utf-8'))
 
     def test_links_stay_on_the_site_or_go_to_github(self) -> None:
         self.assertIn(f'[the guide]({GUIDE}#usage)', self.index)
@@ -127,6 +184,7 @@ class StageTests(unittest.TestCase):
         root = {'pages': ''}
         self.assertEqual(S.site_page(root, 'README.md'), 'index.html')
         self.assertEqual(S.site_page(root, f'{DOCS}/a.md'), f'{DOCS}/a.html')
+        self.assertEqual(S.site_page(root, 'lab/a.md'), '')
         self.assertEqual(S.site_page(root, '.github/a.md'), '')
         self.assertEqual(S.site_page({'pages': f'{DOCS}/source/'}, f'{DOCS}/source/a.md'), 'a.html')
         self.assertEqual(S.site_page({'pages': 'docs/'}, 'docs/img.png'), '')
@@ -134,12 +192,14 @@ class StageTests(unittest.TestCase):
     def test_the_api_reference_joins_the_sidebar_before_the_tail(self) -> None:
         S.stage(self.root, self.dest, REPO, 'develop', self.family, api=True)
         index = (self.dest / 'index.md').read_text(encoding='utf-8')
-        self.assertIn('docs/guide\nlab/README\nAPI reference <api/index>\nCHANGELOG\nAGENTS\n```', index)
+        entry = ':caption: Reference\n:maxdepth: 1\n\nAPI reference <api/index>\n```'
+        self.assertLess(index.index(entry), index.index(':caption: Project'))
         self.assertTrue((self.dest / 'api/index.md').is_file())
 
     def test_a_page_under_api_is_refused_with_the_api_reference(self) -> None:
         (self.root / 'api').mkdir()
         (self.root / 'api/notes.md').write_text('# Notes\n', encoding='utf-8')
+        (self.root / GUIDE).write_text('# Guide\n\n[notes](../api/notes.md)\n', encoding='utf-8')
         subprocess.run(['git', '-C', str(self.root), 'add', 'api/notes.md'], check=True)
         with self.assertRaises(SystemExit):
             S.stage(self.root, self.dest, REPO, 'develop', self.family, api=True)

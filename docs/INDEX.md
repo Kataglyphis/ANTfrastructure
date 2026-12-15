@@ -160,6 +160,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | The repository fleet, the source of truth, CMake dependencies | [`dependency-fleet-and-sources.md`](dependency-fleet-and-sources.md) |
 | The scheduled Renovate report | [`renovate-scheduled-report.md`](renovate-scheduled-report.md) |
 | Building, checking and publishing a docs site | [`docs-sites.md`](docs-sites.md) |
+| The one layout of every docs site, and what its README decides | [`docs-site-structure.md`](docs-site-structure.md) |
 | The switcher between the family's docs sites, on dartdoc and rustdoc pages | [`docs-family-menu.md`](docs-family-menu.md) |
 | Publishing over FTP | [`ftp-deploys.md`](ftp-deploys.md) |
 | A local Forgejo mirror | [`forgejo-local-mirror.md`](forgejo-local-mirror.md) |
