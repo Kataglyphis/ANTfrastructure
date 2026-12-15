@@ -86,6 +86,12 @@
 - `lint-dockerfiles.sh --staged <list>` lints the staged Dockerfiles of its own set, or the whole set when a gate input (`.hadolint.yaml`, `tool-pins.env`, the lint scripts) is staged; nothing staged, nothing linted. The hook calls it with its staged list and stops the commit on a finding.
 - Cost in the CI image: 0.7-1.2 s for a commit without a Dockerfile, 3.9-5.9 s for one Dockerfile, 33-36 s for a staged gate input. `test-lint-dockerfiles-staged.sh`, two `test-precommit-hook.sh` cases, 8 recipes; [`mutation-gate.md` § The pre-commit hook's cost budget](docs/mutation-gate.md#the-pre-commit-hooks-cost-budget).
 
+## 2026-12-15 — Mutation shard 5 fits its budget again
+
+- Shard 5 of run 49589293112 was canceled at its 30-minute timeout. The cost table was stale, and two suites had slowed: `test-python-deb-depends.sh` (1,297 s per round, 34 recipes) and `test-bump-coverage.sh` (705 s, up from 173 s).
+- `bump_coverage.spec_extras` built one regex per key and spec, 678 keys deep, and thrashed `re`'s cache. One overlapping lookahead now finds every quoted literal: `classify()` takes 0.24 s, down from 3.28 s, with identical output. In the CI image the suite fell from 1,012 s to 389 s on the same loaded host. Mutant `lib.bump-coverage-quoted-literals-overlap`.
+- `test-python-deb-depends.sh` has `-k elf|minimums|symbols` sections, and each of its 34 recipes names the cheapest section that bites it (16 symbols, 10 minimums, 8 elf). All 40 deb and bump recipes bite in the CI image; the deb command's round fell from 1,297 s to 763 s by the per-recipe costs measured there.
+- `mutation-costs.json` was refreshed with `mutation_shards.py --from-log` from 45 job logs of five recent runs plus the CI-image proof of the new sections, and the tool now writes LF on Windows too. No timeout or entry changed; the plan estimates 5,155 s per shard. [`mutation-gate.md` § The shard plan](docs/mutation-gate.md#the-shard-plan).
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
