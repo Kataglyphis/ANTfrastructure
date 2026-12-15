@@ -217,7 +217,8 @@ Samsung's AI LiteCore headers, pinned as `LITECORE_VERSION` and `LITECORE_SHA256
 Samsung's portal answers HTTP 403 for that archive, even to a logged-in account,
 and neither the asset mirror nor a build host holds a copy. So the owner approved
 a temporary exception: `LITERT_SAMSUNG_DISPATCH=0` in `versions.env`. The
-re-enable item is in `BACKLOG.md`.
+re-enable item is in `BACKLOG.md`. `Dockerfile.android` and the `:latest-android`
+add-on's `Dockerfile.android-addon` both forward the switch as an ARG and an ENV.
 
 At 0, `03-media/build/litert/android/litert-samsung-dispatch.sh` fetches nothing.
 It passes `LITERT_ENABLE_SAMSUNG=OFF` and a stub `LITECORE_HEADERS_DIR`, and the

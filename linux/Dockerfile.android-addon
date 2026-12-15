@@ -18,6 +18,7 @@ ARG ANDROID_EXTRA_BUILD_TOOLS
 ARG ANDROID_CMAKE_VERSION
 ARG ANDROID_API_LEVEL
 ARG ANDROID_TARGET_ABI
+ARG LITERT_SAMSUNG_DISPATCH
 
 # The payload is root-owned, as the chain's artifact left it; the add-on's own RUNs below need root to write into it.
 COPY --link --from=android-payload /opt/android-sdk /opt/android-sdk
@@ -36,6 +37,7 @@ ENV ANDROID_HOME=/opt/android-sdk \
     ANDROID_CMAKE_VERSION=${ANDROID_CMAKE_VERSION} \
     ANDROID_API_LEVEL=${ANDROID_API_LEVEL} \
     ANDROID_TARGET_ABI=${ANDROID_TARGET_ABI} \
+    LITERT_SAMSUNG_DISPATCH=${LITERT_SAMSUNG_DISPATCH} \
     ANDROID_NDK_HOME=/opt/android-sdk/ndk/${ANDROID_NDK_VERSION} \
     ANDROID_NDK_ROOT=/opt/android-sdk/ndk/${ANDROID_NDK_VERSION} \
     GSTREAMER_ROOT_ANDROID=/opt/android/gstreamer \
