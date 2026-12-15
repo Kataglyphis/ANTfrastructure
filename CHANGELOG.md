@@ -25,6 +25,7 @@
 
 - `TestHarness.psm1` loses the stale two-line comment above `New-TestToolShim`; its why, the colon split under `pwsh -File`, stays in the one line left.
 - `WindowsWslc.Maintenance.Tests.ps1` writes its session disks with `Write-TestFileTree`, the shared fixture helper, instead of a copied directory loop.
+- The `packaging.ort-loader-resolved-root` mutant finds the joined `if` that #812 left in `verify_ort_loader_trace.py`, so the pre-push staleness check passes again.
 
 ## 2026-12-15 — `python-static --strict` reports no ruff finding
 

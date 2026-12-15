@@ -60264,7 +60264,7 @@
  {
   "id": "packaging.ort-loader-resolved-root",
   "target": "shared/python/verify_ort_loader_trace.py",
-  "find": "if not Path(value).resolve(strict=True).is_relative_to(real_root.resolve(strict=True)):",
+  "find": "if real_root is not None and not Path(value).resolve(strict=True).is_relative_to(real_root.resolve(strict=True)):",
   "replace": "if False:",
   "test": "bash linux/scripts/tests/test-verify-ort-loader-trace.sh",
   "why": "Optional live resolution must reject a library symlink escaping the bundle."
