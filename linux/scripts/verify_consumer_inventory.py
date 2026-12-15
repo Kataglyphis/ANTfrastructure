@@ -675,8 +675,13 @@ def doc_link_failures(data: Inventory, checkouts: dict[str, Path], hub_root: Pat
         if spec["self"]:
             continue
         for target in sorted(consumer_doc_links.scan(checkouts[spec["name"]])):
-            if spec["name"] not in links.get(target, set()):
-                out.append(f"{spec['name']} links {target}, which {consumer_doc_links.LIST.name} does not record")
+            if spec["name"] in links.get(target, set()):
+                continue
+            # The consumer's own doc-link lint owns a link the hub already lacks; the list never records one.
+            if consumer_doc_links.missing({target: {spec["name"]}}, hub_root):
+                sys.stderr.write(f"WARN: {spec['name']} links {target}, which the hub does not have\n")
+                continue
+            out.append(f"{spec['name']} links {target}, which {consumer_doc_links.LIST.name} does not record")
     return out
 
 

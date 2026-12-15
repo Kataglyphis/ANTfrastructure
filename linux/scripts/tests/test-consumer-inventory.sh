@@ -302,16 +302,22 @@ _section_doc_links() {
   c="$(_consumer plain)"
   printf 'See [g](third_party/ANTfrastructure/docs/guide.md).\n' >> "${c}/README.md"
   t_git_commit "${c}"
-  _run "${_h}" "${c}" "${_inv}"
+  h2="$(_hub)"
+  mkdir -p "${h2}/docs/scripts"
+  printf '# Guide\n' > "${h2}/${D}guide.md"
+  _run "${h2}" "${c}" "${_inv}"
   t_assert_eq "1" "${rc}" "an unrecorded link is a page the hub may rename without noticing"
   t_assert_contains "${OUT}" "consumer-a links ${D}guide.md, which consumer-doc-links.txt does not record"
 
   t_case "the same link passes once the hub records it"
-  h2="$(_hub)"
-  mkdir -p "${h2}/docs/scripts"
   printf '%sguide.md | consumer-a\n' "${D}" > "${h2}/docs/scripts/consumer-doc-links.txt"
   _run "${h2}" "${c}" "${_inv}"
   t_assert_eq "0" "${rc}" "a recorded link is kept by the doc-links gate; output was: ${OUT}"
+
+  t_case "a link to a page the hub already lacks is the consumer's defect: a warning, not a failure"
+  _run "${_h}" "${c}" "${_inv}"
+  t_assert_eq "0" "${rc}" "the consumer's own lint owns it; output was: ${OUT}"
+  t_assert_contains "${OUT}" "WARN: consumer-a links ${D}guide.md, which the hub does not have"
   rm -rf "${c}" "${h2}"
 }
 

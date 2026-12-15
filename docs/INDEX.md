@@ -89,7 +89,6 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | The daily reclaim's work-clone and Windows-drive steps, run from WSL | [`automatic-reclaim.md`](automatic-reclaim.md) |
 | Linux containers on a Windows host: wslc, WSL2, mounts, what wslc cannot run | [`linux-containers-on-windows.md`](linux-containers-on-windows.md) |
 | Getting disk space back from WSL: `disk-hogs.sh`, freeing it in the guest, a one-off compaction with `Compact-WslDisk.ps1` | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#getting-disk-space-back-from-wsl) |
-| Moved: the Rancher Desktop page, a stub kept for consumers that still link it | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md) |
 | General Linux commands, not repo-specific | [`linux-reference.md`](linux-reference.md) |
 
 ### Windows image

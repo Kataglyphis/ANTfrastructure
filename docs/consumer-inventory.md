@@ -203,8 +203,8 @@ python3 docs/scripts/consumer_doc_links.py --local-root ~/GitHub --write
 
 Rows of consumers not checked out stay as recorded. A link that is already
 broken is never recorded; the refresh prints it as the consumer's defect and
-exits 1. The weekly inventory run scans every clone the same way and fails on a
-link the list lacks.
+exits 1. The weekly inventory run scans every clone the same way. It fails on a
+link the list lacks and warns on a link the hub already lacks.
 
 The scan reads tracked text outside `third_party/`. It does not see a page named
 without its `ANTfrastructure/` prefix, or a heading cited only in prose with `§`.

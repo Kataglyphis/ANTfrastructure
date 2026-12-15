@@ -194,7 +194,6 @@ Common development targets:
    runtime-services
    gstreamer-tensor-inference
    linux-containers-on-windows
-   rancher-desktop-linux-containers
    linux-reference
 
 .. toctree::
