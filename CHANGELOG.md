@@ -30,6 +30,24 @@
 - ONNX Runtime's cache now turns on with `USE_CCACHE` alone; a missing ccache binary used to keep sccache off that build. The Meson files fail when the resolver is missing or fails; only the opt-out leaves Meson on plain `CC`/`CXX`.
 - `test-compiler-cache-launcher.sh` now accepts only the required policy at every resolver and env call; new cases and mutants pin the failing resolver, the opt-out, the standalone resolver, the Meson files, the riscv64 engine and the compiling RUNs' mounts.
 
+## 2026-12-14 — Media final installs the OpenMP OpenBLAS before it proves the free-threaded torch
+
+- The amd64 chain's media stage failed in `finalize-media.sh`: the free-threaded proof of `torch-2.15.0+openblas` (cp315t) could not load `libopenblas.so.0`. The chain's `+openblas` torch is never auditwheel-repaired, and only `setup-torch-venv.sh` in the package stage installed `libopenblas0-openmp`.
+- `openblas_torch_runtime_install` (`platform.sh`) is now the one helper. It installs `libopenblas0-openmp` and selects it with `openblas_select_openmp`, and only when a wheel store holds a `+openblas` torch. Media final's `install-deps.sh` calls it for `/opt/wheels` and `/opt/wheels-free-threaded`, and fails the stage if it fails. `setup-torch-venv.sh` calls the same helper instead of its own copy. ROCm, arm64 and riscv64 install nothing.
+- The non-free-threaded torch is not loaded in media final: `smoke-media.sh` imports torch only from `/opt/venv`, which the package stage builds.
+- Proven: new cases in `test-openblas-torch.sh`, which cover the free-threaded store alone, a ROCm wheel, a failed apt install, the order in `finalize-media.sh` and the fatal exit. Five new mutants turn it red, and two are re-anchored. Not proven: a media run; the next amd64 chain proves it.
+
+## 2026-12-14 — The hub runs its own nightly model: a pull request runs the cheap gates, develop its full round nightly
+
+- New `nightly.yml` (*Nightly · develop when it moved*): daily at 01:07 UTC, before every consumer's, and on dispatch with `force`. It calls the local `nightly-gate.yml`, then `linux-x64.yml`, `docs.yml` and `windows-x64.yml` when `develop` moved, and ends in the `Nightly verdict` job through the local `nightly-verdict` action. The docs lane `needs:` the Linux lane, so a red round publishes nothing.
+- `linux-x64.yml` and `docs.yml` take `workflow_call` and lose their push to `develop`. `linux-x64.yml` loses its push to `main` as well, since the nightly run graded that commit; `docs.yml` keeps it for the `main` site. On a pull request, preflight, the nine mutation shards and the site skip by a job-level `if:`; `submodule-cycles` and `Type-check Sphinx configuration` still run. `docs.yml` passes `publish-on-schedule: true`, so the nightly run publishes the develop site.
+- `windows-x64.yml` (PowerShell lint, Pester, patch drift; no build) becomes a nightly lane: `workflow_call` and dispatch only, no push and no pull request. Nothing on `main` needed its push.
+- `docs.yml` and `llm-stack-serving.yml` cancel a pull request's run when a newer push supersedes it. Every other run gets its own concurrency group, so no publish and no `develop` run is ever cancelled.
+- Trigger fixes: `llm-stack-serving.yml` pushes only on `develop` and `main`, `ansible.yml` takes pull requests into `develop` and `main` only, `retry-disk-refusal.yml` retries the nightly run, and `develop-red.yml` watches hourly instead of twice an hour.
+- `branch-and-release-strategy.md` § The hub's own nightly run, `ci-build-triggers.md`, `gate-operations.md`, `project-info.md` and the README badges say so.
+- Proven: new suite `test-hub-nightly.sh`, and `Lint.AnalyzerPin.Tests.ps1` now pins the nightly call of the Windows lane instead of its push and PR paths; 14 new mutants bite (`linux-lane.hub-*`, `windows-lane.hub-*`, `docs-site.hub-*`, `release.hub-nightly-*`).
+- Not proven: a real scheduled run. `develop`'s required checks still list preflight, the nine mutation shards and the docs site, which a pull request no longer reports: they must leave the protection before this merges.
+
 ## 2026-12-14 — The drain finds sccache 0.21's failed S3 writes again
 
 - The amd64 compiler stage failed its S3 check: 31 of 11752 writes failed, and the drain re-put "0 of 0".

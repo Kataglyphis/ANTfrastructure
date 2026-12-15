@@ -535,7 +535,7 @@ index, and a published image's environment names nothing outside the container. 
 Run checks here first, not on a runner: in the family image or on this host ([mechanism](docs/consumer-image-contract.md#run-it-locally-first)).
 
 Four places run the gates: the commit hook, the push hook,
-`make preflight` by hand and CI on every push. Install the hooks once with `make hooks`. What each
+`make preflight` by hand and CI nightly on `develop`. Install the hooks once with `make hooks`. What each
 costs: [mutation-gate.md § The pre-commit hook's cost budget](docs/mutation-gate.md#the-pre-commit-hooks-cost-budget)
 and [§ The pre-push hook](docs/mutation-gate.md#the-pre-push-hook).
 

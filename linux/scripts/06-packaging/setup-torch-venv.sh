@@ -201,17 +201,10 @@ setup_torch_deps() {
   _install_cv2_runtime_apt
   _install_ffmpeg_runtime_codecs
   _assert_ffmpeg_so_closure
-  install_openblas_torch_runtime
+  openblas_torch_runtime_install "${LOCAL_WHEELS_DIR:-/opt/wheels}" || exit 1
 
   # A cache mount here: wiping it saves nothing and costs sibling arches a re-download.
   _torch_clear_unmounted_apt_lists
-}
-
-# The chain's +openblas torch is never auditwheel-repaired, so the image's libopenblas.so.0 must be the OpenMP build.
-install_openblas_torch_runtime() {
-  compgen -G "${LOCAL_WHEELS_DIR:-/opt/wheels}/torch-*+openblas-*.whl" >/dev/null || return 0
-  apt-get install -y --no-install-recommends libopenblas0-openmp
-  openblas_select_openmp || { echo "ERROR: the +openblas torch would load the pthread OpenBLAS" >&2; exit 1; }
 }
 
 install_riscv64_runtime_libs() {

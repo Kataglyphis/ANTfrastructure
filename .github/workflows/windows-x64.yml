@@ -1,44 +1,14 @@
 # No images here, the chain builds locally (docs/windows-builds.md); named per docs/adopting-in-a-new-project.md#workflow-file-names-and-display-names
 name: Windows x64 · script tests
+# Nightly only: nightly.yml calls it when develop moved (docs/branch-and-release-strategy.md#the-hubs-own-nightly-run).
 on:
   workflow_dispatch:
-  push:
-    branches: [main, develop]
-    paths:
-      - 'windows/**'
-      - 'shared/windows/**'
-      - 'shared/upstream/migraphx/**'
-      - 'shared/native/windows/**'
-      - 'shared/python/windows_*'
-      - 'shared/python/tests/test_windows_installer_payload*'
-      - 'shared/python/tests/test_windows_gpu_process.py'
-      - 'cmake/CrashDump.cmake'
-      - 'cmake/crash_dump/**'
-      - 'cmake/presets/**'
-      - '.github/actions/**'
-      - 'linux/scripts/01-core/versions.env'
-      - '.github/workflows/windows-x64.yml'
-  pull_request:
-    branches: [main, develop]
-    paths:
-      - 'windows/**'
-      - 'shared/windows/**'
-      - 'shared/upstream/migraphx/**'
-      - 'shared/native/windows/**'
-      - 'shared/python/windows_*'
-      - 'shared/python/tests/test_windows_installer_payload*'
-      - 'shared/python/tests/test_windows_gpu_process.py'
-      - 'cmake/CrashDump.cmake'
-      - 'cmake/crash_dump/**'
-      - 'cmake/presets/**'
-      - '.github/actions/**'
-      - 'linux/scripts/01-core/versions.env'
-      - '.github/workflows/windows-x64.yml'
+  workflow_call:
 
 permissions:
   contents: read
 
-# One run per ref: a newer push supersedes the in-flight run.
+# One run per ref: a newer run supersedes the in-flight one.
 concurrency:
   group: windows-x64-${{ github.ref }}
   cancel-in-progress: true
