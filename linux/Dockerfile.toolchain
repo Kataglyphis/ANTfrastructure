@@ -149,7 +149,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target
     --mount=type=tmpfs,target=/tmp \
     --mount=type=tmpfs,target=/var/tmp \
     set -euo pipefail; \
-    apt-get update -qq && \
+    apt-get update -qq; \
     apt-get install -y --no-install-recommends binutils-dev; \
     SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \
     LLVM_CROSS_SOURCE_ROOT=/var/cache/llvm-src \

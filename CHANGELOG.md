@@ -133,6 +133,14 @@
 - `bump_coverage.spec_extras` built one regex per key and spec, 678 keys deep, and thrashed `re`'s cache. One overlapping lookahead now finds every quoted literal: `classify()` takes 0.24 s, down from 3.28 s, with identical output. In the CI image the suite fell from 1,012 s to 389 s on the same loaded host. Mutant `lib.bump-coverage-quoted-literals-overlap`.
 - `test-python-deb-depends.sh` has `-k elf|minimums|symbols` sections, and each of its 34 recipes names the cheapest section that bites it (16 symbols, 10 minimums, 8 elf). All 40 deb and bump recipes bite in the CI image; the deb command's round fell from 1,297 s to 763 s by the per-recipe costs measured there.
 - `mutation-costs.json` was refreshed with `mutation_shards.py --from-log` from 45 job logs of five recent runs plus the CI-image proof of the new sections, and the tool now writes LF on Windows too. No timeout or entry changed; the plan estimates 5,155 s per shard. [`mutation-gate.md` § The shard plan](docs/mutation-gate.md#the-shard-plan).
+
+## 2026-12-15 — A failed Arm NN build fails its RUN, and Arm NN configures under CMake 4.5
+
+- The arm64 media armnn step ended `DONE` after a failed configure (chain at `5a479554e`). Its RUN chained the ACL, Arm NN and verify scripts with `&&` and ran the sccache drain after them. Bash ignores `set -e` for a non-final `&&` member, so the drain's 0 became the step's status. The scripts' EXIT traps were not involved.
+- The armnn RUN and the LLVM RUN's `apt-get update && apt-get install` now use `;`. The new `run-and-lists` preflight gate fails any `set -e` RUN where a later command would hide a failed `&&` member. It found those two and nothing else in the Linux Dockerfiles.
+- CMake 4.5 rejects Arm NN v26.12's unquoted, empty `source_group` name (`profiling/common/src`). `patches/armnn/001-quote-source-group-name.patch` quotes it; the real v26.12 source fails to configure under 4.5.1 without it and passes with it.
+- `test-run-and-lists.sh` (35 assertions, the real armnn RUN with a failing stub build among them) and `test-armnn-source-group-patch.sh`; 11 mutants (`run-and-lists.*`, `lib.armnn-*`). [linux-cross-failures.md](docs/linux-cross-failures.md#a-run-logs-a-failure-ends-done-and-a-later-copy-reports-optarmnn-not-found).
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
