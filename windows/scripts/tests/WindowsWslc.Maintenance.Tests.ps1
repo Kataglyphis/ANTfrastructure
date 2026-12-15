@@ -44,10 +44,7 @@ exit 0
       param([string]$Name, [switch]$Anonymous)
       [pscustomobject]@{ Name = $Name; Labels = $(if ($Anonymous) { 'com.docker.volume.anonymous=' } else { '' }) }
     }
-    foreach ($session in 'wslc-cli-tester', 'wslc-cli-admin-tester') {
-      $dir = [IO.Directory]::CreateDirectory((Join-Path $script:sessions $session)).FullName
-      Set-Content -LiteralPath (Join-Path $dir 'storage.vhdx') -Value 'x'
-    }
+    Write-TestFileTree -Root $script:sessions -Files @{ 'wslc-cli-tester/storage.vhdx' = 'x'; 'wslc-cli-admin-tester/storage.vhdx' = 'x' }
   }
 
   BeforeEach {

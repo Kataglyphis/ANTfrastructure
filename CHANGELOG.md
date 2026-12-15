@@ -21,6 +21,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The comment-size and code-dupes gates pass again after #811
+
+- `TestHarness.psm1` loses the stale two-line comment above `New-TestToolShim`; its why, the colon split under `pwsh -File`, stays in the one line left.
+- `WindowsWslc.Maintenance.Tests.ps1` writes its session disks with `Write-TestFileTree`, the shared fixture helper, instead of a copied directory loop.
+
 ## 2026-12-15 — `python-static --strict` reports no ruff finding
 
 - The nine findings the strict report listed are fixed: three import blocks sorted (I001), four `noqa: E402` that no gate enables removed (RUF100), `Pattern` from `re` (UP035) and one nested `if` joined (SIM102). No behaviour changes.
