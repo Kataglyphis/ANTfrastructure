@@ -162,8 +162,15 @@ media_common_init() {
 
   # Stats at exit: setup_ccache's own snapshot prints before the first object.
   if command -v dump_compiler_cache_stats >/dev/null 2>&1; then
-    trap 'dump_compiler_cache_stats || true' EXIT
+    trap '_media_exit_cache_report' EXIT
   fi
+}
+
+# A green build that lost cache entries exits 1; a failed build keeps its own status.
+_media_exit_cache_report() {
+  local _rc=$?
+  dump_compiler_cache_stats && return 0
+  [ "${_rc}" -ne 0 ] || exit 1
 }
 
 # Meson needs both compiler variables even when SDK setup exported only one.
