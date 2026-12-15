@@ -7,7 +7,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/test-harness.sh"
 box="${work}/box"
 mkdir -p "${box}/host-config" "${box}/scripts/01-core" "${work}/bin"
 cp "${repo}/linux/host-config/reclaim-build-space.sh" "${box}/host-config/"
-cp "${repo}/linux/scripts/01-core/disk-guard.sh" "${repo}/linux/scripts/01-core/runtime-push.sh" "${box}/scripts/01-core/"
+cp "${repo}/linux/scripts/01-core/disk-guard.sh" "${repo}/linux/scripts/01-core/chain-lifecycle.sh" \
+  "${repo}/linux/scripts/01-core/runtime-push.sh" "${box}/scripts/01-core/"
 calls="${work}/calls"
 
 cat > "${box}/host-config/prune-safe.sh" <<'EOF'
@@ -23,7 +24,7 @@ cat > "${work}/bin/pgrep" <<'EOF'
 #!/usr/bin/env bash
 [ -z "${FAKE_PGREP_RC}" ] || exit "${FAKE_PGREP_RC}"
 [ -n "${FAKE_BUSY_PID}" ] || exit 1
-printf '%s nerdctl build -t x .\n' "${FAKE_BUSY_PID}"
+printf '%s\n' "${FAKE_BUSY_PID}"
 EOF
 cat > "${work}/bin/curl" <<'EOF'
 #!/usr/bin/env bash
@@ -71,9 +72,10 @@ fixture() {
 }
 
 reclaim() {
-  env PATH="${work}/bin:${PATH}" FAKE_CALLS="${calls}" FAKE_FREE_FILE="${work}/free" XDG_RUNTIME_DIR="${work}" \
-    BUILDKIT_CACHE_DIR="${work}/cache" FAKE_VOLROOT="${vols}" CROSS_CONTEXT_ROOT="${work}/ctx" RUNTIME_CONTEXT_ROOT="${work}/none" \
-    FAKE_MOUNT_NAME= FAKE_MOUNT_SOURCE=/srv/data "$@" bash "${box}/host-config/reclaim-build-space.sh" ${RECLAIM_ARGS:-}
+  ${RECLAIM_VIA:-} env PATH="${work}/bin:${PATH}" FAKE_CALLS="${calls}" FAKE_FREE_FILE="${work}/free" XDG_RUNTIME_DIR="${work}" \
+    CROSS_CHAIN_PIDFILE="${work}/chain.pid" BUILDKIT_CACHE_DIR="${work}/cache" FAKE_VOLROOT="${vols}" CROSS_CONTEXT_ROOT="${work}/ctx" \
+    RUNTIME_CONTEXT_ROOT="${work}/none" FAKE_MOUNT_NAME= FAKE_MOUNT_SOURCE=/srv/data \
+    "$@" bash "${box}/host-config/reclaim-build-space.sh" ${RECLAIM_ARGS:-}
 }
 
 exists() { if [ -e "$1" ]; then echo yes; else echo no; fi; }
@@ -87,12 +89,17 @@ run_reclaim() {
 }
 
 t_case "a running build skips everything"
-run_reclaim 10 FAKE_BUSY_PID=999999
+printf '#!/usr/bin/env bash\nsleep 20\n' > "${work}/build-cross-chain.sh"
+bash "${work}/build-cross-chain.sh" &
+chain_fixture=$!
+for _i in $(seq 1 50); do grep -q -e 'build-cross-chain' "/proc/${chain_fixture}/cmdline" 2>/dev/null && break; sleep 0.1; done
+run_reclaim 10 FAKE_BUSY_PID="${chain_fixture}"
 t_assert_eq 0 "${rc}" "a skip is not a failure"
 t_assert_contains "${out}" "SKIPPED: a build or container is running"
 t_assert_eq 0 "$(grep -c -v -e '^nerdctl ps -q$' "${calls}" || true)" "no store was touched"
 t_assert_eq yes "$(exists "${work}/ctx/old")" "the old handoff stays"
 t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "the old build tree stays"
+t_stop_children "${chain_fixture}"
 
 t_case "a running container skips the floor-driven steps"
 run_reclaim 10 FAKE_CONTAINERS=c1
@@ -117,7 +124,9 @@ t_assert_contains "${out}" "containers: nerdctl ps failed"
 t_assert_eq yes "$(exists "${work}/ctx/old")" "nothing was touched"
 
 t_case "the caller's own chain is not a build in its way"
-run_reclaim 500 FAKE_BUSY_PID=$$
+mkdir -p "${work}/caller"
+printf '#!/usr/bin/env bash\nexport FAKE_BUSY_PID=$$\n"$@"\n' > "${work}/caller/build-cross-chain.sh"
+RECLAIM_VIA="bash ${work}/caller/build-cross-chain.sh" run_reclaim 500
 t_assert_contains "${out}" "floor met; stopping before handoffs"
 
 t_case "a met floor touches nothing but stale build trees"
