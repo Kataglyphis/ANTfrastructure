@@ -373,13 +373,13 @@ _chain_status_emit() {
 _chain_run_build_loop() {
   cross_stage_validate_graph || err "Stage graph validation failed"
 
-  local stage
+  local stage prev=""
   for stage in "${CROSS_STAGE_ORDER[@]}"; do
     stage_enabled "${stage}" || continue
     if cross_stage_is_per_arch "${stage}" && [ -z "$(cross_stage_applicable_arches "${stage}" "${TARGET_ARCHES}")" ]; then continue; fi
     if chain_arch_pipeline_takes "${stage}"; then continue; fi
+    _chain_stage_enter "${stage}" "${prev}"
     # Explicit || err per stage: set -e is off under run_parallel_arch_loop's `if !`.
-    _chain_status_emit "${stage}" "running"
     case "${stage}" in
       runtime)
         run_runtime_stage \
@@ -403,8 +403,10 @@ _chain_run_build_loop() {
         ;;
     esac
     _chain_status_emit "${stage}" "ok"
+    _chain_stage_disk_record "${stage}"
     # Reclaim cache before the next stage hits ENOSPC; no-op above CROSS_DISK_GUARD_GB free.
     _chain_stage_disk_guard "${stage}"
+    prev="${stage}"
   done
 }
 
@@ -490,18 +492,8 @@ _chain_stage_disk_guard() {
   if [ "${threshold}" -gt 0 ] 2>/dev/null; then
     free_gb="$(_disk_guard_free_gb "${bc_dir}")"
     if [ -n "${free_gb}" ] && [ "${free_gb}" -lt "${threshold}" ]; then
-      protected="$(_disk_guard_protected_slugs "${completed_stage}")"
-      log "[disk-guard] ${free_gb}G free < ${threshold}G after stage ${completed_stage:-?} — LRU-pruning cache exports in ${bc_dir} (protected: ${protected:-none})"
-      _disk_guard_reclaim_begin
-      # Images first: the arch loop has joined, and this lever costs no rebuild time (docs/build-cache-tiers.md#322-the-image-store-lever-disk3).
-      _disk_guard_image_store_fallback "${bc_dir}" "${threshold}" "$(_disk_guard_stage_tags "${completed_stage}" 1)" 0
-      free_gb="$(_disk_guard_free_gb "${bc_dir}")"
-      [ -n "${free_gb}" ] || return 0
-      if [ "${free_gb}" -lt "${threshold}" ]; then
-        _chain_evict_slugs "${bc_dir}" protected _chain_bc_free_gb _chain_num_below "${threshold}" free_gb
-        [ -n "${free_gb}" ] || return 0
-      fi
-      _chain_recover_disk_pressure "${bc_dir}" "${threshold}" "${completed_stage}"
+      log "[disk-guard] ${free_gb}G free < ${threshold}G after stage ${completed_stage:-?} — LRU-pruning cache exports in ${bc_dir}"
+      _chain_disk_reclaim_to "${bc_dir}" "${threshold}" "${completed_stage}" || return 0
     fi
   fi
 
