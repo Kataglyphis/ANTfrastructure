@@ -31,7 +31,7 @@ apt_plan_main() {
     if [ "${USE_FAST_UBUNTU_MIRROR:-false}" = "true" ]; then
         bash /opt/scripts/core/use-fast-ubuntu-mirror.sh
     fi
-    apt-get update
+    apt_update_retry apt-get update
     # The stage installs the staged CPython first, so select_dev_packages skips python-dev there too.
     [ -e "/usr/local/bin/python${python_mm}" ] || install -m 0755 /dev/null "/usr/local/bin/python${python_mm}"
     select_dev_packages packages "${python_mm}" "${gcc_major}"

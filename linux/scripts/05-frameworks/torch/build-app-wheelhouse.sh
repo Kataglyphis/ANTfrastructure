@@ -57,7 +57,7 @@ install_build_dependencies() {
     if command -v cross_apt_update >/dev/null 2>&1; then
         cross_apt_update -y
     else
-        apt-get update -y
+        apt_update_retry apt-get update -y
     fi
 
     if command -v install_host_packages >/dev/null 2>&1; then
@@ -83,7 +83,7 @@ install_build_dependencies() {
 
 install_native_build_dependencies() {
     # sccache is the decisive lever: IREE's bundled LLVM is a ~1 h compile.
-    apt-get update -y || true
+    apt_update_retry apt-get update -y || true
     apt-get install -y --no-install-recommends \
         git ninja-build cmake pkg-config unzip rsync sccache || return 1
 }

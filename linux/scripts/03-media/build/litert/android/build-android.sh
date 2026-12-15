@@ -27,7 +27,7 @@ LITERT_VERSION="${LITERT_VERSION:-${1:?LITERT_VERSION not forwarded into the and
 INSTALL_DIR="${LITERT_ROOT_ANDROID:-/opt/android/litert}"
 : "${CMAKE_POLICY_VERSION_MINIMUM:=3.5}"
 
-apt-get update && apt-get install -y --no-install-recommends \
+apt_update_retry apt-get update && apt-get install -y --no-install-recommends \
     g++ git cmake ninja-build python3 python3-pip curl ca-certificates
 
 android_clone_shallow "https://github.com/google-ai-edge/LiteRT.git" "${LITERT_VERSION}" litert-android

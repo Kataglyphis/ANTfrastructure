@@ -24,7 +24,7 @@ INSTALL_DIR="${IREE_ROOT_ANDROID:-/opt/android/iree}"
 
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must be set}"
 
-apt-get update && apt-get install -y --no-install-recommends \
+apt_update_retry apt-get update && apt-get install -y --no-install-recommends \
     g++ git cmake ninja-build python3 python3-pip \
   || { warn "Android IREE: apt deps install failed; skipping (non-gating)"; exit 0; }
 
