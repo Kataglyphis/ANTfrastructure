@@ -104,6 +104,7 @@ if [ -n "${DOCS_SOURCE_DIR:-}" ]; then
   "${VENV_DIR}/bin/python" -m sphinx -W --keep-going -j auto -b html "${DOCS_SOURCE_DIR}" "${HTML_DIR}"
 else
   HTML_DIR="${REPO_ROOT}/docs/_build/html"
+  "${VENV_DIR}/bin/python" "${REPO_ROOT}/linux/scripts/stage_markdown_site.py" --beside --root "${REPO_ROOT}" "${REPO_ROOT}/docs"
   cd "${REPO_ROOT}/docs"
   # The venv's own interpreter, since the image's sphinx-build lacks the theme; -j auto as its extensions are parallel safe.
   make html SPHINXBUILD="${VENV_DIR}/bin/python -m sphinx" SPHINXOPTS="-j auto"

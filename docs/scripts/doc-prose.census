@@ -26,7 +26,7 @@ docs/adopting-in-a-new-project.md | avg-sentence | 17.9
 docs/adopting-in-a-new-project.md | long-share | 11.1
 docs/adopting-in-a-new-project.md | ids-per-k | 3.0
 docs/adopting-in-a-new-project.md | bold-per-k | 10.1
-docs/adopting-in-a-new-project.md | words | 9073
+docs/adopting-in-a-new-project.md | words | 9069
 docs/agentic-loop-build-matrix.md | avg-sentence | 19.7
 docs/agentic-loop-build-matrix.md | long-share | 14.3
 docs/agentic-loop-build-matrix.md | ids-per-k | 0.0
@@ -156,10 +156,6 @@ docs/image-decisions.md | avg-sentence | 18.2
 docs/image-decisions.md | long-share | 11.4
 docs/image-decisions.md | ids-per-k | 31.5
 docs/image-decisions.md | bold-per-k | 6.3
-docs/index.rst | avg-sentence | 12.3
-docs/index.rst | long-share | 0.0
-docs/index.rst | ids-per-k | 0.0
-docs/index.rst | bold-per-k | 0.0
 docs/iree-two-stage-build.md | avg-sentence | 20.9
 docs/iree-two-stage-build.md | long-share | 25.0
 docs/iree-two-stage-build.md | ids-per-k | 4.8

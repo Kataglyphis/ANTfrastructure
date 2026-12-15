@@ -15,6 +15,8 @@ mkdir -p "${WS}/docs"
 printf '#!/usr/bin/env bash\nprintf "make %%s\\n" "$*" >> "${REC}"\n' > "${_work}/bin/make"; chmod +x "${_work}/bin/make"
 # ci_build_docs.sh clicks the site's sidebar toggles through docs-site.sh; the stub records it (test-docs-sidebars.sh owns the check).
 printf '#!/usr/bin/env bash\necho "docs-site $*" >> "${REC}"\n' > "${TREE}/docs-site.sh"
+# The start page's own suite is stage_markdown_site_tests.py; this stub records that the docs build asks for it.
+printf 'import os, sys\nopen(os.environ["REC"], "a").write("start page " + " ".join(sys.argv[1:]) + "\\n")\n' > "${TREE}/stage_markdown_site.py"
 # The real python_uv.sh (is_experimental_python and its knob), with every uv and workspace effect recorded instead.
 cat >> "${TREE}/02-toolchain/python/ci-common.sh" <<'CI_COMMON'
 prepare_ci_workspace() { :; }
@@ -163,7 +165,8 @@ t_assert_ok _driver ci_build_docs
 t_assert_eq "${IMAGE_PY}" "$(_legs)" "the docs venv syncs on the image interpreter too"
 t_assert_eq "default leg" "$(cat "${WS}/docs/source/_static/coverage/index.html" 2>&1)"
 t_assert_eq "default leg" "$(cat "${WS}/docs/source/_static/coverage.xml" 2>&1)"
-t_assert_contains "$(cat "${REC}")" "make html" "and the docs are built"
+t_assert_contains "$(cat "${REC}")" "start page --beside --root ${WS} ${WS}/docs/source
+make html" "and the docs are built, from a start page made of the README"
 t_assert_contains "$(cat "${REC}")" "docs-site check ${WS}/docs/build/html --if-chrome" "and their sidebar toggles clicked"
 
 t_case "ci_build_docs.sh also publishes the default leg's reports under names without a version"

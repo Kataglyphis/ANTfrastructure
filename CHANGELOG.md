@@ -21,6 +21,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The Sphinx sites get their start page from the README too
+
+- `stage_markdown_site.py --beside` writes the start page, the sidebar and the project pages next to the Sphinx
+  sources a repository tracks. `docs-build.sh`, `ci_build_docs.sh` and the hub's `build-docs.sh` call it; a site
+  that tracks an index page keeps it. The hub's hand-kept `docs/index.rst` is gone: `docs/INDEX.md` groups its sidebar.
+- `lib/graphviz-page.py` writes the page of Doxygen's graphs, in place of a copy in each C++ repository.
+- Four links in `BACKLOG.md` named sections that had moved to another page.
+
 ## 2026-12-15 — One structure for every docs site
 
 - The markdown builder now lays out the whole site from the README: cards from its documentation table, a sidebar
