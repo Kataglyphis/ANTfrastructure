@@ -329,7 +329,7 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
 
 ## Validation
 
-The commit hook, the push hook, `make preflight` and CI on every push run the gates
+The commit hook, the push hook, `make preflight` and CI nightly on `develop` run the gates
 ([hook costs](docs/mutation-gate.md#the-pre-commit-hooks-cost-budget)).
 
 - Push with `--no-verify` only with a by-hand `--changed` proof named in the report; after

@@ -73114,10 +73114,42 @@
  {
   "id": "lib.sccache-s3-check-failed-writes-left",
   "target": "linux/scripts/01-core/sccache-s3-level.sh",
-  "find": "_sccache_s3_reupload_failed || left=\"${failed}\"",
-  "replace": "_sccache_s3_reupload_failed || :",
+  "find": "_sccache_s3_reupload_failed \"${failed}\" || left=\"${failed}\"",
+  "replace": "_sccache_s3_reupload_failed \"${failed}\" || :",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
   "why": "a write the re-upload could not recover stays on one host's disk, which the shared level exists to prevent"
+ },
+ {
+  "id": "sccache.s3-server-logs-opendal-warnings",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "SCCACHE_LOG=\"$(_sccache_s3_log_filter)\" sccache --start-server",
+  "replace": "sccache --start-server",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "sccache 0.21 logs a failed S3 write only at warn, so a server on the default error filter names none and the re-upload finds 0 of 31"
+ },
+ {
+  "id": "sccache.s3-log-filter-keeps-callers",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "*) printf '%s\\n' \"${SCCACHE_LOG:-error},opendal::services=warn\" ;;",
+  "replace": "*) printf '%s\\n' \"error,opendal::services=warn\" ;;",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a debug filter the caller set for a trace must survive the S3 start"
+ },
+ {
+  "id": "sccache.s3-reupload-writes-only",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": ": write (close |abort )?failed' \"$1\"",
+  "replace": ": [a-z]+ (close |abort )?failed' \"$1\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "opendal logs every missed read at warn too, and re-putting those would upload objects that never failed"
+ },
+ {
+  "id": "sccache.s3-reupload-counts-named",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "  if [ \"${n}\" -lt \"${failed}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a failed write the log does not name stays on one disk, so recovering only the named ones must not pass"
  },
  {
   "id": "lib.sccache-s3-check-start-failure-recorded",
@@ -73841,8 +73873,8 @@
  },
  {
   "id": "packaging.openblas-runtime-selected",
-  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
-  "find": "  openblas_select_openmp || { echo \"ERROR: the +openblas torch would load the pthread OpenBLAS\" >&2; exit 1; }\n",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  openblas_select_openmp || { echo \"ERROR: the +openblas torch would load the pthread OpenBLAS\" >&2; return 1; }\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-openblas-torch.sh",
   "why": "CON263: the image keeps Debian's pthread OpenBLAS ahead of the OpenMP one the torch was built for"
@@ -73850,7 +73882,7 @@
  {
   "id": "packaging.openblas-runtime-called",
   "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
-  "find": "  _assert_ffmpeg_so_closure\n  install_openblas_torch_runtime\n",
+  "find": "  _assert_ffmpeg_so_closure\n  openblas_torch_runtime_install \"${LOCAL_WHEELS_DIR:-/opt/wheels}\" || exit 1\n",
   "replace": "  _assert_ffmpeg_so_closure\n",
   "test": "bash linux/scripts/tests/test-openblas-torch.sh",
   "why": "the helper still exists and parses, so a dropped call ships the pthread OpenBLAS silently"
@@ -73862,6 +73894,46 @@
   "replace": "  true || {\n",
   "test": "bash linux/scripts/tests/test-openblas-torch.sh",
   "why": "an alternatives call that silently did nothing must fail, not leave the pthread build linked"
+ },
+ {
+  "id": "packaging.openblas-media-final-installs",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "DEBIAN_FRONTEND=noninteractive openblas_torch_runtime_install /opt/wheels /opt/wheels-free-threaded \\\n",
+  "replace": "true \\\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "media final's free-threaded proof loads the +openblas torch twin with no libopenblas.so.0"
+ },
+ {
+  "id": "packaging.openblas-media-final-reads-the-ft-store",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "openblas_torch_runtime_install /opt/wheels /opt/wheels-free-threaded",
+  "replace": "openblas_torch_runtime_install /opt/wheels",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a lane whose only +openblas torch is the free-threaded twin would skip the runtime"
+ },
+ {
+  "id": "packaging.openblas-media-final-fails-loud",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "    || { echo \"FATAL: the OpenMP OpenBLAS the chain's +openblas torch loads is not installed\" >&2; exit 1; }\n",
+  "replace": "    || true\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a failed install would surface later as an unexplained torch load error in the proof"
+ },
+ {
+  "id": "packaging.openblas-runtime-scans-every-dir",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  for dir in \"$@\"; do\n    compgen -G \"${dir}/torch-*+openblas-*.whl\"",
+  "replace": "  for dir in \"${1:-}\"; do\n    compgen -G \"${dir}/torch-*+openblas-*.whl\"",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "only the first wheel store would decide, missing the free-threaded twin"
+ },
+ {
+  "id": "packaging.openblas-runtime-install-checked",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  apt-get install -y --no-install-recommends libopenblas0-openmp || return 1\n",
+  "replace": "  apt-get install -y --no-install-recommends libopenblas0-openmp\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a failed apt install would select nothing and still pass"
  },
  {
   "id": "lib.usable-cpus-native-quota-caps",
@@ -78066,6 +78138,116 @@
   "find": " or not os.path.isfile(os.path.join(root, page)):",
   "replace": ":",
   "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
-  "why": "a page that is not there must stop the gate with its name"
+  "why": "a page that is not there must stop the gate with its name",
+  "id": "linux-lane.hub-preflight-not-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  preflight:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
+  "replace": "  preflight:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "preflight costs every pull request its full round again, which the nightly run already grades"
+ },
+ {
+  "id": "linux-lane.hub-mutations-not-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  mutations:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
+  "replace": "  mutations:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nine mutation shards on every pull request are the cost the nightly model removes"
+ },
+ {
+  "id": "linux-lane.hub-callable",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  workflow_dispatch:\n  workflow_call:\n",
+  "replace": "  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nightly.yml cannot call a lane without workflow_call, and the whole run fails at start"
+ },
+ {
+  "id": "linux-lane.hub-no-push",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "on:\n  pull_request:\n",
+  "replace": "on:\n  push:\n    branches: [main, develop]\n  pull_request:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to develop or main would run preflight and the shards again on a commit the nightly run grades"
+ },
+ {
+  "id": "docs-site.hub-site-not-on-pr",
+  "target": ".github/workflows/docs.yml",
+  "find": "    if: github.event_name != 'pull_request'\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the site build pulls the family image on every pull request, which the nightly run already builds"
+ },
+ {
+  "id": "docs-site.hub-publishes-nightly",
+  "target": ".github/workflows/docs.yml",
+  "find": "      publish-on-schedule: true\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "without develop pushes the hub's develop site would never be published again"
+ },
+ {
+  "id": "release.hub-nightly-local-gate",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    uses: ./.github/workflows/nightly-gate.yml\n",
+  "replace": "    uses: Kataglyphis/ANTfrastructure/.github/workflows/nightly-gate.yml@develop\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a dispatch on a hub branch must grade that branch's gate, not develop's"
+ },
+ {
+  "id": "release.hub-nightly-docs-after-linux",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    needs: [changed, linux-x64]\n",
+  "replace": "    needs: changed\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a docs lane beside a red Linux lane publishes a site of a commit that failed"
+ },
+ {
+  "id": "release.hub-nightly-verdict-always",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    if: always()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict skipped after a red lane reads as passed on main"
+ },
+ {
+  "id": "release.hub-nightly-verdict-needs-every-lane",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    needs: [changed, linux-x64, docs, windows-x64]\n",
+  "replace": "    needs: [changed, linux-x64, docs]\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a lane the verdict does not need can fail while the verdict is green"
+ },
+ {
+  "id": "release.hub-nightly-retried",
+  "target": ".github/workflows/retry-disk-refusal.yml",
+  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly · develop when it moved\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a disk refusal in the nightly docs lane would leave develop red until the next night"
+ },
+ {
+  "id": "windows-lane.hub-callable",
+  "target": ".github/workflows/windows-x64.yml",
+  "find": "  workflow_dispatch:\n  workflow_call:\n",
+  "replace": "  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nightly.yml cannot call the Windows lane without workflow_call, and the whole run fails at start"
+ },
+ {
+  "id": "windows-lane.hub-no-push",
+  "target": ".github/workflows/windows-x64.yml",
+  "find": "on:\n  workflow_dispatch:\n",
+  "replace": "on:\n  push:\n    branches: [develop]\n  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to develop would take a windows-2025 runner per merge again"
+ },
+ {
+  "id": "release.hub-nightly-windows-gated",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    if: needs.changed.outputs.run == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/windows-x64.yml\n",
+  "replace": "    permissions:\n      contents: read\n    uses: ./.github/workflows/windows-x64.yml\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "an unmoved develop would take a windows-2025 runner every night for a verdict it copies anyway"
  }
 ]
