@@ -78671,5 +78671,61 @@
   "replace": "if (-not $WhatIfPreference) { Write-Verbose -Message",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
   "why": "the WSL compact must stay behind the shared elevation guard"
+ },
+ {
+  "id": "sccache.cerbero-shim-execs-the-launcher",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "exec \"${launcher}\" \"$@\"\nSHIM",
+  "replace": "exec /usr/bin/env \"$@\"\nSHIM",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "a shim that runs the compiler itself leaves every cerbero compile uncached"
+ },
+ {
+  "id": "sccache.cerbero-shim-refuses-ccache-commands",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "case \"${1:-}\" in \"\"|-*) printf",
+  "replace": "case \"${1:-}\" in \"\") printf",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "ccache -s or --version reaching sccache would be misread as ccache's own answer"
+ },
+ {
+  "id": "sccache.cerbero-shim-needs-the-resolver",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": " || ! declare -F setup_sccache >/dev/null; then",
+  "replace": "; then",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "without setup_sccache cerbero's cargo would compile uncached with no error"
+ },
+ {
+  "id": "sccache.cerbero-opt-out-writes-no-shim",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "    [ -n \"${launcher}\" ] || return 0\n    q=",
+  "replace": "    q=",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "under USE_SCCACHE=0 a shim would exec an empty launcher for every compile"
+ },
+ {
+  "id": "sccache.cerbero-use-ccache-keyed-on-the-shim",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "[ -z \"${CERBERO_CACHE_LAUNCHER}\" ] || CERBERO_USE_CCACHE=True\n",
+  "replace": "CERBERO_USE_CCACHE=True\n",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "use_ccache on without a shim sends cerbero to the distro ccache"
+ },
+ {
+  "id": "sccache.cerbero-shim-first-on-path",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "export PATH=\"${CERBERO_CACHE_SHIM_DIR}:${PATH}\"",
+  "replace": "export PATH=\"${PATH}:${CERBERO_CACHE_SHIM_DIR}\"",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "behind /usr/bin the distro ccache wins and sccache never sees a compile"
+ },
+ {
+  "id": "sccache.cerbero-cargo-through-the-launcher",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "    setup_sccache || exit 1\n    [ -z",
+  "replace": "    [ -z",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "gst-plugins-rs's cargo would run with RUSTC_WRAPPER unset and compile uncached"
  }
 ]

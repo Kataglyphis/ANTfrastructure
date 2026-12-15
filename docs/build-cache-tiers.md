@@ -217,7 +217,7 @@ Three T1 ids hold the from-source `wasm-pack` and `flutter_rust_bridge_codegen`
 | --- | --- | --- |
 | `web-lane-tools-cross-<target>` | android, `web-lane-tools` | cross-built binaries, one entry per key |
 | `cargo-registry-web-lane-tools-<target>` | android, `web-lane-tools` | crate sources for that producer only, `sharing=locked`: cargo's `.package-cache` lock sits outside the mount, as for the media lanes above |
-| `ccache-<arch>`, `sccache-<arch>` | android, `web-lane-tools` | the shared compile caches: cargo's rustc compiles go through sccache, on the store the other stages use |
+| `sccache-<arch>` | android, `web-lane-tools` | the compile cache for C, C++ and cargo's rustc, the store the other stages use |
 | `sccache_s3` (secret) | android, `web-lane-tools` | the S3 level, drained before the RUN ends |
 | `web-lane-tools-bin-<arch>` | package, the setup RUN | native builds, so a pin reaches QEMU once per key |
 
@@ -930,7 +930,8 @@ today.
 > decision reads authoritative and gets followed.
 
 **sccache is the C/C++ compiler cache, and the only one.** A stage whose sccache is unusable fails;
-ccache remains only where it is the tool itself (cerbero).
+No build uses ccache any more. The cerbero run names `ccache` itself, so a shim of that name
+sits first on its `PATH`. It hands each compile to the resolver's launcher.
 There is no per-language split any more, and every site resolves through ONE
 resolver: `compiler_cache_launcher()` (`01-core/common.sh:459-483`) direct
 from the 02-toolchain GCC/LLVM builds and the CMake/onnxruntime/wheelhouse
@@ -976,7 +977,7 @@ only after a detour through the config file:
   through untouched — retrying blindly would hide genuine failures. In the run
   that proved it, the guard fired 1451 times with ZERO build aborts.
 
-  ccache stays installed for cerbero and the image's consumers; no build falls back to it, and
+  ccache stays installed for the image's consumers; no build falls back to it, and
   `probe-sccache.sh` checks each compiler shape and reports whether cache activity
   was recorded. Its sampler sums only aggregate integer executed-request,
   hit and write counters, including the older singular write label. Rates,
@@ -1362,8 +1363,9 @@ The rules:
      `ccache` as a fallback. `append_cmake_cache_linker_args` fails when `common.sh` is not loaded.
    - Send a new call site through the resolver; never copy the decision. Copies shipped inert
      twice, so `verify-critical-fixes.sh` refuses the shapes that did it.
-   - Keep the sccache mount on every heavy RUN. A ccache mount stays only where ccache is the
-     tool itself: cerbero in the Android GStreamer build.
+   - Keep the sccache mount on every heavy RUN; no RUN keeps a ccache mount. The only `ccache` is the
+     cerbero run's shim: it runs the resolver's launcher and refuses ccache's own commands.
+     `USE_SCCACHE=0` writes no shim.
    - sccache is mandatory: prefer `01-core/sccache-launcher.sh`, accept bare `sccache`, and fail
      the stage when neither answers. Nothing falls back to ccache. `USE_SCCACHE=0` and
      `RUSTC_WRAPPER=""` are the documented opt-outs; they build uncached on purpose.
