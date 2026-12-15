@@ -81305,5 +81305,29 @@
   "replace": "|vccorlib140)\\\\.dll$\")",
   "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
   "why": "a CPack package installing vcomp140.dll alone would ship it without its notice"
+ },
+ {
+  "id": "lib.binfmt-unit-path-line",
+  "target": "linux/scripts/setup-rootless-binfmt.sh",
+  "find": "Environment=\"PATH=${service_path}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-binfmt-service-path.sh",
+  "why": "the user unit carries the PATH that finds a $HOME/.local stack at boot"
+ },
+ {
+  "id": "lib.binfmt-unit-path-refuses",
+  "target": "linux/scripts/setup-rootless-binfmt.sh",
+  "find": "service_path=\"$(_binfmt_service_path)\" || exit 1",
+  "replace": "service_path=\"$(_binfmt_service_path)\" || true",
+  "test": "bash linux/scripts/tests/test-binfmt-service-path.sh",
+  "why": "a setup tool missing from PATH stops the install before a unit that fails at boot is written"
+ },
+ {
+  "id": "lib.binfmt-unit-path-dedup",
+  "target": "linux/scripts/setup-rootless-binfmt.sh",
+  "find": "    case \":${out}:\" in *\":${dir}:\"*) ;; *) out=",
+  "replace": "    case \":${out}:\" in *\":${dir}X:\"*) ;; *) out=",
+  "test": "bash linux/scripts/tests/test-binfmt-service-path.sh",
+  "why": "a nerdctl beside the setup tool adds its directory once"
  }
 ]

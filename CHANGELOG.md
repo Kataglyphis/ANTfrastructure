@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The rootless binfmt unit finds a `$HOME/.local` stack
+
+- On a WSL host with nerdctl-full in `~/.local`, `rootless-binfmt.service` failed at every start with `containerd-rootless-setuptool.sh not found`: a user unit starts with systemd's PATH, which has no `~/.local/bin`.
+- `setup-rootless-binfmt.sh --install-service` writes `Environment="PATH=…"` into the unit: the directories of the setup tool and nerdctl, then the system directories. It refuses to install when either tool is not on PATH.
+- Tests in `test-binfmt-service-path.sh`; three mutants (`lib.binfmt-unit-path-*`).
+
 ## 2026-12-15 — The VC++ runtime closure ships the OpenMP runtime oneDNN imports
 
 - The images from PR #745 build the amd64 chain ORT with the DNNL execution provider, and its `dnnl.dll` and `onnxruntime_providers_dnnl.dll` import `VCOMP140.DLL`, the MSVC OpenMP runtime. OrchestrANT's x64 and rocm bundles (jobs 152070316994 and 152188597785) failed `New-PythonAppBundle`'s import walk with 2 unresolved imports: the runtime closure searched only the redist's `Microsoft.VC*.CRT` folder, and `vcomp140.dll` lives in `Microsoft.VC*.OpenMP` beside it.

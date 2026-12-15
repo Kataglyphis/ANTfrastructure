@@ -195,8 +195,23 @@ verify() {
   [ "${ok}" = 1 ] || return 1
 }
 
+# A user unit starts with systemd's PATH, which misses a $HOME/.local stack; see docs/linux-host-setup.md#b3c-install-rootless-into-homelocal-no-sudo.
+_binfmt_service_path() {
+  local tool found dir out=""
+  for tool in containerd-rootless-setuptool.sh "${NERDCTL}"; do
+    if ! found="$(command -v "${tool}")"; then
+      echo "ERROR: ${tool} is not on PATH, so the service could not find it at boot either" >&2
+      return 1
+    fi
+    dir="$(dirname "${found}")"
+    case ":${out}:" in *":${dir}:"*) ;; *) out="${out:+${out}:}${dir}" ;; esac
+  done
+  printf '%s' "${out}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+}
+
 install_service() {
   local unit_dir="${HOME}/.config/systemd/user"
+  local service_path; service_path="$(_binfmt_service_path)" || exit 1
   mkdir -p "${unit_dir}"
   local self; self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
   cat > "${unit_dir}/rootless-binfmt.service" <<EOF
@@ -217,6 +232,7 @@ RemainAfterExit=yes
 # machine with no emulators (on-failure is the one Restart= mode oneshot allows).
 Restart=on-failure
 RestartSec=10
+Environment="PATH=${service_path}"
 ExecStart=/usr/bin/env bash ${self} --arches ${ARCHES}
 
 [Install]
