@@ -1272,6 +1272,30 @@
   "why": "286 docs/ pointers live in CODE; without this pass a moved page or renamed heading leaves them dangling and nothing notices (6 were on 2026-09-03)"
  },
  {
+  "id": "doc-links.consumer-linked-targets-kept",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "    n_consumer = check_consumer_targets(findings)\n",
+  "replace": "    n_consumer = 0  # consumer-linked targets unchecked\n",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a hub rename broke the doc-link lint of every consumer that linked the page; without this pass the hub never notices"
+ },
+ {
+  "id": "doc-links.consumer-broken-link-never-recorded",
+  "target": "docs/scripts/consumer_doc_links.py",
+  "find": "            targets -= bad\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "recording a link that is already broken would turn the hub gate red for a defect that lives in the consumer"
+ },
+ {
+  "id": "consumer-inventory.unrecorded-doc-link-fails",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    broken_paths += len(doc_links)\n",
+  "replace": "    broken_paths += 0\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "the weekly run is the only place every consumer is scanned; a stale list lets a renamed hub page pass the doc-links gate"
+ },
+ {
   "id": "doc-links.consumer-gitlink-skip",
   "target": "docs/scripts/verify_doc_links.py",
   "find": "                and (REPO_ROOT / rel).is_file()]  # a nested submodule is a gitlink: a directory\n",
@@ -60288,7 +60312,7 @@
  {
   "id": "packaging.ort-loader-resolved-root",
   "target": "shared/python/verify_ort_loader_trace.py",
-  "find": "if not Path(value).resolve(strict=True).is_relative_to(real_root.resolve(strict=True)):",
+  "find": "if real_root is not None and not Path(value).resolve(strict=True).is_relative_to(real_root.resolve(strict=True)):",
   "replace": "if False:",
   "test": "bash linux/scripts/tests/test-verify-ort-loader-trace.sh",
   "why": "Optional live resolution must reject a library symlink escaping the bundle."
