@@ -30,6 +30,21 @@
 - `windows-disk-usage.md` § When the agent reclaims on its own names the two commands an agent runs without asking.
 - Tests in `DiskCleanup.UserScope.Tests.ps1` and `test-reclaim-windows-space.sh`; seven mutants (`windows-lane.cleanup-scratch-*`, `windows-lane.cleanup-delete-honors-keep`).
 
+## 2026-12-15 — The image pull outlasts an account rate limit
+
+- Five attempts over four minutes were not enough: on the next Windows run, GHCR refused every attempt while several
+  lanes pulled with the same account at once. `Invoke-ContainerImagePull` now defaults to 9 attempts with waits capped
+  at 300 s, about 23 minutes in all, and adds up to a quarter of each wait at random, so lanes limited together do
+  not retry in step.
+- `ContainerImage.PullRetry.Tests.ps1` proves the jitter and the default budget; three new recipes.
+
+## 2026-12-15 — The Windows prologue retries a rate-limited image pull
+
+- Three Windows runs of the consumers died in `prepare-windows-container-host`'s pull on `toomanyrequests` from GHCR, 4 s into the layer downloads, before any build. The pull was logged in: the consumers pass `GHCR_PAT`, and the login step reported `Login Succeeded!`.
+- The step now calls `Invoke-ContainerImagePull` (`WindowsContainerImage.Common`): up to 5 attempts, 15 s doubling to at most 120 s, a log line per attempt, and the last exit code passed on. Downloaded layers stay, so a retry resumes.
+- `Test-TransientRegistryError` classifies the output's last 40 lines with the bash classifier's pattern (`cross-stage-build.sh`), plus Windows' `forcibly closed` and `no such host`. `manifest unknown`, `unauthorized` and `denied` fail at once.
+- New Pester suite `ContainerImage.PullRetry.Tests.ps1`, nine mutants (`lib.image-pull-*`).
+
 ## 2026-12-15 — The VC++ runtime closure ships the OpenMP runtime oneDNN imports
 
 - The images from PR #745 build the amd64 chain ORT with the DNNL execution provider, and its `dnnl.dll` and `onnxruntime_providers_dnnl.dll` import `VCOMP140.DLL`, the MSVC OpenMP runtime. OrchestrANT's x64 and rocm bundles (jobs 152070316994 and 152188597785) failed `New-PythonAppBundle`'s import walk with 2 unresolved imports: the runtime closure searched only the redist's `Microsoft.VC*.CRT` folder, and `vcomp140.dll` lives in `Microsoft.VC*.OpenMP` beside it.

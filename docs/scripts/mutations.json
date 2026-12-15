@@ -81361,5 +81361,101 @@
   "replace": "",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
   "why": "a checkout given as scratch root would offer its own source folders"
+ },
+ {
+  "id": "lib.image-pull-retries-toomanyrequests",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "'too many requests|toomanyrequests|",
+  "replace": "'too many requests|",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "GHCR's toomanyrequests answer to a layer burst must be retried, not end the Windows prologue"
+ },
+ {
+  "id": "lib.image-pull-429-anchored",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "(status|code):? ?429([^0-9]|$)",
+  "replace": "429",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "a 4290 or any number holding 429 is no rate limit"
+ },
+ {
+  "id": "lib.image-pull-no-output-transient",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "    if ([string]::IsNullOrWhiteSpace($Output)) { return $true }",
+  "replace": "    if ([string]::IsNullOrWhiteSpace($Output)) { return $false }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "a failure with no output proves nothing deterministic, as in the bash classifier"
+ },
+ {
+  "id": "lib.image-pull-fails-fast-when-not-transient",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "        if (-not (Test-TransientRegistryError -Output $tail)) {",
+  "replace": "        if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "manifest unknown or unauthorized cannot clear, so retrying only delays the red"
+ },
+ {
+  "id": "lib.image-pull-no-wait-after-last-attempt",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "        if ($attempt -ge $MaxAttempts) {",
+  "replace": "        if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "a wait after the last attempt burns minutes before the same failure"
+ },
+ {
+  "id": "lib.image-pull-backoff-doubles",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "$BaseDelaySeconds * [Math]::Pow(2, $attempt - 1)",
+  "replace": "$BaseDelaySeconds",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "a fixed short wait burns every attempt inside one rate-limit window"
+ },
+ {
+  "id": "lib.image-pull-classifies-the-tail",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "($lines | Select-Object -Last 40)",
+  "replace": "($lines | Select-Object -First 40)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "an early progress line must not decide the verdict of a pull that failed later"
+ },
+ {
+  "id": "lib.image-pull-never-ran-is-failure",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "        $global:LASTEXITCODE = 127",
+  "replace": "        $global:LASTEXITCODE = 0",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "a pull that never ran must not read as a pulled image"
+ },
+ {
+  "id": "lib.image-pull-action-uses-retry",
+  "target": ".github/actions/prepare-windows-container-host/action.yml",
+  "find": "        $rc = Invoke-ContainerImagePull -Image $env:IMAGE",
+  "replace": "        docker pull \"$env:IMAGE\"; $rc = $LASTEXITCODE",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "the Windows prologue must pull through the classified retry, not a single docker pull"
+ },
+ {
+  "id": "lib.image-pull-default-budget",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "[ValidateRange(1, 20)][int]$MaxAttempts = 9,",
+  "replace": "[ValidateRange(1, 20)][int]$MaxAttempts = 5,",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "five attempts wait four minutes, which an account rate limit outlasts"
+ },
+ {
+  "id": "lib.image-pull-jitter-added",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "        $delay += [int](& $Jitter ([int][Math]::Floor($delay / 4)))\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "lanes limited together retry in step and meet the limit together again"
+ },
+ {
+  "id": "lib.image-pull-jitter-quarter",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "[Math]::Floor($delay / 4)",
+  "replace": "[Math]::Floor($delay / 2)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "the jitter must not stretch the documented budget by half"
  }
 ]
