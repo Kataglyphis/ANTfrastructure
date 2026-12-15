@@ -1,4 +1,5 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # Offline: a fixture archive stands in for the release; forward slashes run under Windows and the image's Linux pwsh (CON335).

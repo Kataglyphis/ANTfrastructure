@@ -88,6 +88,13 @@
 - `sccache-launcher.sh` now counts a bypass only when the direct run wrote its `-o` object, and logs the object with sccache's reason. `dump_compiler_cache_stats` names each one and returns 1, also on a cache read error; the media EXIT trap and `cmake_build_main` turn that into a red step. No budget, no allowlist.
 - Proven on the host only; the next chain run proves the media steps. Three launcher cases, four report cases, one `cmake-build` case; six mutants (`sccache.bypass-*`, `sccache.report-fails-*`, `sccache.media-exit-report-fails-green-step`, `sccache.cmake-build-report-propagates`); [`build-cache-tiers.md` § What counts as a bypass](docs/build-cache-tiers.md#what-counts-as-a-bypass).
 
+## 2026-12-15 — A Windows-only Pester test needs the Windows-lane marker
+
+- Six `lib.iree-*` mutants survived on Linux shards: their killing assertions sat in an `if ($IsWindows)` block of a suite without the marker, so Linux skipped them.
+- New preflight slug `pester-lane` (`verify_pester_lane.py`) fails on an `It`, `Describe` or `Context` only Windows runs in an unmarked suite, with file, line and the fix. It runs in the pre-commit hook's fast tier.
+- It found six more suites. `Build.CargoRetry`, `CrashDump.Native`, `PythonApp.Msi`, `Msi.InstalledPath` and `WindowsGoogletest.Common` test Windows-only behaviour and no recipe names them, so they carry the marker. `Msi.LicenseMapping`'s two real-MSI tests move to the marked `Msi.LicenseTable.Tests.ps1`, so its 12 recipes stay on the Linux shards. `SourceBuild.IreeScratch` is fixed in #804, which this change builds on.
+- `test-pester-lane.sh`, 14 recipes `pester-lane.*`; [`mutation-gate-windows-lane.md` § The lane-marker gate](docs/mutation-gate-windows-lane.md#the-lane-marker-gate-pester-lane).
+
 ## 2026-12-15 — Six IREE scratch mutants bite on Linux again
 
 - The linux-x64 mutation shard 2 failed six `lib.iree-scratch-*` and `lib.iree-bulk-*` entries as survivors. Their cases in `SourceBuild.IreeScratch.Tests.ps1` sat behind `if ($IsWindows)` since the bulk dirs became junctions, so on Linux the suite passed with each guarantee removed.

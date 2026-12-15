@@ -43,6 +43,7 @@ KNOWN_SLUGS=(crlf-guard shellcheck stdout-returns copy-coverage context-paths cr
              trailing-conditional \
              run-and-lists \
              knob-order \
+             pester-lane \
              comment-size \
              code-size \
              code-complexity \
@@ -234,6 +235,8 @@ run_check trailing-conditional "trailing-conditional returns" ${PREFLIGHT_PYTHON
 run_check run-and-lists "RUN && errexit" ${PREFLIGHT_PYTHON} linux/scripts/verify_run_and_lists.py
 # A knob defaulted inside one function and read before it runs stops a chain hours in under set -u.
 run_check knob-order "knob default order" ${PREFLIGHT_PYTHON} linux/scripts/verify_knob_order.py
+# A Windows-only It in an unmarked suite lets a Linux mutation shard pass a mutant only that It kills.
+run_check pester-lane "pester windows-lane marker" ${PREFLIGHT_PYTHON} linux/scripts/verify_pester_lane.py
 run_check comment-size "comment block size" ${PREFLIGHT_PYTHON} linux/scripts/verify_comment_size.py
 run_check code-size "code size (functions + files)" ${PREFLIGHT_PYTHON} linux/scripts/verify_code_size.py
 run_check code-complexity "cyclomatic complexity + nesting" ${PREFLIGHT_PYTHON} linux/scripts/verify_code_complexity.py
