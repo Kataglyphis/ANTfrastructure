@@ -238,7 +238,7 @@ _python_cross_target_apt_index() {
       "${_target_url}" "${codename}" "${target_arch}" 1
   fi
   if _python_cross_has_apt_index "${target_arch}"; then return 0; fi
-  apt-get update -qq 2>&1 || warn "apt-get update failed; multiarch repos may be unavailable"
+  apt_update_retry apt-get update -qq 2>&1 || warn "apt-get update failed; multiarch repos may be unavailable"
 }
 
 # Arch-qualified names: install_target_packages silently installs amd64 when TARGET_ARCH == BUILD_ARCH.

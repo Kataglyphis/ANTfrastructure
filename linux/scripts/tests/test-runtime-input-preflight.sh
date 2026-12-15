@@ -119,6 +119,7 @@ apt-get() {
   printf '%s\n' "\${APT_OUT:-}"
   return "\${APT_RC:-0}"
 }
+apt_update_retry() { "\$@"; }
 install() { :; }
 select_dev_packages() { local -n _o=\$1; _o=(jq xvfb); }
 rc=0

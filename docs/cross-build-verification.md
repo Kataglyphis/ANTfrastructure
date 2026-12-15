@@ -425,7 +425,7 @@ drift if a slug is added without touching it.
 | `advert-keys` | `verify_advertised_keys.py` | a version-shaped `ENV`/`ARG` the runtime image advertises that the smoke neither checks nor excuses with a written reason |
 | `doc-links` | `docs/scripts/verify_doc_links.py` | broken relative links, dead anchors, `file.md § Heading` refs, missing `INDEX.md`/toctree coverage |
 | `doc-dupes` | `docs/scripts/verify_doc_dupes.py` | a passage copied into a second page; deliberate overlap is budgeted in `docs/scripts/doc-dupes.allow`, which itself fails when an entry goes stale |
-| `doc-prose` | `verify_doc_prose.py` | a page whose prose rates grew past its row in `docs/scripts/doc-prose.census`, a row not lowered after a fall, a new page over the fixed limits, and an `AGENTS.md` over its word count; `run-lint-gates.sh` runs it over every consumer, report-only until seeded |
+| `doc-prose` | `verify_doc_prose.py` | a page whose prose rates grew past its `docs/scripts/doc-prose.census` row or fell without lowering it, a new page over the fixed limits, an `AGENTS.md` over its word count; `run-lint-gates.sh` runs it over every consumer, report-only until seeded |
 | `sbom` | `docs/scripts/generate_sbom.py --check` | the committed curated SBOM drifting from `deps.json` + `versions.env` |
 | `env-knobs` | `lint-env-knobs.sh` | a consumed `${VAR:-}` knob with no owner; advisory unless `KNOB_GATE=1` — stale allow rows always fail |
 | `mirror-consistency` | `01-core/verify-ubuntu-mirror-consistency.sh` | class 8 — a Dockerfile missing the canonical Ubuntu mirror ARGs |
@@ -445,6 +445,7 @@ drift if a slug is added without touching it.
 | `trailing-conditional` | `verify_trailing_conditional.py` | a function whose LAST statement is a bare test or an `&&` list, so it returns that test's status and a caller under `set -e` dies on the nothing-to-do path; deliberate predicates are frozen in `trailing-conditional.allow` |
 | `run-and-lists` | `verify_run_and_lists.py` | a `set -e` RUN whose failed `&&` member a later command hides |
 | `knob-order` | `verify_knob_order.py` | a bare read that can run before the knob's in-file `${X:=...}` default, following call order |
+| `apt-update-retry` | `verify_apt_update_routing.py` | an `apt-get update` under `linux/` outside `apt_update_retry` |
 | `comment-size` | inline | comment blocks over 10 lines, against a frozen baseline — prose belongs in `docs/` |
 | `code-size` | `verify_code_size.py` | shell/Python functions over 80 lines and shell/Python/Dockerfile files over 800, against `function-size.allow` / `file-size.allow` |
 | `code-complexity` | `verify_code_complexity.py` | cyclomatic complexity over 15 or nesting over 5 in the `code-size` scan set, against `code-complexity.allow` — the shell counter is heredoc-, comment- and quote-aware |

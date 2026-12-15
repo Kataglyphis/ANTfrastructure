@@ -115,7 +115,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
       ubuntu_arch_uses_ports "${_tgt}" && _tgt_url="${_ports_url}"; \
       ubuntu_write_deb822_source "/etc/apt/sources.list.d/ubuntu-ports-${_tgt}.sources" "${_tgt_url}" "${UBUNTU_CODENAME}" "${_tgt}" 1; \
     fi; \
-    apt-get update -qq
+    apt_update_retry apt-get update -qq
 
 # Inherited UV_PYTHON points into the venv `--clear` deletes, so seed from the base CPython without it.
 LABEL kataglyphis.step=base-python

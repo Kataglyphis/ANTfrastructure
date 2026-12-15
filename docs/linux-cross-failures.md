@@ -598,16 +598,17 @@ verifies anyway and says the cache was stale.
 known package names that MUST be found (a several-per-line array row, a
 backslash-continued call, a `package-lists.sh` helper) and decoys that must NOT
 be (an sdkmanager component, a table column, a word from an `echo` string). Break
-the extractor and the check exits 2 before it ever reports green. A gate whose
-input extraction can silently degrade to nothing is the failure this repo keeps
-re-learning; a scanner has to prove it is still scanning.
+the extractor and the check exits 2 before it ever reports green. A scanner has to
+prove it is still scanning.
 
 ### apt-get update fails with `Mirror sync in progress?`
 
 **Symptom.** `apt-get update` reports `File has unexpected size`, then `E: Some
 index files failed to download`. **Cause.** A mirror mid-sync; `Acquire::Retries`
 skips size mismatches. **Fix.** `apt_update_retry` (`01-core/ubuntu-mirror.sh`)
-tries five times, 30 to 240 s apart, then fails.
+tries five times, 30 to 240 s apart, then fails. The
+[`apt-update-retry` gate](shell-and-container-gates.md#apt-update-routing-apt-update-retry)
+holds every update under `linux/` to it.
 
 ### apt: `libc6:i386` install is unsatisfiable after an archive/ports drift
 
