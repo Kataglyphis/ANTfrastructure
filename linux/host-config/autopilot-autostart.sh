@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keeps the chain autopilot as an enabled user unit that survives a reboot (--install | --uninstall | --status): docs/chain-autopilot-autostart.md
+# Keeps the chain autopilot as an enabled user unit that survives a reboot (--install | --uninstall | --status): docs/chain-autopilot-autostart.md#the-linux-unit
 set -euo pipefail
 
 AS_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
