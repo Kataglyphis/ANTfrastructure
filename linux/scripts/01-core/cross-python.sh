@@ -222,11 +222,15 @@ _cross_target_python_lib_candidate_ok() {
 
 cross_target_python_pkgconfig_dir() { _cross_target_python_lib_subdir /pkgconfig "$@"; }
 
-# Meson reads python-embed from this list; the target copy must win over the build host's /usr/local one.
-cross_meson_pkg_config_libdir_python_first() {
+# pkg-config searches PKG_CONFIG_PATH before the cross file's pkg_config_libdir; see docs/linux-cross-failures.md.
+cross_prepend_target_python_pkg_config_path() {
   local python_dir
   python_dir="$(cross_target_python_pkgconfig_dir)" || return 1
-  printf '%s' "${python_dir}:$(cross_pkg_config_libdir "$@")"
+  case ":${PKG_CONFIG_PATH:-}:" in
+    ":${python_dir}:"*) ;;
+    *) PKG_CONFIG_PATH="${python_dir}${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}" ;;
+  esac
+  export PKG_CONFIG_PATH
 }
 
 _cross_target_python_pc_path() {

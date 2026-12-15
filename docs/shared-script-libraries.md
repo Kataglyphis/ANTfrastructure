@@ -2114,12 +2114,12 @@ The check runs `readelf -h` against `arch_elf_machine_grep_for`.
 Cross builds also skip `host:` candidates in `_resolve_first_path`. These are
 the build host's include, libdir and pkg-config paths. Native builds keep them.
 
-The meson cross file writes `pkg_config_libdir` for the target machine, from
-`_meson_cross_pkg_config_libdir`. The libcamera step redefines that hook so the
-target Python's pkg-config dir comes first.
+pkg-config searches `PKG_CONFIG_PATH` before `pkg_config_libdir`, and the
+media stage's names the build host's `/usr/local/lib/pkgconfig`. The libcamera
+and GStreamer steps call `cross_prepend_target_python_pkg_config_path` first.
 
-`test-cross-python-library-arch.sh` pins both guards and that order. It does not
-cover a libcamera build, a real riscv64 libpython or what Meson links.
+`test-cross-python-library-arch.sh` pins both guards and the prepend. It does
+not cover a libcamera build, a real riscv64 libpython or what Meson links.
 
 ### Windows test fixture companions
 

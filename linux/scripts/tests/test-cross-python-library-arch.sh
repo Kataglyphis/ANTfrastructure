@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pins cross-python.sh's arch guard, host-path gating and the target pkg-config order; no libcamera build, and not what meson links.
+# Pins cross-python.sh's arch guard, host-path gating and the target python .pc winning pkg-config; no libcamera build, and not what meson links.
 set -euo pipefail
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -44,12 +44,34 @@ t_assert_eq "${work}/host-include" "$(export BUILD_MODE=native; _resolve_first_p
 t_case "native: a staged libpython is taken without the arch check"
 t_assert_eq "${stage}/amd64/usr/local/lib/libpython3.15.so" "$(export BUILD_MODE=native TARGET_ARCH=amd64 TARGETARCH=amd64; cross_target_python_library)"
 
-mkdir -p "${stage}/riscv64/usr/local/lib/pkgconfig"
-meson_libdir="$(cross_meson_pkg_config_libdir_python_first riscv64-linux-gnu 2>/dev/null || true)"
-t_case "cross: the target Python's pkg-config dir leads the meson pkg-config list"
-t_assert_eq "${stage}/riscv64/usr/local/lib/pkgconfig" "${meson_libdir%%:*}"
+target_pc="${stage}/riscv64/usr/local/lib/pkgconfig"
+host_pc="${work}/host-pkgconfig"
+mkdir -p "${target_pc}" "${host_pc}"
+for _d in "${target_pc}:target" "${host_pc}:host"; do
+  printf 'Name: Python\nDescription: d\nVersion: 3.15\nLibs: -L/%s/lib\nCflags: -I/%s/include\n' "${_d##*:}" "${_d##*:}" > "${_d%%:*}/python-3.15.pc"
+done
 
-t_case "cross: the build host's pkg-config dir stays in the list behind the target one"
-t_assert_eq "/usr/local/lib/pkgconfig" "$(printf '%s\n' "${meson_libdir//:/$'\n'}" | grep -x -F '/usr/local/lib/pkgconfig')"
+t_case "cross: the target Python's pkg-config dir leads PKG_CONFIG_PATH"
+t_assert_eq "${target_pc}:${host_pc}" "$(PKG_CONFIG_PATH="${host_pc}"; cross_prepend_target_python_pkg_config_path; printf '%s' "${PKG_CONFIG_PATH}")"
+
+t_case "cross: a second call does not duplicate the target dir"
+t_assert_eq "${target_pc}:${host_pc}" "$(PKG_CONFIG_PATH="${host_pc}"; cross_prepend_target_python_pkg_config_path; cross_prepend_target_python_pkg_config_path; printf '%s' "${PKG_CONFIG_PATH}")"
+
+t_case "cross: an unset PKG_CONFIG_PATH becomes the target dir alone"
+t_assert_eq "${target_pc}" "$(unset PKG_CONFIG_PATH; cross_prepend_target_python_pkg_config_path; printf '%s' "${PKG_CONFIG_PATH}")"
+
+if command -v pkg-config >/dev/null 2>&1; then
+  t_case "pkg-config: PKG_CONFIG_PATH beats a target-first PKG_CONFIG_LIBDIR (the trap)"
+  t_assert_eq "-I/host/include" "$(PKG_CONFIG_LIBDIR="${target_pc}:${host_pc}" PKG_CONFIG_PATH="${host_pc}" pkg-config --cflags python-3.15 | tr -d ' ')"
+
+  t_case "pkg-config: after the prepend the target python .pc wins"
+  t_assert_eq "-I/target/include" "$(export PKG_CONFIG_LIBDIR="${host_pc}" PKG_CONFIG_PATH="${host_pc}"; cross_prepend_target_python_pkg_config_path; pkg-config --cflags python-3.15 | tr -d ' ')"
+fi
+
+lc="${TESTS_DIR}/../03-media/build/libcamera/build-libcamera.sh"
+prepend_line="$(grep -n -m1 -e '^[[:space:]]*cross_prepend_target_python_pkg_config_path$' "${lc}" | cut -d: -f1 || true)"
+setup_line="$(grep -n -m1 -e 'meson setup "' "${lc}" | cut -d: -f1 || true)"
+t_case "libcamera: the cross branch prepends the target python .pc dir before meson setup"
+t_assert_eq "yes" "$([ -n "${prepend_line}" ] && [ -n "${setup_line}" ] && [ "${prepend_line}" -lt "${setup_line}" ] && echo yes || echo no)"
 
 t_summary

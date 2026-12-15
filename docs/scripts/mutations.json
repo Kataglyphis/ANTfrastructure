@@ -3105,9 +3105,9 @@
  },
  {
   "id": "disk-guard.stage-images-first",
-  "target": "linux/scripts/build-cross-chain.sh",
-  "find": "      _disk_guard_image_store_fallback \"${bc_dir}\" \"${threshold}\" \"$(_disk_guard_stage_tags \"${completed_stage}\" 1)\" 0\n      free_gb=\"$(_disk_guard_free_gb \"${bc_dir}\")\"\n      [ -n \"${free_gb}\" ] || return 0\n      if [ \"${free_gb}\" -lt \"${threshold}\" ]; then\n        _chain_evict_slugs \"${bc_dir}\" protected _chain_bc_free_gb _chain_num_below \"${threshold}\" free_gb\n        [ -n \"${free_gb}\" ] || return 0\n      fi\n",
-  "replace": "      _chain_evict_slugs \"${bc_dir}\" protected _chain_bc_free_gb _chain_num_below \"${threshold}\" free_gb\n      [ -n \"${free_gb}\" ] || return 0\n      _disk_guard_image_store_fallback \"${bc_dir}\" \"${threshold}\" \"$(_disk_guard_stage_tags \"${completed_stage}\" 1)\" 0\n      free_gb=\"$(_disk_guard_free_gb \"${bc_dir}\")\"\n      [ -n \"${free_gb}\" ] || return 0\n",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  _disk_guard_image_store_fallback \"${bc_dir}\" \"${threshold}\" \"$(_disk_guard_stage_tags \"${completed_stage}\" 1)\" 0\n  free_gb=\"$(_disk_guard_free_gb \"${bc_dir}\")\"\n  [ -n \"${free_gb}\" ] || return 1\n  if [ \"${free_gb}\" -lt \"${threshold}\" ]; then\n    _chain_evict_slugs \"${bc_dir}\" protected _chain_bc_free_gb _chain_num_below \"${threshold}\" free_gb\n    [ -n \"${free_gb}\" ] || return 1\n  fi\n",
+  "replace": "  _chain_evict_slugs \"${bc_dir}\" protected _chain_bc_free_gb _chain_num_below \"${threshold}\" free_gb\n  [ -n \"${free_gb}\" ] || return 1\n  _disk_guard_image_store_fallback \"${bc_dir}\" \"${threshold}\" \"$(_disk_guard_stage_tags \"${completed_stage}\" 1)\" 0\n  free_gb=\"$(_disk_guard_free_gb \"${bc_dir}\")\"\n  [ -n \"${free_gb}\" ] || return 1\n",
   "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
   "why": "the between-stage guard spends the free image lever before the export eviction"
  },
@@ -4409,9 +4409,9 @@
  },
  {
   "id": "disk-guard.stage-guard-episode",
-  "target": "linux/scripts/build-cross-chain.sh",
-  "find": "      _disk_guard_reclaim_begin\n      # Images first: the arch loop",
-  "replace": "      # Images first: the arch loop",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  _disk_guard_reclaim_begin\n  # Images first: the arch loop",
+  "replace": "  # Images first: the arch loop",
   "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
   "why": "same latch, other gate: after the first between-stage prune every later stage would log `already pruned once here` and reclaim nothing"
  },
@@ -5754,8 +5754,8 @@
  {
   "id": "sccache.bypass-line-names-the-server",
   "target": "linux/scripts/01-core/sccache-launcher.sh",
-  "find": "    printf 'sccache-launcher: sccache failed twice on its own account [server=%s]; compiling directly.\\n' \\\n      \"${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}\" >&2",
-  "replace": "    printf 'sccache-launcher: sccache failed twice on its own account; compiling directly.\\n' >&2",
+  "find": "      printf 'sccache-launcher: sccache failed twice on its own account [server=%s]; compiled %s directly.\\n' \\\n        \"${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}\" \"${_bypass_out}\" >&2",
+  "replace": "      printf 'sccache-launcher: sccache failed twice on its own account; compiled %s directly.\\n' \"${_bypass_out}\" >&2",
   "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
   "why": "the address on the bypass line is what turns the next compile-heavy chain into the experiment: tcp:4226 in a bypass line is this bug still live in that step"
  },
@@ -7402,8 +7402,8 @@
  {
   "id": "disk-guard.image-lever-spares-protected-tags",
   "target": "linux/scripts/01-core/disk-guard.sh",
-  "find": "        printf '%s\\n' \"${protected_nl}\" | grep -qxF -- \"${tag}\" && continue",
-  "replace": "        :",
+  "find": "    case $'\\n'\"${protected_nl}\"$'\\n' in *$'\\n'\"${tag}\"$'\\n'*) continue ;; esac",
+  "replace": "    :",
   "test": "bash linux/scripts/tests/test-disk-guard.sh",
   "why": "without the filter the lever removes the stage image the NEXT stage builds FROM, which under the local OCI handoff is not re-pullable at all"
  },
@@ -7425,15 +7425,15 @@
  },
  {
   "id": "chain-status.image-lever-wired-between-stages",
-  "target": "linux/scripts/build-cross-chain.sh",
-  "find": "      _disk_guard_image_store_fallback \"${bc_dir}\" \"${threshold}\" \"$(_disk_guard_stage_tags \"${completed_stage}\" 1)\" 0\n",
-  "replace": "      :\n",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  _disk_guard_image_store_fallback \"${bc_dir}\" \"${threshold}\" \"$(_disk_guard_stage_tags \"${completed_stage}\" 1)\" 0\n",
+  "replace": "  :\n",
   "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
   "why": "the between-stage guard is one of the two places nothing is in flight; unwired, the chain gives up on cache exports with the image store untouched"
  },
  {
   "id": "chain-status.image-lever-protects-the-completed-stage",
-  "target": "linux/scripts/build-cross-chain.sh",
+  "target": "linux/scripts/01-core/chain-storage.sh",
   "find": "\"$(_disk_guard_stage_tags \"${completed_stage}\" 1)\" 0\n",
   "replace": "\"$(_disk_guard_stage_tags \"${completed_stage}\" 0)\" 0\n",
   "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
@@ -11670,8 +11670,8 @@
  {
   "id": "rust.web-lane-stats-dumped",
   "target": "linux/scripts/06-packaging/web-lane-tools.sh",
-  "find": "  dump_compiler_cache_stats\n  return 0",
-  "replace": "  return 0",
+  "find": "  dump_compiler_cache_stats\n}",
+  "replace": "  return 0\n}",
   "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
   "why": "a clipped step log keeps only what the producer prints; the stats are the measurement"
  },
@@ -78253,8 +78253,8 @@
  {
   "id": "windows-lane.toolchain-tensorrt-dirs",
   "target": "windows/Dockerfile.toolchain-builder",
-  "find": "-Path 'C:\\tensorrt', 'C:\\tensorrt-bundle'\n",
-  "replace": "-Path 'C:\\tensorrt'\n",
+  "find": "-Path 'C:\\tensorrt', 'C:\\tensorrt-bundle' | Out-Null\n",
+  "replace": "-Path 'C:\\tensorrt' | Out-Null\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.SolveOrderParity.Tests.ps1 -ResultFile logs/test-results/trt-sdk-layer-mutation.json",
   "why": "without the bundle dir in the toolchain, the CPU lane's trt-sdk bind has no source"
  },
@@ -80477,7 +80477,7 @@
  {
   "id": "release.hub-nightly-retried",
   "target": ".github/workflows/retry-disk-refusal.yml",
-  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly · develop when it moved\"\n",
+  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly \u00b7 develop when it moved\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "a disk refusal in the nightly docs lane would leave develop red until the next night"
@@ -81449,5 +81449,69 @@
   "replace": "[Math]::Floor($delay / 2)",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
   "why": "the jitter must not stretch the documented budget by half"
+ },
+ {
+  "id": "disk-guard.image-candidates-no-closed-pipe",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    tag=\"$(_disk_guard_image_candidates \"${protected}\" 1)\"",
+  "replace": "    tag=\"$(_disk_guard_image_candidates \"${protected}\" | head -1)\"",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a reader that closes early makes the candidate producer write into a closed pipe"
+ },
+ {
+  "id": "disk-guard.pre-stage-gate-refuses",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  warn \"[disk-guard] ${stage} would run out of disk: ${free_gb}G free after reclaiming, ~${need}G needed. Reclaim between runs (reclaim-build-space.sh) or set FORCE_LOW_DISK=1.\"\n  return 1\n",
+  "replace": "  warn \"[disk-guard] ${stage} would run out of disk: ${free_gb}G free after reclaiming, ~${need}G needed. Reclaim between runs (reclaim-build-space.sh) or set FORCE_LOW_DISK=1.\"\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-chain-stage-disk-gate.sh",
+  "why": "a stage whose measured peak does not fit must not start"
+ },
+ {
+  "id": "sccache.bypass-counts-only-built-objects",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "    if [ \"${_rc3}\" -eq 0 ] && _bypass_out=\"$(_object_built \"$@\")\"; then",
+  "replace": "    if [ \"${_rc3}\" -eq 0 ] && _bypass_out=\"(no -o)\"; then",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a query that writes no object, meson's -c --print-search-dirs, lost no cache entry; counting it fails a green media step for nothing"
+ },
+ {
+  "id": "sccache.bypass-skips-failing-inputs",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "    if [ \"${_rc3}\" -eq 0 ] && _bypass_out=\"$(_object_built \"$@\")\"; then",
+  "replace": "    if _bypass_out=\"(no -o)\"; then",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a configure probe that fails without sccache too had nothing to cache; counting it is the noise that hid real bypasses"
+ },
+ {
+  "id": "sccache.report-fails-on-bypass",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "    _lost=1\n  fi\n  # Other cache errors",
+  "replace": "  fi\n  # Other cache errors",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "an object built without the cache must fail the step, not print a line a green step swallows"
+ },
+ {
+  "id": "sccache.report-fails-on-read-error",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  if [ \"${_read_errors:-0}\" -gt 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "a cache read error turns a stored hit into a compile; only the report sees it"
+ },
+ {
+  "id": "sccache.media-exit-report-fails-green-step",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  [ \"${_rc}\" -ne 0 ] || exit 1",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the media EXIT trap is where most media builds report; swallowing its status was the green step that hid 16 uncached compiles"
+ },
+ {
+  "id": "sccache.cmake-build-report-propagates",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "  if ! cmake_build_report_cache && [ \"${_build_rc}\" -eq 0 ]; then _build_rc=1; fi",
+  "replace": "  cmake_build_report_cache || true",
+  "test": "bash linux/scripts/tests/test-lib-cmake-build.sh",
+  "why": "cmake_build_main's job-end report must fail a green build that lost cache entries"
  }
 ]

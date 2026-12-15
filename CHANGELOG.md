@@ -27,6 +27,26 @@
 - `New-FakeToolShim` writes an executable sh shim off Windows (`-PassThru` returns its path); the new `New-TestPwshTool` makes a fake native command from a pwsh body. The slangc, cmake and wslc fakes use them.
 - Expected paths come from `Join-Path`, which is what the modules build. `Enable-WslcSparseDisk` calls `fsutil` through the new private `Set-WslcSparseFlag`; the suite mocks it and `Get-FileAllocatedBytes`. A real fsutil and `GetCompressedFileSizeW` are no longer exercised by the suite.
 - The Wslc suite drops its `runs on the Windows lane` marker, so its 14 mutants run on the Linux shards.
+## 2026-12-15 — Pins: ruff 0.17.6 → 0.17.7
+
+- `RUFF_VERSION` in `tool-pins.env` and the quality project's `"ruff==0.17.7"`, re-locked with the pinned uv 0.13.7;
+  the SBOM row and both licence footers are regenerated.
+- 0.17.7 reports nothing 0.17.6 did not: the full-ruleset sweep of `lint-python.sh` stays clean on all tracked files,
+  and `python-static.sh --strict` lists the same nine Ruff findings on both versions.
+- The consumers' copies follow in their own repos, or the consumer-pins gate fails there: OrchestrANT's
+  `pyproject.toml` and ruff-pre-commit `rev:`, DocumANTation's `pyproject.toml`.
+## 2026-12-15 — The riscv64 libcamera binding takes the target python .pc from PKG_CONFIG_PATH
+
+- The riscv64 media stage of the develop chain failed again in libcamera: `ld.lld: error: /usr/local/lib/libpython3.15.so is incompatible with elf64-littleriscv`. The red build log was gone; `buildctl debug logs` recovered the step from BuildKit's build history.
+- The 2026-12-11 note had the mechanism wrong. pkg-config searches `PKG_CONFIG_PATH` before `PKG_CONFIG_LIBDIR`, and the media stage's `PKG_CONFIG_PATH` names `/usr/local/lib/pkgconfig`, so reordering the cross file's `pkg_config_libdir` changed nothing.
+- `cross_prepend_target_python_pkg_config_path` (`01-core/cross-python.sh`) puts the target Python's pkg-config dir first in `PKG_CONFIG_PATH`. libcamera calls it; the GStreamer monorepo's inline copy now calls it too. `cross_meson_pkg_config_libdir_python_first` and the `_meson_cross_pkg_config_libdir` hook are gone.
+- Proven here: a Meson 1.12.1 cross setup in the `:latest` image with a staged target tree. Before the fix the python dependency took `-I/usr/local/lib/pkgconfig/../../include/python3.15`; after it, the target tree's. `test-cross-python-library-arch.sh` (12 assertions) runs a real pkg-config against both orders; the call-removal and append-instead-of-prepend mutants went red. Not proven: the riscv64 `_libcamera.so` link, which the next riscv64 chain run reaches.
+
+## 2026-12-15 — An object built without sccache fails the step
+
+- The amd64 media log at develop `5a479554e` printed `Cache errors` 33, 6 and 25 and 16 "ran without the cache" compiles in green steps. On the host, with the pinned sccache 0.21.0, CMake and meson configure probes reproduce both: a probe for a missing header or a flag GCC lacks counts a cache error, and meson's `find_library` query (`-c --print-search-dirs`, no object) or a failing input counted a bypass. None of them lost a cache entry.
+- `sccache-launcher.sh` now counts a bypass only when the direct run wrote its `-o` object, and logs the object with sccache's reason. `dump_compiler_cache_stats` names each one and returns 1, also on a cache read error; the media EXIT trap and `cmake_build_main` turn that into a red step. No budget, no allowlist.
+- Proven on the host only; the next chain run proves the media steps. Three launcher cases, four report cases, one `cmake-build` case; six mutants (`sccache.bypass-*`, `sccache.report-fails-*`, `sccache.media-exit-report-fails-green-step`, `sccache.cmake-build-report-propagates`); [`build-cache-tiers.md` § What counts as a bypass](docs/build-cache-tiers.md#what-counts-as-a-bypass).
 
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
