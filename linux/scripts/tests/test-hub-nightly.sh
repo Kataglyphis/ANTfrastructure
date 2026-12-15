@@ -19,23 +19,55 @@ on = V.value(lane, "on") or {}
 jobs = V.value(lane, "jobs") or {}
 def job(name, key):
     return V.value(V.value(jobs, name), key)
+def plain(node):
+    if isinstance(node, dict):
+        return {k: plain(v[0]) for k, v in node.items()}
+    return [plain(v) for v in node] if isinstance(node, list) else node
 print(eval(sys.argv[2]))
 PY
   ) 2>&1
 }
 
-t_case "linux-x64.yml: develop runs it nightly, a pull request only its cheap job"
+# _verdict_job <workflow> <job> <check> <if> <which other jobs k it needs> <uses|run> <with|env> <input> <command>: a never-skipped verdict.
+_verdict_job() {
+  t_assert_eq "$3" "$(_w "$1" "job('$2', 'name')")" "a ruleset or branch protection requires the check by this name"
+  t_assert_eq "$4" "$(_w "$1" "job('$2', 'if')")" "a skipped required check counts as passed"
+  t_assert_eq "True" "$(_w "$1" "sorted(job('$2', 'needs')) == sorted(k for k in jobs if k != '$2' and ($5))")" \
+    "a job the verdict does not need can fail unseen"
+  t_assert_eq "$9 \${{ toJSON(needs) }}" \
+    "$(_w "$1" "' '.join(str(V.value(s, '$6')) + ' ' + str(V.value(V.value(s, '$7'), '$8')) for s in job('$2', 'steps') if '$9' == str(V.value(s, '$6')))")"
+}
+
+t_case "linux-x64.yml: develop runs it nightly; a pull request runs preflight and its own mutants"
 t_assert_eq "True" "$(_w "${WF}/linux-x64.yml" "'workflow_call' in on and 'workflow_dispatch' in on")" \
   "nightly.yml calls the lane, so it needs workflow_call"
 t_assert_eq "False" "$(_w "${WF}/linux-x64.yml" "'push' in on")" \
   "a push to develop or main would run the heavy jobs again on a commit the nightly run grades"
 t_assert_eq "['main', 'develop']" "$(_w "${WF}/linux-x64.yml" "V.value(V.value(on, 'pull_request'), 'branches')")"
-for name in preflight mutations; do
-  t_assert_eq "github.event_name != 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('${name}', 'if')")" \
-    "${name} is heavy and belongs to the nightly run"
-done
+t_assert_eq "None" "$(_w "${WF}/linux-x64.yml" "job('preflight', 'if')")" \
+  "preflight grades the pull request before it merges, and the nightly run too"
+t_assert_eq "github.event_name != 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('mutations', 'if')")" \
+  "the nine shards belong to the nightly run"
+t_assert_eq "github.event_name == 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('pr-mutations', 'if')")" \
+  "the scoped gate is the pull request's; the nightly run proves every entry"
 t_assert_eq "None" "$(_w "${WF}/linux-x64.yml" "job('submodule-cycles', 'if')")" \
   "submodule-cycles is a required check on develop and must run on the pull request"
+
+t_case "pr-mutations: the pre-push hook's selection over the base branch, nothing delegated, the shards' setup"
+L="${WF}/linux-x64.yml"
+t_assert_eq "python3 docs/scripts/verify_mutations.py --push-range \"origin/\${BASE_REF}...HEAD\"" \
+  "$(_w "${L}" "V.value(job('pr-mutations', 'steps')[-1], 'run')")" "a range the hook already selects with, and no --delegate-webgpu: CI has the adapter"
+t_assert_eq "\${{ github.base_ref }}" "$(_w "${L}" "V.value(V.value(job('pr-mutations', 'steps')[-1], 'env'), 'BASE_REF')")" \
+  "the range starts at the branch the pull request merges into"
+t_assert_eq "0" "$(_w "${L}" "V.value(V.value(job('pr-mutations', 'steps')[0], 'with'), 'fetch-depth')")" \
+  "a shallow merge commit has no merge base with the base branch, and the diff fails"
+t_assert_eq "True" "$(_w "${L}" "plain(job('pr-mutations', 'steps'))[1:-1] == plain(job('mutations', 'steps'))[1:-1]")" \
+  "without the shards' setup the baselines fail unmutated and every entry reads vacuous"
+t_assert_eq "30" "$(_w "${L}" "job('pr-mutations', 'timeout-minutes')")"
+
+t_case "PR verdict: never skipped on a pull request, needs every job a pull request runs"
+_verdict_job "${L}" pr-verdict "PR verdict" "always() && github.event_name == 'pull_request'" \
+  "job(k, 'if') != \"github.event_name != 'pull_request'\"" run env NEEDS "bash linux/scripts/pr-verdict.sh"
 
 t_case "docs.yml: the site builds nightly and publishes there, the type check stays on the pull request"
 t_assert_eq "True" "$(_w "${WF}/docs.yml" "'workflow_call' in on and 'workflow_dispatch' in on")"
@@ -64,12 +96,7 @@ for lane in linux-x64 docs windows-x64; do
 done
 t_assert_eq "['changed', 'linux-x64']" "$(_w "${N}" "job('docs', 'needs')")" \
   "the site publishes only after the Linux lane is green"
-t_assert_eq "Nightly verdict" "$(_w "${N}" "job('verdict', 'name')")" "the main ruleset requires this name"
-t_assert_eq "always()" "$(_w "${N}" "job('verdict', 'if')")" "a skipped required check counts as passed"
-t_assert_eq "True" "$(_w "${N}" "sorted(job('verdict', 'needs')) == sorted(k for k in jobs if k != 'verdict')")" \
-  "a lane the verdict does not need can fail unseen"
-t_assert_eq "./.github/actions/nightly-verdict \${{ toJSON(needs) }}" \
-  "$(_w "${N}" "' '.join(str(V.value(s, 'uses')) + ' ' + str(V.value(V.value(s, 'with'), 'needs')) for s in job('verdict', 'steps') if 'nightly-verdict' in str(V.value(s, 'uses')))")"
+_verdict_job "${N}" verdict "Nightly verdict" "always()" "True" uses with needs "./.github/actions/nightly-verdict"
 
 t_case "retry-disk-refusal.yml retries the nightly run"
 name="$(_w "${N}" "V.value(lane, 'name')")"

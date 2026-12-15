@@ -358,8 +358,8 @@ printf '  shard: [0, 1]\n' > "${_tmp}/matrix-newlines"
 t_assert_eq "0, 1" "$(_matrix_shards "${_tmp}/matrix-newlines")" "the LF workflow shape must remain readable"
 printf '  shard: [0, 1]\r\n' > "${_tmp}/matrix-newlines"
 t_assert_eq "0, 1" "$(_matrix_shards "${_tmp}/matrix-newlines")" "a Windows CRLF checkout must keep the same shard proof"
-t_assert_eq "2 2" "$(grep -c -e 'pip install --quiet pytest' "${_wf}") $(grep -c -e 'pip install --quiet pyyaml' "${_wf}")" \
-  "both jobs that run preflight.sh need the same setup, or the baselines go vacuous"
+t_assert_eq "3 3" "$(grep -c -e 'pip install --quiet pytest' "${_wf}") $(grep -c -e 'pip install --quiet pyyaml' "${_wf}")" \
+  "preflight, the shards and the pull request's gate need the same setup, or the baselines go vacuous"
 }
 _section_twice() {
 t_case "a find string that matches TWICE is an error, not a silent partial edit"

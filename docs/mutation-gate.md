@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10174 entries** over **1257 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10188 entries** over **1258 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
 entries. That was a one-off measurement that scales with the manifest, not a current
 figure.
@@ -259,19 +259,9 @@ wheel/cache measurements require their own results.
 
 ### The mutation gate in CI, sharded
 
-**What happened**. The `preflight` job of `linux-x64.yml` (then `ubuntu26.04.yml`) ran
-every slug in one job with a 45-minute timeout. On `fd3a8e1f` it was killed inside the
-mutation gate. Nothing it had found was in the log. The report was buffered to the end,
-and Python block-buffers a piped stdout, so not even the gate's header arrived. Behind the
-timeout sat four deterministic reds, each a suite that failed unmutated and turned its
-entries into vacuous bites (CHANGELOG, 2026-09-23).
-
-**Why the gate got slow — a regression from `021d5bdd`.** fix11 ran one awk pass per rule.
-`test-critical-fixes.sh` ran the whole gate once or twice per knocked-out row, and 68
-entries re-ran that suite. On the runner it went from 4.4 s to 45-59 s, and it became 43%
-of the gate's serial cost. It is fixed at the source
-([`onnxruntime-single-source.md` § How G4 runs](onnxruntime-single-source.md#how-g4-runs-one-judging-pass));
-the timeout was not raised and CI does not sample.
+A slow suite is fixed at its source
+([`onnxruntime-single-source.md` § How G4 runs](onnxruntime-single-source.md#how-g4-runs-one-judging-pass)
+is one). The timeout is not raised, and these nightly jobs do not sample.
 
 **The current layout.** `preflight.sh` stays the one source of the slug:
 
@@ -286,6 +276,23 @@ for the `N` its jobs pass. Every `mutations` job repeats the preflight job's set
 pytest, PyYAML). Without them the baselines fail unmutated, as they once did. Each job
 still shards its slice over `--jobs` mirrors, and each job runs the baseline of every
 distinct command it holds.
+
+### The pull request check
+
+A pull request runs `preflight` and `submodule-cycles` as the nightly run does, plus
+`pr-mutations`: `verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"`, the
+pre-push hook's selection over the base branch ([§ The pre-push hook](#the-pre-push-hook)).
+It is the one sampled CI run, by owner decision. The selection is deterministic, and the
+nightly shards still prove every entry.
+
+- The checkout fetches full history. A shallow merge commit has no merge base, and the
+  diff exits 2.
+- No `--delegate-webgpu`: CI has the adapter.
+- `PR verdict` (`linux/scripts/pr-verdict.sh`) runs with `if: always()` and needs every
+  pull request job. A skipped required check counts as passed, so only `success` is
+  green. Branch protection on `develop` requires it.
+
+`test-hub-nightly.sh` holds the wiring; `test-pr-verdict.sh` holds the script.
 
 ### The Windows lane
 

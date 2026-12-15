@@ -40,11 +40,11 @@ docs/artifact-copy-completeness.md | long-share | 29.7
 docs/artifact-copy-completeness.md | ids-per-k | 4.5
 docs/artifact-copy-completeness.md | bold-per-k | 9.0
 docs/artifact-copy-completeness.md | words | 6117
-docs/branch-and-release-strategy.md | avg-sentence | 18.0
-docs/branch-and-release-strategy.md | long-share | 11.9
+docs/branch-and-release-strategy.md | avg-sentence | 17.9
+docs/branch-and-release-strategy.md | long-share | 11.8
 docs/branch-and-release-strategy.md | ids-per-k | 2.3
 docs/branch-and-release-strategy.md | bold-per-k | 10.3
-docs/branch-and-release-strategy.md | words | 3787
+docs/branch-and-release-strategy.md | words | 3784
 docs/build-cache-tiers.md | avg-sentence | 20.6
 docs/build-cache-tiers.md | long-share | 18.9
 docs/build-cache-tiers.md | ids-per-k | 5.3
@@ -67,8 +67,8 @@ docs/build-watch-list.md | avg-sentence | 17.6
 docs/build-watch-list.md | long-share | 7.9
 docs/build-watch-list.md | ids-per-k | 9.0
 docs/build-watch-list.md | bold-per-k | 17.0
-docs/ci-build-triggers.md | avg-sentence | 15.5
-docs/ci-build-triggers.md | long-share | 2.5
+docs/ci-build-triggers.md | avg-sentence | 15.2
+docs/ci-build-triggers.md | long-share | 2.4
 docs/ci-build-triggers.md | ids-per-k | 5.0
 docs/ci-build-triggers.md | bold-per-k | 3.0
 docs/code-quality-tooling.md | avg-sentence | 11.6
@@ -203,7 +203,7 @@ docs/mistral-vibe-glm-setup.md | avg-sentence | 12.9
 docs/mistral-vibe-glm-setup.md | long-share | 2.6
 docs/mistral-vibe-glm-setup.md | ids-per-k | 4.0
 docs/mistral-vibe-glm-setup.md | bold-per-k | 17.0
-docs/mutation-gate.md | words | 7480
+docs/mutation-gate.md | words | 7476
 docs/onnxruntime-single-source.md | avg-sentence | 16.8
 docs/onnxruntime-single-source.md | long-share | 7.8
 docs/onnxruntime-single-source.md | ids-per-k | 4.0

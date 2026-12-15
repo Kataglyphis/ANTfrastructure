@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — A hub pull request runs preflight and its own mutants, judged by `PR verdict`
+
+- PR #755 (437bf875e) left a pull request only the cheap jobs, and PR #745 then merged a hadolint SC2283 red and six `lib.iree-*` survivors unseen.
+- `linux-x64.yml` runs `preflight` on a pull request again, adds `pr-mutations` (`verify_mutations.py --push-range "origin/<base>...HEAD"`, the pre-push hook's selection) and an always-run `PR verdict` job over both and `submodule-cycles`, through `linux/scripts/pr-verdict.sh`. The nine shards stay nightly and unsampled. Owner decision: the one sampled CI run, scoped to the changed files ([the pull request check](docs/mutation-gate.md#the-pull-request-check)).
+- `pr-verdict.sh` and `nightly-verdict.sh` share `lib/needs-verdict.sh`. `test-pr-verdict.sh`, the PR cases of `test-hub-nightly.sh`, fifteen new mutants (`linux-lane.pr-*`, `linux-lane.needs-verdict-*`, `linux-lane.hub-preflight-on-pr`); `linux-lane.hub-preflight-not-on-pr` is gone with the behaviour it pinned. The sharded section of `mutation-gate.md` drops its incident history, which this file keeps.
+
 ## 2026-12-15 — An object built without sccache fails the step
 
 - The amd64 media log at develop `5a479554e` printed `Cache errors` 33, 6 and 25 and 16 "ran without the cache" compiles in green steps. On the host, with the pinned sccache 0.21.0, CMake and meson configure probes reproduce both: a probe for a missing header or a flag GCC lacks counts a cache error, and meson's `find_library` query (`-c --print-search-dirs`, no object) or a failing input counted a bypass. None of them lost a cache entry.
