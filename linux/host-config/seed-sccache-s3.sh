@@ -138,6 +138,10 @@ _seed_in_build_work() {
   mkdir -p "${out}"
   _seed_load_key || { _seed_say "no complete S3 key in the RUN's secret"; return 1; }
   seed_local_objects "${dir}" "${work}/skipped" > "${work}/local"
+  if [ ! -s "${work}/local" ]; then
+    _seed_say "the mounted sccache-<arch> cachemount holds no compile object; nothing to seed"
+    return 1
+  fi
   seed_bucket_objects > "${work}/remote" || return 1
   seed_plan "${work}/local" "${work}/remote" > "${work}/plan"
   _seed_summarize "${work}" "${out}/summary.env"
@@ -175,6 +179,7 @@ FROM ${SEED_IMAGE} AS seed
 ARG SEED_ARCH
 ARG SEED_DRY_RUN=1
 ARG SEED_WORKERS=32
+ARG SEED_RUN_ID
 RUN --mount=type=cache,target=/var/cache/sccache,id=sccache-${SEED_ARCH},ro \
     --mount=type=secret,id=sccache_s3,required=true \
     --mount=type=bind,source=seed-sccache-s3.sh,target=/seed/host-config/seed-sccache-s3.sh \
@@ -188,7 +193,9 @@ EOF
 
 # <arch> <dry 0|1>: one seed build; its summary lands in ${SEED_CTX}/out-<arch>-<dry>/summary.env.
 seed_build_arch() {
-  run_nerdctl_build "${NERDCTL_BIN:-nerdctl}" --no-cache --progress=plain "${SEED_SECRET_ARGS[@]}" \
+  # Never --no-cache: it resets every cache mount the build touches, and emptied the chain's sccache-<arch> once.
+  run_nerdctl_build "${NERDCTL_BIN:-nerdctl}" --progress=plain "${SEED_SECRET_ARGS[@]}" \
+    --build-arg "SEED_RUN_ID=$(date +%s%N)-$1-$2" \
     --build-arg "SEED_IMAGE=${SEED_IMAGE}" --build-arg "SEED_ARCH=$1" --build-arg "SEED_DRY_RUN=$2" \
     --build-arg "SEED_WORKERS=${SEED_WORKERS}" --output "type=local,dest=${SEED_CTX}/out-$1-$2" \
     -f "${SEED_CTX}/Dockerfile" "${SEED_CTX}"
@@ -225,7 +232,27 @@ _seed_plan_all() {
   printf '%s %s\n' "${objects}" "${bytes}"
 }
 
-# Every refusal before a build: a running chain, no cap, no key; 0 when the seed may plan.
+# <arch>: bytes in BuildKit's sccache-<arch> cachemount, nothing when it holds no such record.
+seed_cachemount_bytes() {
+  _disk_guard_du_json --filter type==exec.cachemount \
+    | jq -r --arg id "with id \"/sccache-$1\"" '[.[] | select((.description // "") | endswith($id)) | .size] | if length == 0 then empty else add end'
+}
+
+# A missing or empty record would have the seed mount a fresh, empty cachemount and report nothing to upload.
+_seed_cachemounts_present() {
+  local arch bytes
+  for arch in "${SEED_ARCH_LIST[@]}"; do
+    bytes="$(seed_cachemount_bytes "${arch}")"
+    if [ -z "${bytes}" ] || [ "${bytes}" -lt 1048576 ]; then
+      _seed_say "REFUSED: BuildKit holds no filled sccache-${arch} cachemount (${bytes:-no record}); build ${arch} first, or leave it out with --arches"
+      return 3
+    fi
+    _seed_say "sccache-${arch}: $(_seed_gib "${bytes}") GiB in BuildKit's cachemount"
+  done
+  return 0
+}
+
+# Every refusal before a build: a running chain, an empty cachemount, no cap, no key; 0 when the seed may plan.
 _seed_preconditions() {
   local busy
   busy="$(_disk_guard_build_procs)"
@@ -234,6 +261,7 @@ _seed_preconditions() {
     printf '%s\n' "${busy}" | sed 's/^/  /'
     return 3
   fi
+  _seed_cachemounts_present || return $?
   SEED_LIMIT="$(seed_limit_bytes)" || { _seed_say "no CAP_GB in linux/sccache-s3/sccache-evict.service"; return 2; }
   SEED_SECRET_ARGS=()
   _cross_build_append_sccache_s3_secret SEED_SECRET_ARGS

@@ -81497,5 +81497,45 @@
   "replace": "1",
   "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
   "why": "an object the bucket holds at the same size must not be uploaded again"
+ },
+ {
+  "id": "host.seed-sccache-s3-refuses-missing-cachemount",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "    if [ -z \"${bytes}\" ] || [ \"${bytes}\" -lt 1048576 ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "an arch with no sccache cachemount would have the seed create an empty one and report nothing to upload"
+ },
+ {
+  "id": "host.seed-sccache-s3-refuses-empty-cachemount",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "[ \"${bytes}\" -lt 1048576 ]",
+  "replace": "[ \"${bytes}\" -lt 0 ]",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "a fresh, empty record must not pass for a filled cache"
+ },
+ {
+  "id": "host.seed-sccache-s3-empty-mount-fails",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  if [ ! -s \"${work}/local\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "an empty mounted cache must fail the RUN, not read as a plan with nothing to seed"
+ },
+ {
+  "id": "host.seed-sccache-s3-never-no-cache",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  run_nerdctl_build \"${NERDCTL_BIN:-nerdctl}\" --progress=plain",
+  "replace": "  run_nerdctl_build \"${NERDCTL_BIN:-nerdctl}\" --no-cache --progress=plain",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "--no-cache resets the cachemount the seed reads, emptying the chain's compile cache"
+ },
+ {
+  "id": "host.seed-sccache-s3-run-id-busts-cache",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "ARG SEED_WORKERS=32\nARG SEED_RUN_ID\n",
+  "replace": "ARG SEED_WORKERS=32\n",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "without a per-run ARG the RUN replays a cached plan instead of reading the cache again"
  }
 ]

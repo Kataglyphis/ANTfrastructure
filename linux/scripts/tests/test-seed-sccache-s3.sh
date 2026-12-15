@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+t_skip_unless "jq, which the host mode reads the cachemount records with" command -v jq
 
 SEED="${TESTS_DIR}/../../host-config/seed-sccache-s3.sh"
 WORK="$(mktemp -d)"
@@ -105,6 +106,7 @@ _host() {
     source "${SEED}"
     seed_host_load >/dev/null 2>&1
     _disk_guard_build_procs() { printf '%s' "${FAKE_BUSY:-}"; }
+    _disk_guard_du_json() { cat "${FAKE_DU}"; }
     _cross_build_append_sccache_s3_secret() { local -n _a="$1"; _a+=(--secret "id=sccache_s3,src=${WORK}/secret"); }
     run_nerdctl_build() {
       local a arch="" dry="" dest=""
@@ -116,6 +118,9 @@ _host() {
         esac
       done
       printf 'build %s %s\n' "${arch}" "${dry}" >> "${WORK}/builds.log"
+      printf '%s\n' "$*" >> "${WORK}/build-args.log"
+      local ctx="${*: -1}"
+      cp "${ctx}/Dockerfile" "${WORK}/seed.Dockerfile"
       mkdir -p "${dest}"
       printf 'upload_objects=2\nupload_bytes=%s\n' "${FAKE_BYTES:-1024}" > "${dest}/summary.env"
     }
@@ -124,6 +129,12 @@ _host() {
 }
 
 GIB=1073741824
+# BuildKit's store as buildctl du prints it: filled sccache records for amd64 and arm64, and an unrelated one.
+_du() { python3 -c 'import json, sys; a = sys.argv[1:]; print(json.dumps([{"description": a[i], "size": int(a[i + 1])} for i in range(0, len(a), 2)]))' "$@" > "${WORK}/du.json"; }
+_du 'cached mount /var/cache/sccache from exec bash -lc x with id "/sccache-amd64"' 5000000000 \
+  'cached mount /var/cache/sccache from exec bash -lc x with id "/sccache-arm64"' 3000000000 \
+  'cached mount /var/cache/apt from exec bash -lc x with id "/apt-cache-riscv64"' 9000000000
+export FAKE_DU="${WORK}/du.json"
 CAP="$(sed -n 's/.*CAP_GB=\([0-9]*\).*/\1/p' "${TESTS_DIR}/../../sccache-s3/sccache-evict.service" | head -n 1)"
 
 t_case "the limit is half the cap the tracked eviction unit sets"
@@ -137,6 +148,27 @@ t_assert_eq 3 "$?" "the seed ran beside a chain"
 t_assert_eq 0 "$(t_count_lines "${WORK}/builds.log" 0)" "a build started beside a chain"
 t_assert_grep "${WORK}/host.txt" 'REFUSED: a chain or build is running'
 
+t_case "a missing or empty sccache-<arch> cachemount stops the seed before any build"
+rm -f "${WORK}/builds.log"
+_host --dry-run --arches amd64,riscv64
+t_assert_eq 3 "$?" "the seed ran with no sccache-riscv64 record"
+t_assert_eq 0 "$(t_count_lines "${WORK}/builds.log" 0)" "a build started for an arch with no cachemount"
+t_assert_grep "${WORK}/host.txt" 'no filled sccache-riscv64 cachemount \(no record\)'
+_du 'cached mount /var/cache/sccache from exec bash -lc seed with id "/sccache-amd64"' 4096
+_host --dry-run --arches amd64
+t_assert_eq 3 "$?" "an empty, fresh sccache-amd64 record passed for a filled one"
+_du 'cached mount /var/cache/sccache from exec bash -lc x with id "/sccache-amd64"' 5000000000 \
+  'cached mount /var/cache/sccache from exec bash -lc x with id "/sccache-arm64"' 3000000000
+_host --dry-run --arches amd64
+t_assert_grep "${WORK}/host.txt" 'sccache-amd64: 4\.7 GiB'
+
+t_case "an empty mounted cache fails the RUN rather than report nothing to seed"
+mkdir -p "${WORK}/empty"
+env PATH="${WORK}/bin:${PATH}" FAKE_LOG="${WORK}/curl.log" FAKE_LIST="${WORK}/list" SCCACHE_S3_SECRET_FILE="${WORK}/secret" \
+  bash "${SEED}" --in-build "${WORK}/empty" 1 4 "${WORK}/out-empty" > "${WORK}/out.txt" 2>&1
+t_assert_eq 1 "$?" "an empty cache read as a successful plan"
+t_assert_grep "${WORK}/out.txt" 'holds no compile object'
+
 t_case "a dry run plans each arch and uploads nothing"
 rm -f "${WORK}/builds.log"
 _host --dry-run --arches amd64,arm64
@@ -144,10 +176,15 @@ t_assert_eq 0 "$?" "the dry run failed: $(cat "${WORK}/host.txt")"
 t_assert_eq $'build amd64 1\nbuild arm64 1' "$(cat "${WORK}/builds.log")"
 
 t_case "a real run plans, then uploads each arch"
-rm -f "${WORK}/builds.log"
+rm -f "${WORK}/builds.log" "${WORK}/build-args.log"
 _host --arches amd64
 t_assert_eq 0 "$?" "the real run failed: $(cat "${WORK}/host.txt")"
 t_assert_eq $'build amd64 1\nbuild amd64 0' "$(cat "${WORK}/builds.log")"
+
+t_case "no build passes --no-cache, which resets the cachemount it reads; a fresh SEED_RUN_ID re-runs the RUN instead"
+t_assert_no_grep "${WORK}/build-args.log" '--no-cache'
+t_assert_eq 2 "$(grep -o 'SEED_RUN_ID=[^ ]*' "${WORK}/build-args.log" | sort -u | wc -l | tr -d ' ')" "the two builds did not get distinct run ids"
+t_assert_grep "${WORK}/seed.Dockerfile" '^ARG SEED_RUN_ID$'
 
 t_case "past half the cap the real run refuses without --allow-large; a dry run only says so"
 rm -f "${WORK}/builds.log"

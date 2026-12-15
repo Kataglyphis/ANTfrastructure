@@ -21,6 +21,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The sccache seed no longer empties the cache it reads
+
+- The first dry run of `seed-sccache-s3.sh` on the build host found 0 objects and left the chain's
+  `sccache-amd64` and `sccache-arm64` cachemounts empty. Its builds passed `--no-cache`, and BuildKit
+  0.35 resets every cache mount such a build touches. A probe on the host showed it: each `--no-cache`
+  build got a new, empty record for the same id, with or without `ro`.
+- The seed now forces its RUN with a per-run `SEED_RUN_ID` ARG instead, the nonce the Windows probes
+  use. It refuses an arch whose `sccache-<arch>` record is missing or under 1 MiB, and an empty mounted
+  cache fails the RUN. Five new mutants.
+- `linux/sccache-s3/README.md` states the 300 GiB cap and 310 GiB quota the eviction unit sets.
+
 ## 2026-12-15 — A Linux host can seed the shared sccache bucket
 
 - `linux/host-config/seed-sccache-s3.sh` is the Linux counterpart of `Copy-SccacheCacheToS3.ps1`.

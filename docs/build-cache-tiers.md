@@ -2140,16 +2140,17 @@ a timeout, a reset connection) under a compile burst loses the write for good.
 
 ### Seeding the bucket from a Linux host
 
-The Linux disk level is the cachemount `sccache-<arch>`, which only a build can mount. So
+The disk level is the cachemount `sccache-<arch>`, so
 `linux/host-config/seed-sccache-s3.sh` runs one build per arch, with it read-only.
 
 - `<k0>/<k1>/<key>` on disk is `<k0>/<k1>/<k2>/<key>` in S3; the preprocessor cache keeps its
   path. `preseed/`, `bazel/` and `.sccache_check` stay out.
-- An object the bucket holds at that size is skipped, so a rerun resumes.
+- What the bucket holds at that size is skipped.
 - curl's `--aws-sigv4` PUTs 1000 objects per process.
+- A fresh `SEED_RUN_ID` re-runs the RUN. `--no-cache` would empty the cachemount.
 
-Past half of `CAP_GB` (`sccache-evict.service`) a real run needs `--allow-large`: eviction would
-push out the other hosts' working set. It refuses while a build runs.
+Past half the evictor's `CAP_GB` it needs `--allow-large`: eviction would push out
+other hosts' objects. It refuses beside a build, or without a filled cachemount.
 
 ### The S3 level check
 

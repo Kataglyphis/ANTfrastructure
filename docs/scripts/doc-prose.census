@@ -45,7 +45,7 @@ docs/branch-and-release-strategy.md | long-share | 11.9
 docs/branch-and-release-strategy.md | ids-per-k | 2.3
 docs/branch-and-release-strategy.md | bold-per-k | 10.3
 docs/branch-and-release-strategy.md | words | 3787
-docs/build-cache-tiers.md | avg-sentence | 20.6
+docs/build-cache-tiers.md | avg-sentence | 20.5
 docs/build-cache-tiers.md | long-share | 18.8
 docs/build-cache-tiers.md | ids-per-k | 5.1
 docs/build-cache-tiers.md | bold-per-k | 8.4
@@ -399,7 +399,7 @@ linux/sccache-s3/README.md | avg-sentence | 15.2
 linux/sccache-s3/README.md | long-share | 4.1
 linux/sccache-s3/README.md | ids-per-k | 3.8
 linux/sccache-s3/README.md | bold-per-k | 5.4
-linux/sccache-s3/README.md | words | 3347
+linux/sccache-s3/README.md | words | 3309
 linux/scripts/tests/fixtures/migraphx-node-compute-info/README.md | avg-sentence | 18.2
 linux/scripts/tests/fixtures/migraphx-node-compute-info/README.md | long-share | 0.0
 linux/scripts/tests/fixtures/migraphx-node-compute-info/README.md | ids-per-k | 0.0
