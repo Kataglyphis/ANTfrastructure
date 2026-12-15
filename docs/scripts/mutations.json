@@ -81513,5 +81513,77 @@
   "replace": "  cmake_build_report_cache || true",
   "test": "bash linux/scripts/tests/test-lib-cmake-build.sh",
   "why": "cmake_build_main's job-end report must fail a green build that lost cache entries"
+ },
+ {
+  "id": "host.hooks-ci-exempt",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "  [ -z \"${CI:-}\" ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "CI runners have no hooks by design; the check must not fail them"
+ },
+ {
+  "id": "host.hooks-container-exempt",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "  [ \"${KATAGLYPHIS_IN_CONTAINER:-0}\" != 1 ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "inside the CI image the host-side run already checked, and an absolute hooks path does not exist there"
+ },
+ {
+  "id": "host.hooks-toplevel-only",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "  [ \"$(cd \"${top}\" && pwd -P)\" = \"$(cd \"${root}\" && pwd -P)\" ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "a fixture directory inside another checkout is not a clone of its own"
+ },
+ {
+  "id": "host.hooks-precommit-required",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "  [ ! -x \"$(_git_hooks_dir \"${root}\")/pre-commit\" ] || return 0",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "a clone without an executable pre-commit hook must be named, or its commits run no gate"
+ },
+ {
+  "id": "host.hooks-relative-from-root",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "*) printf '%s/%s\\n' \"$1\" \"$2\" ;;",
+  "replace": "*) printf '%s\\n' \"$2\" ;;",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "git resolves a relative core.hooksPath in the work tree, not in the caller's directory"
+ },
+ {
+  "id": "host.hooks-common-dir",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "  [ -n \"${set_to}\" ] || set_to=\"$(git -C \"$1\" rev-parse --git-common-dir)/hooks\"",
+  "replace": "  [ -n \"${set_to}\" ] || set_to=\"hooks\"",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "without core.hooksPath git runs the hooks in the common git directory"
+ },
+ {
+  "id": "host.run-image-hooks-checked",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "HOOKS_FIX=\"$(git_hooks_fix \"${REPO_ROOT}\" \"${_SCRIPT_DIR}/../..\")\"",
+  "replace": "HOOKS_FIX=\"\"",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "the runner is where agents pass; a hub clone without hooks must stop there"
+ },
+ {
+  "id": "host.run-image-hooks-hub-refuses",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"$(cd \"${_SCRIPT_DIR}/../..\" && pwd -P)\" != \"$(cd \"${REPO_ROOT}\" && pwd -P)\" ] \\\n    || die",
+  "replace": "  true \\\n    || die",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "a warning in a long test log is read by no one; the hub clone refuses"
+ },
+ {
+  "id": "host.run-image-hooks-consumer-warns",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"$(cd \"${_SCRIPT_DIR}/../..\" && pwd -P)\" != \"$(cd \"${REPO_ROOT}\" && pwd -P)\" ] \\\n    || die",
+  "replace": "  false \\\n    || die",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "a consumer keeps the warning-only rule its own gates follow"
  }
 ]

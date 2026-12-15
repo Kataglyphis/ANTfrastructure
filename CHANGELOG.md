@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — A clone without git hooks is named before it commits
+
+- Subagent clones had no `core.hooksPath`, so their commits and pushes ran no gate, and nothing said so. A clone does not inherit the setting `make hooks` writes.
+- `lib/git-hooks-check.sh` finds the hooks git would run (`core.hooksPath`, else the common `.git/hooks`) and looks for an executable `pre-commit`. `run-in-ci-image.sh` and `preflight.sh` refuse a hub clone without one and print the `git config` line; `run-in-ci-image.sh` on a consumer root warns once, as `run-lint-gates.sh` does. CI (`CI` set), the CI image container and a root that is no clone skip the check.
+- `test-git-hooks-check.sh` (a copied hub over a fake engine, a consumer clone, the helper), nine mutants (`host.hooks-*`, `host.run-image-hooks-*`); [`gate-operations.md` § Where the gates run](docs/gate-operations.md#where-the-gates-run).
+
 ## 2026-12-15 — The riscv64 libcamera binding takes the target python .pc from PKG_CONFIG_PATH
 
 - The riscv64 media stage of the develop chain failed again in libcamera: `ld.lld: error: /usr/local/lib/libpython3.15.so is incompatible with elf64-littleriscv`. The red build log was gone; `buildctl debug logs` recovered the step from BuildKit's build history.

@@ -121,7 +121,7 @@ docs/ftp-deploys.md | ids-per-k | 3.4
 docs/ftp-deploys.md | bold-per-k | 6.7
 docs/ftp-deploys.md | words | 3912
 docs/gate-history.md | words | 5835
-docs/gate-operations.md | words | 9199
+docs/gate-operations.md | words | 9068
 docs/gate-reports.md | words | 4490
 docs/gen1-riscv64-genai.md | avg-sentence | 19.1
 docs/gen1-riscv64-genai.md | long-share | 13.2
