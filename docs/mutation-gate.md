@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10191 entries** over **1259 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10196 entries** over **1259 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
 entries. That was a one-off measurement that scales with the manifest, not a current
 figure.
@@ -541,7 +541,7 @@ that, deleting the notice call left every suite, the registry and preflight gree
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 132 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 137 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the
@@ -585,13 +585,11 @@ gate's fixtures otherwise act on this repository ([failure-modes.md](linux-cross
 
 The commit hook samples and CI runs everything. The push hook catches recipes that stopped
 applying. `--stale-check` runs `applicable()` over every entry without running any test.
-It costs one read per target, not a suite run. It reports a missing target, a symlink
+It reports a missing target, a symlink
 target, a `find` string that matches zero times or more than once, and a no-op `replace`.
 
-What it does NOT do is ask whether a test can fail. The suite pins that: a manifest whose
-mutation the tests SURVIVE passes `--stale-check` and fails the gate. A caller that ran
-only the cheap pass and called it coverage would be the exact false green the gate exists
-to find.
+It does NOT ask whether a test can fail: a manifest whose mutation the tests SURVIVE
+passes `--stale-check` and fails the gate.
 
 `linux/host-config/git-hooks/pre-push` runs four steps, cheapest first, and stops at
 the first red:
@@ -604,7 +602,7 @@ the first red:
    two-line comment each reached `develop` that way.
 3. **`--stale-check` over the WHOLE manifest**, the only thing in the repo, outside CI,
    that reads every entry: under a second.
-4. **The mutation gate with `--push-range <remote>...<local> --delegate-webgpu`**, one
+4. **The mutation gate with `--push-range <base>...<local> --delegate-webgpu`**, one
    range per pushed ref. If its only failures are baselines already red on this host, and
    the clone sets `kataglyphis.imageRunner`, the hook proves those ids again through that
    command. That run decides (`linux/scripts/lib/hook-host-red.sh`). The pre-commit sample
@@ -612,9 +610,11 @@ the first red:
    Linux interpreter (CON338), a clone sets
    `git config kataglyphis.imageRunner "bash linux/scripts/run-in-ci-image.sh . -- bash -c"`.
 
-A new ref counts from `origin/develop`, or `origin/main` where no develop exists.
-A deleted ref proves nothing. `PREPUSH_MUTATION_JOBS` caps the gate's own default, one
-job per CPU.
+The base of a push to `develop` is its old tip. Any other ref's is its merge-base with
+`origin/develop`, as in the PR check, so a merged develop is not proved again. A missing
+`origin/develop` is fetched or the push stops; never `origin/main`. A deleted ref proves
+nothing. `PREPUSH_MUTATION_JOBS` caps the gate's own default, one job
+per CPU.
 
 **What a push proves.** `--push-range` selects entries whose target or test file the
 committed range changes. It also selects recipes the range adds or edits, since a new

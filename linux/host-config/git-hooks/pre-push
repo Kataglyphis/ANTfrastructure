@@ -17,9 +17,23 @@ _PY="${PREFLIGHT_PYTHON}"
 _root="$(git rev-parse --show-toplevel)"
 cd "${_root}"
 
-# A new ref grades what it adds to develop; main lags by hundreds of entries.
-_new_ref_base() {
-  if git rev-parse -q --verify origin/develop >/dev/null 2>&1; then echo origin/develop; else echo origin/main; fi
+# main lags develop by hundreds of entries, so a missing develop is fetched or refused, never swapped for main.
+_develop_base() {
+  if ! git rev-parse -q --verify origin/develop >/dev/null 2>&1 \
+    && ! git fetch -q origin "+refs/heads/develop:refs/remotes/origin/develop" >&2; then
+    echo "pre-push: origin/develop is missing and could not be fetched; refused before any proof -- git fetch origin develop" >&2
+    return 1
+  fi
+  echo origin/develop
+}
+
+_base=""
+# A branch that merged develop would otherwise re-prove develop's own commits.
+_range_from_develop() {
+  if [ -z "${_base}" ]; then
+    _base="$(_develop_base)" || exit 1
+  fi
+  _ranges+=("--push-range" "${_base}...$1")
 }
 
 _ranges=()
@@ -34,13 +48,17 @@ if [ ! -t 0 ]; then
         if ! git cat-file -e "${_rsha}^{commit}" 2>/dev/null; then
           echo "pre-push: ${_rref} moved to ${_rsha}, unknown here; refused before any proof -- git fetch && git rebase" >&2
           exit 1
-        fi
-        _ranges+=("--push-range" "${_rsha}...${_lsha}") ;;
-      *) _ranges+=("--push-range" "$(_new_ref_base)...${_lsha}") ;;
+        fi ;;
+    esac
+    case "${_rref}:${_rsha}" in
+      refs/heads/develop:*[!0]*) _ranges+=("--push-range" "${_rsha}...${_lsha}") ;;
+      *) _range_from_develop "${_lsha}" ;;
     esac
   done
 fi
-[ "${_refs}" -gt 0 ] || _ranges=("--push-range" "$(_new_ref_base)...HEAD")
+if [ "${_refs}" -eq 0 ]; then
+  _range_from_develop HEAD
+fi
 
 _dirty="$(git status --porcelain | grep -c . || true)"
 if [ "${_dirty}" -gt 0 ]; then

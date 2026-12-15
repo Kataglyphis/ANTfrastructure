@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The pre-push hook counts a branch from develop's merge-base
+
+- A branch that merged `origin/develop` was graded from its old remote tip, so the range held every develop commit the merge brought in: 265 entries selected, 166 failures, all develop's. A clone made from a worktree had no `origin/develop` and fell back to `origin/main`, about 3,500 entries.
+- Every ref but `develop` now counts from `origin/develop...<local>`, the PR check's range. A missing `origin/develop` is fetched; if the fetch fails the push stops. `origin/main` is never the base.
+- `test-mutation-push.sh` pushes a branch that merged a red develop entry, and a clone without `origin/develop`, through the real hook; `test-prepush-hook.sh` pins the ranges. Five mutants (`mutations.push-branch-counts-from-develop`, `-missing-develop-*`, `-no-base-stops`, `-every-ref-from-develop`); `mutations.push-new-ref-counts-from-develop` re-pointed. [`mutation-gate.md` § The pre-push hook](docs/mutation-gate.md#the-pre-push-hook).
+
 ## 2026-12-15 — `python-static --strict` reports no ruff finding
 
 - The nine findings the strict report listed are fixed: three import blocks sorted (I001), four `noqa: E402` that no gate enables removed (RUF100), `Pattern` from `re` (UP035) and one nested `if` joined (SIM102). No behaviour changes.

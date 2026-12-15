@@ -143,6 +143,52 @@ t_assert_eq "1" "${_rc}"
 t_assert_contains "${_out}" "refused before any proof"
 t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c 'bites')"
 
+_push_ref() { git -C "${_work}/repo" -c core.hooksPath="${HOOKS}" push -q origin "$1" 2>&1; }
+_has_ref() { git -C "${_work}/remote.git" rev-parse -q --verify "refs/heads/$1" >/dev/null && echo yes || echo no; }
+
+t_case "a branch that merged develop proves its own change, not develop's"
+_rig
+_g checkout -qb feat
+echo '# feat' >> "${_work}/repo/plain.sh"
+_g commit -qam feat
+_g push -q origin feat
+_g checkout -q develop
+# other-test.sh fails unmutated, like a develop entry already red there: selecting it fails the push.
+echo '# develop' >> "${_work}/repo/other.sh"
+_g commit -qam develop
+_g push -q origin develop
+_g checkout -q feat
+_g merge -q --no-edit develop
+_out="$(_push_ref feat)"; _rc=$?
+t_assert_eq "0" "${_rc}" "${_out}"
+t_assert_contains "${_out}" "--push-range origin/develop..."
+t_assert_contains "${_out}" "bites   probe.plain"
+t_assert_eq "0" "$(grep -c probe.other <<< "${_out}")" "the merge brought other.sh in from develop"
+t_assert_eq "$(_g rev-parse HEAD)" "$(git -C "${_work}/remote.git" rev-parse feat)"
+t_assert_contains "$(_gate --push-range origin/develop...HEAD)" "proved 1 of 1 selected" "the PR check's range selects what the hook does"
+
+t_case "a clone without origin/develop fetches it, and never counts from main"
+_rig
+_g push -q origin develop:main
+_g fetch -q origin
+_g update-ref -d refs/remotes/origin/develop
+_g checkout -qb feat
+echo '# feat' >> "${_work}/repo/plain.sh"
+_g commit -qam feat
+_out="$(_push_ref feat)"; _rc=$?
+t_assert_eq "0" "${_rc}" "${_out}"
+t_assert_contains "${_out}" "proved 1 of 1 selected"
+t_assert_eq "$(_tip)" "$(_g rev-parse refs/remotes/origin/develop)" "the hook fetched develop"
+git -C "${_work}/remote.git" symbolic-ref HEAD refs/heads/main
+git -C "${_work}/remote.git" update-ref -d refs/heads/develop
+_g update-ref -d refs/remotes/origin/develop
+_g checkout -qb feat2
+_out="$(_push_ref feat2)"; _rc=$?
+t_assert_eq "1" "${_rc}" "${_out}"
+t_assert_contains "${_out}" "origin/develop is missing and could not be fetched"
+t_assert_eq "0" "$(grep -c -e 'origin/main' -e 'bites' <<< "${_out}")" "main would select thousands of entries this push never touched"
+t_assert_eq "no" "$(_has_ref feat2)"
+
 t_case "a pwsh suite goes to CI on a host without pwsh, before its mutant's parse, and runs here where pwsh is"
 _rig
 echo 'GUARD=on' > "${_work}/repo/ps.sh"
