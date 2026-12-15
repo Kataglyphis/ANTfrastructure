@@ -335,11 +335,11 @@ docs/windows-cross-builds.md | long-share | 21.2
 docs/windows-cross-builds.md | ids-per-k | 7.6
 docs/windows-cross-builds.md | bold-per-k | 14.6
 docs/windows-cross-builds.md | words | 18573
-docs/windows-host-setup.md | avg-sentence | 19.2
-docs/windows-host-setup.md | long-share | 15.1
-docs/windows-host-setup.md | ids-per-k | 6.4
+docs/windows-host-setup.md | avg-sentence | 19.1
+docs/windows-host-setup.md | long-share | 15.0
+docs/windows-host-setup.md | ids-per-k | 6.2
 docs/windows-host-setup.md | bold-per-k | 12.0
-docs/windows-host-setup.md | words | 10800
+docs/windows-host-setup.md | words | 10653
 docs/windows-nvidia-runtime-evidence-2026-10-30.md | avg-sentence | 14.3
 docs/windows-nvidia-runtime-evidence-2026-10-30.md | long-share | 0.0
 docs/windows-nvidia-runtime-evidence-2026-10-30.md | ids-per-k | 0.0
