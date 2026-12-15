@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — Six IREE scratch mutants bite on Linux again
+
+- The linux-x64 mutation shard 2 failed six `lib.iree-scratch-*` and `lib.iree-bulk-*` entries as survivors. Their cases in `SourceBuild.IreeScratch.Tests.ps1` sat behind `if ($IsWindows)` since the bulk dirs became junctions, so on Linux the suite passed with each guarantee removed.
+- A portable case now drives `Resolve-IreeBuildDir` and `Clear-IreeBuildTree` against a stale mount and root. A `New-Item` stub records each junction, since off Windows `New-Item -ItemType Junction` makes nothing and reports no error. Five entries bite there.
+- The real-junction cases moved to `SourceBuild.IreeJunction.Tests.ps1`, marked for [the Windows lane](docs/mutation-gate.md#the-windows-lane): `LinkType` reads `Junction` only on Windows. `lib.iree-bulk-check-counts-junctions` names that suite. All six bite in the CI image and on the Windows host.
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
