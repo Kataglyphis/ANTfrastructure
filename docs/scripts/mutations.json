@@ -61824,8 +61824,8 @@
  {
   "id": "lint-gates.hook-fixture-mutation-workspace",
   "target": "linux/scripts/tests/test-consumer-hooks.sh",
-  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py linux/scripts/verify-shell-eol.sh\n",
-  "replace": "docs/scripts/mutation_push.py linux/scripts/verify-shell-eol.sh\n",
+  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
+  "replace": "docs/scripts/mutation_push.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
   "test": "bash linux/scripts/tests/test-consumer-hooks.sh",
   "why": "The real local consumer hook pair must retain every required mutation-runner companion. Removing its copied workspace module must fail clean-push and stale-recipe assertions; this does not qualify downloaded linters or public remotes."
  },
@@ -79872,7 +79872,9 @@
   "find": "-Python \"$env:PYTHON_BUILD_BIN\\python.exe\"",
   "replace": "-Python 'C:\\opt\\OrchestrANT\\.venv\\Scripts\\python.exe'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-pub-mutation.json",
-  "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage",
+  "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage"
+ },
+ {
   "id": "doc-prose.write-never-raises",
   "target": "linux/scripts/verify_doc_prose.py",
   "find": "    rows = {key: min(was, measured[key[0]][key[1]]) for key, was in census.items()",
@@ -80070,7 +80072,9 @@
   "find": " or not os.path.isfile(os.path.join(root, page)):",
   "replace": ":",
   "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
-  "why": "a page that is not there must stop the gate with its name",
+  "why": "a page that is not there must stop the gate with its name"
+ },
+ {
   "id": "cross-build.autopilot-seen-pair-skipped",
   "target": "linux/scripts/chain-autopilot.sh",
   "find": "    [ ! -e \"${AP_STATE}/attempts/${tip}.${arch}\" ] || continue",
@@ -80164,7 +80168,9 @@
   "find": "ap_run_id() { printf 'ap-%s' \"${1:0:12}\"; }",
   "replace": "ap_run_id() { printf 'ap-%s' \"$$\"; }",
   "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
-  "why": "the three arches of one commit share a run id, or the index's coherence gate refuses them",
+  "why": "the three arches of one commit share a run id, or the index's coherence gate refuses them"
+ },
+ {
   "id": "lib.build-guard-program-not-any-argument",
   "target": "linux/scripts/01-core/disk-guard.sh",
   "find": "      *) [[ \"${_DISK_GUARD_BUILD_SCRIPTS}\" == *\" ${1##*/} \"* ]]; return ;;",
@@ -80218,7 +80224,9 @@
   "find": "|| printf 'pidfile: chain-lifecycle.sh not found beside disk-guard.sh\\n'",
   "replace": "|| true",
   "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
-  "why": "a guard that cannot read the pidfile must refuse, not pass",
+  "why": "a guard that cannot read the pidfile must refuse, not pass"
+ },
+ {
   "id": "sccache.restore-action-mounts-sccache-alone",
   "target": ".github/actions/compiler-cache-restore/action.yml",
   "find": "default: 'sccache:/var/cache/sccache'",
@@ -80848,8 +80856,7 @@
   "find": "  here=\"$(pwd -P)\"\n",
   "replace": "  here=\"$(pwd)\"\n",
   "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
-  "why": "a root reached through a symlink, or named C:/... by native git, would never match the path it holds, and every hook would stop",
-  "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage"
+  "why": "a root reached through a symlink, or named C:/... by native git, would never match the path it holds, and every hook would stop"
  },
  {
   "id": "mutations.lane-marker-anchored",
@@ -80906,5 +80913,13 @@
   "replace": "                dbghelp)",
   "test": "bash linux/scripts/tests/test-corrosion-toolchain.sh",
   "why": "Rust 1.100's std imports WaitOnAddress and WakeByAddress* from synchronization.lib, so a Windows C++ consumer of a Rust staticlib fails to link without it"
+ },
+ {
+  "id": "mutations.registry-refuses-duplicate-keys",
+  "target": "docs/scripts/strict_json.py",
+  "find": "        if key in out:\n            raise DuplicateKey(",
+  "replace": "        if False:\n            raise DuplicateKey(",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k stale",
+  "why": "last-wins JSON lets a text merge join two mutants into one object, and the first never runs"
  }
 ]
