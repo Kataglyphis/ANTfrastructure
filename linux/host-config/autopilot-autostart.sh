@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keeps the chain autopilot as an enabled user unit that survives a reboot (--install | --uninstall | --status): docs/linux-host-setup.md#b12-chain-autopilot-autostart
+# Keeps the chain autopilot as an enabled user unit that survives a reboot (--install | --uninstall | --status): docs/chain-autopilot-autostart.md
 set -euo pipefail
 
 AS_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -84,7 +84,7 @@ as_render_unit() {
   [ -z "${AS_ARCHES}" ] || arches_arg=" --arches ${AS_ARCHES}"
   cat <<EOF
 [Unit]
-Description=Chain autopilot over ${AS_REMOTE}/${AS_BRANCH} (docs/linux-host-setup.md B12)
+Description=Chain autopilot over ${AS_REMOTE}/${AS_BRANCH} (docs/chain-autopilot-autostart.md)
 Wants=buildkit.service
 After=containerd.service buildkit.service rootless-binfmt.service
 ConditionPathExists=!${AS_STATE}/stop

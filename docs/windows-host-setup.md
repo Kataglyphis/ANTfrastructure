@@ -557,8 +557,8 @@ Verify: `setup` ends with `Locked Python quality environment is ready.`
 ### B8. Linux containers: WSL containers (`wslc`)
 
 Linux images run in `wslc` on this host, never in Rancher Desktop
-([why](linux-containers-on-windows.md)). Run it from a non-admin shell: wslc keeps its images per
-user, so the elevated `Install-NewHost.ps1` cannot set it up for you.
+([why](linux-containers-on-windows.md)). Run it non-admin: wslc keeps images per user, so the
+elevated `Install-NewHost.ps1` cannot set it up.
 
 ```pwsh
 pwsh -File windows\scripts\host\Install-Wslc.ps1 -ReportOnly   # plan
@@ -568,7 +568,7 @@ pwsh -File windows\scripts\host\Install-Wslc.ps1 -PullImage    # also pull the C
 
 The floor is `WSLC_MIN_VERSION` in `tool-pins.env`. Below it the script runs `wsl --update`, which
 asks for elevation itself, and fails if the update did not reach the floor. It names what Rancher
-Desktop left behind (its WSL distros and data folder) and removes nothing; see
+Desktop left behind and removes nothing; see
 [Moving off Rancher Desktop](linux-containers-on-windows.md#moving-off-rancher-desktop).
 
 It also installs the daily storage task through `Install-WslcMaintenance.ps1`. The session disk
@@ -578,26 +578,9 @@ Verify: `Test-HostSetup.ps1` prints `[PASS] wslc <version> runs Linux containers
 `[PASS] wslc storage task ... is registered`. A missing wslc, a missing task or a Rancher leftover
 only warns there, since the Windows image build needs none of them.
 
+A WSL build distro starts at logon through [a task](chain-autopilot-autostart.md#the-windows-logon-task).
+
 ---
-
-### B9. Start the WSL build distro at logon
-
-A Linux build host that is a WSL distro runs nothing after a reboot until something starts the
-distro. The chain autopilot's unit needs that start
-([`linux-host-setup.md` § B12](linux-host-setup.md#b12-chain-autopilot-autostart)). Non-admin:
-
-```pwsh
-pwsh -File windows\scripts\host\Install-WslAutostartTask.ps1 -Distro Ubuntu-26.04 -ReportOnly
-pwsh -File windows\scripts\host\Install-WslAutostartTask.ps1 -Distro Ubuntu-26.04
-pwsh -File windows\scripts\host\Install-WslAutostartTask.ps1 -Distro Ubuntu-26.04 -Uninstall
-```
-
-- The task `ANTfrastructure WSL autostart` runs `wsl.exe -d <distro> --exec /bin/true` at your
-  logon, as you, without elevation. The distro's systemd then starts its enabled user units.
-- `/bin/true` returns at once. The distro stays up only with `instanceIdleTimeout=-1` under
-  `[general]` in `%USERPROFILE%\.wslconfig`. The script refuses to register without it, and it
-  refuses a distro that `wsl.exe -l` does not list.
-- It starts at logon, not at boot: after a reboot nothing runs until you log on.
 
 ## Phase C — Build-service tuning [admin]
 

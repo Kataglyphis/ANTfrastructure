@@ -877,9 +877,8 @@ and the key is stored unchecked. `--clear` removes the file.
 
 ### B10. Ghost-watch
 
-A build host runs for days, and an orphaned process runs with it. On 2026-10-21 this host
-had a test fixture spinning at 100 % for 2.8 days and 24 headless Chromes holding 22 GB,
-all left behind by interrupted test runs. What stops new ones is in the repo: `run-tests.sh`
+A build host runs for days, and an orphaned process runs with it
+([B11](#b11-background-jobs-and-test-processes) names the two that did). What stops new ones is in the repo: `run-tests.sh`
 and the mutation gate kill each test's process group when it ends, times out or the run is
 interrupted, and agents start background jobs as systemd units
 ([B11](#b11-background-jobs-and-test-processes)). Ghost-watch is the safety net for what still slips through.
@@ -914,7 +913,8 @@ transcript. Each was a child that outlived whatever started it. So:
    your PATH. A bare unit starts without the user's tool directory, so preflight lost uv. Then `systemctl --user list-units
    '<prefix>*'` shows what runs, `systemctl --user stop <name>` ends it with every child, and
    nothing outlives its bound. A job meant to outlive the session (a chain, a watcher) says so in
-   its handoff, by unit name.
+   its handoff, by unit name. One meant to outlive a reboot is an enabled unit
+   ([the autopilot's](chain-autopilot-autostart.md)).
 2. A test fixture ends on its own. A spin or a sleep has a bound (`while [ "${SECONDS}" -lt 60 ]`,
    `sleep 60`). A fixture that only a kill can end outlives every interrupted run.
    `run-tests.sh` gives each suite its own `TMPDIR` and fails one that leaves an entry there. Use
@@ -932,43 +932,6 @@ transcript. Each was a child that outlived whatever started it. So:
 
 `linux/host-config/ghost-watch.sh` is the net under all four
 ([B10](#b10-ghost-watch)).
-A loop meant to survive a reboot is an enabled unit, not a transient one
-([B12](#b12-chain-autopilot-autostart)).
-
-### B12. Chain autopilot autostart
-
-A loop started with `run-user-unit.sh` is a transient unit, and a reboot or `wsl --shutdown`
-removes it. `linux/host-config/autopilot-autostart.sh` writes an enabled unit instead. Non-root,
-from a login shell, so the unit keeps a `PATH` that reaches nerdctl:
-
-```bash
-linux/host-config/autopilot-autostart.sh --install --arches arm64   # write, enable, start
-linux/host-config/autopilot-autostart.sh                             # status
-linux/host-config/autopilot-autostart.sh --uninstall
-```
-
-- **The unit** is `chain-autopilot.service`. It runs `chain-autopilot.sh run` from the runner
-  checkout (`--runner`, default `~/ap-runner`), with state in `--state-dir` (default
-  `<runner>/logs/autopilot`). A missing runner is added as a detached worktree of the checkout
-  the installer runs from.
-- **The runner moves only at a unit start.** Each chain already gets its own worktree at the
-  tip, so the runner carries only the loop. The start step fetches the remote branch and
-  detaches the runner there. It refuses a runner with local changes, a failed fetch, and a state
-  lock another loop holds; the unit then fails and retries. The start step runs the installer's
-  own copy, so that checkout must stay.
-- **Restarts are safe.** `Restart=on-failure` starts after 5 minutes, growing to an hour, never
-  in a hot loop. `chain-autopilot.sh stop` ends the loop with status 0, so it stays ended, and
-  the stop file keeps the unit from starting after a reboot too. `--install` clears it.
-- **Install never restarts a running unit**, which would kill its chain. The new unit file
-  applies at the next start.
-- **Linger is required.** Without it the user manager waits for a login that a booted WSL
-  never makes. `--install` turns linger on, and fails with `sudo loginctl enable-linger <user>`
-  when logind refuses.
-- **On WSL**, Windows must start the distro after a logon:
-  [`windows-host-setup.md` § B9](windows-host-setup.md#b9-start-the-wsl-build-distro-at-logon).
-
-Not covered: a chain that a reboot interrupts. Its attempt stays recorded, so the loop does not
-retry that arch on the same commit.
 
 ## Phase C — Performance mode
 
