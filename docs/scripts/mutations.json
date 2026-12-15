@@ -81261,8 +81261,8 @@
  {
   "id": "windows-lane.cleanup-build-tree-root-not-protected",
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
-  "find": "if (Test-Protected $root) { throw",
-  "replace": "if ($false) { throw",
+  "find": "if (Test-Protected $root) { throw \"Build-tree root",
+  "replace": "if ($false) { throw \"Build-tree root",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
   "why": "a protected root as build-tree root would offer its children for deletion"
  },
@@ -81453,7 +81453,7 @@
  {
   "id": "windows-lane.cleanup-scratch-outside-worktree",
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
-  "find": "        if (-not $tree.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) {",
+  "find": "        if (-not (Test-PathInFolder -Path $tree -Folder $Folder)) {",
   "replace": "        if ($false) {",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
   "why": "deleting a main repo would break its worktree outside the folder"
