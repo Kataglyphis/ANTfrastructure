@@ -479,18 +479,21 @@ _DISK_GUARD_IMAGE_PRUNES=0
 
 _disk_guard_nerdctl() { nerdctl "$@"; }
 
-# This chain's cross-* stage tags, newest first (CreatedAt sorts lexically), minus protected ones.
+# <protected newline list> [max]: this chain's cross-* stage tags, newest first (CreatedAt sorts lexically), minus protected ones.
 _disk_guard_image_candidates() {
-  local protected_nl="$1" line tag
-  _disk_guard_nerdctl images --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' 2>/dev/null \
-    | sort -r \
-    | while IFS= read -r line; do
-        tag="${line#*$'\t'}"
-        case "${tag}" in *:cross-*) ;; *) continue ;; esac
-        case "${tag}" in *"<none>"*) continue ;; esac
-        printf '%s\n' "${protected_nl}" | grep -qxF -- "${tag}" && continue
-        printf '%s\n' "${tag}"
-      done
+  local protected_nl="$1" max="${2:-0}" listing line tag n=0
+  # Listed whole and cut here: a reader that closed early (| head -1) left the producer writing into a closed pipe.
+  listing="$(_disk_guard_nerdctl images --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' 2>/dev/null | sort -r)" || listing=""
+  while IFS= read -r line; do
+    tag="${line#*$'\t'}"
+    case "${tag}" in *:cross-*) ;; *) continue ;; esac
+    case "${tag}" in *"<none>"*) continue ;; esac
+    case $'\n'"${protected_nl}"$'\n' in *$'\n'"${tag}"$'\n'*) continue ;; esac
+    printf '%s\n' "${tag}"
+    n=$(( n + 1 ))
+    if [ "${max}" -gt 0 ] && [ "${n}" -ge "${max}" ]; then break; fi
+  done <<< "${listing}"
+  return 0
 }
 
 # May the image lever run? Every refusal names itself.
@@ -529,7 +532,7 @@ _disk_guard_image_store_fallback() {
   local guard=0
   while [ "${step}" -lt "${target_gb}" ] && [ "${guard}" -lt "${_DISK_GUARD_IMAGE_MAX_REMOVALS:-50}" ]; do
     guard=$(( guard + 1 ))
-    tag="$(_disk_guard_image_candidates "${protected}" | head -1)"
+    tag="$(_disk_guard_image_candidates "${protected}" 1)"
     [ -n "${tag}" ] || break
     # Protect every attempted tag: one that survives its rmi would otherwise head the list forever.
     protected="${protected}
@@ -627,4 +630,36 @@ _disk_guard_runtime_lane_need_gb() {
   [ "${n_arch}" -ge 1 ] || n_arch=1
   [ "${parallel}" = "1" ] && conc="${n_arch}"
   printf '%s' $(( per_arch * conc ))
+}
+
+# Measured stage need: docs/build-cache-tiers.md#323-the-pre-stage-gate-aims-at-the-measured-need
+_disk_guard_stage_need_file() {
+  printf '%s' "${XDG_STATE_HOME:-${HOME:-/root}/.local/state}/kataglyphis/chain-stage-disk-need.tsv"
+}
+
+# <csv> <since epoch>: the lowest disk_avail_gb the resource monitor sampled since then; empty without a sample.
+_disk_guard_csv_min_free_gb() {
+  [ -r "${1:-}" ] || return 0
+  awk -F, -v t="${2:-0}" '
+    NR == 1 { for (i = 1; i <= NF; i++) if ($i == "disk_avail_gb") c = i; if (!c) exit; next }
+    $1 >= t && $c ~ /^[0-9]+$/ { if (m == "" || $c + 0 < m) m = $c + 0 }
+    END { if (m != "") print m }' "$1" 2>/dev/null || true
+}
+
+# <file> <stage> <arch key> <free GB at start> <lowest free GB>: appends what the stage consumed at its peak.
+_disk_guard_stage_need_record() {
+  local file="$1" stage="$2" key="$3" start="$4" low="$5" drop
+  case "${start}${low}" in ''|*[!0-9]*) return 0 ;; esac
+  drop=$(( start - low ))
+  [ "${drop}" -ge 0 ] || drop=0
+  mkdir -p "$(dirname "${file}")" 2>/dev/null || return 0
+  printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${stage}" "${key}" "${drop}" >> "${file}" 2>/dev/null || true
+}
+
+# <file> <stage> <arch key>: the largest of the last five recorded peaks for that stage and arch set; empty when none.
+_disk_guard_stage_need_gb() {
+  [ -r "${1:-}" ] || return 0
+  awk -F'\t' -v s="$2" -v k="$3" '
+    $2 == s && $3 == k && $4 ~ /^[0-9]+$/ { r[n++ % 5] = $4 + 0 }
+    END { if (!n) exit; m = 0; for (i in r) if (r[i] > m) m = r[i]; print m }' "$1" 2>/dev/null || true
 }

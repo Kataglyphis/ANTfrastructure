@@ -96,9 +96,9 @@ until its 90- or 300-second limit.
 
 **Symptom.** The libcamera `_libcamera.so` link names the build host's x86-64 libpython.
 
-**Cause.** Meson takes `python-3.15-embed.pc` from the cross file's `pkg_config_libdir`. That list starts with the build host's `/usr/local/lib/pkgconfig`, so the amd64 copy wins over the target's.
+**Cause.** pkg-config searches `PKG_CONFIG_PATH` before the cross file's `pkg_config_libdir`. The media stage's `PKG_CONFIG_PATH` names the build host's `/usr/local/lib/pkgconfig`, so its amd64 `python-3.15.pc` wins.
 
-**Fix.** The libcamera step puts the target Python's pkg-config dir first in that list. It also pins `PYTHON_CROSS_ACTIVE_ROOT` and fails before Meson when no target Python is ready. The mechanism is in [shared-script-libraries.md § Shared cross-Python path lookup](shared-script-libraries.md#shared-cross-python-path-lookup).
+**Fix.** `cross_prepend_target_python_pkg_config_path` puts the target's pkg-config dir first; the libcamera step also fails before Meson when no target Python is ready. See [shared-script-libraries.md § Shared cross-Python path lookup](shared-script-libraries.md#shared-cross-python-path-lookup).
 
 ### `libxml2.so: error adding symbols: file in wrong format` in the arm64 LLVM link
 
