@@ -79,6 +79,14 @@ t_assert_eq "3" "${rc}" "the build's own status is the exit status"
 t_assert_contains "${out}" "STATS-PRINTED" "the stats print at the job end, not only after a green build"
 lc_pass build
 
+t_case "a green build whose cache report fails exits 1; a red build keeps its own status"
+lc_call out rc "${LIB}" "${ENV}; dump_compiler_cache_stats() { echo LOST; return 1; }; cmake_build_main --preset rel --parallel 1"
+t_assert_eq "1" "${rc}" "an object built without the cache fails a green build"
+lc_fail build 3
+lc_call out rc "${LIB}" "${ENV}; dump_compiler_cache_stats() { echo LOST; return 1; }; cmake_build_main --preset rel --parallel 1"
+t_assert_eq "3" "${rc}" "the build's own failure wins"
+lc_pass build
+
 t_case "a bypass count left by an earlier build is cleared before this build, so it cannot leak into the stats"
 lc_call out rc "${LIB}" "${ENV}; mkdir -p \"\${TMPDIR}\"; printf 'stale\n' > \"\${TMPDIR}/sccache-fallbacks.log\"; dump_compiler_cache_stats() { if [ -e \"\${TMPDIR}/sccache-fallbacks.log\" ]; then echo STALE-LEFT; else echo CLEAN; fi; }; cmake_build_main --preset rel --parallel 1"
 t_assert_contains "${out}" "CLEAN" "the stale count is gone before the build runs"
