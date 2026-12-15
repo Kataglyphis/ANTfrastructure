@@ -81361,5 +81361,13 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtKleidiai.Tests.ps1 -ResultFile logs/code-quality/kai-asm-mutation.json",
   "why": "a failed preprocess assembles a stale or missing .i instead of failing the build"
+ },
+ {
+  "id": "mutations.fused-entry-refused",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if repeated:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-mutation-parse.sh",
+  "why": "a merge that fuses two entries silently drops the first id and its mutant"
  }
 ]
