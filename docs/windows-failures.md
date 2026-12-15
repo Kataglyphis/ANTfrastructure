@@ -97,7 +97,7 @@ and reverses them to the canonical export; it proves no plugin compilation.
 
 **Cause.** **The CNI `.conf` is missing** — buildkitd then gives the container NO NETWORK ADAPTER AT ALL (not a DNS fault). Confirm in 30 s with a probe RUN: `ipconfig` prints nothing and a raw TCP connect to a literal IP fails *"unreachable network"*; the containerd debug log shows the `HcsCreateComputeSystem` spec with no networking block. Usual cause: someone "converted" `0-containerd-nat.conf` → `.conflist` to fix nerdctl (it cost a launched chain). The subnet-drift guard does NOT catch this and stays green.
 
-**Fix.** Restore it (admin): `pwsh -File windows\scripts\host\Set-ContainerdConfig.ps1` derives the `.conf` from the `.conflist` (never hand-edit a copy — [invariant](windows-build-invariants.md#the-cni-conf-is-derived-from-the-conflist-not-hand-edited)), then `Restart-Service buildkitd -Force`. **Keep BOTH files** — buildkitd needs `.conf`, nerdctl needs `.conflist`. `Build-Buildkit.ps1` now fail-fasts (`Get-CniConfFormIssue`) and `Test-HostSetup.ps1` FAILs on a missing `.conf`.
+**Fix.** Re-derive the `.conf` with `Set-ContainerdConfig.ps1` (admin) and restart buildkitd; keep both files. The procedure: [`windows-host-setup.md` § A5](windows-host-setup.md#a5-cni-nat-conf-required--run-steps-have-no-network-without-it).
 
 ### `The remote name could not be resolved` — CNI nat subnet drift
 
