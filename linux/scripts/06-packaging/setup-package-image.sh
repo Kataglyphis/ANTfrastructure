@@ -25,6 +25,8 @@ source /opt/scripts/packaging/package-image-wiring.sh
 # install_pwsh's verified downloads.
 # shellcheck source=linux/scripts/01-core/downloads.sh
 source /opt/scripts/core/downloads.sh
+# shellcheck source=linux/scripts/01-core/ubuntu-mirror.sh
+source /opt/scripts/core/ubuntu-mirror.sh
 # shellcheck source=linux/scripts/06-packaging/intel-npu-driver.sh
 source /opt/scripts/packaging/intel-npu-driver.sh
 # The pins this stage reads: the build's own COPY of 01-core, under the orchestrator's forwarded ARG/ENV values.
@@ -674,7 +676,7 @@ main() {
     [ -n "${gcc_major}" ] || { echo "ERROR: GCC_VERSION is required" >&2; exit 1; }
 
     bash /opt/scripts/03-media/final/install-deps.sh
-    apt-get update
+    apt_update_retry apt-get update
 
     install_staged_target_python "${python_mm}"
     local -a _dev_packages=()

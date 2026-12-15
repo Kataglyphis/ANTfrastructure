@@ -23,6 +23,7 @@ ubuntu_default_ports_mirror_url() { echo ports; }
 ubuntu_arch_uses_ports() { [ \"\$1\" != amd64 ]; }
 ubuntu_write_deb822_source() { echo \"WRITE \$1 \$2 \$4\"; : > \"\$1\"; }
 apt-get() { echo \"APT \$*\"; }
+apt_update_retry() { \"\$@\"; }
 ${_fns}
 _python_cross_has_apt_index() { compgen -G '${_work}/lists/*_binary-'\"\$1\"'_Packages*' >/dev/null; }
 _python_cross_target_apt_index arm64 resolute" 2>&1

@@ -35,6 +35,7 @@ KNOWN_SLUGS=(crlf-guard shellcheck stdout-returns copy-coverage context-paths cr
              masked-decls \
              trailing-conditional \
              knob-order \
+             apt-update-retry \
              comment-size \
              code-size \
              code-complexity \
@@ -224,6 +225,8 @@ run_check masked-decls "masked declarations" ${PREFLIGHT_PYTHON} linux/scripts/v
 run_check trailing-conditional "trailing-conditional returns" ${PREFLIGHT_PYTHON} linux/scripts/verify_trailing_conditional.py
 # A knob defaulted inside one function and read before it runs stops a chain hours in under set -u.
 run_check knob-order "knob default order" ${PREFLIGHT_PYTHON} linux/scripts/verify_knob_order.py
+# One bare apt-get update against a syncing mirror fails a chain hours in.
+run_check apt-update-retry "apt update routing" ${PREFLIGHT_PYTHON} linux/scripts/verify_apt_update_routing.py
 run_check comment-size "comment block size" ${PREFLIGHT_PYTHON} linux/scripts/verify_comment_size.py
 run_check code-size "code size (functions + files)" ${PREFLIGHT_PYTHON} linux/scripts/verify_code_size.py
 run_check code-complexity "cyclomatic complexity + nesting" ${PREFLIGHT_PYTHON} linux/scripts/verify_code_complexity.py

@@ -5,6 +5,8 @@ set -euo pipefail
 # Mirror rewrite before any apt access (no-op unless USE_FAST_UBUNTU_MIRROR).
 _SETUP_CUDA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 bash "${_SETUP_CUDA_DIR}/use-fast-ubuntu-mirror.sh"
+# shellcheck source=./ubuntu-mirror.sh
+source "${_SETUP_CUDA_DIR}/ubuntu-mirror.sh"
 
 # The build host's component carries tools that run here; a foreign target's libs come from the cross repo.
 cuda_repo_component() {
@@ -58,4 +60,4 @@ if [ -n "${CUDA_CROSS_COMPONENT}" ]; then
   echo "CUDA cross repo enabled for TARGET_ARCH=${TARGET_ARCH:-?}: ${NV_DISTRO}/${CUDA_CROSS_COMPONENT}"
 fi
 
-apt-get update -qq
+apt_update_retry apt-get update -qq
