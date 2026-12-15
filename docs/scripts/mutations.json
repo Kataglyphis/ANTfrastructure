@@ -37761,6 +37761,14 @@
   "why": "switch 0 with the Samsung library still in the build graph would pass, so the switch could be silently ignored"
  },
  {
+  "id": "android-env.addon-samsung-switch-dropped",
+  "target": "linux/Dockerfile.android-addon",
+  "find": "    LITERT_SAMSUNG_DISPATCH=${LITERT_SAMSUNG_DISPATCH} \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "build-android.sh in the add-on would see an empty switch and fail with 'is not 0 or 1'"
+ },
+ {
   "id": "renovate.pin-sweep-rides-the-report",
   "target": "linux/scripts/renovate-local.sh",
   "find": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_flet_lock; report_pin_coverage ;;\n",
