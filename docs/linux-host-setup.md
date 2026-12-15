@@ -922,8 +922,7 @@ transcript. Each was a child that outlived whatever started it. So:
    your PATH. A bare unit starts without the user's tool directory, so preflight lost uv. Then `systemctl --user list-units
    '<prefix>*'` shows what runs, `systemctl --user stop <name>` ends it with every child, and
    nothing outlives its bound. A job meant to outlive the session (a chain, a watcher) says so in
-   its handoff, by unit name. One meant to outlive a reboot is an enabled unit
-   ([the autopilot's](chain-autopilot-autostart.md)).
+   its handoff, by unit name. One meant to outlive a reboot is an enabled unit.
 2. A test fixture ends on its own. A spin or a sleep has a bound (`while [ "${SECONDS}" -lt 60 ]`,
    `sleep 60`). A fixture that only a kill can end outlives every interrupted run.
    `run-tests.sh` gives each suite its own `TMPDIR` and fails one that leaves an entry there. Use
