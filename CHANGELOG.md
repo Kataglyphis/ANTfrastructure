@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — A moved docs page that consumers link leaves a stub for 90 days
+
+- A page that `consumer-doc-links.txt` names keeps a stub at its old path when it is renamed or deleted. The first line is `<!-- moved-to: <page>.md; until: <date> -->`, the body links the new page, and every anchor the list records stays as an `<a id>`. A page the list does not name may go without one.
+- `doc-links` already fails when a listed page or anchor is gone; its finding now points at the stub rule. The new preflight and commit-hook gate `doc-moves` (`docs/scripts/verify_doc_moves.py`) checks each stub: its marker parses, its target is a live page that it links, and its date has not passed and lies at most 90 days ahead. An expired stub names the consumers the list still records.
+- The 90 days are never extended. No stub ships now: no consumer links `rancher-desktop-linux-containers.md` any more.
+- 12 `test-doc-moves.sh` cases, 13 mutants (`doc-moves.*`) and `doc-links.consumer-hint-names-stub-rule`; [`writing-docs.md` § Moving or deleting a page](docs/writing-docs.md#moving-or-deleting-a-page).
+
 ## 2026-12-15 — The comment-size and code-dupes gates pass again after #811
 
 - `TestHarness.psm1` loses the stale two-line comment above `New-TestToolShim`; its why, the colon split under `pwsh -File`, stays in the one line left.

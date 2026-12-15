@@ -44097,6 +44097,118 @@
   "why": "the number must name a numbered section of the page, or any digit after the sign makes a reference pass"
  },
  {
+  "id": "doc-moves.expiry-unchecked",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    if until < today:\n",
+  "replace": "    if until < today - dt.timedelta(days=1):\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a stub past its date must fail, so stubs fall away after the window"
+ },
+ {
+  "id": "doc-moves.expiry-last-day-passes",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    if until < today:\n",
+  "replace": "    if until <= today:\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "the until date is the stub's last valid day, not the first expired one"
+ },
+ {
+  "id": "doc-moves.window-unchecked",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    elif (until - today).days > MAX_DAYS:\n",
+  "replace": "    elif (until - today).days > MAX_DAYS + 1:\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a date far ahead would keep a stub forever; the window is 90 days, never extended"
+ },
+ {
+  "id": "doc-moves.expired-names-consumers",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    if who:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "an expired stub that consumers still link cannot just be deleted; the finding names who must move first"
+ },
+ {
+  "id": "doc-moves.linked-by-anchor-rows",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "if target.partition(\"#\")[0] == rel for n in names",
+  "replace": "if target == rel for n in names",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a consumer that links only a heading of the page still links the page"
+ },
+ {
+  "id": "doc-moves.list-is-read",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    links = load(LIST, bootstrap=True)\n",
+  "replace": "    links: Links = {}\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "the list is the only record of who still links a stub"
+ },
+ {
+  "id": "doc-moves.stub-is-first-line-only",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    return text.split(\"\\n\", 1)[0].strip().startswith(MARKER_LEAD)\n",
+  "replace": "    return MARKER_LEAD in text\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "only the first line makes a page a stub; a page quoting the marker is no stub"
+ },
+ {
+  "id": "doc-moves.target-missing",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    if key not in pages:\n        findings.append(f\"[target]  {rel} -> {target}  (no such page)\")\n",
+  "replace": "    if key not in pages:\n        pass\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a stub pointing at no page sends consumers nowhere"
+ },
+ {
+  "id": "doc-moves.target-is-stub",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    elif is_stub_text(pages[key]):\n",
+  "replace": "    elif False:\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a chain of stubs expires link by link; a stub points at the live page"
+ },
+ {
+  "id": "doc-moves.target-unlinked",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    if target not in {m.group(1).partition(\"#\")[0] for m in MD_LINK.finditer(text)}:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "the marker is invisible on a rendered page; the reader needs the link"
+ },
+ {
+  "id": "doc-moves.relative-target",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    key = posixpath.normpath(posixpath.join(posixpath.dirname(rel), target))\n",
+  "replace": "    key = posixpath.join(posixpath.dirname(rel), target)\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a target in a parent directory (../page.md) must resolve, not read as missing"
+ },
+ {
+  "id": "doc-moves.malformed-marker",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "        return [f\"[marker]  {rel}: first line is not '{MARKER_FORMAT}'\"]\n",
+  "replace": "        return []\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a marker that does not parse leaves a stub with no date and no target"
+ },
+ {
+  "id": "doc-moves.bad-date",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "        return [f\"[marker]  {rel}: until {until_text} is no date\"]\n",
+  "replace": "        return []\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a date that does not exist never expires"
+ },
+ {
+  "id": "doc-links.consumer-hint-names-stub-rule",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "(leave a stub at the old path: docs/writing-docs.md#moving-or-deleting-a-page)",
+  "replace": "(keep it)",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a vanished consumer target is fixed by a stub in the agreed shape; the finding must say where that shape is written"
+ },
+ {
   "id": "bench-history.failed-download-retried",
   "target": "linux/scripts/bench-history.py",
   "find": "    for attempt in range(DOWNLOAD_TRIES):",

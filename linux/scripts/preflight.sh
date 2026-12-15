@@ -50,7 +50,7 @@ KNOWN_SLUGS=(crlf-guard shellcheck stdout-returns copy-coverage context-paths cr
              shared-config \
              cmake-format \
              cmake-presets \
-             doc-links doc-dupes doc-prose sbom)
+             doc-links doc-dupes doc-moves doc-prose sbom)
 
 _in_csv() {  # _in_csv needle csv
   local needle="$1" csv="$2" item
@@ -192,6 +192,9 @@ if [ -f docs/scripts/verify_doc_dupes.py ]; then
 else
   run_check doc-dupes "docs duplication"          bash -c 'echo "docs/scripts/verify_doc_dupes.py MISSING (moved/renamed? update preflight.sh)" >&2; exit 1'
 fi
+
+# Consumer repos link hub pages by path and see a move only at their next pin bump. See docs/writing-docs.md#moving-or-deleting-a-page
+run_check doc-moves "moved doc pages" ${PREFLIGHT_PYTHON} docs/scripts/verify_doc_moves.py
 
 # Prose rates only fall: each page against docs/scripts/doc-prose.census. See docs/code-quality-tooling.md#doc-prose-doc-prose
 run_check doc-prose "docs prose ratchet" ${PREFLIGHT_PYTHON} linux/scripts/verify_doc_prose.py
