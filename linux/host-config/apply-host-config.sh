@@ -13,7 +13,10 @@ err() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 source "${HERE}/prefix-common.sh"
 
 
-if pgrep -f "build-cross-chain.sh|buildctl.*build" >/dev/null 2>&1; then
+# shellcheck source=../scripts/01-core/disk-guard.sh
+source "${HERE}/../scripts/01-core/disk-guard.sh"
+
+if [ -n "$(_disk_guard_build_procs)" ]; then
   err "a build chain / buildctl is RUNNING — applying restarts buildkitd and kills it. Retry when idle."
 fi
 
