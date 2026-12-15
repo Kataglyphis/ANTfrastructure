@@ -120,7 +120,7 @@ install_apt_deps() {
 
     info "Installing packaging prerequisites"
     info "Updating apt index"
-    try_or_sudo env DEBIAN_FRONTEND=noninteractive apt-get update -qq
+    apt_update_retry try_or_sudo env DEBIAN_FRONTEND=noninteractive apt-get update -qq
     try_or_sudo env DEBIAN_FRONTEND=noninteractive \
         apt-get install -y --no-install-recommends "${pkgs[@]}" || install_status=$?
 

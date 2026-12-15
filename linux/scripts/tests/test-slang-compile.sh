@@ -181,6 +181,117 @@ _stamp="$(
 )"
 t_assert_contains "${_stamp}" "1893456000"
 
+# A vertex module's skeleton: Output Position %5, Input Position %6, and an Output block %7 whose member 0 is Position.
+_spirv_fixture() {
+  python3 - "$1" <<'PY'
+import struct
+import sys
+
+words = [0x07230203, 0x00010500, 0, 9, 0,
+         4 << 16 | 71, 5, 11, 0,
+         4 << 16 | 71, 6, 11, 0,
+         5 << 16 | 72, 7, 0, 11, 0,
+         3 << 16 | 22, 1, 32,
+         4 << 16 | 23, 2, 1, 4,
+         4 << 16 | 32, 3, 3, 2,
+         4 << 16 | 32, 4, 1, 2,
+         3 << 16 | 30, 7, 2,
+         4 << 16 | 32, 8, 3, 7,
+         4 << 16 | 59, 3, 5, 3,
+         4 << 16 | 59, 4, 6, 1]
+with open(sys.argv[1], "wb") as handle:
+    handle.write(struct.pack(f"<{len(words)}I", *words))
+PY
+}
+
+# Prints each Invariant decoration as "decorate <id>" or "member <struct> <member>".
+_spirv_invariants() {
+  python3 - "$1" <<'PY'
+import struct
+import sys
+
+with open(sys.argv[1], "rb") as handle:
+    data = handle.read()
+words = struct.unpack(f"<{len(data) // 4}I", data)
+index = 5
+while index < len(words):
+    op, count = words[index] & 0xFFFF, words[index] >> 16
+    inst = words[index:index + count]
+    if op == 71 and inst[2] == 18:
+        print(f"decorate {inst[1]}")
+    if op == 72 and inst[3] == 18:
+        print(f"member {inst[1]} {inst[2]}")
+    index += count
+PY
+}
+
+# Runs the Invariant pass over $1 and prints how many decorations it added.
+_invariant_pass() {
+  # shellcheck source=../lib/slang-compile.sh
+  (source "${LIB}"; slang_compile_spirv_invariant_position "$1")
+}
+
+cat > "${_work}/bin/spirv-val" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${FAKE_SPIRV_VAL_LOG}"
+exit "${FAKE_SPIRV_VAL_RC:-0}"
+FAKE
+chmod +x "${_work}/bin/spirv-val"
+_spirv_fixture "${_work}/vertex.spv"
+_spv="${_work}/shaders/build/spirv/./main.vs_main.spv"
+
+# $1 = the manifest's spirvInvariantPosition value
+_spirv_manifest() {
+  cat > "${_work}/manifest.json" <<J
+{
+  "spirvInvariantPosition": $1,
+  "manifest": [ { "file": "main.slang", "entry": "vs_main", "stage": "vertex", "targets": [ "spirv" ] } ],
+  "wgslMap": [],
+  "minSlangcVersionForWgsl": "2026.8"
+}
+J
+}
+
+t_case "spirvInvariantPosition decorates each Output Position Invariant, once, and validates the module"
+_reset
+PAYLOAD=vertex.spv
+export FAKE_SPIRV_VAL_LOG="${_work}/spirv-val.log"
+rm -f "${FAKE_SPIRV_VAL_LOG}"
+_spirv_manifest true
+_run
+t_assert_eq "0" "${_rc_v}"
+t_assert_eq "decorate 5
+member 7 0" "$(_spirv_invariants "${_spv}")" "the Input Position stays undecorated"
+t_assert_contains "$(cat "${FAKE_SPIRV_VAL_LOG}")" "--target-env vulkan1.3"
+_once="${_work}/once.spv"
+cp "${_spv}" "${_once}"
+t_assert_eq "0" "$(_invariant_pass "${_once}")" "a decorated module gains nothing"
+
+t_case "without the flag the module is left as slangc wrote it"
+_reset
+PAYLOAD=vertex.spv
+rm -f "${FAKE_SPIRV_VAL_LOG}"
+_spirv_manifest false
+_run
+t_assert_eq "0" "${_rc_v}"
+t_assert_eq "" "$(_spirv_invariants "${_spv}")"
+t_assert_eq "absent" "$(if [ -f "${FAKE_SPIRV_VAL_LOG}" ]; then echo present; else echo absent; fi)"
+
+t_case "a patched module spirv-val rejects fails the run and is removed"
+_reset
+PAYLOAD=vertex.spv
+_spirv_manifest true
+export FAKE_SPIRV_VAL_RC=1
+_run
+unset FAKE_SPIRV_VAL_RC
+t_assert_eq "1" "${_rc_v}"
+t_assert_contains "${_out}" "Invariant Position"
+t_assert_eq "absent" "$(if [ -f "${_spv}" ]; then echo present; else echo absent; fi)" "the next run must compile it again"
+
+t_case "a module that is not SPIR-V fails the pass"
+printf 'not spirv' > "${_work}/bad.spv"
+t_assert_eq "1" "$(_invariant_pass "${_work}/bad.spv" >/dev/null 2>&1; echo $?)"
+
 t_case "SLANGC wins over the Vulkan SDK's slangc, and a SLANGC naming nothing falls through"
 mkdir -p "${_work}/pinned/bin" "${_work}/sdk/bin"
 touch "${_work}/pinned/bin/slangc" "${_work}/sdk/bin/slangc"

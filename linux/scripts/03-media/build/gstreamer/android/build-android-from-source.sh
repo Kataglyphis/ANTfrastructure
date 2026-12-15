@@ -209,7 +209,7 @@ echo "Using JOBS=${JOBS} (CMAKE_BUILD_PARALLEL_LEVEL=${CMAKE_BUILD_PARALLEL_LEVE
 
 # Host dependencies
 echo "==> Pre-installing dependencies..."
-apt-get update
+apt_update_retry apt-get update
 apt-get install -y --no-install-recommends \
     autotools-dev automake autoconf libtool g++ autopoint \
     make cmake ninja-build bison flex nasm pkg-config \
@@ -526,7 +526,7 @@ fi
     
     # Cerbero's bootstrap would apt-get these without -y; fail here, as a swallowed outage resurfaces hours later.
     echo "==> Installing system packages required by Cerbero (non-interactive)"
-    apt-get update
+    apt_update_retry apt-get update
     apt-get install -y --no-install-recommends \
         autoconf automake autopoint autotools-dev binutils bison build-essential \
         ccache cmake curl flex g++ gettext git gperf libasound2-dev libclang-dev \

@@ -201,16 +201,7 @@ bootstrap_ca() {
   printf 'Acquire::Retries "3";\n' > /etc/apt/apt.conf.d/80-retries
 
   # Fail after the last retry: a broken mirror otherwise surfaces hours later as an opaque TLS or 404 error.
-  local _retry=0 _max=3
-  until apt-get update -qq; do
-    _retry=$((_retry + 1))
-    if [ "${_retry}" -ge "${_max}" ]; then
-      log "ERROR: apt-get update failed ${_max} times (mirror/network broken) — aborting bootstrap instead of building a base image with a broken apt"
-      return 1
-    fi
-    log "apt-get update failed (attempt ${_retry}/${_max}), retrying..."
-    sleep 5
-  done
+  apt_update_retry apt-get update -qq || return 1
   # A failed reinstall is tolerated only when the package is present: without a CA store every download breaks.
   apt-get install -y --no-install-recommends ca-certificates || {
     if dpkg -s ca-certificates >/dev/null 2>&1; then
@@ -312,7 +303,7 @@ install_os_packages() {
 
   arch="$(base_image_arch)"
   log "Installing base OS packages for ${arch}"
-  apt-get update -qq
+  apt_update_retry apt-get update -qq
   base_image_os_packages "${arch}" packages
   apt-get install -y --no-install-recommends "${packages[@]}"
 
@@ -353,7 +344,7 @@ install_nodejs() {
     riscv64)
       # No official riscv64 tarball: the distro package. Ports never has the pin's exact revision, so ask for nodejs and check the version.
       log "Installing the distro Node.js on riscv64 (pin ${BASE_IMAGE_NODE_VERSION})"
-      apt-get update -qq
+      apt_update_retry apt-get update -qq
       apt_install nodejs
       # `node --version` is v-prefixed; the bare pin must not warn about an equal version.
       _node_have="$(node --version 2>/dev/null)"; _node_have="${_node_have#v}"

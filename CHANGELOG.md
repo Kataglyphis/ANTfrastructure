@@ -30,6 +30,12 @@
 - `test-seed-sccache-s3.sh` covers the key map, the excludes, the skip, dry run, the refusal and
   the size guard; six new mutants.
 
+## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
+
+- A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
+- A manifest's `spirvInvariantPosition: true` makes `slang-compile.sh` and `WindowsSlang.Common` patch each SPIR-V module after `slangc`: every Output `BuiltIn Position` gains `Invariant`, then `spirv-val` checks the module. A rejected module fails the run and is deleted.
+- Four `test-slang-compile.sh` cases, four Pester cases, two mutants (`lib.slang-invariant-*`); [`slang-shader-compilation.md` § Invariant Position](docs/slang-shader-compilation.md#invariant-position).
+
 ## 2026-12-15 — The image pull outlasts an account rate limit
 
 - Five attempts over four minutes were not enough: on the next Windows run, GHCR refused every attempt while several

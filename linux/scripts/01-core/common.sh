@@ -157,7 +157,7 @@ detect_system() {
 
 apt_update_once() {
   if [ -z "${APT_UPDATED}" ]; then
-    run_priv apt-get update -qq
+    apt_update_retry run_priv apt-get update -qq
     APT_UPDATED=1
   fi
 }

@@ -1241,17 +1241,19 @@ pip3 install --user --break-system-packages pytest
 `--user` writes to `~/.local/lib/python3.*/site-packages` and touches no system
 package; `--break-system-packages` only waives the PEP 668 guard.
 
-**uv**, for three gate suites at once. `test-cmake-format`, `test-python-lint-gate`
-and the `cmake-format` / `ruff` gates all bootstrap their tool through `uv`/`uvx`.
-Without it all three fail with `Required tool not found: uv`, which names the
-missing tool but is easy to read as a broken gate rather than a missing
-prerequisite:
+**uv**: `test-cmake-format`, `test-python-lint-gate` and the `cmake-format` /
+`ruff` gates bootstrap their tool through `uv`/`uvx`.
+Without it they fail with `Required tool not found: uv`; another version counts
+as missing:
 
 ```bash
-# installs uv + uvx at UV_VERSION to ~/.local/bin; that release's installer is downloaded
-# to a file and checked against UV_INSTALL_SH_SHA256 (versions.env), never piped into sh
+# installs uv + uvx at UV_VERSION to ~/.local/bin; the installer is checked against
+# UV_INSTALL_SH_SHA256 (versions.env), never piped into sh
 bash -c 'source linux/scripts/01-core/python_uv.sh && uv_ensure_installed'
 ```
+
+It replaces a stale `~/.local/bin/uv`, and stops, naming both paths, when a
+stale uv earlier on `PATH` would shadow it.
 
 **shellcheck on PATH**, for `test-shellcheck-warnings`. Note the asymmetry: the
 *gate* (`lint-shell.sh`) bootstraps its own SHA-pinned binary and needs nothing

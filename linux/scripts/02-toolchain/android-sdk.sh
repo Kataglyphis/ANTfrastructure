@@ -95,7 +95,7 @@ fi
 ensure_host_apt_architectures
 # Every foreign arch needs its own source. docs/linux-cross-failures.md#apt-libc6i386-install-is-unsatisfiable-after-an-archiveports-drift
 cross_ensure_installed_foreign_arch_sources
-apt-get update
+apt_update_retry apt-get update
 apt-get install -y --no-install-recommends \
   libc6:i386 libncurses6:i386 libstdc++6:i386 \
   lib32z1 libbz2-1.0:i386

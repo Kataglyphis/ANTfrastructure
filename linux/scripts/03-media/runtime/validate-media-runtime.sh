@@ -247,7 +247,7 @@ if [ ${#UNIQ_PKGS[@]} -gt 0 ]; then
   if command -v cross_apt_update >/dev/null 2>&1; then
     cross_apt_update
   else
-    apt-get update
+    apt_update_retry apt-get update
   fi
 
   ort_apt_plan_gate "${UNIQ_PKGS[@]}" || exit 1
