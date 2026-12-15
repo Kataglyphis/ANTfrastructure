@@ -210,11 +210,10 @@ class RunnerTests(capture_checks.WorkerTranscriptChecks, ft_checks.FreeThreadedB
                 apt.chmod(0o755)
                 trace = root / "apt-trace"
                 script = root / "bootstrap-prefix.sh"
+                mirror = f"configure_preflight_mirror {shlex.quote(str(root / 'scripts'))}"
                 script.write_text(
-                    prefix.replace(
-                        anchor,
-                        "configure_preflight_mirror "
-                        + shlex.quote(str(root / "scripts")),
+                    prefix.replace(anchor, mirror).replace(
+                        "/source/linux/scripts/01-core", shlex.quote(str(core))
                     )
                 )
                 environment = dict(

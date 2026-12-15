@@ -154,7 +154,7 @@ _staged_any="$(_staged_paths)" || {
 # with the tool's name -- that parses as a directive and errors out.)
 _FAST_SLUGS="crlf-guard,stdout-returns,copy-coverage,patch-integrity,code-dupes,\
 arg-consistency,masked-decls,comment-size,code-size,code-complexity,dead-functions,large-files,\
-artifact-parity,advert-keys,stage-graph,env-knobs,trailing-conditional,knob-order,\
+artifact-parity,advert-keys,stage-graph,env-knobs,trailing-conditional,knob-order,apt-update-retry,\
 doc-links,doc-prose,gate-registry,readme-length"
 
 echo "pre-commit: fast preflight gates…"

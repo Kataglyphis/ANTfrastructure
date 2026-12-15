@@ -59,4 +59,32 @@ t_assert_contains "$(cat "${TESTS_DIR}/../01-core/common.sh")" "apt_update_retry
 # The two selector paths stay bare: apt-update-selection-tests.py freezes their call shape.
 t_assert_eq 2 "$(grep -cE '^[[:space:]]*apt_update_retry apt-get update' "${TESTS_DIR}/../01-core/cross-apt.sh")" "cross-apt.sh routes its install-path updates"
 
+t_case "the apt-update-retry gate passes on the hub"
+t_assert_eq 0 "$(python3 "${TESTS_DIR}/../verify_apt_update_routing.py" >/dev/null 2>&1; echo $?)" "verify_apt_update_routing.py exits 0"
+
+# _gate <exceptions-json> <file> <body>: the gate's findings for one planted file in a fresh git tree.
+_gate() {
+  local tree; tree="$(mktemp -d "${_work}/tree.XXXXXX")"
+  mkdir -p "$(dirname "${tree}/$2")"; printf '%s\n' "$3" > "${tree}/$2"
+  git -C "${tree}" init -q && git -C "${tree}" add -A
+  python3 -c 'import json, sys; sys.path.insert(0, sys.argv[1]); import verify_apt_update_routing as g
+print("\n".join(g.scan(sys.argv[2], {k: tuple(v) for k, v in json.loads(sys.argv[3]).items()})) or "CLEAN")' \
+    "${TESTS_DIR}/.." "${tree}" "$1"
+}
+
+t_case "the gate reds a bare update in a script and in a Dockerfile RUN"
+t_assert_contains "$(_gate '{}' linux/scripts/a.sh $'set -e\napt-get update -qq')" "a.sh:2: apt-get update without apt_update_retry"
+t_assert_contains "$(_gate '{}' linux/Dockerfile.x $'RUN set -e; \\\n    apt-get update; \\\n    true')" "Dockerfile.x:1: apt-get update without"
+t_assert_contains "$(_gate '{}' linux/scripts/a.sh 'apt_update_retry apt-get update && apt-get update')" "a.sh:1:"
+
+t_case "the gate passes the helper, comments and messages"
+t_assert_eq CLEAN "$(_gate '{}' linux/scripts/a.sh $'# apt-get update\napt_update_retry run_priv apt-get update -qq || warn "apt-get update failed"\nif apt_update_retry apt-get update; then :; fi')" "routed and quoted updates pass"
+t_assert_eq CLEAN "$(_gate '{}' linux/Dockerfile.x "RUN bash -c '. m.sh && apt_update_retry apt-get update'")" "a routed update inside bash -c passes"
+t_assert_eq CLEAN "$(_gate '{}' linux/scripts/tests/t.sh 'apt-get update')" "test fixtures are out of scope"
+
+t_case "an exception row must match its file's count exactly"
+t_assert_eq CLEAN "$(_gate '{"linux/scripts/a.sh": [1, "host"]}' linux/scripts/a.sh 'sudo apt-get update')" "a matching row passes"
+t_assert_contains "$(_gate '{"linux/scripts/a.sh": [2, "host"]}' linux/scripts/a.sh 'sudo apt-get update')" "holds 1 bare update(s), its exception allows exactly 2"
+t_assert_contains "$(_gate '{"linux/scripts/gone.sh": [1, "host"]}' linux/scripts/a.sh 'true')" "gone.sh: holds 0"
+
 t_summary

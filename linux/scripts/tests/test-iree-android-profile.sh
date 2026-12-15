@@ -22,6 +22,7 @@ android_cmake_target_args() {
   args=("-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-35)
 }
 apt-get() { _fixture_stage "apt-$1"; }
+apt_update_retry() { "$@"; }
 git() {
   if [ "$1" = clone ]; then
     printf '<%s>' "$@" > "$FIXTURE_ROOT/clone"

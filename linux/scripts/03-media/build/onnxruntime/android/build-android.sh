@@ -16,7 +16,7 @@ esac
 ORT_VERSION="${1:-${ONNXRUNTIME_VERSION:?ONNXRUNTIME_VERSION not forwarded into the android stage (see Dockerfile.android ARG/ENV) and no version given as $1}}"
 INSTALL_DIR="${ONNXRUNTIME_ROOT_ANDROID:-/opt/android/onnxruntime}"
 
-apt-get update && apt-get install -y --no-install-recommends \
+apt_update_retry apt-get update && apt-get install -y --no-install-recommends \
     git cmake ninja-build python3 python3-pip python3-requests openjdk-21-jdk curl
 
 PARALLEL_JOBS="$(media_jobs)"
