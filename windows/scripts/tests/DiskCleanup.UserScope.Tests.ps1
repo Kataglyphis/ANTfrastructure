@@ -166,7 +166,7 @@ Describe 'Clear-DiskSpace.ps1 -ScratchRoot: agent scratch goes only when its git
             $null = New-Item -ItemType Directory -Force -Path (Join-Path $d '.git')
             Assert-Throws { Assert-ScratchRoots -Roots @($d) } -MessagePattern 'itself a git checkout'
         }
-        Assert-Throws { Assert-ScratchRoots -Roots @($env:USERPROFILE) } -MessagePattern 'protected root'
+        Assert-Throws { Assert-ScratchRoots -Roots @((Get-RepoRoot)) } -MessagePattern 'protected root'
     }
 
     It 'names the unfinished work in a git tree, and passes a finished one' {
