@@ -59,7 +59,7 @@ RUN --mount=type=bind,source=windows/scripts/host/Install-Nsis.ps1,target=C:\tem
     & 'C:\temp\nsis-install\Install-Nsis.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\nsis'; `
     & 'C:\temp\googletest\Install-PinnedGoogletest.ps1' -PinsPath 'C:\temp\googletest\tool-pins.env' -Destination 'C:\opt\googletest' -TempDir $env:TEMP_DIR; `
     $env:PUB_CACHE = 'C:\temp\flet-pub'; `
-    & 'C:\temp\flet\scripts\build\Install-FletClient.ps1' -Arch amd64 -Python 'C:\opt\OrchestrANT\.venv\Scripts\python.exe' -Destination 'C:\opt\flet-client' -TrimScript 'C:\temp\flet\flet-client-trim.py' -LockFile 'C:\temp\flet\flet-client.pubspec.lock'
+    & 'C:\temp\flet\scripts\build\Install-FletClient.ps1' -Arch amd64 -Python "$env:PYTHON_BUILD_BIN\python.exe" -Destination 'C:\opt\flet-client' -TrimScript 'C:\temp\flet\flet-client-trim.py' -LockFile 'C:\temp\flet\flet-client.pubspec.lock'
 # googletest's pinned source for a consumer's offline FetchContent, as on Linux (CON335). It shares NSIS's RUN: the chain runs near the 125-layer cap.
 ENV GOOGLETEST_SOURCE_DIR=C:\opt\googletest\src
 # Flet's client trees, written by the RUN above (CON102).

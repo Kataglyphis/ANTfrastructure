@@ -34465,7 +34465,7 @@
   "why": "a fixed run dir name makes every RUN reuse the names an earlier RUN populated"
  },
  {
-  "id": "windows.flet-client.flutter-stdout-leaks-back",
+  "id": "flet-build.client-flutter-stdout-leaks-back",
   "target": "windows/scripts/build/Install-FletClient.ps1",
   "find": "& $Flutter --suppress-analytics @Arguments | Out-Host",
   "replace": "& $Flutter --suppress-analytics @Arguments",
@@ -34473,7 +34473,7 @@
   "why": "a flutter line on the success stream becomes the return value, and a [string] parameter refuses the array"
  },
  {
-  "id": "windows.flet-client.trim-stdout-leaks-back",
+  "id": "flet-build.client-trim-stdout-leaks-back",
   "target": "windows/scripts/build/Install-FletClient.ps1",
   "find": "& $Python -I $TrimScript --client $ClientDir | Out-Host",
   "replace": "& $Python -I $TrimScript --client $ClientDir",
@@ -34481,7 +34481,7 @@
   "why": "the trim's stdout joins the return value the same way flutter's does"
  },
  {
-  "id": "windows.dockerfile.flet-pub-cache-mount-back",
+  "id": "flet-build.dockerfile-flet-pub-cache-mount-back",
   "target": "windows/Dockerfile",
   "find": "& 'C:\\temp\\nsis-install\\Install-Nsis.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\\nsis'; `",
   "replace": "--mount=type=cache,target=C:\\flet-client-pub,id=flet-client-pub-winamd64,sharing=locked `\n    & 'C:\\temp\\nsis-install\\Install-Nsis.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\\nsis'; `",
@@ -34489,7 +34489,7 @@
   "why": "a whole-directory cache mount under pub's cache makes its create-then-rename fail with os error 3"
  },
  {
-  "id": "windows.dockerfile.flet-pub-cache-dir-back",
+  "id": "flet-build.dockerfile-flet-pub-cache-dir-back",
   "target": "windows/Dockerfile",
   "find": "$env:PUB_CACHE = 'C:\\temp\\flet-pub'; `",
   "replace": "$env:PUB_CACHE = 'C:\\flet-client-pub'; `",
@@ -39805,7 +39805,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "  ENGINE=wslc.exe\n",
   "replace": "  ENGINE=nerdctl\n",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "a Windows host must run Linux images in wslc, not the host's own engine"
  },
  {
@@ -39813,7 +39813,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "  REPO_ROOT=\"${WIN_ROOT}\"\n",
   "replace": "  :\n",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "wslc binds C:/... paths; a /c/... path mounts nothing"
  },
  {
@@ -39821,7 +39821,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "  [ -z \"${PLATFORM}\" ] || die \"wslc has no --platform; run ${PLATFORM} on a Linux host\"\n",
   "replace": "  :\n",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "a dropped --platform would run another arch than asked"
  },
  {
@@ -39829,7 +39829,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "  [ \"${PRIVILEGED}\" -eq 0 ] || die \"wslc has no --privileged; run this lane on a Linux host\"\n",
   "replace": "  :\n",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "wslc rejects --privileged, so the run would fail late and unclear"
  },
  {
@@ -39837,7 +39837,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "  [ \"${WSLC}\" -eq 1 ] || ARGS+=(--memory-swap \"${MEMORY}\")\n",
   "replace": "  ARGS+=(--memory-swap \"${MEMORY}\")\n",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "wslc rejects --memory-swap, so a capped run would not start"
  },
  {
@@ -39845,7 +39845,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "grep -o \"\\\"${1#Config.}\\\":",
   "replace": "grep -o \"\\\"${1}\\\":",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "wslc prints JSON only, so the image's user must come from its Config.User key"
  },
  {
@@ -67716,7 +67716,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if ($row.Repository -ceq '<none>' -or $row.Tag -ceq '<none>')",
   "replace": "if ($false)",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Untagged image records require separate review"
  },
  {
@@ -67804,7 +67804,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "Tag = $row.Name; Manifest = $row.ID",
   "replace": "Tag = ($row.Repository + ':' + $row.Tag); Manifest = $row.ID",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Digest-qualified aliases retain their raw containerd names."
  },
  {
@@ -67812,7 +67812,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "ForEach-Object Manifest | Sort-Object -Unique",
   "replace": "ForEach-Object Tag | Sort-Object -Unique",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Display-name reconstruction must never select an immutable manifest query."
  },
  {
@@ -67820,7 +67820,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "ForEach-Object Manifest | Sort-Object -Unique",
   "replace": "ForEach-Object Manifest",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Aliases of one manifest need exactly one bound configuration result."
  },
  {
@@ -67828,7 +67828,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "[IO.File]::ReadAllText((Join-Path $LogRoot \"$Name.stderr.log\")).Trim()",
   "replace": "$false",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "A raw-zero command with diagnostic output cannot prove a complete inventory."
  },
  {
@@ -67836,7 +67836,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if ($details.Count -ne 1 -or $null -eq $details[0].PSObject.Properties['Id'])",
   "replace": "if ($false)",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Missing or duplicate inspection records refuse before preservation planning."
  },
  {
@@ -67844,7 +67844,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if ($found[0].Config -isnot [string] -or $found[0].Config -cnotmatch '^sha256:[0-9a-f]{64}$')",
   "replace": "if ($false)",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "An unknown configuration identity cannot be retained as an accepted image."
  },
  {
@@ -67852,7 +67852,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if (@($tags | ForEach-Object Tag | Sort-Object -Unique).Count -ne $tags.Count)",
   "replace": "if ($false)",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Repeated raw names cannot conceal an incomplete image census."
  },
  {
@@ -75456,7 +75456,7 @@
   "why": "the twin ends with 0.4 GB of scratch, too little for a second wheel copy"
  },
  {
-  "id": "torch-rocm.logged-stream-not-returned",
+  "id": "rocm-stack.torch-logged-stream-not-returned",
   "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
   "find": "| Tee-Object -FilePath $log | Out-Host",
   "replace": "| Tee-Object -FilePath $log",
@@ -75464,7 +75464,7 @@
   "why": "a build stream in the pipeline turned the venv path into an array and failed the rocm torch build venv phase"
  },
  {
-  "id": "torch-rocm.build-venv-cmake-unpinned",
+  "id": "rocm-stack.torch-build-venv-cmake-unpinned",
   "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
   "find": "-r requirements-build.txt build cmake==$(\"$CmakeVersion\".Trim())\"",
   "replace": "-r requirements-build.txt build\"",
@@ -75472,7 +75472,7 @@
   "why": "an unpinned build venv took CMake 4.5.1, which refuses torch 2.15's GNU-frontend HIP beside clang-cl"
  },
  {
-  "id": "torch-rocm.build-venv-cmake-reaches-4-5",
+  "id": "rocm-stack.torch-build-venv-cmake-reaches-4-5",
   "target": "linux/scripts/01-core/tool-pins.env",
   "find": "TORCH_ROCM_CMAKE_VERSION=4.4.5",
   "replace": "TORCH_ROCM_CMAKE_VERSION=4.5.1",
@@ -75480,7 +75480,7 @@
   "why": "CMake 4.5's re-include frontend check fails the rocm torch configure at enable_language(HIP)"
  },
  {
-  "id": "driver.rocm-torch-cmake-pin-not-forwarded",
+  "id": "rocm-stack.driver-rocm-torch-cmake-pin-not-forwarded",
   "target": "windows/Build-Buildkit.ps1",
   "find": "            if ($ToolPinTable.ContainsKey('TORCH_ROCM_CMAKE_VERSION')) { $torchArgs['TORCH_ROCM_CMAKE_VERSION'] = $ToolPinTable['TORCH_ROCM_CMAKE_VERSION'] }\n",
   "replace": "",
@@ -75488,7 +75488,7 @@
   "why": "the rocm torch stage would fall back to the ARG default and never see a tool-pins.env bump"
  },
  {
-  "id": "driver.rocm-torch-cmake-pin-not-read",
+  "id": "rocm-stack.driver-rocm-torch-cmake-pin-not-read",
   "target": "windows/Build-Buildkit.ps1",
   "find": " -ToolPinTable (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'TORCH_ROCM_CMAKE_VERSION')))",
   "replace": "))",
@@ -75504,7 +75504,7 @@
   "why": "a tag missing from the inspect case would end green with no stamp"
  },
  {
-  "id": "chain.push-beside-next-build-by-default",
+  "id": "variant-chain.push-beside-next-build-by-default",
   "target": "windows/Invoke-BkVariantChain.ps1",
   "find": "$ConcurrentPush = -not $SerialPush",
   "replace": "$ConcurrentPush = [bool]$SerialPush",
@@ -75512,7 +75512,7 @@
   "why": "every upload would wait inside its own build again, the opposite of the owner's standard"
  },
  {
-  "id": "chain.repository-from-versions-env",
+  "id": "variant-chain.repository-from-versions-env",
   "target": "windows/Invoke-BkVariantChain.ps1",
   "find": "['IMAGE_REGISTRY_PREFIX']",
   "replace": "['IMAGE_REGISTRY']",
@@ -75520,7 +75520,7 @@
   "why": "a chain without -Repository would have no package to push to"
  },
  {
-  "id": "chain.unbound-build-arg-dropped",
+  "id": "variant-chain.unbound-build-arg-dropped",
   "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
   "find": "BuildArg = [string[]]@($Request.BuildArg | Where-Object { $_ });",
   "replace": "BuildArg = $Request.BuildArg;",
@@ -75528,7 +75528,7 @@
   "why": "a plain chain run must not hand the driver an empty -BuildArg"
  },
  {
-  "id": "chain.rocm-only-stages-filtered",
+  "id": "variant-chain.rocm-only-stages-filtered",
   "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
   "find": "($Name -eq 'rocm' -or $_ -notin 'migraphx', 'llama')",
   "replace": "$true",
@@ -75536,7 +75536,7 @@
   "why": "the driver refuses migraphx and llama named on a non-rocm variant"
  },
  {
-  "id": "chain.unnamed-stages-unbound",
+  "id": "variant-chain.unnamed-stages-unbound",
   "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
   "find": "    if ($own.Count -gt 0) { $build['Stages'] = $own }\n",
   "replace": "    $build['Stages'] = $own\n",
@@ -75544,7 +75544,7 @@
   "why": "a bound -Stages makes the driver refuse torch on arm64 and the rocm-only stages elsewhere"
  },
  {
-  "id": "chain.null-stages-unbound",
+  "id": "variant-chain.null-stages-unbound",
   "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
   "find": "Where-Object { $_ -and (",
   "replace": "Where-Object { (",
@@ -77445,7 +77445,7 @@
   "timeout": 45
  },
  {
-  "id": "gstreamer-webrtc.rs-patch-folder-wired",
+  "id": "gst.webrtc-rs-patch-folder-wired",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "Invoke-GstRustPatchFolder -PatchDir (Join-Path $scriptAssetRoot 'patches\\gst-plugins-rs') -SourceDir $rsSrcDir",
   "replace": "Write-Host 'gst-plugins-rs patches not applied'",
@@ -77453,7 +77453,7 @@
   "why": "the patch folder must land after the gst-plugins-rs clone and before cargo, or the plugins ship without the keyframe, flow-return and signaller fixes"
  },
  {
-  "id": "gstreamer-webrtc.rs-patch-folder-refuses-empty",
+  "id": "gst.webrtc-rs-patch-folder-refuses-empty",
   "target": "windows/scripts/modules/WindowsFolderList.Common.psm1",
   "find": "if ($files.Count -eq 0) { throw \"${Owner}: no $Filter in $Dir\" }",
   "replace": "if ($false) { throw \"${Owner}: no $Filter in $Dir\" }",
@@ -77461,119 +77461,119 @@
   "why": "a missing or emptied patch folder must stop the build, not ship the plugins without their fixes"
  },
  {
-  "id": "gstreamer-wayland.vulkan-windowing-x11",
+  "id": "gst.wayland-vulkan-windowing-x11",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:vulkan-windowing=x11',",
   "replace": "'-Dgst-plugins-bad:vulkan-windowing=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWayland.Tests.ps1 -ResultFile mutation-gstwayland.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWayland.Tests.ps1 -ResultFile logs/test-results/mutation-gstwayland.json",
   "why": "auto keeps the Vulkan wayland-protocols lookup, which forcefallback turns into an ERROR: line on Windows",
   "timeout": 300
  },
  {
-  "id": "gstreamer-wayland.va-disabled",
+  "id": "gst.wayland-va-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:va=disabled',",
   "replace": "'-Dgst-plugins-bad:va=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWayland.Tests.ps1 -ResultFile mutation-gstwayland.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWayland.Tests.ps1 -ResultFile logs/test-results/mutation-gstwayland.json",
   "why": "auto makes forcefallback build libva from source, which fails to configure on Windows on every run",
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.good-cairo-disabled",
+  "id": "gst.cairo-good-cairo-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-good:cairo=disabled',",
   "replace": "'-Dgst-plugins-good:cairo=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets cairo-gobject ask for cairo, whose win32 backend crashes clang-cl",
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.base-pango-disabled",
+  "id": "gst.cairo-base-pango-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-base:pango=disabled',",
   "replace": "'-Dgst-plugins-base:pango=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets pangocairo ask for cairo",
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.bad-analyticsoverlay-disabled",
+  "id": "gst.cairo-bad-analyticsoverlay-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:analyticsoverlay=disabled',",
   "replace": "'-Dgst-plugins-bad:analyticsoverlay=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets the analyticsoverlay plugin ask for pangocairo, and so for cairo",
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.bad-rsvg-disabled",
+  "id": "gst.cairo-bad-rsvg-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:rsvg=disabled',",
   "replace": "'-Dgst-plugins-bad:rsvg=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets the rsvg plugin ask for cairo and librsvg",
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.bad-ttml-disabled",
+  "id": "gst.cairo-bad-ttml-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:ttml=disabled',",
   "replace": "'-Dgst-plugins-bad:ttml=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets the ttml plugin ask for pango and cairo",
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.python-disabled",
+  "id": "gst.cairo-python-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dpython=disabled',",
   "replace": "'-Dpython=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets pygobject ask for pycairo, which asks for cairo",
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.devtools-disabled",
+  "id": "gst.cairo-devtools-disabled",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Ddevtools=disabled',",
   "replace": "'-Ddevtools=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto builds gst-devtools, whose GstValidateVideo asks for cairo",
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.no-cairo-win32-arg",
+  "id": "gst.cairo-no-cairo-win32-arg",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:wayland=disabled',",
   "replace": "'-Dgst-plugins-bad:wayland=disabled',\n        '-Dcairo:win32=disabled',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "cairo 1.18.4 has no win32 option; meson rejects it and the cairo requesters fail",
   "timeout": 300
  },
  {
-  "id": "gstreamer-cairo.no-devtools-dots-viewer-arg",
+  "id": "gst.cairo-no-devtools-dots-viewer-arg",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:wayland=disabled',",
   "replace": "'-Dgst-plugins-bad:wayland=disabled',\n        '-Dgst-devtools:dots-viewer=disabled',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "gst-devtools has no dots-viewer option; the name is dots_viewer",
   "timeout": 300
  },
  {
-  "id": "gstreamer-webrtc.vp8-stream-start-wait",
+  "id": "gst.webrtc-vp8-stream-start-wait",
   "target": "windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch",
   "find": "+            if !frame_header.is_keyframe && !self.seen_keyframe.load(Ordering::Relaxed) {",
   "replace": "+            if false && !self.seen_keyframe.load(Ordering::Relaxed) {",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile mutation-gstwebrtc-request.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/mutation-gstwebrtc-request.json",
   "why": "without the stream-start wait a late joiner decodes delta frames with no reference; the unit probe is the Rust-side check, this Pester line only pins the text",
   "timeout": 300
  },
  {
-  "id": "gstreamer-webrtc.vp8-incomplete-frame-drop",
+  "id": "gst.webrtc-vp8-incomplete-frame-drop",
   "target": "windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch",
   "find": "+                state.pending_frame.clear();",
   "replace": "+                // clear removed",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile mutation-gstwebrtc-drop.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/mutation-gstwebrtc-drop.json",
   "why": "without the drop a lost frame end panics the depayloader at the next frame start; the Pester gate checks the drop is in the patch and the assert is gone, and the unit probe test_vp8_new_frame_start_drops_incomplete_frame is the behavioural proof"
  },
  {
@@ -77621,7 +77621,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if ($id -cnotmatch '^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$' -or $id.Length -gt 76)",
   "replace": "if ($false)",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "an option-shaped container id must never reach nerdctl inspect"
  },
  {
@@ -77797,7 +77797,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if (-not $SnapshotTolerant) { throw }; ",
   "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "a reclaim run stops on a store it cannot classify; only a report lists it"
  },
  {
@@ -77805,7 +77805,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if ($LASTEXITCODE -ne 0) { throw \"Store husk inventory failed",
   "replace": "if ($false) { throw \"Store husk inventory failed",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "a failed husk listing never reuses an old plan"
  },
  {
@@ -77813,7 +77813,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "-not $_.shared -and -not $_.inUse",
   "replace": "-not $_.shared",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "only private idle cache counts as reclaimable"
  },
  {
@@ -77857,7 +77857,7 @@
   "why": "a running maintenance task is never revoked"
  },
  {
-  "id": "gstreamer-webrtc.basedepay-returns-push-error",
+  "id": "gst.webrtc-basedepay-returns-push-error",
   "target": "windows/scripts/patches/gst-plugins-rs/002-basedepay-return-push-error.patch",
   "find": "+                return Err(err);",
   "replace": "+                // return removed",
@@ -77866,7 +77866,7 @@
   "timeout": 300
  },
  {
-  "id": "host-output-streams.no-out-host",
+  "id": "host.output-streams-no-out-host",
   "target": "windows/scripts/host/Set-Rdna4Gpu.ps1",
   "find": "        Select-Object $Property | Format-Table -AutoSize | Out-String -Stream | ForEach-Object { Write-Host $_ }",
   "replace": "        Select-Object $Property | Format-Table -AutoSize | Out-Host",
@@ -78027,7 +78027,7 @@
   "why": "a full prune leaves no idle record, and the after-snapshot must still count it"
  },
  {
-  "id": "host-maintenance.empty-sum",
+  "id": "host.maintenance-empty-sum",
   "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
   "find": "    return $total",
   "replace": "    return (@($InputObject) | Measure-Object -Sum).Sum",
@@ -78083,7 +78083,7 @@
   "why": "only the leftovers step may remove a store husk"
  },
  {
-  "id": "host-maintenance.optional-value-absent",
+  "id": "host.maintenance-optional-value-absent",
   "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
   "find": "    if ($null -eq $property) { return $null }",
   "replace": "",
@@ -78091,7 +78091,7 @@
   "why": "an absent member must read as null, or StrictMode fails the whole store inventory"
  },
  {
-  "id": "host-maintenance.optional-value-whole",
+  "id": "host.maintenance-optional-value-whole",
   "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
   "find": "    return , $property.Value",
   "replace": "    return $property.Value",
@@ -78099,7 +78099,7 @@
   "why": "a one-element array value must not unroll into its element"
  },
  {
-  "id": "host-maintenance.record-labels-optional",
+  "id": "host.maintenance-record-labels-optional",
   "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
   "find": "$label = if ($null -ne $labels) { $labels.PSObject.Properties[(Get-HostDisposableContainerLabel)] }",
   "replace": "$label = if ($null -ne $Container.Config.Labels) { $Container.Config.Labels.PSObject.Properties[(Get-HostDisposableContainerLabel)] }",
@@ -78107,7 +78107,7 @@
   "why": "a BuildKit step container has no Config.Labels member, and a strict read failed the live reclaim"
  },
  {
-  "id": "host-maintenance.distinct-list",
+  "id": "host.maintenance-distinct-list",
   "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
   "find": "if (@($Value | Sort-Object -Unique).Count -ne @($Value).Count) { throw $Message }",
   "replace": "if ($false) { throw $Message }",
@@ -78115,7 +78115,7 @@
   "why": "a repeated husk path or manifest file would be planned or trusted twice"
  },
  {
-  "id": "image-inventory.line-tag-one-field",
+  "id": "host.image-inventory-line-tag-one-field",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": "(?<tag>[^|]*)",
   "replace": "(?<tag>.*)",
@@ -78123,7 +78123,7 @@
   "why": "a line with an extra leading field must be refused, not read with a merged tag"
  },
  {
-  "id": "image-inventory.line-size-one-field",
+  "id": "host.image-inventory-line-size-one-field",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": "(?<size>[^|]*)",
   "replace": "(?<size>.*)",
@@ -78131,7 +78131,7 @@
   "why": "a line with an extra field after the size must be refused"
  },
  {
-  "id": "image-inventory.line-time-last-field",
+  "id": "host.image-inventory-line-time-last-field",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": ":\\d{2})[^|]*)$",
   "replace": ":\\d{2}).*)$",
@@ -78139,7 +78139,7 @@
   "why": "a line with an extra field after the creation time must be refused"
  },
  {
-  "id": "image-inventory.line-full-id",
+  "id": "host.image-inventory-line-full-id",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": "[0-9a-f]{64})",
   "replace": "[0-9a-f]{63,64})",
@@ -78147,7 +78147,7 @@
   "why": "Clear-DiskSpace binds the full image ID, so a short one must be refused"
  },
  {
-  "id": "image-inventory.line-case-sensitive",
+  "id": "host.image-inventory-line-case-sensitive",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": "$Line -cnotmatch",
   "replace": "$Line -notmatch",
@@ -78155,7 +78155,7 @@
   "why": "nerdctl prints a lower-case ID, so an upper-case one is not its output"
  },
  {
-  "id": "image-inventory.line-stamp-shape",
+  "id": "host.image-inventory-line-stamp-shape",
   "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
   "find": "(?<stamp>\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})",
   "replace": "(?<stamp>.*?)",
@@ -78163,7 +78163,7 @@
   "why": "a missing creation time must be refused with the line, not by a DateTime parse error"
  },
  {
-  "id": "reclaim.protected-target-refused",
+  "id": "host.reclaim-protected-target-refused",
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
   "find": "    if (-not (Test-Protected $Entry.Path)) { return $false }",
   "replace": "    return $false",
@@ -78211,7 +78211,7 @@
   "why": "only a -Replace carries the installed reader and store over"
  },
  {
-  "id": "gstreamer-webrtc.signaller-queues-before-stop",
+  "id": "gst.webrtc-signaller-queues-before-stop",
   "target": "windows/scripts/patches/gst-plugins-rs/003-signaller-queue-before-stop.patch",
   "find": "+            if let Err(err) = sender.try_send(msg) {",
   "replace": "+            if let Err(err) = sender.start_send(msg) {",
@@ -79523,7 +79523,7 @@
   "why": "the arm64 lane's crates would link with MSVC's link.exe, which its LIB does not suit."
  },
  {
-  "id": "meson.rust-ld-lld-link",
+  "id": "linker-select.meson-rust-ld-lld-link",
   "target": "windows/scripts/modules/WindowsMeson.Common.psm1",
   "find": " \"rust_ld = 'lld-link'\",",
   "replace": "",
@@ -79531,7 +79531,7 @@
   "why": "meson links gst-ptp-helper for an -msvc target with the link.exe of a bare cl it finds itself."
  },
  {
-  "id": "meson.gst-ar-llvm-lib",
+  "id": "linker-select.meson-gst-ar-llvm-lib",
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "    $env:AR  = 'llvm-lib'\n",
   "replace": "",
@@ -79539,7 +79539,7 @@
   "why": "meson tries lib.exe before llvm-lib, so amd64 GStreamer archives its static libraries with MSVC's lib."
  },
  {
-  "id": "meson.codec-ar-llvm-lib",
+  "id": "linker-select.meson-codec-ar-llvm-lib",
   "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
   "find": " AR = 'llvm-lib';",
   "replace": "",
@@ -79547,7 +79547,7 @@
   "why": "dav1d and x264 would be archived by MSVC's lib.exe."
  },
  {
-  "id": "torchvision.lld-link-shims",
+  "id": "linker-select.torchvision-lld-link-shims",
   "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
   "find": "    $env:PATH = \"$(New-TorchvisionLinkerShim -WorkDir $WorkDir);$env:PATH\"\n",
   "replace": "",
@@ -79555,7 +79555,7 @@
   "why": "setuptools would link torchvision's modules with MSVC's link.exe again."
  },
  {
-  "id": "torchvision.rich-gate",
+  "id": "linker-select.torchvision-rich-gate",
   "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
   "find": "    Assert-LldLinkedModule -Label 'torchvision' -BuildDir (Join-Path $visionSrc 'build')\n",
   "replace": "",
@@ -79563,7 +79563,7 @@
   "why": "a bypassed shim would ship an MSVC-linked module unseen."
  },
  {
-  "id": "torchvision.shim-module-mount",
+  "id": "linker-select.torchvision-shim-module-mount",
   "target": "windows/Dockerfile.torch",
   "find": "    --mount=type=bind,source=windows/scripts/modules/WindowsSccacheShim.Build.psm1,target=C:\\bkmnt\\modules\\WindowsSccacheShim.Build.psm1 `\n    & 'C:\\bkmnt\\Build-TorchvisionRocmFromSource.ps1'",
   "replace": "    & 'C:\\bkmnt\\Build-TorchvisionRocmFromSource.ps1'",
@@ -79571,7 +79571,7 @@
   "why": "without the mount the RUN cannot import the shim module and fails at its first line."
  },
  {
-  "id": "llvm.clang-default-linker-lld",
+  "id": "linker-select.llvm-clang-default-linker-lld",
   "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
   "find": "    '-DCLANG_DEFAULT_LINKER=lld',\n",
   "replace": "",
@@ -79579,7 +79579,7 @@
   "why": "without it every clang-cl that links on its own calls MSVC's link.exe."
  },
  {
-  "id": "llvm.default-linker-gate-wired",
+  "id": "linker-select.llvm-default-linker-gate-wired",
   "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
   "find": "Assert-ClangDefaultLinker -ClangCl $clangCl -WorkDir",
   "replace": "$null = $clangCl -or",
@@ -79587,7 +79587,7 @@
   "why": "an unwired gate ships a clang-cl whose default linker nobody checked."
  },
  {
-  "id": "llvm.default-linker-rich",
+  "id": "linker-select.llvm-default-linker-rich",
   "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
   "find": "    if (Test-PeRichHeader -Path $exe) { throw",
   "replace": "    if ($false) { throw",
@@ -79595,7 +79595,7 @@
   "why": "the Rich header is the only proof of which linker ran."
  },
  {
-  "id": "llvm.default-linker-exit",
+  "id": "linker-select.llvm-default-linker-exit",
   "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
   "find": "    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) { throw",
   "replace": "    if ($false) { throw",
@@ -79603,7 +79603,7 @@
   "why": "a clang-cl that cannot link must fail the layer, not pass an absent exe."
  },
  {
-  "id": "closure.follows-dot-sourced-builder",
+  "id": "cross-build.closure-follows-dot-sourced-builder",
   "target": "windows/scripts/tests/Modules.ScriptCallClosure.Tests.ps1",
   "find": "(?i)^\\. \\(Join-Path",
   "replace": "(?i)^NEVER\\. \\(Join-Path",
@@ -79611,7 +79611,7 @@
   "why": "a script that dot-sources a sibling builder gets its module imports from it."
  },
  {
-  "id": "ffmpeg.implib-llvm-lib",
+  "id": "linker-select.ffmpeg-implib-llvm-lib",
   "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
   "find": "-CommandLine \"llvm-lib.exe /nologo /machine:$Machine",
   "replace": "-CommandLine \"lib.exe /nologo /machine:$Machine",
@@ -79619,7 +79619,7 @@
   "why": "MSVC's lib.exe is the tool clang-cl everywhere removes."
  },
  {
-  "id": "ffmpeg.implib-library-line",
+  "id": "linker-select.ffmpeg-implib-library-line",
   "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
   "find": "[string[]](@(\"LIBRARY $dll\") + @(",
   "replace": "[string[]](@(",
@@ -79627,7 +79627,7 @@
   "why": "llvm-lib has no /name, so without the LIBRARY line the import library names no DLL."
  },
  {
-  "id": "ffmpeg.implib-named-check",
+  "id": "linker-select.ffmpeg-implib-named-check",
   "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
   "find": "    if (-not $named) { throw",
   "replace": "    if ($false) { throw",
@@ -79635,7 +79635,7 @@
   "why": "an import library that names no DLL links and then fails to load."
  },
  {
-  "id": "ffmpeg.implib-wired",
+  "id": "linker-select.ffmpeg-implib-wired",
   "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
   "find": "                New-FfmpegImportLib -DefPath $defFile.FullName -LibPath $libPath -Machine (Get-LibMachineArg -Arch $ffTargetArch)\n",
   "replace": "",
@@ -79643,7 +79643,7 @@
   "why": "unwired, a missing import library stays missing."
  },
  {
-  "id": "vcpkg.overlay-triplets",
+  "id": "linker-select.vcpkg-overlay-triplets",
   "target": "windows/scripts/host/Install-Vcpkg.ps1",
   "find": " \"--overlay-triplets=$tripletDir\" 2>&1",
   "replace": " 2>&1",
@@ -79651,7 +79651,7 @@
   "why": "without the overlay vcpkg uses its stock triplets, which build with cl and link.exe."
  },
  {
-  "id": "vcpkg.triplet-linker",
+  "id": "linker-select.vcpkg-triplet-linker",
   "target": "windows/scripts/host/Install-Vcpkg.ps1",
   "find": "\"-DCMAKE_LINKER=$($tool['lld-link'])\", ",
   "replace": "",
@@ -79659,7 +79659,7 @@
   "why": "CMake would pick the link.exe vcvars puts on PATH."
  },
  {
-  "id": "vcpkg.triplet-target",
+  "id": "linker-select.vcpkg-triplet-target",
   "target": "windows/scripts/host/Install-Vcpkg.ps1",
   "find": "\"-DCMAKE_C_COMPILER_TARGET=$triple\", ",
   "replace": "",
@@ -79667,7 +79667,7 @@
   "why": "clang-cl without a target builds x64 objects for the arm64 triplet."
  },
  {
-  "id": "vcpkg.triplet-rc-flags",
+  "id": "linker-select.vcpkg-triplet-rc-flags",
   "target": "windows/scripts/host/Install-Vcpkg.ps1",
   "find": ",\n        # vcpkg's rc.exe code page flag; CMake hands RC flags to clang-cl's preprocessor too, which rejects it.\n        '-DCMAKE_RC_FLAGS=/DWIN32'",
   "replace": "",
@@ -79675,7 +79675,7 @@
   "why": "vcpkg's /c65001 then reaches clang-cl and every port with a .rc fails."
  },
  {
-  "id": "vcpkg.compiler-check-cl",
+  "id": "linker-select.vcpkg-compiler-check-cl",
   "target": "windows/scripts/host/Install-Vcpkg.ps1",
   "find": "$_ -notmatch '[\\\\/]clang-cl\\.exe$'",
   "replace": "$false",
@@ -79683,7 +79683,7 @@
   "why": "a cl.exe vcpkg detected must fail the install."
  },
  {
-  "id": "vcpkg.compiler-check-none",
+  "id": "linker-select.vcpkg-compiler-check-none",
   "target": "windows/scripts/host/Install-Vcpkg.ps1",
   "find": "if (-not $found -or @(",
   "replace": "if (@(",
@@ -79691,7 +79691,7 @@
   "why": "an install that named no compiler proves nothing."
  },
  {
-  "id": "vcpkg.compiler-check-wired",
+  "id": "linker-select.vcpkg-compiler-check-wired",
   "target": "windows/scripts/host/Install-Vcpkg.ps1",
   "find": "    Assert-VcpkgClangCompiler -Package $pkg -Output $installOut\n",
   "replace": "",
@@ -79699,7 +79699,7 @@
   "why": "unwired, the compiler check never runs."
  },
  {
-  "id": "vcpkg.base-rich-gate",
+  "id": "linker-select.vcpkg-base-rich-gate",
   "target": "windows/scripts/build/Test-Toolchain.ps1",
   "find": "Assert-LldLinkedModule -BuildDir 'C:\\vcpkg\\installed' -Label 'vcpkg' -Include '*.dll'\n",
   "replace": "",
@@ -79707,7 +79707,7 @@
   "why": "only the Rich header proves which linker vcpkg used."
  },
  {
-  "id": "vcpkg.remove-before-install",
+  "id": "linker-select.vcpkg-remove-before-install",
   "target": "windows/scripts/host/Install-Vcpkg.ps1",
   "find": "    $null = & \"$VcpkgDir\\vcpkg.exe\" remove $pkg 2>&1\n",
   "replace": "",
@@ -79715,7 +79715,7 @@
   "why": "an already installed port keeps its old triplet's build and names no compiler."
  },
  {
-  "id": "tvm.ffi-cc-clang-cl",
+  "id": "tvm-llvm.tvm-ffi-cc-clang-cl",
   "target": "windows/scripts/modules/WindowsTvm.Common.psm1",
   "find": "@{ CMAKE_GENERATOR = 'Ninja'; CC = 'clang-cl'; CXX = 'clang-cl' }",
   "replace": "@{ CMAKE_GENERATOR = 'Ninja' }",
@@ -79723,7 +79723,7 @@
   "why": "Ninja alone takes MSVC's cl and link.exe for tvm-ffi."
  },
  {
-  "id": "tvm.fresh-wheel-clang-cl",
+  "id": "tvm-llvm.tvm-fresh-wheel-clang-cl",
   "target": "windows/scripts/build/Build-TvmFromSource.ps1",
   "find": "            Invoke-WithProcessEnvironment -Environment (Get-TvmFfiCompilerEnvironment) -ScriptBlock {\n",
   "replace": "            & {\n",
@@ -79731,7 +79731,7 @@
   "why": "a fresh scikit-build tree configures again and takes MSVC's cl."
  },
  {
-  "id": "cross-wheel.lld-gate",
+  "id": "sdist-compiler.cross-wheel-lld-gate",
   "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
   "find": "        if ($LldLinked) { Assert-LldLinkedModule",
   "replace": "        if ($false) { Assert-LldLinkedModule",
@@ -79739,7 +79739,7 @@
   "why": "a wheel setuptools linked with link.exe would pass."
  },
  {
-  "id": "cross-wheel.lld-gate-wired",
+  "id": "sdist-compiler.cross-wheel-lld-gate-wired",
   "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
   "find": "    Assert-WheelTargetArch -WheelPath $wheel.FullName -LldLinked\n",
   "replace": "    Assert-WheelTargetArch -WheelPath $wheel.FullName\n",
@@ -79747,7 +79747,7 @@
   "why": "every cross wheel must prove lld-link."
  },
  {
-  "id": "sdist-shim.target",
+  "id": "sdist-compiler.sdist-shim-target",
   "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
   "find": "$(if ($Target) { \"--target=$Target \" })",
   "replace": "",
@@ -79755,7 +79755,7 @@
   "why": "clang-cl without the target builds host objects for an arm64 wheel."
  },
  {
-  "id": "cross-ft.clang-shim",
+  "id": "sdist-compiler.cross-ft-clang-shim",
   "target": "windows/scripts/python/New-CrossFreeThreadedWheel.ps1",
   "find": "    $null = Enable-ClangClCrossShim -WorkDir $work\n",
   "replace": "",
@@ -79763,7 +79763,7 @@
   "why": "setuptools then compiles with VS's cl and links with link.exe."
  },
  {
-  "id": "arm64-stage.clang-shim",
+  "id": "sdist-compiler.arm64-stage-clang-shim",
   "target": "windows/scripts/python/New-Arm64PythonTestStage.ps1",
   "find": "    $null = Enable-ClangClCrossShim -WorkDir $work\n",
   "replace": "",
@@ -79771,7 +79771,7 @@
   "why": "setuptools then compiles with VS's cl and links with link.exe."
  },
  {
-  "id": "target-sdist.clang-shim",
+  "id": "sdist-compiler.target-sdist-clang-shim",
   "target": "windows/scripts/build/Build-TargetSdistWheel.ps1",
   "find": "$null = Enable-ClangClCrossShim -WorkDir $work -LlvmBin $LlvmBin\n",
   "replace": "",
@@ -79779,7 +79779,7 @@
   "why": "setuptools then compiles psutil with VS's cl."
  },
  {
-  "id": "sdist-shim.cross-needs-lib",
+  "id": "sdist-compiler.sdist-shim-cross-needs-lib",
   "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
   "find": "    if (-not $env:LIB) { throw 'the cross clang-cl shim",
   "replace": "    if ($false) { throw 'the cross clang-cl shim",
@@ -79787,7 +79787,7 @@
   "why": "without VsDevCmd's target LIB lld-link links the host's libraries or none."
  },
  {
-  "id": "cpython.image-llvm",
+  "id": "linker-select.cpython-image-llvm",
   "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
   "find": "Invoke-WithProcessEnvironment -Environment $llvm -ScriptBlock { & cmd /c",
   "replace": "& { & cmd /c",
@@ -79795,11 +79795,123 @@
   "why": "the ClangCL toolset then compiles and links with VS's own LLVM."
  },
  {
-  "id": "cpython.one-llvm-version",
+  "id": "linker-select.cpython-one-llvm-version",
   "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
   "find": "    if ($versions.Count -ne 1) { throw \"CPython: $ClangCl needs one resource directory",
   "replace": "    if ($versions.Count -lt 1) { throw \"CPython: $ClangCl needs one resource directory",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
   "why": "two resource directories leave the toolset's header version a guess."
+ },
+ {
+  "id": "sccache.s3-reupload-all-or-fail",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($result.Named -gt 0 -and $result.Recovered -eq $result.Named) {",
+  "replace": "if ($result.Named -gt 0) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "an object that stayed on webdav alone would pass the check and drop out of S3 at the next prune."
+ },
+ {
+  "id": "sccache.s3-reupload-none-named",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($result.Named -gt 0 -and $result.Recovered",
+  "replace": "if ($result.Named -ge 0 -and $result.Recovered",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "a log that names no failed write recovers nothing, so it must not pass."
+ },
+ {
+  "id": "sccache.s3-reupload-wired",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    $s3Check = Resolve-SccacheS3WriteFailure -Check $s3Check -LogPath $errLog\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "without the call the RUN fails on every transient S3 reset again."
+ },
+ {
+  "id": "sccache.s3-sigv4-region",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "foreach ($part in $day, $region, 's3', 'aws4_request')",
+  "replace": "foreach ($part in $day, 's3', 'aws4_request')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "a signature Garage rejects re-uploads nothing."
+ },
+ {
+  "id": "sccache.s3-sigv4-body-digest",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "$digest = ConvertTo-LowerHex $sha::HashData($Body)",
+  "replace": "$digest = ConvertTo-LowerHex $sha::HashData([byte[]]@())",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "the signed payload hash must be the object's, or S3 rejects the PUT."
+ },
+ {
+  "id": "sccache.s3-reupload-bytes",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "-Method Put -Headers $request.Headers -Body $body",
+  "replace": "-Method Put -Headers $request.Headers -Body ([byte[]]@())",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "an empty object under the key is a poisoned cache entry."
+ },
+ {
+  "id": "sccache.s3-reupload-only-writes",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "-or -not $Check['WriteFailures']) { return $Check }",
+  "replace": ") { return $Check }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "a missing level or unparsable stats must not be retried into a pass."
+ },
+ {
+  "id": "flet-build.dockerfile-trim-python-venv-back",
+  "target": "windows/Dockerfile",
+  "find": "-Python \"$env:PYTHON_BUILD_BIN\\python.exe\"",
+  "replace": "-Python 'C:\\opt\\OrchestrANT\\.venv\\Scripts\\python.exe'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-pub-mutation.json",
+  "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage"
+ },
+ {
+  "id": "mutations.lane-marker-anchored",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "_LANE_MARKER = re.compile(r\"^# mutation-gate: runs on the Windows lane$\", re.MULTILINE)",
+  "replace": "_LANE_MARKER = re.compile(r\"# mutation-gate: runs on the Windows lane$\", re.MULTILINE)",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "an indented or quoted marker would send a suite off the Linux shards without the line that declares it"
+ },
+ {
+  "id": "mutations.lane-delegates-off-windows",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    if on_windows or not lane:",
+  "replace": "    if True:",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "a Linux shard that runs a Pester or Win32 suite fails it unmutated on every push"
+ },
+ {
+  "id": "mutations.lane-only-flag",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    if windows_lane:\n        return lane, []",
+  "replace": "    if windows_lane:\n        return list(entries), []",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "the Windows job must prove only the lane's recipes, which the Linux shards skipped"
+ },
+ {
+  "id": "mutations.lane-wired",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    entries, lane = lane_selection(entries, args.root, args.windows_lane, ON_WINDOWS, say)",
+  "replace": "    lane = []",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "the selection exists only if the gate calls it"
+ },
+ {
+  "id": "mutations.lane-flag-needs-windows",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if args.windows_lane and not ON_WINDOWS:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "--windows-lane on Linux would run Pester suites that skip there and fail every recipe"
+ },
+ {
+  "id": "gate-fixture.pester-target-lane-exempt",
+  "target": "linux/scripts/tests/test-mutation-pester-targets.sh",
+  "find": "            if pester.search(text) and not lane.search(text):",
+  "replace": "            if pester.search(text):",
+  "test": "bash linux/scripts/tests/test-mutation-pester-targets.sh",
+  "why": "a Pester suite marked for the Windows lane is proven there, so the Linux-only rule must let it through"
  }
 ]

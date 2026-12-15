@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # Helpers over fakes and the RUN's wiring; flutter on a Windows host and the image build are not covered.
@@ -261,12 +263,17 @@ Describe 'windows/Dockerfile: the final RUN builds the amd64 client into the pat
         $script:dockerfile.Contains('type=cache,target=C:\flet-client-pub') | Should -BeFalse
     }
 
-    It 'runs the amd64 builder with the image venv python and the mounted trim and lock' {
-        $call = "& 'C:\temp\flet\scripts\build\Install-FletClient.ps1' -Arch amd64 -Python 'C:\opt\OrchestrANT\.venv\Scripts\python.exe' " +
+    It 'runs the amd64 builder with the host CPython every lane has, and the mounted trim and lock' {
+        $call = "& 'C:\temp\flet\scripts\build\Install-FletClient.ps1' -Arch amd64 -Python `"`$env:PYTHON_BUILD_BIN\python.exe`" " +
             "-Destination 'C:\opt\flet-client' -TrimScript 'C:\temp\flet\flet-client-trim.py' " +
             "-LockFile 'C:\temp\flet\flet-client.pubspec.lock'"
         $script:dockerfile.Contains($call) | Should -BeTrue
         $script:dockerfile.Contains("`$env:PUB_CACHE = 'C:\temp\flet-pub'; ``") | Should -BeTrue
+
+        # The cross lane drops the torch stage, so its OrchestrANT venv is not there to run the trim.
+        $script:dockerfile.Contains('OrchestrANT\.venv') | Should -BeFalse
+        $toolchain = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows/Dockerfile.toolchain-builder')
+        $toolchain | Should -Match '(?m)^ENV PYTHON_BUILD_BIN="C:\\temp\\cpython\\PCbuild\\amd64"'
     }
 
     It 'names the client trees the builder writes, under the default destination' {

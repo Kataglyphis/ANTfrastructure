@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # NOT covered: live SYSTEM registration, UAC, daemon access, installed file ACLs or real non-admin execution.
 
 Describe 'Bounded delegated maintenance tasks' {

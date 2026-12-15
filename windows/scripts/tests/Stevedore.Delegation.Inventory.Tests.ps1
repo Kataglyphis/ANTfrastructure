@@ -121,7 +121,7 @@ function Invoke-DelegatedStoreCommand { param(`$Tool, `$Arguments, `$LogRoot, `$
 "@
         $exercise = {
             param($State)
-            $manifest = [pscustomobject]@{ tools = @([pscustomobject]@{ name = 'buildctl.exe'; path = 'buildctl.exe' }); buildkit = 'npipe:fixture'; store_root = $env:SystemDrive + '\' }
+            $manifest = [pscustomobject]@{ tools = @([pscustomobject]@{ name = 'buildctl.exe'; path = 'buildctl.exe' }); buildkit = 'npipe:fixture'; store_root = [IO.Path]::GetPathRoot([IO.Path]::GetTempPath()) }
             $snapshot = Get-MutDelegatedStoreSnapshot $manifest fixture before -Tolerant
             Assert-Equal '10|BuildKit is active or unknown.' ('{0}|{1}' -f $snapshot.UnusedPrivateRegularBytes, ($snapshot.Issues -join ';')) 'an in-use or shared record is not reclaimable cache'
         }

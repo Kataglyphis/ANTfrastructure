@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
 # Docker-free: the orchestration function is covered only by its parameter surface, the contract wrappers use.

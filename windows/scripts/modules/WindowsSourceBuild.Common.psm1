@@ -2744,8 +2744,90 @@ function Get-SccacheS3StatsVerdict {
     if ($misses -gt 0 -and $activity -eq 0) { return @{ Status = 'fail'; Message = "$($l1.name) shows no reads and no writes after $misses level-0 miss(es)" } }
     $failed = Get-SccacheStatCount $l1 'write_failures'
     $tally = "$($l1.name): $(Get-SccacheStatCount $l1 'hits') hit(s), $(Get-SccacheStatCount $l1 'misses') miss(es), $(Get-SccacheStatCount $l1 'writes') written, $failed failed"
-    if ($failed -gt 0) { return @{ Status = 'fail'; Message = "$failed write(s) to the S3 level failed, and this lane re-uploads none" } }
+    if ($failed -gt 0) { return @{ Status = 'fail'; Message = "$failed write(s) to the S3 level failed"; WriteFailures = $failed; Tally = $tally } }
     return @{ Status = 'ok'; Message = $tally }
+}
+
+function Get-SccacheS3FailedPath {
+    # The S3 keys the server log names in failed writes, each once.
+    param([AllowNull()][AllowEmptyCollection()][string[]]$Line)
+    return @(@($Line) | ForEach-Object { [regex]::Matches("$_", 'service=s3 name=\S+ path=([A-Za-z0-9_./-]+)') } |
+        ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+}
+
+function ConvertTo-LowerHex {
+    param([Parameter(Mandatory)][byte[]]$Bytes)
+    return [Convert]::ToHexString($Bytes).ToLowerInvariant()
+}
+
+function New-SccacheS3Request {
+    <#
+    .SYNOPSIS
+        One S3 request from the RUN's secret, SigV4-signed as sccache-s3-level.sh signs it: its Uri and Headers.
+    #>
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][ValidateSet('GET', 'PUT')][string]$Method, [Parameter(Mandatory)][string]$Path,
+        [byte[]]$Body = [byte[]]@(), [datetime]$Now = [datetime]::UtcNow)
+    $endpoint = "$env:SCCACHE_ENDPOINT".TrimEnd('/')
+    if ($endpoint -notmatch '://') {
+        $ssl = $null -eq $env:SCCACHE_S3_USE_SSL -or "$env:SCCACHE_S3_USE_SSL".ToLowerInvariant() -eq 'true'
+        $endpoint = "$(if ($ssl) { 'https' } else { 'http' })://$endpoint"
+    }
+    $region = if ($env:SCCACHE_REGION) { $env:SCCACHE_REGION } else { 'us-east-1' }
+    $utf8 = [Text.Encoding]::UTF8
+    $amz = $Now.ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+    $day = $amz.Substring(0, 8)
+    $sha = [Security.Cryptography.SHA256]
+    $digest = ConvertTo-LowerHex $sha::HashData($Body)
+    $canonical = @($Method, "/$env:SCCACHE_BUCKET/$Path", '', "host:$(($endpoint -split '://', 2)[1])", "x-amz-content-sha256:$digest",
+        "x-amz-date:$amz", '', 'host;x-amz-content-sha256;x-amz-date', $digest) -join "`n"
+    $scope = "$day/$region/s3/aws4_request"
+    $toSign = @('AWS4-HMAC-SHA256', $amz, $scope,
+        (ConvertTo-LowerHex $sha::HashData($utf8.GetBytes($canonical)))) -join "`n"
+    $key = $utf8.GetBytes("AWS4$env:AWS_SECRET_ACCESS_KEY")
+    foreach ($part in $day, $region, 's3', 'aws4_request') { $key = [Security.Cryptography.HMACSHA256]::HashData($key, $utf8.GetBytes($part)) }
+    $signature = ConvertTo-LowerHex ([Security.Cryptography.HMACSHA256]::HashData($key, $utf8.GetBytes($toSign)))
+    return @{ Uri = "$endpoint/$env:SCCACHE_BUCKET/$Path"; Headers = @{ 'x-amz-content-sha256' = $digest; 'x-amz-date' = $amz
+        Authorization = "AWS4-HMAC-SHA256 Credential=$env:AWS_ACCESS_KEY_ID/$scope, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=$signature" } }
+}
+
+function Invoke-SccacheS3Reupload {
+    <#
+    .SYNOPSIS
+        Re-PUTs each named object from the webdav level, which sccache wrote first and never retries from; returns Named and Recovered.
+    #>
+    [OutputType([hashtable])]
+    param([AllowEmptyCollection()][string[]]$Path = @(), [string]$WebdavEndpoint = "$env:SCCACHE_WEBDAV_ENDPOINT")
+    $recovered = 0
+    $file = [IO.Path]::GetTempFileName()
+    try {
+        foreach ($p in $Path) {
+            try {
+                $null = Invoke-WebRequest -Uri "$($WebdavEndpoint.TrimEnd('/'))/$p" -Method Get -OutFile $file -TimeoutSec 600
+                $body = [IO.File]::ReadAllBytes($file)
+                $request = New-SccacheS3Request -Method PUT -Path $p -Body $body
+                $null = Invoke-WebRequest -Uri $request.Uri -Method Put -Headers $request.Headers -Body $body -TimeoutSec 600
+                $recovered++
+            } catch {
+                [Console]::Error.WriteLine("sccache-drain| re-upload: $p`: $($_.Exception.Message)")
+            }
+        }
+    } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+    [Console]::Error.WriteLine("sccache-drain| re-uploaded $recovered of $($Path.Count) failed write(s) from the webdav level")
+    return @{ Named = $Path.Count; Recovered = $recovered }
+}
+
+function Resolve-SccacheS3WriteFailure {
+    # Failed S3 writes pass only when every one the server log names is re-put, as in sccache-s3-level.sh.
+    [OutputType([hashtable])]
+    param([AllowNull()][hashtable]$Check, [string]$LogPath = '')
+    if ($null -eq $Check -or $Check.Status -ne 'fail' -or -not $Check['WriteFailures']) { return $Check }
+    $lines = if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { @(Get-Content -LiteralPath $LogPath) } else { @() }
+    $result = Invoke-SccacheS3Reupload -Path (Get-SccacheS3FailedPath -Line $lines)
+    if ($result.Named -gt 0 -and $result.Recovered -eq $result.Named) {
+        return @{ Status = 'ok'; Message = "$($Check.Tally), $($result.Recovered) re-uploaded from the webdav level" }
+    }
+    return @{ Status = 'fail'; Message = "$($Check.WriteFailures) write(s) to the S3 level failed and the re-upload did not recover them all" }
 }
 
 function Get-SccacheS3Check {
@@ -2818,6 +2900,8 @@ function Complete-SccacheServerSession {
         Write-Host "sccache server log NOT written ($errLog) - the server never opened it."
     }
     $global:LASTEXITCODE = 0
+    # After the stop, which flushes the log that names the failed writes.
+    $s3Check = Resolve-SccacheS3WriteFailure -Check $s3Check -LogPath $errLog
     Assert-SccacheS3Check -Check $s3Check
 }
 

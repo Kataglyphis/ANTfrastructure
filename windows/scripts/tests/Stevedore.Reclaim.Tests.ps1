@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2026 Kataglyphis. All rights reserved.
 # SPDX-License-Identifier: MIT
 # Fake-daemon arguments and unit/wiring checks only; actual reclaimed bytes and privilege delegation need host receipts.

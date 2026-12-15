@@ -29,8 +29,10 @@ from typing import Never, TextIO
 
 from mutation_parse import Edit, MissingParser, MutationEntry, refusals
 from mutation_push import (
+    ON_WINDOWS,
     changed_files,
     coverage_line,
+    lane_selection,
     refuse_without_pwsh,
     select_push,
     set_aside,
@@ -701,6 +703,7 @@ def prove_in_mirrors(args: argparse.Namespace, runnable: list[MutationEntry], re
 def prove_selected(args: argparse.Namespace, entries: list[MutationEntry]) -> int:
     """Refuse unparsable mutants, set WebGPU-adapter and pwsh suites aside on request, prove the rest and state the coverage."""
     report = Report()
+    entries, lane = lane_selection(entries, args.root, args.windows_lane, ON_WINDOWS, say)
     if args.delegate_webgpu:
         runnable, delegated, refused_rc = set_aside(entries, args.root, lambda e: refuse_unparsable(e, args.root, report), say)
     else:
@@ -711,7 +714,7 @@ def prove_selected(args: argparse.Namespace, entries: list[MutationEntry]) -> in
     report.summary(entries)
     total = len(load(args.manifest))
     proved = len(runnable) - len(report.skipped) - len(report.failed.intersection(e["id"] for e in runnable))
-    say(coverage_line(proved, len(entries), len(delegated), len(report.skipped), total))
+    say(coverage_line(proved, len(entries) + len(lane), len(delegated) + len(lane), len(report.skipped), total))
     if rc == 0 and report.skipped:
         say(
             f"OK: every mutation this host can run is caught; {len(report.skipped)} "
@@ -742,6 +745,8 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--delegate-webgpu", action="store_true",
                     help="count entries whose suite needs a real WebGPU adapter, or pwsh on a host without it,"
                          " as CI's to prove, instead of running them here; refused with --shard, which is CI")
+    ap.add_argument("--windows-lane", action="store_true",
+                    help="prove only the entries whose suite is marked for the Windows lane; Windows hosts only")
     ap.add_argument("--in-place", action="store_true",
                     help="mutate --root itself instead of a throwaway copy (fixtures only)")
     ap.add_argument("--workspace-root",
@@ -776,6 +781,9 @@ def main() -> int:
         return 2
     if args.in_place and args.workspace_root:
         sys.stderr.write("ERROR: --workspace-root requires disposable mirrors; omit --in-place\n")
+        return 2
+    if args.windows_lane and not ON_WINDOWS:
+        sys.stderr.write("ERROR: --windows-lane runs Pester and Win32 suites, which need a Windows host\n")
         return 2
     if args.delegate_webgpu and args.shard:
         sys.stderr.write("ERROR: --delegate-webgpu with --shard: CI is what the entries are delegated to\n")

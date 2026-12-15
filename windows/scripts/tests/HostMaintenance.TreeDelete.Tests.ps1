@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # NOT covered: SYSTEM-only privileges on ACL-protected layer files, volumes without POSIX delete, files another process holds open, or a symbolic link (not a mount point) set on a held directory.
 
 function New-TreeDeleteFixture {

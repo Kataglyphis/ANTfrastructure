@@ -315,7 +315,9 @@ function Get-GstRustCargoPlan {
     if ($Jobs -gt 0) { $cargoArgs += @('--jobs', "$Jobs") }
     # The cache wrapper as the other Rust builds take it (owner 2026-12-09); docs/windows-builds.md § gst-plugins-rs on Windows.
     $cargoEnv = [ordered]@{ PKG_CONFIG_PATH = $PkgConfigDir }
-    $outDir = Join-Path $TargetDir 'release'
+    # Strings, not Join-Path: the plan is pure data, and Join-Path resolves a C: drive the Linux mutation shards lack.
+    $root = $TargetDir.TrimEnd('\')
+    $outDir = "$root\release"
     # The target's ISA floor (CON265): amd64 compiles for x86-64-v3, arm64 adds nothing.
     $rustFlags = Get-WindowsTargetRustFlags -Arch $gstArch
     # Target-scoped, not RUSTFLAGS, which would replace any rustflags upstream's cargo config sets.
@@ -331,7 +333,7 @@ function Get-GstRustCargoPlan {
     if (Test-WindowsCrossTarget -Arch $gstArch) {
         $triple = Get-RustTargetTriple -Arch $gstArch
         $cargoArgs += @('--target', $triple)
-        $outDir = Join-Path $TargetDir "$triple\release"
+        $outDir = "$root\$triple\release"
         $tripleVar = $triple -replace '-', '_'
         # pkg-config-rs refuses a cross target without this, and PKG_CONFIG_PATH already names only the target's .pc files.
         $cargoEnv['PKG_CONFIG_ALLOW_CROSS'] = '1'
@@ -342,7 +344,7 @@ function Get-GstRustCargoPlan {
         $cargoEnv["AR_$tripleVar"] = 'llvm-lib'
     }
     $dlls = @($cargoPlugins | ForEach-Object {
-        [pscustomobject]@{ Name = $_.Name; File = "gst$($_.Name).dll"; Path = Join-Path $outDir "gst$($_.Name).dll" }
+        [pscustomobject]@{ Name = $_.Name; File = "gst$($_.Name).dll"; Path = "$outDir\gst$($_.Name).dll" }
     })
     return [pscustomobject]@{ Args = $cargoArgs; Env = $cargoEnv; OutDir = $outDir; Dlls = $dlls }
 }
