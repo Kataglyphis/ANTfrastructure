@@ -1,5 +1,5 @@
 #requires -Version 7.0
-# OpenCV 5.1's clang warning flags reach nvcc, which forwards them to cl.exe; see docs/windows-failures.md § cl.exe rejects /Wcast-function-type-strict.
+# OpenCV 5.1's clang warning flags reach nvcc, which forwards them to cl.exe; see docs/windows-compile-failures.md § cl.exe rejects /Wcast-function-type-strict.
 
 Describe 'OpenCV clang warning flags stay off the CUDA objects' {
     It 'guards both module-wide warning flags from CUDA in the OpenCV patch (mutation)' {

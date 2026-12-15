@@ -56,7 +56,7 @@ Describe 'IREE build root and the cache mount' {
     }
 
     It 'builds IREE in the RUN scratch: the media-tvm RUN mounts no IREE cache (mutation)' {
-        # See docs/windows-failures.md § sccache fails os error 3 writing IREE's objects.
+        # See docs/windows-compile-failures.md § sccache fails os error 3 writing IREE's objects.
         $literal = Get-IreeBuildMountLiteral
         Assert-True (@(Get-TvmRunCacheTarget).Count -gt 0) 'the scan still finds the RUN''s other cache mounts'
         $mount = @(Get-TvmRunCacheTarget | Where-Object { $_.Target -eq $literal -or $_.Id -like 'iree-build-*' })

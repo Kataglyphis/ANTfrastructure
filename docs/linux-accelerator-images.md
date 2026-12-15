@@ -249,7 +249,7 @@ separate proofs. See [CUDA option parsing](build-cache-tiers.md#nvcc--hipcc).
 
 Two traps the first in-image runs found, both now gates: the module's export check must not use
 `grep -q`, which closes the pipe at the first of its ~4000 dynamic symbols and lets `pipefail`
-fail `readelf` ([failure-modes](windows-failures.md#a-plugin-module-with-both-exports-fails-its-export-check)); and
+fail `readelf` ([failure-modes](windows-gpu-ml-failures.md#a-plugin-module-with-both-exports-fails-its-export-check)); and
 G2 must read `libonnxruntime_ep_*` modules and `Microsoft.ML.OnnxRuntime.EP.*` package
 directories as consumers of ORT, not as ORT (`_ortg_component_name`).
 

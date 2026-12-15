@@ -1035,7 +1035,7 @@ zstd layers alone, so a restart converts to the same manifest digest and the
 already-pushed check below still holds. A failed conversion pushes nothing.
 The second tag is load-bearing: nerdctl 2.4's in-place convert loses the source
 manifest of a wrapper built from an OCI layout
-([failure-modes.md](windows-failures.md#content-digest-sha256-not-found-when-the-runtime-lane-pushes-a-wrapper)).
+([failure-modes.md](windows-cross-failures.md#content-digest-sha256-not-found-when-the-runtime-lane-pushes-a-wrapper)).
 
 A **permanent** failure is not retried. An unpushable `not found` — the build
 never created the tag — once burned all four attempts and buried the real cause
