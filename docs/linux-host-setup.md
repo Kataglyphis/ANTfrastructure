@@ -727,6 +727,14 @@ checks each volume against the containers' mounts. A check that cannot answer co
 as busy. The processes
 it descends from do not count, so a chain's own preflight can call it.
 
+A process counts by what it runs, not by text in its command line. Its program
+must be a build script, or `buildctl` or `nerdctl` with a build verb. A
+`bash -c` string or a ShellCheck argument list that names `build-cross-chain.sh`
+does not count. A live chain pidfile does. `apply-host-config.sh` uses the same
+check, `_disk_guard_build_procs` in `01-core/disk-guard.sh`.
+`install-nerdctl-full.sh` keeps its own text match, because it must run as a
+single copied file.
+
 The first step is age-based and runs at any free space, beside unrelated
 containers:
 
