@@ -664,6 +664,22 @@ def print_dangling(dangling: Dangling) -> int:
     return sum(len(v) for v in dangling.values())
 
 
+def doc_link_failures(data: Inventory, checkouts: dict[str, Path], hub_root: Path) -> list[str]:
+    """Consumer links to hub docs that the recorded list lacks: docs/consumer-inventory.md#hub-pages-consumers-link."""
+    sys.path.insert(0, str(HUB_ROOT / "docs" / "scripts"))
+    import consumer_doc_links
+    # A hub without the list records nothing, so every consumer link it has fails as unrecorded.
+    links = consumer_doc_links.load(hub_root / "docs" / "scripts" / consumer_doc_links.LIST.name, bootstrap=True)
+    out = []
+    for spec in data["consumers"]:
+        if spec["self"]:
+            continue
+        for target in sorted(consumer_doc_links.scan(checkouts[spec["name"]])):
+            if spec["name"] not in links.get(target, set()):
+                out.append(f"{spec['name']} links {target}, which {consumer_doc_links.LIST.name} does not record")
+    return out
+
+
 def main() -> int:
     args = build_args()
     hub_root = Path(args.hub_root).resolve()
@@ -676,6 +692,7 @@ def main() -> int:
             per_consumer, dangling, quality, checkouts = collect(
                 data, args, hub_root, entries, Path(tmp))
             rows = [grade(e, per_consumer) for e in entries]
+            doc_links = doc_link_failures(data, checkouts, hub_root)
             report_out(args, render_report(rows, data["consumers"], dangling, quality))
             report_reuse(args, data, checkouts, hub_root)
     except Failure as exc:
@@ -684,6 +701,9 @@ def main() -> int:
     for status in STATUS_ORDER:
         print(f"   {status:<26} {len([r for r in rows if r['status'] == status])}")
     broken_paths = print_dangling(dangling)
+    for line in doc_links:
+        sys.stderr.write(f"FAIL: {line}\n")
+    broken_paths += len(doc_links)
     broken_quality = sum(len(failures) for _witnesses, failures in quality.values())
     for name, (_witnesses, failures) in quality.items():
         for failure in failures:
