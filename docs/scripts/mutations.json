@@ -78253,8 +78253,8 @@
  {
   "id": "windows-lane.toolchain-tensorrt-dirs",
   "target": "windows/Dockerfile.toolchain-builder",
-  "find": "-Path 'C:\\tensorrt', 'C:\\tensorrt-bundle'\n",
-  "replace": "-Path 'C:\\tensorrt'\n",
+  "find": "-Path 'C:\\tensorrt', 'C:\\tensorrt-bundle' | Out-Null\n",
+  "replace": "-Path 'C:\\tensorrt' | Out-Null\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.SolveOrderParity.Tests.ps1 -ResultFile logs/test-results/trt-sdk-layer-mutation.json",
   "why": "without the bundle dir in the toolchain, the CPU lane's trt-sdk bind has no source"
  },
