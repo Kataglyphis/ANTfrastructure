@@ -9,11 +9,16 @@ esac
 source "${here}/lib/common.sh"
 parse_common_args "$@"
 case "${ORT_WEB_REQUIRED:-0}" in 0|1) ;; *) printf '%s\n' 'ORT_WEB_REQUIRED must be 0 or 1' >&2; exit 2 ;; esac
+ort_web_require_on_amd64
 revision="$(git -C "${ORT_SRC_DIR}" rev-parse --verify HEAD)"
 proof=(python3 "${here}/lib/ort-webgpu-wasm-proof.py")
 options=(--source-ref "${ORT_VERSION}" --source-revision "${revision}" --config "${WASM_CONFIG}" --flavors "${ORT_WASM_WEBGPU_FLAVORS}")
 if [ -n "${check_mode}" ]; then
   action=verify
+  if [ "${check_mode}" = --verify-delivery ] && [ "${ORT_WEB_REQUIRED:-0}" != 1 ]; then
+    info "ORT Web delivery not verified: optional on $(arch_oci)"
+    exit 0
+  fi
   if [ "${check_mode}" = --verify-delivery ] && [ "${ORT_WASM_WEBGPU_FLAVORS}" = true ]; then action=replay; fi
   exec "${proof[@]}" "${action}" --prefix "${WASM_OUTPUT_DIR}" "${options[@]}"
 fi

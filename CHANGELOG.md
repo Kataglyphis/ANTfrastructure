@@ -21,6 +21,21 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — ORT Web builds through sccache and is mandatory on amd64
+
+- The amd64 media runs at develop `5a479554e` and `4601580fe` shipped without ORT Web: every emcc configure probe of the WASM build failed (`Could NOT find Iconv`), and the step only warned. Cause: on a cold emscripten cache emcc builds its system libraries with `-Werror`, and sccache 0.21 appends `-fdiagnostics-color=always`, which clang leaves unused on a plain `.s` input (`emscripten_tempret.s`).
+- `sccache-launcher.sh` adds `-Wno-unused-command-line-argument` to a clang call with a `.s` input. `ort_web_require_on_amd64` makes ORT Web mandatory on amd64 and refuses `ORT_WEB_REQUIRED=0` there; the delivery check runs on every amd64 media build.
+- Proven in a CPU-limited container from the sdk image with emsdk 4.0.23: the cold-cache configure failed before and found Threads and Iconv after, with no compilation failure in sccache. The next amd64 chain proves the full WASM build. Four launcher cases, three cache-driver cases; nine new mutants and two re-anchored ones.
+
+
+## 2026-12-15 — Pins: ruff 0.17.6 → 0.17.7
+
+- `RUFF_VERSION` in `tool-pins.env` and the quality project's `"ruff==0.17.7"`, re-locked with the pinned uv 0.13.7;
+  the SBOM row and both licence footers are regenerated.
+- 0.17.7 reports nothing 0.17.6 did not: the full-ruleset sweep of `lint-python.sh` stays clean on all tracked files,
+  and `python-static.sh --strict` lists the same nine Ruff findings on both versions.
+- The consumers' copies follow in their own repos, or the consumer-pins gate fails there: OrchestrANT's
+  `pyproject.toml` and ruff-pre-commit `rev:`, DocumANTation's `pyproject.toml`.
 ## 2026-12-15 — The riscv64 libcamera binding takes the target python .pc from PKG_CONFIG_PATH
 
 - The riscv64 media stage of the develop chain failed again in libcamera: `ld.lld: error: /usr/local/lib/libpython3.15.so is incompatible with elf64-littleriscv`. The red build log was gone; `buildctl debug logs` recovered the step from BuildKit's build history.

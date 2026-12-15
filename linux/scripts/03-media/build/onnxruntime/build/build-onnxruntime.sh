@@ -64,18 +64,14 @@ ensure_onnx_gpu_placeholder_output_dir
 # Web builds run on amd64 only; the cross targets produce no emscripten output.
 run_web_build_step() {
   local script="$1" label="$2"
-  if is_amd64_arch; then
-    # The runtime image never consumes onnx-web, so a transient npm/GitHub failure must not abort the media stage.
-    if ! bash "${SCRIPT_DIR}/${script}" "${FORWARDED_ARGS[@]}"; then
-      if [ "${ORT_WEB_REQUIRED:-0}" = "1" ]; then
-        err "${label} failed and ORT_WEB_REQUIRED=1"
-      fi
-      warn "${label} failed (onnx-web is OPTIONAL — shipping without it; common cause: a transient npm/GitHub network error fetching electron/SafeInt)"
-    fi
-  else
+  if ! is_amd64_arch; then
     info "Skipping ${label} on non-amd64 architecture (arch=$(detect_target_arch))"
+    return 0
   fi
+  bash "${SCRIPT_DIR}/${script}" "${FORWARDED_ARGS[@]}" || err "${label} failed; ORT Web is mandatory on amd64"
 }
+
+ort_web_require_on_amd64
 
 case "${STEP}" in
   all)
