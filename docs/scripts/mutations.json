@@ -78553,5 +78553,85 @@
   "replace": "if (-not $WhatIfPreference) { Write-Verbose -Message",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
   "why": "the WSL compact must stay behind the shared elevation guard"
+ },
+ {
+  "id": "actions.container-marker-log-branch",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "\"${{ inputs.log-file }}\")\"\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "replace": "\"${{ inputs.log-file }}\")\"\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "a lane with a log file would run the consumers' guarded entry scripts without the marker, and they refuse"
+ },
+ {
+  "id": "actions.container-marker-plain-branch",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "replace": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "a lane without a log file would run the consumers' guarded entry scripts without the marker, and they refuse"
+ },
+ {
+  "id": "actions.container-marker-caller-wins",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n            ${{ inputs.extra-args }} \\\n",
+  "replace": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            ${{ inputs.extra-args }} \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "docker keeps the last -e, so a marker after extra-args overrides a caller that sets its own value"
+ },
+ {
+  "id": "linux-lane.ci-tests-step-in-the-image",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "        id: tests\n        uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop\n",
+  "replace": "        id: tests\n        run: bash scripts/linux/ci_tests.sh\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "an entry script on the bare runner has neither the image nor the marker, and the consumer refuses it"
+ },
+ {
+  "id": "mutations.workflow-in-image-gets-the-marker",
+  "target": ".github/workflows/mutation-gates.yml",
+  "find": "docker run --init --rm -e KATAGLYPHIS_IN_CONTAINER=1 -v",
+  "replace": "docker run --init --rm -v",
+  "test": "bash linux/scripts/tests/test-mutation-workflow.sh",
+  "why": "an in-image recipe that runs a consumer's guarded entry script would be refused"
+ },
+ {
+  "id": "mutations.workflow-bare-runner-gets-no-marker",
+  "target": ".github/workflows/mutation-gates.yml",
+  "find": "          runner=()\n",
+  "replace": "          runner=()\n          export KATAGLYPHIS_IN_CONTAINER=1\n",
+  "test": "bash linux/scripts/tests/test-mutation-workflow.sh",
+  "why": "the marker on the bare runner would claim a container that is not there"
+ },
+ {
+  "id": "lint-gates.hook-push-container-wraps",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "if [ -f \"${_container}\" ]; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "replace": "if false; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "project tools run in the CI image; on the host the consumers' guarded wrapper refuses and every push stops"
+ },
+ {
+  "id": "lint-gates.hook-push-container-bare-branch",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "elif [ -f \"${_container}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "a host path to the aggregator names nothing inside the container"
+ },
+ {
+  "id": "lint-gates.hook-push-container-relative-hub",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "\"${_here}\"/*) _gates=(\"${_hub#\"${_here}\"/}/linux/scripts/run-lint-gates.sh\" .) ;;",
+  "replace": "\"${_here}\"/*) _gates=(\"${_hub}/linux/scripts/run-lint-gates.sh\" \"${_root}\") ;;",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "the container mounts the repository elsewhere, so only a path relative to its root resolves there"
+ },
+ {
+  "id": "lint-gates.hook-push-container-hub-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "*) echo \"pre-push: the hub at ${_hub} is outside ${_root}, so ${_container} cannot reach it\" >&2; exit 1 ;;",
+  "replace": "*) _gates=(\"${_hub}/linux/scripts/run-lint-gates.sh\" \"${_root}\") ;;",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "a hub outside the repository is not mounted; the push must stop by name, not fail inside the container"
  }
 ]

@@ -405,7 +405,9 @@ Inputs: `image` ([shared defaults](#the-two-images-and-the-one-place-they-are-na
 `script` (bash fragment, verbatim), `workdir`,
 `log-file` (tee target), `extra-args` (verbatim extra `docker run` args).
 Used by consumer repos to run their build/test steps inside the published
-`:latest` images.
+`:latest` images. Every run gets `KATAGLYPHIS_IN_CONTAINER=1`, which the consumers' entry scripts
+read to refuse a host run; a caller's own `-e` in `extra-args` comes later and wins.
+`linux/scripts/tests/test-ci-container-marker.sh` runs both `docker run` lines against a stub.
 
 > **Warning — script injection surface:** `script`, `extra-args` and
 > `log-file` are substituted **verbatim** into the action's `run:` block.

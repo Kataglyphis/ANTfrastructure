@@ -888,6 +888,14 @@ That directory holds a `pre-commit` and a `pre-push`. Each calls the repo's own
 | `pre-commit` | `<wrapper> --staged --index <the index of this commit>`: the large-file check (only when the wrapper passes `--ratchets`) and the secret scan over the staged blobs ([the staged checks](shared-script-libraries.md#the-staged-checks---staged)) | 2.4 to 3.0 s, one staged file in a clone of OxidANT; 5 to 16 s in a clone of OrchestrANT with all four cores busy |
 | `pre-push` | `<wrapper>`, the full gates, then `scripts/linux/pre-push-checks.sh` when the repo has that file | 127 to 188 s in the clone of OxidANT and 47 to 84 s in the one of OrchestrANT, beside other builds |
 
+**The push gates run in the CI image** when the repo has `scripts/linux/run-in-container.sh`. The hook
+then runs `bash scripts/linux/run-in-container.sh bash scripts/linux/run-lint-gates.sh`. Project tools
+run in the CI container, never on the host. The consumers' entry scripts refuse a host run without
+`KATAGLYPHIS_IN_CONTAINER=1`, so the runner must set it. It runs its arguments from the repository root.
+Without a wrapper the container gets the aggregator by its path inside the repository, with `.` as the
+root. A hub outside the repository stops the push by name. A repo without the runner keeps the host run.
+`test-consumer-hooks.sh` covers both, recipes `lint-gates.hook-push-container-*`.
+
 The commit hook leaves every whole-tree gate to the push, mutation staleness included. Both check
 shell line endings: the commit hook the staged bytes, the push hook the working tree.
 The push hook reads the working tree, not the pushed commits, and prints how many paths are

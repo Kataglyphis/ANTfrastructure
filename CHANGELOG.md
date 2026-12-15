@@ -21,6 +21,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — CI containers and the consumer push hook carry `KATAGLYPHIS_IN_CONTAINER=1`
+
+- The consumers' build, test, lint and package entry scripts now refuse a host run unless `KATAGLYPHIS_IN_CONTAINER=1`. `run-in-ci-image.sh` sets it locally; two hub paths still ran those scripts without it.
+- **CI.** The `run-in-linux-container` action passes `-e KATAGLYPHIS_IN_CONTAINER=1` in both `docker run` lines, before `extra-args`, so a caller's own `-e` wins. That covers `python-ci-linux.yml`'s `ci_static_analysis.sh`, `ci_tests.sh`, `ci_build_docs.sh` and `ci_packaging.sh`, `build-docs.yml`, `container-ci-riscv64.yml`, and every consumer lane that calls the action. `mutation-gates.yml` passes it on its `in-image: true` path only. `lint-gates.yml` runs the hub's aggregator on the bare runner and gets no marker.
+- **The consumer pre-push hook.** When the repo has `scripts/linux/run-in-container.sh`, the hook runs `bash scripts/linux/run-in-container.sh bash scripts/linux/run-lint-gates.sh`. Without a wrapper it passes the aggregator by its path inside the repository and `.` as the root; a hub outside the repository stops the push by name. A repo without the runner keeps the host run.
+- Tests: new suite `test-ci-container-marker.sh` (both `docker run` lines over a stub docker, the caller's override, the four entry steps of `python-ci-linux.yml`); new section `container` in `test-consumer-hooks.sh` (a guarded wrapper, a failing container run, the bare aggregator, a hub outside the repository); `test-mutation-workflow.sh` holds the marker to the image path; `actions-selftest.yml` checks it inside a real container on GitHub. 10 new mutants (`actions.container-marker-*`, `linux-lane.ci-tests-step-in-the-image`, `mutations.workflow-*-marker`, `lint-gates.hook-push-container-*`).
+- Not covered: the consumer pre-commit hook and `scripts/linux/pre-push-checks.sh` still run on the host, and the Windows container action passes no marker.
+
 ## 2026-12-14 — Linux installs the hub's sccache, and emcc compiles through it
 
 - `sccache-release.yml` published `sccache-v0.21.0-3d067ce-iwithsysroot`; its `SHA256SUMS` matches all four archives here. Linux now installs it: new key `SCCACHE_LINUX_DOWNLOAD_BASE` (the hub's releases), `SCCACHE_LINUX_VERSION` = `SCCACHE_BUILD_ID`, and the three Linux sha256 pins. Windows keeps mozilla's 0.21.0 zip through `SCCACHE_DOWNLOAD_BASE`: its banner check would reject the hub id, and emcc does not run there.

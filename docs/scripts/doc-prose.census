@@ -1,6 +1,6 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
 .github/actions/README.md | avg-sentence | 21.6
-.github/actions/README.md | long-share | 20.6
+.github/actions/README.md | long-share | 20.4
 .github/actions/README.md | ids-per-k | 2.3
 .github/actions/README.md | bold-per-k | 3.3
 AGENTS.md | avg-sentence | 15.2
@@ -20,8 +20,8 @@ docs/INDEX.md | avg-sentence | 15.1
 docs/INDEX.md | long-share | 9.5
 docs/INDEX.md | ids-per-k | 8.0
 docs/INDEX.md | bold-per-k | 15.0
-docs/adopting-in-a-new-project.md | avg-sentence | 18.2
-docs/adopting-in-a-new-project.md | long-share | 11.5
+docs/adopting-in-a-new-project.md | avg-sentence | 18.0
+docs/adopting-in-a-new-project.md | long-share | 11.3
 docs/adopting-in-a-new-project.md | ids-per-k | 3.0
 docs/adopting-in-a-new-project.md | bold-per-k | 10.1
 docs/agentic-loop-build-matrix.md | avg-sentence | 19.7
@@ -188,8 +188,8 @@ docs/python-app-bundles.md | avg-sentence | 16.0
 docs/python-app-bundles.md | long-share | 4.1
 docs/python-app-bundles.md | ids-per-k | 2.6
 docs/python-app-bundles.md | bold-per-k | 5.8
-docs/python-ci.md | avg-sentence | 19.3
-docs/python-ci.md | long-share | 12.7
+docs/python-ci.md | avg-sentence | 19.2
+docs/python-ci.md | long-share | 12.6
 docs/python-ci.md | ids-per-k | 4.8
 docs/python-ci.md | bold-per-k | 9.2
 docs/qnn-linux.md | avg-sentence | 23.2

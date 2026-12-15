@@ -276,6 +276,57 @@ _section_push() {
   t_assert_contains "${_out}" "demo.guard"
 }
 
+# [bare]: a consumer whose run-in-container.sh records its command, then fails with CONTAINER_RC or runs it with the marker; its wrapper refuses a host run.
+_consumer_in_container() {
+  local d
+  d="$(_consumer "$@")"
+  cat > "${d}/scripts/linux/run-in-container.sh" <<'RUNNER'
+printf 'container %s\n' "$*" >> "${HOOK_TEST_ARGV}"
+[ "${CONTAINER_RC:-0}" = 0 ] || exit "${CONTAINER_RC}"
+KATAGLYPHIS_IN_CONTAINER=1 exec "$@"
+RUNNER
+  if [ -f "${d}/scripts/linux/run-lint-gates.sh" ]; then
+    sed -i '/^set -euo pipefail$/a [ "${KATAGLYPHIS_IN_CONTAINER:-}" = 1 ] || { echo "host run refused"; exit 2; }' "${d}/scripts/linux/run-lint-gates.sh"
+  fi
+  git -C "${d}" add scripts/linux >/dev/null 2>&1
+  printf '%s' "${d}"
+}
+
+_section_container() {
+  local d tip
+
+  t_case "with a run-in-container.sh the push runs the guarded wrapper through it, never on the host"
+  d="$(_consumer_in_container)"
+  _push "${d}" 0
+  t_assert_contains "${_out}" "pre-push: scripts/linux/run-in-container.sh bash scripts/linux/run-lint-gates.sh"
+  t_assert_grep "${HOOK_TEST_ARGV}" '^container bash scripts/linux/run-lint-gates\.sh$'
+  t_assert_contains "${_out}" "LINT GATES OK (14 gate(s))"
+  t_assert_eq "$(git -C "${d}" rev-parse HEAD)" "$(_tip "${d}")"
+
+  t_case "a container run that fails stops the push"
+  tip="$(_tip "${d}")"
+  export CONTAINER_RC=3
+  _push "${d}" 1 README.md "red in the image"
+  unset CONTAINER_RC
+  t_assert_contains "${_out}" "pre-push: lint gates FAILED, the push is stopped"
+  t_assert_eq "${tip}" "$(_tip "${d}")" "the push did not land"
+
+  t_case "without a wrapper the container runs the bare aggregator by its path inside the repository"
+  d="$(_consumer_in_container bare)"
+  _push "${d}" 0
+  t_assert_contains "${_out}" "pre-push: scripts/linux/run-in-container.sh bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh ."
+  t_assert_grep "${HOOK_TEST_ARGV}" '^container bash third_party/ANTfrastructure/linux/scripts/run-lint-gates\.sh \.$'
+  t_assert_contains "${_out}" "LINT GATES OK (13 gate(s))"
+
+  t_case "a hub outside the repository, which the container cannot see, stops the push by name"
+  tip="$(_tip "${d}")"
+  git -C "${d}" config core.hooksPath "$(_git_root "${_work}")/hub/shared/linux/templates/git-hooks"
+  _push "${d}" 1 README.md "hub outside"
+  t_assert_contains "${_out}" "so scripts/linux/run-in-container.sh cannot reach it"
+  t_assert_no_grep "${HOOK_TEST_ARGV}" '^container '
+  t_assert_eq "${tip}" "$(_tip "${d}")" "the push did not land"
+}
+
 _section_extension() {
   local d tip marker
 
@@ -442,5 +493,5 @@ _section_notice() {
 }
 
 _hub_copy "${_work}/hub"
-t_sections _section_commit _section_eol _section_push _section_extension _section_image_runner _section_handover _section_notice -- "$@"
+t_sections _section_commit _section_eol _section_push _section_container _section_extension _section_image_runner _section_handover _section_notice -- "$@"
 t_summary
