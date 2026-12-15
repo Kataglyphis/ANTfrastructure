@@ -19,7 +19,7 @@ function New-PullFake([object[]]$Answers) {
 
 function Invoke-FakePull($Fake, [int]$MaxAttempts = 5) {
     Invoke-ContainerImagePull -Image 'ghcr.io/x/y:win' -MaxAttempts $MaxAttempts -BaseDelaySeconds 15 -MaxDelaySeconds 120 `
-        -Pull $Fake.Pull -Sleep $Fake.Sleep 6>$null
+        -Pull $Fake.Pull -Sleep $Fake.Sleep -Jitter { param($most) 0 } 6>$null
 }
 
 $rateLimit = @{ Rc = 1; Text = 'toomanyrequests: {"errors":[{"code":"TOOMANYREQUESTS","message":"retry-after: 9.0999ms"}]}' }
@@ -81,6 +81,23 @@ Describe 'Invoke-ContainerImagePull' {
         $fake = New-PullFake @($rateLimit)
         $null = Invoke-FakePull $fake -MaxAttempts 6
         Assert-Equal '15,30,60,120,120' ($fake.Sleeps -join ',') 'the cap holds'
+    }
+
+    It 'adds the jitter to each wait, at most a quarter of it' {
+        $fake = New-PullFake @($rateLimit, $rateLimit, $ok)
+        $asked = [System.Collections.Generic.List[int]]::new()
+        $jitter = { param($most) $asked.Add($most); $most }.GetNewClosure()
+        $null = Invoke-ContainerImagePull -Image 'x' -MaxAttempts 5 -BaseDelaySeconds 20 -MaxDelaySeconds 120 `
+            -Pull $fake.Pull -Sleep $fake.Sleep -Jitter $jitter 6>$null
+        Assert-Equal '5,10' ($asked -join ',') 'a quarter of each wait'
+        Assert-Equal '25,50' ($fake.Sleeps -join ',') 'the jitter is added'
+    }
+
+    It 'waits long enough by default to outlast an account rate limit' {
+        $fake = New-PullFake @(1..20 | ForEach-Object { $rateLimit })
+        $null = Invoke-ContainerImagePull -Image 'x' -Pull $fake.Pull -Sleep $fake.Sleep -Jitter { param($most) 0 } 6>$null
+        $total = ($fake.Sleeps | Measure-Object -Sum).Sum
+        Assert-True ($total -ge 1200) "the default budget waits 20 minutes or more, not $total s"
     }
 
     It 'classifies the tail, not an old line of a long log' {

@@ -206,21 +206,27 @@ function Test-TransientRegistryError {
 .SYNOPSIS
     docker pull with bounded, classified retries; returns the last exit code (0 on success).
 .DESCRIPTION
-    A transient failure waits BaseDelaySeconds * 2^(attempt-1), capped at MaxDelaySeconds, then pulls again; layers
-    already downloaded stay, so a retry resumes. Any other failure, or the last attempt, returns its exit code at once.
+    A transient failure waits BaseDelaySeconds * 2^(attempt-1), capped at MaxDelaySeconds, plus up to a quarter more
+    at random, then pulls again; layers already downloaded stay, so a retry resumes. The defaults wait about 23
+    minutes in all, which outlasts GHCR's account limit while several lanes pull at once. Any other failure, or the
+    last attempt, returns its exit code at once.
 .PARAMETER Pull
     Runs one pull of its argument and emits its output; $LASTEXITCODE is its verdict. Tests swap it for a fake.
 .PARAMETER Sleep
     Waits its argument in seconds. Tests swap it so no case sleeps.
+.PARAMETER Jitter
+    Returns a whole number of seconds from 0 to its argument. Tests swap it for 0.
 #>
 function Invoke-ContainerImagePull {
     param(
         [Parameter(Mandatory)][string]$Image,
-        [ValidateRange(1, 20)][int]$MaxAttempts = 5,
+        [ValidateRange(1, 20)][int]$MaxAttempts = 9,
         [ValidateRange(0, 600)][int]$BaseDelaySeconds = 15,
-        [ValidateRange(0, 600)][int]$MaxDelaySeconds = 120,
+        [ValidateRange(0, 600)][int]$MaxDelaySeconds = 300,
         [scriptblock]$Pull = { param($ref) docker pull $ref 2>&1 },
-        [scriptblock]$Sleep = { param($seconds) Start-Sleep -Seconds $seconds }
+        [scriptblock]$Sleep = { param($seconds) Start-Sleep -Seconds $seconds },
+        # Spreads lanes that hit the same account limit together, so they do not retry in step.
+        [scriptblock]$Jitter = { param($most) Get-Random -Minimum 0 -Maximum ($most + 1) }
     )
     # docker writes progress to stderr; under Stop the first line would end the step.
     $ErrorActionPreference = 'Continue'
@@ -244,6 +250,7 @@ function Invoke-ContainerImagePull {
             return $rc
         }
         $delay = [int][Math]::Min($MaxDelaySeconds, $BaseDelaySeconds * [Math]::Pow(2, $attempt - 1))
+        $delay += [int](& $Jitter ([int][Math]::Floor($delay / 4)))
         Write-Host "docker pull attempt $attempt/$MaxAttempts failed (exit $rc), transient: retrying in ${delay}s"
         $null = & $Sleep $delay
     }

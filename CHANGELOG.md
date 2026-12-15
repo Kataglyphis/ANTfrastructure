@@ -21,6 +21,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The image pull outlasts an account rate limit
+
+- Five attempts over four minutes were not enough: on the next Windows run, GHCR refused every attempt while several
+  lanes pulled with the same account at once. `Invoke-ContainerImagePull` now defaults to 9 attempts with waits capped
+  at 300 s, about 23 minutes in all, and adds up to a quarter of each wait at random, so lanes limited together do
+  not retry in step.
+- `ContainerImage.PullRetry.Tests.ps1` proves the jitter and the default budget; three new recipes.
+
 ## 2026-12-15 — The Windows prologue retries a rate-limited image pull
 
 - Three Windows runs of the consumers died in `prepare-windows-container-host`'s pull on `toomanyrequests` from GHCR, 4 s into the layer downloads, before any build. The pull was logged in: the consumers pass `GHCR_PAT`, and the login step reported `Login Succeeded!`.

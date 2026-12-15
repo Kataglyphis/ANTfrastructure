@@ -81377,5 +81377,29 @@
   "replace": "        docker pull \"$env:IMAGE\"; $rc = $LASTEXITCODE",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
   "why": "the Windows prologue must pull through the classified retry, not a single docker pull"
+ },
+ {
+  "id": "lib.image-pull-default-budget",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "[ValidateRange(1, 20)][int]$MaxAttempts = 9,",
+  "replace": "[ValidateRange(1, 20)][int]$MaxAttempts = 5,",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "five attempts wait four minutes, which an account rate limit outlasts"
+ },
+ {
+  "id": "lib.image-pull-jitter-added",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "        $delay += [int](& $Jitter ([int][Math]::Floor($delay / 4)))\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "lanes limited together retry in step and meet the limit together again"
+ },
+ {
+  "id": "lib.image-pull-jitter-quarter",
+  "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
+  "find": "[Math]::Floor($delay / 4)",
+  "replace": "[Math]::Floor($delay / 2)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "the jitter must not stretch the documented budget by half"
  }
 ]
