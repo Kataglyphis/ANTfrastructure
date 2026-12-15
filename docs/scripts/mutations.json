@@ -34533,7 +34533,7 @@
   "target": "windows/scripts/build/Build-IreeFromSource.ps1",
   "find": " | Where-Object { $_.LinkType -ne 'Junction' }",
   "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeJunction.Tests.ps1 -ResultFile logs/code-quality/iree-junction-mutation.json",
   "why": "counting the junctions counts the mount's bulk twice and fails a healthy build"
  },
  {

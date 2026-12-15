@@ -34,6 +34,12 @@
 - `sccache-launcher.sh` now counts a bypass only when the direct run wrote its `-o` object, and logs the object with sccache's reason. `dump_compiler_cache_stats` names each one and returns 1, also on a cache read error; the media EXIT trap and `cmake_build_main` turn that into a red step. No budget, no allowlist.
 - Proven on the host only; the next chain run proves the media steps. Three launcher cases, four report cases, one `cmake-build` case; six mutants (`sccache.bypass-*`, `sccache.report-fails-*`, `sccache.media-exit-report-fails-green-step`, `sccache.cmake-build-report-propagates`); [`build-cache-tiers.md` § What counts as a bypass](docs/build-cache-tiers.md#what-counts-as-a-bypass).
 
+## 2026-12-15 — Six IREE scratch mutants bite on Linux again
+
+- The linux-x64 mutation shard 2 failed six `lib.iree-scratch-*` and `lib.iree-bulk-*` entries as survivors. Their cases in `SourceBuild.IreeScratch.Tests.ps1` sat behind `if ($IsWindows)` since the bulk dirs became junctions, so on Linux the suite passed with each guarantee removed.
+- A portable case now drives `Resolve-IreeBuildDir` and `Clear-IreeBuildTree` against a stale mount and root. A `New-Item` stub records each junction, since off Windows `New-Item -ItemType Junction` makes nothing and reports no error. Five entries bite there.
+- The real-junction cases moved to `SourceBuild.IreeJunction.Tests.ps1`, marked for [the Windows lane](docs/mutation-gate.md#the-windows-lane): `LinkType` reads `Junction` only on Windows. `lib.iree-bulk-check-counts-junctions` names that suite. All six bite in the CI image and on the Windows host.
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
