@@ -381,7 +381,7 @@ IREE's dispatched x86 AVX512-base target also needs explicit clang-cl `/clang:-m
 
 ### Highway's AVX-512 targets: the one disabled set
 
-LiteRT's bazel build passes `--copt=-DHWY_DISABLED_TARGETS=(HWY_AVX10_2|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_AVX3_DL|HWY_AVX3)` on every lane. This is the one exception to "disable the kernels to make the build pass" above, decided by the owner: clang 23 cannot inline Highway 1.4.0's AVX-512 intrinsics in LiteRT's sources, and the build fails without it. Only this set, and only in `Get-LitertLmBazelArg`. The Highway pin and the x86-64-v3 floor stay. Why, and the trade-off: [windows-failures.md](windows-failures.md), the Highway entry.
+LiteRT's bazel build passes `--copt=-DHWY_DISABLED_TARGETS=(HWY_AVX10_2|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_AVX3_DL|HWY_AVX3)` on every lane. This is the one exception to "disable the kernels to make the build pass" above, decided by the owner: clang 23 cannot inline Highway 1.4.0's AVX-512 intrinsics in LiteRT's sources, and the build fails without it. Only this set, and only in `Get-LitertLmBazelArg`. The Highway pin and the x86-64-v3 floor stay. Why, and the trade-off: [the Highway entry](windows-media-failures.md#highway-under-clang-22-and-23-requires-target-feature-avx512f).
 
 ### The mandatory GStreamer plugin set is a contract, never `auto`
 
@@ -553,11 +553,11 @@ the newest sample before trusting the aggregate.
 
 ### Log stamps are UTC, never `Get-Date -Format u`
 
-Stamp a structured log line with `[datetime]::UtcNow`. `Get-Date -Format u` prints local time under a `Z`, and sccache's own lines are UTC, so a local stamp is off by the host's offset. [Incident](windows-failures.md#console-times-carry-a-z-but-are-local-time).
+Stamp a structured log line with `[datetime]::UtcNow`. `Get-Date -Format u` prints local time under a `Z`, and sccache's own lines are UTC, so a local stamp is off by the host's offset. [Incident](windows-compile-failures.md#console-times-carry-a-z-but-are-local-time).
 
 ### A session's completion runs once
 
-`Complete-SccacheServerSession` runs once per session. A second call restarts the server the first one stopped, reads zero counters, and passes its check as idle. [Incident](windows-failures.md#sccache-s3-check-reports-zero-compiles-right-after-a-fail).
+`Complete-SccacheServerSession` runs once per session. A second call restarts the server the first one stopped, reads zero counters, and passes its check as idle. [Incident](windows-compile-failures.md#sccache-s3-check-reports-zero-compiles-right-after-a-fail).
 
 ### A daemon's log is only as durable as its last flush
 
@@ -685,9 +685,9 @@ extraction tree. Other container-profile scratch remains best-effort.
 
 **A Windows container layer that deletes or moves away a file or directory a lower layer holds, then creates the same name again, stores the new entry lowercased.** Measured 2026-10-07 in buildctl solves on servercore ltsc2025 (BuildKit v0.33.0, containerd v2.4): `Diff.py` came back as `diff.py`, and a moved-away `DirUp` as `dirup`. An in-place overwrite keeps the name. So do a rename, a delete and recreate of a file the same layer created, and a delete and a create in two different layers. BuildKit's `COPY` replaces every file it overwrites, so a `COPY` lowercases each file that already exists at its destination. Directories it merges into keep their names.
 
-NTFS opens either spelling, so nothing notices, until CPython's import, which compares the directory listing exactly. The fan-in's two site-packages COPYs shipped `Cython\shadow.py`, and `import Cython` failed in the published image ([failure mode](windows-failures.md#a-python-module-imports-nowhere-though-its-distribution-is-installed)). Rules:
+NTFS opens either spelling, so nothing notices, until CPython's import, which compares the directory listing exactly. The fan-in's two site-packages COPYs shipped `Cython\shadow.py`, and `import Cython` failed in the published image ([failure mode](windows-stall-failures.md#a-python-module-imports-nowhere-though-its-distribution-is-installed)). Rules:
 
-- **Never fan two trees that share files into one path with `COPY`.** Merge them in one `RUN` from bind mounts with an in-place copy, as the media fan-in does with `Merge-SitePackageTree`. Bind a stage with one `RUN` layer over the branch image, not the image itself ([failure mode](windows-failures.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
+- **Never fan two trees that share files into one path with `COPY`.** Merge them in one `RUN` from bind mounts with an in-place copy, as the media fan-in does with `Merge-SitePackageTree`. Bind a stage with one `RUN` layer over the branch image, not the image itself ([failure mode](windows-stall-failures.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
 - **Install a Python distribution once, in the layer that needs it.** A `pip install --force-reinstall`, or an upgrade over a lower layer's install, moves the old package away and creates it again, so its top-level names come back lowercased.
 - **The RECORD check is the gate.** `Find-RecordCaseMismatch` runs at the end of the merge and in the smoke gate's section 2 over the base interpreter.
 
@@ -977,23 +977,23 @@ every mount under `C:\temp\scripts` against base's copies and the stage's own.
 
 ### FetchContent's base dir stays off the IREE cache mount
 
-The IREE configure never points FetchContent's base dir at the cache mount. A FetchContent subbuild renames its ninja log over itself. On a cache mount that rename fails with `ERROR_PATH_NOT_FOUND`. `Build-IreeFromSource.ps1` sets `$script:IreeFetchBase` outside `$script:IreeBuildMount`. The source-tree cleanup removes it. The incident: [IREE's regenerate fails with `failed recompaction`](windows-failures.md#irees-regenerate-fails-with-failed-recompaction-on-the-cache-mount). `SourceBuild.IreeScratch.Tests.ps1` holds the path.
+The IREE configure never points FetchContent's base dir at the cache mount. A FetchContent subbuild renames its ninja log over itself. On a cache mount that rename fails with `ERROR_PATH_NOT_FOUND`. `Build-IreeFromSource.ps1` sets `$script:IreeFetchBase` outside `$script:IreeBuildMount`. The source-tree cleanup removes it. The incident: [IREE's regenerate fails with `failed recompaction`](windows-gpu-ml-failures.md#irees-regenerate-fails-with-failed-recompaction-on-the-cache-mount). `SourceBuild.IreeScratch.Tests.ps1` holds the path.
 
 ### The IREE build root keeps the ninja logs off the cache mount
 
-The build root is `C:\temp\iree-build`, a fresh directory in the RUN's scratch. Its top-level build dirs (`$script:IreeBulkDirs`) are junctions into the media-tvm cache mount. The objects stay out of the 20 GB scratch that way. Each RUN links them into its own fresh `$script:IreeBulkRun` directory on the mount. A name an earlier RUN populated loses sccache's writes there ([the failure entry](windows-failures.md#sccache-fails-os-error-3-writing-irees-objects)). Ninja renames its log and deps log over themselves. That rename fails on the mount, so both logs stay in the root. The twin reconfigures the same root. It reuses the GIL pass's objects and does not empty the tree. `Assert-IreeBulkOnMount` runs after the build. It names a bulk dir that is not on the mount. `SourceBuild.IreeScratch.Tests.ps1` holds the list, the order, the junctions and the per-RUN name. Background: [the recompaction failure](windows-failures.md#irees-regenerate-fails-with-failed-recompaction-on-the-cache-mount).
+The build root is `C:\temp\iree-build`, a fresh directory in the RUN's scratch. Its top-level build dirs (`$script:IreeBulkDirs`) are junctions into the media-tvm cache mount. The objects stay out of the 20 GB scratch that way. Each RUN links them into its own fresh `$script:IreeBulkRun` directory on the mount. A name an earlier RUN populated loses sccache's writes there ([the failure entry](windows-compile-failures.md#sccache-fails-os-error-3-writing-irees-objects)). Ninja renames its log and deps log over themselves. That rename fails on the mount, so both logs stay in the root. The twin reconfigures the same root. It reuses the GIL pass's objects and does not empty the tree. `Assert-IreeBulkOnMount` runs after the build. It names a bulk dir that is not on the mount. `SourceBuild.IreeScratch.Tests.ps1` holds the list, the order, the junctions and the per-RUN name. Background: [the recompaction failure](windows-gpu-ml-failures.md#irees-regenerate-fails-with-failed-recompaction-on-the-cache-mount).
 
 ### The binding import libraries go to a local dir through a junction
 
-**The import library of a binding DLL is never written into `_mlir_libs` on the cache mount.** `Set-IreeMlirLibsLocal` in `Build-IreeFromSource.ps1` makes each `_mlir_libs` dir a junction to a container-local target. It runs before the configure, because CMake creates files in those dirs. It stops on a dir that already holds files. The incident: [the import library fails to write on the mount](windows-failures.md#lld-link-error-no-such-file-or-directory-on-a-binding-dlls-import-library). `SourceBuild.IreeScratch.Tests.ps1` holds the order and the junction.
+**The import library of a binding DLL is never written into `_mlir_libs` on the cache mount.** `Set-IreeMlirLibsLocal` in `Build-IreeFromSource.ps1` makes each `_mlir_libs` dir a junction to a container-local target. It runs before the configure, because CMake creates files in those dirs. It stops on a dir that already holds files. The incident: [the import library fails to write on the mount](windows-compile-failures.md#lld-link-error-no-such-file-or-directory-on-a-binding-dlls-import-library). `SourceBuild.IreeScratch.Tests.ps1` holds the order and the junction.
 
 ### The flet pub cache stays off the cache mount
 
-`PUB_CACHE` in the final RUN names the RUN's scratch (`C:\temp\flet-pub`), never a cache mount. pub's create-then-rename fails on the mount, the class in the entries above. `FletClient.Install.Tests.ps1` asserts the mount is absent and the scratch path is set. The incident: [the failure entry](windows-failures.md).
+`PUB_CACHE` in the final RUN names the RUN's scratch (`C:\temp\flet-pub`), never a cache mount. pub's create-then-rename fails on the mount, the class in the entries above. `FletClient.Install.Tests.ps1` asserts the mount is absent and the scratch path is set. The incident: [the failure entry](windows-script-failures.md#flutter-pub-get-fails-rename-failed--os-error-3-in-the-final-run).
 
 ### apache-tvm's runtime deps install before its wheel
 
-`Install-TvmNativePythonWheel` installs numpy and ml_dtypes as required pins before the `--no-deps` apache-tvm install. A later install lets pip report the gap as `ERROR:`, which breaks the no-`ERROR:` rule for stage logs. The incident: [the TVM wheel install prints pip's dependency `ERROR:`](windows-failures.md#the-tvm-wheel-install-prints-pips-dependency-error). `SourceBuild.TvmRuntimeDeps.Tests.ps1` pins the order.
+`Install-TvmNativePythonWheel` installs numpy and ml_dtypes as required pins before the `--no-deps` apache-tvm install. A later install lets pip report the gap as `ERROR:`, which breaks the no-`ERROR:` rule for stage logs. The incident: [the TVM wheel install prints pip's dependency `ERROR:`](windows-gpu-ml-failures.md#the-tvm-wheel-install-prints-pips-dependency-error). `SourceBuild.TvmRuntimeDeps.Tests.ps1` pins the order.
 
 ### The "unreferenced" `windows/scripts` modules are external-consumer API
 

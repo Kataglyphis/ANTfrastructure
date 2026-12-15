@@ -107,10 +107,10 @@ docs/docs-sites.md | ids-per-k | 1.4
 docs/docs-sites.md | bold-per-k | 1.6
 docs/docs-sites.md | words | 9863
 docs/duplication-and-knob-contracts.md | words | 3670
-docs/failure-modes.md | avg-sentence | 8.6
-docs/failure-modes.md | long-share | 1.0
+docs/failure-modes.md | avg-sentence | 8.5
+docs/failure-modes.md | long-share | 0.9
 docs/failure-modes.md | ids-per-k | 1.7
-docs/failure-modes.md | bold-per-k | 6.3
+docs/failure-modes.md | bold-per-k | 6.1
 docs/fleet-health.md | avg-sentence | 17.5
 docs/fleet-health.md | long-share | 10.8
 docs/fleet-health.md | ids-per-k | 0.8
@@ -305,7 +305,7 @@ docs/windows-build-invariants.md | avg-sentence | 19.8
 docs/windows-build-invariants.md | long-share | 16.5
 docs/windows-build-invariants.md | ids-per-k | 5.8
 docs/windows-build-invariants.md | bold-per-k | 8.5
-docs/windows-build-invariants.md | words | 14209
+docs/windows-build-invariants.md | words | 14208
 docs/windows-build-lanes.md | avg-sentence | 26.4
 docs/windows-build-lanes.md | long-share | 32.3
 docs/windows-build-lanes.md | ids-per-k | 7.9
@@ -335,7 +335,6 @@ docs/windows-cross-builds.md | long-share | 21.2
 docs/windows-cross-builds.md | ids-per-k | 7.6
 docs/windows-cross-builds.md | bold-per-k | 14.6
 docs/windows-cross-builds.md | words | 18573
-docs/windows-failures.md | words | 20087
 docs/windows-host-setup.md | avg-sentence | 19.2
 docs/windows-host-setup.md | long-share | 15.1
 docs/windows-host-setup.md | ids-per-k | 6.4

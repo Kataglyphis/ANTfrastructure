@@ -175,7 +175,7 @@ Invoke-BkStage -Target 'media-core-built-opencv' -BuildArgs ($branchBuildArgs + 
     }
 
     It 'binds trt-sdk from an exported image, never from a RUN layer the chain just committed' {
-        # See docs/windows-failures.md § A freshly committed layer cannot be bound for seconds.
+        # See docs/windows-layer-failures.md § A freshly committed layer cannot be bound for seconds.
         Assert-True ($dfText -match 'from=trt-sdk') 'the onnx stage no longer binds trt-sdk: retire this test'
         $trtStage = [regex]::Match($dfText, '(?ms)^FROM \S+ AS trt-sdk\s*$(.*?)(?=^FROM )').Groups[1].Value
         Assert-False ($trtStage -match '(?m)^\s*(RUN|COPY|ADD)\b') 'trt-sdk adds no layer of its own'

@@ -637,7 +637,7 @@ preceding entries are in [the 2026-11-05 … 2026-11-06 archive](changelog-archi
   outside the retry. The 100-assertion offline QNN suite and eight biting mutations prove transport,
   limits, logs and failure propagation; an actual corrected rebuild and acceptance remain pending.
   Its fake build driver is a tracked Bash fixture, carried into mutation mirrors and checked as shell.
-  [Failure and scope](windows-failures.md#qnn-configure-loses-a-completed-cuda-build-to-a-transient-protoc-download).
+  [Failure and scope](windows-gpu-ml-failures.md#qnn-configure-loses-a-completed-cuda-build-to-a-transient-protoc-download).
 
 ## 2026-11-09 — keep perf transport and interrupted proof records accurate
 
@@ -863,7 +863,7 @@ preceding entries are in [the 2026-11-05 … 2026-11-06 archive](changelog-archi
   error. `Assert-GstOnnxInferenceRun` keeps it and bisects a failure (frames alone, `ORC_CODE=backup`,
   `GST_DEBUG=onnx*:6`), restoring the environment after each probe. The crash itself stays open until a device run.
 - `SourceBuild.IreeTwin.Tests.ps1` and `Gst.OnnxInferenceRun.Tests.ps1` gain the cases, with five new recipes
-  ([failure-modes.md](windows-failures.md#the-gil-was-re-enabled-first-by-iree_runtime_libs_runtime-on-an-arm64-device)).
+  ([failure-modes.md](windows-gpu-ml-failures.md#the-gil-was-re-enabled-first-by-iree_runtime_libs_runtime-on-an-arm64-device)).
 
 ## 2026-11-08 — Windows builds the QNN plugin EP in the ORT RUN (CON232)
 
@@ -919,7 +919,7 @@ preceding entries are in [the 2026-11-05 … 2026-11-06 archive](changelog-archi
   `Assert-Test -Finding` as `$null`, which `@()` counts as one finding. `Assert-Test` now treats a `$null`
   finding list as empty, and `Test-Container.ps1` wraps the gap in `@()`. A Smoke.FindingVerdict case and the
   `lib.smoke-finding-empty-if-result` mutation hold it
-  ([failure-modes.md](windows-failures.md#a-smoke-check-fails-and-names-no-finding)).
+  ([failure-modes.md](windows-script-failures.md#a-smoke-check-fails-and-names-no-finding)).
 
 ## 2026-11-07 — `:latest-rocm` ships AMD's plugin MIGraphX EP (CON231, step 1)
 
