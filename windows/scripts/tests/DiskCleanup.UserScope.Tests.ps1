@@ -126,6 +126,99 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
             Assert-True (Test-Path -LiteralPath "$d/temp/stale") 'the refused run deleted something'
         }
         $raw = Get-Content -Raw $script:reclaim
-        Assert-Match '-or \$UserScopeOnly -or \$BuildTreeRoot\.Count\) \{ throw .StevedoreOnly cannot' $raw 'StevedoreOnly no longer refuses the user-scope selectors'
+        Assert-Match '-or \$UserScopeOnly -or \$BuildTreeRoot\.Count -or \$ScratchRoot\.Count\) \{ throw .StevedoreOnly cannot' $raw 'StevedoreOnly no longer refuses the user-scope selectors'
+    }
+}
+
+# Dates every item under Path nine days back, so a tree aged by its newest file is old.
+function Set-TreeAged {
+    param([string]$Path)
+    foreach ($item in @(Get-ChildItem -LiteralPath $Path -Recurse -Force) + @(Get-Item -LiteralPath $Path -Force)) { $item.LastWriteTime = (Get-Date).AddDays(-9) }
+}
+
+# A clone of a bare origin with one pushed commit, in Root/Name.
+function New-PushedClone {
+    param([string]$Root, [string]$Name)
+    $origin = Join-Path $Root "$Name-origin.git"
+    $clone = Join-Path $Root $Name
+    & git init -q --bare $origin
+    & git clone -q $origin $clone 2>$null
+    Set-Content -LiteralPath (Join-Path $clone 'f') -Value x
+    & git -C $clone add f
+    & git -C $clone -c user.name=t -c user.email=t@t.invalid commit -q -m c
+    & git -C $clone push -q origin HEAD 2>$null
+    return $clone
+}
+
+Describe 'Clear-DiskSpace.ps1 -ScratchRoot: agent scratch goes only when its git work is finished' {
+    It 'adds one guarded rule per scratch root, aged by the newest file' {
+        $rules = @(Get-ReclaimRules -UserScopeOnly -ScratchRoot @('C:\scratch') -ScratchAgeDays 5 | Where-Object { $_.What -eq 'agent scratch' })
+        Assert-Equal 1 $rules.Count
+        Assert-Equal 'C:\scratch|*|Directory|5' (($rules[0].Root, $rules[0].Leaf, $rules[0].Kind, $rules[0].MinAgeDays) -join '|')
+        Assert-True $rules[0].AgeByNewest 'scratch must be aged by its newest file'
+        Assert-True $rules[0].GitGuard 'scratch must pass the git guard'
+    }
+
+    It 'refuses a scratch root that is a checkout or a protected root' {
+        Invoke-InTestDir {
+            param($d)
+            Assert-ScratchRoots -Roots @($d)
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $d '.git')
+            Assert-Throws { Assert-ScratchRoots -Roots @($d) } -MessagePattern 'itself a git checkout'
+        }
+        Assert-Throws { Assert-ScratchRoots -Roots @($env:USERPROFILE) } -MessagePattern 'protected root'
+    }
+
+    It 'names the unfinished work in a git tree, and passes a finished one' {
+        Invoke-InTestDir {
+            param($d)
+            $clone = New-PushedClone $d 'c'
+            Assert-Equal '' (Get-UnfinishedScratchReason -Path $clone)
+            Set-Content -LiteralPath (Join-Path $clone 'new') -Value x
+            Assert-Match '^uncommitted or untracked changes' (Get-UnfinishedScratchReason -Path $clone)
+            & git -C $clone stash push -q -u -m t
+            Assert-Match '^a stash' (Get-UnfinishedScratchReason -Path $clone)
+            & git -C $clone stash drop -q
+            & git -C $clone -c user.name=t -c user.email=t@t.invalid commit -q --allow-empty -m local
+            Assert-Match '^commits on no remote' (Get-UnfinishedScratchReason -Path $clone)
+            & git -C $clone push -q origin HEAD 2>$null
+            & git -C $clone worktree add -q (Join-Path $d 'outside') 2>$null
+            Assert-Match '^a worktree outside the folder' (Get-UnfinishedScratchReason -Path $clone)
+            & git -C $clone worktree remove (Join-Path $d 'outside')
+            Assert-Equal '' (Get-UnfinishedScratchReason -Path $clone)
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $d 'broken')
+            Set-Content -LiteralPath (Join-Path $d 'broken/.git') -Value 'gitdir: nowhere'
+            Assert-Match '^git cannot read' (Get-UnfinishedScratchReason -Path (Join-Path $d 'broken'))
+        }
+    }
+
+    It 'applies to idle, finished scratch only' {
+        Invoke-InTestDir {
+            param($d)
+            New-UserScopeSandbox $d
+            $scratch = Join-Path $d 'scratch'
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $scratch 'plain/sub'), (Join-Path $scratch 'fresh'), (Join-Path $scratch 'dirty'), (Join-Path $scratch 'done')
+            $null = New-PushedClone (Join-Path $scratch 'done') 'clone'
+            $dirty = New-PushedClone (Join-Path $scratch 'dirty') 'clone'
+            Set-Content -LiteralPath (Join-Path $dirty 'work') -Value x
+            foreach ($name in 'plain', 'dirty', 'done') { Set-TreeAged (Join-Path $scratch $name) }
+            $run = Invoke-UserScopeRun $d @('-ScratchRoot', $scratch, '-Apply')
+            Assert-Equal 0 $run.Exit $run.Out
+            Assert-False (Test-Path -LiteralPath (Join-Path $scratch 'plain')) 'idle scratch without git stayed'
+            Assert-False (Test-Path -LiteralPath (Join-Path $scratch 'done')) 'finished scratch stayed'
+            Assert-True (Test-Path -LiteralPath (Join-Path $dirty 'work')) 'unfinished work went'
+            Assert-True (Test-Path -LiteralPath (Join-Path $scratch 'fresh')) 'fresh scratch went'
+            Assert-Match 'KEEP - uncommitted or untracked changes' $run.Out
+        }
+    }
+
+    It 'never deletes a kept entry, even when it reaches the delete loop' {
+        Invoke-InTestDir {
+            param($d)
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $d 'kept')
+            $entry = [pscustomobject]@{ Path = (Join-Path $d 'kept'); What = 'stale build tree'; Linked = $false; Store = $false; Eligible = $false; SizeGB = 0.0 }
+            $null = Invoke-ReclaimDeletion -Plan @($entry)
+            Assert-True (Test-Path -LiteralPath (Join-Path $d 'kept')) 'the loop deleted a KEEP entry'
+        }
     }
 }

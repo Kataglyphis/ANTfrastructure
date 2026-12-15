@@ -21,6 +21,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — An agent frees finished agent scratch on its own
+
+- The owner wants periodic build output reclaimed without stepping in. Old clones, worktrees and build trees under `C:\GitHub\_agents` had grown to about 78 GB, and no rule covered them.
+- `Clear-DiskSpace.ps1 -ScratchRoot DIR` (repeatable, `;`-joined) treats each child of DIR as agent scratch. A child goes once it is idle for `-ScratchOlderThanDays` (7), no running program starts from it, and every git tree in it is finished: no changes, no stash, no commit that no remote has, and no worktree outside it. A failing git call keeps it. The check runs again just before the delete. A scratch root that is a checkout or a protected root refuses the run.
+- The delete loop now skips every entry the plan marked KEEP. Before, it relied on the link check alone.
+- `reclaim-build-space.sh --windows-scratch-root=DIR` passes the root through from the WSL timer.
+- `windows-disk-usage.md` § When the agent reclaims on its own names the two commands an agent runs without asking.
+- Tests in `DiskCleanup.UserScope.Tests.ps1` and `test-reclaim-windows-space.sh`; seven mutants (`windows-lane.cleanup-scratch-*`, `windows-lane.cleanup-delete-honors-keep`).
+
 ## 2026-12-15 — The VC++ runtime closure ships the OpenMP runtime oneDNN imports
 
 - The images from PR #745 build the amd64 chain ORT with the DNNL execution provider, and its `dnnl.dll` and `onnxruntime_providers_dnnl.dll` import `VCOMP140.DLL`, the MSVC OpenMP runtime. OrchestrANT's x64 and rocm bundles (jobs 152070316994 and 152188597785) failed `New-PythonAppBundle`'s import walk with 2 unresolved imports: the runtime closure searched only the redist's `Microsoft.VC*.CRT` folder, and `vcomp140.dll` lives in `Microsoft.VC*.OpenMP` beside it.

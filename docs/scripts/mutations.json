@@ -81305,5 +81305,61 @@
   "replace": "|vccorlib140)\\\\.dll$\")",
   "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
   "why": "a CPack package installing vcomp140.dll alone would ship it without its notice"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-git-guard",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "    $reason = if ($linked) { 'junction/symlink or unreadable tree' } elseif ($Rule['GitGuard']) { Get-UnfinishedScratchReason -Path $Item.FullName } else { '' }",
+  "replace": "    $reason = if ($linked) { 'junction/symlink or unreadable tree' } else { '' }",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "agent scratch holding unfinished git work would be planned for deletion"
+ },
+ {
+  "id": "windows-lane.cleanup-delete-honors-keep",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "        if (-not $t.Eligible) { continue }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "a KEEP verdict would not stop the delete loop"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-stash",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "        @{ Args = @('stash', 'list'); Why = 'a stash' }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "a stash in agent scratch would be deleted with it"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-unpushed",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "'rev-list', '-n', '1', '--branches', 'HEAD', '--not', '--remotes'",
+  "replace": "'rev-list', '-n', '1', 'HEAD', '--not', 'HEAD'",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "commits no remote has would be deleted with the scratch"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-git-failure",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "        if ($null -eq $lines) { return \"git cannot read $Repo\" }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "a git tree git cannot read would count as finished"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-outside-worktree",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "        if (-not $tree.StartsWith($inside, [StringComparison]::OrdinalIgnoreCase)) {",
+  "replace": "        if ($false) {",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "deleting a main repo would break its worktree outside the folder"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-root-checkout",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "        if (Test-Path -LiteralPath (Join-Path $root '.git')) { throw \"Scratch root is itself a git checkout: $root\" }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "a checkout given as scratch root would offer its own source folders"
  }
 ]
