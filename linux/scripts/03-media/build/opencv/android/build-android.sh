@@ -8,7 +8,7 @@ android_build_preamble_init "Android OpenCV build" "${ANDROID_API_LEVEL:-34}"
 OPENCV_VERSION="${OPENCV_VERSION:-${1:?OPENCV_VERSION not forwarded into the android stage (see Dockerfile.android ARG/ENV) and no version given as $1}}"
 INSTALL_DIR="${OPENCV_ROOT_ANDROID:-/opt/android/opencv}"
 
-apt-get update && apt-get install -y --no-install-recommends \
+apt_update_retry apt-get update && apt-get install -y --no-install-recommends \
     git cmake ninja-build python3 openjdk-21-jdk ant
 
 android_clone_shallow "https://github.com/opencv/opencv.git" "${OPENCV_VERSION}" opencv-android

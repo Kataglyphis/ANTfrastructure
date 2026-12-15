@@ -11,7 +11,9 @@ configure_preflight_mirror() {
   fi
 }
 configure_preflight_mirror /source/linux/scripts
-apt-get update
+# shellcheck source=../01-core/ubuntu-mirror.sh
+source /source/linux/scripts/01-core/ubuntu-mirror.sh
+apt_update_retry apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl git make build-essential binutils \
   patchelf file xz-utils zip unzip pkg-config python3 python3-venv sudo util-linux \
   nodejs npm sccache libicu-dev libgssapi-krb5-2 libssl-dev zlib1g zlib1g-dev python3-dev jq shellcheck rsync procps psmisc locales

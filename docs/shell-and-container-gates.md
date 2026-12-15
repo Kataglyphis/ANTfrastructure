@@ -238,12 +238,8 @@ findings were SC2034 (84), SC2155 (19), SC2154 (16), SC2178 (12), SC2046 (11), S
 **Every row carries a verdict.** The 95 rows the baseline
 froze all read `not yet reviewed`. Each has now been read against the
 finding in its file. The reason column says why the code is right, or names the
-defect and why it is not being fixed without a build. Three rows were closed by
-fixing the code instead. One was an unguarded `cd` before `exec` in `lib/app-runner.sh`,
-and another was in `ctest_run_execute`. Both libraries set no `-e`, so a failed `cd` ran the
-app or the suite in the caller's directory. `test-lib-modules.sh` now asserts that no
-bare `cd` survives anywhere under `lib/`. The third was a dead `arch` local in
-`lint-dockerfiles.sh`. Four families account for most of what remains, and none of
+defect and why it is not being fixed without a build. `test-lib-modules.sh` asserts that no
+bare `cd` survives anywhere under `lib/`. Four families account for most of what remains, and none of
 them is a defect. They are: `local -n` namerefs SC2178/SC2034 cannot see, associative-array
 subscripts SC2154 misreads as variable references, `export "${__varname}"` indirect
 exports SC2163 misreads, and variables a *sourced* consumer reads. Two verdicts are
@@ -251,17 +247,10 @@ worth reading before anyone "cleans up" the rest. `verify.sh`'s SC2155 is
 load-bearing: `version_major` returns 1 on an empty version, so splitting the
 declaration would turn a tolerated empty `GCC_WANTED` into a `set -e` abort. The SC2034 rows that
 CL6 held open were dead code in build-closure files, kept
-only because nothing static can prove a chain still runs. Four are **closed**: `stage-defs.sh` and
-`python_uv.sh` lost their rows entirely,
-`pre-setup.sh` and `gstreamer-env.sh` their SC2034 rows, and `build-runtime-manifest.sh`
-re-baselined 3 → 2. Each deletion came with a suite that executes what
-survives it, not with a grep. `package_archive.sh` stays at 4 by DECISION, not
+only because nothing static can prove a chain still runs. `package_archive.sh` stays at 4 by DECISION, not
 by inertia. Nothing in this repo invokes it and no stage copies it, so its three
 parsed-and-ignored flags are a CLI contract for callers outside this repo. One such caller
 exists: OxidANT's Linux lane runs the hub path directly. No build can rule on those flags either.
-The last frozen `SC2206` row, in `cross-env.sh`, is now closed. Its operator-provided CMake
-policy value stays one argument, as proven by `test-cross-cmake-argv.sh` and a mutation that
-restores the unsafe split. This does not exercise a cross compiler build.
 
 **Why it exists.** `lint-shell.sh` gates at `-S error` and prints warnings as
 advisory noise (only with `--warning`). Those 177 findings were watched by nothing: the 178th was
@@ -390,6 +379,17 @@ file, a Dockerfile `ENV` or a caller in another file, a same-line read ahead of 
 bodies. A read after a `-n`/`-z` test of `${X:-}` counts as handled for the rest of that function,
 whichever way the test went. `tests/test-knob-order.sh` plants each shape and moves both GStreamer
 defaults back in a copy of the real script.
+
+## apt update routing (`apt-update-retry`)
+
+`linux/scripts/verify_apt_update_routing.py` fails on an `apt-get update` under `linux/` that
+`apt_update_retry` does not start, the shape a mirror sync kills
+([failure](linux-cross-failures.md#apt-get-update-fails-with-mirror-sync-in-progress)). It reads
+each shell script and Dockerfile, `tests/` excluded, and takes the command after the last `;`,
+`&&`, `||` or `|`. **The fix is to call the helper**, from a file bind mount in a RUN. Each row of
+its `EXCEPTIONS` table gives a reason and the file's exact count, so a row only shrinks. Not
+covered: an update behind a variable or an alias, or inside a double-quoted string.
+`tests/test-apt-update-retry.sh` plants each shape.
 
 ## Trailing-conditional returns (`trailing-conditional`)
 

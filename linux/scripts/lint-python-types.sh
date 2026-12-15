@@ -106,7 +106,7 @@ mapfile -d '' -t parameter_return_files < <(git ls-files -z -- \
   'linux/scripts/verify_dead_functions.py' \
   'linux/scripts/verify_code_size.py' \
   'linux/scripts/verify_trailing_conditional.py' \
-  'linux/scripts/verify_knob_order.py' \
+  'linux/scripts/verify_knob_order.py' 'linux/scripts/verify_apt_update_routing.py' \
   'linux/scripts/03-media/build/gstreamer/common/gst-python-build-config.py' \
   'linux/scripts/03-media/runtime/ort-venv-census.py' \
   'linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py' \

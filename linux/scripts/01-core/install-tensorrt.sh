@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # TensorRT at TENSORRT_VERSION for TENSORRT_LINUX_CUDA from NVIDIA's apt repo (or a staged local repo); any other version fails.
 set -euo pipefail
+# shellcheck source=./ubuntu-mirror.sh
+source "$(dirname "${BASH_SOURCE[0]}")/ubuntu-mirror.sh"
 
 # The runtime libraries plus the headers ORT builds against; the metapackages would add the 1.9 GB Windows builder resource.
 trt_packages() {
@@ -62,7 +64,7 @@ trt_main() {
     key="$(find /var -name 'nv-tensorrt-local-*-keyring.gpg' -print -quit 2>/dev/null || true)"
     [ -z "${key}" ] || cp "${key}" /usr/share/keyrings/
   fi
-  apt-get update -qq
+  apt_update_retry apt-get update -qq
   trt_install_set host "$(trt_packages "${TENSORRT_VERSION%%.*}" "${ver}")" /usr/local/tensorrt '/usr/include/*/Nv*.h' '/usr/lib/*/lib*.so*'
 }
 
