@@ -9,6 +9,8 @@ BeforeAll {
     $script:pinsPath = (Resolve-Path (Join-Path $PSScriptRoot '../../../linux/scripts/01-core/tool-pins.env')).Path
     $script:work = Join-Path ([IO.Path]::GetTempPath()) ('gtest-' + [guid]::NewGuid())
     New-Item -ItemType Directory -Path $script:work | Out-Null
+    # Git's GNU tar on PATH reads "C:" as a host name; the Windows tar takes the drive letter.
+    $script:tar = if ($IsWindows) { Join-Path $env:SystemRoot 'System32\tar.exe' } else { 'tar' }
 
     # <name> <with header>: a release-shaped archive, its top folder named like the release's.
     function script:New-Fixture([string]$name, [bool]$withHeader) {
@@ -17,7 +19,8 @@ BeforeAll {
         Set-Content -LiteralPath (Join-Path $tree 'CMakeLists.txt') -Value 'project(gtest)'
         if ($withHeader) { Set-Content -LiteralPath (Join-Path $tree 'googletest/include/gtest/gtest.h') -Value '// gtest' }
         $archive = Join-Path $script:work "$name.tar.gz"
-        tar -czf $archive -C (Split-Path $tree -Parent) 'googletest-9.9.9'
+        & $script:tar -czf $archive -C (Split-Path $tree -Parent) 'googletest-9.9.9'
+        if ($LASTEXITCODE -ne 0) { throw "fixture tar exited $LASTEXITCODE for $name" }
         [pscustomobject]@{ Archive = $archive; Sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash }
     }
 
@@ -50,6 +53,19 @@ Describe 'Install-PinnedGoogletestSource' {
         $src = Install-PinnedGoogletestSource -Archive $fixture.Archive -Version '9.9.9' -Sha256 $fixture.Sha256 -Destination $dest
         Assert-InstalledSource -Dest $dest
         Test-Path -LiteralPath (Join-Path $src 'googletest/include/gtest/gtest.h') | Should -BeTrue
+    }
+
+    It 'builds the fixture with the Windows tar while a GNU tar leads PATH' -Skip:(-not $IsWindows) {
+        $shim = Join-Path $script:work 'gnu-tar-shim'
+        New-Item -ItemType Directory -Path $shim -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $shim 'tar.cmd') -Value @('@echo off', 'echo tar (child): Cannot connect to C: resolve failed 1>&2', 'exit /b 128')
+        $savedPath = $env:Path
+        try {
+            $env:Path = "$shim;$savedPath"
+            $fixture = New-Fixture 'gnu-first' $true
+        }
+        finally { $env:Path = $savedPath }
+        Test-Path -LiteralPath $fixture.Archive | Should -BeTrue
     }
 
     It '<Title>' -ForEach @(

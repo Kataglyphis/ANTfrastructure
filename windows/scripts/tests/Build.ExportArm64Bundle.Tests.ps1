@@ -38,7 +38,7 @@ Describe 'Export-Arm64Bundle: packs a real bundle or throws' {
             $src = Join-Path (Get-RepoRoot) $companion.Value
             Assert-Equal (Get-FileHash $src).Hash (Get-FileHash (Join-Path $script:out $companion.Key)).Hash "and $($companion.Key), which the GenAI schema step runs (LAI-H2)"
         }
-        foreach ($module in 'WindowsGstPlugins.Common.psm1', 'WindowsTargetArch.Common.psm1',
+        foreach ($module in 'WindowsGstPlugins.Common.psm1', 'WindowsFolderList.Common.psm1', 'WindowsTargetArch.Common.psm1',
             'WindowsScripts.Shared.psm1', 'WindowsArm64Acceptance.Common.psm1', 'WindowsPythonWheel.Common.psm1', 'WindowsOrtDmlCheck.Common.psm1') {
             $src = Join-Path (Get-RepoRoot) "windows\scripts\modules\$module"
             Assert-Equal (Get-FileHash $src).Hash (Get-FileHash (Join-Path $script:out $module)).Hash "and $module, which a gate step imports"

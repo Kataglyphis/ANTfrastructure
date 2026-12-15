@@ -129,14 +129,27 @@ with `There is not enough space on the disk`). A BuildKit cache mount is a separ
 snapshot without that cap: the same probe wrote 25 GB into one.
 
 A step that outgrows the sandbox fails with `No space left on device` while the
-host still has tens of GB. IREE did, with LLVM in its tree: after the ninja build
-and install the compiler wheel found 0.3 GB. Its build tree therefore lives on the
-media-tvm RUN's `iree-build-winamd64` cache mount at `C:\iree-build`, which
-`Build-IreeFromSource.ps1` uses whenever it exists; a checkout run without it keeps
-the tree under the source directory. The script empties the mount before configure,
-so no earlier run's tree reaches CMake, and again after the wheels, so the host gets
-the space back. `SourceBuild.IreeScratch.Tests.ps1` holds the path on both sides and
-both resets.
+host still has tens of GB. IREE did once, with LLVM in its tree. After the ninja
+build and install, the compiler wheel found 0.3 GB. Its bulk then moved to a cache
+mount. But sccache's renames fail there
+([failure entry](windows-failures.md#sccache-fails-os-error-3-writing-irees-objects)).
+So IREE builds in the scratch again. The media-tvm RUN mounts no IREE cache. The
+build script keeps the tree under the source checkout. A local run without the
+mount always took that path. A full scratch stops the step with the error above.
+It never yields a smaller image. The mount code stays dormant until the scratch
+run is proven: the junctions and the per-run directory. One data point: the
+failed run's tree on the mount held 3.0 GB at step 6,810 of 9,000. LLVM was 2.6 GB
+of it. The links, the free-threaded twin and the wheels were still to come.
+
+IREE has its own RUN. The first RUN of `media-tvm-built` builds CPython and TVM
+and stops (`-Until 'TVM'`). The second starts at IREE (`-ResumeFrom 'IREE'`) with a
+fresh scratch. On rocm, IREE adds the HIP driver and the rocm backend. In one RUN
+it ran out of space at its install, after CPython and TVM had filled about 14 GB
+([failure entry](windows-failures.md#iree-fails-to-install-no-space-left-on-device)).
+
+A downloaded archive fills the scratch too. The ROCm tarball is 5.2 GB. Its tree
+is 15.2 GB. Both did not fit. So the tarball goes to a cache mount
+([failure entry](windows-failures.md#the-rocm-tarball-fails-to-extract-no-space-left-on-device)).
 
 ### Extracted QNN SDK scratch
 
@@ -463,7 +476,7 @@ RUNs mount it, so no other media RUN rebuilds when it changes. Each site:
 | Site | How it reaches sccache |
 |---|---|
 | dav1d, x264 (meson) | the clang-cl shim as the C and C++ compiler, as GStreamer does |
-| PyAV and its twin (setuptools) | a cl shim first on the path, with setuptools told to take the compiler from it |
+| PyAV and its twin (setuptools) | `cl`, `link` and `lib` shims first on the path, with setuptools told to take its tools from it: sccache and clang-cl, lld-link, llvm-lib. On arm64 the target is a clang-cl argument, so sccache keys the two arches apart |
 | apache-tvm-ffi and its twin (scikit-build-core) | the Ninja generator, as a Visual Studio one ignores a launcher, and the compiler launchers |
 | GenAI's CUDA files | `GENAI_CUDA_LAUNCHER`, mapped inside that RUN only, as OpenCV's is |
 | llguidance (cargo) | sccache as the rustc wrapper; the crates are cached, its own cdylib is not |

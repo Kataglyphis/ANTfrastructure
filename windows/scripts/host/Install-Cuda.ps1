@@ -100,7 +100,7 @@ $TempDir = Initialize-ContainerImageTempDirectory -TempDir $TempDir
 
 # NVIDIA's installer, not Scoop, whose portable install strips the CCCL headers.
 Write-Host ('Installing CUDA Toolkit {0} via NVIDIA full installer...' -f $CudaVersion)
-# 13.4+: the full installer dies silently in-container (0xE0E00064), so the network one takes a pinned list; thrust_* carries CCCL.
+# 13.4+: the full installer dies silently in-container (0xE0E00064), so the network one takes a pinned list; since 13.5 cccl_* carries CCCL.
 $cudaNetworkInstaller = [version]$CudaVersion -ge [version]'13.4'
 if ($cudaNetworkInstaller) {
     $cudaPkgs = @(
@@ -109,7 +109,7 @@ if ($cudaNetworkInstaller) {
         'cusolver', 'cusolver_dev', 'cusparse', 'cusparse_dev', 'cuxxfilt',
         'npp', 'npp_dev', 'nvcc', 'nvdisasm', 'nvfatbin', 'nvjitlink', 'nvjpeg',
         'nvjpeg_dev', 'nvml_dev', 'nvprune', 'nvptxcompiler', 'nvrtc', 'nvrtc_dev',
-        'nvtx', 'nvvm', 'occupancy_calculator', 'opencl', 'sanitizer', 'thrust', 'tileiras'
+        'nvtx', 'nvvm', 'opencl', 'sanitizer', 'cccl', 'tileiras'
     ) | ForEach-Object { "${_}_$($CudaVersionMajorMinor)" }
     $cudaUrl = "https://developer.download.nvidia.com/compute/cuda/$CudaVersion/network_installers/cuda_${CudaVersion}_windows_x86_64_network.exe"
     $cudaArgs = @('-s') + $cudaPkgs

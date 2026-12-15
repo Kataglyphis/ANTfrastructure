@@ -127,6 +127,18 @@ Two dumps 30 s apart carry the **byte-identical** stack and the thread reports *
 
 **Fix.** Rule out the two other `0x20` entries first: an enabled RDNA4 GPU ([on an AMD Radeon host](#hcsshimactivatelayer-0x20-on-an-amd-radeon-host)) and `--isolation process` on a `docker build` ([on commit](#activatelayer-0x20-file-used-by-another-process-on-commit)). Then exclude the container stores from Windows Defender: `windows\scripts\host\Sync-DefenderExclusions.ps1` (elevated) applies the full set, `C:\ProgramData\containerd` and `C:\ProgramData\nerdctl` among them.
 
+### A freshly committed layer cannot be bound for seconds
+
+**Symptom.** The first onnx attempt fails while computing its cache key: `ActivateLayer` on `snapshots\<n>` answers `0x20`, file in use. The retry passes, but the stage log keeps the `ERROR:` line.
+
+**Cause.** `<n>` is the layer `trt-sdk`'s `RUN` committed seconds earlier. The onnx `RUN` binds it (`--mount=type=bind,from=trt-sdk`) while it is still locked. Each new toolchain digest re-runs that `RUN`. A separate warm solve 4 s before did not help (run `20261213-220353`): the layer came from the cache and was still locked. The retry 15 s later works. The Defender exclusions were complete.
+
+**Fix.** `trt-sdk` has no `RUN`: it is the TensorRT SDK image on the nvidia lane and the toolchain on the others. The toolchain's last stage creates the empty `C:\tensorrt` and `C:\tensorrt-bundle`, so the bind reads an exported layer. `BuildKit.SolveOrderParity` refuses a layer in `trt-sdk` and checks both directories.
+
+**Open on the nvidia lane.** There `trt-sdk` is the exported `bk-windows-tensorrt-sdk-nvidia` image, and its top layer still answered `0x20` once, about 11 minutes after its unpack. No step in between touches it. The lock therefore is not only a fresh commit; the cause is unproven, and the retry still passes.
+
+**Open on the rocm lane.** `rocm-1` binds `torch-rocm-wheels` (`--mount=type=bind,from=torch-rocm-wheels`). Its layer answered `0x20` seconds after the torchvision `RUN` committed it, and the driver's retry built the stage. The strict verdict still fails such a run, so it is graded again with `-NoCacheStage smoke-gate`.
+
 ### `ActivateLayer 0x20 "file used by another process"` on commit
 
 **Symptom.** `hcsshim::ActivateLayer failed ... 0x20 "file used by another process"` on commit
@@ -318,6 +330,22 @@ and reverses them to the canonical export; it proves no plugin compilation.
 
 **Fix.** Treat every `buildctl prune` as a full chain rebuild (about 65 min for base alone) and reclaim only when that cost is accepted, never between the stages of a warm chain. When reclaiming, take everything superseded in one go: `inUse` there is an in-memory reference that `Restart-Service buildkitd` clears between runs, after which the old generations' records prune leaves first with `buildctl prune --filter id==<id>`, repeating until a pass removes nothing. Keep the current generation, which the `bk-*` tags hold; local copies of pushed tags go by admin `nerdctl --namespace buildkit rmi`, Stevedore's nerdctl by full path (next entry). A cache hit does not refresh `lastUsedAt`, so `--free-storage` and `--keep-duration` pick base's records first on a warm chain.
 
+### The disk floor refuses the next stage after a toolchain rebuild
+
+**Symptom.** The driver stops with `REFUSED: 49.8 GB free on C:, below the 55 GB floor` at `Dockerfile.media-builder:media-core-built-onnx`, right after the toolchain stage finished OK in about 760 s.
+
+**Cause.** A `windows/generated/versions.env` edit changes the content of base's `COPY windows\generated\versions.env` (step 13/17). Base and every stage below it miss, the toolchain's FROM digest changes, and CPython and LLVM rebuild. Those rebuilds took C: from 72 GB to about 49 GB free; the previous run had both steps cached.
+
+**Fix.** There is no quick fix. Reclaiming the superseded generations costs one chain rebuild (see the entry above) and needs an admin shell; the 55 GB floor stays. Prevention is open: a pin that only a media stage reads still invalidates base while it sits in the file base copies.
+
+### Every delegated reclaim refuses `BuildKit is active or unknown.` with no build running
+
+**Symptom.** `result.json` of `Invoke-StevedoreMaintenance.ps1 -Apply` ends with `BuildKit is active or unknown.`, while `buildctl debug histories` lists only `COMPLETE` builds. `buildctl du` marks a ref and its parents `inUse`. In the chain before, one stage had retried after `hcsshim::ActivateLayer failed … being used by another process. (0x20)`.
+
+**Cause.** The failed layer mount leaked the ref in buildkitd's memory. No build holds it, yet no prune can free it.
+
+**Fix.** Run `Invoke-StevedoreMaintenance.ps1 -Apply` again. An installation with the leak release restarts buildkitd once and goes on ([leaked BuildKit holds](windows-stevedore-and-docker.md#leaked-buildkit-holds)). An older installation needs the one elevated reinstall first.
+
 ### `nerdctl --namespace buildkit images` lists nothing in an admin shell
 
 **Symptom.** `nerdctl namespace ls` shows `k8s.io` and `rancher-desktop-extensions`, the `buildkit` namespace has 0 images, and `rmi` of a `bk-*` tag fails `no such image`.
@@ -403,6 +431,193 @@ normal authenticated configuration. See the [local proof workflow](gate-operatio
 ---
 
 ## Windows: build content and toolchain
+
+### The CUDA network installer exits 0xE0E00019
+
+**Symptom.** The nvidia sdk layer fails 1.4 s into `Install-Cuda.ps1`: `CUDA installation failed with exit code: -522190823`. The installer writes no log.
+
+**Cause.** The installer refuses an unknown `-s` subpackage name. 13.5 dropped `occupancy_calculator`, and `thrust` became an empty placeholder package. The CCCL headers now ship in `cccl`. Each `<nvi name=...>` in the unpacked installer (`7z x`) is a valid name.
+
+**Fix.** The pinned list names `cccl` and neither of the other two. `Host.CudnnInstallation.Tests.ps1` holds the list, and the `cub.cuh` check after the install still catches a missing CCCL. Recheck the list against the unpacked installer on every CUDA bump.
+
+### The ROCm tarball fails to extract: `No space left on device`
+
+**Symptom.** The rocm sdk layer fails in `Install-Rocm.ps1` with `tar exited 1 extracting C:\temp\therock-dist-windows-multiarch-10.2.0.tar.gz` and a wall of `Write failed: No space left on device`, while the host still has over 100 GB free.
+
+**Cause.** The multiarch tarball is 5.2 GB and its tree is 15.2 GB. Both sat in the RUN's 20 GB scratch at once ([§ The 20 GB RUN scratch](windows-build-resources.md#the-20-gb-run-scratch)).
+
+**Fix.** The RUN mounts a cache at `C:\rocm-tarball-cache`, and `Install-Rocm.ps1 -TarballCacheDir` downloads there. Only the tree fills the scratch. A cached copy that matches the pin is reused, and another release's tarball is removed. `Rocm.TarballCache.Tests.ps1` holds the mount and the reuse.
+
+### IREE fails to install: `No space left on device`
+
+**Symptom.** The rocm `media-tvm-built` stage builds all 9,360 IREE steps, then its install stops: `file INSTALL cannot copy file ".../_mlir_libs/MLIRPythonSupport-mlir.lib" ... No space left on device`. The host still has 80 GB free.
+
+**Cause.** CPython, TVM and IREE ran in one RUN, and their trees shared its 20 GB scratch. On rocm, IREE also builds the HIP driver and the rocm backend, so it is larger than on cpu or nvidia ([§ The 20 GB RUN scratch](windows-build-resources.md#the-20-gb-run-scratch)).
+
+**Fix.** The stage has two RUNs. The first stops after TVM, and the second starts at IREE with a fresh scratch. `SourceBuild.IreeScratch.Tests.ps1` holds the split, and `BuildKit.MountStub.Tests.ps1` holds each RUN's module set.
+
+### The WebGPU wheel check finds no `WebGpuExecutionProvider`
+
+**Symptom.** The rocm onnx stage fails in phase 6: `WebGPU EP: the wheel lists [DnnlExecutionProvider, DmlExecutionProvider, XnnpackExecutionProvider, CPUExecutionProvider], no WebGpuExecutionProvider`, after the WebGPU EP compiled and linked.
+
+**Cause.** The EP is ORT's static plugin. ORT 1.31.1's `get_execution_providers.cc` lists it only under `USE_WEBGPU && !ORT_USE_EP_API_ADAPTERS`, so `get_available_providers()` can never show a plugin.
+
+**Fix.** The gates prove the plugin's registration with an unregister and a negative control, and the rocm-check binds its session through `get_ep_devices()` ([§ ONNX Runtime WebGPU EP](windows-rocm.md#onnx-runtime-webgpu-ep-rocm-lane-spike)). `Rocm.OrtWebGpu.Tests.ps1` and `Rocm.OrtWebGpu.Check.Tests.ps1` hold both.
+
+### cl.exe rejects /Wcast-function-type-strict
+
+**Symptom.** The nvidia opencv stage fails on its first CUDA object: `cl : Befehlszeile error D8021 : Ungültiges numerisches Argument /Wcast-function-type-strict`.
+
+**Cause.** OpenCV 5.1's `ocv_add_modules_compiler_options` adds `-Wcast-function-type-strict` and `-Wimplicit-fallthrough` with `add_compile_options` when the compiler is clang. That reaches CUDA sources too, and nvcc's `-forward-unknown-to-host-compiler` hands both to its MSVC host compiler.
+
+**Fix.** `001-cmake-clang-cl-compat.patch` wraps both in `$<$<NOT:$<COMPILE_LANGUAGE:CUDA>>:...>`. `SourceBuild.OpencvCudaFlags.Tests.ps1` holds it.
+
+### ONNX GenAI: `no matching member function for call to 'emplace'` at `config.cpp`
+
+**Symptom.** The GenAI object build stops at `src/config.cpp(3236,23)`, on `v_.snapshot_cache.emplace();`, with `requirement 'is_constructible_v<…SnapshotCache>' was not satisfied`. The driver logs `FAILED: [code=1] CMakeFiles/onnxruntime-genai-obj.dir/src/config.cpp.obj`, and the `-j1` retry fails the same way.
+
+**Cause.** clang-cl (22.1.3 on the host, 23.1.7 in the image) rejects the zero-argument `std::optional<SnapshotCache>::emplace()` in the context of `config.h`, although `SnapshotCache` is default-constructible. A copy of the struct alone compiles, and the full header does not. The exact clang mechanism is not isolated.
+
+**Fix.** `Install-GenaiSnapshotCachePatch` in `windows/scripts/build/Build-OnnxGenaiFromSource.ps1` rewrites that one statement to `v_.snapshot_cache = Config::Engine::DynamicBatching::SnapshotCache{};`, which builds the same value. It throws when the statement is spelled differently, so the patch cannot skip silently. Test: `windows/scripts/tests/SourceBuild.GenaiSnapshotCachePatch.Tests.ps1`.
+
+### libvpl: `undefined symbol __declspec(dllimport) fread` at the FFmpeg configure step
+
+**Symptom.** FFmpeg configure reports `ERROR: libvpl >= 2.6 not found`. Probing libvpl, `lld-link` then reports `undefined symbol __declspec(dllimport) fread`, and similar CRT symbols.
+
+**Cause.** libvpl calls `cmake_policy(SET CMP0091 NEW)` before `project()`, while `MSVC` is still unset. `USE_MSVC_STATIC_RUNTIME=ON` is therefore ignored, and libvpl's objects link against the DLL CRT.
+
+**Fix.** `windows/scripts/build/Build-FfmpegCodecs.ps1` also passes `-DCMAKE_POLICY_DEFAULT_CMP0091=NEW`. `SourceBuild.FfmpegLibvpl.Tests.ps1` checks that the flag is passed.
+
+### FFmpeg `make install` fails with `unexpected EOF while looking for matching '"'`
+
+**Symptom.** `make: *** [ffbuild/library.mak:154: install-libavutil-headers] Error 2`, with the shell reporting an unterminated quote. The build continues until the `.pc` gate reports that `libavutil.pc` is missing.
+
+**Cause.** The quiet-mode install recipe prints one line per header with `printf`. For libavutil's 103 headers that line is about 11,900 characters, longer than the shell accepted here. The exact limit is not measured. The step was also `-Optional`, which turned the failure into a warning.
+
+**Fix.** `make install V=1` keeps the plain `INSTALL_FILES` line (about 2,300 characters). The step is no longer `-Optional`, and on failure the driver runs `make -n install V=1` to show the recipe the shell could not parse. Test: `windows/scripts/tests/SourceBuild.FfmpegInstall.Tests.ps1` (mutation-checked).
+
+### LiteRT-LM genrule: `python3: command not found` (exit 127)
+
+**Symptom.** The `media-litert-built` stage stops in bazel's genrule `@@litert//ml_drift_delegate/delegate/serialization_weight_cache:generate_build_identifier` with `python3: command not found`, then `Exit 127`. The driver marks it not transient and does not retry.
+
+**Cause.** LiteRT's BUILD runs a bare `python3` in its genrules. The genrule PATH holds the stage's CPython directory, `C:\temp\cpython\PCbuild\amd64`, but that directory contains only `python.exe`.
+
+**Fix.** `Write-BazelPython3Shim` in `windows/scripts/build/Build-LitertLmBazel.ps1` writes `C:\bzl-tools\python3`: a `#!/bin/sh` script that `exec`s the stage's CPython with its arguments forwarded. It throws when that CPython is missing, and it runs before bazel starts. Test: `windows/scripts/tests/Build.LitertLmBazel.Tests.ps1` (mutation-checked). The test does not run a genrule; the LiteRT-LM build does.
+
+### Highway under clang 22+ and 23: `requires target feature 'avx512f'`
+
+**Symptom.** The `media-litert-built` stage stops compiling `support/preprocessor/pixel_convert.cc`: `ERROR: C:/llm/support/preprocessor/BUILD:410:11: Compiling support/preprocessor/pixel_convert.cc failed: (Exit 1): clang-cl.exe failed`. The compiler output holds `external/highway\hwy/ops/x86_512-inl.h(283,24): error: always_inline function '_mm512_set1_ps' requires target feature 'avx512f'`, then 15 more `avx512f` errors and `avx512bw` errors on other intrinsics. Bazel ends with `bazel build failed (1)`. The same errors came first with Highway 1.3.0 and again after the move to 1.4.0, with clang 23.1.7 in the toolchain.
+
+**Cause.** LiteRT-LM v0.20.1 pins Highway 1.3.0 in its WORKSPACE. Highway 1.3.0 still assumes clang's `evex512` feature, which clang 22 removed, so its AVX-512 inline functions cannot be inlined into code built without `avx512f` (google/highway#2705). Highway 1.4.0 is the pin now, and clang 23.1.7 still rejects its AVX-512 intrinsics in the `pixel_convert.cc` build. I found no later upstream change for it. On the host, clang-cl 22.1.3 compiled a one-file probe on 1.4.0 (exit 0), but that probe does not include `pixel_convert.cc`, so it does not prove the container build.
+
+**Fix.** `Get-LitertLmBazelArg` in `windows/scripts/build/Build-LitertLmBazel.ps1` disables Highway's AVX-512 targets, so Highway builds only its AVX2 path in LiteRT. The owner chose this; the exact set and the exception are in [the build invariants](windows-build-invariants.md#highways-avx-512-targets-the-one-disabled-set). `Set-LitertLmHighwayPin` (step 3/6) still rewrites LiteRT-LM's highway `http_archive` to Highway 1.4.0. The version and sha256 come from `versions.env` (`LITERT_LM_HIGHWAY_VERSION`, `LITERT_LM_HIGHWAY_SHA256`). It refuses a version that is not a release, a digest that is not 64 hex characters, and a WORKSPACE without exactly one highway block. Still rejected: a per-file `/clang:-mavx512f`, which lets the whole translation unit use AVX-512. Tests: `windows/scripts/tests/Build.LitertLmWorkspace.Tests.ps1` (the pin) and `windows/scripts/tests/Rocm.LitertLm.Tests.ps1` (the copt, mutation-checked). The tests do not compile Highway; the LiteRT-LM build does. Not measured: the speed of the AVX2 path in LiteRT.
+
+### IREE's regenerate fails with `failed recompaction` on the cache mount
+
+**Symptom.** The `media-tvm-built` stage stops in IREE's configure after `[1/2] Re-running CMake`: `ninja: error: failed recompaction: No such file or directory` in `_deps/nanobind-subbuild`, then `CMake step for nanobind failed: 1`. The three attempts fail the same way. Two later forms: the free-threaded twin re-configures the populated tree, and `ninja -C C:/iree-build -t restat build.ninja` prints the same line, then `CMake Generate step failed`; and in the main pass, `[1/N] Re-running CMake` cycles during the build end in `FAILED: [code=1] build.ninja`.
+
+**Cause.** CMake 4.5 runs `ninja -t recompact` in each FetchContent subbuild after it generates. Ninja writes `.ninja_log.recompact` and renames it over `.ninja_log`. The IREE tree was the `iree-build-winamd64` cache mount, where that rename fails with `ERROR_PATH_NOT_FOUND`: the create-then-rename class in [Run-side wcifs symptoms](windows-build-lanes.md#run-side-wcifs-symptoms-process-isolation). The failing call was not observed in the subbuild. A minimal FetchContent project on the host (CMake 3.29, Ninja 1.12) does not fail. In the twin and main-pass forms the failing call is `ninja -t restat` on the main tree. Per the Ninja source, read in part, it recompacts a log once the log has grown. Not established: what starts the main-pass regeneration cycles.
+
+**Fix.** The ninja logs moved into a fresh build root in the RUN's scratch, where renames work; only the bulk build dirs reach the cache mount, through junctions. The twin no longer empties the tree. With Python bindings, IREE's configure still passes `-DFETCHCONTENT_BASE_DIR=C:/temp/iree-deps`, so the subbuilds stay off the mount. Invariants: [FetchContent's base dir stays off the IREE cache mount](windows-build-invariants.md#fetchcontents-base-dir-stays-off-the-iree-cache-mount) and [the IREE build root keeps the ninja logs off the cache mount](windows-build-invariants.md#the-iree-build-root-keeps-the-ninja-logs-off-the-cache-mount). Tests: `SourceBuild.IreeScratch.Tests.ps1`, with mutation entries in `docs/scripts/mutations.json`. Not covered: a bulk dir missing from the list fails after the build, with its name. The next chain run through the wheels is the proof.
+
+### sccache fails `os error 3` writing IREE's objects
+
+**Symptom.** The `media-tvm-built` stage stops in IREE's main build. ninja prints `FAILED: [code=4294967294]` for objects under `build_tools\third_party\flatcc` and `llvm-project\…\PDL`. Each one follows `sccache: error: failed to persist temporary file: The system cannot find the path specified. (os error 3)`. The driver retries the build and it fails the same way, then the RUN ends with `buildctl failed (exit 1)`. Most objects of the same build compile.
+
+**Cause.** The failing objects sit in nested directories that ninja creates during the build. Objects directly in directories that configure made compile fine. The IREE tree is the `iree-build-winamd64` cache mount, and its names were populated by an earlier RUN. The mount loses writes into those names, as [the disk-level note](windows-build-resources.md) records. Not established: why only some nested directories fail.
+
+**Fix.** IREE builds in the RUN scratch: the media-tvm RUN mounts no `iree-build` cache, and `Resolve-IreeBuildDir` takes the tree under the source checkout. The fresh `r<8 hex>` directory per RUN did not help: run `20261213-202641` failed in `…iree_hal_local_elf_arch.objects.dir\arch\`, a directory that RUN created. `Test-SccacheMountPersist.ps1` replays sccache's write (`Dockerfile.implib-probe`, `PROBE_SCRIPT`). Every directory an earlier RUN left on the mount refused `MoveFileExW` with error 3; directories made fresh in the probe's RUN, direct or through a junction, did not. Not established: why one directory breaks inside the RUN that made it. Not covered: whether IREE fits the 20 GB scratch. The next chain run is the proof; if it runs out of space, IREE splits into separate RUNs. Test: `SourceBuild.IreeScratch.Tests.ps1` refuses an IREE cache mount on the RUN; mutation entry `lib.iree-scratch-cache-mounted`.
+
+### `flutter pub get` fails `Rename failed … os error 3` in the final RUN
+
+**Symptom.** The `final` stage stops in the flet client install (`Install-FletClient.ps1`). The RUN log shows `Rename failed, path = 'C:\flet-client-pub\_temp\dir…' (OS Error: The system cannot find the path specified, errno = 3)`, then `Failed to update packages.` and `flutter pub get --enforce-lockfile failed (exit 66)`. The RUN ends with `[bk:final] buildctl failed (exit 1)`.
+
+**Cause.** `windows/Dockerfile` mounted `C:\flet-client-pub` as a cache mount and pointed `PUB_CACHE` at it. pub writes into `_temp` and renames each entry into the cache. On the mount, the state an earlier RUN left behind breaks that create-then-rename with `os error 3`, the same loss as [the disk-level note](windows-build-resources.md) records. Not established: which earlier RUN left the `_temp` tree.
+
+**Fix.** The mount is gone. `PUB_CACHE` is `C:\temp\flet-pub`, the RUN's own scratch, the same move the IREE build made for its FetchContent. The cost: pub downloads its packages on every build; the lock pins the versions. Tests: `FletClient.Install.Tests.ps1` asserts the mount is absent and `PUB_CACHE` names the scratch path. Mutation entries: `flet-build.dockerfile-flet-pub-cache-mount-back` and `flet-build.dockerfile-flet-pub-cache-dir-back`. Not covered: whether the download time is acceptable for the warm lane. The next chain run past the final stage is the proof.
+
+### The arm64 final RUN cannot find `C:\opt\OrchestrANT\.venv\Scripts\python.exe`
+
+**Symptom.** On the arm64 chain, the `final` stage stops in the flet client install: `Invoke-FletTrim` reports that the term `C:\opt\OrchestrANT\.venv\Scripts\python.exe` is not recognized.
+
+**Cause.** `windows/Dockerfile` ran the trim with the OrchestrANT venv's python. The torch stage creates that venv, and the cross lane drops the torch stage, so on arm64 `final` builds on media and the venv does not exist.
+
+**Fix.** The trim runs with `$env:PYTHON_BUILD_BIN\python.exe`, the host CPython that the toolchain stage puts on every lane. The trim script needs only the standard library.
+
+**Tests.** `FletClient.Install.Tests.ps1` asserts the call, that the Dockerfile names no OrchestrANT venv, and that the toolchain stage still sets `PYTHON_BUILD_BIN`. Mutant `flet-build.dockerfile-trim-python-venv-back`.
+
+**Not covered.** A real arm64 `final` build; the next arm64 chain proves it.
+
+### `Cannot process argument transformation on parameter 'ReleaseDir'` after the flet build
+
+**Symptom.** After flutter's Windows and web builds, the final RUN stops with `Install-FletClient.ps1: Cannot process argument transformation on parameter 'ReleaseDir'. Cannot convert value to type System.String.` The RUN then fails with `did not complete successfully: exit code: 1`. The MSB8029 warnings come before it in the same RUN.
+
+**Cause.** `Invoke-FletFlutter` and `Invoke-FletTrim` let the tools' stdout reach their caller. `Build-FletClient` returned those lines together with the Release path, so `$releaseDir` became an array. A `[string]` parameter refuses a multi-element array: a standalone repro gave three items without a sink and one with it. The pub failure above hid this, because it stopped the RUN before the build.
+
+**Fix.** Both helpers end in `| Out-Host`, which [the native-output invariant](windows-build-invariants.md#a-functions-native-output-becomes-part-of-its-return-value) requires. The output still reaches the RUN log.
+
+**Tests.** `FletClient.Install.Tests.ps1`, Describe `Build-FletClient with tools that print`: the real helpers run against stand-ins that print, and the test asserts that one path comes back. The older tests mock both helpers, so they never saw the leak. Mutation entries `flet-build.client-flutter-stdout-leaks-back` and `flet-build.client-trim-stdout-leaks-back` both bite.
+
+**Not covered.** The real flutter output. The MSB8029 warnings: the build directory sits in the container's temp path, and the build still exited 0. Value-returning helpers in other `windows/scripts/` files that run native tools without a sink.
+
+### `lld-link: error: no such file or directory` on a binding DLL's import library
+
+**Symptom.** The `media-tvm-built` stage stops at IREE's link of `compiler/bindings/python/iree/compiler/_mlir_libs/nanobind-abi3-mlir.dll`: `FAILED: … nanobind-abi3-mlir.lib`, then `lld-link: error: no such file or directory`. The message names no path. A retry in the same RUN fails at the same link.
+
+**Cause.** LLD writes an import library to a temporary file in the same directory and renames it over the target. The likely failure is that rename on the `iree-build-winamd64` cache mount, in the create-then-rename class of [Run-side wcifs symptoms](windows-build-lanes.md#run-side-wcifs-symptoms-process-isolation). Not established: why the static archives beside it (`lib\`, `llvm-project\lib`) write fine on the same mount, and why the `_mlir_libs` write fails only some of the time. The failing call was not observed.
+
+**Fix.** `Set-IreeMlirLibsLocal` in `Build-IreeFromSource.ps1` makes both `_mlir_libs` dirs (IREE's bindings and MLIR's `python_packages`) junctions to `C:\temp\iree-mlir-libs\…`. It runs before the configure, when Python bindings are on. Invariant: [the binding import libraries go to a local dir through a junction](windows-build-invariants.md#the-binding-import-libraries-go-to-a-local-dir-through-a-junction). Tests: `SourceBuild.IreeScratch.Tests.ps1`. Not covered: the configure, link, install and wheel stage through the junction. The next chain run is the proof.
+
+### The TVM wheel install prints pip's dependency `ERROR:`
+
+**Symptom.** The `media-tvm-built` stage log has `ERROR: pip's dependency resolver does not currently take into account all the packages that are installed.` Below it come `apache-tvm 0.27.0 requires ml_dtypes, which is not installed.` and the same line for numpy. The build goes on, but the log breaks the no-`ERROR:` rule.
+
+**Cause.** `Install-TvmNativePythonWheel` installs the apache-tvm wheel with `--no-deps`. pip then checks the environment. The wheel declares numpy and ml_dtypes, and neither was installed yet. ml_dtypes came after the wheel, as a best-effort install.
+
+**Fix.** numpy and ml_dtypes install first, as required pins, before the `--no-deps` wheel install. cloudpickle and psutil stay best-effort. Tests: `SourceBuild.TvmRuntimeDeps.Tests.ps1`. Swapping the order, or adding `-Optional`, turns it red. Invariant: [apache-tvm's runtime deps install before its wheel](windows-build-invariants.md#apache-tvms-runtime-deps-install-before-its-wheel). Not covered: the text pip prints. The test checks the call order, not the output.
+
+### A stop with no sccache server prints `sccache: error:`
+
+**Symptom.** The first sccache use in a fresh container logs `sccache-prologue| sccache: error: couldn't connect to server`, then `caused by: No connection could be made … (os error 10061)`. The text is lowercase, but the chain's check reads it as an error.
+
+**Cause.** `Start-SccacheServerSession` stops the server before it starts one. A fresh container has no server, so the stop is refused. The refusal is expected there, but it was printed as an error.
+
+**Fix.** The stop call passes `-Quiet` to `Invoke-SccacheServerCommand`. A refusal with `couldn't connect to server` prints one line: `no server was running to stop`. Any other stop output prints as before. Tests: two `It` blocks in `SourceBuild.SccacheSession.Tests.ps1`. One checks that the refusal is not an error line. The other checks that a real stop failure still prints. Printing the refusal again, or swallowing all stop output, turns one of them red. Not covered: a server that runs but does not answer gives the same refusal, and this line reports it as "no server was running".
+
+### The S3 check fails on a write that the endpoint reset mid-upload
+
+- **Symptom.** `sccache-s3-check| FAIL: 1 write(s) to the S3 level failed, and this lane re-uploads none` ends the stage. The server log dump holds `opendal::services ERROR … service=s3 … written=21673980: write close failed Unexpected (temporary) … connection error: An existing connection was forcibly closed by the remote host`. The CPU chain run `20261211-120539` hit it in `media-merge` (GStreamer), at 11:44:01 UTC.
+- **Cause.** The LAN S3 endpoint (Garage) reset one connection during a 21.7 MB PUT. sccache does not retry a streamed write, so that object never reached the S3 level. The L0 webdav copy is intact. An anonymous probe of the endpoint answered afterwards with HTTP 403, so it was up. The gate counts the RUN's failed writes and fails it on the first one; that is the designed behaviour.
+- **Fix.** The drain re-uploads, as the Linux lane does. After the server stops, `Resolve-SccacheS3WriteFailure` reads the paths the server log names, fetches each object from the webdav level and PUTs it to S3 with a SigV4 request (`New-SccacheS3Request`, signed as `sccache-s3-level.sh` signs). The check passes only when every named object is back: `sccache-drain| re-uploaded <n> of <m> failed write(s) from the webdav level`. Otherwise it fails with `the re-upload did not recover them all`. The arm64 chain hit the same failure a second time (37 resets within 45 s, while an image upload ran); that made the owner choose the re-upload.
+- **Tests.** `SourceBuild.SccacheS3Check.Tests.ps1`: the signature matches the Linux signer's on fixed inputs, and a missing object or a second reset still fails. Not covered: a real Garage endpoint; the next chain's drain line shows it.
+
+### Console times carry a `Z` but are local time
+
+- **Symptom.** A driver line reads `2026-12-11 12:45:13Z`, while sccache's lines for the same moment read `11:44:01Z`. On this host (W. Europe Standard Time) the two differ by one hour.
+- **Cause.** `Write-StructuredLogEntry` stamped with `Get-Date -Format u`. That prints the local DateTime with a literal `Z`. sccache's own lines are UTC.
+- **Fix.** The stamp is `[datetime]::UtcNow.ToString('u')` in `windows/scripts/modules/WindowsInstaller.Common.psm1`. Test: `Installer.StructuredLog.Tests.ps1`. With the old line, the test fails with `3600 s off the UTC clock`.
+- **Note.** Logs written before this fix show local time under `Z`. Convert them from the host's zone before comparing them with sccache's UTC lines.
+
+### `sccache-s3-check` reports zero compiles right after a FAIL
+
+- **Symptom.** After a FAIL, the epilogue dumps the server log a second time, and a second check prints `sccache-s3-check| no compiles in this RUN; nothing to check`.
+- **Cause.** `Invoke-GstSourceBuild`'s `catch` called `Complete-SccacheServerSession` again. The first call had stopped the server. The second call's `--show-stats`, in `Wait-SccacheUploadDrain`, started a fresh server, which reports zero counters. The check then passed as idle, and the stop ran twice.
+- **Fix.** A session completes once. `Complete-SccacheServerSession` sets `$script:SccacheSessionCompleted` after it stops the server and returns early while the flag is set. `Start-SccacheServerSession` clears it (`windows/scripts/modules/WindowsSourceBuild.Common.psm1`). The flag is set after the stop, so a failure before the stop still leaves its stop and log dump to the catch.
+- **Tests.** `SourceBuild.SccacheSession.Tests.ps1`, "a second completion in the same session neither stops nor probes the server again". Removing the guard fails it with `expected [1] but got [2]`.
+
+### `ERROR: Subproject wayland is buildable: NO` in the GStreamer meson setup
+
+- **Symptom.** The meson setup log of `Build-GstreamerFromSource.ps1` prints `wayland-protocols| ERROR: Subproject wayland is buildable: NO`. The build goes on, but the line contains `ERROR:`, which the acceptance check counts.
+- **Cause.** `-Dwrap_mode=forcefallback` builds each missing dependency from a subproject. gst-plugins-bad looks up `wayland-protocols` in two places. The `wayland` feature gates the lookup in `gst-libs/gst/wayland`, but the Vulkan block (`gst-libs/gst/vulkan/meson.build`) looks up `wayland-client` and `wayland-protocols` with `required: false` whenever `vulkan-windowing` is `auto`, its default. The feature does not reach that block. The fallback then needs a `wayland` subproject that the GStreamer tree does not ship, so it fails with the ERROR line.
+- **Fix.** Three arguments in `Get-GstMesonSetupArgs`: `-Dgst-plugins-bad:wayland=disabled`; `-Dgst-plugins-bad:vulkan-windowing=x11`, the only valid value that is neither `auto` nor `wayland`, so the Vulkan lookup is skipped (Windows still gets its win32 winsys); and `-Dgst-plugins-bad:va=disabled`, because libva's fallback fails on `win32/va_win32.h` and the `va` plugin is not built on Windows.
+- **Tests.** `SourceBuild.GstreamerWayland.Tests.ps1` checks all three arguments; removing one fails it. Not covered: whether meson still runs the lookup. The next chain's setup log shows that.
+
+### `Unknown option: "cairo:win32"` in the GStreamer meson setup
+
+- **Symptom.** The meson setup log of `Build-GstreamerFromSource.ps1` prints `cairo| Exception: Unknown option: "cairo:win32".` and the feature summary shows `cairo : NO Unknown option`. The same setup prints `gst-devtools| Exception: Unknown option: "gst-devtools:dots-viewer"`.
+- **Cause.** cairo 1.18.4 has no `win32` option. Its win32 backend is always built for a Windows host, so the argument could never switch it off. That backend crashes clang-cl (LLVM 22, `mmintrin.h` `__builtin_shufflevector`). gst-devtools names its option `dots_viewer`, with an underscore.
+- **Fix.** Both invalid arguments are gone. cairo stays out by turning off each requester: `gst-plugins-good:cairo`, `gst-plugins-base:pango`, `gst-plugins-bad:analyticsoverlay`, `gst-plugins-bad:rsvg` and `gst-plugins-bad:ttml`, plus the top-level `python` (pygobject asks for pycairo) and `devtools` (GstValidateVideo asks for cairo). None of them shipped in the failed run, so the image should not change; the rebuild's install list confirms it. Dropping only the `win32` argument would not help, since that backend is built anyway.
+- **Tests.** `SourceBuild.GstreamerCairoOff.Tests.ps1` checks each disable and fails if either invalid argument returns. The `gstreamer-cairo.*` mutation entries break each one. Not covered: an option name that does not exist in 1.29.2; a wrong name shows as an `Unknown option` line in the next setup log.
 
 ### `No match was found` for Pester or PSScriptAnalyzer in Windows CI
 
@@ -1267,3 +1482,37 @@ end, which at an LTO link runs again over the inlined code with no memory of whi
 
 **Fix.** Build that library with `INTERPROCEDURAL_OPTIMIZATION OFF` (BeschleunigerBallett does for spdlog), or
 count those warnings as the library's in a warning ratchet; do not drop SYSTEM.
+
+### VP8 loopback decodes nothing: `rtpvp8depay2` starts without a keyframe
+
+**Symptom.** The smoke gate fails `WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 VP8 frames`, or the `:winamd64` consumer gets no frames in 90 s. `vp8dec` shows no output. A lost packet can log `Waiting for start of picture` from `rtpvp8depay2`, and the stream stays dark after it. With `decodebin3`, `Test-Vp8DepayLoss.ps1` gives `frames=0` at 2 % and 10 % packet loss.
+
+**Cause.** Not yet proven. The depayloader passes inter frames before any keyframe, which the patch fixes at stream start. The loss stall is still open. Ruled out: the `request-keyframe` default. A chain built with it (`cpu-chain-console-20261212-011721.txt`) fails the same smoke test. The lab numbers that favoured it (`Test-Vp8DepayLoss.ps1`) did not carry into the chain. Open suspects: the sender (`webrtcsink` with `keyframe-mode=disabled`, `keyframe-max-dist=2000`, CBR at a 150 ms buffer) and the `DISCONT` flag after each reset. Proof: a probe, not yet run.
+
+**Fix.** The gst-plugins-rs patch `windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch`, applied by `Build-GstreamerFromSource.ps1` (Phase 8b) before cargo, makes the stream-start change. Before the stream's first keyframe, the depayloader drops inter frames and requests one upstream; a `seen_keyframe` flag keeps `reset()` from re-arming that wait. `request-keyframe` keeps its upstream default. [`Test-GstRsPatchUnit.ps1`](windows-script-reference.md#test-gstrspatchunitps1) is red on the reverted depayloader and green with the patch. The WebRTC wiring test and mutation `gst.webrtc-vp8-stream-start-wait` guard the wait. This fix does not clear the smoke failure; [the swallowed EOS](#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos) does.
+
+**Not covered.** The loss path and the sender's answer to a keyframe request: the unit probe checks only the stream-start wait, and the pipeline is covered by the smoke gate and `Test-Vp8DepayLoss.ps1`, not by the unit probe ([upstream-windows-patches.md](upstream-windows-patches.md)).
+
+### The VP8 smoke consumer never ends: `rtpbasedepay2` swallows the downstream EOS
+
+**Symptom.** The smoke gate's `WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 VP8 frames` times out, although the frames were decoded. With `multiqueue:5`, `multiqueue0:queue_0` logs `starting EOS drop` at frame 60. After that it logs a `Dropping EOS buffer` and `committed EOS drop` pair for every frame until the timeout. No pad logs an EOS event. The same run passes with the C `rtpvp8depay` (`GST_PLUGIN_FEATURE_RANK=rtpvp8depay2:0`), and H.264 passes.
+
+**Cause.** The consumer ends on a flow return, not an event: `identity eos-after=60` returns `GST_FLOW_EOS`. decodebin3's multiqueue passes that return upstream and waits for an EOS event. Only `rtpjitterbuffer` sends that event, and only when its own push returns EOS. `RtpBaseDepay2::finish_pending_buffers` in gst-plugins-rs logs a failed push and returns `Ok`. So the jitterbuffer keeps pushing frames, and the multiqueue drops them. The C base depayloader returns the push result, and so does the Rust payloader base. Upstream `main` still swallows it.
+
+**Fix.** `windows/scripts/patches/gst-plugins-rs/002-basedepay-return-push-error.patch` returns the push error from `finish_pending_buffers`. Every Rust `*depay2` element now passes EOS, FLUSHING and NOT_LINKED upstream, as the C depayloaders do. The patch applies alone and after 001.
+
+**Tests.** `test_vp8_depay_returns_downstream_eos`, in the patch, pushes a keyframe into an EOS sink pad and expects `Err(Eos)`. [`Test-GstRsPatchUnit.ps1`](windows-script-reference.md#test-gstrspatchunitps1) reverts each fix in turn, and only that fix's tests fail. A wiring It in `SourceBuild.GstreamerWebRtc.Tests.ps1` and two mutation entries guard the build call and the patch text.
+
+**Not covered.** Ctrl+C with `gst-launch-1.0 -e` still ends no `webrtcsrc` consumer, because `webrtcsrc` answers every non-navigation event with true and forwards none. A producer whose source ends tears the session down instead of sending EOS. So the smoke gate keeps ending its consumer with `identity eos-after`.
+
+### `Signalling error: Error: send failed because receiver is gone` after the loopback's EOS
+
+**Symptom.** A WebRTC loopback consumer decodes its frames and reaches EOS. While the pipeline goes to NULL, it logs `ERROR: from element /GstPipeline:pipeline0/GstWebRTCSrc:webrtcsrc0: GStreamer encountered a general stream error.` with `Signalling error: Error: send failed because receiver is gone`, and `gst-launch-1.0` exits 1. It happened in 1 run of 30 on an idle host and 5 of 25 under load.
+
+**Cause.** gst-plugins-rs' signaller sends each message from a spawned task. webrtcsrc's `unprepare()` calls `end_session()` and then `stop()` at once. `stop()` closes the message channel. If the runtime's one worker has not run the end-session task yet, that task finds the channel closed and emits the signaller's `error` signal. webrtcsrc turns it into an element error, and the end-session message is lost.
+
+**Fix.** `windows/scripts/patches/gst-plugins-rs/003-signaller-queue-before-stop.patch` puts every message into the queue with `try_send` before the call returns. `stop()` drains that queue, so the end-session message goes out and nothing fails. A failed `try_send` still emits the error from the runtime, as before. The smoke gate's loopback passes only a consumer that exits 0, so a relapse fails the gate.
+
+**Tests.** `test_end_session_right_before_stop`, in the patch, holds the runtime's one worker, then calls `end_session()` and `stop()`. It expects no error and exactly the end-session message in the queue. With the old signaller it fails on `["Error: send failed because receiver is gone"]`. [`Test-GstRsPatchUnit.ps1`](windows-script-reference.md#test-gstrspatchunitps1) proves both sides. `SourceBuild.GstreamerWebRtc.Tests.ps1` checks the wiring, the patch text and that the gate fails an exit 1.
+
+**Not covered.** The websocket send loop and a live signalling server: the test injects the channel. The smoke gate's two loopbacks cover the live path.

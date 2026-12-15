@@ -400,7 +400,7 @@ Describe 'Build-TvmFromSource: ROCm spike source patches (TVM 994e0216)' {
 
 Describe 'Build-TvmFromSource: guards and the feature marker' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:TvmScript -FunctionName 'Get-TvmRocmPlan', 'Assert-TvmLlvmConfigNotRocm', 'Test-TvmLlvmHasAmdgpu', 'Assert-TvmLlvmHasAmdgpu', 'ConvertTo-TvmLlvmTargetString', 'Get-TvmRocmFeatureMarker')
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:TvmCheck -FunctionName 'Read-TvmRocmFeatureMarker')
+    Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsRocmMarker.Common.psm1') -Force
 
     It 'refuses an llvm-config that resolves into the ROCm tree, and nothing else' {
         Assert-Throws { Assert-TvmLlvmConfigNotRocm -LlvmConfig 'C:\TheRock\build\lib\llvm\bin\llvm-config.exe' -RocmRoot 'C:\TheRock\build' } 'AMD LLVM' -MessagePattern 'ROCm tree'
@@ -434,11 +434,11 @@ Describe 'Build-TvmFromSource: guards and the feature marker' {
                 $plan = Get-TvmRocmPlan -GpuEnv $script:RocmEnv -Cross $false -SpikeFlag $case.Flag
                 $f = Join-Path $d 'ROCM-FEATURES.txt'
                 Set-Content -Path $f -Encoding ascii -Value (Get-TvmRocmFeatureMarker -Plan $plan -LlvmTargets (ConvertTo-TvmLlvmTargetString -TargetsBuilt $case.Printed))
-                $read = Read-TvmRocmFeatureMarker -Path $f
+                $read = Read-RocmFeatureMarker -Path $f
                 Assert-Equal $case.Want ('{0}|{1}|{2}|{3}' -f $read['TVM_ROCM'], $read['USE_OPENCL'], $read['USE_ROCM'], $read['LLVM_TARGETS']) "TVM_ROCM=$($case.Flag) round trip"
                 $findings = @(Get-TvmRocmMarkerFinding -Features $read) + @(Get-TvmRocmLlvmTargetFinding -Report @{ llvm_targets = $case.Archs } -Features $read)
                 Assert-Equal '' ($findings -join ' / ') "TVM_ROCM=$($case.Flag) accepted by the smoke check"
-                Assert-Null (Read-TvmRocmFeatureMarker -Path (Join-Path $d 'absent.txt')) 'absent marker'
+                Assert-Null (Read-RocmFeatureMarker -Path (Join-Path $d 'absent.txt')) 'absent marker'
             }
         }
     }
@@ -707,9 +707,10 @@ Describe 'rocm-checks\TVM.ps1' {
         $tree = Get-TestScriptAst -ScriptPath $script:TvmCheck
         Assert-TestAstCommand -Command @(Get-TestAstCommands -Ast $tree -Name 'Invoke-PythonJsonProbe') -Text 'Invoke-PythonJsonProbe -Python $Python -Source $Source -Prefix "tvm-rocm-$Probe" -ArgumentList $ArgumentList -DiagnosticTail -FailurePrefix "TVM: the $Probe probe exited"'
         $imports = @(Get-TestAstCommands -Ast $tree -Name 'Import-Module')
-        Assert-Equal 2 $imports.Count 'the required modules import into the check scope'
+        Assert-Equal 3 $imports.Count 'the required modules import into the check scope'
         Assert-Equal "Import-Module (Join-Path `$modules 'WindowsNative.Common.psm1') -ErrorAction Stop" $imports[0].Extent.Text 'transport failures remain fatal'
         Assert-Equal "Import-Module (Join-Path `$modules 'WindowsTargetArch.Common.psm1') -ErrorAction Stop" $imports[1].Extent.Text 'architecture reader imports into the check scope'
+        Assert-Equal "Import-Module (Join-Path `$modules 'WindowsRocmMarker.Common.psm1') -ErrorAction Stop" $imports[2].Extent.Text 'the shared marker reader imports into the check scope'
         Assert-Equal 0 @(Get-TestAstCommands -Ast $tree -Name 'ConvertFrom-TvmRocmProbeOutput').Count 'no private JSON parser'
         Assert-Equal 0 @(Get-TestAstCommands -Ast $tree -Name 'CreateTempSubdirectory').Count 'no private temp-directory lifecycle'
     }

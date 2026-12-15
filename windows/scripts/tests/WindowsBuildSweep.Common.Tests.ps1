@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
 # `cmd /c exit N`, not a mock: the bug is about a native command's $LASTEXITCODE, which a PowerShell fake never sets.
@@ -83,10 +85,10 @@ Describe 'WindowsBuildSweep.Common' {
   Context 'Invoke-InLinuxContainerBuild' {
     # A fake engine that records its arguments, resolved by the tested code in a child scope; only the global scope survives it.
     function script:Invoke-WithFakeEngine {
-        param([Parameter(Mandatory)][scriptblock]$Body, [switch]$AllCalls)
+        param([Parameter(Mandatory)][scriptblock]$Body, [switch]$AllCalls, [string]$Name = 'FakeEngineRun')
         $calls = [Collections.Generic.List[object]]::new()
         $definition = { $calls.Add(@($args)) }.GetNewClosure()
-        $null = Invoke-WithTestFunction -Name FakeEngineRun -Definition $definition -Body $Body
+        $null = Invoke-WithTestFunction -Name $Name -Definition $definition -Body $Body
         if ($AllCalls) { foreach ($call in $calls) { $call -join ' ' } }
         elseif ($calls.Count) { return $calls[-1] }
     }
@@ -100,8 +102,19 @@ Describe 'WindowsBuildSweep.Common' {
     }
 
     function script:Get-FakeEngineCall {
-        param([Parameter(Mandatory)][scriptblock]$Body)
-        Invoke-WithFakeEngine -Body $Body -AllCalls
+        param([Parameter(Mandatory)][scriptblock]$Body, [string]$Name = 'FakeEngineRun')
+        Invoke-WithFakeEngine -Body $Body -AllCalls -Name $Name
+    }
+
+    function script:Get-HostArchRunCall {
+        # wslc runs only the host's arch, so these cases pin it.
+        param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][hashtable]$Extra, [string]$Pattern)
+        @(Invoke-WithEnv @{ PROCESSOR_ARCHITECTURE = 'AMD64' } {
+          Get-FakeEngineCall -Name $Name {
+            $run = { Invoke-InLinuxContainerBuild -RepoRoot 'C:\repo' -Image 'img' -Command 'true' @Extra }
+            if ($Pattern) { $run | Should -Throw -ExpectedMessage "*$Pattern*" } else { & $run }
+          }
+        })
     }
 
     BeforeAll {
@@ -109,14 +122,15 @@ Describe 'WindowsBuildSweep.Common' {
       $script:runArgs = @{ RepoRoot = 'C:\repo'; Image = 'img'; Command = 'true'; DockerExe = 'FakeEngineRun' }
     }
 
-    It 'chowns each named volume with the image it runs, on its platform, never a stock image' {
-      $calls = @(Get-FakeEngineCall {
-        Invoke-InLinuxContainerBuild @script:runArgs -NamedVolumes 'cache:/cache' -Platform 'linux/arm64'
-      })
+    It 'chowns each named volume with the image it runs, <Label>, never a stock image' -ForEach @(
+      @{ Label = 'on its platform'; Name = 'FakeEngineRun'; Extra = @{ DockerExe = 'FakeEngineRun'; Platform = 'linux/arm64'; NamedVolumes = 'cache:/cache' }; Plat = ' --platform linux/arm64' }
+      @{ Label = 'under wslc without --platform on the host''s arch'; Name = 'wslc'; Extra = @{ Engine = 'wslc'; NamedVolumes = 'cache:/cache' }; Plat = '' }
+    ) {
+      $calls = @(Get-HostArchRunCall -Name $Name -Extra $Extra)
       $calls.Count | Should -Be 3
       $calls[0] | Should -BeExactly 'volume create cache'
-      $calls[1] | Should -BeExactly 'run --rm --user root --mount type=volume,source=cache,target=/v --platform linux/arm64 --entrypoint chown img -R 1001:1001 /v'
-      $calls[2] | Should -BeLike 'run --rm --platform linux/arm64 -v C:\repo:/workspace -w /workspace --mount type=volume,source=cache,target=/cache img bash -c *'
+      $calls[1] | Should -BeExactly "run --rm --user root --mount type=volume,source=cache,target=/v$Plat --entrypoint chown img -R 1001:1001 /v"
+      $calls[2] | Should -BeLike "run --rm$Plat -v C:\repo:/workspace -w /workspace --mount type=volume,source=cache,target=/cache img bash -c *"
       ($calls -join ' ') | Should -Not -Match 'alpine'
     }
 
@@ -133,6 +147,20 @@ Describe 'WindowsBuildSweep.Common' {
       $calls = @(Get-FakeEngineCall { Invoke-InLinuxContainerBuild -RepoRoot 'C:\repo' -Image 'img' -Command 'true' -Engine nerdctl })
       $calls.Count | Should -Be 1
       Should -Invoke Resolve-NerdctlExe -ModuleName WindowsBuildSweep.Common -Times 1 -Exactly
+    }
+
+    It 'refuses by name what wslc lacks, before any engine call' -ForEach @(
+      @{ Extra = @{ Engine = 'wslc'; Platform = 'linux/arm64' }; Pattern = 'wslc has no --platform and runs only linux/amd64' }
+      @{ Extra = @{ Engine = 'wslc'; Privileged = $true }; Pattern = 'wslc has no --privileged' }
+      @{ Extra = @{ Engine = 'wslc'; Device = @('/dev/kvm') }; Pattern = 'wslc has no --device' }
+    ) {
+      $calls = @(Get-HostArchRunCall -Name wslc -Extra $Extra -Pattern $Pattern)
+      $calls.Count | Should -Be 0
+    }
+
+    It 'probes a wslc host without --platform' {
+      $calls = @(Get-FakeEngineCall -Name wslc { $null = Test-LinuxContainerSupport -DockerExe 'wslc' })
+      $calls[0] | Should -BeExactly 'run --rm alpine echo linux-ok'
     }
   }
 }

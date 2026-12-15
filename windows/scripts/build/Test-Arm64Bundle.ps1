@@ -85,7 +85,8 @@ function Assert-VulkanInfoSummary {
         [Parameter(Mandatory)][string]$Manifest,
         [Parameter(Mandatory)][string]$Expect
     )
-    if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Import-GateModule 'WindowsScripts.Shared.psm1'
+    if (Test-Elevated) {
         $key = "HKLM:\SOFTWARE\Khronos\Vulkan\$Kind"
         if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
         New-ItemProperty -LiteralPath $key -Name $Manifest -Value 0 -PropertyType DWord -Force | Out-Null
@@ -246,8 +247,7 @@ Invoke-BundleStep 'vulkaninfo loads the validation layer' {
 # BACKLOG CON63: signalling, DTLS, SRTP and H.264 in one pipeline pair, as the amd64 smoke gate runs them.
 Invoke-BundleStep 'WebRTC loopback: webrtcsink -> webrtcsrc decodes 60 frames over DTLS-SRTP' {
     Import-GateModule 'WindowsGstPlugins.Common.psm1'
-    $note = Assert-GstWebRtcLoopback -GstLaunch (Join-Path $BundleRoot 'bin\gst-launch-1.0.exe') -Frames 60 -TimeoutSeconds 90 -LogDir (Join-Path ($env:RUNNER_TEMP ?? $env:TEMP) 'bundle-webrtc')
-    if ($note) { Write-Host "   $note" }
+    Assert-GstWebRtcLoopback -GstLaunch (Join-Path $BundleRoot 'bin\gst-launch-1.0.exe') -Frames 60 -TimeoutSeconds 90 -LogDir (Join-Path ($env:RUNNER_TEMP ?? $env:TEMP) 'bundle-webrtc')
 } $results
 
 function Test-BundleVpxRoundTrip {

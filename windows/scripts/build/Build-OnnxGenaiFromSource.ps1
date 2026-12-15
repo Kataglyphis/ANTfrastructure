@@ -108,7 +108,21 @@ function Install-GenaiSourcePatches {
         -Pattern 'RESTORE_PACKAGES ALL' -Replacement 'RESTORE_PACKAGES' `
         -Description 'genai CMakeLists: de-ALL RESTORE_PACKAGES so it is not in the default build' `
         -WarnMessage "genai CMakeLists: 'RESTORE_PACKAGES ALL' not found -- verify the DXC restore target is not force-built. $genaiCml." | Out-Null
+    Install-GenaiSnapshotCachePatch -SourceDir $SourceDir
 
+}
+
+function Install-GenaiSnapshotCachePatch {
+    param([string]$SourceDir)
+
+    # clang-cl rejects the zero-argument optional<SnapshotCache>::emplace() here; the assignment builds the same value.
+    $genaiConfig = Join-Path $SourceDir 'src\config.cpp'
+    [void](Invoke-InlineRegexPatch -Path $genaiConfig -Guard 'v_\.snapshot_cache\.emplace' `
+            -SkipIfMatch 'v_\.snapshot_cache = Config::Engine::DynamicBatching::SnapshotCache\{\};' `
+            -Pattern 'v_\.snapshot_cache\.emplace\(\);' `
+            -Replacement 'v_.snapshot_cache = Config::Engine::DynamicBatching::SnapshotCache{};' `
+            -AssertGone 'v_\.snapshot_cache\.emplace\(' `
+            -Description 'genai config.cpp: optional<SnapshotCache>::emplace for clang-cl')
 }
 
 function Get-GenaiCudaArgs {

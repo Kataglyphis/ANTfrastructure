@@ -61,7 +61,7 @@ preserve independent refusal fixtures and actual parse-valid guard mutations.
 
 ## Run artifacts and operational scripts
 
-Preserve recurring operational scripts in the repo. The canonical implementation must be
+Preserve every operational script in the repo. The canonical implementation must be
 Git-tracked; an ignored `logs/` copy is evidence only. Promote a recurring helper before its next
 use, retain its required companions and parameterize run-specific inputs. This page's toolkit owns
 the reusable proof, checkpoint and authorized cleanup drivers. Reuse and extend the canonical

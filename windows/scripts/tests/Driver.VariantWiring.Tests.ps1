@@ -197,7 +197,7 @@ Describe 'Build-Buildkit.ps1: rocm chain wiring' {
         Assert-Match "\`$torchTag = Get-BkTag 'windows-torch'" $src 'one torch tag expression'
         Assert-Match "BASE_IMAGE = \`$\(if \(\`$Variant -eq 'rocm'\) \{ \`$llamaTag \} else \{ Get-BkTag 'windows-media' \}\)" $src 'torch base'
         Assert-Match "PYTORCH_EXTRA = \`$\(if \(\`$isNvidia\) \{ `"pytorch-\`$\(Get-Ver 'PYTORCH_CUDA_INDEX'\)`" \} else \{ 'pytorch-cpu' \}\)" $src 'torch extra from the PYTORCH_CUDA_INDEX pin'
-        Assert-Match "\} \+ \(Get-BkRocmStageArg -Variant \`$Variant -Stage 'torch' -VersionTable \`$versions\)\)" $src 'TORCH_ROCM only through the rocm helper'
+        Assert-Match "\} \+ \(Get-BkRocmStageArg -Variant \`$Variant -Stage 'torch' -VersionTable \`$versions -ToolPinTable \(Get-BkToolPinArg -RepoRoot \`$repoRoot -Name 'TORCH_ROCM_CMAKE_VERSION'\)\)\)" $src 'TORCH_ROCM and the tool-pins cmake only through the rocm helper'
         Assert-False ($src -match '\$sccache\b') 'the cache settings are secrets on every solve, never build args a history records'
     }
 
@@ -293,7 +293,7 @@ function Get-MediaBranchVersionArg { param($Branch, $VersionTable) return @{ FIX
 function Get-Ver { param($Key) return "version-$Key" }
 function Get-MediaMergeVersionArg { param($VersionTable) return @{ GSTREAMER_VERSION = 'gst-pin' } }
 function Get-BkRocmStageArg {
-    param($Variant, $Stage, $NoRocmSpikes, $VersionTable)
+    param($Variant, $Stage, $NoRocmSpikes, $VersionTable, $ToolPinTable)
     if ($Variant -eq 'rocm') { return @{ FIXTURE_VARIANT = $Variant } }
     return @{}
 }

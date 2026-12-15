@@ -83,7 +83,7 @@ function Reset-SourceBuildDirectory {
 }
 
 function Get-GitCloneAttemptResult {
-    param([string]$RepoUrl, [string]$SourceDir, [string]$Ref, [bool]$IsCommitHash, [switch]$Recursive, [int]$Depth)
+    param([string]$RepoUrl, [string]$SourceDir, [string]$Ref, [bool]$IsCommitHash, [switch]$Recursive, [switch]$TopLevelSubmodules, [int]$Depth)
         if ($isCommitHash) {
             # Full clone: the commit may not be reachable from a shallow default-branch tip.
             $cloneArgs = @('clone')
@@ -122,6 +122,10 @@ function Get-GitCloneAttemptResult {
             $cloneOut = @(& git @gitArgs 2>&1)
             $cloneExit = $LASTEXITCODE
         }
+        if ($TopLevelSubmodules -and $cloneExit -eq 0) {
+            $cloneOut += @(& git -C $SourceDir submodule update --init --depth 1 --jobs 4 2>&1)
+            $cloneExit = $LASTEXITCODE
+        }
 
     return [pscustomobject]@{ ExitCode = $cloneExit; Output = $cloneOut }
 }
@@ -135,6 +139,8 @@ function Invoke-GitClone {
         [string]$Branch = '',
         [string]$Tag = '',
         [switch]$Recursive,
+        # Shallow, non-nested submodules: -Recursive pulls every nested submodule at full depth.
+        [switch]$TopLevelSubmodules,
         [switch]$SkipOnFailure,
         [int]$Depth = 1,
         # The driver does not retry script failures, so the clone retries itself.
@@ -157,7 +163,7 @@ function Invoke-GitClone {
         $ErrorActionPreference = 'Continue'
         $env:GIT_TERMINAL_PROMPT = '0'
 
-        $result = Get-GitCloneAttemptResult -RepoUrl $RepoUrl -SourceDir $SourceDir -Ref $ref -IsCommitHash $isCommitHash -Recursive:$Recursive -Depth $Depth
+        $result = Get-GitCloneAttemptResult -RepoUrl $RepoUrl -SourceDir $SourceDir -Ref $ref -IsCommitHash $isCommitHash -Recursive:$Recursive -TopLevelSubmodules:$TopLevelSubmodules -Depth $Depth
         $cloneOut = $result.Output
         $cloneExit = $result.ExitCode
         $ErrorActionPreference = $oldEAP
@@ -2556,11 +2562,14 @@ function Resolve-SccacheServerPath {
 
 function Invoke-SccacheServerCommand {
     param([Parameter(Mandatory)][string]$SccachePath, [Parameter(Mandatory)][string[]]$ArgumentList,
-        [Parameter(Mandatory)][string]$LogPrefix)
-    $output = @(& $SccachePath @ArgumentList 2>&1 | ForEach-Object { Write-Host "  ${LogPrefix}| $_"; "$_" })
+        [Parameter(Mandatory)][string]$LogPrefix, [switch]$Quiet)
+    $output = @(& $SccachePath @ArgumentList 2>&1 | ForEach-Object { if (-not $Quiet) { Write-Host "  ${LogPrefix}| $_" }; "$_" })
     $code = $LASTEXITCODE
     [pscustomobject]@{ ExitCode = $code; Output = $output }
 }
+
+# Lets a second completion of the same session see that the first one stopped the server.
+$script:SccacheSessionCompleted = $false
 
 function Start-SccacheServerSession {
     # sccache reads SCCACHE_ERROR_LOG only at server start, so start a fresh server before the first compile.
@@ -2569,11 +2578,14 @@ function Start-SccacheServerSession {
         [string]$SccachePath = ''
     )
     $SccachePath = Resolve-SccacheServerPath -SccachePath $SccachePath
+    $script:SccacheSessionCompleted = $false
     if (-not $SccachePath) { return }
     Write-Host "Starting the sccache server from a STABLE working directory (backlog #99)..."
     try {
-        # Stop first so this start wins; "no connection could be made" is expected in a fresh container.
-        $null = Invoke-SccacheServerCommand -SccachePath $SccachePath -ArgumentList '--stop-server' -LogPrefix sccache-prologue
+        # Stop first so this start wins; a fresh container has no server, so its refusal is expected, not an error.
+        $stop = Invoke-SccacheServerCommand -SccachePath $SccachePath -ArgumentList '--stop-server' -LogPrefix sccache-prologue -Quiet
+        if ($stop.Output -match "couldn't connect to server") { Write-Host '  sccache-prologue| no server was running to stop (expected in a fresh container)' }
+        else { $stop.Output | ForEach-Object { Write-Host "  sccache-prologue| $_" } }
 
         # The sccache-logs mount is append-only, so without truncation the epilogue replays old failures.
         if ($env:SCCACHE_ERROR_LOG) {
@@ -2717,8 +2729,90 @@ function Get-SccacheS3StatsVerdict {
     if ($misses -gt 0 -and $activity -eq 0) { return @{ Status = 'fail'; Message = "$($l1.name) shows no reads and no writes after $misses level-0 miss(es)" } }
     $failed = Get-SccacheStatCount $l1 'write_failures'
     $tally = "$($l1.name): $(Get-SccacheStatCount $l1 'hits') hit(s), $(Get-SccacheStatCount $l1 'misses') miss(es), $(Get-SccacheStatCount $l1 'writes') written, $failed failed"
-    if ($failed -gt 0) { return @{ Status = 'fail'; Message = "$failed write(s) to the S3 level failed, and this lane re-uploads none" } }
+    if ($failed -gt 0) { return @{ Status = 'fail'; Message = "$failed write(s) to the S3 level failed"; WriteFailures = $failed; Tally = $tally } }
     return @{ Status = 'ok'; Message = $tally }
+}
+
+function Get-SccacheS3FailedPath {
+    # The S3 keys the server log names in failed writes, each once.
+    param([AllowNull()][AllowEmptyCollection()][string[]]$Line)
+    return @(@($Line) | ForEach-Object { [regex]::Matches("$_", 'service=s3 name=\S+ path=([A-Za-z0-9_./-]+)') } |
+        ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+}
+
+function ConvertTo-LowerHex {
+    param([Parameter(Mandatory)][byte[]]$Bytes)
+    return [Convert]::ToHexString($Bytes).ToLowerInvariant()
+}
+
+function New-SccacheS3Request {
+    <#
+    .SYNOPSIS
+        One S3 request from the RUN's secret, SigV4-signed as sccache-s3-level.sh signs it: its Uri and Headers.
+    #>
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][ValidateSet('GET', 'PUT')][string]$Method, [Parameter(Mandatory)][string]$Path,
+        [byte[]]$Body = [byte[]]@(), [datetime]$Now = [datetime]::UtcNow)
+    $endpoint = "$env:SCCACHE_ENDPOINT".TrimEnd('/')
+    if ($endpoint -notmatch '://') {
+        $ssl = $null -eq $env:SCCACHE_S3_USE_SSL -or "$env:SCCACHE_S3_USE_SSL".ToLowerInvariant() -eq 'true'
+        $endpoint = "$(if ($ssl) { 'https' } else { 'http' })://$endpoint"
+    }
+    $region = if ($env:SCCACHE_REGION) { $env:SCCACHE_REGION } else { 'us-east-1' }
+    $utf8 = [Text.Encoding]::UTF8
+    $amz = $Now.ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+    $day = $amz.Substring(0, 8)
+    $sha = [Security.Cryptography.SHA256]
+    $digest = ConvertTo-LowerHex $sha::HashData($Body)
+    $canonical = @($Method, "/$env:SCCACHE_BUCKET/$Path", '', "host:$(($endpoint -split '://', 2)[1])", "x-amz-content-sha256:$digest",
+        "x-amz-date:$amz", '', 'host;x-amz-content-sha256;x-amz-date', $digest) -join "`n"
+    $scope = "$day/$region/s3/aws4_request"
+    $toSign = @('AWS4-HMAC-SHA256', $amz, $scope,
+        (ConvertTo-LowerHex $sha::HashData($utf8.GetBytes($canonical)))) -join "`n"
+    $key = $utf8.GetBytes("AWS4$env:AWS_SECRET_ACCESS_KEY")
+    foreach ($part in $day, $region, 's3', 'aws4_request') { $key = [Security.Cryptography.HMACSHA256]::HashData($key, $utf8.GetBytes($part)) }
+    $signature = ConvertTo-LowerHex ([Security.Cryptography.HMACSHA256]::HashData($key, $utf8.GetBytes($toSign)))
+    return @{ Uri = "$endpoint/$env:SCCACHE_BUCKET/$Path"; Headers = @{ 'x-amz-content-sha256' = $digest; 'x-amz-date' = $amz
+        Authorization = "AWS4-HMAC-SHA256 Credential=$env:AWS_ACCESS_KEY_ID/$scope, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=$signature" } }
+}
+
+function Invoke-SccacheS3Reupload {
+    <#
+    .SYNOPSIS
+        Re-PUTs each named object from the webdav level, which sccache wrote first and never retries from; returns Named and Recovered.
+    #>
+    [OutputType([hashtable])]
+    param([AllowEmptyCollection()][string[]]$Path = @(), [string]$WebdavEndpoint = "$env:SCCACHE_WEBDAV_ENDPOINT")
+    $recovered = 0
+    $file = [IO.Path]::GetTempFileName()
+    try {
+        foreach ($p in $Path) {
+            try {
+                $null = Invoke-WebRequest -Uri "$($WebdavEndpoint.TrimEnd('/'))/$p" -Method Get -OutFile $file -TimeoutSec 600
+                $body = [IO.File]::ReadAllBytes($file)
+                $request = New-SccacheS3Request -Method PUT -Path $p -Body $body
+                $null = Invoke-WebRequest -Uri $request.Uri -Method Put -Headers $request.Headers -Body $body -TimeoutSec 600
+                $recovered++
+            } catch {
+                [Console]::Error.WriteLine("sccache-drain| re-upload: $p`: $($_.Exception.Message)")
+            }
+        }
+    } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+    [Console]::Error.WriteLine("sccache-drain| re-uploaded $recovered of $($Path.Count) failed write(s) from the webdav level")
+    return @{ Named = $Path.Count; Recovered = $recovered }
+}
+
+function Resolve-SccacheS3WriteFailure {
+    # Failed S3 writes pass only when every one the server log names is re-put, as in sccache-s3-level.sh.
+    [OutputType([hashtable])]
+    param([AllowNull()][hashtable]$Check, [string]$LogPath = '')
+    if ($null -eq $Check -or $Check.Status -ne 'fail' -or -not $Check['WriteFailures']) { return $Check }
+    $lines = if ($LogPath -and (Test-Path -LiteralPath $LogPath)) { @(Get-Content -LiteralPath $LogPath) } else { @() }
+    $result = Invoke-SccacheS3Reupload -Path (Get-SccacheS3FailedPath -Line $lines)
+    if ($result.Named -gt 0 -and $result.Recovered -eq $result.Named) {
+        return @{ Status = 'ok'; Message = "$($Check.Tally), $($result.Recovered) re-uploaded from the webdav level" }
+    }
+    return @{ Status = 'fail'; Message = "$($Check.WriteFailures) write(s) to the S3 level failed and the re-upload did not recover them all" }
 }
 
 function Get-SccacheS3Check {
@@ -2754,6 +2848,8 @@ function Complete-SccacheServerSession {
     param(
         [string]$SccachePath = ''
     )
+    # The failing phase completes here and again from its catch; a second pass would restart the stopped server.
+    if ($script:SccacheSessionCompleted) { $global:LASTEXITCODE = 0; return }
     $SccachePath = Resolve-SccacheServerPath -SccachePath $SccachePath
     $s3Check = $null
     if ($SccachePath) {
@@ -2766,6 +2862,8 @@ function Complete-SccacheServerSession {
         } catch {
             Write-Warning "sccache --stop-server failed (non-fatal): $($_.Exception.Message)"
         }
+        # Set after the stop: a failure before it leaves the catch's pass to stop the server.
+        $script:SccacheSessionCompleted = $true
     }
 
     # Dump the server log into this run's log: a later build's --no-cache empties the mount first.
@@ -2787,6 +2885,8 @@ function Complete-SccacheServerSession {
         Write-Host "sccache server log NOT written ($errLog) - the server never opened it."
     }
     $global:LASTEXITCODE = 0
+    # After the stop, which flushes the log that names the failed writes.
+    $s3Check = Resolve-SccacheS3WriteFailure -Check $s3Check -LogPath $errLog
     Assert-SccacheS3Check -Check $s3Check
 }
 
@@ -3079,6 +3179,8 @@ Export-ModuleMember -Function @(
     'Clear-BuildScratch',
     'Disable-ContainerWindowsUpdate',
     'Invoke-ShieldedNative',
+    'Get-OrtPluginRegistrationPython',
+    'Get-OrtPluginRegistrationFinding',
     'Invoke-GitClone',
     'Invoke-OrtSourceClone',
     'Get-OrtSourceFallbackRepoUrl',

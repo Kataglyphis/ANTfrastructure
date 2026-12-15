@@ -174,6 +174,18 @@ Invoke-BkStage -Target 'media-core-built-opencv' -BuildArgs ($branchBuildArgs + 
         Assert-NoParityFinding $missing 'modules in media-builder buildmods but MISSING from merge-builder: ' ', '
     }
 
+    It 'binds trt-sdk from an exported image, never from a RUN layer the chain just committed' {
+        # See docs/windows-failures.md § A freshly committed layer cannot be bound for seconds.
+        Assert-True ($dfText -match 'from=trt-sdk') 'the onnx stage no longer binds trt-sdk: retire this test'
+        $trtStage = [regex]::Match($dfText, '(?ms)^FROM \S+ AS trt-sdk\s*$(.*?)(?=^FROM )').Groups[1].Value
+        Assert-False ($trtStage -match '(?m)^\s*(RUN|COPY|ADD)\b') 'trt-sdk adds no layer of its own'
+        $toolchainText = Get-Content -Raw (Join-Path $repoWin 'Dockerfile.toolchain-builder')
+        $lastStage = ($toolchainText -split '(?m)^FROM ')[-1]
+        foreach ($dir in 'C:\tensorrt', 'C:\tensorrt-bundle') {
+            Assert-True ($lastStage -match "(?m)^RUN .*'$([regex]::Escape($dir))'") "the toolchain's last stage creates $dir for the CPU and rocm lanes"
+        }
+    }
+
     It 'driver builds every parent BEFORE the stage that consumes it' {
         $bad = @()
         # MEDIA_CORE_X_IMAGE is produced by the driver call targeting media-core-built-x

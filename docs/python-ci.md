@@ -1065,7 +1065,7 @@ The same index was named `:latest-cross` until 2026-09-22; that name is retired 
 publishes it. Its registry tags stay until the conditions in
 [`AGENTS.md` § Image and tag naming](../AGENTS.md#image-and-tag-naming-published-tags)
 are met. Name `:latest`:
-[`rancher-desktop-linux-containers.md` § The image: always `:latest`](rancher-desktop-linux-containers.md#the-image-always-latest).
+[`linux-containers-on-windows.md` § The image: always `:latest`](linux-containers-on-windows.md#the-image-always-latest).
 
 ## uv and free-threaded invariants
 

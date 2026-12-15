@@ -210,8 +210,7 @@ function Invoke-BuildExternal {
 function New-Item { param($ItemType, $Path, [switch]$Force, $ErrorAction) $State.Calls.Add(@($Path)) }
 '@
         $prelude += (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\modules\WindowsScripts.Shared.psm1' -FunctionName Initialize-BuildDirectory).ToString()
-        $module = @{ ScriptPath = 'windows\scripts\modules\WindowsPythonApp.Common.psm1'; FunctionName = @('Initialize-PythonAppDirectory', 'New-PythonAppWorkDirectory'); FixtureState = $state; Prelude = $prelude }
-        Invoke-TestFunctionMutations -ModuleArguments $module -IncludeControl `
+        Invoke-TestFunctionMutations -ScriptPath 'windows\scripts\modules\WindowsPythonApp.Common.psm1' -FunctionName 'Initialize-PythonAppDirectory', 'New-PythonAppWorkDirectory' -Prelude $prelude -FixtureState $state -IncludeControl `
             -Find '(@($AdditionalPath) + @($Path))' -Replace '@($Path)' -Expected 'output directories must be created before the work directory' -Body {
                 param($fixture)
                 $work = New-MutPythonAppWorkDirectory -DefaultName 'fixture app work' -AdditionalPath @('package output')

@@ -4,9 +4,11 @@ Part of [Windows builds](windows-builds.md): the build matrix, the build command
 
 ## Several variants in one run
 
-`windows\Invoke-BkVariantChain.ps1 -Repository <repo> [-Variant default,nvidia,rocm] [-ConcurrentPush]` runs
-`Build-Buildkit.ps1` once per variant, in turn. Without the switch each build pushes its own tag, as a direct driver
-call does. With it, each build ends at its gates and a `-PushOnly` child uploads beside the next variant's build.
+`windows\Invoke-BkVariantChain.ps1 [-Variant default,nvidia,rocm] [-TargetArch arm64] [-SerialPush]` runs
+`Build-Buildkit.ps1` once per variant, in turn, and pushes each to `IMAGE_REGISTRY_PREFIX` (or `-Repository`). Each
+build ends at its gates, and a `-PushOnly` child uploads it beside the next variant's build: the owner's standard.
+`-SerialPush` makes each build push its own tag instead, as a direct driver call with `-PushRef` does.
+Set `SCCACHE_WEBDAV_ENDPOINT` for the compiler cache; the push child does not use it.
 
 - The child re-solves `final` with the build's `-BuildDate`, so the final stage, smoke gate and publish gate are cache
   hits of the graded solve. A cache miss rebuilds and re-grades instead of pushing ungraded bytes.
@@ -14,8 +16,10 @@ call does. With it, each build ends at its gates and a `-PushOnly` child uploads
   interrupted run kills their process trees.
 - The child publishes no memory budget or preseed and writes no phase file: those belong to the building variant.
   Its logs are `bk-<chain>-push-<variant>-*`, its console `bk-<chain>-push-<variant>-console.{out,err}.log`.
-- `-ConcurrentPush` takes one `-BuildArg` at most, because an array cannot cross `pwsh -File`. `-BuildOption` takes
+- The concurrent push takes one `-BuildArg` at most, because an array cannot cross `pwsh -File`. `-BuildOption` takes
   only knobs that cannot change the final solve.
+
+A build that ran without `-BuildDate` keeps its stamp only in the image's `org.opencontainers.image.created` label. `windows\scripts\host\Get-BkImageLabel.ps1 -Tag bk-winamd64,bk-winamd64-nvidia` reads it without admin: it starts the delegated `InspectBuildStorage` task ([Delegated maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)) and takes the label from that run's raw `image inspect` logs. It writes one JSON line per tag to `logs\bk-image-labels.txt` and ends with a `=== DONE exit N ===` line. Pass that value as the push child's `-BuildDate`; any other stamp rebuilds torch and final.
 
 Not covered by its suite: a real upload beside a real build. BuildKit's behaviour under that load, and whether the
 re-solve is the cache hit it should be, are read from the first chain's `final-push` log.
@@ -593,7 +597,7 @@ Source build from the pinned release tag (`FFMPEG_VERSION` in `versions.env`; a 
 ## Prerequisites
 
 Stevedore (`winget install stevedore` or `choco install stevedore`) provides nerdctl + containerd
-for Windows Containers; reboot after installing it. Docker Desktop or Rancher Desktop work too,
+for Windows Containers; reboot after installing it. Docker Desktop works too,
 with `docker` commands. nerdctl needs the CNI nat conf (`docs/windows-build-lanes.md` § Getting it
 going, step 2) and runs from admin shells only; Stevedore's `docker.exe` stays the publish/inspect
 tool. Run with `--isolation process` for the host's full CPU count (Hyper-V isolation is capped at
@@ -977,11 +981,10 @@ each of these is loaded by element name at run time, so only a load probe sees o
 - The gate finds each DLL by its exact name, `gst<name>.dll`; the `gst*<name>*.dll` wildcard it used
   before would hand `gstrswebrtc.dll` to the `webrtc` entry.
 - The smoke test's section 11 ends with a WebRTC loopback, the one assertion that would have caught
-  the two defects below. The loopback passes a consumer that exits 1 in one case only: it reached
-  EOS after the frames had flowed for `Frames/30` s, and its only error is webrtcsrc's own
-  signaller failing in teardown (`send failed because receiver is gone`). That race hit 1 run in 30
-  idle and 5 in 25 under load; the smoke test prints it as a `[WARN]`
-  (`Get-GstLoopbackTeardownError`, CON68).
+  the two defects below. It passes only a consumer that exits 0. A teardown error fails it too:
+  webrtcsrc's signaller lost its end-session message to `stop()` (`send failed because receiver
+  is gone`) in 1 run of 30 idle and 5 of 25 under load. `gst-plugins-rs/003-signaller-queue-before-stop.patch`
+  fixes that race in the signaller, so the gate no longer excuses it.
 - VP8 has its own two checks. A consumer's VP8 session decoded nothing while a plain
   `vp8enc ! vp8dec` passed. `Assert-GstVp8RealtimeRoundTrip` encodes 640x480 with `webrtcsink`'s
   own `vp8enc` and `rtpvp8pay` settings, payloads, decodes, and counts the frames `fakesink` took:

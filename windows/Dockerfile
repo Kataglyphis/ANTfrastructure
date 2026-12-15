@@ -42,6 +42,7 @@ RUN & 'C:\WiX\wix.exe' extension add --global "WixToolset.Firewall.wixext/$env:W
 # The image's only NSIS: base installs none, so a bump rebuilds this stage alone (BACKLOG CON302).
 ARG NSIS_VERSION=3.13
 ARG NSIS_WINDOWS_ZIP_SHA256=ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8
+# pub's create-then-rename fails on a cache mount (os error 3), so its cache stays in RUN scratch.
 RUN --mount=type=bind,source=windows/scripts/host/Install-Nsis.ps1,target=C:\temp\nsis-install\Install-Nsis.ps1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsContainerImage.Common.psm1,target=C:\temp\nsis-install\modules\WindowsContainerImage.Common.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\temp\nsis-install\modules\WindowsScripts.Shared.psm1 `
@@ -55,11 +56,10 @@ RUN --mount=type=bind,source=windows/scripts/host/Install-Nsis.ps1,target=C:\tem
     --mount=type=bind,source=windows/scripts/modules/WindowsTargetArch.Common.psm1,target=C:\temp\flet\scripts\modules\WindowsTargetArch.Common.psm1 `
     --mount=type=bind,source=linux/scripts/06-packaging/flet-client-trim.py,target=C:\temp\flet\flet-client-trim.py `
     --mount=type=bind,source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=C:\temp\flet\flet-client.pubspec.lock `
-    --mount=type=cache,target=C:\flet-client-pub,id=flet-client-pub-winamd64,sharing=locked `
     & 'C:\temp\nsis-install\Install-Nsis.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\nsis'; `
     & 'C:\temp\googletest\Install-PinnedGoogletest.ps1' -PinsPath 'C:\temp\googletest\tool-pins.env' -Destination 'C:\opt\googletest' -TempDir $env:TEMP_DIR; `
-    $env:PUB_CACHE = 'C:\flet-client-pub'; `
-    & 'C:\temp\flet\scripts\build\Install-FletClient.ps1' -Arch amd64 -Python 'C:\opt\OrchestrANT\.venv\Scripts\python.exe' -Destination 'C:\opt\flet-client' -TrimScript 'C:\temp\flet\flet-client-trim.py' -LockFile 'C:\temp\flet\flet-client.pubspec.lock'
+    $env:PUB_CACHE = 'C:\temp\flet-pub'; `
+    & 'C:\temp\flet\scripts\build\Install-FletClient.ps1' -Arch amd64 -Python "$env:PYTHON_BUILD_BIN\python.exe" -Destination 'C:\opt\flet-client' -TrimScript 'C:\temp\flet\flet-client-trim.py' -LockFile 'C:\temp\flet\flet-client.pubspec.lock'
 # googletest's pinned source for a consumer's offline FetchContent, as on Linux (CON335). It shares NSIS's RUN: the chain runs near the 125-layer cap.
 ENV GOOGLETEST_SOURCE_DIR=C:\opt\googletest\src
 # Flet's client trees, written by the RUN above (CON102).

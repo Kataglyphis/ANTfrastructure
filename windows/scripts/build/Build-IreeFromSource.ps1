@@ -21,18 +21,79 @@ if (-not (Get-Module -Name ([IO.Path]::GetFileNameWithoutExtension($modulePath))
 
 # The media-tvm RUN's cache mount, outside its 20 GB scratch; see docs/windows-build-resources.md#the-20-gb-run-scratch.
 $script:IreeBuildMount = 'C:\iree-build'
+# The fresh root keeps ninja's logs, which ninja renames over themselves; the bulk dirs below go to the mount.
+$script:IreeBuildRoot = 'C:\temp\iree-build'
+# Junctions from the root into the mount: plain writes work there, the log renames do not.
+$script:IreeBulkDirs = @('llvm-project', 'compiler', 'runtime', 'CMakeFiles', 'lib', 'tools', 'llvm-external-projects', 'build_tools', 'third_party', '_deps')
+# A dir an earlier RUN populated loses sccache's writes on the mount (os error 3); each RUN gets a fresh one.
+$script:IreeBulkRun = 'r' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+# Off the cache mount: CMake's FetchContent subbuild renames there, and the rename fails with ERROR_PATH_NOT_FOUND.
+$script:IreeFetchBase = 'C:\temp\iree-deps'
+# Off the cache mount too: the binding DLLs' import libraries fail to write into _mlir_libs there.
+$script:IreeMlirLibsLocal = 'C:\temp\iree-mlir-libs'
 
-# A mounted tree outlives the RUN, so a run starts from an empty one; without the mount the tree stays in the checkout.
+# A mounted tree outlives the RUN, so a run starts from an empty mount; without the mount the tree stays in the checkout.
 function Resolve-IreeBuildDir {
     param([Parameter(Mandatory)][string]$SourceDir)
     if (-not (Test-Path -LiteralPath $script:IreeBuildMount -PathType Container)) { return Join-Path $SourceDir 'build' }
+    Reset-IreeBuildRoot
     Reset-SourceBuildDirectory -Path $script:IreeBuildMount
-    return $script:IreeBuildMount
+    $null = New-Item -ItemType Directory -Path $script:IreeBuildRoot -Force
+    foreach ($name in $script:IreeBulkDirs) {
+        $target = Join-Path $script:IreeBuildMount (Join-Path $script:IreeBulkRun $name)
+        $null = New-Item -ItemType Directory -Path $target -Force
+        $null = New-Item -ItemType Junction -Path (Join-Path $script:IreeBuildRoot $name) -Target $target
+    }
+    return $script:IreeBuildRoot
 }
 
-# The host gets the mount's space back once the wheels are out.
-function Clear-IreeBuildMount {
+# The links go first: a recursive delete of the root would walk through them into the mount.
+function Reset-IreeBuildRoot {
+    if (Test-Path -LiteralPath $script:IreeBuildRoot -PathType Container) {
+        foreach ($link in @(Get-ChildItem -LiteralPath $script:IreeBuildRoot -Force | Where-Object { $_.LinkType -eq 'Junction' })) {
+            [System.IO.Directory]::Delete($link.FullName, $false)
+        }
+    }
+    Reset-SourceBuildDirectory -Path $script:IreeBuildRoot
+}
+
+# The host gets the space back once the wheels are out: the root is scratch, the mount holds the bulk.
+function Clear-IreeBuildTree {
+    Reset-IreeBuildRoot
     if (Test-Path -LiteralPath $script:IreeBuildMount -PathType Container) { Reset-SourceBuildDirectory -Path $script:IreeBuildMount }
+}
+
+# A bulk dir missing from IreeBulkDirs would fill the 20 GB scratch; this names it before the wheels fail.
+function Assert-IreeBulkOnMount {
+    param([long]$LimitBytes = 268435456)
+    foreach ($dir in @(Get-ChildItem -LiteralPath $script:IreeBuildRoot -Force -Directory | Where-Object { $_.LinkType -ne 'Junction' })) {
+        $bytes = [long](@(Get-ChildItem -LiteralPath $dir.FullName -Recurse -File -Force | Measure-Object -Property Length -Sum).Sum)
+        if ($bytes -gt $LimitBytes) { throw "IREE build root holds $([math]::Round($bytes / 1MB)) MB in $($dir.Name), outside the mount: add it to IreeBulkDirs" }
+    }
+}
+
+# Each _mlir_libs dir becomes a junction to a local target, so its import-library write never touches the mount.
+function Set-IreeMlirLibsLocal {
+    param(
+        [Parameter(Mandatory)][string]$BuildDir,
+        [string]$LocalRoot = $script:IreeMlirLibsLocal
+    )
+    $leaves = @(
+        'compiler\bindings\python\iree\compiler\_mlir_libs'
+        'llvm-project\tools\mlir\python_packages\mlir_core\mlir\_mlir_libs'
+    )
+    foreach ($rel in $leaves) {
+        $leaf = Join-Path $BuildDir $rel
+        $target = Join-Path $LocalRoot ($rel -replace '\\', '_')
+        if (Test-Path -LiteralPath $leaf) {
+            if (@(Get-ChildItem -LiteralPath $leaf -Force).Count -ne 0) { throw "IREE _mlir_libs holds files before its junction: $leaf" }
+            Remove-Item -LiteralPath $leaf -Force
+        }
+        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+        $null = New-Item -ItemType Directory -Path $target -Force
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $leaf) -Force
+        $null = New-Item -ItemType Junction -Path $leaf -Target $target
+    }
 }
 
 # clang-cl's forwarded baseline -march overrides /arch; only the dispatched AVX512 kernels get explicit feature flags.
@@ -484,12 +545,20 @@ $InstallDir = Initialize-SourceBuildScript -InstallDir $InstallDir -ScriptRoot $
 
 $IreeVersion = Get-SourceBuildVersion -Value $IreeVersion -EnvironmentVariables @('IREE_VERSION') -DefaultValue 'v3.14.0'
 
+function Get-IreePythonCmakeArgs {
+    param([Parameter(Mandatory)]$Plan, [bool]$Cross, [Parameter(Mandatory)]$BuildPython)
+    if ($Plan.Bindings -ne 'ON') { return @() }
+    # Python bindings fetch nanobind through FetchContent; its subbuild must not rename on the mount.
+    $fetch = "-DFETCHCONTENT_BASE_DIR=$($script:IreeFetchBase -replace '\\', '/')"
+    # Both prefixes (FindPython3, then nanobind's FindPython), every value given: neither may probe the target.
+    if ($Cross) { return @(Get-PythonCMakeHintArgs -Python $Plan.TargetPython -Prefix @('Python3', 'Python') -ForwardSlash -NumPyIncludeDir $Plan.NumpyInclude) + $fetch }
+    return @("-DPython3_EXECUTABLE=$($BuildPython.Exe -replace '\\', '/')", $fetch)
+}
+
 Write-Host "=== IREE source build ($IreeVersion, Ninja+clang-cl) ==="
 
-# A git clone, as the tarball lacks the submodules; not Invoke-GitClone, whose -Recursive has no --shallow-submodules.
-Reset-SourceBuildDirectory -Path $SourceDir
-$env:GIT_TERMINAL_PROMPT = '0'
-[void](Invoke-ShieldedNative -Label "IREE clone $IreeVersion" -CommandLine "git clone --depth 1 --branch $IreeVersion --shallow-submodules --recurse-submodules --jobs 4 https://github.com/iree-org/iree.git `"$SourceDir`"")
+# Top level only, as IREE documents: torch-mlir's nested LLVM costs 2.9 GB of the 20 GB scratch; see docs/windows-build-resources.md.
+[void](Invoke-GitClone -RepoUrl 'https://github.com/iree-org/iree.git' -Tag $IreeVersion -SourceDir $SourceDir -TopLevelSubmodules)
 if (-not (Test-Path (Join-Path $SourceDir 'third_party\llvm-project\llvm\CMakeLists.txt'))) {
     throw 'IREE submodules incomplete: third_party/llvm-project missing after clone'
 }
@@ -507,8 +576,6 @@ $ireeInstallDir = Join-Path $InstallDir 'iree'
 $ireeCross = Test-WindowsCrossTarget
 $ireePythonPlan = Get-IreePythonBuildPlan -Cross $ireeCross -SkipPython $SkipPython -BuildPython $py
 $pythonBindings = $ireePythonPlan.Bindings
-$ireeTargetPy = $ireePythonPlan.TargetPython
-$ireeNumpyInc = $ireePythonPlan.NumpyInclude
 
 # Neither the CUDA HAL driver (dlopens nvcuda.dll) nor the NVPTX target needs nvcc.
 $gpuEnv = Get-GpuEnvironment
@@ -541,12 +608,9 @@ $cmakeExtra = @(
     "-DIREE_HAL_DRIVER_CUDA=$cudaFlag"
     "-DIREE_TARGET_BACKEND_CUDA=$cudaFlag"
 )
-if ($pythonBindings -eq 'ON' -and $ireeCross) {
-    # Both prefixes (FindPython3, then nanobind's FindPython), every value given: neither may probe the target.
-    $cmakeExtra += Get-PythonCMakeHintArgs -Python $ireeTargetPy -Prefix @('Python3', 'Python') -ForwardSlash -NumPyIncludeDir $ireeNumpyInc
-} elseif ($pythonBindings -eq 'ON') {
-    $cmakeExtra += "-DPython3_EXECUTABLE=$($py.Exe -replace '\\', '/')"
-}
+$cmakeExtra += @(Get-IreePythonCmakeArgs -Plan $ireePythonPlan -Cross $ireeCross -BuildPython $py)
+# Before configure: the junctions must exist before CMake creates the _mlir_libs dirs.
+if ($pythonBindings -eq 'ON') { Set-IreeMlirLibsLocal -BuildDir $buildDir }
 $cmakeExtra += Get-LlvmArchiverCmakeArg
 $cmakeExtra += Get-IreeCompilerRtCmakeArgs -Arch (Get-WindowsTargetArch)
 # The cp3XYt twins re-configure this tree after the GIL wheels, so the GIL configure settles first (-Settle).
@@ -569,6 +633,7 @@ Write-Host 'Building IREE (LLVM in-tree -- this may take 60-120 minutes)...'
 # A persistent log: otherwise it dies with the failed solve, leaving a 50-line tail.
 $buildLog = Get-PersistentBuildLogPath -Name 'iree-build.log' -FallbackDir $buildDir
 Invoke-NinjaBuildWithRetry -BuildDir $buildDir -RetryJobs 1 -MemGBPerJob 2 -LogFile $buildLog -Install -InstallConfig $BuildType
+if ($buildDir -eq $script:IreeBuildRoot) { Assert-IreeBulkOnMount }
 # Hit-rate evidence on STDERR - survives the 2MiB step-log clip (backlog #3).
 Write-SccacheStatsToStderr -Advanced -RequireRemote
 
@@ -581,8 +646,8 @@ if ($ireeTwins.Count -gt 0) {
     Invoke-IreeFreeThreadedTwin -GilPython $py -Package $ireeTwins -CmakeExtra $cmakeExtra -SourceDir $SourceDir -BuildDir $buildDir -InstallDir $ireeInstallDir -Cross:$ireeCross
 }
 
-Remove-SourceBuildTree -Path $SourceDir
-Clear-IreeBuildMount
+Remove-SourceBuildTree -Path $SourceDir, $script:IreeFetchBase, $script:IreeMlirLibsLocal
+Clear-IreeBuildTree
 
 if ($qnnSdk) { [void](Copy-QnnRuntime -Sdk $qnnSdk -OrtInstallDir $ireeInstallDir) }
 

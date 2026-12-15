@@ -2130,6 +2130,8 @@ write: the 2026-10-29 arm64 GStreamer RUN lost 3 of 232 objects to `write close 
 (`_sccache_s3_put`; the images carry no S3 client), printing
 `sccache-drain| re-uploaded <n> of <m> failed write(s) from the disk level`. A key the disk level
 has already evicted is named, not invented. Without the secret in the RUN there is nothing to re-put.
+The Windows lane does the same from its webdav level (`Resolve-SccacheS3WriteFailure` in
+`WindowsSourceBuild.Common.psm1`), with the same signature and the same verdict.
 
 **The server logs opendal's warnings.** sccache 0.21 logs a failed level-1 write only at `debug`
 (`Background write to level 1 failed`) and through opendal's logging layer at `warn`

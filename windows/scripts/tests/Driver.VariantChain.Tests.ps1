@@ -61,6 +61,30 @@ Describe 'Get-BkVariantChainPlan' {
         Assert-False ($plan[0].PushArguments -contains '-Variant') 'default push passes no -Variant'
     }
 
+    It 'drops the empty -BuildArg an unbound parameter leaves, so a plain run passes the driver''s KEY=VALUE check' {
+        foreach ($none in @(@($null), @(''), $null)) {
+            $step = (New-ChainPlan -Variant rocm -BuildArg $none -ConcurrentPush)[0]
+            Assert-Equal 0 @($step.BuildParameters['BuildArg']).Count 'build'
+            Assert-False (($step.PushArguments -join ' ') -match '-BuildArg') 'push'
+        }
+    }
+
+    It 'leaves -Stages unbound when none are named, so the driver drops what each variant and arch cannot build' {
+        foreach ($arch in 'amd64', 'arm64') {
+            $request = @{ Variant = @('default', 'nvidia'); Repository = 'ghcr.io/o/r'; BuildArg = @(); BuildOption = @{}; Stages = $null; TargetArch = $arch; ChainId = '20261104-120000'; BuildDate = 'x' }
+            $plan = @(Get-BkVariantChainPlan -Request $request)
+            foreach ($step in $plan) { Assert-False $step.BuildParameters.ContainsKey('Stages') "$($step.Name) on $arch" }
+            Assert-Match '-Stages final -PushOnly' ($plan[0].PushArguments -join ' ') 'the push still names final alone'
+        }
+    }
+
+    It 'gives the rocm-only stages to rocm alone, since the driver refuses them named on another variant' {
+        $plan = New-ChainPlan -Variant default, nvidia, rocm -Stages base, media, migraphx, llama, torch, final
+        Assert-Equal 'base,media,torch,final' ($plan[0].BuildParameters['Stages'] -join ',') 'default'
+        Assert-Equal 'base,media,torch,final' ($plan[1].BuildParameters['Stages'] -join ',') 'nvidia'
+        Assert-Equal 'base,media,migraphx,llama,torch,final' ($plan[2].BuildParameters['Stages'] -join ',') 'rocm keeps them'
+    }
+
     It 'forwards the one -BuildArg to the build and the push alike' {
         $step = (New-ChainPlan -Variant nvidia -BuildArg 'A=1' -ConcurrentPush)[0]
         Assert-Equal 'A=1' ($step.BuildParameters['BuildArg'] -join ',') 'build'
@@ -173,5 +197,28 @@ Describe 'Build-Buildkit.ps1 -PushOnly' {
             '(?s)function Set-BkPushOnlyRunId \{.{0,60}\$script:RunId = "\$ParentRunId-push-',
             '(?m)^Set-BkPushOnlyRunId\s*$'
         foreach ($pattern in $wiring) { Assert-Match $pattern $src }
+    }
+}
+
+Describe 'Invoke-BkVariantChain.ps1: uploading beside the next build is the default' {
+    $src = Get-RepoText 'windows\Invoke-BkVariantChain.ps1'
+
+    It 'pushes concurrently unless -SerialPush, and offers no -ConcurrentPush to forget' {
+        Assert-False ($src -match '\[switch\]\$ConcurrentPush') 'an opt-in switch would make the serial push the default again'
+        Assert-Match '\[switch\]\$SerialPush' $src 'the opt-out'
+        Assert-Match '(?m)^\$ConcurrentPush = -not \$SerialPush\s*$' $src 'the plan and the chain take the inverted switch'
+    }
+
+    It 'every chain-module function the entry script calls is exported, so the entry script never calls a private one' {
+        $module = Get-Module WindowsBkVariantChain.Common
+        $defined = [regex]::Matches((Get-RepoText 'windows\scripts\modules\WindowsBkVariantChain.Common.psm1'), '(?m)^function ([\w-]+)') | ForEach-Object { $_.Groups[1].Value }
+        $called = @($defined | Where-Object { $src -match "(?m)^[^#\r\n]*\b$([regex]::Escape($_))\b" })
+        Assert-True ($called -contains 'Get-BkVariantChainPlan') 'the script plans through the module'
+        foreach ($fn in $called) { Assert-True $module.ExportedFunctions.ContainsKey($fn) "$fn is called by Invoke-BkVariantChain.ps1 but not exported" }
+    }
+
+    It 'pushes to versions.env''s IMAGE_REGISTRY_PREFIX when no -Repository is named' {
+        Assert-Match "(?m)^\s+\[string\]\`$Repository = '',\s*$" $src 'no repository needed, empty default'
+        Assert-Match "\['IMAGE_REGISTRY_PREFIX'\]" $src 'the one source of the public package name'
     }
 }

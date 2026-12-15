@@ -21,6 +21,7 @@ $ErrorActionPreference = 'Continue'
 $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScriptRoot } else { Split-Path $PSScriptRoot -Parent }
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsBuildKit.Common.psm1') -Force
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsScripts.Shared.psm1') -Force
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsWslc.Common.psm1') -Force
 
 $script:Fail = 0
 $script:Warn = 0
@@ -296,6 +297,23 @@ if ($isAdmin) {
 }
 
 Test-HostRuntimePreconditions -ModuleRoot $scriptAssetRoot -MinFreeGb $MinFreeGb -SccacheEndpoint $SccacheEndpoint
+
+# Linux containers only warn: the Windows image build never needs them.
+function Test-HostLinuxContainers {
+    param([Parameter(Mandatory)][pscustomobject]$State)
+    $fix = 'pwsh -File windows\scripts\host\Install-Wslc.ps1  (non-admin)'
+    if ($State.Current) { Write-Check PASS "wslc $($State.Version) runs Linux containers (floor $($State.MinVersion))" }
+    elseif ($State.Version) { Write-Check WARN "wslc $($State.Version) is below the floor $($State.MinVersion)" 'run-in-ci-image.sh and -Engine wslc are proven from the floor up' $fix }
+    else { Write-Check WARN 'wslc not found - no Linux containers on this host' 'docs/linux-containers-on-windows.md' $fix }
+    foreach ($item in $State.Leftover) {
+        Write-Check WARN "Rancher Desktop left $item" 'retired for wslc; its disk can hold hundreds of GB' 'wsl --unregister <distro>; see docs/linux-containers-on-windows.md'
+    }
+    if (-not $State.Exe) { return }
+    if ($State.MaintenanceTask) { Write-Check PASS "wslc storage task $($State.MaintenanceTask) is registered" }
+    else { Write-Check WARN 'no wslc storage task - session disks only grow' 'docs/linux-containers-on-windows.md' 'pwsh -File windows\scripts\host\Install-WslcMaintenance.ps1  (non-admin)' }
+}
+
+Test-HostLinuxContainers -State (Get-WslcHostState)
 
 Write-Host ''
 if ($script:Fail -gt 0) {

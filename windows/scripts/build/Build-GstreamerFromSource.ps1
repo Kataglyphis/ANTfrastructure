@@ -836,12 +836,22 @@ function Get-GstMesonSetupArgs {
         '-Dgraphene:sse2=false',
         # SVT-JPEG-XS does not compile under clang-cl.
         '-Dgst-plugins-bad:svtjpegxs=disabled',
-        # cairo:win32 crashes clang-cl (LLVM 22 mmintrin.h __builtin_shufflevector).
-        '-Dcairo:win32=disabled',
+        # cairo's win32 backend crashes clang-cl (LLVM 22), and cairo has no option to drop it, so every cairo requester is off.
+        '-Dgst-plugins-good:cairo=disabled',
+        '-Dgst-plugins-base:pango=disabled',
+        '-Dgst-plugins-bad:analyticsoverlay=disabled',
+        '-Dgst-plugins-bad:rsvg=disabled',
+        '-Dgst-plugins-bad:ttml=disabled',
         # x86 crashes clang-cl and aarch64 RTCD needs MSVC's __emit; intrinsics=enabled + rtcd=disabled is the recipe (docs/windows-cross-builds.md).
         '-Dopus:intrinsics=disabled',
         # gstnvdecoder.cpp needs gst-d3d11 headers clang-cl cannot find; the CUDA gst-lib is detected separately.
         '-Dgst-plugins-bad:nvcodec=disabled',
+        # Wayland is Linux-only; without this, meson's wayland fallback logs ERROR: on Windows.
+        '-Dgst-plugins-bad:wayland=disabled',
+        # vulkan-windowing=auto still looks up wayland-protocols; x11 is the one value that skips that lookup.
+        '-Dgst-plugins-bad:vulkan-windowing=x11',
+        # VA-API has no Windows build here; forcefallback builds libva from source and it fails on every run.
+        '-Dgst-plugins-bad:va=disabled',
         # The port refuses a shared build off ELF and Darwin, and its tools and tests are not shipped.
         '-Dvpx:default_library=static',
         # The port defaults to gnu++11,c++11 and unpacks after the cpp_std sweep; MSVC's STL needs C++14 or later.
@@ -850,8 +860,10 @@ function Get-GstMesonSetupArgs {
         '-Dvpx:tools=disabled',
         '-Dvpx:docs=disabled',
         '-Dvpx:unit_tests=disabled',
-        # A Rust dev tool whose crates.io index fetch fails in the offline container.
-        '-Dgst-devtools:dots-viewer=disabled',
+        # gst-devtools and its integration testsuites are not shipped; GstValidateVideo would pull cairo.
+        '-Ddevtools=disabled',
+        # pygobject and pycairo would pull cairo; gst-python is already off while introspection is disabled.
+        '-Dpython=disabled',
         "-Dc_link_args=[$linkArgElems]",
         "-Dcpp_link_args=[$linkArgElems]"
     ) + $(
@@ -1102,6 +1114,7 @@ Switch-BuildPhase '8b. gst-plugins-rs (cargo)'
     foreach ($k in $rsPlan.Env.Keys) { $rsEnv[$k] = $rsPlan.Env[$k] }
     $cargoExit = Invoke-WithProcessEnvironment -Environment $rsEnv -ScriptBlock {
         [void](Invoke-GitClone -RepoUrl 'https://github.com/GStreamer/gst-plugins-rs.git' -Tag "gstreamer-$GstVersion" -SourceDir $rsSrcDir)
+        Invoke-GstRustPatchFolder -PatchDir (Join-Path $scriptAssetRoot 'patches\gst-plugins-rs') -SourceDir $rsSrcDir
         $rsSources = Join-Path $resolvedBuildDir 'gst-plugins-rs-sources.toml'
         New-Item -ItemType Directory -Force -Path $resolvedBuildDir | Out-Null
         Set-Content -Path $rsSources -Encoding ASCII -Value (Get-GstRustSourceMirrorConfig -CargoLock ([System.IO.File]::ReadAllText((Join-Path $rsSrcDir 'Cargo.lock'))))

@@ -149,7 +149,7 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
 - Resume Windows with `-Stages @('media-merge','torch','final')` only after all three media
   branches complete, and keep every reused-parent publish gate
   ([merge boundary](docs/windows-build-lanes.md#resume-from-completed-media-branches)).
-- Keep a recurring operational script tracked and reuse it. Run artifacts go under the ignored
+- Keep every host operation a tracked script with tests. Run artifacts go under the ignored
   `logs/`; live `chain-status*.json` stays at the root
   ([toolkit](docs/local-proof-workflows.md#run-artifacts-and-operational-scripts)).
 - Measure before and after: `quality-report.sh --perf-host` ([fleet-health.md](docs/fleet-health.md)).
@@ -239,8 +239,8 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
 
 ## Windows
 
-- Run `pwsh` 7 everywhere: no `powershell.exe`, no `cmd` SHELL directives. Use `nerdctl`, never
-  `docker` ([Rancher Desktop](docs/rancher-desktop-linux-containers.md)).
+- Run `pwsh` 7 everywhere: no `powershell.exe`, no `cmd` SHELL directives. Use
+  `wslc` for Linux containers, never `docker` ([wslc](docs/linux-containers-on-windows.md)).
 - Every BuildKit chain ends with its smoke gate; `-SkipSmokeGate` is for chain iteration only.
 - Keep write-heavy work off the bind mount, and keep the CPU clamp
   ([resources](docs/windows-build-resources.md)).
@@ -248,8 +248,8 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
   the lane; never restore the graceful skip. ORT's CUDA and TensorRT EPs are plugins; never restore
   `USE_TENSORRT` or the provider-bridge CUDA EP
   ([plugin EPs](docs/windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)).
-- Stage the QNN zip by hand and never commit it. Linux arm64 fetches the public zip at
-  `QNN_SDK_VERSION`; a zip in `linux/qnn-sdk/` must match the pin ([qnn-linux.md](docs/qnn-linux.md)).
+- Windows and Linux arm64 fetch the public QNN zip at `QNN_SDK_VERSION`. A zip staged in
+  `windows/qnn-sdk/` or `linux/qnn-sdk/` must match the pin ([qnn-linux.md](docs/qnn-linux.md)).
 - Install Stevedore and reboot, apply its post-install fixes, run nerdctl from admin shells with the
   CNI nat conf, and run images with `--isolation process`
   ([fixes](docs/windows-stevedore-and-docker.md)).

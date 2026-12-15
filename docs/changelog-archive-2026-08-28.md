@@ -1379,7 +1379,7 @@ genuinely absent:
   along with `--network=host` being Linux-only, `host.docker.internal`,
   `--memory` for heavy Windows containers, DNS via `daemon.json`, service
   recovery, and the WinGet/MSBuildTools image gotchas.
-- **WSL2 setup** in `rancher-desktop-linux-containers.md`: store-less install via
+- **WSL2 setup** in `linux-containers-on-windows.md`: store-less install via
   DISM + `wsl --import` from a cloud rootfs, `appendWindowsPath=false` (Windows
   binaries shadowing Linux ones inside a build script), `ext4.vhdx` reclaim, the
   VPN no-network fix, and `usbipd` passthrough including the modprobe/bind step
@@ -1444,7 +1444,7 @@ an enforcing gate — the sanctioned pattern was undocumented.
 **Extended:** edge accelerators (Hailo ONNX→HEF pipeline, Jetson) in
 `linux-accelerator-images.md`; raw `gst-launch-1.0` pipelines and device
 source-builds in `runtime-services.md`; detached containers + tmux and
-bind-mount ownership in `rancher-desktop-linux-containers.md`; CPU capping and a
+bind-mount ownership in `linux-containers-on-windows.md`; CPU capping and a
 memory-constrained-host section (swap/zram/`-j1`) in
 `build-parallelism-memory-tuning.md`; build-log failure mining in
 `build-resource-monitoring.md`; submodule maintenance in

@@ -16,11 +16,11 @@ function Assert-BkVariantChainRequest {
     $repeated = @($Variant | Group-Object | Where-Object Count -GT 1 | ForEach-Object Name)
     if ($repeated.Count -gt 0) { throw "variant named twice: $($repeated -join ', ')" }
     if ($TargetArch -ne 'amd64' -and $Variant -contains 'rocm') { throw "rocm is amd64-only; refused before any variant builds (-TargetArch $TargetArch)" }
-    if ($Stages -notcontains 'final') { throw "a chain pushes each variant's final image, but -Stages $($Stages -join ',') builds none" }
+    if (@($Stages | Where-Object { $_ }).Count -gt 0 -and 'final' -notin $Stages) { throw "a chain pushes each variant's final image, but -Stages $($Stages -join ',') builds none" }
     $unknown = @($BuildOption.Keys | Where-Object { $_ -notin $script:BuildOnlyOption })
     if ($unknown.Count -gt 0) { throw "-BuildOption $($unknown -join ', ') is not a build-only knob; allowed: $($script:BuildOnlyOption -join ', ')" }
     # pwsh -File delivers one string for an array: docs/windows-build-invariants.md § Never cross a pwsh process boundary with an array parameter.
-    if ($ConcurrentPush -and $BuildArg.Count -gt 1) { throw '-ConcurrentPush passes -BuildArg over a process boundary, which holds one KEY=VALUE; use the serial mode for more' }
+    if ($ConcurrentPush -and $BuildArg.Count -gt 1) { throw '-ConcurrentPush passes -BuildArg over a process boundary, which holds one KEY=VALUE; use -SerialPush for more' }
 }
 
 function Get-BkVariantChainStep {
@@ -28,7 +28,11 @@ function Get-BkVariantChainStep {
     $isDefault = $Name -eq 'default'
     $tag = (Get-WindowsTargetTagSuffix -Arch $TargetArch) + $(if ($isDefault) { '' } else { "-$Name" })
     $pushRef = "${Repository}:$tag"
-    $build = @{ TargetArch = $TargetArch; BuildDate = $BuildDate; Stages = $Stages; BuildArg = $BuildArg } + $BuildOption
+    # One stage list serves every variant, and the driver refuses its rocm-only stages named on another variant.
+    $own = @($Stages | Where-Object { $_ -and ($Name -eq 'rocm' -or $_ -notin 'migraphx', 'llama') })
+    $build = @{ TargetArch = $TargetArch; BuildDate = $BuildDate; BuildArg = $BuildArg } + $BuildOption
+    # Unnamed stages stay unbound, so the driver drops what this variant and arch cannot build.
+    if ($own.Count -gt 0) { $build['Stages'] = $own }
     $pushArgs = @('-TargetArch', $TargetArch, '-BuildDate', $BuildDate, '-Stages', 'final', '-PushOnly', '-PushRef', $pushRef, '-ParentRunId', $ChainId, '-NoResourceLog')
     if (-not $isDefault) {
         $build['Variant'] = $Name
@@ -42,20 +46,12 @@ function Get-BkVariantChainStep {
 .SYNOPSIS
     One step per variant: the driver's in-process build parameters and its push child's -File arguments.
 #>
-function Get-BkDriverDefaultStage {
-    # Read from the driver's own parameter default, so the chain cannot drift from it.
-    param([Parameter(Mandatory)][string]$DriverPath)
-    $ast = [System.Management.Automation.Language.Parser]::ParseFile($DriverPath, [ref]$null, [ref]$null)
-    $stages = @($ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Stages' })
-    if ($stages.Count -ne 1 -or -not $stages[0].DefaultValue) { throw "$DriverPath has no -Stages default" }
-    return @($stages[0].DefaultValue.SafeGetValue())
-}
-
 function Get-BkVariantChainPlan {
     # Request: Variant, Repository, TargetArch, Stages, BuildArg, BuildOption, ChainId, BuildDate.
     param([Parameter(Mandatory)][hashtable]$Request, [switch]$ConcurrentPush)
     if ($Request.ChainId -notmatch '^\d{8}-\d{6}$') { throw "chain id '$($Request.ChainId)' is not yyyyMMdd-HHmmss" }
-    $shared = @{ TargetArch = $Request.TargetArch; Stages = $Request.Stages; BuildArg = $Request.BuildArg; BuildOption = $Request.BuildOption }
+    # An unbound -BuildArg arrives as @($null), which the driver refuses as an empty KEY=VALUE.
+    $shared = @{ TargetArch = $Request.TargetArch; Stages = $Request.Stages; BuildArg = [string[]]@($Request.BuildArg | Where-Object { $_ }); BuildOption = $Request.BuildOption }
     Assert-BkVariantChainRequest -Variant $Request.Variant -ConcurrentPush ([bool]$ConcurrentPush) @shared
     foreach ($name in $Request.Variant) {
         Get-BkVariantChainStep -Name $name -Repository $Request.Repository -ChainId $Request.ChainId -BuildDate $Request.BuildDate @shared

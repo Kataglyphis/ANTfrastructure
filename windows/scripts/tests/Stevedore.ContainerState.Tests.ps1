@@ -36,7 +36,7 @@ Describe 'Canonical native read diagnostics' {
     It 'retains raw failures and refuses diagnostics even when the query exits zero' {
         $state = [pscustomobject]@{ Command = '[Console]::Out.WriteLine(''payload''); exit 0' }
         $prelude = 'function Invoke-StoreReadProbe { & (Join-Path $PSHOME $(if ($IsWindows) { ''pwsh.exe'' } else { ''pwsh'' })) -NoLogo -NoProfile -Command $State.Command }'
-        Invoke-WithFunctionModule -ScriptPath 'windows/scripts/host/Clear-DiskSpace.ps1' -FunctionName Invoke-StevedoreRead -Prelude $prelude -FixtureState $state -Body {
+        Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsHostMaintenance.Common.psm1' -FunctionName Invoke-StevedoreRead -Prelude $prelude -FixtureState $state -Body {
             param($State)
             $store = [pscustomobject]@{ Tool = 'Invoke-StoreReadProbe'; Address = 'fixture'; Namespace = 'buildkit' }
             Assert-Equal payload (Invoke-MutStevedoreRead $store @('container', 'inspect', 'fixture') 'inspection failed')

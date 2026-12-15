@@ -383,7 +383,7 @@ function Get-OrtWebGpuWheelFinding {
     param([AllowNull()][hashtable]$Report, [Parameter(Mandatory)][AllowEmptyCollection()][hashtable]$DllSha256)
     if ($null -eq $Report) { return 'WebGPU EP: the wheel probe printed no report' }
     if ($Report['error']) { return "WebGPU EP: the installed wheel does not import: $($Report['error'])" }
-    if (@($Report['providers']) -notcontains 'WebGpuExecutionProvider') { "WebGPU EP: the wheel lists [$(@($Report['providers']) -join ', ')], no WebGpuExecutionProvider" }
+    Get-OrtPluginRegistrationFinding -Report $Report | ForEach-Object { "WebGPU EP: $_" }
     $capi = if ($Report['dlls'] -is [System.Collections.IDictionary]) { $Report['dlls'] } else { @{} }
     $want = "$($DllSha256['dxcompiler.dll'])"
     if ($want -cnotmatch '^[0-9a-f]{64}$') { "WebGPU EP: the staged dxcompiler.dll hash is '$want', not a SHA256: nothing to hold capi's copy to" }
@@ -417,7 +417,7 @@ function Add-OrtWebGpuWheelNotice {
 # The installed wheel's own view, one JSON line on stdout: providers, the SHA256 of capi's DXC DLLs, DXC's notice.
 function Get-OrtWebGpuWheelReport {
     param([Parameter(Mandatory)][string]$Python)
-    $probe = @'
+    $probe = (Get-OrtPluginRegistrationPython) + "`n" + @'
 import hashlib, json, os, sys
 try:
     import onnxruntime
@@ -431,6 +431,7 @@ try:
     if os.path.isfile(notices):
         with open(notices, encoding="utf-8", errors="replace") as f:
             report["dxc_notice"] = sys.argv[1] in f.read()
+    report["registered"] = ort_plugin_registered("WebGpuExecutionProvider")
 except Exception as exc:
     report = {"error": "%s: %s" % (type(exc).__name__, exc)}
 print(json.dumps(report))

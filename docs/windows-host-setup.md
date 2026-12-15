@@ -48,7 +48,7 @@ path through it, not a replacement.
 Phases:
 
 - **A** — one-time host provisioning **[admin]**
-- **B** — repo checkout + gate tooling **[non-admin]**
+- **B** — repo checkout + gate tooling, Linux containers through wslc **[non-admin]**
 - **C** — build-service tuning **[admin]** (debug flags, log limit, GC policy, Defender, sccache/dufs, TIME_WAIT)
 - **D** — per-boot / per-run checks
 - **E** — first build + verification
@@ -68,8 +68,10 @@ Phases:
 > deployed with `TEARDOWN_TIMEOUT=5m`), and dufs (scooped if missing, started
 > serving the cache dir, ONLOGON task registered, machine
 > `SCCACHE_WEBDAV_ENDPOINT` set to the host's LAN IP; § C5 has the
-> session-independent task that replaces the ONLOGON one), and the host's
-> `TcpTimedWaitDelay` of 30 s (§ C6; it takes effect after a reboot).
+> session-independent task that replaces the ONLOGON one), the host's
+> `TcpTimedWaitDelay` of 30 s (§ C6; it takes effect after a reboot), and the
+> [delegated build-storage maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts),
+> so the user and an agent can read and reclaim build storage without UAC.
 >
 > ```pwsh
 > pwsh -File windows\scripts\host\Install-NewHost.ps1 -ReportOnly   # plan first (safe, non-admin)
@@ -571,6 +573,30 @@ wsl -d Ubuntu-26.04 -u root -- bash /mnt/c/<checkout>/linux/scripts/01-core/base
 
 Verify: `setup` ends with `Locked Python quality environment is ready.`
 
+### B8. Linux containers: WSL containers (`wslc`)
+
+Linux images run in `wslc` on this host, never in Rancher Desktop
+([why](linux-containers-on-windows.md)). Run it from a non-admin shell: wslc keeps its images per
+user, so the elevated `Install-NewHost.ps1` cannot set it up for you.
+
+```pwsh
+pwsh -File windows\scripts\host\Install-Wslc.ps1 -ReportOnly   # plan
+pwsh -File windows\scripts\host\Install-Wslc.ps1               # update WSL to the floor, run a Linux container
+pwsh -File windows\scripts\host\Install-Wslc.ps1 -PullImage    # also pull the CI image, about 30 GB on C:
+```
+
+The floor is `WSLC_MIN_VERSION` in `tool-pins.env`. Below it the script runs `wsl --update`, which
+asks for elevation itself, and fails if the update did not reach the floor. It names what Rancher
+Desktop left behind (its WSL distros and data folder) and removes nothing; see
+[Moving off Rancher Desktop](linux-containers-on-windows.md#moving-off-rancher-desktop).
+
+It also installs the daily storage task through `Install-WslcMaintenance.ps1`. The session disk
+then gives space back without you ([Freeing wslc storage](linux-containers-on-windows.md#freeing-wslc-storage)).
+
+Verify: `Test-HostSetup.ps1` prints `[PASS] wslc <version> runs Linux containers` and
+`[PASS] wslc storage task ... is registered`. A missing wslc, a missing task or a Rancher leftover
+only warns there, since the Windows image build needs none of them.
+
 ---
 
 ## Phase C — Build-service tuning [admin]
@@ -671,10 +697,10 @@ after every repo-side toml change** — deploy is a copy, nothing syncs
 automatically (this host ran a stale copy for hours after the `[history]`
 section landed).
 
-The optional [delegated maintenance pilot](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
-is separate from daemon GC. This checklist and `Install-NewHost.ps1` do not install
-that local pilot. Follow its new-host instructions before assuming a normal user
-can reclaim space or recover idle services without another administrator command.
+The [delegated maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
+is separate from daemon GC. `Install-NewHost.ps1` installs or upgrades it; on its own, run
+`Install-StevedoreMaintenance.ps1 -Apply -Replace` once from Administrator PowerShell 7. After
+that a normal user reads and reclaims build storage without UAC. It never recovers idle services.
 
 Full story: [`windows-build-lanes.md`](windows-build-lanes.md#store-gc)
 § Store GC. Verify:
@@ -1296,6 +1322,17 @@ Afterwards the `.bak-<stamp>` husks are exactly what
 
 ---
 
+## Make space for a chain
+
+The chain's host preflight needs 40 GB free on C:. When it refuses, run these in order, each from a shell in the repo root.
+
+1. Read (normal shell): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1`. The delegated preview lists the build storage, the store husks and what each reclaim step would remove. It deletes nothing.
+2. Reclaim (normal shell, no build in flight): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -WaitSeconds 1800`. It removes leftovers, eligible husks and all unused cache, then media branches only below 150 GiB free. It restarts buildkitd first when a failed mount left records held.
+3. On a host without the delegated tasks: `.\windows\scripts\host\Free-BuildDiskSpace.ps1` reports, and `-Apply` from an elevated shell reclaims.
+4. If C: is still below 40 GB, the receipt says what stayed and why, for example a husk inside its recovery week. Freeing more is the owner's call.
+
+Lowering `-MinFreeGb` is a gate change and not a way to make space.
+
 ## Host disk reclaim
 
 Measure first, then reclaim: the procedure and the read-only report are in
@@ -1311,7 +1348,8 @@ permanent:
   run if any candidate lands on a protected root: such a candidate means the resolution logic is
   wrong and the rest of the plan is untrustworthy too.
 - A name is not a target. A candidate containing a junction or symlink is skipped: a reparse
-  point is where a name stops predicting what a recursive delete reaches.
+  point is where a name stops predicting what a recursive delete reaches. Store husks are the one
+  exception: they are deleted node by node, and each link inside is unlinked, never entered.
 - The compile caches are NOT cleanup targets. sccache/ccache/cargo/uv read as "cache" and are
   the most expensive bytes on the disk.
 - Daemon levers before filesystem levers, always. `buildctl prune --free-storage`,
@@ -1322,10 +1360,12 @@ permanent:
   tags with full expected IDs and an optional regular-cache prune. Keep its daemon addresses explicit,
   refuse active use, recheck each ID, and never fall through to the broader file or Docker cleanup.
   The idle checks are point-in-time, not a lock; stop other users and builds before applying.
+- The regular BuildKit cache prune has a wrapper that prints its estimate before anything is deleted, and it needs an explicit target. Usage is in the [script reference](windows-script-reference.md).
 - Delegated maintenance is host-specific until provisioned and accepted there. Never treat
   ignored handoff scripts or another machine's task manifest as a portable installer. Verify
   protected code, local identity, fixed rights and a fresh normal-user run before claiming it
-  works; measured capacity remains a separate build admission requirement. Scope and setup:
+  works; measured capacity remains a separate build admission requirement. Once installed, it is
+  the agent's own reclaim path: it previews and applies without asking per item. Scope and setup:
   [delegated maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts).
 - Protected roots are OFF LIMITS to the agent, permanently: `C:\Program Files`,
   `C:\Program Files (x86)`, `C:\Windows`, `C:\ProgramData` outside the container stores, any
