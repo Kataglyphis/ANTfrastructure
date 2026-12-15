@@ -68,6 +68,12 @@ install_run NERDCTL_INSTALL_CONFIRM=1
 t_assert_eq 0 "${RC}" "the run succeeds"
 t_assert_no_grep "${LOG}" '^--user enable'
 
+t_case "a unit that is not installed is not enabled"
+new_host containerd.service
+install_run NERDCTL_INSTALL_CONFIRM=1
+t_assert_eq 0 "${RC}" "the run succeeds"
+t_assert_grep "${LOG}" '^--user enable --now containerd.service$'
+
 t_case "a failed enable stops the installer with the command to run"
 new_host containerd.service buildkit.service; state enabled-containerd.service
 state enable-fails
