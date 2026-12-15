@@ -41,7 +41,23 @@ if [ "$(systemctl --user is-enabled reclaim-build-space.timer 2>/dev/null)" != e
   DRIFT=1
 fi
 
-if [ "${DRIFT}" = "1" ] && [ "${STRICT}" = "1" ]; then
+# A unit file proves a rootless stack, so these fail without --strict; CI runners have none.
+UNITS="${HOME}/.config/systemd/user"
+FAIL=0
+fail() { echo "FAIL: $*" >&2; FAIL=1; }
+for _u in containerd.service buildkit.service; do
+  [ -f "${UNITS}/${_u}" ] || continue
+  if [ "$(systemctl --user is-enabled "${_u}" 2>/dev/null)" != enabled ]; then
+    fail "${_u} is installed but not enabled, so after a restart the chain finds no buildkit host — fix: systemctl --user enable --now ${_u}"
+  fi
+  systemctl --user is-active --quiet "${_u}" || fail "${_u} is not active — fix: systemctl --user enable --now ${_u}"
+done
+# Rootless container networking execs the host's iptables; docs/linux-host-setup.md#b3c-install-rootless-into-homelocal-no-sudo
+if [ -f "${UNITS}/containerd.service" ] && ! command -v iptables >/dev/null 2>&1; then
+  fail "iptables is not on PATH, so a container start fails with \"failed to locate iptables\" — fix: sudo apt install iptables"
+fi
+
+if [ "${FAIL}" = "1" ] || { [ "${DRIFT}" = "1" ] && [ "${STRICT}" = "1" ]; }; then
   exit 1
 fi
 exit 0

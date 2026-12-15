@@ -81993,5 +81993,93 @@
   "replace": "if ($true) { Unregister",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslAutostartTask.Tests.ps1 -ResultFile logs/code-quality/wsl-autostart-mutation.json",
   "why": "-Uninstall without a task must not fail"
+ },
+ {
+  "id": "host.buildkit-enable-call",
+  "target": "linux/host-config/install-nerdctl-full.sh",
+  "find": "    systemctl --user enable --now \"${_not_enabled[@]}\" \\\n",
+  "replace": "    true \"${_not_enabled[@]}\" \\\n",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "an installed but disabled unit must be enabled, or the next boot leaves no buildkit host"
+ },
+ {
+  "id": "host.buildkit-enable-confirm",
+  "target": "linux/host-config/install-nerdctl-full.sh",
+  "find": "  if [ \"${CONFIRM}\" != \"1\" ]; then\n    warn \"${_not_enabled[*]}",
+  "replace": "  if [ \"${CONFIRM}\" = \"1\" ]; then\n    warn \"${_not_enabled[*]}",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a dry run must not enable units, and a confirmed run must"
+ },
+ {
+  "id": "host.buildkit-enable-error",
+  "target": "linux/host-config/install-nerdctl-full.sh",
+  "find": "      || err \"could not enable",
+  "replace": "      || warn \"could not enable",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a failed enable must stop the installer, not pass with the unit still off"
+ },
+ {
+  "id": "host.buildkit-enable-test",
+  "target": "linux/host-config/install-nerdctl-full.sh",
+  "find": "= enabled ] || printf",
+  "replace": "!= enabled ] || printf",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "only a unit that is not enabled may be enabled"
+ },
+ {
+  "id": "host.buildkit-enable-installed-only",
+  "target": "linux/host-config/install-nerdctl-full.sh",
+  "find": "    [ -f \"${UNIT_DIR}/${u}\" ] || continue\n    [ \"$(systemctl --user is-enabled",
+  "replace": "    [ \"$(systemctl --user is-enabled",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a unit that is not installed must not be enabled"
+ },
+ {
+  "id": "host.verify-unit-enabled",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "!= enabled ]; then\n    fail \"${_u} is installed",
+  "replace": "= enabled ]; then\n    fail \"${_u} is installed",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "an installed but disabled unit must fail the check, and an enabled one must not"
+ },
+ {
+  "id": "host.verify-unit-fail-exit",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "if [ \"${FAIL}\" = \"1\" ] || {",
+  "replace": "if false || {",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a disabled or inactive unit must fail the check without --strict"
+ },
+ {
+  "id": "host.verify-unit-active",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "  systemctl --user is-active --quiet \"${_u}\" || fail",
+  "replace": "  true || fail",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "an enabled but stopped buildkit.service must fail the check"
+ },
+ {
+  "id": "host.verify-iptables",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "! command -v iptables >/dev/null",
+  "replace": "! command -v sh >/dev/null",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a rootless host without iptables must fail the check"
+ },
+ {
+  "id": "host.verify-iptables-rootless-only",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "if [ -f \"${UNITS}/containerd.service\" ] && ! command -v iptables",
+  "replace": "if ! command -v iptables",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a host without the rootless units, such as a CI runner, must not be failed for iptables"
+ },
+ {
+  "id": "host.shadow-path-excludes",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "      if _t_listed \"${name}\" \"$@\" || [ ! -x",
+  "replace": "      if [ ! -x",
+  "test": "bash linux/scripts/tests/test-preflight-host-tools.sh",
+  "why": "a shadow PATH must leave out the tools a case says are missing"
  }
 ]
