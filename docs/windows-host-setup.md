@@ -557,8 +557,8 @@ Verify: `setup` ends with `Locked Python quality environment is ready.`
 ### B8. Linux containers: WSL containers (`wslc`)
 
 Linux images run in `wslc` on this host, never in Rancher Desktop
-([why](linux-containers-on-windows.md)). Run it non-admin: wslc keeps images per user, so the
-elevated `Install-NewHost.ps1` cannot set it up.
+([why](linux-containers-on-windows.md)). Run it from a non-admin shell: wslc keeps its images per
+user, so the elevated `Install-NewHost.ps1` cannot set it up for you.
 
 ```pwsh
 pwsh -File windows\scripts\host\Install-Wslc.ps1 -ReportOnly   # plan
@@ -568,7 +568,7 @@ pwsh -File windows\scripts\host\Install-Wslc.ps1 -PullImage    # also pull the C
 
 The floor is `WSLC_MIN_VERSION` in `tool-pins.env`. Below it the script runs `wsl --update`, which
 asks for elevation itself, and fails if the update did not reach the floor. It names what Rancher
-Desktop left behind and removes nothing; see
+Desktop left behind (its WSL distros and data folder) and removes nothing; see
 [Moving off Rancher Desktop](linux-containers-on-windows.md#moving-off-rancher-desktop).
 
 It also installs the daily storage task through `Install-WslcMaintenance.ps1`. The session disk
@@ -577,8 +577,6 @@ then gives space back without you ([Freeing wslc storage](linux-containers-on-wi
 Verify: `Test-HostSetup.ps1` prints `[PASS] wslc <version> runs Linux containers` and
 `[PASS] wslc storage task ... is registered`. A missing wslc, a missing task or a Rancher leftover
 only warns there, since the Windows image build needs none of them.
-
-A WSL build distro starts at logon through [a task](chain-autopilot-autostart.md#the-windows-logon-task).
 
 ---
 

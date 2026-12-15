@@ -190,7 +190,6 @@ Common development targets:
    hailo-support
    linux-host-setup
    automatic-reclaim
-   chain-autopilot-autostart
    sccache-standard
    runtime-services
    gstreamer-tensor-inference
