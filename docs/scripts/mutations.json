@@ -81453,40 +81453,48 @@
  {
   "id": "doc-numbers.merge-ours-section-first",
   "target": "docs/scripts/merge_append_only.py",
-  "find": "merged = base[:k] + mine[k] + other[k] + base[k:]",
-  "replace": "merged = base[:k] + other[k] + mine[k] + base[k:]",
+  "find": "\"\".join(blocks[0][1] + blocks[1][1])",
+  "replace": "\"\".join(blocks[1][1] + blocks[0][1])",
   "test": "bash linux/scripts/tests/test-merge-append-only.sh",
-  "why": "the merge keeps ours' appended block above theirs, as a reader of the merged branch expects"
+  "why": "the merge keeps ours' inserted block above theirs, as a reader of the merged branch expects"
  },
  {
-  "id": "doc-numbers.merge-block-starts-a-line",
+  "id": "doc-numbers.merge-insertion-hunks-only",
   "target": "docs/scripts/merge_append_only.py",
-  "find": "(k == 0 or base[k - 1] == \"\\n\") and ",
-  "replace": "",
+  "find": "        if old_count == \"0\":\n",
+  "replace": "        if True:\n",
   "test": "bash linux/scripts/tests/test-merge-append-only.sh",
-  "why": "a block inserted mid-line splits an existing line, which is an edit"
+  "why": "a hunk that replaces lines is an edit, and an edit is never unioned"
  },
  {
-  "id": "doc-numbers.merge-block-ends-a-line",
+  "id": "doc-numbers.merge-edits-kept",
   "target": "docs/scripts/merge_append_only.py",
-  "find": " and block.endswith(\"\\n\")",
-  "replace": "",
+  "find": "*stripped, marker)",
+  "replace": "stripped[0], stripped[0], marker)",
   "test": "bash linux/scripts/tests/test-merge-append-only.sh",
-  "why": "a block that does not end a line joins the next one, which is an edit"
+  "why": "each side's other edits must survive the union, not only its inserted lines"
  },
  {
-  "id": "doc-numbers.merge-entries-are-appends",
+  "id": "doc-numbers.merge-rest-merges-clean",
   "target": "docs/scripts/merge_append_only.py",
-  "find": "both == mine + other[len(old):] and ",
+  "find": "    if rc or merged.count(SENTINEL) != 1:\n        return None\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-merge-append-only.sh",
-  "why": "keys added inside the last entry are line appends but not new entries"
+  "why": "an edit both sides made to one line must stay a conflict, not ride along with the union"
+ },
+ {
+  "id": "doc-numbers.merge-entries-from-one-side",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "\n                and all(e in (by_id[0].get(e[\"id\"]), by_id[1].get(e[\"id\"])) for e in both))",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "keys added inside the last entry are line insertions but no side's version of that entry"
  },
  {
   "id": "doc-numbers.merge-ids-unique",
   "target": "docs/scripts/merge_append_only.py",
-  "find": " and len(set(ids)) == len(ids)",
-  "replace": "",
+  "find": "sorted(ids) == sorted(by_id[0].keys() | by_id[1].keys())",
+  "replace": "True",
   "test": "bash linux/scripts/tests/test-merge-append-only.sh",
   "why": "the same id appended on both sides would run one mutant twice and hide the other"
  },

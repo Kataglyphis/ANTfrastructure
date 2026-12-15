@@ -40,42 +40,59 @@ def merge_file(base: str, ours: str, theirs: str, marker: str) -> tuple[int, str
     return run.returncode, run.stdout.decode("utf-8")
 
 
-def common_prefix(a: str, b: str) -> int:
-    lo, hi = 0, min(len(a), len(b))
-    while lo < hi:
-        mid = (lo + hi + 1) // 2
-        if a[:mid] == b[:mid]:
-            lo = mid
-        else:
-            hi = mid - 1
-    return lo
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
+SENTINEL = "merge-append-only: both sides' inserted lines go here\n"
 
 
-def insertions(base: str, side: str) -> dict[int, str]:
-    """Each line start k of base where side is base with one whole-line block inserted at k."""
-    grown = len(side) - len(base)
-    if grown <= 0:
-        return {}
-    hi = common_prefix(base, side)
-    lo = len(base) - common_prefix(base[::-1], side[::-1])
+def lines(text: str) -> list[str]:
+    """Lines split on LF only, ends kept: str.splitlines also splits on characters JSON strings may hold."""
+    parts = text.split("\n")
+    return [p + "\n" for p in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+
+
+def insertions(base: str, side: str) -> dict[int, tuple[int, list[str]]]:
+    """Pure line insertions of side over base: base line they follow -> (index in side, the lines)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = [os.path.join(tmp, "base"), os.path.join(tmp, "side")]
+        write(paths[0], base)
+        write(paths[1], side)
+        diff = subprocess.run(["git", "diff", "--no-index", "--no-color", "--no-ext-diff", "-U0",
+                               "--diff-algorithm=myers", "--indent-heuristic", *paths],
+                              capture_output=True, check=False).stdout.decode("utf-8")
+    side_lines = lines(side)
     found = {}
-    for k in range(max(lo, 0), hi + 1):
-        block = side[k:k + grown]
-        # A block that does not end a line would join the next one: that is an edit, not an append.
-        if (k == 0 or base[k - 1] == "\n") and block.endswith("\n"):
-            found[k] = block
+    for after, old_count, start, count in HUNK.findall(diff):
+        if old_count == "0":
+            first = int(start) - 1
+            found[int(after)] = (first, side_lines[first:first + int(count or 1)])
     return found
 
 
-Accept = Callable[[str, str, str, str], bool]
+def union_at(base: str, sides: tuple[str, str], at: int, blocks: tuple[tuple[int, list[str]], ...],
+             marker: str) -> str | None:
+    """Merge everything but the two insertions after base line `at`, then put both there, ours first."""
+    if any(SENTINEL in t for t in (base, *sides)):
+        return None
+    stripped = []
+    for text, (first, block) in zip(sides, blocks):
+        side_lines = lines(text)
+        stripped.append("".join(side_lines[:first] + [SENTINEL] + side_lines[first + len(block):]))
+    base_lines = lines(base)
+    rc, merged = merge_file("".join(base_lines[:at] + [SENTINEL] + base_lines[at:]), *stripped, marker)
+    if rc or merged.count(SENTINEL) != 1:
+        return None
+    return merged.replace(SENTINEL, "".join(blocks[0][1] + blocks[1][1]))
 
 
-def append_both(base: str, ours: str, theirs: str, accept: Accept) -> str | None:
-    """Both sides' blocks at their shared insertion point, ours first, or None when they share none."""
+Accept = Callable[[str, str, str], bool]
+
+
+def append_both(base: str, ours: str, theirs: str, marker: str, accept: Accept) -> str | None:
+    """Both sides' lines inserted at one shared base line, ours first, the rest merged as git would."""
     mine, other = insertions(base, ours), insertions(base, theirs)
-    for k in sorted(mine.keys() & other.keys(), reverse=True):
-        merged = base[:k] + mine[k] + other[k] + base[k:]
-        if accept(base, ours, theirs, merged):
+    for at in sorted(mine.keys() & other.keys(), reverse=True):
+        merged = union_at(base, (ours, theirs), at, (mine[at], other[at]), marker)
+        if merged is not None and accept(ours, theirs, merged):
             return merged
     return None
 
@@ -84,18 +101,20 @@ def any_text(*_texts: str) -> bool:
     return True
 
 
-def entries_appended(base: str, ours: str, theirs: str, merged: str) -> bool:
-    """The merge is base's entries, then ours' new ones, then theirs', every id once."""
+def entries_from_one_side(ours: str, theirs: str, merged: str) -> bool:
+    """Every merged entry is ours' or theirs' version of its id, and every id of both sides is there once."""
     try:
-        old, mine, other, both = (strict_json.loads(t) for t in (base, ours, theirs, merged))
+        mine, other, both = (strict_json.loads(t) for t in (ours, theirs, merged))
+        by_id = ({e["id"]: e for e in mine}, {e["id"]: e for e in other})
         ids = [e["id"] for e in both]
-        return both == mine + other[len(old):] and len(set(ids)) == len(ids)
+        return (sorted(ids) == sorted(by_id[0].keys() | by_id[1].keys())
+                and all(e in (by_id[0].get(e["id"]), by_id[1].get(e["id"])) for e in both))
     except (ValueError, TypeError, KeyError):
         return False
 
 
 def appended_text(accept: Accept) -> Callable[[str, str, str, str], str | None]:
-    return lambda base, ours, theirs, _marker: append_both(base, ours, theirs, accept)
+    return lambda base, ours, theirs, marker: append_both(base, ours, theirs, marker, accept)
 
 
 def totals_masked(base: str, ours: str, theirs: str, marker: str) -> str | None:
@@ -111,7 +130,7 @@ def totals_masked(base: str, ours: str, theirs: str, marker: str) -> str | None:
 
 RESOLVERS = {
     "CHANGELOG.md": appended_text(any_text),
-    "docs/scripts/mutations.json": appended_text(entries_appended),
+    "docs/scripts/mutations.json": appended_text(entries_from_one_side),
     "docs/mutation-gate.md": totals_masked,
 }
 

@@ -24,9 +24,9 @@
 ## 2026-12-15 — Parallel branches merge CHANGELOG.md and mutations.json without a conflict
 
 - Every pair of parallel pull requests conflicted in `CHANGELOG.md`, `docs/scripts/mutations.json` and the totals line of `docs/mutation-gate.md`, and a hand resolution left the totals stale until CI failed the `doc-numbers.*` mutants as vacuous bites.
-- `merge=append-only` (`docs/scripts/merge_append_only.py`, registered by `make hooks`) keeps both sides' appended blocks, ours first, when each side only inserts whole lines at the same place. The manifest must still parse strictly, as base entries then ours then theirs, with every id once. Anything else stays a normal conflict.
+- `merge=append-only` (`docs/scripts/merge_append_only.py`, registered by `make hooks`) keeps both sides' lines, ours first, when both insert after the same base line, and merges the rest of the file as git would. The manifest must still parse strictly, each entry one side's version of its id, every id once. Anything else stays a normal conflict.
 - The new `pre-merge-commit` hook runs `test-doc-numbers.sh` when a merge changes the manifest, and stops a merge whose totals went stale.
-- `test-merge-append-only.sh`, 13 mutants (`doc-numbers.merge-*`); [`parallel-branch-merges.md`](docs/parallel-branch-merges.md).
+- `test-merge-append-only.sh`, 14 mutants (`doc-numbers.merge-*`); [`parallel-branch-merges.md`](docs/parallel-branch-merges.md).
 
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 

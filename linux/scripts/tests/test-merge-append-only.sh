@@ -97,6 +97,29 @@ _commit c
 t_assert_ok git -C "${R}" merge -q --no-edit b
 t_assert_eq 3 "$(git -C "${R}" rev-list --parents -n1 HEAD | wc -w | tr -d ' ')" "a merge commit with two parents"
 
+t_case "an edit elsewhere beside the appends is merged as git would, and both appends kept"
+_branch l
+_put docs/scripts/mutations.json "$(_manifest base.one 'bash t1' base.two 'bash t1' l.new 'bash tl' | sed '0,/"bash t1"/s//"bash t1x"/')"$'\n'
+_put CHANGELOG.md "$(_log $'## 2026-01-05 — L\n\n- l\n\n' | sed 's/^- old$/- old, fixed/')"$'\n'
+_commit l
+_reset b
+t_assert_ok git -C "${R}" merge -q --no-verify --no-edit l
+t_assert_grep "${R}/docs/scripts/mutations.json" '"bash t1x"'
+t_assert_grep "${R}/docs/scripts/mutations.json" '"l.new"'
+t_assert_grep "${R}/CHANGELOG.md" '^- old, fixed$'
+t_assert_eq "## 2026-01-02 — B" "$(grep -m1 -e '^## ' "${R}/CHANGELOG.md")" "ours' section first"
+
+t_case "both sides appending and editing the same old line is a conflict"
+_branch m
+_put CHANGELOG.md "$(_log $'## M\n\n' | sed 's/^- old$/- old m/')"$'\n'
+_commit m
+_branch n
+_put CHANGELOG.md "$(_log $'## N\n\n' | sed 's/^- old$/- old n/')"$'\n'
+_commit n
+_reset m
+t_assert_fails git -C "${R}" merge -q --no-verify --no-edit n
+t_assert_grep "${R}/CHANGELOG.md" '^<<<<<<<'
+
 t_case "an edit to existing text next to an append is a conflict, not a union"
 _branch d
 _put docs/scripts/mutations.json "$(_manifest base.one 'bash t1' base.two 'bash EDITED' d.new 'bash td')"$'\n'
