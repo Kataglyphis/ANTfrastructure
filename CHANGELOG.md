@@ -28,6 +28,12 @@
 - The 90 days are never extended. No stub ships now: no consumer links `rancher-desktop-linux-containers.md` any more.
 - 12 `test-doc-moves.sh` cases, 13 mutants (`doc-moves.*`) and `doc-links.consumer-hint-names-stub-rule`; [`writing-docs.md` § Moving or deleting a page](docs/writing-docs.md#moving-or-deleting-a-page).
 
+## 2026-12-15 — LiteRT's Samsung Exynos dispatch is off (owner exception)
+
+- The amd64 chain failed at `Dockerfile.android` `[android-litert 2/2]`: Samsung's portal answers HTTP 403 for AI LiteCore v1.2.0, even to the owner logged in, and neither this host nor the asset mirror holds a copy. The stage then reported the 403 as `headers do not match LITECORE_SHA256`.
+- `LITERT_SAMSUNG_DISPATCH=0` in `versions.env`, forwarded by `Dockerfile.android`: the new `litert-samsung-dispatch.sh` skips the fetch, configures `LITERT_ENABLE_SAMSUNG=OFF` with a stub header dir, patches upstream's force-enable to `if(FALSE)` through `litert-vendors-patch.sh`, now the one owner of that patch for the QAIRT guard too, and logs an INFO line. At 1 the fetch is unchanged and fatal on failure, and the message now says whether the download or the checksum failed. After configure, the stage checks that the build graph holds `libLiteRtDispatch_Samsung.so` exactly when the switch is 1.
+- `test-litecore-pin.sh` drives the helper with a stubbed fetch (switch 0, a 403, a checksum mismatch, a good archive, an unset switch, the configure check); six new mutants (`lib.litert-samsung-*`) and `lib.litecore-verified-download` re-anchored. [`qnn-linux.md` § The Samsung Exynos dispatch is off](docs/qnn-linux.md#the-samsung-exynos-dispatch-is-off); the re-enable item is in `BACKLOG.md`.
+
 ## 2026-12-15 — The comment-size and code-dupes gates pass again after #811
 
 - `TestHarness.psm1` loses the stale two-line comment above `New-TestToolShim`; its why, the colon split under `pwsh -File`, stays in the one line left.
