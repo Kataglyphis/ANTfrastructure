@@ -868,12 +868,13 @@ the server refuses (403) or that holds whitespace. It writes
 `~/.config/kataglyphis/sccache-s3.env`, mode 600. A server that does not answer only warns,
 and the key is stored unchecked. `--clear` removes the file.
 
-- **Piped input works too**, e.g. on the bucket's own server: `ssh root@<vps> "sed -n
+- **Piped input works too**, on the bucket's own server: `ssh root@<vps> "sed -n
   's/^Secret key: *//p' /root/sccache-s3-key.txt" | linux/host-config/set-sccache-s3-level.sh …`.
-  Then the secret never passes through a terminal or a clipboard.
 - **What the chain does with it:** the next `build-cross-chain.sh` stage prints
   `sccache levels: disk -> s3 <endpoint>`, and each sccache RUN ends with a `sccache-drain|`
   line.
+- Seeding, with no chain running: `linux/host-config/seed-sccache-s3.sh --dry-run`, then
+  for real ([how](build-cache-tiers.md#seeding-the-bucket-from-a-linux-host)).
 
 ### B10. Ghost-watch
 

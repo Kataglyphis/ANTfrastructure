@@ -21,6 +21,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — A Linux host can seed the shared sccache bucket
+
+- `linux/host-config/seed-sccache-s3.sh` is the Linux counterpart of `Copy-SccacheCacheToS3.ps1`.
+  It reads the `sccache-<arch>` cachemounts in a read-only build, maps the disk layout to the S3
+  keys, skips what the bucket holds, and has `--dry-run`. It refuses beside a running chain, and
+  past half the bucket cap without `--allow-large`.
+- `test-seed-sccache-s3.sh` covers the key map, the excludes, the skip, dry run, the refusal and
+  the size guard; six new mutants.
+
 ## 2026-12-15 — The image pull outlasts an account rate limit
 
 - Five attempts over four minutes were not enough: on the next Windows run, GHCR refused every attempt while several
