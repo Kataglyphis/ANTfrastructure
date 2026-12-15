@@ -709,7 +709,7 @@ None of this has run in a chain yet; `BACKLOG.md` says what each item still has 
   IREE reads ocml/ockl from TheRock. The edit re-keys the Windows base and the Linux compiler image.
 - Windows: LiteRT prefetches Eigen at tflite's pinned commit with eight clone attempts and points
   FetchContent at it; HailoRT's externals take the same budget
-  ([failure-modes.md](windows-failures.md#gitlab-is-currently-unable-to-handle-this-request-due-to-load-clones-eigen)).
+  ([failure-modes.md](windows-script-failures.md#gitlab-is-currently-unable-to-handle-this-request-due-to-load-clones-eigen)).
 
 ## 2026-10-30 — three backlog items closed at the source: re-put layout, acceptance checkouts, Vulkan runtime links
 

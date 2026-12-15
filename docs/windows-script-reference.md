@@ -477,8 +477,8 @@ profile, and the host had to be rebuilt by hand).
   use `-StoreHusksOnly` to disable it for husk cleanup. Refuses the destructive half while a build
   looks live unless `-AllowDuringBuild`.
 - Parameters: `-Apply`, `-KeepGB` (buildkit free-space target, default 100), `-TempOlderThanDays`,
-  `-AllowDuringBuild`, `-NoDaemonPrune`, `-StoreHusksOnly`, `-HuskPath`, `-PlanJson`,
-  `-StevedoreOnly`, `-ImageTag`, `-ExpectedImageId`, `-ContainerId`, `-ExpectedContainerImageId`,
+  `-AllowDuringBuild`, `-NoDaemonPrune`, `-{StoreHusks,Stevedore,UserScope}Only`, `-HuskPath`, `-PlanJson`,
+  [`-BuildTree{Root,Leaf,OlderThanDays}`](windows-disk-usage.md#procedure), `-ImageTag`, `-ExpectedImageId`, `-ContainerId`, `-ExpectedContainerImageId`,
   `-RegularCache`, `-StevedoreNamespace`, `-ContainerdAddress`, `-BuildkitAddress`.
 - For agent operation, use the delegated entrypoints: `Invoke-StevedoreMaintenance.ps1` reads
   and reclaims without elevation, `Install-StevedoreMaintenance.ps1 -Apply -Replace` installs or
@@ -521,7 +521,7 @@ before trusting any verdict here: three probes lied before one told the truth.
 
 #### `Test-ImplibMountWrite.ps1`
 
-Replays the failing nanobind import-library link on the IREE cache mount: the real object files, the attribute variants and the junction variant. It runs in `windows/Dockerfile.implib-probe`, the only probe Dockerfile besides `Dockerfile.probe` that can share the media-tvm RUN's cache id. Run it with `Invoke-DiagnosticProbe.ps1 -Dockerfile Dockerfile.implib-probe -BaseImage local/kataglyphis:bk-windows-toolchain`, and never while a chain runs. It has no unit test: its `[ OK ]` and `[FAIL]` lines are the verdict. It reproduces the mount write; the chain run proves the fix ([failure entry](windows-failures.md#lld-link-error-no-such-file-or-directory-on-a-binding-dlls-import-library)).
+Replays the failing nanobind import-library link on the IREE cache mount: the real object files, the attribute variants and the junction variant. It runs in `windows/Dockerfile.implib-probe`, the only probe Dockerfile besides `Dockerfile.probe` that can share the media-tvm RUN's cache id. Run it with `Invoke-DiagnosticProbe.ps1 -Dockerfile Dockerfile.implib-probe -BaseImage local/kataglyphis:bk-windows-toolchain`, and never while a chain runs. It has no unit test: its `[ OK ]` and `[FAIL]` lines are the verdict. It reproduces the mount write; the chain run proves the fix ([its failure](windows-compile-failures.md#lld-link-error-no-such-file-or-directory-on-a-binding-dlls-import-library)).
 
 #### `Test-PyavClangToolchain.ps1`
 
@@ -529,7 +529,7 @@ Runs the FFmpeg script's `Get-PyavCompilerEnvironment` and `Assert-PyavClangLink
 
 #### `Test-GstRsPatchUnit.ps1`
 
-Proves the gst-plugins-rs patches in the media-merge image. It applies every patch in `windows/scripts/patches/gst-plugins-rs`, then runs the lib tests of each fix's crate (`gst-plugin-rtp` or `gst-plugin-webrtc`) once per fix with only that fix's file reverted: exactly that fix's tests must fail, on assertions. When a fix's test module sits in the fixed file, the reverted file keeps that module. A last run of each crate with every fix must pass every test, with no warnings in the changed files. On a cargo error it prints the first error with its `Caused by` chain. It runs in `windows/Dockerfile.probe`; run it with `Invoke-DiagnosticProbe.ps1 -ProbeScript Test-GstRsPatchUnit.ps1 -BaseImage docker.io/local/kataglyphis:bk-windows-media -VerdictPattern '\[unit\]' -LogName gst-rs-patch-unit.log`. It does not cover the sender's answer to a keyframe request, the signaller's websocket send loop, nor the pipeline. The failures it proves: [the keyframe wait](windows-failures.md#vp8-loopback-decodes-nothing-rtpvp8depay2-starts-without-a-keyframe), [the swallowed EOS](windows-failures.md#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos) and [the signaller's teardown race](windows-failures.md#signalling-error-error-send-failed-because-receiver-is-gone-after-the-loopbacks-eos).
+Proves the gst-plugins-rs patches in the media-merge image. It applies every patch in `windows/scripts/patches/gst-plugins-rs`, then runs the lib tests of each fix's crate (`gst-plugin-rtp` or `gst-plugin-webrtc`) once per fix with only that fix's file reverted: exactly that fix's tests must fail, on assertions. When a fix's test module sits in the fixed file, the reverted file keeps that module. A last run of each crate with every fix must pass every test, with no warnings in the changed files. On a cargo error it prints the first error with its `Caused by` chain. It runs in `windows/Dockerfile.probe`; run it with `Invoke-DiagnosticProbe.ps1 -ProbeScript Test-GstRsPatchUnit.ps1 -BaseImage docker.io/local/kataglyphis:bk-windows-media -VerdictPattern '\[unit\]' -LogName gst-rs-patch-unit.log`. It does not cover the sender's answer to a keyframe request, the signaller's websocket send loop, nor the pipeline. The failures it proves: [the keyframe wait](windows-media-failures.md#vp8-loopback-decodes-nothing-rtpvp8depay2-starts-without-a-keyframe), [the swallowed EOS](windows-media-failures.md#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos) and [the signaller's teardown race](windows-media-failures.md#signalling-error-error-send-failed-because-receiver-is-gone-after-the-loopbacks-eos).
 
 #### `Get-DiskUsageReport.ps1`
 

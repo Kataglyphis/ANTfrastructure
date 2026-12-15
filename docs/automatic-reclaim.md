@@ -1,0 +1,88 @@
+# Automatic reclaim: work clones and the Windows drive
+
+Part of [Linux host setup § B7a](linux-host-setup.md#b7a-automatic-reclaim), which owns the
+reclaim script, its build check and the steps that free the WSL or Linux disk. This page owns
+its two other steps: finished work clones, and the Windows drive of a WSL host. Both run inside
+the distro, from the same daily timer.
+
+```bash
+bash linux/host-config/reclaim-build-space.sh --dry-run --work-clones --windows    # what it would remove
+bash linux/host-config/reclaim-build-space.sh --work-clones --windows --always --dry-run   # past every floor
+```
+
+`--dry-run` reads only. It deletes nothing, writes no transcript, and asks
+`Clear-DiskSpace.ps1` for its report instead of `-Apply`.
+
+## Work clones
+
+`work_clones` runs with `--work-clones`, at any free space. A work clone is a git
+clone an agent made for one task, such as `~/.cache/<wave>/<clone>`. The
+candidates are the folders directly inside each `--clone-root=DIR` (repeatable).
+Without one, each folder in `~/.cache` is a root. A clone goes only when all of
+these hold:
+
+- its branch is merged into origin's default branch, or deleted on origin;
+- nothing is uncommitted, untracked, stashed or unpushed, in submodules too;
+- nothing in it was written for 3 days (`--clone-age-days`), by its newest file;
+- no process has its working directory or an open file inside it;
+- no running container mounts it, or a folder that holds it.
+
+Origin is asked with `git ls-remote`. When the default branch's tip is not in
+the clone, the fetch goes into a temporary object store, so the clone's refs,
+objects and `FETCH_HEAD` stay as they were. Both stop after
+`--clone-fetch-timeout` seconds (60), never prompt, and a failure keeps the
+clone. The volumes `<name>-sccache` and `<name>-build`, named as
+`run-in-ci-image.sh` names them from the clone's folder, go with it. Another
+checkout whose folder maps to the same name, or a running container that
+mounts one, keeps them. `~/GitHub` is never touched: not as a root, and not
+through a symlink. An origin that wants a password or an unlocked key cannot
+answer, so its clones stay. A linked worktree is left to `git worktree`. Each kept clone
+is logged with its reason, each removed one with its size and why.
+
+## The Windows drive
+
+The Windows step runs with `--windows`, after the WSL steps. It has its own floor,
+drive and build check, so a Linux container does not stop it:
+
+- It acts only when the drive (`--windows-drive`, default `/mnt/c`) has less
+  than `--windows-min-free-gb` free (100). No drive there means no WSL host, and
+  the step is skipped.
+- It never runs beside a Windows build. A `docker.exe`, `nerdctl.exe`,
+  `buildctl.exe` or `buildkitd.exe` process, or any running Windows container
+  such as the C++ consumers' persistent build container, skips it. So does a
+  `tasklist.exe` that cannot answer.
+- It never compacts the WSL disk and never stops WSL: `Compact-WslDisk.ps1` and
+  `wsl --shutdown` end every session in the distro.
+
+Then it works cheapest to rebuild first, and measures the drive again after each:
+
+1. `Clear-DiskSpace.ps1 -UserScopeOnly`, through `pwsh.exe`: user temp older than
+   7 days, and the build trees (`build-clangcl-*`, or each
+   `--windows-build-leaf=PATTERN`) of every `--windows-build-root=DIR`, a Windows
+   checkout given by its WSL path. A build tree goes when nothing in it was
+   written for `--build-tree-age-days`. It needs no elevation.
+2. When `docker.exe` is installed and its engine runs Windows containers:
+   dangling images and build cache (`docker.exe image prune -f`,
+   `docker.exe builder prune -f`).
+3. Then images that no container uses (`docker.exe image prune -a -f`). The
+   persistent build container keeps its image.
+
+A systemd unit's `PATH` holds no Windows folders, so the step looks for the tools
+where Windows installs them. Without `docker.exe` or a Windows engine it logs that
+and skips the images. Its log lines also go to a transcript,
+`reclaim-windows-space-<time>.log`, in `--windows-log-dir`. By default that is the
+`claude-logs` folder in the Windows profile, where the owner reads script output.
+
+## Exit codes and defaults
+
+Exit code 3 also means the Windows drive is still below its floor after every
+Windows step. `disk-hogs.sh` finds what is left in the distro, and
+[`windows-disk-usage.md`](windows-disk-usage.md) finds it on Windows.
+
+The timer passes `--work-clones --windows`. To change a default, edit `ExecStart`
+in `linux/host-config/reclaim-build-space.service` and install it again, as
+[§ B7a](linux-host-setup.md#b7a-automatic-reclaim) shows. A Windows checkout's
+build trees need its root, for example
+`--windows-build-root=/mnt/c/Users/<user>/GitHub/<checkout>`. On a new host, run
+the dry run above once before you enable the timer. The chain preflight passes
+neither flag.

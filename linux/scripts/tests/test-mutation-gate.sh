@@ -12,7 +12,7 @@ GATE="${REPO}/docs/scripts/verify_mutations.py"
 _tmp="$(mktemp -d)"
 trap 'if [ -s "${_tmp}/hold-pid" ]; then kill -TERM "$(cat "${_tmp}/hold-pid")" 2>/dev/null || :; fi; rm -rf "${_work}" "${_tmp}"' EXIT
 # Gate mutants written to "${_tmp}" import their sibling modules from there.
-cp "${REPO}/docs/scripts/mutation_parse.py" "${REPO}/docs/scripts/mutation_shards.py" "${REPO}/docs/scripts/mutation_push.py" "${REPO}/docs/scripts/mutation_workspace.py" "${_tmp}/"
+cp "${REPO}/docs/scripts/mutation_parse.py" "${REPO}/docs/scripts/mutation_shards.py" "${REPO}/docs/scripts/mutation_push.py" "${REPO}/docs/scripts/mutation_workspace.py" "${REPO}/docs/scripts/strict_json.py" "${_tmp}/"
 
 # _fixture <find> <replace> <yes|witness|broken|no> [dir]: "${_work}" is outside any copy, "." inside it.
 _fixture() {
@@ -304,6 +304,13 @@ t_assert_eq "1" "$(t_rc _stale)"
 rm -f "${_work}/subject.sh"
 t_assert_contains "$(t_out _stale)" "target missing" "a renamed or moved target is the commonest rot"
 t_assert_eq "1" "$(t_rc _stale)"
+
+t_case "two entries a text merge joined into one object fail the load, never run as the second alone"
+_fixture "GUARD=on" "GUARD=off" yes
+printf '[{"id":"first","target":"subject.sh","find":"GUARD=on","replace":"GUARD=no","test":"true","why":"lost",\n"id":"probe","target":"subject.sh","find":"GUARD=on","replace":"GUARD=off","test":"bash %s/t.sh","why":"probe"}]\n' "${_work}" > "${_work}/m.json"
+_joined="$(_iso 2>&1)"; _joined_rc=$?
+t_assert_contains "${_joined}" "duplicate key 'id'" "the reader has to learn which object hides a mutant"
+t_assert_eq "1" "${_joined_rc}" "last-wins JSON would drop the first mutant without a word"
 
 t_case "--stale-check does not write to the tree it was pointed at"
 _fixture "GUARD=on" "GUARD=off" yes

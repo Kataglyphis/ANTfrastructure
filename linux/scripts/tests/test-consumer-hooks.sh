@@ -27,7 +27,7 @@ _REAL=(shared/linux/templates/git-hooks/pre-commit shared/linux/templates/git-ho
   linux/scripts/run-lint-gates.sh linux/scripts/01-core/gates.sh linux/scripts/01-core/python-probe.sh
   linux/scripts/gate_scope.py linux/scripts/quality_allow.py linux/scripts/verify_large_files.py
   docs/scripts/verify_mutations.py docs/scripts/mutation_parse.py docs/scripts/mutation_shards.py
-  docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py linux/scripts/verify-shell-eol.sh
+  docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh
   linux/scripts/lib/consumer-hook-container.sh linux/scripts/lib/log-bootstrap.sh linux/scripts/01-core/logging.sh)
 # Short of a real token's length, so the hub's own secret scan does not read this suite as a leak.
 _TOKEN="ghp_fixture"

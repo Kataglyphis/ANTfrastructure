@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily build-space reclaim: stale build trees, then more when free space falls below the floor
+Description=Daily reclaim: stale build trees and work clones, then more when the WSL or Windows drive falls below its floor
 
 [Timer]
 OnCalendar=*-*-* 04:00:00

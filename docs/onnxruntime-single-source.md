@@ -532,7 +532,7 @@ name: `libonnxruntime_ep_tensorrt.so` and its C# package `Microsoft.ML.OnnxRunti
 consumers, which `_ortg_component_name` and the census's `INSTANCE` pattern (`_providers_` only) both
 know. Intel's OpenVINO plugin is a consumer too. Its name has the `_providers_` shape, so both
 guards read a provider name that ends `_plugin` as a consumer; the first in-image build failed its own G2 before that
-([failure-modes](windows-failures.md#a-plugin-module-with-both-exports-fails-its-export-check)).
+([failure-modes](windows-gpu-ml-failures.md#a-plugin-module-with-both-exports-fails-its-export-check)).
 
 ## The shared Windows glue
 

@@ -149,6 +149,13 @@ Common development targets:
    failure-modes
    linux-cross-failures
    windows-failures
+   windows-layer-failures
+   windows-stall-failures
+   windows-gpu-ml-failures
+   windows-media-failures
+   windows-cross-failures
+   windows-compile-failures
+   windows-script-failures
    other-failures
    adopting-in-a-new-project
    data-repositories
@@ -182,6 +189,7 @@ Common development targets:
    linux-accelerator-images
    hailo-support
    linux-host-setup
+   automatic-reclaim
    sccache-standard
    runtime-services
    gstreamer-tensor-inference

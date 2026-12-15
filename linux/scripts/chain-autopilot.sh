@@ -16,6 +16,7 @@ AP_DRY=0
 AP_NOW=0
 AP_REMOTE=origin
 AP_BRANCH=develop
+AP_KEEP_LOGS=10
 AP_SHA="" AP_ARCH="" AP_DIGEST="" AP_TREE=""
 
 ap_usage() {
@@ -34,6 +35,7 @@ Options:
   --state-dir DIR    State, history and archived logs (default logs/autopilot)
   --work-root DIR    Where each run's worktree goes (default ~/.cache/kataglyphis)
   --poll SECS        Wait between tip checks when nothing is new (default 300)
+  --keep-logs N      Red chains whose build logs stay archived (default 10)
   --once             One iteration, then exit
   --dry-run          Print the plan; build, push and write nothing
   --now              With stop: also stop the running chain
@@ -48,6 +50,7 @@ ap_set_opt() {
     --state-dir) AP_STATE="$2" ;;
     --work-root) AP_WORK_ROOT="$2" ;;
     --poll) AP_POLL="$2" ;;
+    --keep-logs) AP_KEEP_LOGS="$2" ;;
     --sha) AP_SHA="$2" ;;
     --arch) AP_ARCH="$2" ;;
     --digest) AP_DIGEST="$2" ;;
@@ -58,7 +61,7 @@ ap_set_opt() {
 ap_parse() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --arches|--state-dir|--work-root|--poll|--sha|--arch|--digest|--worktree)
+      --arches|--state-dir|--work-root|--poll|--keep-logs|--sha|--arch|--digest|--worktree)
         [ "$#" -ge 2 ] || { ap_usage >&2; exit 2; }
         ap_set_opt "$1" "$2"; shift 2 ;;
       --once) AP_ONCE=1; shift ;;
@@ -69,6 +72,7 @@ ap_parse() {
     esac
   done
   case "${AP_POLL}" in ''|*[!0-9]*|0) err "--poll ${AP_POLL}: expected a positive number of seconds" ;; esac
+  case "${AP_KEEP_LOGS}" in ''|*[!0-9]*|0) err "--keep-logs ${AP_KEEP_LOGS}: expected a positive number" ;; esac
 }
 
 # <event> <sha> <arch> <detail>: one history line and the latest event as JSON.
@@ -164,12 +168,29 @@ ap_on_green() {
     || ap_record publish-failed "${sha}" "${arch}" "the publish unit did not start"
 }
 
+# <sha> <arch> <tree>: the red tree's per-stage logs outlive its reap; only the newest AP_KEEP_LOGS stay.
+ap_archive_build_logs() {
+  local sha="$1" arch="$2" tree="$3" dest old
+  dest="${AP_STATE}/logs/${sha:0:7}-${arch}-build-logs"
+  [ -d "${tree}/logs/build-logs" ] || { ap_record logs-missing "${sha}" "${arch}" "no ${tree}/logs/build-logs to archive"; return 0; }
+  if ! { mkdir -p "${dest}" && find "${tree}/logs/build-logs" -maxdepth 1 -type f \( -name '*.log' -o -name '*.csv' \) \
+      -exec cp -p {} "${dest}/" \; ; }; then
+    ap_record logs-archive-failed "${sha}" "${arch}" "could not copy ${tree}/logs/build-logs to ${dest}"
+    return 0
+  fi
+  while IFS= read -r old; do
+    if [ -n "${old}" ]; then rm -rf -- "${old}"; fi
+  done < <(find "${AP_STATE}/logs" -mindepth 1 -maxdepth 1 -type d -name '*-build-logs' -printf '%T@ %p\n' \
+    | LC_ALL=C sort -rn | tail -n +"$(( AP_KEEP_LOGS + 1 ))" | cut -d' ' -f2- || true)
+}
+
 ap_on_red() {
   local sha="$1" arch="$2" tree="$3" rc="$4" stage
+  ap_archive_build_logs "${sha}" "${arch}" "${tree}"
   stage="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(next((k for k,v in (d.get("stages") or {}).items() if isinstance(v,dict) and v.get("status")=="failed"),"unknown"))' \
     "${AP_STATE}/logs/${sha:0:7}-${arch}.status.json" 2>/dev/null || printf unknown)"
   printf 'red rc=%s stage=%s\n' "${rc}" "${stage}" > "${AP_STATE}/attempts/${sha}.${arch}"
-  ap_record red "${sha}" "${arch}" "rc=${rc} stage=${stage} log=${AP_STATE}/logs/${sha:0:7}-${arch}.log"
+  ap_record red "${sha}" "${arch}" "rc=${rc} stage=${stage} log=${AP_STATE}/logs/${sha:0:7}-${arch}.log build-logs=${AP_STATE}/logs/${sha:0:7}-${arch}-build-logs"
   printf '%s\n' "${tree}" >> "${AP_STATE}/reap"
 }
 
