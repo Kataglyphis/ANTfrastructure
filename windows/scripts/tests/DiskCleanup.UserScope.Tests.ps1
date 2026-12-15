@@ -3,42 +3,40 @@
 # SPDX-License-Identifier: MIT
 # Clear-DiskSpace.ps1's unelevated selection, which the WSL reclaim calls: what it may take, how it ages build trees, what it refuses.
 
-Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unelevated' {
-    BeforeAll {
-        $script:reclaim = Join-Path (Get-RepoRoot) 'windows\scripts\host\Clear-DiskSpace.ps1'
-        # Dot-sourced whole, so $PSScriptRoot resolves the checkout scratch; the script's own guard keeps it from running.
-        . $script:reclaim
+$script:reclaim = Join-Path (Get-RepoRoot) 'windows\scripts\host\Clear-DiskSpace.ps1'
+# Dot-sourced whole, so $PSScriptRoot resolves the checkout scratch; the script's own guard keeps it from running.
+. $script:reclaim
 
-        # A real run in a child pwsh: TEMP and one checkout in a sandbox, docker and buildctl stand-ins that only record a call.
-        function Invoke-UserScopeRun {
-            param([string]$Sandbox, [string[]]$Switches)
-            $bin = Join-Path $Sandbox 'bin'
-            $calls = Join-Path $Sandbox 'daemon-calls'
-            $null = New-Item -ItemType Directory -Force -Path $bin
-            foreach ($tool in 'docker', 'buildctl') {
-                $stub = Join-Path $bin $tool
-                Set-Content -LiteralPath $stub -Value "#!/bin/sh`necho $tool `"`$@`" >> '$calls'"
-                if (-not $IsWindows) { & chmod +x $stub }
-            }
-            $vars = @{ TEMP = (Join-Path $Sandbox 'temp'); PATH = "$bin$([IO.Path]::PathSeparator)$env:PATH" }
-            $out = Invoke-WithEnv $vars { & pwsh -NoProfile -File $script:reclaim -UserScopeOnly @Switches 2>&1 | Out-String }
-            [pscustomobject]@{ Exit = $LASTEXITCODE; Out = $out; Daemons = @(Get-Content -LiteralPath $calls -ErrorAction SilentlyContinue) }
-        }
-
-        # Creates the folders under Root, then dates the Aged ones nine days back, older than every age limit here.
-        function New-AgedDirs {
-            param([string]$Root, [string[]]$Dirs, [string[]]$Aged)
-            foreach ($dir in $Dirs) { $null = New-Item -ItemType Directory -Force -Path (Join-Path $Root $dir) }
-            foreach ($dir in $Aged) { (Get-Item -LiteralPath (Join-Path $Root $dir) -Force).LastWriteTime = (Get-Date).AddDays(-9) }
-        }
-
-        # <sandbox>/co is a checkout with an old build tree; temp holds one old and one fresh entry.
-        function New-UserScopeSandbox {
-            param([string]$Sandbox)
-            New-AgedDirs $Sandbox @('co/.git', 'co/build-clangcl-old/obj', 'temp/stale', 'temp/fresh') @('co/build-clangcl-old/obj', 'co/build-clangcl-old', 'temp/stale')
-        }
+# A real run in a child pwsh: TEMP and one checkout in a sandbox, docker and buildctl stand-ins that only record a call.
+function Invoke-UserScopeRun {
+    param([string]$Sandbox, [string[]]$Switches)
+    $bin = Join-Path $Sandbox 'bin'
+    $calls = Join-Path $Sandbox 'daemon-calls'
+    $null = New-Item -ItemType Directory -Force -Path $bin
+    foreach ($tool in 'docker', 'buildctl') {
+        $stub = Join-Path $bin $tool
+        Set-Content -LiteralPath $stub -Value "#!/bin/sh`necho $tool `"`$@`" >> '$calls'"
+        if (-not $IsWindows) { & chmod +x $stub }
     }
+    $vars = @{ TEMP = (Join-Path $Sandbox 'temp'); PATH = "$bin$([IO.Path]::PathSeparator)$env:PATH" }
+    $out = Invoke-WithEnv $vars { & pwsh -NoProfile -File $script:reclaim -UserScopeOnly @Switches 2>&1 | Out-String }
+    [pscustomobject]@{ Exit = $LASTEXITCODE; Out = $out; Daemons = @(Get-Content -LiteralPath $calls -ErrorAction SilentlyContinue) }
+}
 
+# Creates the folders under Root, then dates the Aged ones nine days back, older than every age limit here.
+function New-AgedDirs {
+    param([string]$Root, [string[]]$Dirs, [string[]]$Aged)
+    foreach ($dir in $Dirs) { $null = New-Item -ItemType Directory -Force -Path (Join-Path $Root $dir) }
+    foreach ($dir in $Aged) { (Get-Item -LiteralPath (Join-Path $Root $dir) -Force).LastWriteTime = (Get-Date).AddDays(-9) }
+}
+
+# <sandbox>/co is a checkout with an old build tree; temp holds one old and one fresh entry.
+function New-UserScopeSandbox {
+    param([string]$Sandbox)
+    New-AgedDirs $Sandbox @('co/.git', 'co/build-clangcl-old/obj', 'temp/stale', 'temp/fresh') @('co/build-clangcl-old/obj', 'co/build-clangcl-old', 'temp/stale')
+}
+
+Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unelevated' {
     It 'selects user temp, the checkout scratch and the build trees, never a store, ProgramData or Windows temp' {
         $rules = Invoke-WithEnv @{ TEMP = 'C:\Users\fixture\AppData\Local\Temp' } {
             @(Get-ReclaimRules -UserScopeOnly -BuildTreeRoot @('C:\co') -BuildTreeAgeDays 4)
