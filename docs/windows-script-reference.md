@@ -164,9 +164,9 @@ Docker `HEALTHCHECK` script: verifies ONNX Runtime DLL, FFmpeg, GStreamer, CMake
 
 #### `Test-Container.ps1`
 
-Comprehensive container validation, **25** test categories (23 until section 24, Hailo, and section
-25, the ORT single-source census, landed in 2026-09). Runs INSIDE the final
-image, which `windows/Dockerfile` COPYs it into along with the whole `modules` dir. The 25 sections
+Comprehensive container validation, **26** test categories (23 until section 24, Hailo, and section
+25, the ORT single-source census, landed in 2026-09; section 26 is the Rich-header gate). Runs INSIDE the final
+image, which `windows/Dockerfile` COPYs it into along with the whole `modules` dir. The 26 sections
 live here; the assertion harness is in `WindowsSmokeTest.Common.psm1`. The smoke imports
 `WindowsContainerImage.Common` for version precedence and VS root discovery. A missing
 module fails before section reporting; the final image's modules COPY and the live

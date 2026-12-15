@@ -1432,6 +1432,27 @@ way. Its clang-cl links a test program, and the build fails if the result has th
 the cargo and setuptools rows on the host. The smoke gate configures a CMake project that names no compiler
 and fails unless CMake took clang-cl and lld-link and the binary has no Rich header.
 
+## The image-wide Rich-header gate
+
+Smoke section 26 reads the DOS stub of every `.exe`, `.dll` and `.pyd` outside `C:\Windows`. MSVC's
+`link.exe` writes a Rich header there and lld-link never does. Each file with one must match an
+entry in `windows/scripts/build/linker-prebuilt.psd1`, which names a prebuilt binary's origin:
+a vendor installer, an SDK zip, a redistributable, a PyPI wheel. Any other is a file the chain
+linked with MSVC, and the section fails and prints it.
+
+- **A wheel the chain built is never prebuilt.** Every wheel in `C:\runtime\wheels`,
+  `C:\runtime\wheels-free-threaded` and the two `C:\torch-rocm-wheels*` stores marks its installed
+  files, read from the distribution's `RECORD`. Only an entry with `InOwnWheel = $true`, a
+  redistributable such as DirectML or DXC that the wheel carries, may excuse one. The
+  `*\site-packages\*` entry that covers PyPI's wheels does not.
+- **An entry with `Arch` counts on that arch only.** amd64 copies the validation layer from
+  LunarG's SDK; arm64 builds it, so the same path must be lld-linked there.
+- **An unreadable PE fails too**, so a broken file never passes as one without a header.
+
+`WindowsLinkerGate.Common.psm1` runs the check. `Get-RichHeaderCensus.ps1` lists what an image holds, and `Build.ImageLinkerGate.Tests.ps1` holds the
+list to the PEs the chain links itself. The gate reads no static libraries, object files or
+wheels that are not installed.
+
 ## aarch64 compiler-rt is a base prerequisite
 
 scoop's `main/llvm` is the **x64** Windows release, and LLVM ships compiler-rt for the host architecture

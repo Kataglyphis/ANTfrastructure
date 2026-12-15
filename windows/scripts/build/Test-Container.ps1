@@ -2100,6 +2100,19 @@ if ($ortStampArmed) {
 
 Invoke-SmokeSection25
 
+function Invoke-SmokeSection26 {
+Write-TestHeader '26. Every PE link.exe linked has a named origin'
+# See docs/windows-cross-builds.md § The image-wide Rich-header gate
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsLinkerGate.Common.psm1') -Force -DisableNameChecking -ErrorAction Stop
+$prebuilt = (Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'linker-prebuilt.psd1')).Prebuilt
+$wheelDirs = 'C:\runtime\wheels', 'C:\runtime\wheels-free-threaded', 'C:\torch-rocm-wheels', 'C:\torch-rocm-wheels-free-threaded'
+$findings = @(Get-RichHeaderFinding -Root 'C:\' -Skip 'C:\Windows' -Prebuilt $prebuilt -WheelDir $wheelDirs -Arch (Get-WindowsTargetArch))
+foreach ($finding in $findings) { Write-Host "  RICH $finding" }
+Assert-Test -Name "every PE MSVC's link.exe linked is a prebuilt with a named origin" -Condition { $findings.Count -eq 0 } `
+    -FailMessage "$($findings.Count) PE(s) the chain built carry MSVC's Rich header or have no origin in linker-prebuilt.psd1 (RICH lines above)"
+}
+Invoke-SmokeSection26
+
 function Get-SmokeCoverageProblems {
     param($Summary)
 $coverageProblems = @()
@@ -2120,8 +2133,8 @@ $sectionFloors = @{
     '7' = @{ Gpu = 13; Cpu = 0; Arm64 = 0 };  '8' = @{ Gpu = 11; Cpu = 8; Arm64 = 0 };  '9' = @{ Gpu = 9; Cpu = 6; Arm64 = 0 }
     '10' = @{ Gpu = 7; Cpu = 4; Arm64 = 0 };  '11' = @{ Gpu = 20; Cpu = 20; Arm64 = 0 }; '12' = @{ Gpu = 9; Cpu = 9; Arm64 = 0 }
     '13' = @{ Gpu = 6; Cpu = 6; Arm64 = 0 }
-    # '14' arm64 is 2: the run-assert becomes a PE-machine assert 1:1, but ASAN is a SKIP there.
-    '14' = @{ Gpu = 3; Cpu = 3; Arm64 = 2 };  '15' = @{ Gpu = 2; Cpu = 2; Arm64 = 2 };  '16' = @{ Gpu = 1; Cpu = 1; Arm64 = 1 }
+    # '14' arm64 is 2: the run-assert becomes a PE-machine assert 1:1, ASAN is a SKIP there, and the default-toolchain pair is amd64 only.
+    '14' = @{ Gpu = 5; Cpu = 5; Arm64 = 2 };  '15' = @{ Gpu = 2; Cpu = 2; Arm64 = 2 };  '16' = @{ Gpu = 1; Cpu = 1; Arm64 = 1 }
     '17' = @{ Gpu = 5; Cpu = 5; Arm64 = 0 };  '18' = @{ Gpu = 8; Cpu = 6; Arm64 = 0 };  '19' = @{ Gpu = 31; Cpu = 27; Arm64 = 25 }
     # '21' is 4 on every amd64 lane: venv dir, app verify, venv DML, chain-wheel provenance.
     '20' = @{ Gpu = 22; Cpu = 21; Arm64 = 0 }; '21' = @{ Gpu = 4; Cpu = 4; Arm64 = 0 }; '22' = @{ Gpu = 7; Cpu = 6; Arm64 = 0 }
@@ -2131,6 +2144,7 @@ $sectionFloors = @{
     '24' = @{ Gpu = 6; Cpu = 6; Arm64 = 0 }
     # '25' ORT census: four static assertions on every lane, the in-box one on amd64 (+1 STAMP once G2 arms it).
     '25' = @{ Gpu = 5; Cpu = 5; Arm64 = 4 }
+    '26' = @{ Gpu = 1; Cpu = 1; Arm64 = 1 }
 }
 # Cross first: even with -ExpectGpu the arm64 lane skips the payload, so the Gpu column would be unreachable.
 $floorLane = if ($smokeCross) { 'Arm64' } elseif ($ExpectGpu) { 'Gpu' } else { 'Cpu' }

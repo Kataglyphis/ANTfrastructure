@@ -280,9 +280,9 @@ docs/windows-container-build-performance.md | avg-sentence | 19.3
 docs/windows-container-build-performance.md | long-share | 13.7
 docs/windows-container-build-performance.md | ids-per-k | 2.3
 docs/windows-container-build-performance.md | bold-per-k | 13.0
-docs/windows-cross-builds.md | avg-sentence | 21.7
-docs/windows-cross-builds.md | long-share | 20.9
-docs/windows-cross-builds.md | ids-per-k | 7.5
+docs/windows-cross-builds.md | avg-sentence | 21.6
+docs/windows-cross-builds.md | long-share | 20.6
+docs/windows-cross-builds.md | ids-per-k | 7.4
 docs/windows-cross-builds.md | bold-per-k | 14.5
 docs/windows-host-setup.md | avg-sentence | 19.2
 docs/windows-host-setup.md | long-share | 15.1

@@ -1194,10 +1194,10 @@ function Invoke-BkFinalSmokeGate {
     } elseif ($TargetArch -ne 'amd64') {
         Write-Host '[bk:smoke-gate] skipped (-SkipSmokeGate). NB the arm64 payload is statically verified only.' -ForegroundColor Yellow
     } elseif (-not $SkipSmokeGate) {
-        # The CPU floor would let the GPU lane lose 60 assertions; 198 sits just under the GPU column's sum, and an explicit value wins.
+        # The CPU floor would let the GPU lane lose 60 assertions; 201 stays within 90 % of the GPU column's sum, and an explicit value wins.
         $effectiveMinPassed = $SmokeMinPassed
         if ($isNvidia -and -not $driverParameters.ContainsKey('SmokeMinPassed')) {
-            $effectiveMinPassed = 198
+            $effectiveMinPassed = 201
             Write-Host "smoke gate: GPU lane floor $effectiveMinPassed (CPU default is $SmokeMinPassed)"
         }
         # EXPECT_ROCM_SPIKES on rocm only; @{} elsewhere, so the cpu/nvidia gate args are unchanged.

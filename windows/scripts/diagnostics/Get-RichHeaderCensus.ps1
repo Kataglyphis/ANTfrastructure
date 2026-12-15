@@ -24,18 +24,15 @@ Import-Module (Join-Path $modules 'WindowsTargetArch.Common.psm1') -Force -Disab
 $trees = @{}
 $listed = [Collections.Generic.List[string]]::new()
 $unreadable = 0
-$files = foreach ($r in $Root) {
-    Get-ChildItem -LiteralPath $r -Recurse -File -Force -Include '*.exe', '*.dll', '*.pyd' -ErrorAction SilentlyContinue |
-        Where-Object { $f = $_.FullName; -not ($Skip | Where-Object { $f.StartsWith("$_\", [StringComparison]::OrdinalIgnoreCase) }) }
-}
+$files = @(Get-PeFileUnder -Root $Root -Skip $Skip)
 foreach ($file in $files) {
-    $parts = $file.FullName.Split('\')
+    $parts = $file.Split('\')
     $tree = ($parts[0..([Math]::Min($Depth, $parts.Count - 2))]) -join '\'
     if (-not $trees.ContainsKey($tree)) { $trees[$tree] = [ordered]@{ Rich = 0; None = 0 } }
-    try { $rich = Test-PeRichHeader -Path $file.FullName } catch { $unreadable++; continue }
+    try { $rich = Test-PeRichHeader -Path $file } catch { $unreadable++; continue }
     if ($rich) {
         $trees[$tree].Rich++
-        if ($ListUnder | Where-Object { $file.FullName.StartsWith("$_\", [StringComparison]::OrdinalIgnoreCase) }) { $listed.Add($file.FullName) }
+        if ($ListUnder | Where-Object { $file.StartsWith("$_\", [StringComparison]::OrdinalIgnoreCase) }) { $listed.Add($file) }
     } else {
         $trees[$tree].None++
     }
