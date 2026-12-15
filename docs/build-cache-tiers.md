@@ -1410,7 +1410,7 @@ The rules: [§ Caching discipline](#caching-discipline). Their evidence:
 - `Dockerfile.base` mounts a traced per-file closure (A1, 52cd2d2). The verify layer of
   `Dockerfile.toolchain` still binds `01-core` and `02-toolchain` whole, so an edit there re-runs
   that layer and the ones after it: minutes, not hours.
-- sccache only, no ccache fallback (owner, 2026-12-14; it was sccache first, ccache as the fallback, since 2026-08-26). `compiler-cache.sh` routes
+- sccache only, no ccache fallback (owner, 2026-12-14). Before, from 2026-08-26, ccache was the fallback. `compiler-cache.sh` routes
   through the same resolver since 2026-08-30; `tests/test-compiler-cache.sh` pins the agreement.
 - Rust is cached again since 2026-08-27 (32668ed, 9cc5d72). The earlier server deaths were the
   fixed-TCP-port bug, which `SCCACHE_SERVER_UDS` cured.
@@ -2105,6 +2105,18 @@ write: the 2026-10-29 arm64 GStreamer RUN lost 3 of 232 objects to `write close 
 (`_sccache_s3_put`; the images carry no S3 client), printing
 `sccache-drain| re-uploaded <n> of <m> failed write(s) from the disk level`. A key the disk level
 has already evicted is named, not invented. Without the secret in the RUN there is nothing to re-put.
+
+**The server logs opendal's warnings.** sccache 0.21 logs a failed level-1 write only at `debug`
+(`Background write to level 1 failed`) and through opendal's logging layer at `warn`
+(`[WARN  opendal::services] service=s3 name=<bucket> path=<k0>/<k1>/<k2>/<key> written=<n>: write close failed RateLimited (temporary) …`).
+With `SCCACHE_LOG` empty or unset, env_logger keeps errors only, so the log named none of 31 failed
+writes and the drain re-put "0 of 0". `sccache_start_server` therefore starts the S3 server with
+`<caller's filter or error>,opendal::services=warn`, and keeps a filter that already names opendal.
+The drain reads only `write … failed` lines: opendal logs every missed read at `warn` too, and those
+objects never failed. When the log names fewer writes than the stats' `write_failures`, the drain
+prints `the server log names <n> of <m> failed write(s)` and the S3 check fails, even if every
+named one went up. sccache 0.21's S3 operator has no retry layer, so one transient error (a 503,
+a timeout, a reset connection) under a compile burst loses the write for good.
 
 ### The S3 level check
 

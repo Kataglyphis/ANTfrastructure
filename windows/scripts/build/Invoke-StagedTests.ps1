@@ -16,9 +16,13 @@
     passed to skipped. allowed_skips (optional, gtest only) is the exact list of tests the entry may skip: a skip
     not on it, and a listed test that passed, failed or did not run, each count as a failure and are named; an empty
     list refuses every skip. A failing test is counted, not thrown, so the verdict line always prints; a missing
-    binary or a summary that cannot be read is an error.
+    binary or a summary that cannot be read is an error. debug_crt (optional) names the arch of a /MDd suite: the
+    runner's own debug CRT and ucrtbased.dll for that arch go first on PATH while that entry runs, and every
+    distinct arch is resolved before the first test, so a runner without them fails up front.
 .PARAMETER AssertVerdict
     After the counts line, throw when a test failed or none passed, as WindowsTesting.Common's Assert-StagedTestVerdict does.
+.PARAMETER DebugCrtResolver
+    Test seam: { param($Arch) } returning @{ Crt; Ucrt }, the two directories or nothing for each.
 #>
 [CmdletBinding()]
 param(
@@ -30,7 +34,17 @@ param(
         Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000; StartTime = $Since } -ErrorAction Stop
     },
     # Seconds a crash waits for that record, in case WER writes it late; for a fail-fast abort it may write none.
-    [ValidateRange(0, 120)][int]$CrashEventWaitSeconds = 15
+    [ValidateRange(0, 120)][int]$CrashEventWaitSeconds = 15,
+    # Neither directory is redistributable, so the runner's Visual Studio and Windows SDK are the only source.
+    [scriptblock]$DebugCrtResolver = {
+        param([string]$Arch)
+        @{
+            Crt = @(Get-ChildItem "C:\Program Files*\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\debug_nonredist\$Arch\Microsoft.VC*.DebugCRT" -Directory -ErrorAction SilentlyContinue |
+                    Select-Object -First 1 | ForEach-Object FullName)
+            Ucrt = @(Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\$Arch\ucrt\ucrtbased.dll" -File -ErrorAction SilentlyContinue |
+                    Select-Object -First 1 | ForEach-Object DirectoryName)
+        }
+    }
 )
 
 $ErrorActionPreference = 'Stop'
@@ -155,9 +169,39 @@ function Get-StagedTestCount {
     return $tally
 }
 
+# The debug CRT and ucrtbased.dll directories of -Arch, joined for PATH; a runner without either fails here.
+function Resolve-StagedDebugCrt([string]$Arch) {
+    $found = & $DebugCrtResolver $Arch
+    $crt = @($found.Crt) | Where-Object { $_ } | Select-Object -First 1
+    if (-not $crt) { throw "no $Arch debug CRT under the runner VS; the staged ASan suite is a /MDd build" }
+    $ucrt = @($found.Ucrt) | Where-Object { $_ } | Select-Object -First 1
+    if (-not $ucrt) { throw "no $Arch ucrtbased.dll under the Windows SDK" }
+    return "$crt$([IO.Path]::PathSeparator)$ucrt"
+}
+
+# Each distinct debug_crt arch, resolved once before the first test, so a runner without it fails before any test runs.
+function Resolve-StagedDebugCrtSet([object[]]$Entries) {
+    $set = @{}
+    foreach ($entry in $Entries) {
+        $arch = $entry.PSObject.Properties['debug_crt']
+        if (-not $arch) { continue }
+        if (-not "$($arch.Value)") { throw "$($entry.exe): debug_crt names no arch" }
+        if (-not $set.ContainsKey("$($arch.Value)")) { $set["$($arch.Value)"] = Resolve-StagedDebugCrt "$($arch.Value)" }
+    }
+    return $set
+}
+
+# The PATH -Entry runs under: its arch's debug CRT first when it names one, -Path unchanged otherwise.
+function Get-StagedEntryPath([object]$Entry, [hashtable]$CrtSet, [string]$Path) {
+    $arch = $Entry.PSObject.Properties['debug_crt']
+    if (-not $arch) { return $Path }
+    return "$($CrtSet["$($arch.Value)"])$([IO.Path]::PathSeparator)$Path"
+}
+
 $root = Split-Path -Parent (Resolve-Path -LiteralPath $Manifest).ProviderPath
 $entries = @(Get-Content -LiteralPath $Manifest -Raw | ConvertFrom-Json)
 if ($entries.Count -eq 0) { throw "$Manifest lists no tests" }
+$debugCrt = Resolve-StagedDebugCrtSet -Entries $entries
 $total = @{ Passed = 0; Failed = 0; Skipped = 0 }
 foreach ($entry in $entries) {
     $exe = Join-Path $root $entry.exe
@@ -166,6 +210,8 @@ foreach ($entry in $entries) {
     $testArgs = @(if ($entry.PSObject.Properties['args']) { $entry.args })
     Write-Host "== $($entry.exe) $($testArgs -join ' ')"
     $started = Get-Date
+    $runnerPath = $env:PATH
+    $env:PATH = Get-StagedEntryPath -Entry $entry -CrtSet $debugCrt -Path $runnerPath
     # Each binary runs from its own directory, where its DLLs were staged.
     Push-Location (Split-Path -Parent $exe)
     try {
@@ -173,6 +219,7 @@ foreach ($entry in $entries) {
         $code = $LASTEXITCODE
     } finally {
         Pop-Location
+        $env:PATH = $runnerPath
     }
     $lines | ForEach-Object { Write-Host $_ }
     try {

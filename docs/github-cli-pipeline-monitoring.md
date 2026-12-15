@@ -114,7 +114,7 @@ which is easy to read as success at a glance
 
 ## A red develop opens an issue
 
-`develop-red.yml` (*Develop red · watch*, at :13 and :43 every hour) reads the `develop` runs of
+`develop-red.yml` (*Develop red · watch*, at :13 every hour) reads the `develop` runs of
 every family repository: the owner's own, not a fork, not archived, default branch `develop`. When
 a workflow's push, dispatch or scheduled run fails, it opens one issue in this repository,
 `develop is red: <repo> · <workflow>`, labelled `develop-red`, listing each red job with its run.

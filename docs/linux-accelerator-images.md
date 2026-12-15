@@ -2017,8 +2017,11 @@ the ROCm one:
   convolutions, and upstream's other CPU defaults stay.
 - OpenBLAS must be the OpenMP build. Debian ranks the pthread build first, whose threads fight
   torch's OpenMP pool. `openblas_select_openmp` (`platform.sh`) sets the alternative and fails
-  when `libopenblas.so.0` still resolves elsewhere. The build stage runs it, and so does
-  `setup-torch-venv.sh` beside a `+openblas` wheel.
+  when `libopenblas.so.0` still resolves elsewhere. The build stage runs it.
+- The torch is not auditwheel-repaired, so it needs the distro's `libopenblas0-openmp` at run time.
+  `openblas_torch_runtime_install` (`platform.sh`) installs it and selects it. It does this only
+  when one of the wheel stores it is given holds a `+openblas` torch. Two places call it:
+  media final, before the free-threaded proof loads the twin, and `setup-torch-venv.sh`.
 - The wrapper keeps the `pytorch-cpu` extra and holds its torch out with
   `--no-install-package`, as on rocm.
 
@@ -2026,6 +2029,7 @@ the ROCm one:
 | --- | --- | --- |
 | `_torch_assert_openblas_omp` | the build stage | `CMakeCache.txt` lacks `BLAS:STRING=OpenBLAS`, `OPENBLAS_USES_LIBGOMP:BOOL=TRUE` or `USE_MKLDNN:BOOL=ON` |
 | `verify-media-artifacts.sh torch-chain-wheels` | the build stage | not exactly one torch and one torchvision `+openblas` wheel; a `Requires-Dist` on `mkl*`; an MKL library inside a wheel |
+| `openblas_torch_runtime_install` | media final, the wrapper | the install fails, or `libopenblas.so.0` does not resolve to the OpenMP build |
 | `repair-wheels.sh` | media final | it skips auditwheel for a `+openblas` wheel, which would graft this stage's pthread OpenBLAS |
 | `smoke-torch-venv.sh` `assert_openblas_torch` | the wrapper smoke | `BLAS_INFO` is not `open`; MKL is on; oneDNN is off; the mapped `libopenblas` is not under `openblas-openmp/`; torchvision is not `+openblas` |
 
