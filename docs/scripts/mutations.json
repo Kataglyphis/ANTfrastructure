@@ -73146,10 +73146,42 @@
  {
   "id": "lib.sccache-s3-check-failed-writes-left",
   "target": "linux/scripts/01-core/sccache-s3-level.sh",
-  "find": "_sccache_s3_reupload_failed || left=\"${failed}\"",
-  "replace": "_sccache_s3_reupload_failed || :",
+  "find": "_sccache_s3_reupload_failed \"${failed}\" || left=\"${failed}\"",
+  "replace": "_sccache_s3_reupload_failed \"${failed}\" || :",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
   "why": "a write the re-upload could not recover stays on one host's disk, which the shared level exists to prevent"
+ },
+ {
+  "id": "sccache.s3-server-logs-opendal-warnings",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "SCCACHE_LOG=\"$(_sccache_s3_log_filter)\" sccache --start-server",
+  "replace": "sccache --start-server",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "sccache 0.21 logs a failed S3 write only at warn, so a server on the default error filter names none and the re-upload finds 0 of 31"
+ },
+ {
+  "id": "sccache.s3-log-filter-keeps-callers",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "*) printf '%s\\n' \"${SCCACHE_LOG:-error},opendal::services=warn\" ;;",
+  "replace": "*) printf '%s\\n' \"error,opendal::services=warn\" ;;",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a debug filter the caller set for a trace must survive the S3 start"
+ },
+ {
+  "id": "sccache.s3-reupload-writes-only",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": ": write (close |abort )?failed' \"$1\"",
+  "replace": ": [a-z]+ (close |abort )?failed' \"$1\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "opendal logs every missed read at warn too, and re-putting those would upload objects that never failed"
+ },
+ {
+  "id": "sccache.s3-reupload-counts-named",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "  if [ \"${n}\" -lt \"${failed}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a failed write the log does not name stays on one disk, so recovering only the named ones must not pass"
  },
  {
   "id": "lib.sccache-s3-check-start-failure-recorded",
