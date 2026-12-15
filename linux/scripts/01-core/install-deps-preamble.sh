@@ -24,7 +24,7 @@ if ! command -v install_deps_preamble >/dev/null 2>&1; then
     if command -v apt_update_smart >/dev/null 2>&1; then
       apt_update_smart
     else
-      apt-get update -y
+      apt_update_retry apt-get update -y
     fi
     if [ "$#" -gt 0 ]; then
       if command -v install_host_packages >/dev/null 2>&1; then

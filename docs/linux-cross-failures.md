@@ -536,10 +536,7 @@ vanishes from the shipped image.
 **Cause.** Ubuntu renames and drops binary packages between releases, and this
 tree pins a rolling one (`UBUNTU_CODENAME` in `versions.env`). 26.04 renamed
 `libfreetype6-dev` to `libfreetype-dev`, replaced `libopenexr-3-dev` with
-`libopenexr-dev`, and `libvvdec-dev` never existed on ports at all. Nothing
-noticed for months because warm apt caches still answered for the old names —
-the tree was un-buildable from scratch and no one knew, because nothing ever
-built from scratch.
+`libopenexr-dev`, and `libvvdec-dev` never existed on ports at all.
 
 **Fix.** `linux/scripts/verify_package_names.py`, wired into `preflight.sh` as
 the `pkg-names` check. It extracts every distro package name **`linux/scripts/**`**
@@ -584,6 +581,13 @@ be (an sdkmanager component, a table column, a word from an `echo` string). Brea
 the extractor and the check exits 2 before it ever reports green. A gate whose
 input extraction can silently degrade to nothing is the failure this repo keeps
 re-learning; a scanner has to prove it is still scanning.
+
+### apt-get update fails with `Mirror sync in progress?`
+
+**Symptom.** `apt-get update` reports `File has unexpected size`, then `E: Some
+index files failed to download`. **Cause.** A mirror mid-sync; `Acquire::Retries`
+skips size mismatches. **Fix.** `apt_update_retry` (`01-core/ubuntu-mirror.sh`)
+tries five times, 30 to 240 s apart, then fails.
 
 ### apt: `libc6:i386` install is unsatisfiable after an archive/ports drift
 
@@ -647,9 +651,8 @@ full CPython and lane acceptance still require their actual build results.
 line editing. The toolchain stage was green: `make -k || true` skips an extension
 whose dev header was missing at configure time and says so only in passing.
 
-**The 2026-08-09 incident** was `libsqlite3-dev`: the host closure got sqlite
-transitively through GUI dev packages, the cross-target install list forgot it,
-and half the Python ecosystem imports `sqlite3` on the way to something else.
+**Case in point:** `libsqlite3-dev` reached the host closure only through GUI
+dev packages, and the cross-target list forgot it.
 
 **One table, two consumers.** `01-core/cpython-dev-packages.sh` holds every row
 as `<dev-package> <required|optional> <ext-module>...`, and nothing else may keep
@@ -875,7 +878,7 @@ status on the "nothing to do" path, not only the calls it makes.
 
 **Symptom.** The arm64 package stage dies with `exit code: 127` and *no*
 `command not found` line — the last output is `Keeping existing
-/usr/local/cargo/bin/rustup (rustup toolchain wins over PATH lookup)`. In the shipped `:latest-cross-arm64` of 2026-09-01:
+/usr/local/cargo/bin/rustup (rustup toolchain wins over PATH lookup)`. In the shipped arm64 image:
 
 ```
 $ rustc --version

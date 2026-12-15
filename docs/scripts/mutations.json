@@ -37513,6 +37513,22 @@
   "why": "an install behind a stale uv earlier on PATH leaves every other shell on the stale one"
  },
  {
+  "id": "lib.apt-update-retry-retries",
+  "target": "linux/scripts/01-core/ubuntu-mirror.sh",
+  "find": "    [ \"${rc}\" -ne 0 ] || return 0\n",
+  "replace": "    return \"${rc}\"\n",
+  "test": "bash linux/scripts/tests/test-apt-update-retry.sh",
+  "why": "a mirror mid-sync fails apt-get update for minutes; one attempt kills a stage hours in"
+ },
+ {
+  "id": "lib.apt-update-retry-android-routed",
+  "target": "linux/scripts/02-toolchain/android-sdk.sh",
+  "find": "apt_update_retry apt-get update\n",
+  "replace": "apt-get update\n",
+  "test": "bash linux/scripts/tests/test-apt-update-retry.sh",
+  "why": "the android stage's update is the one a mirror sync killed; a bare call loses the retry"
+ },
+ {
   "id": "lib.verified-installer-action-pinned",
   "target": ".github/actions/install-deps/action.yml",
   "find": "bash -c 'source \"$1\" && uv_ensure_installed' _ \"${GITHUB_ACTION_PATH}/../../../linux/scripts/01-core/python_uv.sh\"",
@@ -79085,7 +79101,7 @@
  {
   "id": "cross-build.apt-libgcc-refreshes-restored-indexes",
   "target": "linux/scripts/01-core/cross-apt.sh",
-  "find": "    apt-get update -qq || return 1\n",
+  "find": "    apt_update_retry apt-get update -qq || return 1\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-cross-apt.sh",
   "why": "a restored source without an update leaves apt blind to that arch's versions"

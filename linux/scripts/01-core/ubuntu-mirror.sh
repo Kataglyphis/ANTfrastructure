@@ -125,3 +125,26 @@ init_mirror_defaults() {
   : "${FAST_UBUNTU_MIRROR_URL:=${FAST_UBUNTU_MIRROR_URL_DEFAULT:-https://archive.ubuntu.com/ubuntu/}}"
   : "${FAST_UBUNTU_PORTS_MIRROR_URL:=}"
 }
+
+# A mirror sync takes minutes, so the last wait outlives one: docs/linux-cross-failures.md#apt-get-update-fails-with-mirror-sync-in-progress
+APT_UPDATE_RETRY_DELAYS=(30 60 120 240)
+
+# <command...>: runs an apt index update (e.g. apt-get update -qq) until it succeeds; non-zero after the last attempt.
+apt_update_retry() {
+  local attempt=1 max rc=0 wait_s
+  max=$((${#APT_UPDATE_RETRY_DELAYS[@]} + 1))
+  [ "$#" -gt 0 ] || { printf 'apt_update_retry: no command given\n' >&2; return 2; }
+  while :; do
+    rc=0
+    "$@" || rc=$?
+    [ "${rc}" -ne 0 ] || return 0
+    if [ "${attempt}" -ge "${max}" ]; then
+      printf 'ERROR: apt_update_retry: "%s" failed %d times (last rc=%d); the mirror or network is broken\n' "$*" "${max}" "${rc}" >&2
+      return "${rc}"
+    fi
+    wait_s="${APT_UPDATE_RETRY_DELAYS[$((attempt - 1))]}"
+    printf 'WARN: apt_update_retry: "%s" failed (rc=%d, attempt %d/%d); retrying in %ss\n' "$*" "${rc}" "${attempt}" "${max}" "${wait_s}" >&2
+    sleep "${wait_s}"
+    attempt=$((attempt + 1))
+  done
+}

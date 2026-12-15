@@ -108,7 +108,7 @@ ds_apt_install() {
   else
     pkgs=("$@")
   fi
-  apt-get update -qq
+  apt_update_retry apt-get update -qq
   pulled="$(apt-get install -s -y --no-install-recommends "${pkgs[@]}" | awk '/^Inst /{print $2}' | grep -E 'gstreamer|^libgst' || true)"
   [ -z "${pulled}" ] || ds_die "these packages would install a distro GStreamer: ${pulled//$'\n'/ }"
   if ds_cross_active; then
