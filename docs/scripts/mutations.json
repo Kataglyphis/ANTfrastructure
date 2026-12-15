@@ -81193,5 +81193,45 @@
   "replace": "    if ($false) {",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
   "why": "two selectors at once would silently drop one of them"
+ },
+ {
+  "id": "host.run-image-wsl-prefers-nerdctl",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  if [ \"${HOST_KIND}\" = wsl ] && answers nerdctl info; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a WSL distro's ext4 checkout and S3 key file need its own engine; wslc first refuses every such run"
+ },
+ {
+  "id": "host.run-image-wsl-then-docker",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  elif [ \"${HOST_KIND}\" = wsl ] && answers docker info; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a WSL distro with docker but no nerdctl must still run in its own engine before wslc"
+ },
+ {
+  "id": "host.run-image-wsl-engine-only-in-wsl",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  if [ \"${HOST_KIND}\" = wsl ] && answers nerdctl info; then",
+  "replace": "  if answers nerdctl info; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a Git Bash host's nerdctl drives the Windows engine, which holds no Linux images"
+ },
+ {
+  "id": "host.run-image-wsl-kernel-detected",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "*[Mm]icrosoft*) echo wsl ;;",
+  "replace": "*[Mm]icrosoft*) echo linux ;;",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a WSL distro read as plain Linux never falls back to wslc when no Linux engine answers"
+ },
+ {
+  "id": "host.run-image-engine-must-answer",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "answers() { command -v \"$1\" >/dev/null 2>&1 || return 1; MSYS_NO_PATHCONV=1 \"$@\" >/dev/null 2>&1; }",
+  "replace": "answers() { command -v \"$1\" >/dev/null 2>&1; }",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "an engine on PATH whose daemon is down must not be picked over one that answers"
  }
 ]

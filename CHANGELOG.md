@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — `run-in-ci-image.sh` in WSL prefers the distro's own engine
+
+- PR #745 made the runner default to `wslc.exe` whenever the host was not plain Linux and wslc answered. In a WSL distro with wslc installed, every run from a checkout on the ext4 disk then stopped with `is not on a Windows drive, so wslc cannot mount it`, and the S3 level was off under wslc.
+- Without `--engine`, a WSL distro now takes `nerdctl`, then `docker`, whichever answers `info`, and falls back to `wslc.exe` only when neither does. Git Bash keeps wslc; an explicit `--engine` always wins.
+- WSL is detected from `uname -r` instead of `/proc/version`, so the suite fakes a WSL distro on any Linux runner; its two cases that skipped off WSL run everywhere now.
+- Tests in `test-run-in-ci-image-wsl.sh`, five mutants (`host.run-image-wsl-*`, `host.run-image-engine-must-answer`), all caught.
+
 ## 2026-12-15 — The daily reclaim removes finished work clones and watches the Windows drive from WSL
 
 - `reclaim-build-space.sh --work-clones` (new `linux/host-config/reclaim-work-clones.sh`) removes a clone in `~/.cache/*/` (or `--clone-root`) only when it is merged into origin's default branch or deleted on origin, clean, pushed, unwritten for 3 days, used by no process and mounted by no running container. Its own `<name>-sccache` and `<name>-build` volumes go with it. Origin is read with `ls-remote` and a quarantined fetch under a timeout; a failure keeps the clone. `~/GitHub` is never touched.

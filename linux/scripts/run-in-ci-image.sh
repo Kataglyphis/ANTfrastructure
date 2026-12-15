@@ -91,11 +91,11 @@ has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=(KATAGLYPHIS_IN_CONTAINER=1)
 [[ "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" =~ ^[0-9]+$ ]] \
   || die "RUN_IN_CI_IMAGE_MAX_AGE_DAYS needs whole days like 7, got \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\""
 
-# host_kind: windows (Git Bash, MSYS, Cygwin), wsl (a WSL distro) or linux; uname -s, then /proc/version for WSL.
+# host_kind: windows (Git Bash, MSYS, Cygwin), wsl (a WSL distro) or linux; uname -s, then uname -r for WSL.
 host_kind() {
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) echo windows ;;
-    Linux) if grep -qi microsoft /proc/version 2>/dev/null; then echo wsl; else echo linux; fi ;;
+    Linux) case "$(uname -r)" in *[Mm]icrosoft*) echo wsl ;; *) echo linux ;; esac ;;
     *) echo other ;;
   esac
 }
@@ -112,10 +112,18 @@ win_path() {
 
 HOST_KIND="$(host_kind)"
 ENGINE_CMD=()
+# answers <engine> <query...>: 0 when the engine is on PATH and answers the query; 1 is an answer, not a failure.
+answers() { command -v "$1" >/dev/null 2>&1 || return 1; MSYS_NO_PATHCONV=1 "$@" >/dev/null 2>&1; }
 # A Windows host runs Linux images in WSL containers; see docs/linux-containers-on-windows.md.
-if [ -z "${ENGINE}" ] && [ "${HOST_KIND}" != linux ] && command -v wslc.exe >/dev/null 2>&1 \
-  && MSYS_NO_PATHCONV=1 wslc.exe --version >/dev/null 2>&1; then
-  ENGINE=wslc.exe
+if [ -z "${ENGINE}" ] && [ "${HOST_KIND}" != linux ]; then
+  # A distro's own engine mounts its ext4 checkouts and passes the S3 key file, which wslc cannot.
+  if [ "${HOST_KIND}" = wsl ] && answers nerdctl info; then
+    ENGINE=nerdctl
+  elif [ "${HOST_KIND}" = wsl ] && answers docker info; then
+    ENGINE=docker
+  elif answers wslc.exe --version; then
+    ENGINE=wslc.exe
+  fi
 fi
 WSLC=0
 case "${ENGINE##*/}" in wslc|wslc.exe) WSLC=1 ;; esac
