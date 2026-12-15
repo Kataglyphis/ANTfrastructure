@@ -9,6 +9,13 @@ GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[0;33m'; BOLD='\033[1m'; NC='\
 FAILED=()
 RAN_CHECKS=0
 
+. linux/scripts/lib/git-hooks-check.sh
+_HOOKS_FIX="$(git_hooks_fix "${REPO_ROOT}" "${REPO_ROOT}")"
+if [ -n "${_HOOKS_FIX}" ]; then
+  printf "${RED}✗${NC} no git hooks in %s, so its commits and pushes run no gate; install them: %s\n" "${REPO_ROOT}" "${_HOOKS_FIX}" >&2
+  exit 1
+fi
+
 . linux/scripts/01-core/pinned-python.sh
 if [ -z "${PREFLIGHT_PYTHON:-}" ]; then
   PREFLIGHT_PYTHON="$(resolve_pinned_python linux/scripts/01-core/versions.env || true)"
