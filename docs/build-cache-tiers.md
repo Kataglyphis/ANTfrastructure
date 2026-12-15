@@ -1493,9 +1493,10 @@ hits or the whole build. Two classes must both bypass to a direct compiler run:
 - `sccache: encountered fatal error` — the CMake `TryCompile` ENOENT class.
 - `sccache: error: failed to execute compile` with `caused by: Failed to send
   data to or receive data from server` — the sccache **server** died mid-build.
-  Observed live on the first F2 media validation build (2026-08-30); the
-  launcher did not classify it as sccache-internal, handed it to ninja as a real
-  compiler failure, and killed the TVM step.
+
+sccache 0.21 appends `-fdiagnostics-color=always`, which clang leaves unused on a
+plain `.s` input, and emcc's `-Werror` system-library builds then fail. The launcher
+adds `-Wno-unused-command-line-argument` to such a clang call.
 
 A real compiler error must pass through untouched (the compiler is never
 re-run), and a clean compile passes through. `test-sccache-launcher.sh` pins

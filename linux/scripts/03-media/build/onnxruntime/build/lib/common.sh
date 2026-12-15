@@ -34,6 +34,15 @@ unset _req_fn
 # 01-core has no is_amd64_arch, and the ONNX step scripts need one.
 is_amd64_arch() { [ "$(arch_oci)" = "amd64" ]; }
 
+# amd64 builds ORT Web, so there it is mandatory and no ORT_WEB_REQUIRED=0 may opt out: docs/onnxruntime-single-source.md#build-plugin-and-webgpu-invariants
+ort_web_require_on_amd64() {
+  is_amd64_arch || return 0
+  case "${ORT_WEB_REQUIRED:-}" in
+    ''|1) export ORT_WEB_REQUIRED=1 ;;
+    *) err "ORT_WEB_REQUIRED=${ORT_WEB_REQUIRED}: ORT Web is mandatory on amd64" ;;
+  esac
+}
+
 # No local compute_jobs_with_mem_cap fallback: it would lose parallelism.sh's cgroup awareness.
 
 require_cmd() {
