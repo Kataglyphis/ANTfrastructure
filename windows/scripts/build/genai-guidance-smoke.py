@@ -12,6 +12,7 @@ import tempfile
 from types import ModuleType
 from typing import Any
 
+
 def load_fixture(path: str) -> ModuleType:
     """Import the fixture writer, whose hyphenated name import statements cannot reach."""
     spec = importlib.util.spec_from_file_location("tiny_genai_model", path)

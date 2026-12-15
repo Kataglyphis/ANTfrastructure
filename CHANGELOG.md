@@ -21,12 +21,18 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — `python-static --strict` reports no ruff finding
+
+- The nine findings the strict report listed are fixed: three import blocks sorted (I001), four `noqa: E402` that no gate enables removed (RUF100), `Pattern` from `re` (UP035) and one nested `if` joined (SIM102). No behaviour changes.
+- Headings in this file that had lost their blank line get it back.
+
 ## 2026-12-15 — Three Windows-flavoured suites pass on Linux too
 
 - `WindowsWslc.Maintenance`, `WindowsSlang.Common` and `CrossBundle.Common` failed 15 cases on Linux, all in their fixtures: `.cmd` fakes, `\`-joined paths and two Win32-only calls.
 - `New-FakeToolShim` writes an executable sh shim off Windows (`-PassThru` returns its path); the new `New-TestPwshTool` makes a fake native command from a pwsh body. The slangc, cmake and wslc fakes use them.
 - Expected paths come from `Join-Path`, which is what the modules build. `Enable-WslcSparseDisk` calls `fsutil` through the new private `Set-WslcSparseFlag`; the suite mocks it and `Get-FileAllocatedBytes`. A real fsutil and `GetCompressedFileSizeW` are no longer exercised by the suite.
 - The Wslc suite drops its `runs on the Windows lane` marker, so its 14 mutants run on the Linux shards.
+
 ## 2026-12-15 — The compiler cache cap is 48G on every Linux arch
 
 - `buildctl du` showed the `sccache-amd64` mount full at 32.4 GB; the amd64 media log at develop `5a479554e` warned `cache full (29450 of 30720 MiB)`, and opencv (1306) and the ROCm torch wheelhouse (467) missed on objects LRU had evicted, which the run at `4601580fe` hit again. riscv64 used 8.4 GB, arm64 5.4 GB.
@@ -48,6 +54,7 @@
   and `python-static.sh --strict` lists the same nine Ruff findings on both versions.
 - The consumers' copies follow in their own repos, or the consumer-pins gate fails there: OrchestrANT's
   `pyproject.toml` and ruff-pre-commit `rev:`, DocumANTation's `pyproject.toml`.
+
 ## 2026-12-15 — The riscv64 libcamera binding takes the target python .pc from PKG_CONFIG_PATH
 
 - The riscv64 media stage of the develop chain failed again in libcamera: `ld.lld: error: /usr/local/lib/libpython3.15.so is incompatible with elf64-littleriscv`. The red build log was gone; `buildctl debug logs` recovered the step from BuildKit's build history.
@@ -66,6 +73,7 @@
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
 - A manifest's `spirvInvariantPosition: true` makes `slang-compile.sh` and `WindowsSlang.Common` patch each SPIR-V module after `slangc`: every Output `BuiltIn Position` gains `Invariant`, then `spirv-val` checks the module. A rejected module fails the run and is deleted.
 - Four `test-slang-compile.sh` cases, four Pester cases, two mutants (`lib.slang-invariant-*`); [`slang-shader-compilation.md` § Invariant Position](docs/slang-shader-compilation.md#invariant-position).
+
 ## 2026-12-15 — The image pull outlasts an account rate limit
 
 - Five attempts over four minutes were not enough: on the next Windows run, GHCR refused every attempt while several
@@ -807,6 +815,7 @@ Upstream rotated `get.scoop.sh` again, and the base stage's gate rejected the ne
 - `--secret-file FILE` mounts the host's sccache key file read-only at `/run/secrets/sccache_s3`, where the image's compile launcher reads the S3 level. The file must exist and be mode 600; the runner refuses anything else before it calls the engine.
 - With the option, the command runs in a subshell and the run ends with `/opt/scripts/core/sccache-s3-level.sh drain`, so uploads still queued in the server reach the bucket. A failed drain fails the run. Without the option the run is unchanged.
 - `tests/test-run-in-ci-image-secret.sh` covers the mount, the drain and both refusals over a fake engine.
+
 ## 2026-12-11 — Our GCC runtime wins the loader on arm64 (000-gcc.conf)
 
 - `configure-runtime.sh` wrote `gcc.conf`. On arm64 that sorts after the distro's `aarch64-linux-gnu.conf`, so the distro's `libgcc_s` and `libstdc++` could win the ld.so lookup. It now writes `000-gcc.conf`. A stale `gcc.conf` left in an older image only repeats the same dirs, and it sorts behind the 000 file. On amd64 the distro's `x86_64-linux-gnu.conf` already sorts after it.
@@ -859,6 +868,7 @@ Upstream rotated `get.scoop.sh` again, and the base stage's gate rejected the ne
 ## 2026-12-10 — The Renovate CLI pin moves to 45.25.3
 
 - `RENOVATE_VERSION`, `renovate-npm/package.json` and its lock move together, to the release npm reports as latest. The lock is regenerated under the pinned Node 24.23.0 with `npm install --package-lock-only --ignore-scripts`. `npm audit` reports the same four advisories before and after. Every override stays; `dependency-pins-and-lockfiles.md` says what each still does.
+
 ## 2026-12-10 — A stalled supervisor fails its job instead of hanging the run
 
 - `lib-ordered-jobs.sh` fails a job whose supervisor stops making progress past `OJ_TIMEOUT` plus a 60 s grace, with rc 124 and `made no progress`, instead of spinning forever. `test-ordered-jobs-stall.sh` stops one supervisor and asserts the run ends; without the guard it fails after 60 s. The mutant is `ordered-jobs.stall-guard`; the mechanism is in `docs/gate-operations.md`.
@@ -929,6 +939,7 @@ The full entry text, steps 0–6, stays in git: `BACKLOG.md` at `67f0c0f34`.
 
 Owner decision 2026-12-10: the item closes on the state it has. The chain built the baseline on 2026-11-27, and the runtime smoke of `:latest` passes its x86-64-v3 facts. The before and after numbers are not taken. Not covered: clang's default and Rust; Windows is CON265.
 >
+
 ## 2026-12-10 — `:latest` keeps no `/opt/android` on arm64 or riscv64 (CON342)
 
 Owner decision 2026-12-09: the directory goes on arm64 and riscv64 too. `prune-host-payload.sh` removes `/opt/android` there, where it used to keep the marker. The readers already take a missing directory as payload-off (`smoke-runtime-image.sh`, `runtime-consumer-contract.sh`). amd64 is unchanged. Proof: the next arm64 and riscv64 chain, with `:latest` checked for no `/opt/android`.
@@ -958,6 +969,7 @@ Owner decision 2026-12-09: the directory goes on arm64 and riscv64 too. `prune-h
   how much later a job starts, until a CI run measures it. The mutation gate bites the 13 entries this change
   adds or moves. Gates green: doc prose, doc links, doc dupes, code dupes, readme length, gate registry. Not
   run here: workflow lint, because actionlint is not in the family image.
+
 ## 2026-12-09 — The DL3022 ignore for the engine store COPY (develop red, preflight)
 
 - `linux/Dockerfile.package` puts `# hadolint ignore=DL3022` above the `FLUTTER_ENGINE_FROM` COPY: the stage is an ARG, which hadolint cannot resolve (its default, `flutter-engine-none`, is defined above). A comment only, so the build is unchanged; `dockerfile-lint` passes.
