@@ -10,10 +10,10 @@ $script:CiBuild = Join-Path (Get-RepoRoot) 'windows\scripts\python\Invoke-Python
 # A demo repo, a uv and a python that log each call ("python find" prints the fake python), and stubs of the three child drivers.
 function script:New-CiBuildFixture([string]$Dir, [string]$Settings = '') {
     $fake = New-PythonCiFixtureTools -Dir $Dir -UvBody @(
-        'if ("$args" -eq "python find $($args[2])") { Write-Output (Join-Path $PSScriptRoot "python.cmd") }'
+        'if ("$args" -eq "python find $($args[2])") { Write-Output $FakePython }'
         'if ($env:FAKE_FAIL -and "uv $args" -match $env:FAKE_FAIL) { exit 1 }'
     )
-    $null = New-Item -ItemType Directory -Force -Path (Join-Path $Dir 'repo\scripts\windows')
+    $null = New-Item -ItemType Directory -Force -Path (Join-Path $Dir 'repo' 'scripts' 'windows')
     $files = @{ 'repo/pyproject.toml' = "[project]`r`nname = `"demo-dist`"`r`n"; 'repo/uv.lock' = "version = 1`r`n" }
     if ($Settings) { $files['repo/scripts/windows/python-ci.psd1'] = $Settings + "`r`n" }
     Write-TestFileTree -Root $Dir -Files $files
@@ -33,16 +33,16 @@ function script:New-CiBuildFixture([string]$Dir, [string]$Settings = '') {
 function script:Invoke-CiBuildFixture {
     param([Parameter(Mandatory)][string]$Dir, [string[]]$Arguments = @(), [string]$Fail = '', [switch]$Declares)
     $fake = Join-Path $Dir 'fake'
-    $vars = @{ FAKE_FAIL = $Fail; FAKE_DECLARES = $(if ($Declares) { '1' } else { $null }); PATH = "$fake;$env:PATH"
+    $vars = @{ FAKE_FAIL = $Fail; FAKE_DECLARES = $(if ($Declares) { '1' } else { $null }); PATH = "$fake$([IO.Path]::PathSeparator)$env:PATH"
         PYTHON_VERSION = '9.87.6'; EXPERIMENTAL_PYTHON_VERSIONS = $null; ORT_CHAIN_WHEEL_DIR = $null; PYTHON_WHEELS = $null; UV_PROJECT_ENVIRONMENT = $null
     }
     $seams = @('-StaticAnalysisScript', (Join-Path $fake 'static.ps1'), '-PackagingScript', (Join-Path $fake 'packaging.ps1'),
         '-WheelTestsScript', (Join-Path $fake 'wheeltests.ps1'))
     $result = Invoke-PythonCiFixtureDriver -Dir $Dir -Script $script:CiBuild -Environment $vars -Arguments ($seams + $Arguments) -WorkingDirectory (Join-Path $Dir 'repo')
-    $summary = Get-ChildItem -LiteralPath (Join-Path $Dir 'repo\logs') -Filter 'build-summary-*.json' -ErrorAction SilentlyContinue |
+    $summary = Get-ChildItem -LiteralPath (Join-Path $Dir 'repo' 'logs') -Filter 'build-summary-*.json' -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json }
-    Remove-Item -LiteralPath (Join-Path $Dir 'repo\logs') -Recurse -Force -ErrorAction SilentlyContinue
-    $result.Calls = @($result.Calls | ForEach-Object { $_.Replace("$Dir\repo", '<d>') })
+    Remove-Item -LiteralPath (Join-Path $Dir 'repo' 'logs') -Recurse -Force -ErrorAction SilentlyContinue
+    $result.Calls = @($result.Calls | ForEach-Object { $_.Replace((Join-Path $Dir 'repo'), '<d>') })
     $result | Add-Member -NotePropertyName Summary -NotePropertyValue $summary
     return $result
 }
@@ -57,15 +57,16 @@ Describe 'Invoke-PythonCiBuild.ps1' {
             Assert-Equal 0 $r.Code $r.Text
             $calls = $r.Calls -join '|'
             $sync = '-v sync --dev {0} --locked'
-            foreach ($want in @("uv venv --python 3.13+gil --clear <d>\.venv-3.13|uv $($sync -f '--all-extras')",
-                    "uv venv --python 9.87t --clear <d>\.venv-9.87t|uv $($sync -f '--extra tests')",
+            foreach ($want in @("uv venv --python 3.13+gil --clear $(Join-Path '<d>' '.venv-3.13')|uv $($sync -f '--all-extras')",
+                    "uv venv --python 9.87t --clear $(Join-Path '<d>' '.venv-9.87t')|uv $($sync -f '--extra tests')",
                     'uv run pytest tests/unit tests/integration -v --cov=demo_pkg --cov-report=term-missing --cov-report=html:logs/test-results/coverage-html-9.87t',
                     'static BanditExcludes=tests,vendor ExtraPaths=bench+examples PackageName=demo_pkg RepoRoot=<d>',
                     'packaging RepoRoot=<d>')) {
                 Assert-True $calls.Contains($want) "missing: $want"
             }
-            $fetcher = [regex]::Escape((Join-Path (Get-RepoRoot) 'linux\scripts\lib\fetch-data-lock.py'))
-            Assert-Match "\|python -I $fetcher --lock <d>\\models\\models\.lock\|packaging " $calls 'the hub''s fetcher takes the lock before packaging'
+            $fetcher = [regex]::Escape((Join-Path (Get-RepoRoot) 'linux' 'scripts' 'lib' 'fetch-data-lock.py'))
+            $lock = [regex]::Escape((Join-Path '<d>' 'models' 'models.lock'))
+            Assert-Match "\|python -I $fetcher --lock $lock\|packaging " $calls 'the hub''s fetcher takes the lock before packaging'
             Assert-Match '\|packaging RepoRoot=<d>\|wheeltests RepoRoot=<d>$' $calls 'the installed-wheel tests last, on what packaging left'
             Assert-Equal 2 @($r.Calls | Where-Object { $_ -match '^uv run pytest (?:.* )?-v --cov=' }).Count 'one pytest run per leg'
             Assert-Equal '' (@($r.Summary.failedSteps) -join ',') 'nothing failed'
@@ -80,7 +81,7 @@ Describe 'Invoke-PythonCiBuild.ps1' {
             Assert-Match 'uv run pytest -v --cov=other ' ($r.Calls -join '|')
             Assert-Match '\|static PackageName=other RepoRoot=<d>\|' ($r.Calls -join '|')
             foreach ($bad in "@{ PackageNmae = 'x' }", "@{ RepoRoot = 'C:\elsewhere' }") {
-                Set-Content -LiteralPath (Join-Path $d 'repo\scripts\windows\python-ci.psd1') -Value $bad
+                Set-Content -LiteralPath (Join-Path $d 'repo' 'scripts' 'windows' 'python-ci.psd1') -Value $bad
                 $r = Invoke-CiBuildFixture -Dir $d
                 Assert-True ($r.Code -ne 0) "accepted $bad"
                 Assert-Match "sets '(PackageNmae|RepoRoot)', which is not a setting" $r.Text
