@@ -2,6 +2,13 @@
 # Usage: source, then android_build_preamble_init <label> [api_level_default]
 set -euo pipefail
 
+# apt_update_retry: the image's absolute core first, then the repo path beside this file.
+for _apt_retry_sh in /opt/scripts/core/ubuntu-mirror.sh "$(dirname "${BASH_SOURCE[0]}")/../01-core/ubuntu-mirror.sh"; do
+  # shellcheck disable=SC1090
+  [ -f "${_apt_retry_sh}" ] && { source "${_apt_retry_sh}"; break; }
+done
+unset _apt_retry_sh
+
 android_build_preamble_init() {
   local label="${1:-Android library build}"
   local api_default="${2:-34}"

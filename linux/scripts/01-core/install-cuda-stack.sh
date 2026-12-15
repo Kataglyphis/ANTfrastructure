@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # CUDA + cuDNN after setup-cuda-repo.sh; env CUDA_VERSION_MAJOR_MINOR (12-6), CUDNN_MAJOR, optional CUDNN_VERSION.
 set -euo pipefail
+# shellcheck source=./ubuntu-mirror.sh
+source "$(dirname "${BASH_SOURCE[0]}")/ubuntu-mirror.sh"
 
 CUDA_MAJOR="$(echo "${CUDA_VERSION_MAJOR_MINOR}" | cut -d'-' -f1)"
 
@@ -13,7 +15,7 @@ else
 fi
 
 # The lists live in a cache mount the cache key ignores: a cached repo RUN leaves a fresh mount empty. docs/linux-cross-failures.md#the-cross-sbsa-packages-vanish-between-the-repo-run-and-the-install
-apt-get update -qq
+apt_update_retry apt-get update -qq
 apt-get install -y --no-install-recommends \
     cuda-toolkit-${CUDA_VERSION_MAJOR_MINOR} \
     cuda-libraries-${CUDA_VERSION_MAJOR_MINOR} \
@@ -99,7 +101,7 @@ cuda_cross_stage_target_debs() {
   : "${UBUNTU_VERSION:?UBUNTU_VERSION must be set to name the NVIDIA sbsa repo}"
   printf 'deb [arch=%s signed-by=/usr/share/keyrings/cuda-archive-keyring.gpg] https://developer.download.nvidia.com/compute/cuda/repos/ubuntu%s/sbsa/ /\n' \
     "${arch}" "${UBUNTU_VERSION//./}" > "/etc/apt/sources.list.d/cuda-target-${arch}.list"
-  apt-get update -qq
+  apt_update_retry apt-get update -qq
   tmp="$(mktemp -d)"
   mkdir -p "${root}"
   for pkg in "${names[@]}"; do

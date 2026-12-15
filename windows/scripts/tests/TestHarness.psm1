@@ -528,7 +528,7 @@ function New-TestWheel {
     return $Path
 }
 
-# A native command -Name in -Dir that runs fake-<Name>.ps1 beside it with pwsh: a .cmd on Windows, an sh script elsewhere.
+# A native command -Name in -Dir that runs fake-<Name>.ps1 beside it (a .cmd on Windows, an sh script elsewhere); calling pwsh -File directly would split --x=a:b at its colon.
 function New-TestToolShim {
     param([Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][string]$Name, [switch]$Log)
     if ($IsWindows) {

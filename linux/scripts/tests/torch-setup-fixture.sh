@@ -59,6 +59,7 @@ ls() { trace_call ls "$@"; if [ "$CV2_SOURCE" = wheel ]; then builtin printf '%s
 find() { case "$1" in /opt/opencv5/lib) trace_call find "$@"; shift; /usr/bin/find "$work/opt/opencv5/lib" "$@" ;; *) /usr/bin/find "$@" ;; esac; }
 cp() { trace_call cp "$@"; [ "$CP_STATUS" = 0 ] || return "$CP_STATUS"; /bin/cp "$@"; }
 apt-get() { trace_call apt "$@"; echo "apt $1"; case "$1" in update) return "$UPDATE_STATUS" ;; install) return "$INSTALL_STATUS" ;; esac; }
+apt_update_retry() { "$@"; }
 mountpoint() { trace_call mountpoint "$@"; return "$MOUNT_STATUS"; }
 rm() { trace_call rm "$@"; [ "$RM_STATUS" = 0 ] || return "$RM_STATUS"; /bin/rm "$@"; }
 _install_cv2_runtime_apt() { trace_call cv2-deps; }

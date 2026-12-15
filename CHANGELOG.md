@@ -57,6 +57,12 @@
 - `shared/web/README.md` names the Kataglyphis greens. White on the old mint had a contrast of 1.4 on the cookie button.
 - `test-version-web-build.sh` is new and `test-flutter-web-isolated-htaccess.sh` gains a case; four mutations.
 
+## 2026-12-15 — The comment-size and code-dupes gates pass again after #811
+
+- `TestHarness.psm1` loses the stale two-line comment above `New-TestToolShim`; its why, the colon split under `pwsh -File`, stays in the one line left.
+- `WindowsWslc.Maintenance.Tests.ps1` writes its session disks with `Write-TestFileTree`, the shared fixture helper, instead of a copied directory loop.
+- The `packaging.ort-loader-resolved-root` mutant finds the joined `if` that #812 left in `verify_ort_loader_trace.py`, so the pre-push staleness check passes again.
+
 ## 2026-12-15 — `python-static --strict` reports no ruff finding
 
 - The nine findings the strict report listed are fixed: three import blocks sorted (I001), four `noqa: E402` that no gate enables removed (RUF100), `Pattern` from `re` (UP035) and one nested `if` joined (SIM102). No behaviour changes.
