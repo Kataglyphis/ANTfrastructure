@@ -359,10 +359,12 @@ function Install-TvmNativePythonWheel {
         Write-Warning "vendored tvm-ffi source not at $tvmFfiSrc - falling back to the PyPI apache-tvm-ffi (import may fail 127)"
     }
     $staged = @(Save-PythonWheel -SourceDir $wheelOut -WheelDir 'C:\runtime\wheels' -Required)
+    # apache-tvm declares numpy and ml_dtypes; pip's post-install check flags the --no-deps install below while they are missing.
+    Install-CpythonPipPin -Python $py -Name numpy, ml_dtypes -Option '--only-binary', ':all:'
     Invoke-CpythonPip -Python $py -Arguments @('install', '--quiet', '--no-deps', '--only-binary', ':all:', $staged[0])
-    # --no-deps starves the runtime deps: typing_extensions is a hard import, the rest best-effort.
+    # --no-deps skips the other runtime deps: typing_extensions is a hard import, cloudpickle and psutil best-effort.
     Install-CpythonPipPin -Python $py -Name typing_extensions
-    Install-CpythonPipPin -Python $py -Name ml_dtypes, cloudpickle, psutil -Option '--only-binary', ':all:' -Optional
+    Install-CpythonPipPin -Python $py -Name cloudpickle, psutil -Option '--only-binary', ':all:' -Optional
     Test-PythonImport -Python $py -ModuleName 'tvm'
     # The GIL tvm_ffi installs in place, its twin is a wheel; its own scikit-build tree, as the GIL one caches that interpreter.
     $ffiFtDist = Join-Path $SourceDir 'dist-tvm-ffi-ft'

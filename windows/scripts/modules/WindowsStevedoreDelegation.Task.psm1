@@ -60,17 +60,48 @@ function Assert-DelegatedMaintenanceOverlap {
 
 function Invoke-DelegatedCanonicalReclaim {
     param([string]$Root, $Plan, [switch]$Apply)
-    $options = @{
-        StevedoreOnly = $true
-        ImageTag = @($Plan.Images | ForEach-Object Tag)
-        ExpectedImageId = @($Plan.Images | ForEach-Object Config)
-        ContainerId = @($Plan.Containers | ForEach-Object Id)
-        ExpectedContainerImageId = @($Plan.Containers | ForEach-Object Image)
-        RegularCache = $true
-        KeepGB = 100
+    $script = Join-Path $Root 'Clear-DiskSpace.ps1'
+    if ($Plan.Images.Count -or $Plan.Containers.Count -or $Plan.RegularCache) {
+        $options = @{
+            StevedoreOnly = $true
+            ImageTag = @($Plan.Images | ForEach-Object Tag)
+            ExpectedImageId = @($Plan.Images | ForEach-Object Config)
+            ContainerId = @($Plan.Containers | ForEach-Object Id)
+            ExpectedContainerImageId = @($Plan.Containers | ForEach-Object Image)
+            RegularCache = [bool]$Plan.RegularCache
+            AllUnusedCache = [bool]$Plan.RegularCache
+            KeepGB = Get-DelegatedFreeTargetGB
+        }
+        & $script @options -Apply:$Apply
+        if ($LASTEXITCODE -ne 0) { throw 'Canonical reclaim refused or failed; retain the complete transcript.' }
     }
-    & (Join-Path $Root 'Clear-DiskSpace.ps1') @options -Apply:$Apply
-    if ($LASTEXITCODE -ne 0) { throw 'Canonical reclaim refused or failed; retain the complete transcript.' }
+    if ($Plan.Husks.Count) {
+        & $script -StoreHusksOnly -HuskPath @($Plan.Husks | ForEach-Object Path) -Apply:$Apply
+        if ($LASTEXITCODE -ne 0) { throw 'Store husk reclaim refused or failed; retain the complete transcript.' }
+    }
+}
+
+function Invoke-DelegatedReclaimStep {
+    param([string]$Root, $Manifest, $Plan, $Snapshot, [string]$LogRoot)
+    Invoke-DelegatedCanonicalReclaim -Root $Root -Plan $Plan
+    Assert-DelegatedMaintenanceOverlap
+    $fresh = Get-DelegatedStoreSnapshot $Manifest $LogRoot "pre-$($Plan.Step)"
+    $unchanged = [pscustomobject]@{ PreservedImages = $Snapshot.Images; PreservedContainers = $Snapshot.Containers; CacheMounts = $Snapshot.CacheMounts }
+    Assert-DelegatedPreservation -Plan $unchanged -Snapshot $fresh
+    Invoke-DelegatedCanonicalReclaim -Root $Root -Plan $Plan -Apply
+    $after = Get-DelegatedStoreSnapshot $Manifest $LogRoot "after-$($Plan.Step)"
+    Assert-DelegatedPreservation -Plan $Plan -Snapshot $after
+    Assert-DelegatedHuskOutcome -Plan $Plan
+    return $after
+}
+
+function Get-DelegatedLadderPreview {
+    param([Parameter(Mandatory)]$Snapshot)
+    foreach ($step in Get-DelegatedReclaimSteps) {
+        $plan = Get-DelegatedStepPlan -Step $step -Snapshot $Snapshot
+        [pscustomobject]@{ step = $step; skip = (Get-DelegatedStepSkipReason -Plan $plan -Snapshot $Snapshot); images = @($plan.Images | ForEach-Object Tag)
+            containers = @($plan.Containers | ForEach-Object Id); husks = @($plan.Husks | ForEach-Object Path); regular_cache = $plan.RegularCache }
+    }
 }
 
 function Get-DelegatedMaintenanceCurrentInstance {
@@ -92,7 +123,7 @@ function Invoke-DelegatedMaintenanceWorker {
     $null = New-Item -ItemType Directory -Path $logRoot -ErrorAction Stop
     $result = [ordered]@{ state = 'failed'; raw_exit = 1; run_id = $run; started_utc = [datetime]::UtcNow.ToString('o'); completed_utc = $null;
         report_only = $ReportOnly.IsPresent; worker_pid = $PID; task_instance = $null; case = $logRoot; before = $null; after = $null;
-        plan = $null; preservation_verified = $false; target_met = $false; error = $null }
+        plan = $null; steps = @(); preservation_verified = $false; target_met = $false; buildkit_restarted = $false; error = $null }
     $transcript = $false
     $lock = $null
     try {
@@ -102,9 +133,10 @@ function Invoke-DelegatedMaintenanceWorker {
         $service = Connect-DelegatedMaintenanceScheduler
         $result.task_instance = Get-DelegatedMaintenanceCurrentInstance $service $script:DelegatedCurrentTask
         Assert-DelegatedMaintenanceOverlap
-        $result.before = Get-DelegatedStoreSnapshot $manifest $logRoot 'before'
+        if (-not $ReportOnly) { $result.buildkit_restarted = Invoke-DelegatedLeakRelease $manifest $logRoot }
+        $result.before = Get-DelegatedStoreSnapshot $manifest $logRoot 'before' -HuskSource $Root -Tolerant:$ReportOnly
         $result.plan = Get-DelegatedRetirementPlan $result.before
-        if ($ReportOnly) { $result.state = 'preview'; $result.raw_exit = 0 }
+        if ($ReportOnly) { Complete-DelegatedMaintenancePreview $result }
         else { Complete-DelegatedMaintenanceRun -Root $Root -Manifest $manifest -Result $result -LogRoot $logRoot }
     } catch { $result.error = $_.Exception.Message; Write-Host ($_ | Out-String) }
     finally {
@@ -121,27 +153,39 @@ function Invoke-DelegatedMaintenanceWorker {
     return [pscustomobject]$result
 }
 
+function Complete-DelegatedMaintenancePreview {
+    param($Result)
+    $Result.steps = @(Get-DelegatedLadderPreview $Result.before)
+    $Result.target_met = $Result.before.FreeBytes -ge (Get-DelegatedFreeTargetGB) * 1GB
+    $Result.state = 'preview'
+    $Result.raw_exit = 0
+}
+
 function Complete-DelegatedMaintenanceRun {
     param([string]$Root, $Manifest, $Result, [string]$LogRoot)
-    $hasWork = $Result.plan.Images.Count -gt 0 -or $Result.plan.Containers.Count -gt 0 -or $Result.before.UnusedPrivateRegularBytes -gt 0
-    if ($Result.before.FreeBytes -lt 100GB -and $hasWork) {
-        Invoke-DelegatedCanonicalReclaim -Root $Root -Plan $Result.plan
-        Assert-DelegatedMaintenanceOverlap
-        $fresh = Get-DelegatedStoreSnapshot $Manifest $LogRoot 'pre-apply'
+    $current = $Result.before
+    # Live in the result, so a step that throws still leaves the receipts before it, and its own start, in result.json.
+    $receipts = [Collections.Generic.List[object]]::new()
+    $Result.steps = $receipts
+    foreach ($step in Get-DelegatedReclaimSteps) {
+        $plan = Get-DelegatedStepPlan -Step $step -Snapshot $current
+        $skip = Get-DelegatedStepSkipReason -Plan $plan -Snapshot $current
+        if ($skip) { $receipts.Add([pscustomobject]@{ step = $step; state = 'skipped'; reason = $skip }); continue }
+        $receipt = [pscustomobject]@{ step = $step; state = 'started'; images = $plan.Images.Count; containers = $plan.Containers.Count; husks = $plan.Husks.Count; free_bytes = $null }
+        $receipts.Add($receipt)
+        $current = Invoke-DelegatedReclaimStep -Root $Root -Manifest $Manifest -Plan $plan -Snapshot $current -LogRoot $LogRoot
+        $receipt.state = 'applied'
+        $receipt.free_bytes = $current.FreeBytes
+        $Result.after = $current
+    }
+    if (-not @($receipts | Where-Object state -CEQ 'applied').Count) {
+        $current = Get-DelegatedStoreSnapshot $Manifest $LogRoot 'after-noop'
         $unchanged = [pscustomobject]@{ PreservedImages = $Result.before.Images; PreservedContainers = $Result.before.Containers; CacheMounts = $Result.before.CacheMounts }
-        Assert-DelegatedPreservation -Plan $unchanged -Snapshot $fresh
-        Invoke-DelegatedCanonicalReclaim -Root $Root -Plan $Result.plan -Apply
-        $Result.after = Get-DelegatedStoreSnapshot $Manifest $LogRoot 'after'
-        Assert-DelegatedPreservation -Plan $Result.plan -Snapshot $Result.after
-    } else {
-        $Result.after = Get-DelegatedStoreSnapshot $Manifest $LogRoot 'after-noop'
-        $unchanged = [pscustomobject]@{ PreservedImages = $Result.before.Images; PreservedContainers = $Result.before.Containers; CacheMounts = $Result.before.CacheMounts }
-        Assert-DelegatedPreservation -Plan $unchanged -Snapshot $Result.after
-        $reason = if ($hasWork) { 'Capacity target already met.' } else { 'No eligible unreferenced storage; no exhausted prune repeated.' }
-        $Result.plan = [pscustomobject]@{ Images = @(); Containers = @(); reason = $reason }
+        Assert-DelegatedPreservation -Plan $unchanged -Snapshot $current
+        $Result.after = $current
     }
     $Result.preservation_verified = $true
-    $Result.target_met = $Result.after.FreeBytes -ge 100GB
+    $Result.target_met = $Result.after.FreeBytes -ge (Get-DelegatedFreeTargetGB) * 1GB
     $Result.state = 'completed'
     $Result.raw_exit = 0
 }

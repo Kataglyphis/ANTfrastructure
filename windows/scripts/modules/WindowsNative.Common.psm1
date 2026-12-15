@@ -122,6 +122,44 @@ function Invoke-PythonJsonProbe {
 
 Export-ModuleMember -Function Invoke-PythonJsonProbe
 
+<#
+.SYNOPSIS
+    Python defining ort_plugin_registered(name): True, False, or what ORT answered instead; it unregisters the EP.
+#>
+# A plugin EP is absent from get_available_providers(); see docs/windows-rocm.md § ONNX Runtime WebGPU EP.
+function Get-OrtPluginRegistrationPython {
+    return @'
+def ort_plugin_registered(name):
+    from onnxruntime.capi import onnxruntime_pybind11_state as C
+    missing = "[ONNXRuntimeError] : 1 : FAIL : Execution provider library: %s was not registered." % name
+    calls = []
+    for _ in range(2):
+        try:
+            C.unregister_execution_provider_library(name)
+            calls.append("ok")
+        except C.Fail as exc:
+            calls.append("missing" if str(exc) == missing else str(exc))
+    return {"ok,missing": True, "missing,missing": False}.get(",".join(calls), "unregister answered %s" % calls)
+'@
+}
+
+Export-ModuleMember -Function Get-OrtPluginRegistrationPython
+
+<#
+.SYNOPSIS
+    A probe report's 'registered' (ort_plugin_registered) against what was built: nothing when they agree, else the finding.
+#>
+function Get-OrtPluginRegistrationFinding {
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Report, [bool]$Expected = $true, [string]$Name = 'WebGpuExecutionProvider')
+    $Registered = $Report['registered']
+    if ($Registered -isnot [bool]) { return "the plugin registration probe answered '$Registered'" }
+    if ($Registered -eq $Expected) { return }
+    if ($Expected) { return "no $Name plugin is registered (onnxruntime lists [$(@($Report['providers']) -join ', ')])" }
+    return "a $Name plugin is registered although none was built"
+}
+
+Export-ModuleMember -Function Get-OrtPluginRegistrationFinding
+
 function Invoke-PwshProbeProcess {
     param([Parameter(Mandatory)][string]$Source, [hashtable]$ProcessOptions = @{})
     $argument = @('-NoProfile', '-NonInteractive', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Source)))

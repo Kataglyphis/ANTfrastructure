@@ -31,6 +31,15 @@ $script:WbtSourcePins = @{
     ORT_DNNL_WINDOWS_VERSION = 'dnnl-tag-54'
     ORT_DNNL_WINDOWS_COMMIT = 'dnnl-commit-55'
 }
+# Every branch mounts windows/qnn-sdk, so without the pin Resolve-QnnSdk extracts unverified.
+$script:WbtQnnSdkPins = @{ QNN_SDK_ZIP_SHA256 = 'qnnsha-13'; QNN_SDK_VERSION = 'qnnver-27' }
+# The QNN plugin EP: media-core keys only.
+$script:WbtQnnEpPins = @{ ORT_QNN_EP_VERSION = 'qnnep-28'; ORT_QNN_EP_SOURCE_SHA256 = 'qnnepsha-29'; ORT_QNN_EP_CORE_COMMIT = 'qnn-core-commit-29' }
+# LiteRT-LM's Dawn, DXC and Highway pins: media-litert keys, never the merge's.
+$script:WbtLitertLmGpuPins = @{
+    LITERT_LM_WEBGPU_DAWN_SHA256 = 'lmdawn-17'; LITERT_LM_DAWN_SOURCE_SHA256 = 'lmdawnsrc-16'; LITERT_LM_DXC_ZIP_SHA256 = 'lmdxc-18'
+    LITERT_LM_HIGHWAY_VERSION = 'lmhwy-50'; LITERT_LM_HIGHWAY_SHA256 = 'lmhwysha-51'
+}
 
 function New-WbtFakeMediaVersionTable {
     $table = @{
@@ -43,11 +52,6 @@ function New-WbtFakeMediaVersionTable {
         AMF_HEADERS_VERSION       = 'amf-15'
         AMF_HEADERS_SHA256        = 'amfsha-16'
         CUDA_ARCHITECTURES        = '89-fake'
-        QNN_SDK_ZIP_SHA256        = 'qnnsha-13'
-        QNN_SDK_VERSION           = 'qnnver-27'
-        ORT_QNN_EP_VERSION        = 'qnnep-28'
-        ORT_QNN_EP_SOURCE_SHA256  = 'qnnepsha-29'
-        ORT_QNN_EP_CORE_COMMIT = 'qnn-core-commit-29'
         LITERT_VERSION            = 'lrt-7'
         LITERT_LM_VERSION         = 'lm-8'
         TVM_REF                   = 'tvm-9'
@@ -60,14 +64,11 @@ function New-WbtFakeMediaVersionTable {
         PYTHON_VERSION            = 'py-12'
         PROTOC_VERSION            = 'protoc-13'
         JRE_VERSION               = 'jre-14'
-        # LiteRT-LM's Dawn and DXC pins (media-litert only, never the merge).
-        LITERT_LM_WEBGPU_DAWN_SHA256        = 'lmdawn-17'
-        LITERT_LM_DAWN_SOURCE_SHA256        = 'lmdawnsrc-16'
-        LITERT_LM_DXC_ZIP_SHA256            = 'lmdxc-18'
         # The one Cython both branches install into the host CPython (CON80).
         PY_CYTHON_VERSION                   = 'cy-26'
     }
-    return $table + $script:WbtCodecPins + $script:WbtBazelToolPins + $script:WbtTrtEpPins + $script:WbtSourcePins
+    return $table + $script:WbtCodecPins + $script:WbtBazelToolPins + $script:WbtTrtEpPins + $script:WbtSourcePins +
+        $script:WbtQnnSdkPins + $script:WbtQnnEpPins + $script:WbtLitertLmGpuPins
 }
 
 Describe 'Get-MediaBranchVersionArg' {
@@ -87,11 +88,6 @@ Describe 'Get-MediaBranchVersionArg' {
                     NV_CODEC_HEADERS_REF      = 'nv-6'
                     CUDA_ARCHITECTURES        = '89-fake'
                     PYTHON_VERSION            = 'py-12'
-                    QNN_SDK_ZIP_SHA256        = 'qnnsha-13'
-                    QNN_SDK_VERSION           = 'qnnver-27'
-                    ORT_QNN_EP_VERSION        = 'qnnep-28'
-                    ORT_QNN_EP_SOURCE_SHA256  = 'qnnepsha-29'
-        ORT_QNN_EP_CORE_COMMIT = 'qnn-core-commit-29'
                     AMF_HEADERS_VERSION       = 'amf-15'
                     AMF_HEADERS_SHA256        = 'amfsha-16'
                 }
@@ -101,28 +97,20 @@ Describe 'Get-MediaBranchVersionArg' {
                     LITERT_LM_VERSION = 'lm-8'
                     PROTOC_VERSION    = 'protoc-13'
                     JRE_VERSION       = 'jre-14'
-                    # This branch mounts windows/qnn-sdk, so without the pin Resolve-QnnSdk extracts unverified.
-                    QNN_SDK_ZIP_SHA256 = 'qnnsha-13'
-                    QNN_SDK_VERSION    = 'qnnver-27'
-                    LITERT_LM_WEBGPU_DAWN_SHA256        = 'lmdawn-17'
-                    LITERT_LM_DAWN_SOURCE_SHA256        = 'lmdawnsrc-16'
-                    LITERT_LM_DXC_ZIP_SHA256            = 'lmdxc-18'
                 }
             }
             @{ Branch = 'media-tvm'; Expected = @{
                     TVM_REF      = 'tvm-9'
                     IREE_VERSION = 'iree-10'
-                    # Mounts windows/qnn-sdk, so it needs the same integrity pin as the others.
-                    QNN_SDK_ZIP_SHA256 = 'qnnsha-13'
-                    QNN_SDK_VERSION    = 'qnnver-27'
                     # The same pin as media-core: the fan-in refuses two Cython versions.
                     PY_CYTHON_VERSION = 'cy-26'
                 }
             }
         )
         # media-core also forwards FFmpeg's codec pins, from the one table the fixture merges too.
-        $cases[0].Expected += $script:WbtCodecPins + $script:WbtTrtEpPins + $script:WbtSourcePins
-        $cases[1].Expected += $script:WbtBazelToolPins
+        $cases[0].Expected += $script:WbtCodecPins + $script:WbtTrtEpPins + $script:WbtSourcePins + $script:WbtQnnSdkPins + $script:WbtQnnEpPins
+        $cases[1].Expected += $script:WbtBazelToolPins + $script:WbtQnnSdkPins + $script:WbtLitertLmGpuPins
+        $cases[2].Expected += $script:WbtQnnSdkPins
         foreach ($case in $cases) {
             $actual = Get-MediaBranchVersionArg -Branch $case.Branch -VersionTable $table
             $expectedKeys = @($case.Expected.Keys | Sort-Object) -join ','

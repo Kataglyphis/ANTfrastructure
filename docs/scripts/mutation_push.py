@@ -1,4 +1,4 @@
-"""A push's scope for the mutation gate: the files and recipes its ranges change, which entries need a WebGPU adapter or pwsh, and the coverage line.
+"""A push's scope for the mutation gate: the files and recipes its ranges change, which entries need a WebGPU adapter, pwsh or the Windows lane, and the coverage line.
 
 Does NOT cover a change that reaches a suite only through a file its command does not name, or a suite that needs a
 WebGPU adapter without the marker line: that suite runs here and fails the push on a host without one.
@@ -14,6 +14,7 @@ import shutil
 import subprocess
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from itertools import pairwise
 from typing import TypeVar
 
 E = TypeVar("E", bound=Mapping[str, object])
@@ -23,6 +24,10 @@ _PWSH_WORD = re.compile(r"(?<![\w./-])pwsh(?![\w.-])")
 _PWSH_MARKER = re.compile(r"\bt_skip_unless\b[^\n]*\bcommand -v pwsh\b")
 NEEDS_WEBGPU = "needs a WebGPU adapter"
 NEEDS_PWSH = "needs pwsh, which this host lacks"
+_LANE_MARKER = re.compile(r"^# mutation-gate: runs on the Windows lane$", re.MULTILINE)
+_SUITES = os.path.join("windows", "scripts", "tests")
+WINDOWS_LANE = "runs on the Windows lane"
+ON_WINDOWS = os.name == "nt"
 _RANGE = re.compile(r"[^\s.]+(?:\.[^\s.]+)*\.\.\.[^\s.]+(?:\.[^\s.]+)*")
 
 
@@ -164,3 +169,61 @@ def coverage_line(proved: int, selected: int, delegated: int, skipped: int, tota
         return f"coverage: proved {proved} of {total}: the whole manifest"
     return (f"coverage: proved {proved} of {selected} selected; {delegated} delegated to CI, {skipped} skipped by this host; "
             f"the manifest holds {total}, and only a full run proves them all")
+
+def lane_suites(test: str) -> list[str]:
+    """The suite file names an Invoke-Tests.ps1 or Invoke-HarnessSuite.ps1 command passes to -Only."""
+    try:
+        words = shlex.split(test)
+    except ValueError:
+        words = test.split()
+    names: list[str] = []
+    for flag, value in pairwise(words):
+        if flag == "-Only":
+            names += [n for n in value.split(",") if n]
+    return names
+
+
+def on_windows_lane(test: str, root: str) -> bool:
+    """Whether a suite the command names carries the lane marker."""
+    for name in lane_suites(test):
+        path = os.path.join(root, _SUITES, name)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                if _LANE_MARKER.search(fh.read()):
+                    return True
+    return False
+
+
+def split_lane(entries: Sequence[E], root: str) -> tuple[list[E], list[E]]:
+    """(entries any host proves, Windows-lane entries), keeping manifest order."""
+    verdict = {cmd: on_windows_lane(cmd, root) for cmd in {str(e["test"]) for e in entries}}
+    return ([e for e in entries if not verdict[str(e["test"])]],
+            [e for e in entries if verdict[str(e["test"])]])
+
+
+def lane_selection(entries: Sequence[E], root: str, windows_lane: bool, on_windows: bool,
+                   say: Callable[[str], None]) -> tuple[list[E], list[E]]:
+    """(entries to prove here, entries the Windows job proves); --windows-lane keeps only the lane's, off Windows none run."""
+    common, lane = split_lane(entries, root)
+    if windows_lane:
+        return lane, []
+    if on_windows or not lane:
+        return list(entries), []
+    for cmd in sorted({str(e["test"]) for e in lane}):
+        n = sum(1 for e in lane if str(e["test"]) == cmd)
+        say(f"  delegated {n} entr(ies) to the Windows job, {WINDOWS_LANE}: {cmd}")
+    return common, lane
+
+
+def flag_clash(in_place: bool, setup_script: str | None, workspace_root: str | None,
+               windows_lane: bool, delegate_webgpu: bool, shard: str | None) -> str | None:
+    """Name the first flag combination verify_mutations.py refuses, or None."""
+    for clash, message in (
+        (in_place and setup_script, "--setup-script requires disposable mirrors; omit --in-place"),
+        (in_place and workspace_root, "--workspace-root requires disposable mirrors; omit --in-place"),
+        (windows_lane and not ON_WINDOWS, "--windows-lane runs Pester and Win32 suites, which need a Windows host"),
+        (delegate_webgpu and shard, "--delegate-webgpu with --shard: CI is what the entries are delegated to"),
+    ):
+        if clash:
+            return message
+    return None

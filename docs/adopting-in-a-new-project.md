@@ -1,7 +1,7 @@
 # Adopting ANTfrastructure in a New Project
 
 The checklist for wiring a **new** project to the hub's tooling, which consumers import instead of
-copying: Windows container builds (Stevedore), Linux container builds (Rancher Desktop / CI), the
+copying: Windows container builds (Stevedore), Linux container builds (wslc / nerdctl / CI), the
 planner–executor agentic loop, reusable PowerShell modules and bash libraries, and CI composite
 actions. BeschleunigerBallett is the reference consumer: when a detail here is ambiguous, read how
 that repo does it.
@@ -306,7 +306,7 @@ Three rules, each learned by debugging:
   while the container keeps building. Name the run, leave `--rm` off, and take the verdict from
   `Wait-ContainerExit`.
 
-## 3. Linux container builds (Rancher Desktop / CI)
+## 3. Linux container builds (wslc / nerdctl / CI)
 
 Image: `ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest`.
 
@@ -775,8 +775,8 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | Need | Use | Defined in | Not |
 | --- | --- | --- | --- |
 | `docker.exe` discovery (Stevedore) | `Resolve-DockerExe` | [`WindowsContainerBuild.Reuse.psm1`](../windows/scripts/modules/WindowsContainerBuild.Reuse.psm1) | a hand-rolled candidate list |
-| `nerdctl` discovery (Rancher Desktop, never Stevedore's) | `Resolve-NerdctlExe` (`-AllowMissing` for a guard) | same file | `Get-Command nerdctl` plus a Rancher path per script |
-| A bash command in a Linux container from Windows: named volumes chowned by the run's image, `-Privileged`, `-Device`, `-Env`, `-ExtraMount` | `Invoke-InLinuxContainerBuild` | [`WindowsBuildSweep.Common.psm1`](../windows/scripts/modules/WindowsBuildSweep.Common.psm1), [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#use-nerdctl-not-docker) | a hand-built `nerdctl run` with its own volume chown |
+| `nerdctl` discovery for a Linux host (never Stevedore's) | `Resolve-NerdctlExe` (`-AllowMissing` for a guard) | same file | `Get-Command nerdctl` per script |
+| A bash command in a Linux container from Windows (`-Engine wslc`): named volumes chowned by the run's image, `-Env`, `-ExtraMount`; `-Privileged` and `-Device` on a nerdctl engine only | `Invoke-InLinuxContainerBuild` | [`WindowsBuildSweep.Common.psm1`](../windows/scripts/modules/WindowsBuildSweep.Common.psm1), [`linux-containers-on-windows.md`](linux-containers-on-windows.md#which-tool-drives-which-engine) | a hand-built `nerdctl run` with its own volume chown |
 | `--isolation process` and friends | `Get-ContainerIsolationArgs` | same file | inline flags |
 | Container teardown | `Remove-BuildContainerSafe` | same file | `docker rm -f`, which misses the wcifs teardown lock |
 | Bind-mount probe, artifact delivery | `Test-ContainerBindMount`, `Test-BuildArtifactsDelivered` | same file | assuming a green build delivered something |

@@ -23,13 +23,15 @@ function(kataglyphis_configure_corrosion_target rust_target)
     set(rust_cxx c++)
   endif()
   if(WIN32)
+    # Rust std's native-static-libs; 1.100 added synchronization (WaitOnAddress, WakeByAddress*).
     target_link_libraries(
       ${rust_target}
       INTERFACE kernel32
                 ntdll
                 userenv
                 ws2_32
-                dbghelp)
+                dbghelp
+                synchronization)
     set(debug_cflags "/MDd /D_DEBUG")
     set(debug_cxxflags "/MDd /D_DEBUG /D_ITERATOR_DEBUG_LEVEL=2")
     # clang-cl ASan uses the release CRT in both languages.

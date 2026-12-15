@@ -162,4 +162,16 @@ Describe 'Driver contract: TORCH_ROCM reaches Dockerfile.torch on the rocm lane 
         Assert-Equal '' (@($new | Where-Object { $sent.rocm[$_] -cne $pins[$_] }) -join ',') 'rocm must forward these with their versions.env values'
         Assert-Equal '0,0' (('', 'nvidia' | ForEach-Object { $sent[$_].Count }) -join ',') 'cpu, nvidia: no torch build-arg even with the full pin table'
     }
+
+    It 'the build venv''s cmake comes from tool-pins.env to the rocm torch stage alone, and stays out of the baked versions.env' {
+        $tool = @{ TORCH_ROCM_CMAKE_VERSION = '4.4.5' }
+        Assert-Equal '4.4.5' (Get-BkRocmStageArg -Variant 'rocm' -Stage 'torch' -ToolPinTable $tool)['TORCH_ROCM_CMAKE_VERSION'] 'rocm torch'
+        foreach ($c in @(@{ V = ''; S = 'torch' }, @{ V = 'nvidia'; S = 'torch' }, @{ V = 'rocm'; S = 'media-core' })) {
+            Assert-False (Get-BkRocmStageArg -Variant $c.V -Stage $c.S -ToolPinTable $tool).ContainsKey('TORCH_ROCM_CMAKE_VERSION') "'$($c.V)' $($c.S)"
+        }
+        $pin = (ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\tool-pins.env'))['TORCH_ROCM_CMAKE_VERSION']
+        $text = Get-TorchDockerfileText
+        Assert-Equal 1 ([regex]::Matches($text, '(?m)^ARG TORCH_ROCM_CMAKE_VERSION=')).Count 'one ARG, so no global or cpu/nvidia stage re-keys on it'
+        Assert-Match "(?m)^ARG TORCH_ROCM_CMAKE_VERSION=$([regex]::Escape($pin))\s*$" $text 'its default is the tool-pins.env value'
+    }
 }

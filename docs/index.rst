@@ -149,6 +149,13 @@ Common development targets:
    failure-modes
    linux-cross-failures
    windows-failures
+   windows-layer-failures
+   windows-stall-failures
+   windows-gpu-ml-failures
+   windows-media-failures
+   windows-cross-failures
+   windows-compile-failures
+   windows-script-failures
    other-failures
    adopting-in-a-new-project
    data-repositories
@@ -186,7 +193,7 @@ Common development targets:
    sccache-standard
    runtime-services
    gstreamer-tensor-inference
-   rancher-desktop-linux-containers
+   linux-containers-on-windows
    linux-reference
 
 .. toctree::

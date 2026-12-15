@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # Helpers over fakes and the RUN's wiring; flutter on a Windows host and the image build are not covered.
@@ -43,11 +45,13 @@ BeforeAll {
             New-FakePe (Join-Path $rel 'flet.exe') $Machine
             Set-Content -LiteralPath (Join-Path $rel 'flutter_windows.dll') -Value 'dll'
         }
-        if ($line -eq 'build web --wasm --release') {
-            $web = Join-Path $ClientDir 'build/web'
-            New-Item -ItemType Directory -Path $web -Force | Out-Null
-            Set-Content -LiteralPath (Join-Path $web 'main.dart.wasm') -Value 'wasm'
-        }
+        if ($line -eq 'build web --wasm --release') { Write-TestFileTree -Root $ClientDir -Files @{ 'build/web/main.dart.wasm' = 'wasm' } }
+    }
+
+    # Build-FletClient for amd64 on an X64 host, against the shared lock.
+    function script:Invoke-FletAmd64Build([string]$ClientDir, [string]$Flutter, [string]$Python, [string]$TrimScript) {
+        Build-FletClient -ClientDir $ClientDir -Flutter $Flutter -Python $Python -TrimScript $TrimScript -Lock $script:lock `
+            -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' })
     }
 
     function script:New-ScratchDir([string]$Name) {
@@ -176,8 +180,7 @@ Describe 'Build-FletClient over fakes' {
 
     It 'trims, locks and builds both clients in order, and returns the Release folder' {
         $client = New-ScratchDir 'client-ok'
-        $release = Build-FletClient -ClientDir $client -Flutter 'flutter.bat' -Python 'python3' -TrimScript 'trim-ok.py' -Lock $script:lock `
-            -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' })
+        $release = Invoke-FletAmd64Build $client 'flutter.bat' 'python3' 'trim-ok.py'
         $release | Should -Match 'build[\\/]windows[\\/]x64[\\/]runner[\\/]Release$'
         (Join-Path $release 'flet.exe') | Should -Exist
         Assert-SameLock (Join-Path $client 'pubspec.lock')
@@ -194,6 +197,29 @@ Describe 'Build-FletClient over fakes' {
         $arm = [pscustomobject]@{ Arch = 'arm64'; PeMachine = [uint16]0xAA64; HostArchitecture = 'Arm64' }
         Get-ErrorText { Build-FletClient -ClientDir $client -Flutter 'flutter.bat' -Python 'python3' -TrimScript 'trim-arm.py' -Lock $script:lock -Target $arm } |
             Should -Match 'is PE machine 0x8664, not 0xAA64'
+    }
+}
+
+Describe 'Build-FletClient with tools that print' {
+    BeforeAll {
+        # Stand-ins that print like flutter and the trim; the real helpers must keep their output out of the result.
+        function script:Invoke-ChattyFlutter {
+            $tool = @($args | Where-Object { $_ -ne '--suppress-analytics' })
+            Write-Output "Running flutter $tool in client..."
+            Write-FakeFlutterOutput -ClientDir (Get-Location).Path -Arguments $tool
+            $global:LASTEXITCODE = 0
+        }
+        function script:Invoke-ChattyPython {
+            Write-Output 'trimmed 3 files'
+            $global:LASTEXITCODE = 0
+        }
+    }
+
+    It 'returns the Release folder alone when its tools print' {
+        $client = New-ScratchDir 'client-chatty'
+        $release = Invoke-FletAmd64Build $client 'Invoke-ChattyFlutter' 'Invoke-ChattyPython' 'trim-chatty.py'
+        @($release).Count | Should -Be 1
+        $release | Should -Match 'build[\\/]windows[\\/]x64[\\/]runner[\\/]Release$'
     }
 }
 
@@ -223,25 +249,31 @@ Describe 'windows/Dockerfile: the final RUN builds the amd64 client into the pat
         $script:dockerfile = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows/Dockerfile')
     }
 
-    It 'mounts the builder, its helper and modules, the trim and the lock from the repo, and caches pub' {
+    It 'mounts the builder, its helper and modules, the trim and the lock from the repo, and keeps pub off a cache mount' {
         $needles = @(
             'source=windows/scripts/build/Install-FletClient.ps1,target=C:\temp\flet\scripts\build\Install-FletClient.ps1',
             'source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\temp\flet\scripts\modules\WindowsScripts.Shared.psm1',
             'source=windows/scripts/modules/WindowsTargetArch.Common.psm1,target=C:\temp\flet\scripts\modules\WindowsTargetArch.Common.psm1',
             'source=windows/scripts/build/Save-PinnedTarball.ps1,target=C:\temp\flet\scripts\build\Save-PinnedTarball.ps1',
             'source=linux/scripts/06-packaging/flet-client-trim.py,target=C:\temp\flet\flet-client-trim.py',
-            'source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=C:\temp\flet\flet-client.pubspec.lock',
-            'type=cache,target=C:\flet-client-pub,id=flet-client-pub-winamd64'
+            'source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=C:\temp\flet\flet-client.pubspec.lock'
         )
         foreach ($needle in $needles) { $script:dockerfile.Contains($needle) | Should -BeTrue -Because $needle }
+        # pub's create-then-rename fails on a cache mount (os error 3); see docs/windows-script-failures.md
+        $script:dockerfile.Contains('type=cache,target=C:\flet-client-pub') | Should -BeFalse
     }
 
-    It 'runs the amd64 builder with the image venv python and the mounted trim and lock' {
-        $call = "& 'C:\temp\flet\scripts\build\Install-FletClient.ps1' -Arch amd64 -Python 'C:\opt\OrchestrANT\.venv\Scripts\python.exe' " +
+    It 'runs the amd64 builder with the host CPython every lane has, and the mounted trim and lock' {
+        $call = "& 'C:\temp\flet\scripts\build\Install-FletClient.ps1' -Arch amd64 -Python `"`$env:PYTHON_BUILD_BIN\python.exe`" " +
             "-Destination 'C:\opt\flet-client' -TrimScript 'C:\temp\flet\flet-client-trim.py' " +
             "-LockFile 'C:\temp\flet\flet-client.pubspec.lock'"
         $script:dockerfile.Contains($call) | Should -BeTrue
-        $script:dockerfile.Contains("`$env:PUB_CACHE = 'C:\flet-client-pub'; ``") | Should -BeTrue
+        $script:dockerfile.Contains("`$env:PUB_CACHE = 'C:\temp\flet-pub'; ``") | Should -BeTrue
+
+        # The cross lane drops the torch stage, so its OrchestrANT venv is not there to run the trim.
+        $script:dockerfile.Contains('OrchestrANT\.venv') | Should -BeFalse
+        $toolchain = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows/Dockerfile.toolchain-builder')
+        $toolchain | Should -Match '(?m)^ENV PYTHON_BUILD_BIN="C:\\temp\\cpython\\PCbuild\\amd64"'
     }
 
     It 'names the client trees the builder writes, under the default destination' {

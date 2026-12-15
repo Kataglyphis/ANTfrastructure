@@ -86,6 +86,39 @@ jobs:
           path: logs/windows-tests/
           if-no-files-found: error
 
+  # The Linux mutation shards delegate the recipes whose suite needs Pester or Win32 here; docs/mutation-gate.md#the-windows-lane
+  mutations-windows:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read pinned Python version
+        id: python
+        shell: pwsh
+        run: |
+          $pin = [regex]::Match((Get-Content -Raw -LiteralPath 'linux/scripts/01-core/versions.env'), '(?m)^PYTHON_VERSION=(\d+\.\d+)\.').Groups[1].Value
+          if (-not $pin) { throw 'missing pinned Python version' }
+          "version=$pin" >> $env:GITHUB_OUTPUT
+
+      - name: Install pinned Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python.outputs.version }}
+
+      - name: Ensure Pester >= 6.2
+        shell: pwsh
+        run: |
+          $installer = (Resolve-Path -LiteralPath 'windows/scripts/modules/WindowsCi.ModuleBootstrap.psm1').Path
+          Import-Module $installer -ErrorAction Stop
+          $null = Install-PinnedPowerShellModule -Name Pester -Version '6.2' -Minimum -SkipPublisherCheck
+
+      - name: Mutation gate, Windows lane
+        shell: pwsh
+        run: |
+          python docs/scripts/verify_mutations.py --windows-lane
+          if ($LASTEXITCODE -ne 0) { throw "Windows-lane mutation gate failed (exit $LASTEXITCODE)" }
+
   # Patches against their pinned upstreams on every versions.env change; a bump still needs one local full chain.
   patch-drift:
     runs-on: windows-2025

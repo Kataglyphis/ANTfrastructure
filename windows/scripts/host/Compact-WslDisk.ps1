@@ -2,7 +2,7 @@
 # No pwsh-7 version directive and no pwsh-7 syntax: a fresh Administrator shell is Windows PowerShell 5.1.
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# Compacts a WSL distro's ext4.vhdx once and leaves it sparse: see docs/rancher-desktop-linux-containers.md § Getting disk space back from WSL
+# Compacts a WSL distro's ext4.vhdx once and leaves it sparse: see docs/linux-containers-on-windows.md § Getting disk space back from WSL
 
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
 param(
@@ -107,26 +107,13 @@ function Wait-WslStopped {
     }
 }
 
-function Get-AllocatedBytes {
-    param([string]$Path)
-    if (-not ('WslDisk.NativeMethods' -as [type])) {
-        Add-Type -Namespace WslDisk -Name NativeMethods -MemberDefinition @'
-[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-public static extern uint GetCompressedFileSizeW(string lpFileName, out uint lpFileSizeHigh);
-'@
-    }
-    $high = [uint32]0
-    $low = [WslDisk.NativeMethods]::GetCompressedFileSizeW($Path, [ref]$high)
-    return [long]$high * 4294967296L + [long]$low
-}
-
 function Get-VhdxState {
     param([string]$Path)
     $file = Get-Item -LiteralPath $Path
     $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($file.FullName))
     return [pscustomobject]@{
         LengthBytes = [long]$file.Length
-        AllocatedBytes = Get-AllocatedBytes -Path $file.FullName
+        AllocatedBytes = Get-FileAllocatedBytes -Path $file.FullName
         Sparse = [bool]($file.Attributes -band [IO.FileAttributes]::SparseFile)
         Drive = $drive.Name.TrimEnd('\')
         FreeBytes = [long]$drive.AvailableFreeSpace

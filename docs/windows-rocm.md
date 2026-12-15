@@ -384,8 +384,16 @@ plugin was ORT code built by Microsoft, which the ORT single-source rule forbids
 **Why the static plugin (`onnxruntime_WEBGPU_STATIC_PLUGIN=ON`) and not the separate plugin DLL.**
 - Since 2026-11-08 the EP is the plugin code (`onnxruntime_USE_EP_API_ADAPTERS=ON`), the
   plugin EP system's form, linked into `onnxruntime.dll` (new in ORT 1.31.0). ORT registers it
-  at environment creation, so `get_available_providers()` lists `WebGpuExecutionProvider` in
-  every interpreter and GenAI sees it with no extra call, as with the in-tree EP before it.
+  at environment creation, in every interpreter, with no extra call.
+- It is a plugin, so `get_available_providers()` never lists it: ORT 1.31.1 reports
+  `WebGpuExecutionProvider` there only without the adapters switch. A session binds it through
+  `get_ep_devices()` and `add_provider_for_devices()`. GenAI 0.19 does the same for its
+  `webgpu` provider. With no device it falls back to ORT's legacy append, which answers
+  `WebGPU execution provider is not supported in this build`.
+- Both gates prove the registration as the Linux lane does. The first unregister succeeds, and
+  the second fails with ORT's exact "was not registered" text (`Get-OrtPluginRegistrationPython`).
+  The wheel gate needs that proof. The rocm-check also accepts the device-less outcomes above,
+  but only beside the proof and with zero WebGPU devices.
 - The separate plugin DLL (`--use_webgpu shared_lib`) would need a
   `register_execution_provider_library` call in each consumer and in GenAI. The configure gate
   (`Get-OrtWebGpuConfigureFinding`) fails a build without both switches.
@@ -715,7 +723,7 @@ This feature does **not** use ROCm or HIP. For Windows, LiteRT has only the WebG
    - on rocm, the three source-built DLLs from `C:\llm\bazel-bin`;
    - on rocm, the DXC DLLs and licences from `C:\bzl\external\directx_shader_compiler`.
 
-On cpu and nvidia, the Bazel command is `build //runtime/engine:litert_lm_main --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3 --@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3`, and the ROCm env is not touched. The rules_rust flag reaches LiteRT-LM's Rust crates in the target configuration only.
+On cpu and nvidia, the Bazel command is `build //runtime/engine:litert_lm_main --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3 --copt=-DHWY_DISABLED_TARGETS=(HWY_AVX10_2|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_AVX3_DL|HWY_AVX3) --@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3`, and the ROCm env is not touched. The Highway copt turns the AVX-512 targets off, see [windows-media-failures.md](windows-media-failures.md). The rules_rust flag reaches LiteRT-LM's Rust crates in the target configuration only.
 
 **Pins.** Three keys in `linux/scripts/01-core/versions.env`, all tied to `LITERT_LM_VERSION`:
 - `LITERT_LM_WEBGPU_DAWN_SHA256`: the git-LFS oid of `prebuilt/windows_x86_64/webgpu_dawn.dll` at the tag;
@@ -816,6 +824,17 @@ The installer resolves its modules from `-ModuleRoot`, which defaults to the che
 
 It never calls `torch.cuda`, and `torch.cuda.is_available()` is False in the container by design.
 
+### The build venv's cmake
+
+The build venv installs cmake at `TORCH_ROCM_CMAKE_VERSION`, not the newest one torch's `requirements-build.txt` allows. The pin lives in `tool-pins.env`. The driver sends it to the rocm torch stage alone. In `versions.env` it would be baked into `windows\generated\versions.env`, which re-keys every stage from base up.
+
+- C and C++ compile with clang-cl (MSVC frontend). HIP must compile with clang++ (GNU frontend), because clang-cl has no AMDGPU offload.
+- Torch 2.15's `cmake/public/LoadHIP.cmake` forces that mix: it skips HIP compiler detection and sets the HIP frontend to `GNU`.
+- CMake 4.5 added a frontend check to the include guard of `Modules/Platform/Windows-Clang.cmake`. It runs on every later `enable_language()`, so `enable_language(HIP)` stops with `mixed frontend variants ... This is not supported`. CMake 4.4 runs the check once, before HIP exists.
+- So the pin stays below 4.5. A test in `Torch.RocmSourceBuild.Tests.ps1` holds it there, a Renovate rule offers only 4.4.x, and `bump_versions.py` leaves it alone.
+
+Lift the cap only after a torch pin whose `LoadHIP.cmake` configures under the newer CMake.
+
 ### The LiteRT extra
 
 `ai-edge-litert` is LiteRT's Python package with its prebuilt WebGPU accelerator `libLiteRtWebGpuAccelerator.dll` (Dawn statically linked), so it works on any vendor's D3D12 GPU; it is on the rocm lane by owner decision, and `rocm-checks\Torch.ps1` requires it.
@@ -864,7 +883,7 @@ at `C:\bkmnt\free-threaded-twins.txt`.
 - The second configure: `CMAKE_ARGS` drops the GIL pass's cached Python results. It names the free-threaded
   headers and library with forward slashes, since scikit-build-core splits it the POSIX way.
 - The gates: `BUILD_PYTHON:BOOL=ON` and the define on `build.ninja` lines. The wheel is `cpXY-cpXYt`, and its
-  modules import `python3XYt.dll` alone. `import torch` must leave the GIL off.
+  modules import `python3XYt.dll` alone. `_C.pyd` is a stub with no Python import. So the torch script takes `torch_python.dll` as the importer; the shared gate stays as it is, since toolchain and media mount it. `import torch` must leave the GIL off.
 - Where it goes: `C:\torch-rocm-wheels-free-threaded` in the `torch-rocm-wheels` stage, then the image's
   free-threaded store. Owner decision 2026-12-07: ship it, as Linux does. `rocm-1` mounts the directory.
   `Install-TorchRocm.ps1` copies the twin into `PYTHON_WHEELS_FREE_THREADED`. It must be the one
@@ -874,6 +893,12 @@ at `C:\bkmnt\free-threaded-twins.txt`.
   have installed that distribution from a local chain wheel (PEP 610 `direct_url.json`). So the rocm torch
   counts and the PyPI numpy does not. Each twin loads with the GIL off. The app venv's `_rocm_sdk_*\bin`
   is on the DLL path.
+
+- The room: the twin runs in the GIL pass's
+  [20 GB scratch](windows-build-resources.md#the-20-gb-run-scratch). A second rocm trio, copied out of uv's
+  unpack, filled it once. So the GIL wheel's build copy goes once its staged copy matches. The twin's uv
+  hardlinks instead of copying, and only inside the twin. The trio downloads go once the twin venv has them.
+  The twin wheel moves to its store instead of being copied, since 0.4 GB is left. Each step logs `scratch free`.
 
 Tests: `Torch.RocmFreeThreadedTwin.Tests.ps1` configures the include in a CMake fixture, and
 `Torch.RocmFreeThreadedShip.Tests.ps1` covers the store step and the smoke's expected set. Only a rocm-lane

@@ -33,6 +33,7 @@ Describe 'GStreamer cargo environment ownership' {
         $text = 'function Invoke-GstCargoFixture {' + @'
 $resolvedBuildDir = $State.BuildDir
 $rsSrcDir = $State.SourceDir
+$scriptAssetRoot = $State.BuildDir
 $rsEnv = [ordered]@{ GIT_SSL_NO_VERIFY = $null; ANT_CARGO_SCOPE = 'cargo' }
 $rsPlan = @{ Args = @('build', '--locked'); Env = $rsEnv }
 $GstVersion = 'fixture'
@@ -45,6 +46,7 @@ $GstVersion = 'fixture'
             } -Body { param($state)
                 $module = @{ Text = $state.Text; FunctionName = @('Invoke-GstCargoFixture'); FixtureState = $state; Prelude = @'
 function Invoke-GitClone { param($RepoUrl, $Tag, $SourceDir) if ($State.CloneFailure) { throw 'fixture clone failed' } }
+function Invoke-GstRustPatchFolder { param($PatchDir, $SourceDir) }
 function Get-GstRustSourceMirrorConfig { param($CargoLock) 'mirror-config' }
 function log { param($Text) }
 '@ }

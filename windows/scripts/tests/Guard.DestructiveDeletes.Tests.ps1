@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
 
@@ -152,17 +154,26 @@ Start-Service buildkitd
 }
 
 function Invoke-ReclaimFixture {
-    param([string]$ScriptPath, [switch]$ApplyChanges, [switch]$PlanUnsafe, [switch]$FreshUnsafe, [switch]$DaemonPrune)
+    param([string]$ScriptPath, [switch]$ApplyChanges, [switch]$PlanUnsafe, [switch]$FreshUnsafe, [switch]$DaemonPrune,
+        [switch]$Store, [switch]$HuskFails)
 
     . $ScriptPath
-    $fixture = @{ Deleted = @(); Daemons = @(); Scans = 0; Rules = @(); Messages = @() }
+    $fixture = @{ Deleted = @(); Husks = @(); Daemons = @(); Scans = 0; Rules = @(); Messages = @() }
     $settings = @{ Apply = $ApplyChanges; StoreHusksOnly = -not $DaemonPrune; NoDaemonPrune = $false; AllowDuringBuild = $false; TempOlderThanDays = 7; KeepGB = 100 }
     foreach ($setting in $settings.GetEnumerator()) { Set-Variable -Name $setting.Key -Value $setting.Value -Scope Local }
     function Say { param($m, $c); $fixture.Messages += $m }
     function Get-ReclaimPlan {
         param($Rules)
         $fixture.Rules = @($Rules)
-        [pscustomobject]@{ Path = 'C:\ProgramData\Docker.bak-fixture'; What = 'fixture'; AgeDays = 30; SizeGB = 1; Linked = [bool]$PlanUnsafe }
+        $path = if ($Store) { 'C:\ProgramData\Docker.bak-20200101-000000' } else { 'C:\Windows\Temp\scratch-fixture' }
+        [pscustomobject]@{ Path = $path; What = 'fixture'; AgeDays = 30; SizeGB = 1; Linked = [bool]$PlanUnsafe; Store = [bool]$Store
+            Eligible = -not $PlanUnsafe; Reason = $(if ($PlanUnsafe) { 'fixture refusal' } else { '' }) }
+    }
+    function Remove-StoreHusk {
+        param($Path, [switch]$UseBackupPrivileges)
+        if ($HuskFails) { throw 'fixture husk failure' }
+        $fixture.Husks += "${Path}:$UseBackupPrivileges"
+        [pscustomobject]@{ Files = 1; Directories = 1; Links = 0; Bytes = 1GB }
     }
     function Test-Protected { param($Path); return $false }
     function Test-HasReparsePoint { param($Path); $fixture.Scans++; return [bool]$FreshUnsafe }
@@ -177,7 +188,7 @@ function Invoke-ReclaimFixture {
     function buildctl { $fixture.Daemons += "buildctl:$($args -join ' ')"; $LASTEXITCODE = 0 }
 
     $result = Invoke-FreeDiskSpace
-    [pscustomobject]@{ ExitCode = $result; Deleted = @($fixture.Deleted); Daemons = @($fixture.Daemons); Scans = $fixture.Scans; Rules = $fixture.Rules; Messages = $fixture.Messages }
+    [pscustomobject]@{ ExitCode = $result; Deleted = @($fixture.Deleted); Husks = @($fixture.Husks); Daemons = @($fixture.Daemons); Scans = $fixture.Scans; Rules = $fixture.Rules; Messages = $fixture.Messages }
 }
 
 Describe 'Clear-DiskSpace.ps1: what it cleans, and what it refuses to' {
@@ -212,7 +223,7 @@ Describe 'Clear-DiskSpace.ps1: what it cleans, and what it refuses to' {
         foreach ($never in @('Program Files', 'sccache', 'ccache', '\.cargo', '\.vscode', 'scoop', 'Downloads', 'Package Cache')) {
             Assert-False ($roots -match $never) "the allowlist reaches something it must never touch: $never"
         }
-        # Every live-directory rule must be age-gated; only the dead husks may be 0.
+        # Every live-directory rule must be age-gated, the husks by their rename stamp.
         foreach ($r in ($rules | Where-Object { $_.Root -match 'Temp' })) {
             Assert-True ($r.MinAgeDays -ge 1) "temp rule is not age-gated: $($r.Root)"
         }
@@ -225,25 +236,35 @@ Describe 'Clear-DiskSpace.ps1: what it cleans, and what it refuses to' {
         foreach ($rule in $rules) {
             Assert-Equal 'C:\ProgramData' $rule.Root
             Assert-Equal 'Directory' $rule.Kind
-            Assert-Equal 0 $rule.MinAgeDays
+            Assert-Equal 7 $rule.MinAgeDays
+            Assert-True $rule.Store "the husk rule lost its store flag: $($rule.Leaf)"
         }
     }
 
     It 'store-husks-only reports without deleting or calling either daemon' {
-        $result = Invoke-ReclaimFixture -ScriptPath $reclaim
+        $result = Invoke-ReclaimFixture -ScriptPath $reclaim -Store
         Assert-Equal 0 $result.ExitCode
-        Assert-Equal 0 $result.Deleted.Count
+        Assert-Equal 0 ($result.Deleted.Count + $result.Husks.Count)
         Assert-Equal 0 $result.Daemons.Count
         Assert-Equal 3 $result.Rules.Count
     }
 
-    It 'store-husks-only apply deletes a safe fixture without daemon GC' {
-        $result = Invoke-ReclaimFixture -ScriptPath $reclaim -ApplyChanges
+    It 'store-husks-only apply deletes a husk without following links and without daemon GC' {
+        $result = Invoke-ReclaimFixture -ScriptPath $reclaim -ApplyChanges -Store
         Assert-Equal 0 $result.ExitCode
-        Assert-Equal 'C:\ProgramData\Docker.bak-fixture' ($result.Deleted -join '|')
+        Assert-Equal 'C:\ProgramData\Docker.bak-20200101-000000:True' ($result.Husks -join '|')
+        Assert-Equal 0 $result.Deleted.Count 'a store husk reached the link-following Remove-Item'
         Assert-Equal 0 $result.Daemons.Count
-        Assert-Equal 1 $result.Scans
+        Assert-Equal 0 $result.Scans 'a husk is unlinked node by node, so the whole-tree link scan is not its gate'
         Assert-Equal 3 $result.Rules.Count
+    }
+
+    It 'keeps an ineligible husk and fails loudly when a husk deletion fails' {
+        $kept = Invoke-ReclaimFixture -ScriptPath $reclaim -ApplyChanges -Store -PlanUnsafe
+        Assert-Equal 0 $kept.ExitCode
+        Assert-Equal 0 ($kept.Deleted.Count + $kept.Husks.Count)
+        $failed = Invoke-ReclaimFixture -ScriptPath $reclaim -ApplyChanges -Store -HuskFails
+        Assert-Equal 1 $failed.ExitCode 'a failed husk deletion ended green'
     }
 
     It 'keeps the daemon report read-only until Apply, then prunes before deleting' {
@@ -253,7 +274,8 @@ Describe 'Clear-DiskSpace.ps1: what it cleans, and what it refuses to' {
 
         $apply = Invoke-ReclaimFixture -ScriptPath $reclaim -DaemonPrune -ApplyChanges
         Assert-Equal 'docker:system df,buildctl:prune --free-storage 107375,docker:image prune -f' ($apply.Daemons -join ',')
-        Assert-Equal 'C:\ProgramData\Docker.bak-fixture' ($apply.Deleted -join ',')
+        Assert-Equal 'C:\Windows\Temp\scratch-fixture' ($apply.Deleted -join ',')
+        Assert-Equal 1 $apply.Scans 'the link scan no longer runs right before a Remove-Item'
     }
 
     It 'refuses an unreadable descendant rather than treating it as link-free' {
@@ -338,18 +360,25 @@ Describe 'Clear-DiskSpace.ps1: what it cleans, and what it refuses to' {
     It 'is report-only by default and never deletes without -Apply' {
         Assert-True (Test-Path $reclaim) "reclaim script not found at $reclaim"
         $raw = Get-Content -Raw $reclaim
-        # The delete must stay below the -Apply gate, where the report path has already exited.
-        $applyGate = $raw.IndexOf('if (-not $Apply)')
-        $delete = $raw.IndexOf('Remove-Item -LiteralPath $t.Path')
+        # The deletion loop must stay below the -Apply gate, where the report path has already exited.
+        $main = (Get-ScriptFunctionDefinition -ScriptPath $reclaim -FunctionName 'Invoke-FreeDiskSpace').ToString()
+        $applyGate = $main.IndexOf('if (-not $Apply)')
+        $delete = $main.IndexOf('Invoke-ReclaimDeletion')
         Assert-True ($applyGate -gt 0) 'the -Apply gate is gone'
-        Assert-True ($delete -gt $applyGate) 'a delete now sits ABOVE the -Apply gate'
+        Assert-True ($delete -gt $applyGate) 'the deletion loop now runs ABOVE the -Apply gate'
+        Assert-Equal 2 ([regex]::Matches($raw, '\bInvoke-ReclaimDeletion\b').Count) 'the deletion loop gained a caller'
+        Assert-Equal 1 ([regex]::Matches($raw, 'Remove-Item -LiteralPath').Count) 'a Remove-Item appeared outside the deletion loop'
+        Assert-Equal 2 ([regex]::Matches($raw, '\bRemove-StoreHusk\b').Count) 'the husk delete gained a caller'
+        Assert-Equal 1 ([regex]::Matches($raw, '\bRemove-HostTreeNoFollow\b').Count) 'the no-follow delete gained a caller'
+        Assert-Match 'Remove-Item -LiteralPath \$t\.Path' (Get-ScriptFunctionDefinition -ScriptPath $reclaim -FunctionName 'Invoke-ReclaimDeletion').ToString()
     }
 
     It 'honours the linked flag at delete time, not just in the report' {
         $raw = Get-Content -Raw $reclaim
         Assert-Match 'Test-HasReparsePoint' $raw 'the reparse-point check is gone from the reclaim script'
         Assert-Match '\$t\.Linked' $raw 'the delete loop no longer honours the reparse-point check'
-        Assert-Match 'Test-Protected \$t\.Path' $raw 'the delete loop no longer re-checks the protected roots'
+        Assert-Match 'Test-ReclaimTargetRefused \$t ' (Get-ScriptFunctionDefinition -ScriptPath $reclaim -FunctionName 'Invoke-ReclaimDeletion').ToString() 'the delete loop no longer re-checks the protected roots'
+        Assert-Match 'Test-Protected \$Entry\.Path' (Get-ScriptFunctionDefinition -ScriptPath $reclaim -FunctionName 'Test-ReclaimTargetRefused').ToString() 'the refusal no longer asks the protected roots'
     }
 
     It 'runs on pwsh 7 like the rest of the repo' {

@@ -142,6 +142,9 @@ function Get-MediaBranchVersionArg {
                 LITERT_LM_WEBGPU_DAWN_SHA256        = Get-VersionTableValue $VersionTable 'LITERT_LM_WEBGPU_DAWN_SHA256'
                 LITERT_LM_DAWN_SOURCE_SHA256        = Get-VersionTableValue $VersionTable 'LITERT_LM_DAWN_SOURCE_SHA256'
                 LITERT_LM_DXC_ZIP_SHA256            = Get-VersionTableValue $VersionTable 'LITERT_LM_DXC_ZIP_SHA256'
+                # Build-LitertLmBazel.ps1 swaps LiteRT-LM's Highway pin for this one (clang 22+ cannot compile 1.3.0).
+                LITERT_LM_HIGHWAY_VERSION           = Get-VersionTableValue $VersionTable 'LITERT_LM_HIGHWAY_VERSION'
+                LITERT_LM_HIGHWAY_SHA256            = Get-VersionTableValue $VersionTable 'LITERT_LM_HIGHWAY_SHA256'
                 # Build-LitertLmBazel.ps1's tools, refused unless their SHA256 matches (hub #185).
                 LITERT_LM_BAZEL_WINDOWS_VERSION       = Get-VersionTableValue $VersionTable 'LITERT_LM_BAZEL_WINDOWS_VERSION'
                 LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256  = Get-VersionTableValue $VersionTable 'LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256'
@@ -199,6 +202,8 @@ function Get-MediaMergeVersionArg {
         'PROTOC_VERSION', 'JRE_VERSION',      # media-litert: litert-lm toolchain pins
         # media-litert: LiteRT-LM's Dawn and DXC pins, checked in-branch only.
         'LITERT_LM_WEBGPU_DAWN_SHA256', 'LITERT_LM_DAWN_SOURCE_SHA256', 'LITERT_LM_DXC_ZIP_SHA256',
+        # media-litert: the Highway pin that replaces LiteRT-LM's, checked in-branch only.
+        'LITERT_LM_HIGHWAY_VERSION', 'LITERT_LM_HIGHWAY_SHA256',
         # media-litert: the bazel tool pins (hub #185).
         'LITERT_LM_BAZEL_WINDOWS_VERSION', 'LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256', 'TEMURIN_JDK_WINDOWS_VERSION',
         'TEMURIN_JDK_WINDOWS_X64_SHA256', 'GIT_LFS_WINDOWS_VERSION', 'GIT_LFS_WINDOWS_AMD64_SHA256',
@@ -656,9 +661,21 @@ function Get-StageDiskFloorGb {
         'media-merge|merge'         { return 45 }   # mounts three branch trees at once
         # Classic lane: one run+commit does the whole chain, so it takes the heaviest floor.
         'media-core|media-builder'  { return 55 }
+        'Dockerfile\.base$'         { return 130 }  # a cold solve drains about 115 GB before its export
         'toolchain'                 { return 40 }
         default                     { return 40 }
     }
+}
+
+function Invoke-StageDiskReclaim {
+    # The delegated tasks reclaim as SYSTEM without UAC; see docs/windows-build-lanes.md#the-disk-floor-reclaims-before-it-refuses.
+    param([string]$Label, [string]$Drive, [int]$FloorGb, $FreeGb, [scriptblock]$Reclaim)
+    Write-Host "[$Label] ${FreeGb} GB free, below the ${FloorGb} GB floor: running the delegated reclaim" -ForegroundColor Yellow
+    Write-DriverRecord "[$Label] ${FreeGb} GB free, below the ${FloorGb} GB floor: delegated reclaim started"
+    $exit = & $Reclaim
+    $after = Get-DriveFreeSpaceGb -Drive $Drive
+    Write-DriverRecord "[$Label] delegated reclaim exit ${exit}: ${after} GB free on ${Drive}:"
+    return $after
 }
 
 function Assert-StageDiskHeadroom {
@@ -668,6 +685,7 @@ function Assert-StageDiskHeadroom {
         [Parameter(Mandatory)][AllowEmptyString()][string]$Label,
         [string]$Drive = 'C',
         [int]$FloorGb = 0,
+        [scriptblock]$Reclaim,
         [switch]$Force
     )
     if ($FloorGb -le 0) { $FloorGb = Get-StageDiskFloorGb -Label $Label }
@@ -683,10 +701,17 @@ function Assert-StageDiskHeadroom {
         Write-DriverRecord "[$Label] disk OK: ${freeGb} GB free on ${Drive}: (stage floor ${FloorGb} GB)"
         return
     }
+    if ($Reclaim -and -not $Force) {
+        $freeGb = Invoke-StageDiskReclaim -Label $Label -Drive $Drive -FloorGb $FloorGb -FreeGb $freeGb -Reclaim $Reclaim
+        if ($null -ne $freeGb -and $freeGb -ge $FloorGb) {
+            Write-DriverRecord "[$Label] disk OK after reclaim: ${freeGb} GB free on ${Drive}: (stage floor ${FloorGb} GB)"
+            return
+        }
+    }
     $msg = ("[$Label] C: has ${freeGb} GB free, below the ${FloorGb} GB this stage needs. Entering it anyway walks " +
         'into the band where hcsshim fails dishonestly, and the only escape (killing the solve) poisons a snapshot. ' +
-        'Reclaim first — docs/windows-builds.md § Store GC: admin `nerdctl --namespace buildkit rmi` on superseded ' +
-        'bk-* stage tags, then `buildctl prune --free-storage <MB above disk size>`.')
+        'Reclaim first: windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply (no elevation; ' +
+        'docs/windows-stevedore-and-docker.md § The reclaim ladder).')
     if ($Force) {
         Write-Warning "$msg Continuing because the host-check override was passed."
         Write-DriverRecord "[$Label] disk below floor: ${freeGb} GB free, floor ${FloorGb} GB; continued under the host-check override"

@@ -14,4 +14,20 @@ function Get-OrtWebGpuTestPython {
     return $python.Source
 }
 
-Export-ModuleMember -Function Get-OrtWebGpuTestPin, Get-OrtWebGpuTestPython
+# A fake onnxruntime_pybind11_state whose unregister answers as ORT 1.31.1's does for the listed plugins.
+function New-OrtWebGpuTestBinding {
+    param([Parameter(Mandatory)][string]$CapiDir, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Registered)
+    [void](New-Item -ItemType Directory -Force -Path $CapiDir)
+    $names = ($Registered | ForEach-Object { "'$_'" }) -join ', '
+    [IO.File]::WriteAllText((Join-Path $CapiDir 'onnxruntime_pybind11_state.py'), @"
+class Fail(Exception):
+    pass
+_registered = set([$names])
+def unregister_execution_provider_library(name):
+    if name not in _registered:
+        raise Fail("[ONNXRuntimeError] : 1 : FAIL : Execution provider library: %s was not registered." % name)
+    _registered.discard(name)
+"@)
+}
+
+Export-ModuleMember -Function Get-OrtWebGpuTestPin, Get-OrtWebGpuTestPython, New-OrtWebGpuTestBinding

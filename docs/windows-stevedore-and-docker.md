@@ -15,15 +15,18 @@ points into.
 
 ## Stevedore disk inventory
 
-From an elevated PowerShell 7 session, run the read-only inventory before deciding
-what can be reclaimed:
+Without elevation, read the storage through the delegated preview in
+[the next section](#delegated-maintenance-and-new-hosts); it needs no UAC prompt. From an
+elevated PowerShell 7 session, the read-only inventory shows the same store directly:
 
 ```pwsh
 .\windows\scripts\host\Get-StevedoreInventory.ps1
 ```
 
 It reports filesystem free space, BuildKit disk usage, and the images and
-containers in the BuildKit containerd namespace. `nerdctl` needs elevation on
+containers in the BuildKit containerd namespace. One JSON row per container shows its id,
+image, status and labels. A 25-character id belongs to a BuildKit build step, not to a
+`nerdctl run`; the delegated worker refuses ids it cannot classify. `nerdctl` needs elevation on
 the reference host. Use `-StevedoreNamespace`, `-BuildkitAddress`,
 `-ContainerdAddress`, `-NerdctlPath` and `-BuildctlPath` for a different host;
 the defaults point to the Stevedore installation and named pipes. A failed probe
@@ -36,143 +39,198 @@ removing anything.
 
 ## Delegated maintenance and new hosts
 
-The versioned `Install-StevedoreMaintenance.ps1` installs two fixed SYSTEM
-tasks under `\ANTfrastructureMaintenanceV2\`. An administrator approves the
-installation once; the selected ordinary Windows user can then request a
-preview or bounded cleanup without another UAC prompt. Agents may use this
-installed policy without asking for every tag again. This does not give the
-agent a general administrator token or let it submit commands to SYSTEM.
+The owner approves the delegation once per host, from an Administrator shell. After that the
+selected ordinary user can read the container build storage and reclaim it without a UAC prompt.
+An agent working as that user may do both on its own; the installation is the approval, and no
+tag needs a separate confirmation. Two fixed SYSTEM tasks under `\ANTfrastructureMaintenanceV2\`
+do the privileged work. The user can start them but cannot change what they run. This grants no
+general administrator token and no way to hand SYSTEM a command.
 
-### Retention policy
+### What the tasks read
 
-The fixed policy is intentionally narrower than `system prune`:
+`InspectBuildStorage` only reads. Its receipt holds:
 
-- Only the `buildkit` namespace is inspected. Every native query must succeed;
-  unknown identities, warnings or state refuse the entire action. The inventory
-  reads nerdctl's raw JSON `Name` and manifest `ID`, then inspects each distinct
-  manifest separately to bind its configuration ID. Display-table repository/tag
-  reconstruction loses digest-qualified names; configuration IDs are not manifest
-  selectors. Raw names and both identities remain in the preservation receipt.
-- A completed media-branch tag may retire only when its corresponding merged
-  Media tag exists and no retained container references its configuration or manifest ID.
-  The seven allowed stage names are `windows-media-core-onnx`,
-  `windows-media-core-ffmpeg`, `windows-media-core-opencv`,
-  `windows-media-core-hailo`, `windows-media-core`, `windows-media-litert` and
-  `windows-media-tvm`, under `local/kataglyphis:bk-`, with the existing CPU,
-  NVIDIA/ROCm and ARM64 suffixes. These complete intermediate images are not
-  archived; rebuilding them can take hours. Existence of a merged image is a
-  retention condition, not whole-product or device acceptance.
-- Only a stopped container carrying
-  `org.kataglyphis.antfrastructure.disposable=true` may retire. Our diagnostic
-  callers should add that label when creating an intentionally disposable
-  container. Legacy unmarked containers remain protected. The command does
-  not force removal and does not delete volumes or bind-mounted host data.
-  nerdctl can return an empty `State.Status` when no current task exists. Accept
-  that representation only with typed false `Running`, `Paused` and `Restarting`,
-  typed zero `Pid`/`ExitCode` and empty string `Error`/`StartedAt`/`FinishedAt`.
-  Derive `created` for selection without changing the raw inspection. This proves
-  no current task in the successful quiet query, not that it never ran. Both
-  delegated inventory and the canonical per-removal read refuse native stderr;
-  otherwise a failed task lookup can resemble task absence.
-- Current Final/Torch/Media, SDK/toolchain/base tags, unrelated tags and
-  compiler-cache mounts remain protected. Aliases and full before/after image
-  identities are compared; an in-use or unknown cache record refuses cleanup.
-- Filesystem cleanup is not part of this policy. Regular cache pruning uses
-  only the canonical `Clear-DiskSpace.ps1 -StevedoreOnly -RegularCache`, with
-  the existing 100-GiB free-space target and decimal-MB conversion. There is no
-  `--all`, service restart, containerd restart, force-stop or build cancellation.
+- free and total bytes of the store's drive;
+- BuildKit usage per record type, with the private idle bytes a prune can free;
+- every image and container in the `buildkit` containerd namespace, with full identities;
+- the renamed store husks under `ProgramData`, each with its verdict and reason;
+- the ladder preview: what each reclaim step would remove, or why it would be skipped;
+- `Issues`: what it could not classify. A report lists it; a reclaim run stops on it.
 
-`InspectBuildStorage` only reports. `ReclaimBuildStorage` applies this exact
-policy when below the target. When the target is already met, or no eligible
-images, containers or private regular cache remain, it records a no-op rather
-than repeating an exhausted prune. It measures actual free bytes afterwards;
-exit zero means maintenance completed, not that 100 GiB became available.
+The inventory reads nerdctl's raw JSON `Name` and manifest `ID`. It then inspects each distinct
+manifest on its own to bind the configuration ID. Display-table names lose digest-qualified
+aliases, and a configuration ID is not a manifest selector. Every query must succeed: a nonzero
+exit or any text on stderr refuses the whole snapshot.
 
-The tasks have no timer or low-space watcher. An agent can request them before
-the next build. Existing BuildKit GC is separate. Idle checks are observations,
-not a global engine transaction: coordinate other sessions, retain the
-per-operation checks, and never run maintenance beside a build.
+### The reclaim ladder
+
+`ReclaimBuildStorage` works through three steps, cheapest first. Each step plans from the newest
+snapshot.
+
+1. Leftovers, whenever present. These are stopped BuildKit build-step containers, stopped
+   containers labelled disposable, and eligible store husks. Nothing needs them.
+2. Cache, whenever idle cache is left. It prunes every unused private regular record. The call is
+   `Clear-DiskSpace.ps1 -StevedoreOnly -RegularCache -AllUnusedCache`. A prune with
+   `--free-storage` stops early; one left 445 GB of idle cache. With no idle cache left the step
+   is skipped, so an exhausted prune never repeats.
+3. Media branches, only below 150 GiB free. A completed media-branch image goes only
+   when its merged media image exists and no kept container uses it. Rebuilding one takes hours,
+   so this step comes last.
+
+The target is 150 GiB because a cold `Dockerfile.base` solve drains about 115 GB before its
+export. `Get-DelegatedFreeTargetGB` holds the number, and the driver's `base` floor is 130 GB.
+
+Every step runs the same way. A preview goes first, then an idle check and a fresh snapshot that
+must still match the plan. Then the step applies, and an after-snapshot follows. Every kept image,
+container, cache mount and husk must be unchanged, and every selected husk gone. Any difference
+fails the run. The receipt lists each step as applied or skipped, with the reason. Each step is
+recorded as `started` before it runs. If it throws, `result.json` keeps that start and every
+receipt before it. Exit zero means the ladder finished. `target_met` says whether 150 GiB is free.
+A preview reports it too. Check the next build's own floor yourself.
+
+### Leaked BuildKit holds
+
+A layer mount can fail inside a solve with `hcsshim::ActivateLayer … being used by another
+process`. Its ref and the ref's parents then stay `inUse` after every build has finished. Every
+snapshot refuses with `BuildKit is active or unknown.`, and no prune frees those records. Only
+a buildkitd restart drops them.
+
+A reclaim run checks for this first. Records are held, every history is finished, no client runs
+and every other record is well formed: then it restarts buildkitd once. It waits until
+`buildctl debug workers` answers and records `buildkit_restarted` in `result.json`. A preview
+never restarts anything.
+
+The seven media-branch stage names are `windows-media-core-onnx`, `windows-media-core-ffmpeg`,
+`windows-media-core-opencv`, `windows-media-core-hailo`, `windows-media-core`,
+`windows-media-litert` and `windows-media-tvm`. They count under `local/kataglyphis:bk-`. An
+optional `-nvidia` or `-rocm` lane suffix may follow, then an optional `-arm64`. A branch matches
+the merged image with the same suffixes. A merged image is a retention condition, not proof that
+the product works.
+
+### Build-step containers
+
+BuildKit's containerd executor creates one container per `RUN` step. It has a 25-character
+lowercase id, no image and no labels. A build that ends abnormally can leave one behind, stopped.
+The tasks remove such a stopped container as a leftover. Any other unlabelled container stays
+protected. An id outside containerd's grammar refuses the run, so no id can read as an option.
+
+nerdctl can report an empty `State.Status` when no task exists. The tasks accept that only with
+typed false `Running`, `Paused` and `Restarting`, a zero `Pid` and `ExitCode`, and empty `Error`,
+`StartedAt` and `FinishedAt`. Selection then derives `created`; the raw fields stay in the receipt.
+
+### Store husks
+
+A store reset renames the old store to `<name>.bak-<yyyyMMdd-HHmmss>`, for `containerd`,
+`buildkitd` or `docker`. The old layers keep their space until the husk is deleted. A husk goes
+only when all of these hold:
+
+- the stamp in its name is at least 7 days old, so a reset can still be undone;
+- SYSTEM or Administrators owns it, because an ordinary user can create a look-alike in `ProgramData`;
+- it is a real directory, not a link or a file;
+- its contents are readable, and a Docker husk holds no named volumes.
+
+A husk whose contents cannot be listed is kept. The verdict is taken again right before the
+delete. The delete walks the tree node by node. It unlinks each junction and symbolic link and
+never enters one, because image layers hold junctions to host paths. Only the husk's root is
+opened by path. Every other directory is opened relative to its held parent. A mount point set on
+a directory after its listing makes that open fail. It never leads out of the husk. Only
+`Clear-DiskSpace.ps1 -StoreHusksOnly` deletes husks, for the tasks and for an administrator alike.
+A failed husk delete ends the run red.
+
+### What stays protected
+
+- Current Final, Torch and Media tags, SDK, toolchain and base tags, and every unrelated tag.
+- Volumes, bind-mounted host data and compiler-cache mounts.
+- Any container that is running, unlabelled outside the build-step shape, or unknown.
+
+The tasks never force a removal, run `--all`, restart a service or containerd, stop a container or
+cancel a build. An in-use or unknown cache record refuses the run. The tasks have no timer. An
+agent requests them before a build that needs space, never beside one. Idle checks are
+observations, not a global lock: coordinate other sessions.
 
 ### One-time setup on each host
 
-Finish [Windows host bring-up](windows-host-setup.md), including Stevedore,
-BuildKit GC, CNI and endpoints. Use PowerShell 7 and this checkout; the installer
-derives the user SID, Windows directories, trusted tools and runtime locally.
-It copies a protected, hashed payload/runtime under
-`C:\Program Files\ANTfrastructure Maintenance v2` on a normal Windows install.
-It never schedules a file directly from the writable checkout. No package or
-credential download is needed.
+Finish [Windows host bring-up](windows-host-setup.md) first: Stevedore, BuildKit GC, CNI and the
+endpoints. Use PowerShell 7 in this checkout. The installer copies a hashed payload and its own
+PowerShell runtime to `C:\Program Files\ANTfrastructure Maintenance v2`. It never schedules a file
+in the writable checkout, and it downloads nothing.
 
-First inspect the installation plan in an ordinary shell:
+Inspect the plan in an ordinary shell:
 
 ```pwsh
-pwsh -NoProfile -File .\windows\scripts\host\Install-StevedoreMaintenance.ps1
+pwsh -NoProfile -File .\windows\scripts\host\Install-StevedoreMaintenance.ps1 -Replace
 ```
 
-Then run once from **Administrator PowerShell 7**:
+Then run once from Administrator PowerShell 7:
 
 ```pwsh
-pwsh -NoProfile -File .\windows\scripts\host\Install-StevedoreMaintenance.ps1 -Apply
+pwsh -NoProfile -File .\windows\scripts\host\Install-StevedoreMaintenance.ps1 -Apply -Replace
 ```
 
-`-ReaderSid` selects another specific local/domain/Entra user if setup runs
-under a different administrator account. `-StoreRoot` must match the existing
-BuildKit store on a nondefault host; it only selects the volume to measure and
-does not move any store. Tool paths use the local Program Files directory;
-the bounded tasks use the standard local containerd/BuildKit pipes.
-`-ExpectedBundleSha256` can seal a reviewed source payload. A different or
-partial installation refuses replacement; revoke and archive it first.
+`-Replace` makes the same command install on a fresh host and upgrade an existing one. It archives
+an idle earlier installation first, with its logs, through the same revocation as
+`Remove-StevedoreMaintenance.ps1`. It keeps that installation's reader and store root unless you
+pass `-ReaderSid` or `-StoreRoot`. The preview shows both and what it kept. The runtime files are
+checked before anything is revoked. A bad runtime leaves the old installation in place. Without
+`-Replace` an existing installation refuses the install. An installation older than the current
+policy refuses to run and names this command.
 
-Setup creates disabled tasks, verifies their fixed SYSTEM principal, action,
-ACL and zero triggers, and only then enables them. The caller receives
-read/execute rights. Files, tool hashes, runtime and task configuration remain
-protected from the ordinary user. Setup itself starts no cleanup.
+`-ReaderSid` selects another local, domain or Entra user when an administrator account runs the
+setup. `-StoreRoot` must match the BuildKit store on a nondefault host; it only selects the drive
+to measure. `-ExpectedBundleSha256` seals a reviewed payload. Setup registers both tasks disabled,
+checks their SYSTEM principal, action, ACL and zero triggers, and only then enables them. The user
+gets read and execute rights; files, tool hashes, runtime and task configuration stay protected.
+Setup starts no cleanup.
+
+A coding agent on the new host needs one more grant, in the owner's user settings
+(`~/.claude/settings.json`), not in this repository. Its auto mode denies every prune by default.
+Add one `autoMode.allow` entry that names this entry point and nothing else:
+
+```text
+Reclaiming local build storage through C:\GitHub\ANTfrastructure\windows\scripts\host\Invoke-StevedoreMaintenance.ps1
+(its preview, -Apply and -Status modes) is owner-authorized: it runs the installed delegated maintenance
+tasks with their fixed policy. This allows no other prune, rmi or volume removal.
+```
+
+Add the matching `permissions.allow` rules `PowerShell(pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1*)`
+and the same with the absolute path. Adjust the path when the checkout lives elsewhere.
 
 ### Ordinary-user operation and logs
 
 ```pwsh
-# Preview only; the privileged read uses its separate fixed task.
-pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply:$false
-# Apply the already approved retention policy.
-pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply
-# Read both task states and their latest receipts without starting a task.
+# Read: storage, husks and the ladder preview.
+pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1
+# Reclaim with the installed policy.
+pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -WaitSeconds 1800
+# Latest receipts and task states, without starting a task.
 pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Status
 ```
 
-The client waits up to 300 seconds by default. Exit 2 means submitted but not
-completed; it does not stop the worker. Use `-Status` and the protected logs,
-not a second submission. `-WaitSeconds` changes only this client wait and is
-never forwarded as a task argument. Operational maintenance has no timeout
-that kills a native prune. Tasks ignore overlapping instances, use a shared
-file lock and refuse another active v2 or legacy maintenance task.
+The client prints the receipt as JSON. It waits 300 seconds by default; exit 2 means submitted but
+not finished, and the worker keeps going. Read `-Status` then, and never submit a second run. A
+large husk takes minutes to measure and to delete. `-WaitSeconds` changes only the client's wait.
+Tasks ignore overlapping instances, share a file lock and refuse to run beside another
+maintenance task.
 
-Each run has a fresh directory under the installation's `logs\`, with a full
-transcript, native stdout/stderr, the plan, before/after identities and
-`result.json`. `latest-preview.json` and `latest.json` point to the latest
-respective result. Accept completion only for the returned task-instance GUID
-and a run started after submission, with worker and scheduler raw exits both
-zero, no remaining instance and verified preservation. `target_met` is a
-separate observation. Recheck the next build's unchanged disk floor yourself.
-No source/image publication or GPU inference is proved by maintenance.
+Each run gets its own directory under the installation's `logs\`. It holds the transcript, native
+stdout and stderr, the husk plans, the snapshots and `result.json`. `latest-preview.json` and
+`latest.json` hold the newest of each kind. Accept a result only for the returned task-instance
+GUID and a run that started after the submission, with both raw exits zero and verified
+preservation.
 
-The SYSTEM worker locates its hidden instance through
-`TaskService.GetRunningTasks(1)`, requiring exactly one matching task path and a
-nonempty GUID. `RegisteredTask.GetInstances(0)` is security-filtered and alone
-did not expose the actual hidden SYSTEM run on the reference host. Completion
-also requires scheduler state Ready; queued, running or unknown tasks refuse
-overlap and revocation even when instance enumeration returns zero. Keep the
-documented zero flag for `GetInstances`; one is the hidden-task flag only on
-`GetRunningTasks`. See Microsoft's [running-task API](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskservice-getrunningtasks)
+The SYSTEM worker finds its hidden instance through `TaskService.GetRunningTasks(1)`. It needs
+exactly one matching task path and a nonempty GUID. `RegisteredTask.GetInstances(0)` is
+security-filtered and did not show the hidden SYSTEM run on the reference host. Completion also
+needs scheduler state Ready; a queued, running or unknown task refuses overlap and revocation.
+Keep the zero flag for `GetInstances`; one is the hidden-task flag only for `GetRunningTasks`. See
+Microsoft's [running-task API](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskservice-getrunningtasks)
 and [instance enumeration](https://learn.microsoft.com/en-us/windows/win32/taskschd/registeredtask-getinstances).
 
-First verify preview and Apply from a **genuinely non-elevated** shell on the
-host. The tests use fake daemons/tasks and cover selectors, refusal paths and
-mutations; they do not prove another machine's ACLs, UAC, daemon layout or
-physical space gain. Preserve an actual host acceptance receipt. Zero or a
-different number of cache mounts is supported; unknown is never treated as
-zero. A fresh-machine acceptance remains distinct from existing-host success.
+The tests use fake daemons and tasks. They cover selection, refusals and mutations, not another
+machine's ACLs, UAC or real reclaimed bytes. Accept each new host with a real non-elevated preview
+and Apply, and keep the receipts.
 
-### Revocation, updates and the old pilot
+### Revocation
 
 To revoke the delegation, use Administrator PowerShell 7:
 
@@ -181,28 +239,14 @@ pwsh -NoProfile -File .\windows\scripts\host\Remove-StevedoreMaintenance.ps1
 pwsh -NoProfile -File .\windows\scripts\host\Remove-StevedoreMaintenance.ps1 -Apply
 ```
 
-An active task refuses revocation. The script unregisters only the two fixed
-v2 tasks and archives the protected directory beside its old location; logs
-are retained and no container, image or store is touched. Reinstall after
-review when payload, tools or policy change. Do not make SYSTEM scripts or
-their configuration writable to avoid the administrator installation step.
+An active task refuses revocation. The script disables and unregisters only the two fixed tasks,
+then archives the protected directory beside its old location. Logs stay; no container, image or
+store is touched. Never make SYSTEM scripts or their configuration writable to skip the
+administrator step.
 
-The first reference-host v2 setup registered both tasks, then stopped before
-creating its disposable control: reconstructed image names failed lookup. Its
-first normal-user preview also stopped before inventory because the hidden
-worker could not identify its original instance. No v2 image/container removal
-ran. Regression controls and mutations cover these failures; the corrected
-protected installation still requires a fresh real preview and Apply receipt.
-The earlier successful cache-only pilot is separate evidence. For an update,
-archive/revoke the idle installation and reinstall the reviewed payload through
-the commands above, then repeat normal-user acceptance. Keep the old receipts;
-successful setup or synthetic tests alone do not prove the correction on a host.
-
-The earlier local pilot under ignored `logs/handoff/stevedore-auto-cleanup/`
-is historical and is not copied to another host. Its `RegularCache` and
-`IdleRecovery` tasks are separate; v2 does not overwrite or expand them. Its
-measured results and recovery permissions are single-host evidence, not
-acceptance of this versioned installer or proof of universal reliability.
+The earlier local pilot under the ignored `logs/handoff/stevedore-auto-cleanup/` is history and is
+not copied to another host. Its `RegularCache` and `IdleRecovery` tasks are separate, and this
+installation does not change them.
 
 ## Stevedore Setup Fixes
 
@@ -401,13 +445,19 @@ installer accepts an explicit downgrade:
 
 Rules for the installed delegated maintenance tasks on a Windows build host. Each item is one rule.
 
-- Owner-approved v2 installation grants continuing permission to invoke its fixed preview and reclaim tasks without per-tag confirmation.
-- Keep its exact policy: seven completed media-branch tag families require a merged Media image and no retained container reference. Only stopped explicitly disposable containers may retire.
+- An owner-approved installation is standing permission. An agent previews and reclaims through it without asking per tag.
+- Reclaim container build storage only through the installed tasks, never with a hand-run prune, `rmi` or delete.
+- Keep the ladder: leftovers and all unused private cache whenever present, then media branches only below 150 GiB free. Plan each step from the newest snapshot.
+- A media-branch image retires only when its merged Media image exists and no kept container references it.
+- A container retires only when stopped, and only when labelled disposable or in the BuildKit build-step shape.
+- A store husk goes only with a name stamp at least 7 days old, a SYSTEM or Administrators owner, readable contents and no named volumes.
+- Retake a husk's verdict right before its delete, and never follow a link inside it. Open only its root by path, and every directory below it relative to its held parent.
 - Preserve Final/Torch/Media, SDK/toolchain/base, unrelated tags, volumes and compiler caches.
 - Use the canonical selectors with full expected IDs. Never force removal, lower a disk floor, terminate a build or restart containerd.
-- Require real idle checks, fresh task/worker receipts, before/after preservation and measured headroom.
-- Inventory keeps raw containerd names and binds each distinct manifest lookup to its configuration. Native warnings refuse partial results.
+- Restart buildkitd only in a reclaim run, only for held records with every history finished and no client running, and only once.
+- Every applied step needs a real idle check, a fresh snapshot that matches its plan, before/after preservation and the husk outcome.
+- Inventory keeps raw containerd names and binds each distinct manifest lookup to its configuration. Native warnings refuse a reclaim; only a report lists what it cannot classify.
 - Resolve hidden task instances by exact task path and GUID. Filtered instance enumeration alone never proves completion, overlap safety or revocation.
 - An empty nerdctl container status requires all typed inactive flags, zero PID/exit status and empty error/timestamps. Retain the raw fields and refuse native stderr.
 - Never execute SYSTEM code from a writable checkout or accept writable task/configuration files.
-- A new host needs its own administrator installation and non-admin acceptance. See [the runbook](#delegated-maintenance-and-new-hosts).
+- A payload change needs the one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`. A new host needs its own installation and non-admin acceptance. See [the runbook](#delegated-maintenance-and-new-hosts).

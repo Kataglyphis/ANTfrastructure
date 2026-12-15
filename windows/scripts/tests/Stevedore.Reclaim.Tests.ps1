@@ -1,11 +1,13 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2026 Kataglyphis. All rights reserved.
 # SPDX-License-Identifier: MIT
 # Fake-daemon arguments and unit/wiring checks only; actual reclaimed bytes and privilege delegation need host receipts.
 
 Describe 'Stevedore selected reclaim' {
     BeforeAll {
-    . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/modules/WindowsHostMaintenance.Common.psm1' -FunctionName 'Assert-HostIdentityPairs')
+    . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/modules/WindowsHostMaintenance.Common.psm1' -FunctionName 'Assert-HostIdentityPairs', 'New-StevedoreStore')
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/host/Clear-DiskSpace.ps1' -FunctionName `
         'Get-StevedoreTargets', 'Assert-StevedoreTarget', 'Assert-StevedoreReclaimOptions', 'Invoke-StevedoreReclaim', 'Assert-StevedoreSelectors')
 
@@ -13,7 +15,7 @@ Describe 'Stevedore selected reclaim' {
     function Assert-StevedoreAdmin { $script:events.Add('admin') }
     function Assert-StevedoreIdle { param($Buildctl, $Address) $script:events.Add("idle:$Address") }
     function Invoke-StevedoreRemoval { param($Store, $Tag) $script:events.Add("remove:$($Store.Address):$($Store.Namespace):$Tag") }
-    function Invoke-StevedoreRegularPrune { param($Buildctl, $Address, $TargetGB) $script:events.Add("prune:${Address}:$TargetGB") }
+    function Invoke-StevedoreRegularPrune { param($Buildctl, $Address, $TargetGB, [switch]$AllUnused) $script:events.Add("prune:${Address}:${TargetGB}:$AllUnused") }
     function Write-HostMaintenanceMessage { param($Message) }
     }
 
@@ -50,7 +52,11 @@ Describe 'Stevedore selected reclaim' {
         $script:events.Clear()
         Invoke-StevedoreReclaim -Targets @() -PruneRegular $true -TargetGB 120 -DoApply $true `
             -Nerdctl 'nerdctl' -Buildctl 'buildctl' -Namespace 'custom' -Address 'npipe:////./pipe/test' -ContainerdAddress 'npipe://containerd'
-        Assert-Equal 'admin|idle:npipe:////./pipe/test|idle:npipe:////./pipe/test|prune:npipe:////./pipe/test:120' ($script:events -join '|')
+        Assert-Equal 'admin|idle:npipe:////./pipe/test|idle:npipe:////./pipe/test|prune:npipe:////./pipe/test:120:False' ($script:events -join '|')
+        $script:events.Clear()
+        Invoke-StevedoreReclaim -Targets @() -PruneRegular $true -TargetGB 120 -DoApply $true -AllUnused $true `
+            -Nerdctl 'nerdctl' -Buildctl 'buildctl' -Namespace 'custom' -Address 'npipe:////./pipe/test' -ContainerdAddress 'npipe://containerd'
+        Assert-Match 'prune:npipe:////./pipe/test:120:True$' ($script:events -join '|') 'all unused cache reaches the prune'
         $script:events.Clear()
         $script:currentImageId = 'sha256:' + ('b' * 64)
         Assert-Throws {
@@ -88,7 +94,8 @@ Describe 'Stevedore selected reclaim' {
 Describe 'Stevedore daemon calls' {
     BeforeAll {
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/host/Clear-DiskSpace.ps1' -FunctionName `
-        'Get-BuildkitFreeTargetMB', 'Invoke-StevedoreRead', 'ConvertFrom-StevedoreJson', 'Assert-BuildkitIdle', 'Assert-StevedoreIdle', 'Get-StevedoreInspection', 'Get-StevedoreImageId', 'Invoke-StevedoreRemoval', 'Invoke-StevedoreRegularPrune')
+        'Get-BuildkitFreeTargetMB', 'ConvertFrom-StevedoreJson', 'Assert-BuildkitIdle', 'Assert-StevedoreIdle', 'Get-StevedoreInspection', 'Get-StevedoreImageId', 'Invoke-StevedoreRemoval', 'Invoke-StevedoreRegularPrune')
+    . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/modules/WindowsHostMaintenance.Common.psm1' -FunctionName 'Get-BuildkitUsageRecords', 'Invoke-StevedoreRead')
 
     function Invoke-FakeDaemon {
         $script:calls.Add(($args -join '|'))
@@ -123,6 +130,8 @@ Describe 'Stevedore daemon calls' {
         Assert-Equal '--address|npipe://ctr|--namespace|custom|image|inspect|local/example:tag' $script:calls[0]
         Assert-Equal '--address|npipe://ctr|--namespace|custom|rmi|local/example:tag' $script:calls[1]
         Assert-Equal '--addr|npipe://bk|prune|--filter|type==regular|--free-storage|107375' $script:calls[2]
+        Invoke-StevedoreRegularPrune -Buildctl Invoke-FakeDaemon -Address 'npipe://bk' -TargetGB 100 -AllUnused
+        Assert-Equal '--addr|npipe://bk|prune|--filter|type==regular' $script:calls[3] 'all unused cache drops the free-space limit'
     }
 
     It 'refuses active containers, in-use records, invalid usage, and native errors' {

@@ -131,7 +131,7 @@ every stage as build-args. Change them there, not per command. The apt forms
 The standard build's release target is the multi-arch manifest `:latest`
 ([`linux-build-basics.md` § Image Hierarchy](linux-build-basics.md#image-hierarchy)
 owns the tag scheme). `:latest-cross` is its retired old name; details in
-[`rancher-desktop-linux-containers.md` § The image: always `:latest`](rancher-desktop-linux-containers.md#the-image-always-latest).
+[`linux-containers-on-windows.md` § The image: always `:latest`](linux-containers-on-windows.md#the-image-always-latest).
 
 ### TensorRT 11
 
@@ -249,7 +249,7 @@ separate proofs. See [CUDA option parsing](build-cache-tiers.md#nvcc--hipcc).
 
 Two traps the first in-image runs found, both now gates: the module's export check must not use
 `grep -q`, which closes the pipe at the first of its ~4000 dynamic symbols and lets `pipefail`
-fail `readelf` ([failure-modes](windows-failures.md#a-plugin-module-with-both-exports-fails-its-export-check)); and
+fail `readelf` ([failure-modes](windows-gpu-ml-failures.md#a-plugin-module-with-both-exports-fails-its-export-check)); and
 G2 must read `libonnxruntime_ep_*` modules and `Microsoft.ML.OnnxRuntime.EP.*` package
 directories as consumers of ORT, not as ORT (`_ortg_component_name`).
 

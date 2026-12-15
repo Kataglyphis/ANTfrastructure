@@ -1,0 +1,140 @@
+diff --git a/net/webrtc/src/signaller/imp.rs b/net/webrtc/src/signaller/imp.rs
+index 3ba002b..71bd840 100644
+--- a/net/webrtc/src/signaller/imp.rs
++++ b/net/webrtc/src/signaller/imp.rs
+@@ -338,16 +338,18 @@ impl Signaller {
+     fn send(&self, msg: p::IncomingMessage) {
+         let state = self.state.lock().unwrap();
+         if let Some(mut sender) = state.websocket_sender.clone() {
+-            RUNTIME.spawn(glib::clone!(
+-                #[to_owned(rename_to = this)]
+-                self,
+-                async move {
+-                    if let Err(err) = sender.send(msg).await {
++            // Queued now, not from a task: stop() drains the queue, but a send still waiting to run would find it closed.
++            if let Err(err) = sender.try_send(msg) {
++                let err = err.into_send_error();
++                RUNTIME.spawn(glib::clone!(
++                    #[to_owned(rename_to = this)]
++                    self,
++                    async move {
+                         this.obj()
+                             .emit_by_name::<()>("error", &[&format!("Error: {err}")]);
+                     }
+-                }
+-            ));
++                ));
++            }
+         }
+     }
+ 
+@@ -843,25 +845,9 @@ impl SignallableImpl for Signaller {
+     fn end_session(&self, session_id: &str) {
+         gst::debug!(CAT, imp = self, "Signalling session done {}", session_id);
+ 
+-        let state = self.state.lock().unwrap();
+-        let session_id = session_id.to_string();
+-        if let Some(mut sender) = state.websocket_sender.clone() {
+-            RUNTIME.spawn(glib::clone!(
+-                #[to_owned(rename_to = this)]
+-                self,
+-                async move {
+-                    if let Err(err) = sender
+-                        .send(p::IncomingMessage::EndSession(p::EndSessionMessage {
+-                            session_id,
+-                        }))
+-                        .await
+-                    {
+-                        this.obj()
+-                            .emit_by_name::<()>("error", &[&format!("Error: {err}")]);
+-                    }
+-                }
+-            ));
+-        }
++        self.send(p::IncomingMessage::EndSession(p::EndSessionMessage {
++            session_id: session_id.to_string(),
++        }));
+     }
+ 
+     fn end_session_with_error(&self, session_id: &str, error: Option<String>) {
+@@ -871,24 +857,62 @@ impl SignallableImpl for Signaller {
+             "Signalling session {session_id} done with error {error:?}"
+         );
+ 
+-        let state = self.state.lock().unwrap();
+-        let session_id = session_id.to_string();
+-        if let Some(mut sender) = state.websocket_sender.clone() {
+-            RUNTIME.spawn(glib::clone!(
+-                #[to_owned(rename_to = this)]
+-                self,
+-                async move {
+-                    if let Err(err) = sender
+-                        .send(p::IncomingMessage::EndSessionV1_1(
+-                            p::EndSessionMessageV1_1 { session_id, error },
+-                        ))
+-                        .await
+-                    {
+-                        this.obj()
+-                            .emit_by_name::<()>("error", &[&format!("Error: {err}")]);
+-                    }
+-                }
+-            ));
++        self.send(p::IncomingMessage::EndSessionV1_1(
++            p::EndSessionMessageV1_1 {
++                session_id: session_id.to_string(),
++                error,
++            },
++        ));
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::sync::Arc;
++
++    #[test]
++    fn test_end_session_right_before_stop() {
++        gst::init().unwrap();
++
++        let signaller = crate::signaller::Signaller::default();
++        let errors = Arc::new(Mutex::new(Vec::<String>::new()));
++        signaller.connect("error", false, {
++            let errors = errors.clone();
++            move |args| {
++                errors
++                    .lock()
++                    .unwrap()
++                    .push(args[1].get::<String>().unwrap());
++                None
++            }
++        });
++        let (sender, mut receiver) = mpsc::channel::<p::IncomingMessage>(1000);
++        signaller.imp().state.lock().unwrap().websocket_sender = Some(sender);
++
++        // webrtcsrc's unprepare() does exactly this; the runtime's one worker is held so nothing runs in between.
++        let (held_tx, held_rx) = std::sync::mpsc::channel::<()>();
++        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
++        let hold = RUNTIME.spawn(async move {
++            held_tx.send(()).unwrap();
++            release_rx.recv().unwrap();
++        });
++        held_rx.recv().unwrap();
++        signaller.end_session("session-1");
++        signaller.stop();
++        release_tx.send(()).unwrap();
++        RUNTIME.block_on(hold).unwrap();
++        // Tasks spawned from outside the runtime run in spawn order, so anything end_session() spawned has run by now.
++        RUNTIME.block_on(RUNTIME.spawn(async {})).unwrap();
++
++        assert_eq!(*errors.lock().unwrap(), Vec::<String>::new());
++        let mut sent = Vec::new();
++        while let Ok(msg) = receiver.try_recv() {
++            sent.push(serde_json::to_string(&msg).unwrap());
+         }
++        let end_session = p::IncomingMessage::EndSession(p::EndSessionMessage {
++            session_id: "session-1".to_string(),
++        });
++        assert_eq!(sent, vec![serde_json::to_string(&end_session).unwrap()]);
+     }
+ }

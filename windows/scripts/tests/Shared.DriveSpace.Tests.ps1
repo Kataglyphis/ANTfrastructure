@@ -4,7 +4,7 @@
 function New-DriveSpaceFixture {
     $state = New-TestCallState @{ Space = @{ C = 0; D = (50.06 * 1GB); N = $null }; Records = [Collections.Generic.List[string]]::new() }
     $source = (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/modules/WindowsScripts.Shared.psm1' -FunctionName Get-DriveFreeSpaceGb).ToString()
-    $source += "`n" + (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/modules/WindowsBuildDriver.Common.psm1' -FunctionName Assert-DiskHeadroom, Assert-StageDiskHeadroom).ToString()
+    $source += "`n" + (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/modules/WindowsBuildDriver.Common.psm1' -FunctionName Assert-DiskHeadroom, Assert-StageDiskHeadroom, Invoke-StageDiskReclaim).ToString()
     return @{ Text = $source; FixtureState = $state; Prelude = @'
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -29,13 +29,19 @@ function Assert-DriveSpaceValues {
     Assert-Throws { Get-MutDriveFreeSpaceGb -Drive throwing } -MessagePattern '^fixture drive probe failed$'
 }
 
+function Invoke-DriveSpaceMutations {
+    param([Parameter(Mandatory)][hashtable[]]$Case, [Parameter(Mandatory)][scriptblock]$Body)
+    Invoke-TestFunctionMutations -ModuleArguments (New-DriveSpaceFixture) -IncludeControl -Case $Case -Body $Body
+}
+
 Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.CallAssertions.psm1') -ErrorAction Stop
 
 Describe 'Shared disk free-space probing' {
     It 'distinguishes zero from unknown and rounds readings, with faults for both decisions' {
-        $recipe = @{ ModuleArguments = (New-DriveSpaceFixture); IncludeControl = $true; Body = { param($state) Assert-DriveSpaceValues $state } }
-        Invoke-TestFunctionMutations @recipe -Find '$null -eq $disk.Free' -Replace '-not $disk.Free' -Expected 'a full disk is a measured zero'
-        Invoke-TestFunctionMutations @recipe -Find '[math]::Round($disk.Free / 1GB, 1)' -Replace '($disk.Free / 1GB)' -Expected 'space is rounded to one decimal'
+        Invoke-DriveSpaceMutations -Body { param($state) Assert-DriveSpaceValues $state } -Case @(
+            @{ Find = '$null -eq $disk.Free'; Replace = '-not $disk.Free'; Expected = 'a full disk is a measured zero' }
+            @{ Find = '[math]::Round($disk.Free / 1GB, 1)'; Replace = '($disk.Free / 1GB)'; Expected = 'space is rounded to one decimal' }
+        )
     }
 
     It 'retains drive normalization, distinct missing-drive policies, force warnings and stage records' {
@@ -63,9 +69,30 @@ Describe 'Shared disk free-space probing' {
         }
     }
 
+    It 'runs the delegated reclaim below a stage floor and enters only when it made room' {
+        Invoke-DriveSpaceMutations -Case @(
+            @{ Find = 'if ($Reclaim -and -not $Force) {'; Replace = 'if ($false) {'; Expected = 'REFUSING to start' }
+            @{ Find = 'if ($Reclaim -and -not $Force) {'; Replace = 'if ($Reclaim) {'; Expected = 'must not run here' }
+            @{ Find = '$null -ne $freeGb -and $freeGb -ge $FloorGb'; Replace = '$true'; Expected = 'expected an exception' }
+        ) -Body { param($state)
+            $forbidden = { throw 'the reclaim must not run here' }
+            $state.Space.C = 60GB
+            Assert-MutStageDiskHeadroom -Label sample -Drive C -FloorGb 50 -Reclaim $forbidden 6>$null
+            $state.Space.C = 10GB
+            Assert-Equal 1 @(Assert-MutStageDiskHeadroom -Label sample -Drive C -FloorGb 50 -Reclaim $forbidden -Force 3>&1).Count 'the override never reclaims'
+            Assert-MutStageDiskHeadroom -Label sample -Drive C -FloorGb 50 -Reclaim { $state.Space.C = 60GB; 0 }.GetNewClosure() 6>$null
+            Assert-Match 'disk OK after reclaim: 60 GB free on C:' $state.Records[-1] 'a reclaim that made room lets the stage in'
+            $state.Space.C = 10GB
+            Assert-Throws { Assert-MutStageDiskHeadroom -Label sample -Drive C -FloorGb 50 -Reclaim { 1 } 6>$null } -MessagePattern 'REFUSING to start.*10 GB free'
+            Assert-Match 'delegated reclaim exit 1: 10 GB free on C:' $state.Records[-2] 'a reclaim that freed too little is recorded, then refused'
+        }
+    }
     It 'binds initial, stage and host diagnostics to the exported probe' {
-        Assert-Equal 2 @(Get-TestScriptCommands -ScriptPath 'windows/scripts/modules/WindowsBuildDriver.Common.psm1' -Name Get-DriveFreeSpaceGb).Count
+        Assert-Equal 3 @(Get-TestScriptCommands -ScriptPath 'windows/scripts/modules/WindowsBuildDriver.Common.psm1' -Name Get-DriveFreeSpaceGb).Count
         Assert-Equal 1 @(Get-TestScriptCommands -ScriptPath 'windows/scripts/host/Test-HostSetup.ps1' -Name Get-DriveFreeSpaceGb).Count
+        $driver = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows/Build-Buildkit.ps1'))
+        Assert-Match 'Assert-StageDiskHeadroom [^\r\n]*-Reclaim \$script:StageDiskReclaim' $driver 'every stage gate may reclaim'
+        Assert-Match '\$script:StageDiskReclaim = \{ & pwsh -NoProfile -File \(Join-Path \$repoRoot ''windows\\scripts\\host\\Invoke-StevedoreMaintenance\.ps1''\) -Apply' $driver 'the reclaim is the delegated one, without elevation'
         $root = Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1'
         $result = Test-ColdModuleCommands -ModulePath $root -CommandName Get-DriveFreeSpaceGb
         Assert-Equal 0 $result.ExitCode $result.Output

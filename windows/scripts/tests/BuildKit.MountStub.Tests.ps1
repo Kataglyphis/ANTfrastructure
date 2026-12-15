@@ -95,6 +95,8 @@ Describe 'Media direct module delivery' {
         }
         $tvmModules = @($modules) + @($stages['tvmmods'].MountedModules)
         $tvmRuns = @(Get-TestDockerfileRun -Path $path -Stage 'media-tvm-built')
-        Assert-TestDockerfileDirectModuleClosure -Runs $tvmRuns -Modules $tvmModules -ExpectedModuleCount 8 -ExpectedRunCount 1 -CachedStage tvmmods
+        Assert-Equal 2 $tvmRuns.Count 'the TVM RUN and the IREE RUN'
+        Assert-TestDockerfileDirectModuleClosure -Runs @($tvmRuns[0]) -Modules $tvmModules -ExpectedModuleCount 8 -ExpectedRunCount 1 -CachedStage tvmmods
+        Assert-TestDockerfileDirectModuleClosure -Runs @($tvmRuns[1]) -Modules $modules -ExpectedModuleCount 7 -ExpectedRunCount 1 -CachedStage tvmmods
     }
 }

@@ -33,6 +33,12 @@ param(
     [ValidateRange(1, 3650)]
     [int]$BuildTreeOlderThanDays = 3,
 
+    # With -StoreHusksOnly: delete only these reviewed husks; each must still be eligible.
+    [string[]]$HuskPath = @(),
+
+    # Also write the resolved plan to this JSON file, for the delegated storage report.
+    [string]$PlanJson = '',
+
     # Restrict this run to explicitly selected Stevedore image tags and/or regular BuildKit cache.
     [switch]$StevedoreOnly,
     [string[]]$ImageTag = @(),
@@ -40,6 +46,8 @@ param(
     [string[]]$ContainerId = @(),
     [string[]]$ExpectedContainerImageId = @(),
     [switch]$RegularCache,
+    # With -RegularCache: prune every unused regular record instead of stopping at -KeepGB free.
+    [switch]$AllUnusedCache,
     [string]$StevedoreNamespace = 'buildkit',
     [string]$BuildkitAddress = 'npipe:////./pipe/buildkitd',
     [string]$ContainerdAddress = '\\.\pipe\containerd-containerd'
@@ -51,8 +59,14 @@ $script:cleanupBoundParameters = @($PSBoundParameters.Keys)
 
 $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScriptRoot } else { Split-Path $PSScriptRoot -Parent }
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostMaintenance.Common.psm1')
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostMaintenance.TreeDelete.psm1')
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostElevation.Common.psm1')
 
+
+# A renamed store is kept a week for recovery and must be owned by SYSTEM or Administrators: users can create look-alikes in ProgramData.
+function Get-StoreHuskPolicy {
+    return [pscustomobject]@{ RecoveryDays = 7; TrustedOwner = @('S-1-5-18', 'S-1-5-32-544') }
+}
 
 # The allowlist, root plus leaf pattern per rule, is the whole security boundary: adding a rule is a reviewed change.
 function Get-ReclaimRules {
@@ -60,14 +74,15 @@ function Get-ReclaimRules {
         [string[]]$BuildTreeRoot = @(), [string[]]$BuildTreeLeaf = @('build-clangcl-*'), [int]$BuildTreeAgeDays = 3)
 
     $repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
+    $huskDays = (Get-StoreHuskPolicy).RecoveryDays
 
     $rules = @()
     if (-not $UserScopeOnly) {
         $rules += @(
         # --- dead container-store husks (renamed aside, never read again) ---
-        @{ Root = 'C:\ProgramData'; Leaf = 'containerd.bak-*'; Kind = 'Directory'; MinAgeDays = 0; What = 'containerd store husk' }
-        @{ Root = 'C:\ProgramData'; Leaf = 'buildkitd.bak-*'; Kind = 'Directory'; MinAgeDays = 0; What = 'buildkitd store husk' }
-        @{ Root = 'C:\ProgramData'; Leaf = 'Docker.bak-*'; Kind = 'Directory'; MinAgeDays = 0; What = 'docker store husk' }
+        @{ Root = 'C:\ProgramData'; Leaf = 'containerd.bak-*'; Kind = 'Directory'; MinAgeDays = $huskDays; Store = $true; What = 'containerd store husk' }
+        @{ Root = 'C:\ProgramData'; Leaf = 'buildkitd.bak-*'; Kind = 'Directory'; MinAgeDays = $huskDays; Store = $true; What = 'buildkitd store husk' }
+        @{ Root = 'C:\ProgramData'; Leaf = 'Docker.bak-*'; Kind = 'Directory'; MinAgeDays = $huskDays; Store = $true; What = 'docker store husk' }
         )
     }
     if ($UserScopeOnly) {
@@ -183,6 +198,82 @@ function Assert-BuildTreeRoots {
     }
 }
 
+function Get-StoreHuskStamp {
+    param([Parameter(Mandatory)][string]$Name)
+    $match = [regex]::Match($Name, '^(?:containerd|buildkitd|docker)\.bak-(\d{8}-\d{6})$', 'IgnoreCase')
+    $stamp = [datetime]::MinValue
+    if (-not $match.Success) { return $null }
+    if (-not [datetime]::TryParseExact($match.Groups[1].Value, 'yyyyMMdd-HHmmss', [cultureinfo]::InvariantCulture, 'None', [ref]$stamp)) { return $null }
+    return $stamp
+}
+
+function Get-StoreHuskOwner {
+    param([Parameter(Mandatory)][string]$Path)
+    try { return (Get-Acl -LiteralPath $Path -ErrorAction Stop).GetOwner([Security.Principal.SecurityIdentifier]).Value }
+    catch { return 'unreadable' }
+}
+
+function Get-StoreHuskVolumes {
+    # Listing the husk first fails loudly on an unreadable tree instead of reading as "no volumes".
+    param([Parameter(Mandatory)][string]$Path)
+    $folder = @(Get-ChildItem -LiteralPath $Path -Directory -Force -ErrorAction Stop | Where-Object Name -EQ 'volumes')
+    if (-not $folder.Count) { return @() }
+    return @(Get-ChildItem -LiteralPath $folder[0].FullName -Directory -Force -ErrorAction Stop | ForEach-Object Name)
+}
+
+function New-StoreHuskVerdict {
+    param([Parameter(Mandatory)][string]$Path, [AllowEmptyString()][string]$Reason = '', [double]$AgeDays = -1)
+    return [pscustomobject]@{ Path = $Path; Eligible = $Reason -ceq ''; Reason = $Reason; AgeDays = [math]::Round($AgeDays, 1) }
+}
+
+function Get-StoreHuskVerdict {
+    param([Parameter(Mandatory)][string]$Path, [datetime]$Now = (Get-Date), [int]$MinAgeDays = (Get-StoreHuskPolicy).RecoveryDays,
+        [string[]]$TrustedOwner = (Get-StoreHuskPolicy).TrustedOwner)
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not $item.PSIsContainer) { return New-StoreHuskVerdict $Path 'a link or a file is never a store husk' }
+    $stamp = Get-StoreHuskStamp $item.Name
+    if ($null -eq $stamp) { return New-StoreHuskVerdict $Path 'the name carries no valid rename stamp' }
+    $age = ($Now - $stamp).TotalDays
+    if ($age -lt $MinAgeDays) { return New-StoreHuskVerdict $Path ('renamed {0:N1} days ago; kept {1} days for recovery' -f $age, $MinAgeDays) $age }
+    $owner = Get-StoreHuskOwner $Path
+    if ($owner -cnotin $TrustedOwner) { return New-StoreHuskVerdict $Path "owner '$owner' is not trusted" $age }
+    try { $volumes = @(Get-StoreHuskVolumes $Path) }
+    catch { return New-StoreHuskVerdict $Path ('contents unreadable: ' + $_.Exception.Message) $age }
+    if ($volumes.Count) { return New-StoreHuskVerdict $Path ('holds named volumes: ' + ($volumes -join ', ')) $age }
+    return New-StoreHuskVerdict $Path '' $age
+}
+
+function Remove-StoreHusk {
+    # The verdict is taken again here: the plan may be minutes old.
+    param([Parameter(Mandatory)][string]$Path, [datetime]$Now = (Get-Date), [string[]]$TrustedOwner = (Get-StoreHuskPolicy).TrustedOwner, [switch]$UseBackupPrivileges)
+    $verdict = Get-StoreHuskVerdict -Path $Path -Now $Now -TrustedOwner $TrustedOwner
+    if (-not $verdict.Eligible) { throw "Store husk is not eligible ($($verdict.Reason)): $Path" }
+    return Remove-HostTreeNoFollow -Path $Path -UseBackupPrivileges:$UseBackupPrivileges
+}
+
+function Get-StoreHuskSizeGB {
+    param([Parameter(Mandatory)][string]$Path)
+    try { return [math]::Round((Measure-HostTreeNoFollow -Path $Path -UseBackupPrivileges:(Test-Elevated)).Bytes / 1GB, 3) }
+    catch { return 0.0 }
+}
+
+function New-ReclaimPlanEntry {
+    param([Parameter(Mandatory)]$Item, [Parameter(Mandatory)][Collections.IDictionary]$Rule, [datetime]$Now)
+    if ($Rule['Store']) {
+        $verdict = Get-StoreHuskVerdict -Path $Item.FullName -Now $Now -MinAgeDays $Rule.MinAgeDays
+        return [pscustomobject]@{ Path = $Item.FullName; What = $Rule.What; AgeDays = $verdict.AgeDays; SizeGB = Get-StoreHuskSizeGB $Item.FullName
+            Linked = $false; Store = $true; Eligible = $verdict.Eligible; Reason = $verdict.Reason }
+    }
+    $newest = if ($Rule['AgeByNewest']) { Get-NewestWriteTime -Path $Item.FullName } else { $Item.LastWriteTime }
+    # An unreadable tree may hide a fresh file, so it is no candidate.
+    if ($null -eq $newest) { return }
+    $ageDays = ($Now - $newest).TotalDays
+    if ($ageDays -lt $Rule.MinAgeDays) { return }
+    $linked = Test-HasReparsePoint $Item.FullName
+    [pscustomobject]@{ Path = $Item.FullName; What = $Rule.What; AgeDays = [math]::Round($ageDays, 1); SizeGB = Get-EntrySizeGB $Item.FullName
+        Linked = $linked; Store = $false; Eligible = -not $linked; Reason = $(if ($linked) { 'junction/symlink or unreadable tree' } else { '' }) }
+}
+
 function Get-ReclaimPlan {
     # Resolves the given rule table into candidates, so tests can pass their own.
     param([Parameter(Mandatory)][object[]]$Rules)
@@ -194,24 +285,27 @@ function Get-ReclaimPlan {
 
         $params = @{ LiteralPath = $rule.Root; Filter = $rule.Leaf; Force = $true; ErrorAction = 'SilentlyContinue' }
         if ($rule.Kind -eq 'Directory') { $params['Directory'] = $true }
-        $hits = @(Get-ChildItem @params)
-
-        foreach ($h in $hits) {
-            $newest = if ($rule['AgeByNewest']) { Get-NewestWriteTime -Path $h.FullName } else { $h.LastWriteTime }
-            # An unreadable tree may hide a fresh file, so it is no candidate.
-            if ($null -eq $newest) { continue }
-            $ageDays = ($now - $newest).TotalDays
-            if ($ageDays -lt $rule.MinAgeDays) { continue }
-            $plan += [pscustomobject]@{
-                Path    = $h.FullName
-                What    = $rule.What
-                AgeDays = [math]::Round($ageDays, 1)
-                SizeGB  = Get-EntrySizeGB $h.FullName
-                Linked  = Test-HasReparsePoint $h.FullName
-            }
-        }
+        foreach ($h in @(Get-ChildItem @params)) { $plan += @(New-ReclaimPlanEntry -Item $h -Rule $rule -Now $now) }
     }
     return @($plan)
+}
+
+function Select-StoreHuskPlan {
+    param([AllowEmptyCollection()][object[]]$Plan = @(), [AllowEmptyCollection()][string[]]$HuskPath = @())
+    if (-not $HuskPath.Count) { return $Plan }
+    Assert-HostDistinct $HuskPath 'Duplicate store husk selection.'
+    foreach ($path in $HuskPath) {
+        $entry = @($Plan | Where-Object { $_.Store -and $_.Path -ieq $path })
+        if ($entry.Count -ne 1) { throw "Selected path is not an allow-listed store husk: $path" }
+        if (-not $entry[0].Eligible) { throw "Selected store husk is not eligible ($($entry[0].Reason)): $path" }
+        $entry[0]
+    }
+}
+
+function Write-ReclaimPlanJson {
+    param([AllowEmptyCollection()][object[]]$Plan, [Parameter(Mandatory)][string]$Path)
+    $rows = @($Plan | Select-Object Path, What, Store, Eligible, Reason, AgeDays, SizeGB)
+    ConvertTo-Json -InputObject $rows -Depth 4 | Set-Content -LiteralPath $Path -Encoding utf8 -ErrorAction Stop
 }
 
 function Write-ReclaimPlanSummary {
@@ -222,18 +316,18 @@ function Write-ReclaimPlanSummary {
         $plan | Sort-Object SizeGB -Descending | Select-Object -First 40 | Format-Table -AutoSize @(
             @{ n = 'GB'; e = { $_.SizeGB } }
             @{ n = 'age(d)'; e = { $_.AgeDays } }
-            @{ n = 'link?'; e = { if ($_.Linked) { 'SKIP' } else { '' } } }
+            @{ n = 'verdict'; e = { if ($_.Eligible) { 'delete' } else { 'KEEP' } } }
             @{ n = 'path'; e = { $_.Path } }
             @{ n = 'what'; e = { $_.What } }
         ) | Out-String | Write-Host
         if ($plan.Count -gt 40) { Write-HostMaintenanceMessage ('... and {0} more (not truncated at delete time)' -f ($plan.Count - 40)) 'DarkGray' }
 
-        foreach ($l in ($plan | Where-Object { $_.Linked })) {
-            Write-HostMaintenanceMessage ('SKIP - junction/symlink or unreadable tree: ' + $l.Path) 'Yellow'
+        foreach ($kept in ($plan | Where-Object { -not $_.Eligible })) {
+            Write-HostMaintenanceMessage ('KEEP - {0}: {1}' -f $kept.Reason, $kept.Path) 'Yellow'
         }
-        $deletable = @($plan | Where-Object { -not $_.Linked })
-        Write-HostMaintenanceMessage ('total allow-listed: {0} GB across {1} entries ({2} skipped as unsafe)' -f
-            [math]::Round((($deletable | ForEach-Object { $_.SizeGB } | Measure-Object -Sum).Sum), 2), $deletable.Count,
+        $deletable = @($plan | Where-Object { $_.Eligible })
+        Write-HostMaintenanceMessage ('total allow-listed: {0} GB across {1} entries ({2} kept)' -f
+            [math]::Round((Measure-HostSum $deletable SizeGB), 2), $deletable.Count,
             ($plan.Count - $deletable.Count)) 'Yellow'
     }
 
@@ -285,7 +379,9 @@ function Get-StevedoreTargets {
     Assert-HostIdentityPairs -Values $Tags -ExpectedIds $Ids -Kind $kind
     for ($i = 0; $i -lt $Tags.Count; $i++) {
         if ($Container) {
-            if ($Tags[$i] -cnotmatch '^[0-9a-f]{64}$' -or $Ids[$i] -cnotmatch '^sha256:[0-9a-f]{64}$') { throw 'Full container and image IDs are required.' }
+            $nerdctl = $Tags[$i] -cmatch '^[0-9a-f]{64}$' -and $Ids[$i] -cmatch '^sha256:[0-9a-f]{64}$'
+            $buildStep = $Tags[$i] -cmatch '^[0-9a-z]{25}$' -and $Ids[$i] -ceq ''
+            if (-not ($nerdctl -or $buildStep)) { throw 'Full container and image IDs are required.' }
             [pscustomobject]@{ Id = $Tags[$i]; Image = $Ids[$i] }
         } else {
             if ($Tags[$i] -cnotmatch '^[a-z0-9][a-z0-9._:/-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$') { throw "Invalid explicit image tag: $($Tags[$i])" }
@@ -306,19 +402,12 @@ function Get-StevedoreInspection {
 function Assert-StevedoreContainerTarget {
     param($Store, $Target)
     $record = ConvertTo-HostContainerRecord -Container (Get-StevedoreInspection -Store $Store -Kind 'container' -Value $Target.Id)
-    if ($record.Id -cne $Target.Id -or $record.Image -cne $Target.Image -or $record.Running -or -not $record.Disposable -or $record.Status -cnotin @('created', 'exited', 'stopped', 'dead')) {
+    $retirable = $record.Disposable -or $record.Kind -ceq 'buildkit-step'
+    if ($record.Id -cne $Target.Id -or $record.Image -cne $Target.Image -or $record.Running -or -not $retirable -or $record.Status -cnotin @('created', 'exited', 'stopped', 'dead')) {
         throw 'Container changed, is active, or is not explicitly disposable.'
     }
 }
 
-function Invoke-StevedoreRead {
-    param($Store, [string[]]$Arguments, [string]$FailureMessage)
-    $output = @(& $Store.Tool --address $Store.Address --namespace $Store.Namespace @Arguments 2>&1)
-    $raw = $LASTEXITCODE
-    $diagnostics = @($output | Where-Object { $_ -is [Management.Automation.ErrorRecord] })
-    if ($raw -ne 0 -or $diagnostics.Count) { throw "$FailureMessage (exit ${raw}): $($diagnostics -join "`n")" }
-    return $output
-}
 
 function ConvertFrom-StevedoreJson {
     param([string[]]$Raw, [string]$Context)
@@ -327,10 +416,7 @@ function ConvertFrom-StevedoreJson {
 
 function Assert-BuildkitIdle {
     param([string]$Buildctl, [string]$Address)
-    $raw = @(& $Buildctl --addr $Address du --format '{{json .}}')
-    if ($LASTEXITCODE -ne 0 -or -not $raw.Count) { throw 'Cannot inspect BuildKit usage.' }
-    $records = @(ConvertFrom-StevedoreJson -Raw $raw -Context 'BuildKit usage')
-    foreach ($record in $records) {
+    foreach ($record in @(Get-BuildkitUsageRecords -Buildctl $Buildctl -Address $Address)) {
         if ($null -eq $record.PSObject.Properties['inUse'] -or $record.inUse -isnot [bool]) {
             throw 'BuildKit usage response has no valid inUse value.'
         }
@@ -368,13 +454,14 @@ function Assert-StevedoreTarget {
 function Invoke-StevedoreRemoval {
     param($Store, [string]$Tag, [switch]$Container)
     $command = if ($Container) { 'rm' } else { 'rmi' }
-    & $Store.Tool --address $Store.Address --namespace $Store.Namespace $command $Tag | Out-Host
+    & $Store.Tool --address $Store.Address --namespace $Store.Namespace $command $Tag | Write-Host
     if ($LASTEXITCODE -ne 0) { throw "Selected $command removal failed: $Tag" }
 }
 
 function Invoke-StevedoreRegularPrune {
-    param([string]$Buildctl, [string]$Address, [int]$TargetGB)
-    & $Buildctl --addr $Address prune --filter 'type==regular' --free-storage (Get-BuildkitFreeTargetMB -GiB $TargetGB) | Out-Host
+    param([string]$Buildctl, [string]$Address, [int]$TargetGB, [switch]$AllUnused)
+    $limit = @(if (-not $AllUnused) { '--free-storage'; Get-BuildkitFreeTargetMB -GiB $TargetGB })
+    & $Buildctl --addr $Address prune --filter 'type==regular' @limit | Write-Host
     if ($LASTEXITCODE -ne 0) { throw 'Regular BuildKit cache prune failed.' }
 }
 
@@ -392,16 +479,16 @@ function Assert-StevedoreReclaimOptions {
 }
 
 function Invoke-StevedoreReclaim {
-    param([object[]]$Targets, [bool]$PruneRegular, [int]$TargetGB, [bool]$DoApply,
+    param([object[]]$Targets, [bool]$PruneRegular, [int]$TargetGB, [bool]$DoApply, [bool]$AllUnused = $false,
         [string]$Nerdctl, [string]$Buildctl, [string]$Namespace, [string]$Address, [string]$ContainerdAddress, [object[]]$Containers = @())
     Assert-StevedoreReclaimOptions -Targets $Targets -Containers $Containers -PruneRegular $PruneRegular -TargetGB $TargetGB -Namespace $Namespace -Address $Address -ContainerdAddress $ContainerdAddress
-    $store = [pscustomobject]@{ Tool = $Nerdctl; Namespace = $Namespace; Address = $ContainerdAddress }
+    $store = New-StevedoreStore -Tool $Nerdctl -Namespace $Namespace -Address $ContainerdAddress
     foreach ($container in $Containers) { Assert-StevedoreContainerTarget -Store $store -Target $container }
     foreach ($target in $Targets) {
         Assert-StevedoreTarget -Store $store -Target $target
         Write-HostMaintenanceMessage ("Stevedore tag: {0} ({1})" -f $target.Tag, $target.Id)
     }
-    if ($PruneRegular) { Write-HostMaintenanceMessage ("Unused regular BuildKit cache: free-space target {0} GiB; cache mounts excluded." -f $TargetGB) }
+    if ($PruneRegular) { Write-HostMaintenanceMessage ($(if ($AllUnused) { 'Unused regular BuildKit cache: all of it; cache mounts excluded.' } else { "Unused regular BuildKit cache: free-space target {0} GiB; cache mounts excluded." -f $TargetGB })) }
     if (-not $DoApply) { Write-HostMaintenanceMessage 'REPORT ONLY. Re-run with -Apply after review.'; return }
     Assert-StevedoreAdmin
     Assert-StevedoreIdle -Buildctl $Buildctl -Address $Address -Store $store
@@ -417,33 +504,73 @@ function Invoke-StevedoreReclaim {
     }
     if ($PruneRegular) {
         Assert-StevedoreIdle -Buildctl $Buildctl -Address $Address -Store $store
-        Invoke-StevedoreRegularPrune -Buildctl $Buildctl -Address $Address -TargetGB $TargetGB
+        Invoke-StevedoreRegularPrune -Buildctl $Buildctl -Address $Address -TargetGB $TargetGB -AllUnused:$AllUnused
     }
 }
 
 function Assert-StevedoreSelectors {
     param([bool]$Selected, [string[]]$BoundParameters)
     if (-not $Selected) {
-        foreach ($name in @('ImageTag', 'ExpectedImageId', 'ContainerId', 'ExpectedContainerImageId', 'RegularCache', 'StevedoreNamespace', 'BuildkitAddress', 'ContainerdAddress')) {
+        foreach ($name in @('ImageTag', 'ExpectedImageId', 'ContainerId', 'ExpectedContainerImageId', 'RegularCache', 'AllUnusedCache', 'StevedoreNamespace', 'BuildkitAddress', 'ContainerdAddress')) {
             if ($name -in $BoundParameters) { throw "$name requires -StevedoreOnly." }
         }
     }
 }
 
 function Invoke-StevedoreOnlyMode {
-    if ($AllowDuringBuild -or $NoDaemonPrune -or $StoreHusksOnly -or $UserScopeOnly -or $BuildTreeRoot.Count) { throw 'StevedoreOnly cannot be combined with other cleanup selectors.' }
+    if ($AllowDuringBuild -or $NoDaemonPrune -or $StoreHusksOnly -or $HuskPath.Count -or $PlanJson -or $UserScopeOnly -or $BuildTreeRoot.Count) { throw 'StevedoreOnly cannot be combined with other cleanup selectors.' }
     $targets = @(Get-StevedoreTargets -Tags $ImageTag -Ids $ExpectedImageId)
     $containers = @(Get-StevedoreTargets -Tags $ContainerId -Ids $ExpectedContainerImageId -Container)
     $bin = Join-Path $env:ProgramFiles 'Stevedore\bin'
-    Invoke-StevedoreReclaim -Targets $targets -PruneRegular ([bool]$RegularCache) -TargetGB $KeepGB -DoApply ([bool]$Apply) `
+    if ($AllUnusedCache -and -not $RegularCache) { throw 'AllUnusedCache requires -RegularCache.' }
+    Invoke-StevedoreReclaim -Targets $targets -PruneRegular ([bool]$RegularCache) -TargetGB $KeepGB -DoApply ([bool]$Apply) -AllUnused ([bool]$AllUnusedCache) `
         -Nerdctl (Join-Path $bin 'nerdctl.exe') -Buildctl (Join-Path $bin 'buildctl.exe') `
         -Namespace $StevedoreNamespace -Address $BuildkitAddress -ContainerdAddress $ContainerdAddress -Containers $containers
     return 0
 }
 
+function Remove-ReclaimStoreHusk {
+    param([Parameter(Mandatory)]$Entry, [Parameter(Mandatory)]$Result)
+    if (-not $Entry.Eligible) { Write-HostMaintenanceMessage ('KEEP ({0}): {1}' -f $Entry.Reason, $Entry.Path) 'Yellow'; return }
+    try {
+        $stats = Remove-StoreHusk -Path $Entry.Path -UseBackupPrivileges
+        $Result.FreedGB += [math]::Round($stats.Bytes / 1GB, 3)
+        Write-HostMaintenanceMessage ('deleted {0}: {1} files, {2} directories, {3} links unlinked, never followed' -f $Entry.Path, $stats.Files, $stats.Directories, $stats.Links)
+    } catch {
+        $Result.Failed++
+        Write-HostMaintenanceMessage ('FAILED to delete store husk {0}: {1}' -f $Entry.Path, $_.Exception.Message) 'Red'
+    }
+}
+
+function Test-ReclaimTargetRefused {
+    # The plan check and the delete loop both ask, so a target that reaches the loop unchecked is still refused.
+    param([Parameter(Mandatory)]$Entry, [Parameter(Mandatory)][string]$Message)
+    if (-not (Test-Protected $Entry.Path)) { return $false }
+    Write-HostMaintenanceMessage ($Message + $Entry.Path) 'Red'
+    return $true
+}
+
+function Invoke-ReclaimDeletion {
+    param([AllowEmptyCollection()][object[]]$Plan)
+    $result = [pscustomobject]@{ FreedGB = 0.0; Failed = 0 }
+    foreach ($t in $Plan) {
+        if (Test-ReclaimTargetRefused $t 'SKIP (protected): ') { continue }
+        if ($t.Store) { Remove-ReclaimStoreHusk -Entry $t -Result $result; continue }
+        if ($t.Linked -or (Test-HasReparsePoint $t.Path)) { Write-HostMaintenanceMessage ('SKIP (junction/symlink or unreadable tree): ' + $t.Path) 'Yellow'; continue }
+        try {
+            Remove-Item -LiteralPath $t.Path -Recurse -Force -ErrorAction Stop
+            $result.FreedGB += $t.SizeGB
+        } catch {
+            Write-HostMaintenanceMessage ('locked or in use, left in place: {0}' -f $t.Path) 'DarkGray'
+        }
+    }
+    return $result
+}
+
 function Invoke-FreeDiskSpace {
     Assert-StevedoreSelectors -Selected ([bool]$StevedoreOnly) -BoundParameters $script:cleanupBoundParameters
     if ($StevedoreOnly) { return (Invoke-StevedoreOnlyMode) }
+    if ($HuskPath.Count -and -not $StoreHusksOnly) { throw 'HuskPath requires -StoreHusksOnly.' }
     if ($StoreHusksOnly -and $UserScopeOnly) {
         Write-HostMaintenanceMessage 'StoreHusksOnly and UserScopeOnly select different rules; pick one.' 'Red'
         return 2
@@ -455,20 +582,21 @@ function Invoke-FreeDiskSpace {
     }
     Write-HostMaintenanceMessage '== resolving the allowlist ==' 'Cyan'
     $daemonPrune = -not ($NoDaemonPrune -or $StoreHusksOnly -or $UserScopeOnly)
-    $plan = @(Get-ReclaimPlan -Rules (Get-ReclaimRules -TempAgeDays $TempOlderThanDays -StoreHusksOnly:$StoreHusksOnly `
+    $resolved = @(Get-ReclaimPlan -Rules (Get-ReclaimRules -TempAgeDays $TempOlderThanDays -StoreHusksOnly:$StoreHusksOnly `
         -UserScopeOnly:$UserScopeOnly -BuildTreeRoot $buildRoots -BuildTreeLeaf (Split-ReclaimList -Values $BuildTreeLeaf) `
         -BuildTreeAgeDays $BuildTreeOlderThanDays))
+    $plan = @(Select-StoreHuskPlan -Plan $resolved -HuskPath $HuskPath)
 
     # Fail closed: one target on a protected root means the resolution is wrong, so nothing runs.
     foreach ($t in $plan) {
-        if (Test-Protected $t.Path) {
-            Write-HostMaintenanceMessage ('REFUSING THE WHOLE RUN: a resolved target lands on a protected root -> ' + $t.Path) 'Red'
+        if (Test-ReclaimTargetRefused $t 'REFUSING THE WHOLE RUN: a resolved target lands on a protected root -> ') {
             Write-HostMaintenanceMessage 'The allowlist resolution is wrong. Fix the rule; do not bypass this.' 'Red'
             return 2
         }
     }
 
     Write-ReclaimPlanSummary -Plan $plan
+    if ($PlanJson) { Write-ReclaimPlanJson -Plan $plan -Path $PlanJson }
 
     # ----------------------------------------------------- daemon levers ----
     Write-DaemonPruneAdvice -DaemonPrune $daemonPrune -KeepGB $KeepGB
@@ -492,22 +620,13 @@ function Invoke-FreeDiskSpace {
     Invoke-ReclaimDaemonPrune -DaemonPrune $daemonPrune -KeepGB $KeepGB
 
     Write-HostMaintenanceMessage '== deleting allow-listed entries ==' 'Cyan'
-    $freed = 0.0
-    foreach ($t in $plan) {
-        if (Test-Protected $t.Path) { Write-HostMaintenanceMessage ('SKIP (protected): ' + $t.Path) 'Red'; continue }
-        if ($t.Linked -or (Test-HasReparsePoint $t.Path)) { Write-HostMaintenanceMessage ('SKIP (junction/symlink or unreadable tree): ' + $t.Path) 'Yellow'; continue }
-        try {
-            Remove-Item -LiteralPath $t.Path -Recurse -Force -ErrorAction Stop
-            $freed += $t.SizeGB
-        } catch {
-            Write-HostMaintenanceMessage ('locked or in use, left in place: {0}' -f $t.Path) 'DarkGray'
-        }
-    }
+    $deleted = Invoke-ReclaimDeletion -Plan $plan
 
     Write-Host ''
-    Write-HostMaintenanceMessage ('done - {0} GB returned from allow-listed entries.' -f [math]::Round($freed, 2)) 'Green'
+    Write-HostMaintenanceMessage ('done - {0} GB returned from allow-listed entries.' -f [math]::Round($deleted.FreedGB, 2)) 'Green'
     Get-PSDrive C, D -ErrorAction SilentlyContinue |
         ForEach-Object { Write-HostMaintenanceMessage ('{0}: {1} GB free' -f $_.Name, [int]($_.Free / 1GB)) }
+    if ($deleted.Failed) { Write-HostMaintenanceMessage ('{0} store husk deletion(s) failed; see above.' -f $deleted.Failed) 'Red'; return 1 }
     return 0
 }
 

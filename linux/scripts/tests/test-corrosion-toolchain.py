@@ -32,7 +32,8 @@ class CorrosionToolchainTests(unittest.TestCase):
                 f'include("{MODULE.as_posix()}")\n'
                 f"kataglyphis_configure_corrosion_target(bridge ADDRESS_SANITIZER {'ON' if asan else 'OFF'})\n"
                 "get_property(flags GLOBAL PROPERTY bridge_env)\n"
-                'file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/flags.txt" CONTENT "${flags}")\n',
+                "get_target_property(libs bridge INTERFACE_LINK_LIBRARIES)\n"
+                'file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/flags.txt" CONTENT "${flags}\nLIBS=${libs}")\n',
                 encoding="utf-8",
             )
             env = dict(os.environ, CXXFLAGS="-march=native")
@@ -65,6 +66,19 @@ class CorrosionToolchainTests(unittest.TestCase):
         self.assertNotIn("/D_DEBUG", flags)
         self.assertIn("CFLAGS=/MD", flags)
         self.assertIn("/D_ITERATOR_DEBUG_LEVEL=0", flags)
+
+    def test_windows_links_every_rust_std_system_library(
+        self: "CorrosionToolchainTests",
+    ) -> None:
+        # Rust 1.100's std imports WaitOnAddress and WakeByAddress* from synchronization.lib.
+        libs = self.configure(windows=True).split("LIBS=", 1)[1].split(";")
+        for lib in ("kernel32", "ntdll", "userenv", "ws2_32", "dbghelp", "synchronization"):
+            self.assertIn(lib, libs)
+
+    def test_native_links_no_windows_system_library(
+        self: "CorrosionToolchainTests",
+    ) -> None:
+        self.assertNotIn("synchronization", self.configure().split("LIBS=", 1)[1])
 
     def test_profile_uses_release_crt(self: "CorrosionToolchainTests") -> None:
         flags = self.configure(windows=True, config="RelWithDebInfo")

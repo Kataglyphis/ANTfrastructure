@@ -68,6 +68,7 @@ raise the runtime CPU requirement. XML wiring tests do not prove native compilat
 - [Every BK chain ends with a mandatory smoke gate](#every-bk-chain-ends-with-a-mandatory-smoke-gate)
 - [Never rewrite upstream sources with a bare `string(REPLACE)`](#never-rewrite-upstream-sources-with-a-bare-stringreplace)
 - [AVX-512/AMX flags never go in global CXX flags](#avx-512amx-flags-never-go-in-global-cxx-flags)
+- [Highway's AVX-512 targets: the one disabled set](#highways-avx-512-targets-the-one-disabled-set)
 - [The mandatory GStreamer plugin set is a contract, never `auto`](#the-mandatory-gstreamer-plugin-set-is-a-contract-never-auto)
 - [A missing stage artifact is a THROW, not a warning](#a-missing-stage-artifact-is-a-throw-not-a-warning)
 - [The host gets artifacts, never CMake state](#the-host-gets-artifacts-never-cmake-state)
@@ -120,6 +121,10 @@ raise the runtime CPU requirement. XML wiring tests do not prove native compilat
 - [In `RUN --mount=...,from=<stage>` the SOURCE path is Unix-style](#in-run---mountfromstage-the-source-path-is-unix-style)
 - [A whole-directory `modules` mount puts EVERY module in the cache key](#a-whole-directory-modules-mount-puts-every-module-in-the-cache-key)
 - [A file bind mount the image lacks leaves a directory behind](#a-file-bind-mount-the-image-lacks-leaves-a-directory-behind)
+- [FetchContent's base dir stays off the IREE cache mount](#fetchcontents-base-dir-stays-off-the-iree-cache-mount)
+- [The IREE build root keeps the ninja logs off the cache mount](#the-iree-build-root-keeps-the-ninja-logs-off-the-cache-mount)
+- [The binding import libraries go to a local dir through a junction](#the-binding-import-libraries-go-to-a-local-dir-through-a-junction)
+- [apache-tvm's runtime deps install before its wheel](#apache-tvms-runtime-deps-install-before-its-wheel)
 - [The "unreferenced" `windows/scripts` modules are external-consumer API](#the-unreferenced-windowsscripts-modules-are-external-consumer-api)
 - [Rust: rustup WITH a default toolchain is the sole provider](#rust-rustup-with-a-default-toolchain-is-the-sole-provider)
 - [`versions.env` is the single source of truth](#versionsenv-is-the-single-source-of-truth)
@@ -267,11 +272,17 @@ keeps must end in `| Out-Host`, or the caller receives an array. The ROCm TVM br
 LLVM log as its `llvm-config` path, and `cmd.exe` refused the command line built from it (2026-10-29); the
 nvidia and CPU lanes find `llvm-config` on PATH and never build that LLVM. `SourceBuild.NinjaReturnLeak.Tests.ps1`
 fails a value-returning function that leaves `Invoke-NinjaBuildWithRetry` uncaptured while a caller keeps its
-result; it does not cover other native calls. `New-PortableBundle` also routes successful
+result; it does not cover other native calls. `FletClient.Install.Tests.ps1` runs the flet helpers against stand-ins that print, since the final stage broke on this class. `New-PortableBundle` also routes successful
 package-check output to the host. Its callback tests require one returned bundle object
 and preserve checker exceptions; they do not validate MSI or ZIP contents. Keep their
 mutation baseline host-portable and import its shared fixture directly. The native
 Windows CMake/batch suite remains separately discovered by Windows CI.
+
+A host script is different: the owner runs it elevated, and the agent reads its `*>&1` log, which
+`Out-Host` bypasses. There, end the pipeline in `| ForEach-Object { Write-Host $_ }`, and a table in
+`| Out-String -Stream | ForEach-Object { Write-Host $_ }`. `Host.OutputStreams.Tests.ps1` fails any
+`| Out-Host` in a host-run script under `windows/scripts/host`. A script a Dockerfile runs is exempt,
+because the build log captures `Out-Host`.
 
 ### Windows stage scripts must end with an explicit `exit 0`
 
@@ -367,6 +378,10 @@ non-source replace opts out with a `patch-assert-exempt` marker AND a reason.
 IREE's dispatched x86 AVX512-base target also needs explicit clang-cl `/clang:-mavx512{f,vl,cd,bw,dq}` options. The global `/clang:-march=x86-64-v3` takes precedence over upstream `/arch:AVX512` in either order. `Set-IreeX86KernelCmakeFlags` adds only that target's CLANG_CL branch before native and cross-host configuration; GNU and MSVC choices stay intact. A missing or changed source block fails; a repeat application preserves the bytes. Do not remove the global baseline, enable extra ISA features globally or disable the kernels to make the build pass.
 
 **AVX-512/AMX flags NEVER go in global CXX flags (final polarity, settled 2026-08-03).** Globally, clang may emit AVX-512 anywhere — the in-tree protoc AND `onnxruntime.dll`'s static initializers both crashed with `STATUS_ILLEGAL_INSTRUCTION` at run/load time on the AVX2-only build host (the import assert catches this). But entirely without the flags, MLAS's arch TUs fail to COMPILE (clang-cl gates intrinsics behind target features; MSVC doesn't). The settled design: `Build-OnnxFromSource.ps1` appends `Get-WindowsTargetKernelSimdFlags -Arch` per-TU (the name this line carried until 2026-08-24, `Get-WindowsX86Avx512Flags`, was a zero-caller compat shim until its deletion on 2026-08-26) to exactly the MLAS arch `FLAGS =` lines in build.ninja post-configure (runtime-dispatched kernels — the only code allowed to assume the features) and **asserts the tagged count against `Get-MlasKernelTuMinimum` — a THROW, not a log**. Two field lessons shape that floor: on aarch64 the x86 pattern matches nothing and a no-match patch *succeeds* (why the pattern is arch-parameterized), and on 2026-08-24 the amd64 lane broke with the floor PRESENT but too low — ORT v1.29.0 added six AVX-512 TUs outside `intrinsics/`, the stale pattern still matched 5 ≥ floor 4, and five kernels failed to compile. Floor rule: **it must be high enough that the previous broken state trips it** (now 8, against the 11 that v1.29.0 matched; the stale pattern's 5 fails loudly). When bumping `ONNXRUNTIME_VERSION`, re-measure BOTH arches' patterns against the new MLAS tree — the 1.29 bump re-measured only aarch64 and amd64 paid for it. Don't "simplify" in either direction.
+
+### Highway's AVX-512 targets: the one disabled set
+
+LiteRT's bazel build passes `--copt=-DHWY_DISABLED_TARGETS=(HWY_AVX10_2|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_AVX3_DL|HWY_AVX3)` on every lane. This is the one exception to "disable the kernels to make the build pass" above, decided by the owner: clang 23 cannot inline Highway 1.4.0's AVX-512 intrinsics in LiteRT's sources, and the build fails without it. Only this set, and only in `Get-LitertLmBazelArg`. The Highway pin and the x86-64-v3 floor stay. Why, and the trade-off: [the Highway entry](windows-media-failures.md#highway-under-clang-22-and-23-requires-target-feature-avx512f).
 
 ### The mandatory GStreamer plugin set is a contract, never `auto`
 
@@ -536,6 +551,14 @@ the newest sample before trusting the aggregate.
 
 ## Logs
 
+### Log stamps are UTC, never `Get-Date -Format u`
+
+Stamp a structured log line with `[datetime]::UtcNow`. `Get-Date -Format u` prints local time under a `Z`, and sccache's own lines are UTC, so a local stamp is off by the host's offset. [Incident](windows-compile-failures.md#console-times-carry-a-z-but-are-local-time).
+
+### A session's completion runs once
+
+`Complete-SccacheServerSession` runs once per session. A second call restarts the server the first one stopped, reads zero counters, and passes its check as idle. [Incident](windows-compile-failures.md#sccache-s3-check-reports-zero-compiles-right-after-a-fail).
+
 ### A daemon's log is only as durable as its last flush
 
 The standalone OpenCV GStreamer plugin writes its component stats, then calls
@@ -662,9 +685,9 @@ extraction tree. Other container-profile scratch remains best-effort.
 
 **A Windows container layer that deletes or moves away a file or directory a lower layer holds, then creates the same name again, stores the new entry lowercased.** Measured 2026-10-07 in buildctl solves on servercore ltsc2025 (BuildKit v0.33.0, containerd v2.4): `Diff.py` came back as `diff.py`, and a moved-away `DirUp` as `dirup`. An in-place overwrite keeps the name. So do a rename, a delete and recreate of a file the same layer created, and a delete and a create in two different layers. BuildKit's `COPY` replaces every file it overwrites, so a `COPY` lowercases each file that already exists at its destination. Directories it merges into keep their names.
 
-NTFS opens either spelling, so nothing notices, until CPython's import, which compares the directory listing exactly. The fan-in's two site-packages COPYs shipped `Cython\shadow.py`, and `import Cython` failed in the published image ([failure mode](windows-failures.md#a-python-module-imports-nowhere-though-its-distribution-is-installed)). Rules:
+NTFS opens either spelling, so nothing notices, until CPython's import, which compares the directory listing exactly. The fan-in's two site-packages COPYs shipped `Cython\shadow.py`, and `import Cython` failed in the published image ([failure mode](windows-stall-failures.md#a-python-module-imports-nowhere-though-its-distribution-is-installed)). Rules:
 
-- **Never fan two trees that share files into one path with `COPY`.** Merge them in one `RUN` from bind mounts with an in-place copy, as the media fan-in does with `Merge-SitePackageTree`. Bind a stage with one `RUN` layer over the branch image, not the image itself ([failure mode](windows-failures.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
+- **Never fan two trees that share files into one path with `COPY`.** Merge them in one `RUN` from bind mounts with an in-place copy, as the media fan-in does with `Merge-SitePackageTree`. Bind a stage with one `RUN` layer over the branch image, not the image itself ([failure mode](windows-stall-failures.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
 - **Install a Python distribution once, in the layer that needs it.** A `pip install --force-reinstall`, or an upgrade over a lower layer's install, moves the old package away and creates it again, so its top-level names come back lowercased.
 - **The RECORD check is the gate.** `Find-RecordCaseMismatch` runs at the end of the merge and in the smoke gate's section 2 over the base interpreter.
 
@@ -951,6 +974,26 @@ not copy, so the CPU lane stayed green and the nvidia chain failed in final
 after five hours (2026-10-29). A `COPY` costs the same cache as the mount: the
 file's bytes key the layer either way. `BuildKit.MountStub.Tests.ps1` grades
 every mount under `C:\temp\scripts` against base's copies and the stage's own.
+
+### FetchContent's base dir stays off the IREE cache mount
+
+The IREE configure never points FetchContent's base dir at the cache mount. A FetchContent subbuild renames its ninja log over itself. On a cache mount that rename fails with `ERROR_PATH_NOT_FOUND`. `Build-IreeFromSource.ps1` sets `$script:IreeFetchBase` outside `$script:IreeBuildMount`. The source-tree cleanup removes it. The incident: [IREE's regenerate fails with `failed recompaction`](windows-gpu-ml-failures.md#irees-regenerate-fails-with-failed-recompaction-on-the-cache-mount). `SourceBuild.IreeScratch.Tests.ps1` holds the path.
+
+### The IREE build root keeps the ninja logs off the cache mount
+
+The build root is `C:\temp\iree-build`, a fresh directory in the RUN's scratch. Its top-level build dirs (`$script:IreeBulkDirs`) are junctions into the media-tvm cache mount. The objects stay out of the 20 GB scratch that way. Each RUN links them into its own fresh `$script:IreeBulkRun` directory on the mount. A name an earlier RUN populated loses sccache's writes there ([the failure entry](windows-compile-failures.md#sccache-fails-os-error-3-writing-irees-objects)). Ninja renames its log and deps log over themselves. That rename fails on the mount, so both logs stay in the root. The twin reconfigures the same root. It reuses the GIL pass's objects and does not empty the tree. `Assert-IreeBulkOnMount` runs after the build. It names a bulk dir that is not on the mount. `SourceBuild.IreeScratch.Tests.ps1` holds the list, the order, the junctions and the per-RUN name. Background: [the recompaction failure](windows-gpu-ml-failures.md#irees-regenerate-fails-with-failed-recompaction-on-the-cache-mount).
+
+### The binding import libraries go to a local dir through a junction
+
+**The import library of a binding DLL is never written into `_mlir_libs` on the cache mount.** `Set-IreeMlirLibsLocal` in `Build-IreeFromSource.ps1` makes each `_mlir_libs` dir a junction to a container-local target. It runs before the configure, because CMake creates files in those dirs. It stops on a dir that already holds files. The incident: [the import library fails to write on the mount](windows-compile-failures.md#lld-link-error-no-such-file-or-directory-on-a-binding-dlls-import-library). `SourceBuild.IreeScratch.Tests.ps1` holds the order and the junction.
+
+### The flet pub cache stays off the cache mount
+
+`PUB_CACHE` in the final RUN names the RUN's scratch (`C:\temp\flet-pub`), never a cache mount. pub's create-then-rename fails on the mount, the class in the entries above. `FletClient.Install.Tests.ps1` asserts the mount is absent and the scratch path is set. The incident: [the failure entry](windows-script-failures.md#flutter-pub-get-fails-rename-failed--os-error-3-in-the-final-run).
+
+### apache-tvm's runtime deps install before its wheel
+
+`Install-TvmNativePythonWheel` installs numpy and ml_dtypes as required pins before the `--no-deps` apache-tvm install. A later install lets pip report the gap as `ERROR:`, which breaks the no-`ERROR:` rule for stage logs. The incident: [the TVM wheel install prints pip's dependency `ERROR:`](windows-gpu-ml-failures.md#the-tvm-wheel-install-prints-pips-dependency-error). `SourceBuild.TvmRuntimeDeps.Tests.ps1` pins the order.
 
 ### The "unreferenced" `windows/scripts` modules are external-consumer API
 

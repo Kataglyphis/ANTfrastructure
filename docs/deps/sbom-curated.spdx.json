@@ -2028,6 +2028,19 @@
       "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
     },
     {
+      "SPDXID": "SPDXRef-Package-Windows-Image-Highway-LiteRT-LM-s-SIMD-library-the-Windows-b-a01079e6",
+      "name": "Highway (LiteRT-LM's SIMD library; the Windows bazel build pins this version over LiteRT-LM's WORKSPACE)",
+      "versionInfo": "1.4.0",
+      "downloadLocation": "https://github.com/google/highway",
+      "filesAnalyzed": false,
+      "supplier": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "licenseConcluded": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "Image section: Windows Image / Media Layer",
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Windows-Image-Apache-TVM-fdf9f6ec",
       "name": "Apache TVM",
       "versionInfo": "v0.27.0",
@@ -3617,6 +3630,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-Windows-Image-LiteRT-LM-52b13bdc"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-Windows-Image-Highway-LiteRT-LM-s-SIMD-library-the-Windows-b-a01079e6"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",

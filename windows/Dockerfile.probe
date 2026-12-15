@@ -9,11 +9,12 @@ ARG PROBE_SCRIPT="Test-OnnxTuReplay.ps1"
 # Declared so a -BuildArg ORT_REF override is not silently discarded.
 ARG ORT_REF=""
 
-# $env: not ${VAR}: RUN gets no frontend substitution; the exit check and marker keep the probe fail-closed.
+# $env: not ${VAR}: RUN gets no substitution; the leading newline stops the marker gluing onto a value line.
 RUN --mount=type=bind,source=windows/scripts/diagnostics,target=C:\bkmnt\diagnostics `
     --mount=type=bind,source=windows/scripts/modules,target=C:\bkmnt\modules `
     --mount=type=bind,source=windows/scripts/patches,target=C:\bkmnt\patches `
     --mount=type=bind,source=linux/scripts/01-core/versions.env,target=C:\bkmnt\versions.env `
+    --mount=type=bind,source=cmake,target=C:\bkmnt\cmake `
     & (Join-Path 'C:\bkmnt\diagnostics' $env:PROBE_SCRIPT) -Nonce $env:PROBE_NONCE; `
     if ($LASTEXITCODE) { exit $LASTEXITCODE }; `
-    Write-Host 'probe complete'
+    Write-Host ([string][char]10 + 'probe complete')

@@ -236,18 +236,75 @@ function Get-HostContainerStatus {
     return $status
 }
 
+function Get-HostOptionalValue {
+    # StrictMode throws on a missing member, and BuildKit's step containers carry no Labels at all.
+    param($Object, [Parameter(Mandatory)][string]$Name)
+    if ($null -eq $Object) { return $null }
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $null }
+    return , $property.Value
+}
+
+function Assert-HostDistinct {
+    # Sort-Object -Unique folds case, as Windows compares these paths.
+    param([AllowEmptyCollection()][object[]]$Value, [Parameter(Mandatory)][string]$Message)
+    if (@($Value | Sort-Object -Unique).Count -ne @($Value).Count) { throw $Message }
+}
+
+function Get-HostContainerKind {
+    param([Parameter(Mandatory)]$Container)
+    if ($Container.Id -cmatch '^[0-9a-f]{64}$' -and $Container.Image -cmatch '^sha256:[0-9a-f]{64}$') { return 'nerdctl' }
+    $labels = Get-HostOptionalValue (Get-HostOptionalValue $Container 'Config') 'Labels'
+    $unlabeled = $null -eq $labels -or @($labels.PSObject.Properties).Count -eq 0
+    # BuildKit's containerd executor gives a build step only an OCI spec: see docs/windows-stevedore-and-docker.md § Retention policy.
+    if ($Container.Id -cmatch '^[0-9a-z]{25}$' -and $Container.Image -is [string] -and $Container.Image -ceq '' -and $unlabeled) { return 'buildkit-step' }
+    throw 'Container identity is unknown.'
+}
+
 function ConvertTo-HostContainerRecord {
     param([Parameter(Mandatory)]$Container)
-    if ($Container.Id -cnotmatch '^[0-9a-f]{64}$' -or $Container.Image -cnotmatch '^sha256:[0-9a-f]{64}$') { throw 'Container identity is unknown.' }
+    $kind = Get-HostContainerKind $Container
     if ($Container.State.Running -isnot [bool]) { throw 'Container running state is unknown.' }
     $status = Get-HostContainerStatus $Container.State
-    $label = if ($null -ne $Container.Config.Labels) { $Container.Config.Labels.PSObject.Properties[(Get-HostDisposableContainerLabel)] } else { $null }
-    [pscustomobject]@{ Id = $Container.Id; Image = $Container.Image; Status = $status;
+    $labels = Get-HostOptionalValue (Get-HostOptionalValue $Container 'Config') 'Labels'
+    $label = if ($null -ne $labels) { $labels.PSObject.Properties[(Get-HostDisposableContainerLabel)] } else { $null }
+    [pscustomobject]@{ Id = $Container.Id; Image = $Container.Image; Status = $status; Kind = $kind;
         Running = $Container.State.Running; Disposable = ($null -ne $label -and $label.Name -ceq (Get-HostDisposableContainerLabel) -and $label.Value -ceq 'true') }
 }
 
+function New-StevedoreStore {
+    # The containerd endpoint every Stevedore read and removal names explicitly, never the client default.
+    param([Parameter(Mandatory)][string]$Tool, [Parameter(Mandatory)][string]$Namespace, [Parameter(Mandatory)][string]$Address)
+    return [pscustomobject]@{ Tool = $Tool; Namespace = $Namespace; Address = $Address }
+}
+
+function Invoke-StevedoreRead {
+    param($Store, [string[]]$Arguments, [string]$FailureMessage)
+    $output = @(& $Store.Tool --address $Store.Address --namespace $Store.Namespace @Arguments 2>&1)
+    $raw = $LASTEXITCODE
+    $diagnostics = @($output | Where-Object { $_ -is [Management.Automation.ErrorRecord] })
+    if ($raw -ne 0 -or $diagnostics.Count) { throw "$FailureMessage (exit ${raw}): $($diagnostics -join "`n")" }
+    return $output
+}
+function Get-BuildkitUsageRecords {
+    # One reader for buildctl du, so the cleanup's idle check and the prune estimate see the same records.
+    param([Parameter(Mandatory)][string]$Buildctl, [Parameter(Mandatory)][string]$Address)
+    $raw = @(& $Buildctl --addr $Address du --format '{{json .}}')
+    if ($LASTEXITCODE -ne 0 -or -not $raw.Count) { throw 'Cannot inspect BuildKit usage.' }
+    try { return @(($raw -join "`n") | ConvertFrom-Json -ErrorAction Stop) } catch { throw 'Invalid BuildKit usage response.' }
+}
+
+function Measure-HostSum {
+    # Measure-Object -Sum yields no Sum for an empty input under StrictMode, and a full prune leaves exactly that.
+    param([AllowEmptyCollection()][AllowNull()][object[]]$InputObject, [string]$Property = '')
+    $total = 0
+    foreach ($item in @($InputObject)) { $total += $(if ($Property) { $item.$Property } else { $item }) }
+    return $total
+}
+
 Export-ModuleMember -Function @(
-    'Open-ExclusiveFile', 'Get-HostNonReparseItem', 'Assert-HostIdentityPairs', 'Get-HostDisposableContainerLabel', 'ConvertTo-HostContainerRecord',
+    'Measure-HostSum',
+    'Open-ExclusiveFile', 'Get-HostNonReparseItem', 'Assert-HostIdentityPairs', 'Get-HostDisposableContainerLabel', 'Get-HostOptionalValue', 'Assert-HostDistinct', 'Get-HostContainerKind', 'ConvertTo-HostContainerRecord',
     'New-HostMaintenanceLog',
     'Write-HostStep',
     'Write-HostMaintenanceMessage',
@@ -265,5 +322,8 @@ Export-ModuleMember -Function @(
     'Write-HostMaintenanceProbe',
     'Test-Elevated',
     'Assert-Elevated',
-    'Get-PreferredToolPath'
+    'Get-PreferredToolPath',
+    'Get-BuildkitUsageRecords',
+    'Invoke-StevedoreRead',
+    'New-StevedoreStore'
 )

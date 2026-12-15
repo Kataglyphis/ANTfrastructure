@@ -15,7 +15,7 @@ build from freezing it.
 
 ## Size WSL2 for it
 
-Follow [§ Sizing the VM for container builds](rancher-desktop-linux-containers.md#sizing-the-vm-for-container-builds).
+Follow [§ Sizing the VM for container builds](linux-containers-on-windows.md#sizing-the-vm-for-container-builds).
 On a 32 GB, 8-core device that means:
 
 | Setting | Value | Why |

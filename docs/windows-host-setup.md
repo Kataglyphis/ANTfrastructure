@@ -48,7 +48,7 @@ path through it, not a replacement.
 Phases:
 
 - **A** — one-time host provisioning **[admin]**
-- **B** — repo checkout + gate tooling **[non-admin]**
+- **B** — repo checkout + gate tooling, Linux containers through wslc **[non-admin]**
 - **C** — build-service tuning **[admin]** (debug flags, log limit, GC policy, Defender, sccache/dufs, TIME_WAIT)
 - **D** — per-boot / per-run checks
 - **E** — first build + verification
@@ -68,8 +68,10 @@ Phases:
 > deployed with `TEARDOWN_TIMEOUT=5m`), and dufs (scooped if missing, started
 > serving the cache dir, ONLOGON task registered, machine
 > `SCCACHE_WEBDAV_ENDPOINT` set to the host's LAN IP; § C5 has the
-> session-independent task that replaces the ONLOGON one), and the host's
-> `TcpTimedWaitDelay` of 30 s (§ C6; it takes effect after a reboot).
+> session-independent task that replaces the ONLOGON one), the host's
+> `TcpTimedWaitDelay` of 30 s (§ C6; it takes effect after a reboot), and the
+> [delegated build-storage maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts),
+> so the user and an agent can read and reclaim build storage without UAC.
 >
 > ```pwsh
 > pwsh -File windows\scripts\host\Install-NewHost.ps1 -ReportOnly   # plan first (safe, non-admin)
@@ -82,28 +84,9 @@ Phases:
 > understand, run the script to execute.
 
 > **⚠️ FIRST CHECK on any Windows host doing container builds.**
-> Layer commit/finalize failing as `hcsshim::ActivateLayer 0x20` (BuildKit) or
-> `mkdir \?\Volume{<GUID>}\C:.` (docker classic) is **an ENABLED AMD RDNA4
-> dGPU locking freshly-written container layers** — not a Defender, disk,
-> driver-install or OS-corruption problem, and it survives `-NoCache`, service
-> restarts, a full store reset and a reboot (upstream docker/for-win#14977,
-> A/B-proven on an RX 9070 XT host on 2026-08-10).
->
-> Order of operations:
->
-> 1. `pwsh -File windows\scripts\diagnostics\Test-BuildCopy.ps1 -Heavy` —
->    only a `-Heavy`-green verdict counts; the light lanes can pass while
->    RUN-layer finalize is broken.
-> 2. RDNA4 present? Elevated `Set-Rdna4Gpu.ps1 -Disable` → re-probe
->    `-Heavy` → build → re-enable. `Build-Buildkit.ps1` enforces this via its
->    `Assert-NoActiveRdna4Gpu` preflight.
-> 3. **After ANY red finalize, REBOOT before testing anything else** — a
->    failed finalize wedges hcs state and falsifies every later experiment.
->    This is why early A/B rounds contradicted each other.
->
-> The full A/B history, the list of things falsified along the way, and the
-> superseded 2026-08-09 "faulty Adrenaline install" verdict are owned by
-> [`windows-build-lanes.md`](windows-build-lanes.md#rdna4-dgpu-layer-lock-ab-history-and-diagnostics).
+> A layer finalize failing as `hcsshim::ActivateLayer 0x20` is an AMD RDNA4
+> dGPU. It is not a disk or OS fault. The probe and the fix:
+> [`windows-layer-failures.md`](windows-layer-failures.md#hcsshimactivatelayer-0x20-on-an-amd-radeon-host).
 > The Linux cross lane and every repo gate are unaffected.
 
 ---
@@ -571,6 +554,30 @@ wsl -d Ubuntu-26.04 -u root -- bash /mnt/c/<checkout>/linux/scripts/01-core/base
 
 Verify: `setup` ends with `Locked Python quality environment is ready.`
 
+### B8. Linux containers: WSL containers (`wslc`)
+
+Linux images run in `wslc` on this host, never in Rancher Desktop
+([why](linux-containers-on-windows.md)). Run it from a non-admin shell: wslc keeps its images per
+user, so the elevated `Install-NewHost.ps1` cannot set it up for you.
+
+```pwsh
+pwsh -File windows\scripts\host\Install-Wslc.ps1 -ReportOnly   # plan
+pwsh -File windows\scripts\host\Install-Wslc.ps1               # update WSL to the floor, run a Linux container
+pwsh -File windows\scripts\host\Install-Wslc.ps1 -PullImage    # also pull the CI image, about 30 GB on C:
+```
+
+The floor is `WSLC_MIN_VERSION` in `tool-pins.env`. Below it the script runs `wsl --update`, which
+asks for elevation itself, and fails if the update did not reach the floor. It names what Rancher
+Desktop left behind (its WSL distros and data folder) and removes nothing; see
+[Moving off Rancher Desktop](linux-containers-on-windows.md#moving-off-rancher-desktop).
+
+It also installs the daily storage task through `Install-WslcMaintenance.ps1`. The session disk
+then gives space back without you ([Freeing wslc storage](linux-containers-on-windows.md#freeing-wslc-storage)).
+
+Verify: `Test-HostSetup.ps1` prints `[PASS] wslc <version> runs Linux containers` and
+`[PASS] wslc storage task ... is registered`. A missing wslc, a missing task or a Rancher leftover
+only warns there, since the Windows image build needs none of them.
+
 ---
 
 ## Phase C — Build-service tuning [admin]
@@ -671,10 +678,10 @@ after every repo-side toml change** — deploy is a copy, nothing syncs
 automatically (this host ran a stale copy for hours after the `[history]`
 section landed).
 
-The optional [delegated maintenance pilot](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
-is separate from daemon GC. This checklist and `Install-NewHost.ps1` do not install
-that local pilot. Follow its new-host instructions before assuming a normal user
-can reclaim space or recover idle services without another administrator command.
+The [delegated maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
+is separate from daemon GC. `Install-NewHost.ps1` installs or upgrades it; on its own, run
+`Install-StevedoreMaintenance.ps1 -Apply -Replace` once from Administrator PowerShell 7. After
+that a normal user reads and reclaims build storage without UAC. It never recovers idle services.
 
 Full story: [`windows-build-lanes.md`](windows-build-lanes.md#store-gc)
 § Store GC. Verify:
@@ -786,7 +793,7 @@ both, `Test-HostSetup.ps1` checks both, and a from-base chain measured both:
   a RUN that started an sccache server reaches DONE ~30 s after its last line, not ~120 s.
 
 A RUN's tail names the missing one: ~120 s after an sccache RUN is the TIME_WAIT; ~180, ~450 and
-~2841 s are the shim. `docs/windows-failures.md` § Every RUN step reports `DONE 2841.2s` decodes them.
+~2841 s are the shim. `docs/windows-stall-failures.md` § Every RUN step reports `DONE 2841.2s` decodes them.
 
 ### C6. `TcpTimedWaitDelay` = 30 s (REQUIRED for a chain without idle tails)
 
@@ -930,7 +937,7 @@ Run these before every chain launch (30 seconds; each one has cost a real run):
 - **Transient retries are automatic:** the driver retries the known flake
   families (ActivateLayer 0x20, hcs-temp finalize/export). On any OTHER weird
   hcsshim failure: check free disk first
-  ([`failure-modes.md`](windows-failures.md#exportlayer-0x3-spawn-flakes-exportlayer-0x70--disk-exhaustion-in-costume)).
+  ([`failure-modes.md`](windows-layer-failures.md#exportlayer-0x3-spawn-flakes-exportlayer-0x70--disk-exhaustion-in-costume)).
 
 ### E2. Launch (non-admin)
 
@@ -1198,7 +1205,7 @@ Verify with `-ReportOnly`: the gate hash must match the live binary and the
 env line must show the knob. (The pre-2026-09-01 recipe — `microsoft/hcsshim`
 @ `81e2e01` + `local-45min-deployed.patch` — is retired: under the
 lost-notification regression the fixed 45 min taxed every RUN with 2841.2 s;
-see `docs/windows-failures.md` § "Every RUN step reports DONE 2841.2s".)
+see `docs/windows-stall-failures.md` § "Every RUN step reports DONE 2841.2s".)
 
 **The other `Publish-ShimPatch.ps1` modes:**
 
@@ -1296,6 +1303,17 @@ Afterwards the `.bak-<stamp>` husks are exactly what
 
 ---
 
+## Make space for a chain
+
+The chain's host preflight needs 40 GB free on C:. When it refuses, run these in order, each from a shell in the repo root.
+
+1. Read (normal shell): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1`. The delegated preview lists the build storage, the store husks and what each reclaim step would remove. It deletes nothing.
+2. Reclaim (normal shell, no build in flight): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -WaitSeconds 1800`. It removes leftovers, eligible husks and all unused cache, then media branches only below 150 GiB free. It restarts buildkitd first when a failed mount left records held.
+3. On a host without the delegated tasks: `.\windows\scripts\host\Free-BuildDiskSpace.ps1` reports, and `-Apply` from an elevated shell reclaims.
+4. If C: is still below 40 GB, the receipt says what stayed and why, for example a husk inside its recovery week. Freeing more is the owner's call.
+
+Lowering `-MinFreeGb` is a gate change and not a way to make space.
+
 ## Host disk reclaim
 
 Measure first, then reclaim: the procedure and the read-only report are in
@@ -1311,7 +1329,8 @@ permanent:
   run if any candidate lands on a protected root: such a candidate means the resolution logic is
   wrong and the rest of the plan is untrustworthy too.
 - A name is not a target. A candidate containing a junction or symlink is skipped: a reparse
-  point is where a name stops predicting what a recursive delete reaches.
+  point is where a name stops predicting what a recursive delete reaches. Store husks are the one
+  exception: they are deleted node by node, and each link inside is unlinked, never entered.
 - The compile caches are NOT cleanup targets. sccache/ccache/cargo/uv read as "cache" and are
   the most expensive bytes on the disk.
 - Daemon levers before filesystem levers, always. `buildctl prune --free-storage`,
@@ -1322,10 +1341,12 @@ permanent:
   tags with full expected IDs and an optional regular-cache prune. Keep its daemon addresses explicit,
   refuse active use, recheck each ID, and never fall through to the broader file or Docker cleanup.
   The idle checks are point-in-time, not a lock; stop other users and builds before applying.
+- The regular BuildKit cache prune has a wrapper that prints its estimate before anything is deleted, and it needs an explicit target. Usage is in the [script reference](windows-script-reference.md).
 - Delegated maintenance is host-specific until provisioned and accepted there. Never treat
   ignored handoff scripts or another machine's task manifest as a portable installer. Verify
   protected code, local identity, fixed rights and a fresh normal-user run before claiming it
-  works; measured capacity remains a separate build admission requirement. Scope and setup:
+  works; measured capacity remains a separate build admission requirement. Once installed, it is
+  the agent's own reclaim path: it previews and applies without asking per item. Scope and setup:
   [delegated maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts).
 - Protected roots are OFF LIMITS to the agent, permanently: `C:\Program Files`,
   `C:\Program Files (x86)`, `C:\Windows`, `C:\ProgramData` outside the container stores, any

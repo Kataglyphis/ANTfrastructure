@@ -182,3 +182,28 @@ Describe 'Host maintenance contexts and live-process guard' {
         Assert-HostTreeRecursionMutation
     }
 }
+
+Describe 'Host container records' {
+    Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsHostMaintenance.Common.psm1') -Force
+
+    It 'refuses a list whose entries repeat in any letter case, and passes a distinct or empty one' {
+        Assert-HostDistinct @('C:\a', 'C:\b') 'dup'
+        Assert-HostDistinct @() 'dup'
+        Assert-Throws { Assert-HostDistinct @('C:\A', 'c:\a') 'dup list' } -MessagePattern '^dup list$'
+    }
+
+    It 'reads an absent or null member as null and keeps an array value whole' {
+        Assert-True ($null -eq (Get-HostOptionalValue ([pscustomobject]@{ A = 1 }) 'B')) 'absent member'
+        Assert-True ($null -eq (Get-HostOptionalValue $null 'B')) 'null object'
+        $value = Get-HostOptionalValue ([pscustomobject]@{ A = @(1) }) 'A'
+        Assert-Equal 1 @($value).Count 'one-element array'
+        Assert-True ($value -is [array]) 'not unrolled'
+    }
+
+    It 'sums an empty or null input to zero under StrictMode, and a property or plain values otherwise' {
+        Assert-Equal 0 (Measure-HostSum @() size) 'a fully pruned store has nothing idle'
+        Assert-Equal 0 (Measure-HostSum $null) 'no records at all'
+        Assert-Equal 7 (Measure-HostSum @([pscustomobject]@{ size = 3 }, [pscustomobject]@{ size = 4 }) size)
+        Assert-Equal 2.5 (Measure-HostSum @(1, 1.5))
+    }
+}

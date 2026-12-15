@@ -120,7 +120,7 @@ Describe 'BuildKit module closure' {
     It 'keeps the merge-only leaf modules OUT of the media lane entirely' {
         $mediaStages = Get-ModuleStages -DockerfilePath $script:mediaDf
         $mergeStages = Get-ModuleStages -DockerfilePath $script:mergeDf
-        foreach ($leaf in @('WindowsMeson.Common', 'WindowsRustToolchain.Common', 'WindowsGstPlugins.Common')) {
+        foreach ($leaf in @('WindowsMeson.Common', 'WindowsRustToolchain.Common', 'WindowsGstPlugins.Common', 'WindowsFolderList.Common')) {
             @($mergeStages['buildmods']) | Should -Contain $leaf -Because "the GStreamer build is $leaf's only consumer"
             foreach ($st in $mediaStages.Keys) {
                 @($mediaStages[$st]) | Should -Not -Contain $leaf `

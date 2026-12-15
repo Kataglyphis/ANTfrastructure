@@ -272,7 +272,9 @@ function Get-BkRocmStageArg {
         [Parameter(Mandatory)][string]$Stage,
         [bool]$NoRocmSpikes,
         # torch also takes every TORCH_ROCM_WINDOWS_* pin from it (Dockerfile.torch's rocm-1 stage).
-        [hashtable]$VersionTable = @{}
+        [hashtable]$VersionTable = @{},
+        # torch's tool-pins.env keys, which stay out of the baked versions.env so no other stage re-keys.
+        [hashtable]$ToolPinTable = @{}
     )
     if ($Variant -ne 'rocm') { return @{} }
     switch ($Stage) {
@@ -290,6 +292,7 @@ function Get-BkRocmStageArg {
             foreach ($k in 'PYTORCH_VERSION', 'TORCHVISION_VERSION', 'ROCM_GFX_TARGETS') {
                 if ($VersionTable.ContainsKey($k)) { $torchArgs[$k] = $VersionTable[$k] }
             }
+            if ($ToolPinTable.ContainsKey('TORCH_ROCM_CMAKE_VERSION')) { $torchArgs['TORCH_ROCM_CMAKE_VERSION'] = $ToolPinTable['TORCH_ROCM_CMAKE_VERSION'] }
             return $torchArgs
         }
         default     { return @{} }
@@ -305,6 +308,7 @@ $Stages = $variantPlan.Stages
 $isNvidia = $Variant -eq 'nvidia'
 
 $script:LogDir = Join-Path $repoRoot 'logs\windows-build-logs'
+$script:StageDiskReclaim = { & pwsh -NoProfile -File (Join-Path $repoRoot 'windows\scripts\host\Invoke-StevedoreMaintenance.ps1') -Apply -WaitSeconds 1800 | Out-Host; $LASTEXITCODE }
 New-Item -Path $script:LogDir -ItemType Directory -Force | Out-Null
 # Per-run id in every stage-log name, so run N never truncates run N-1's evidence.
 $script:RunId = if ($ParentRunId) { "$ParentRunId-$($MediaBranches -join '+')" } else { (Get-Date).ToString('yyyyMMdd-HHmmss') }
@@ -600,7 +604,7 @@ function Invoke-BkStage {
     # Before the disk gate, so a refusal is recorded against the stage it refused.
     $script:CurrentPhase = $Label
     # Per stage too: one heavy stage can walk the disk into hcsshim's dishonest-failure band.
-    Assert-StageDiskHeadroom -Label $Label -Drive (Split-Path -Qualifier $repoRoot).TrimEnd(':') -Force:$SkipHostChecks
+    Assert-StageDiskHeadroom -Label $Label -Drive (Split-Path -Qualifier $repoRoot).TrimEnd(':') -Reclaim $script:StageDiskReclaim -Force:$SkipHostChecks
     $bkArgs = @(Get-BkStageBaseArguments -Dockerfile $Dockerfile -Tag $Tag -Context $Context -Target $Target `
         -Label $Label -NoOutput:$NoOutput -OutputSpec $OutputSpec)
     $bkArgs += @(Get-BkStageBuildArgOptions -BuildArgs $BuildArgs)
@@ -1163,7 +1167,7 @@ if ($Stages -contains 'torch') {
         APP_REF    = Resolve-TorchAppRef -VersionTable $versions -LatestApp:$LatestApp
         # Without it a -Gpu chain ships CPU torch; rocm keeps the cpu extra and TORCH_ROCM swaps torch later.
         PYTORCH_EXTRA = $(if ($isNvidia) { "pytorch-$(Get-Ver 'PYTORCH_CUDA_INDEX')" } else { 'pytorch-cpu' })
-    } + (Get-BkRocmStageArg -Variant $Variant -Stage 'torch' -VersionTable $versions))
+    } + (Get-BkRocmStageArg -Variant $Variant -Stage 'torch' -VersionTable $versions -ToolPinTable (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'TORCH_ROCM_CMAKE_VERSION')))
 }
 
 }

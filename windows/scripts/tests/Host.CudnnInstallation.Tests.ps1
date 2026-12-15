@@ -35,3 +35,14 @@ Describe 'Install-Cuda cuDNN verification' {
         }
     }
 }
+
+Describe 'Install-Cuda network installer package list' {
+    It 'names only subpackages the pinned installer ships, with CCCL from cccl (mutation)' {
+        # See docs/windows-gpu-ml-failures.md § The CUDA network installer exits 0xE0E00019.
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..\host\Install-Cuda.ps1'), [ref]$null, [ref]$null)
+        $assign = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$cudaPkgs' }, $true)
+        $names = @($assign.Right.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object Value)
+        Assert-True ($names -contains 'cccl') 'CCCL ships in cccl since 13.5; thrust is an empty stub'
+        foreach ($gone in 'occupancy_calculator', 'thrust') { Assert-False ($names -contains $gone) "$gone makes the 13.5 installer exit 0xE0E00019 or install no CCCL" }
+    }
+}

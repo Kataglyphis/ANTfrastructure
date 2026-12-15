@@ -6,7 +6,7 @@ Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsTargetAr
 
 $script:LlmBazel = 'windows\scripts\build\Build-LitertLmBazel.ps1'
 $script:LlmCheck = 'windows\scripts\build\rocm-checks\LiteRtLm.ps1'
-$script:PreRocmCmd = 'build //runtime/engine:litert_lm_main --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3 --@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3'
+$script:PreRocmCmd = 'build //runtime/engine:litert_lm_main --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3 --copt=-DHWY_DISABLED_TARGETS=(HWY_AVX10_2|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_AVX3_DL|HWY_AVX3) --@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3'
 
 Describe 'Build-LitertLmBazel: the bazel command per lane' {
     . (Get-ScriptFunctionDefinition -ScriptPath $script:LlmBazel -FunctionName 'Get-LitertLmBazelArg')
@@ -17,10 +17,18 @@ Describe 'Build-LitertLmBazel: the bazel command per lane' {
         }
     }
 
+    It 'turns the AVX-512 Highway targets off on every lane (clang 23 cannot inline their intrinsics)' {
+        $copt = '--copt=-DHWY_DISABLED_TARGETS=(HWY_AVX10_2|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_AVX3_DL|HWY_AVX3)'
+        foreach ($t in @($null, '', 'cpu', 'nvidia', 'rocm', 'ROCm')) {
+            $cmd = @(Get-LitertLmBazelArg -GpuType $t)
+            Assert-Equal 1 @($cmd | Where-Object { $_ -ceq $copt }).Count "GPU_TYPE='$t': the five 512-bit targets, once"
+        }
+    }
+
     It 'rocm adds the DXC dlls and the two source-built GPU DLL targets, whatever the casing' {
         foreach ($t in 'rocm', 'ROCm') {
             Assert-Equal ('build //runtime/engine:litert_lm_main @directx_shader_compiler//:dxc_dlls //runtime/components:libLiteRtTopKWebGpuSampler ' +
-                '@litert//litert/runtime/accelerators/gpu:libLiteRtWebGpuAccelerator --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3 --@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3') `
+                '@litert//litert/runtime/accelerators/gpu:libLiteRtWebGpuAccelerator --config=windows --repo_env=ANDROID_NDK_VERSION= --copt=/clang:-march=x86-64-v3 --copt=-DHWY_DISABLED_TARGETS=(HWY_AVX10_2|HWY_AVX3_SPR|HWY_AVX3_ZEN4|HWY_AVX3_DL|HWY_AVX3) --@rules_rust//rust/settings:extra_rustc_flag=-Ctarget-cpu=x86-64-v3') `
                 ((Get-LitertLmBazelArg -GpuType $t) -join ' ') "GPU_TYPE='$t'"
         }
     }
