@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The VC++ runtime closure ships the OpenMP runtime oneDNN imports
+
+- The images from PR #745 build the amd64 chain ORT with the DNNL execution provider, and its `dnnl.dll` and `onnxruntime_providers_dnnl.dll` import `VCOMP140.DLL`, the MSVC OpenMP runtime. OrchestrANT's x64 and rocm bundles (jobs 152070316994 and 152188597785) failed `New-PythonAppBundle`'s import walk with 2 unresolved imports: the runtime closure searched only the redist's `Microsoft.VC*.CRT` folder, and `vcomp140.dll` lives in `Microsoft.VC*.OpenMP` beside it.
+- `Get-MsvcRedistRuntimeDirectory` (`WindowsCrossBundle.Common`) lists a redist arch folder's CRT and OpenMP folders. `Get-ProductDllSearchPath` uses it, so every consumer closure finds `vcomp140.dll`. `Get-MsvcRedistSearchPath` does the same without a VS developer shell: the CRT folder it finds in the VS install or is given, plus the OpenMP folder beside it. `New-PythonAppBundle.ps1` takes its search path from it.
+- `vcomp140.dll` ships under the MSVC runtime notice: it is Distributable Code in the same redist tree. The notice pattern (`WindowsMsvcRuntimeNotice.Common`), the CPack filter (`kataglyphis_install_msvc_runtime_notice`) and the notice text name it; `vcomp140d.dll` stays out.
+- Tests in `PythonApp.BundleStaging.Tests.ps1`, `Msvc.RuntimeNotice.Tests.ps1`, `CrossBundle.Common.Tests.ps1` and `test-cmake-windows-arch.sh`; nine mutants, all caught.
+
 ## 2026-12-15 — `run-in-ci-image.sh` in WSL prefers the distro's own engine
 
 - PR #745 made the runner default to `wslc.exe` whenever the host was not plain Linux and wslc answered. In a WSL distro with wslc installed, every run from a checkout on the ext4 disk then stopped with `is not on a Windows drive, so wslc cannot mount it`, and the S3 level was off under wslc.

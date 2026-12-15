@@ -656,7 +656,7 @@ OxidANT, AccelerANTgine and BeschleunigerBallett take the search directories fro
 `Invoke-CmakeProductBuild.ps1`, and all look in the same order:
 1. `$env:ONNX_ROOT\bin`, so an ORT-family import resolves to the chain build;
 2. `C:\runtime\bin`, the media stack;
-3. `VCToolsRedistDir\<x64|arm64>\Microsoft.VC*.CRT`, the VC++ runtime, app-local.
+3. `VCToolsRedistDir\<x64|arm64>\Microsoft.VC*.{CRT,OpenMP}`, the VC++ runtime, app-local.
 
 **A CMake product's portable bundle** comes from `New-PortableBundle` (`WindowsCrossBundle.Common`):
 `cmake --install` of the build dir into `dist\windows-<arch>\bundle`, the closure of its `bin`

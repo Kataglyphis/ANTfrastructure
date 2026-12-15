@@ -81233,5 +81233,77 @@
   "replace": "answers() { command -v \"$1\" >/dev/null 2>&1; }",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "an engine on PATH whose daemon is down must not be picked over one that answers"
+ },
+ {
+  "id": "msvc-notice.redist-openmp-folder",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "$script:MsvcRedistFolderPattern = '^Microsoft\\.VC\\d+\\.(CRT|OpenMP)$'",
+  "replace": "$script:MsvcRedistFolderPattern = '^Microsoft\\.VC\\d+\\.CRT$'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
+  "why": "dnnl.dll imports vcomp140.dll, which only the OpenMP folder holds; without it the bundle's import walk fails"
+ },
+ {
+  "id": "msvc-notice.product-search-takes-openmp",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "            Get-MsvcRedistRuntimeDirectory -ArchDirectory (Join-Path $env:VCToolsRedistDir $packageArch)\n",
+  "replace": "            Get-ChildItem -LiteralPath (Join-Path $env:VCToolsRedistDir $packageArch) -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue | ForEach-Object FullName\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
+  "why": "a consumer closure over the chain's DNNL provider must find vcomp140.dll, or a clean PC cannot load the provider"
+ },
+ {
+  "id": "msvc-notice.redist-search-beside-crt",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "    return [string[]]@(@($CrtDirectory) + $beside | Select-Object -Unique)\n",
+  "replace": "    return [string[]]@($CrtDirectory)\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
+  "why": "OrchestrANT's bundle failed its import walk on VCOMP140.DLL when the closure searched the CRT folder alone"
+ },
+ {
+  "id": "msvc-notice.redist-search-needs-crt",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "    if (-not $CrtDirectory) { throw \"No $PackageArch VC++ redist CRT directory; pass -CrtDirectory\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
+  "why": "without a CRT folder the bundle would ship no VC++ runtime and fail only on a clean PC"
+ },
+ {
+  "id": "msvc-notice.redist-search-redist-only",
+  "target": "windows/scripts/modules/WindowsCrossBundle.Common.psm1",
+  "find": "[\\\\/]Redist[\\\\/]MSVC[\\\\/][^\\\\/]+[\\\\/]$PackageArch[\\\\/]",
+  "replace": "[\\\\/]$PackageArch[\\\\/]",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
+  "why": "onecore's CRT targets OneCore, not the desktop the bundle runs on"
+ },
+ {
+  "id": "msvc-notice.python-bundle-uses-search-path",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "-SearchDirectory $vcSearch -Arch $arch)",
+  "replace": "-SearchDirectory $VcRuntimeDir -Arch $arch)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
+  "why": "the driver must hand the closure the OpenMP folder too, not the CRT alone"
+ },
+ {
+  "id": "msvc-notice.openmp-runtime-named",
+  "target": "windows/scripts/modules/WindowsMsvcRuntimeNotice.Common.psm1",
+  "find": "|vccorlib140|vcomp140)\\.dll$'",
+  "replace": "|vccorlib140)\\.dll$'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msvc.RuntimeNotice.Tests.ps1 -ResultFile logs/code-quality/msvc-notice-mutation.json",
+  "why": "a bundle carrying vcomp140.dll alone would ship it without Redist.txt and the end-user notice"
+ },
+ {
+  "id": "msvc-notice.notice-text-names-openmp",
+  "target": "cmake/msvc-runtime-notice.txt",
+  "find": "vccorlib140.dll, vcomp140.dll), unmodified.",
+  "replace": "vccorlib140.dll), unmodified.",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msvc.RuntimeNotice.Tests.ps1 -ResultFile logs/code-quality/msvc-notice-mutation.json",
+  "why": "the end-user notice must name every runtime file the package carries"
+ },
+ {
+  "id": "cmake-msvc-notice.openmp-runtime-named",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "|vccorlib140|vcomp140)\\\\.dll$\")",
+  "replace": "|vccorlib140)\\\\.dll$\")",
+  "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
+  "why": "a CPack package installing vcomp140.dll alone would ship it without its notice"
  }
 ]
