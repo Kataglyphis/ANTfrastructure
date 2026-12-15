@@ -45,6 +45,13 @@
 - `shared/web/README.md` names the Kataglyphis greens. White on the old mint had a contrast of 1.4 on the cookie button.
 - `test-version-web-build.sh` is new and `test-flutter-web-isolated-htaccess.sh` gains a case; four mutations.
 
+## 2026-12-15 — ORT Web builds through sccache and is mandatory on amd64
+
+- The amd64 media runs at develop `5a479554e` and `4601580fe` shipped without ORT Web: every emcc configure probe of the WASM build failed (`Could NOT find Iconv`), and the step only warned. Cause: on a cold emscripten cache emcc builds its system libraries with `-Werror`, and sccache 0.21 appends `-fdiagnostics-color=always`, which clang leaves unused on a plain `.s` input (`emscripten_tempret.s`).
+- `sccache-launcher.sh` adds `-Wno-unused-command-line-argument` to a clang call with a `.s` input. `ort_web_require_on_amd64` makes ORT Web mandatory on amd64 and refuses `ORT_WEB_REQUIRED=0` there; the delivery check runs on every amd64 media build.
+- Proven in a CPU-limited container from the sdk image with emsdk 4.0.23: the cold-cache configure failed before and found Threads and Iconv after, with no compilation failure in sccache. The next amd64 chain proves the full WASM build. Four launcher cases, three cache-driver cases; nine new mutants and two re-anchored ones.
+
+
 ## 2026-12-15 — Pins: ruff 0.17.6 → 0.17.7
 
 - `RUFF_VERSION` in `tool-pins.env` and the quality project's `"ruff==0.17.7"`, re-locked with the pinned uv 0.13.7;
