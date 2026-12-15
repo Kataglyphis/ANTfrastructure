@@ -152,7 +152,7 @@ With `spirvInvariantPosition: true` the drivers patch each compiled SPIR-V modul
 - An `Output` block's `Position` member gains the member form.
 - An `Input` `Position` stays as it is. So does one already invariant, so the pass is idempotent.
 - A module that gained a decoration goes through `spirv-val`, found beside `slangc` or on `PATH`.
-  The target environment is `SLANG_COMPILE_SPIRV_VAL_ENV`, `vulkan1.3` by default.
+  The target environment is `vulkan1.3`.
 - A rejected module fails the run and is deleted, so the next run compiles it again.
 - Without `spirv-val` the run warns and keeps the module.
 

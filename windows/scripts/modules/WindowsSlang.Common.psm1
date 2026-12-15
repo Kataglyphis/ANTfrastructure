@@ -333,8 +333,7 @@ function Invoke-SpirvInvariantPositionPass {
         Write-Warning "spirv-val not found: $Path is decorated Invariant but unvalidated"
         return $null
     }
-    $targetEnv = if ($env:SLANG_COMPILE_SPIRV_VAL_ENV) { $env:SLANG_COMPILE_SPIRV_VAL_ENV } else { 'vulkan1.3' }
-    & $validator --target-env $targetEnv $Path
+    & $validator --target-env vulkan1.3 $Path
     if ($LASTEXITCODE -ne 0) { return "spirv-val rejected $Path" }
     return $null
 }

@@ -260,7 +260,7 @@ _slang_compile_spirv_post() {
     warn "spirv-val not found: ${out_file} is decorated Invariant but unvalidated"
     return 0
   fi
-  "$validator" --target-env "${SLANG_COMPILE_SPIRV_VAL_ENV:-vulkan1.3}" "$out_file"
+  "$validator" --target-env vulkan1.3 "$out_file"
 }
 
 # Per-entry-point compilation. Returns 0 to keep set -e in force; a missing source counts as a failure.
