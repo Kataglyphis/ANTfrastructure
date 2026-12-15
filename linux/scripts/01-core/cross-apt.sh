@@ -506,7 +506,7 @@ _cross_libgcc_indexes() {
   for arch in "$@"; do
     if [ -f "$(cross_apt_sources_file_for_arch "${arch}")" ]; then continue; fi
     cross_ensure_installed_foreign_arch_sources
-    apt-get update -qq || return 1
+    apt_update_retry apt-get update -qq || return 1
     return 0
   done
   return 0
@@ -549,7 +549,7 @@ install_target_packages() {
     cross_prepare_foreign_arch
     # `:-0` for a standalone source under set -u, before cross-env.sh sets the default.
     if [ "${_CROSS_ENV_APT_UPDATED:-0}" != "1" ]; then
-      apt-get update
+      apt_update_retry apt-get update
       _CROSS_ENV_APT_UPDATED=1
     fi
   fi
