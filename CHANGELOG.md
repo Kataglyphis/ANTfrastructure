@@ -28,6 +28,12 @@
 - `cross_prepend_target_python_pkg_config_path` (`01-core/cross-python.sh`) puts the target Python's pkg-config dir first in `PKG_CONFIG_PATH`. libcamera calls it; the GStreamer monorepo's inline copy now calls it too. `cross_meson_pkg_config_libdir_python_first` and the `_meson_cross_pkg_config_libdir` hook are gone.
 - Proven here: a Meson 1.12.1 cross setup in the `:latest` image with a staged target tree. Before the fix the python dependency took `-I/usr/local/lib/pkgconfig/../../include/python3.15`; after it, the target tree's. `test-cross-python-library-arch.sh` (12 assertions) runs a real pkg-config against both orders; the call-removal and append-instead-of-prepend mutants went red. Not proven: the riscv64 `_libcamera.so` link, which the next riscv64 chain run reaches.
 
+## 2026-12-15 — An object built without sccache fails the step
+
+- The amd64 media log at develop `5a479554e` printed `Cache errors` 33, 6 and 25 and 16 "ran without the cache" compiles in green steps. On the host, with the pinned sccache 0.21.0, CMake and meson configure probes reproduce both: a probe for a missing header or a flag GCC lacks counts a cache error, and meson's `find_library` query (`-c --print-search-dirs`, no object) or a failing input counted a bypass. None of them lost a cache entry.
+- `sccache-launcher.sh` now counts a bypass only when the direct run wrote its `-o` object, and logs the object with sccache's reason. `dump_compiler_cache_stats` names each one and returns 1, also on a cache read error; the media EXIT trap and `cmake_build_main` turn that into a red step. No budget, no allowlist.
+- Proven on the host only; the next chain run proves the media steps. Three launcher cases, four report cases, one `cmake-build` case; six mutants (`sccache.bypass-*`, `sccache.report-fails-*`, `sccache.media-exit-report-fails-green-step`, `sccache.cmake-build-report-propagates`); [`build-cache-tiers.md` § What counts as a bypass](docs/build-cache-tiers.md#what-counts-as-a-bypass).
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
