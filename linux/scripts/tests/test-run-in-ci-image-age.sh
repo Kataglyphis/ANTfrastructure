@@ -21,6 +21,8 @@ esac
 exit 0
 EOF
 chmod +x "${w}/bin/nerdctl"
+# The runner mounts the host's S3 key file on its own, so the suite points it at a path that does not exist.
+export KATAGLYPHIS_SCCACHE_S3_FILE="${w}/host-key/sccache-s3.env"
 
 # _run [NAME=VALUE...]: one runner call over the fake engine, its stderr in ${w}/err.
 _run() {

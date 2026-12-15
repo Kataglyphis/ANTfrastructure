@@ -5,6 +5,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -21,6 +22,10 @@ import proof_workflow_ft_tests as ft_checks
 
 SCRIPTS = Path(sys.argv.pop(1)).resolve()
 FIXTURE = Path(sys.argv.pop(1)).resolve()
+# The runner's default sccache volume for the fixture: its directory name, lowercased, other characters as dashes.
+SCCACHE_DEFAULT_MOUNT = "type=volume,source=%s-sccache,target=/var/cache/sccache" % (
+    re.sub(r"[^a-z0-9_.-]", "-", FIXTURE.name.lower()).lstrip("-_.") or "repo"
+)
 REVISION = sys.argv.pop(1)
 sys.path.insert(0, str(SCRIPTS))
 
@@ -58,6 +63,8 @@ class EngineFixture(unittest.TestCase):
                 "PROOF_ENGINE_TRACE": str(self.trace),
                 "PROOF_ENGINE_STATE": str(self.state),
                 "PATH": str(self.root) + os.pathsep + os.environ["PATH"],
+                # The runner mounts the host's S3 key file on its own; a path that does not exist keeps the runs alike.
+                "KATAGLYPHIS_SCCACHE_S3_FILE": str(self.root / "no-sccache-s3.env"),
             },
         )
         self.environment.start()
@@ -527,17 +534,28 @@ class RunnerTests(capture_checks.WorkerTranscriptChecks, ft_checks.FreeThreadedB
             [
                 "type=volume,source=cargo-cache,target=/var/cache/cargo",
                 "type=volume,source=build,target=/workspace/build",
+                SCCACHE_DEFAULT_MOUNT,
             ],
         )
         self.assertEqual(
             [run[i + 1] for i, word in enumerate(run) if word == "-e"],
-            ["CARGO_HOME=/var/cache/cargo", "EMPTY="],
+            ["CARGO_HOME=/var/cache/cargo", "EMPTY=", "KATAGLYPHIS_IN_CONTAINER=1"],
         )
         self.assertIn("--privileged", run)
         self.assertLess(run.index("--privileged"), run.index("example.invalid/image"))
         _, calls = self.helper()
-        for absent in ("--privileged", "--mount", "-e", "--user"):
+        for absent in ("--privileged", "--user"):
             self.assertNotIn(absent, calls[-1])
+        # A bare run carries only the cache defaults.
+        run = calls[-1]
+        self.assertEqual(
+            [run[i + 1] for i, word in enumerate(run) if word == "--mount"],
+            [SCCACHE_DEFAULT_MOUNT],
+        )
+        self.assertEqual(
+            [run[i + 1] for i, word in enumerate(run) if word == "-e"],
+            ["KATAGLYPHIS_IN_CONTAINER=1"],
+        )
         for option, value in (
             ("--volume", "cache"),
             ("--volume", "cache:relative"),
@@ -568,19 +586,24 @@ class RunnerTests(capture_checks.WorkerTranscriptChecks, ft_checks.FreeThreadedB
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             (user(calls[-1]), pairs(calls[-1])),
-            (["0:0"], ["TAR_OPTIONS=--no-same-owner"]),
+            (["0:0"], ["KATAGLYPHIS_IN_CONTAINER=1", "TAR_OPTIONS=--no-same-owner"]),
         )
         result, calls = self.helper("--user", "1000:1000", **rootless)
-        self.assertEqual((user(calls[-1]), pairs(calls[-1])), (["1000:1000"], []))
+        self.assertEqual(
+            (user(calls[-1]), pairs(calls[-1])),
+            (["1000:1000"], ["KATAGLYPHIS_IN_CONTAINER=1"]),
+        )
         result, calls = self.helper("--env", "TAR_OPTIONS=--numeric-owner", **rootless)
         self.assertEqual(
             (user(calls[-1]), pairs(calls[-1])),
-            (["0:0"], ["TAR_OPTIONS=--numeric-owner"]),
+            (["0:0"], ["TAR_OPTIONS=--numeric-owner", "KATAGLYPHIS_IN_CONTAINER=1"]),
         )
         result, calls = self.helper(
             PROOF_ENGINE_INFO="[name=seccomp,profile=builtin name=cgroupns]"
         )
-        self.assertEqual((user(calls[-1]), pairs(calls[-1])), ([], []))
+        self.assertEqual(
+            (user(calls[-1]), pairs(calls[-1])), ([], ["KATAGLYPHIS_IN_CONTAINER=1"])
+        )
 
     def test_every_run_says_how_old_the_local_image_is(self) -> None:
         result, calls = self.helper(PROOF_ENGINE_CREATED="2026-10-01T08:00:00Z")
