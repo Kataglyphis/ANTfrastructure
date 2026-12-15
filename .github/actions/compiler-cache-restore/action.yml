@@ -17,13 +17,13 @@ inputs:
       Space-separated `<subdir>:<container path>` pairs. Each subdir is created
       under the cache directory and bind-mounted at its path.
     required: false
-    default: 'sccache:/var/cache/sccache ccache:/var/cache/ccache'
+    default: 'sccache:/var/cache/sccache'
   env:
     description: >-
       Space-separated `NAME=value` pairs passed with `-e`. The default caps keep
       the saved archive small; see docs/build-cache-tiers.md for the quota.
     required: false
-    default: 'SCCACHE_CACHE_SIZE=2G CCACHE_MAXSIZE=2G'
+    default: 'SCCACHE_CACHE_SIZE=2G'
 
 outputs:
   docker-args:

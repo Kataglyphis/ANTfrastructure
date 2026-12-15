@@ -219,10 +219,10 @@ class ImageWiringTests(unittest.TestCase):
         self.assertEqual(text.count("LABEL org.kataglyphis.build-script-closure=migraphx-image"), 1)
         self.assertNotIn("source=linux/scripts,target=", text)
 
-    def test_both_compile_caches_source_uv_and_secrets_are_preserved(self) -> None:
+    def test_sccache_source_uv_and_secrets_are_preserved(self) -> None:
         run = normal_run()
-        for target, identifier in (("/var/cache/ccache", "ccache-${TARGETARCH}"),
-                                   ("/var/cache/sccache", "sccache-${TARGETARCH}"),
+        self.assertNotIn("/var/cache/ccache", run)
+        for target, identifier in (("/var/cache/sccache", "sccache-${TARGETARCH}"),
                                    ("/var/cache/migraphx-source", "migraphx-source-${TARGETARCH}"),
                                    ("/root/.cache/uv", "uv-cache-${TARGETARCH}")):
             self.assertIn(f"--mount=type=cache,target={target},id={identifier},sharing=locked", run)

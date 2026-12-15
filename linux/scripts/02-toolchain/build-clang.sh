@@ -133,10 +133,6 @@ if [ -z "${LLVM_TARGETS:-}" ]; then
     esac
 fi
 
-if [ "$USE_CCACHE" = "1" ]; then
-    ensure_ccache_env
-fi
-
 # Compute release version and tag if not specified
 LLVM_RELEASE="${LLVM_RELEASE:-$(llvm_release_version "${LLVM_VERSION}")}"
 LLVM_TAG="${LLVM_TAG:-$(llvm_git_tag "${LLVM_VERSION}")}"
@@ -276,9 +272,9 @@ if [ -n "${LINKER_FLAG}" ]; then
 fi
 
 if [ "$USE_CCACHE" = "1" ]; then
-    # A launcher, never CC="<launcher> gcc" (broken .S rules); none at all if no cache answers.
-    compiler_cache_launcher_env 2>/dev/null || true
-    _clang_launcher="$(compiler_cache_launcher || true)"
+    # A launcher, never CC="<launcher> gcc" (broken .S rules); none only under USE_SCCACHE=0.
+    compiler_cache_launcher_env || exit $?
+    _clang_launcher="$(compiler_cache_launcher)" || exit $?
     if [ -n "${_clang_launcher}" ]; then
         CMAKE_FLAGS+=(
             "-DCMAKE_C_COMPILER_LAUNCHER=${_clang_launcher}"

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# IREE's LLVM build takes the shared resolver's pick; ccache's knobs apply only when that pick is ccache. Not covered: a real compile.
+# IREE's LLVM build takes the shared resolver's sccache launcher and stops when sccache is unusable. Not covered: a real compile.
 set -u
-source "${BASH_SOURCE[0]%/*}/test-harness.sh"
+TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${TESTS_DIR}/test-harness.sh"
 IREE_SH="${_T_SCRIPTS}/05-frameworks/torch/iree-wheelhouse.sh"
-_fns="$(t_fn_src "${IREE_SH}" _iree_setup_compiler_cache)"$'\n'"$(t_fn_src "${IREE_SH}" _iree_ccache_env)" || exit 1
+_fns="$(t_fn_src "${IREE_SH}" _iree_setup_compiler_cache)" || exit 1
 _cw="$(t_mktemp -d)"
 mkdir -p "${_cw}/bin"
-printf '#!/bin/sh\ncase "$1" in --get-config) echo "64.0 GB" ;; esac\n' > "${_cw}/bin/ccache"; chmod +x "${_cw}/bin/ccache"
+printf '#!/bin/sh\necho CCACHE-CALLED >&2\n' > "${_cw}/bin/ccache"; chmod +x "${_cw}/bin/ccache"
 
 # _setup <resolver body>: runs the setup with that resolver, prints the args, the launcher and the cache knobs it exported.
 _setup() {
@@ -21,7 +22,7 @@ printf 'ARG %s\n' \"\${ccache_cmake_args[@]}\"
 echo \"LAUNCHER=\${_iree_launcher} CCACHE_MAXSIZE=\${CCACHE_MAXSIZE:-} SCCACHE_CACHE_SIZE=\${SCCACHE_CACHE_SIZE:-}\"" 2>&1
 }
 
-t_case "sccache: the resolver's launcher, sccache's cap, none of ccache's knobs, and the log names it (mutation)"
+t_case "sccache: the resolver's launcher, sccache's cap, none of ccache's knobs, and the log names it"
 _out="$(_setup 'printf %s /opt/scripts/core/sccache-launcher.sh')"
 t_assert_contains "${_out}" "ARG -DCMAKE_CXX_COMPILER_LAUNCHER=/opt/scripts/core/sccache-launcher.sh"
 t_assert_contains "${_out}" "ENV-SET" "the server address is set where the compiles run"
@@ -29,16 +30,14 @@ t_assert_contains "${_out}" "CCACHE_MAXSIZE= SCCACHE_CACHE_SIZE=64G"
 t_assert_contains "${_out}" "IREE compiles through /opt/scripts/core/sccache-launcher.sh"
 t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c 'ccache ON' || true)" "the old line called an sccache build ccache"
 
-t_case "ccache: the resolver's fallback gets ccache's size and the limit it really carries"
-_out="$(_setup 'printf ccache')"
-t_assert_contains "${_out}" "ARG -DCMAKE_C_COMPILER_LAUNCHER=ccache"
-t_assert_contains "${_out}" "CCACHE_MAXSIZE=64G SCCACHE_CACHE_SIZE="
-t_assert_contains "${_out}" "IREE ccache limit now: 64.0 GB"
-
-t_case "no cache: no launcher, no ccache by name, and the rebuild is said out loud (mutation)"
+t_case "a dead sccache stops IREE's build: no launcher, no ccache, and the failure propagates (mutation)"
 _out="$(_setup 'return 1')"
-t_assert_contains "${_out}" "WARN no compiler cache: IREE's bundled LLVM rebuilds from scratch"
-t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c -e '^ARG -D' || true)" "nothing pins a launcher"
-t_assert_contains "${_out}" "LAUNCHER= "
+t_assert_contains "${_out}" "RC=1"
+t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c -e '^ARG -D' -e CCACHE-CALLED || true)" "nothing pins a launcher, and ccache is never asked"
+
+t_case "the USE_SCCACHE opt-out: no launcher, rc 0, and the rebuild is said out loud"
+_out="$(_setup ':')"
+t_assert_contains "${_out}" "WARN USE_SCCACHE is off: IREE's bundled LLVM rebuilds from scratch"
+t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c -e '^ARG -D' -e 'RC=' || true)" "nothing pins a launcher and nothing fails"
 
 t_summary

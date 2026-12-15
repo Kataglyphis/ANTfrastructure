@@ -270,7 +270,7 @@ _python_cross_stage_target_dev_pkgs() {
 python_cross_cache_wrap() {
   local launcher
   compiler_cache_launcher_env || return $?
-  launcher="$(compiler_cache_launcher || true)"
+  launcher="$(compiler_cache_launcher)" || return $?
   # The scrub strips the launcher by its exact text, so a name outside this charset would survive it.
   case "${launcher}" in
     '') ;;
@@ -310,7 +310,7 @@ _python_cross_configure() {
   export CPPFLAGS="${CPPFLAGS:-} -idirafter /usr/include -idirafter /usr/include/${target_triplet}"
   export LDFLAGS="-L/usr/lib/${target_triplet} ${LDFLAGS:-}"
   export LIBRARY_PATH="/usr/lib/${target_triplet}:${LIBRARY_PATH:-}"
-  python_cross_cache_wrap
+  python_cross_cache_wrap || return $?
   # The free-threaded tree ships as the image's runtime interpreter, so it keeps _ctypes.
   local ffi_header_line='ac_cv_header_ffi_h=no'
   [ "${PY_VARIANT}" = gil ] || ffi_header_line=''

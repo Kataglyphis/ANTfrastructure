@@ -149,7 +149,7 @@ build_hailort() {
     info "cross toolchain: ${cc} (LLVM wrapper)"
   fi
 
-  append_cmake_cache_linker_args cmake_opts
+  append_cmake_cache_linker_args cmake_opts || return $?
 
   rm -rf "${build_dir}"
   # The nested builds sit beside the sources and survive the clean; a stale one's different compiler poisons the configure.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compiler-cache and lld wiring for the 03-media chain only: docs/build-cache-tiers.md#5-scc1--the-ccachesccache-hybrid
+# sccache and lld wiring for the 03-media chain only: docs/build-cache-tiers.md#caching-discipline
 
 [ -n "${_COMPILER_CACHE_LOADED:-}" ] && return 0
 _CC_SH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,10 +31,6 @@ _lld_available() {
   command -v ld.lld >/dev/null 2>&1 || command -v lld >/dev/null 2>&1
 }
 
-_ccache_available() {
-  command -v ccache >/dev/null 2>&1
-}
-
 _sccache_available() {
   command -v sccache >/dev/null 2>&1
 }
@@ -50,8 +46,12 @@ sccache_export_server_address() {
 
 # Standalone callers share readiness and launcher selection without sourcing common.sh's environment defaults.
 _resolve_compiler_cache_launcher() {
-  if command -v compiler_cache_launcher >/dev/null 2>&1; then
-    printf '%s' "$(compiler_cache_launcher 2>/dev/null || true)"
+  if declare -F compiler_cache_launcher >/dev/null; then
+    compiler_cache_launcher
+    return
+  fi
+  if _flag_disabled "${USE_SCCACHE:-true}"; then
+    _cc_warn "USE_SCCACHE=${USE_SCCACHE}: this stage builds uncached, by choice"
     return 0
   fi
   if command -v sccache >/dev/null 2>&1; then
@@ -61,59 +61,36 @@ _resolve_compiler_cache_launcher() {
       return 0
     fi
   fi
-  printf '%s' ccache
-  return 0
+  # sccache is mandatory; there is no second cache to fall back to. See docs/build-cache-tiers.md#caching-discipline
+  printf 'ERROR: sccache is absent or its server does not answer, and no other compiler cache is allowed\n' >&2
+  return 1
 }
 
+# C/C++ through sccache, the only compiler cache; the name stays for its callers. Non-zero when sccache is unusable.
 setup_ccache() {
   if _flag_disabled "${USE_CCACHE}"; then
-    _cc_info "ccache disabled via USE_CCACHE=${USE_CCACHE}"
+    _cc_info "C/C++ compiler cache disabled via USE_CCACHE=${USE_CCACHE}"
     return 0
   fi
-
-  if ! _ccache_available; then
-    _cc_warn "ccache not found in PATH, skipping"
-    return 0
-  fi
-
-  export CCACHE_DIR
-  export CCACHE_MAXSIZE
-  export CCACHE_COMPRESS="1"
-  export CCACHE_COMPRESSLEVEL="6"
-  export CCACHE_SLOPPINESS="pch_defines,time_macros,include_file_mtime,include_file_ctime"
-
-  mkdir -p "${CCACHE_DIR}" 2>/dev/null || true
-
-  # sccache only when its server answers: a dead server fails compiles instead of missing.
+  # A dead server fails compiles instead of missing, so the resolver checks that it answers.
   export SCCACHE_IDLE_TIMEOUT="${SCCACHE_IDLE_TIMEOUT:-0}"
   # Off for the same reason as in common.sh's ensure_sccache_env.
   export SCCACHE_DIRECT="${SCCACHE_DIRECT:-false}"
   # Quiet by default; SCCACHE_LOG=sccache=debug brings back the client/server trace.
   export SCCACHE_LOG="${SCCACHE_LOG:-}"
   export SCCACHE_ERROR_LOG="${SCCACHE_ERROR_LOG:-/tmp/sccache.log}"
-  _cc_launcher="ccache"
-  if ! _flag_disabled "${USE_SCCACHE}"; then
-    if _sccache_available; then
-      sccache_export_server_address || return 1
-    fi
-    _cc_launcher="$(_resolve_compiler_cache_launcher)"
-    case "${_cc_launcher}" in
-      *sccache*) : ;;
-      *) _cc_launcher="ccache"
-         _cc_warn "sccache unusable (absent or server not answering) -- using ccache for C/C++"
-         ;;
-    esac
+  if _sccache_available && ! _flag_disabled "${USE_SCCACHE}"; then
+    sccache_export_server_address || return 1
   fi
+  _cc_launcher="$(_resolve_compiler_cache_launcher)" || return 1
+  [ -n "${_cc_launcher}" ] || return 0
   export CMAKE_C_COMPILER_LAUNCHER="${_cc_launcher}"
   export CMAKE_CXX_COMPILER_LAUNCHER="${_cc_launcher}"
 
-  # Not CC="ccache gcc": CMake would take ccache for the compiler and double-wrap.
+  # Not CC="sccache gcc": CMake would take sccache for the compiler and double-wrap.
 
-  _cc_info "compiler cache enabled: launcher=${_cc_launcher}, CCACHE_DIR=${CCACHE_DIR}, MAXSIZE=${CCACHE_MAXSIZE}"
+  _cc_info "compiler cache enabled: launcher=${_cc_launcher}, SCCACHE_DIR=${SCCACHE_DIR}"
   _cc_info "CMAKE_C_COMPILER_LAUNCHER=${CMAKE_C_COMPILER_LAUNCHER}"
-
-  # Without -M ccache keeps its compiled-in default, not CCACHE_MAXSIZE.
-  ccache -M "${CCACHE_MAXSIZE}" 2>/dev/null || true
 
   compiler_cache_stats_for_launcher "${_cc_launcher}" \
     '^(Compile requests|Cache hits|Cache misses|Cache (read |write )?errors|Cache timeouts|Forced recaches|Non-cacheable|Unsupported|Errors|Cache location|Max cache size)'
@@ -126,8 +103,8 @@ setup_sccache() {
   fi
 
   if ! _sccache_available; then
-    _cc_warn "sccache not found in PATH, skipping"
-    return 0
+    printf 'ERROR: sccache not found in PATH, and no other compiler cache is allowed\n' >&2
+    return 1
   fi
 
   export SCCACHE_DIR
@@ -136,13 +113,8 @@ setup_sccache() {
   mkdir -p "${SCCACHE_DIR}" 2>/dev/null || true
   sccache_export_server_address || return 1
 
-  # This RUSTC_WRAPPER wins over build-gstreamer-monorepo.sh's; Rust has no ccache fallback, so non-sccache verdicts keep sccache.
-  _sc_launcher="sccache"
-  _sc_resolved="$(_resolve_compiler_cache_launcher)"
-  case "${_sc_resolved}" in
-    *sccache*) _sc_launcher="${_sc_resolved}" ;;
-    *) : ;;
-  esac
+  # This RUSTC_WRAPPER wins over build-gstreamer-monorepo.sh's.
+  _sc_launcher="$(_resolve_compiler_cache_launcher)" || return 1
   export RUSTC_WRAPPER="${_sc_launcher}"
 
   if [ -z "${CMAKE_C_COMPILER_LAUNCHER:-}" ]; then
@@ -238,8 +210,6 @@ dump_compiler_cache_stats() {
     elif [ "${_req}" -gt 0 ] && [ "${_hits}" -eq 0 ]; then
       _cc_warn "sccache: ${_req} compile requests, 0 cache hits — cache may be dead"
     fi
-  elif command -v ccache >/dev/null 2>&1; then
-    compiler_cache_stats_for_launcher ccache '' >&2
   fi
   # The launcher writes one line per bypassed compile here; this report counts and clears them.
   local _bypass_log="${TMPDIR:-/tmp}/sccache-fallbacks.log" _bypassed
