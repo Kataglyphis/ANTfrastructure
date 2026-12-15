@@ -67716,7 +67716,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if ($row.Repository -ceq '<none>' -or $row.Tag -ceq '<none>')",
   "replace": "if ($false)",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Untagged image records require separate review"
  },
  {
@@ -67804,7 +67804,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "Tag = $row.Name; Manifest = $row.ID",
   "replace": "Tag = ($row.Repository + ':' + $row.Tag); Manifest = $row.ID",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Digest-qualified aliases retain their raw containerd names."
  },
  {
@@ -67812,7 +67812,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "ForEach-Object Manifest | Sort-Object -Unique",
   "replace": "ForEach-Object Tag | Sort-Object -Unique",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Display-name reconstruction must never select an immutable manifest query."
  },
  {
@@ -67820,7 +67820,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "ForEach-Object Manifest | Sort-Object -Unique",
   "replace": "ForEach-Object Manifest",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Aliases of one manifest need exactly one bound configuration result."
  },
  {
@@ -67828,7 +67828,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "[IO.File]::ReadAllText((Join-Path $LogRoot \"$Name.stderr.log\")).Trim()",
   "replace": "$false",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "A raw-zero command with diagnostic output cannot prove a complete inventory."
  },
  {
@@ -67836,7 +67836,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if ($details.Count -ne 1 -or $null -eq $details[0].PSObject.Properties['Id'])",
   "replace": "if ($false)",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Missing or duplicate inspection records refuse before preservation planning."
  },
  {
@@ -67844,7 +67844,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if ($found[0].Config -isnot [string] -or $found[0].Config -cnotmatch '^sha256:[0-9a-f]{64}$')",
   "replace": "if ($false)",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "An unknown configuration identity cannot be retained as an accepted image."
  },
  {
@@ -67852,7 +67852,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if (@($tags | ForEach-Object Tag | Sort-Object -Unique).Count -ne $tags.Count)",
   "replace": "if ($false)",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "Repeated raw names cannot conceal an incomplete image census."
  },
  {
@@ -77621,7 +77621,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if ($id -cnotmatch '^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$' -or $id.Length -gt 76)",
   "replace": "if ($false)",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "an option-shaped container id must never reach nerdctl inspect"
  },
  {
@@ -77797,7 +77797,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if (-not $SnapshotTolerant) { throw }; ",
   "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "a reclaim run stops on a store it cannot classify; only a report lists it"
  },
  {
@@ -77805,7 +77805,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "if ($LASTEXITCODE -ne 0) { throw \"Store husk inventory failed",
   "replace": "if ($false) { throw \"Store husk inventory failed",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "a failed husk listing never reuses an old plan"
  },
  {
@@ -77813,7 +77813,7 @@
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1",
   "find": "-not $_.shared -and -not $_.inUse",
   "replace": "-not $_.shared",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Inventory.Tests.ps1 -ResultFile logs/test-results/delegation-inventory-mutation.json",
   "why": "only private idle cache counts as reclaimable"
  },
  {
