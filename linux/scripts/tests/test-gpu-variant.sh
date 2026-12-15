@@ -166,7 +166,7 @@ t_assert_eq "" "$(printf '%s\n' "${_media_cmd}" | grep -F "${_PUB}:" || true)" "
 t_assert_contains "$(_stage_cmd gpu)" "BASE_IMAGE=${_PUB}:cross-sdk-amd64@sha256:" "gpu still builds FROM the public shared sdk"
 _W="$(mktemp -d)"
 _rt="$("${_ENV_CLEAN[@]}" CROSS_VARIANT=nvidia RESOURCE_MONITOR=0 CROSS_CHAIN_STATUS_FILE="${_W}/status.json" CROSS_CHAIN_PIDFILE="${_W}/pid" \
-  timeout 60 bash "${CHAIN}" --only runtime --target-arches amd64 --log-dir "${_W}/logs" --dry-run 2>&1)"
+  timeout 60 bash "${CHAIN}" --only runtime --push --target-arches amd64 --log-dir "${_W}/logs" --dry-run 2>&1)"
 t_assert_contains "${_rt}" "would pull ${_PUB}-stages:cross-android-nvidia-amd64" "the runtime lane reads its android parent there"
 t_assert_contains "${_rt}" "--artifact-image-prefix ${_PUB}-stages:cross-android-nvidia " "and copies the payload from there"
 t_assert_contains "${_rt}" "--image ${_PUB}:latest-nvidia " "while :latest-nvidia stays public"

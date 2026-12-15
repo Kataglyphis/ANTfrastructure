@@ -77,7 +77,7 @@ directory is unwritable, resource samples fall back to the ignored `logs/` root.
 
 ```bash
 # default: monitoring on, 15s interval, CSV+summary in the run's log dir
-bash linux/scripts/build-cross-chain.sh --from-stage media --log-dir ~/build-logs
+bash linux/scripts/build-cross-chain.sh --from-stage media --log-dir ~/build-logs --push
 
 # disable it
 RESOURCE_MONITOR=0 bash linux/scripts/build-cross-chain.sh ...

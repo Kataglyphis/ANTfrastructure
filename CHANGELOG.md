@@ -21,6 +21,22 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The cross chain pushes only with `--push`
+
+- A dev host started `build-cross-chain.sh --target-arches arm64 --to-stage runtime` without `--no-push`; it would have pushed stage tags to ghcr and was stopped in time. Pushing was the default.
+- A build run now names `--push` or `--no-push` (or `CROSS_NO_PUSH=1`), or stops before it builds; both together stop too. `--describe-chain` and `--verify-chain` need neither. `--push` keeps the old default byte for byte. No CI workflow runs the chain, so CI is unchanged.
+- Callers: `chain-latest.sh` passes `--push`, the autopilot already passes `--no-push`, `make cross-build`/`cross-stage` take `CHAIN_PUSH`. No consumer calls the chain.
+- `test-chain-push-optin.sh` (real entry point, dry runs), seven mutants (`lib.chain-push-*`, `lib.chain-latest-opts-in-push`); [`linux-cross-builds.md` § Push and publish rules](docs/linux-cross-builds.md#push-and-publish-rules).
+
+
+## 2026-12-15 — Pins: ruff 0.17.6 → 0.17.7
+
+- `RUFF_VERSION` in `tool-pins.env` and the quality project's `"ruff==0.17.7"`, re-locked with the pinned uv 0.13.7;
+  the SBOM row and both licence footers are regenerated.
+- 0.17.7 reports nothing 0.17.6 did not: the full-ruleset sweep of `lint-python.sh` stays clean on all tracked files,
+  and `python-static.sh --strict` lists the same nine Ruff findings on both versions.
+- The consumers' copies follow in their own repos, or the consumer-pins gate fails there: OrchestrANT's
+  `pyproject.toml` and ruff-pre-commit `rev:`, DocumANTation's `pyproject.toml`.
 ## 2026-12-15 — The riscv64 libcamera binding takes the target python .pc from PKG_CONFIG_PATH
 
 - The riscv64 media stage of the develop chain failed again in libcamera: `ld.lld: error: /usr/local/lib/libpython3.15.so is incompatible with elf64-littleriscv`. The red build log was gone; `buildctl debug logs` recovered the step from BuildKit's build history.

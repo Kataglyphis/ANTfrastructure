@@ -82153,5 +82153,61 @@
   "replace": "_QUOTED = re.compile(r\"[\\\"']([A-Za-z0-9_]+)[\\\"']\")",
   "test": "bash linux/scripts/tests/test-bump-coverage.sh",
   "why": "one findall without the lookahead consumes a closing quote and misses a key literal written right after another, a coverage a per-key search found"
+ },
+ {
+  "id": "lib.chain-push-choice-called",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  _chain_require_push_choice\n  cross_run_id_ensure",
+  "replace": "  cross_run_id_ensure",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "a chain run that names neither --push nor --no-push must stop before it builds or pushes anything"
+ },
+ {
+  "id": "lib.chain-push-contradiction-refused",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "    err \"--push and --no-push",
+  "replace": "    log \"--push and --no-push",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--push beside --no-push must stop, not let one of them win silently"
+ },
+ {
+  "id": "lib.chain-push-flag-reset",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  ONLY_STAGE=\"\"\n  _chain_push_enabled=0\n",
+  "replace": "  ONLY_STAGE=\"\"\n",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "only the --push flag opts in; a variable leaked from the caller's environment must not"
+ },
+ {
+  "id": "lib.chain-push-env-no-push-chooses",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  if [ \"${_chain_push_enabled}\" = 1 ] || [ \"${CROSS_NO_PUSH:-0}\" = 1 ]; then\n    return 0",
+  "replace": "  if [ \"${_chain_push_enabled}\" = 1 ]; then\n    return 0",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--no-push and CROSS_NO_PUSH=1 are the local choice; the autopilot and local proofs pass them"
+ },
+ {
+  "id": "lib.chain-push-read-only-free",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  if [ \"${DESCRIBE_CHAIN}\" -eq 1 ] || [ \"${VERIFY_CHAIN_ONLY}\" -eq 1 ]; then",
+  "replace": "  if [ \"${VERIFY_CHAIN_ONLY}\" -eq 1 ]; then",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--describe-chain builds and pushes nothing, so it needs no push choice"
+ },
+ {
+  "id": "lib.chain-push-flag-live",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  ONLY_STAGE=\"\"\n  _chain_push_enabled=0\n",
+  "replace": "  ONLY_STAGE=\"\"\n  _chain_push_enabled=0\n  ORCHESTRATOR_UNSUPPORTED_FLAGS=\"--push\"\n",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--push is the opt-in now; listing it as inert would warn that the flag that pushes does nothing"
+ },
+ {
+  "id": "lib.chain-latest-opts-in-push",
+  "target": "linux/scripts/chain-latest.sh",
+  "find": "--from-stage \"${CHAIN_FROM_STAGE}\" --push \\",
+  "replace": "--from-stage \"${CHAIN_FROM_STAGE}\" \\",
+  "test": "bash linux/scripts/tests/test-chain-latest.sh",
+  "why": "the :latest unit publishes, so it must pass --push or the chain refuses to start"
  }
 ]

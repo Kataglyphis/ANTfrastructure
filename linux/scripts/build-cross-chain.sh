@@ -76,8 +76,8 @@ a freshly built stage is always consumed by the next one (no stale-tag reuse):
   base -> compiler -> sdk -> media -> android -> runtime
 
 The stage chain is defined in linux/scripts/01-core/stage-defs.sh.  Every cross
-stage is built on linux/amd64 and pushed to the registry; the next stage's FROM
-is pinned to the pushed manifest digest.  The final "runtime" stage delegates to
+stage is built on linux/amd64; with --push it is pushed to the registry and the
+next stage's FROM is pinned to the pushed manifest digest.  The final "runtime" stage delegates to
 build-runtime-manifest.sh to build per-arch base/package/torch wrapper images on
 the real target platform and publish the multi-arch manifest.
 
@@ -112,17 +112,14 @@ EOF
                            it would inherit. Env: CROSS_VERIFY_ANCESTRY=0
   --describe-chain          Print the full stage graph with tag names (no builds)
   --dry-run                 Print build commands without executing them
-  --no-push                 Build every stage LOCALLY and skip all ghcr pushes.
-                            Full chains (from base) are SAFE since 2026-08-30:
-                            every stage built locally is exported as an OCI
-                            layout and handed to the child via --build-context,
-                            so no FROM resolves against the registry. A chain
-                            resumed mid-way (--from-stage after base) is still
-                            REFUSED — the parent prefix was not built this run.
-                            Safe for --only/single-stage and dry runs.
-                            Disable the handoff (reverting to the refusal):
-                            CROSS_LOCAL_CONTEXT_HANDOFF=0. Override:
-                            CROSS_NO_PUSH_FORCE=1 (accept the stale-parent risk).
+  --push                    Push every stage, the wrappers and the manifest.
+                            A build run needs --push or --no-push.
+  --no-push                 Build every stage locally and push nothing. A full
+                            chain hands each stage to its child as an OCI layout;
+                            a mid-chain resume (--from-stage after base) is
+                            refused. CROSS_LOCAL_CONTEXT_HANDOFF=0 restores the
+                            refusal for full chains; CROSS_NO_PUSH_FORCE=1
+                            accepts the stale-parent risk.
   --parallel-archs          Build per-arch stages (sdk/media/android) in parallel
   --max-parallel-archs N    Max concurrent arch builds (default: nproc, 4 if unknown)
                             Env PARALLEL_STAGES=all|csv limits WHICH stages parallelize
@@ -140,8 +137,8 @@ Variant chains (an ENVIRONMENT knob; ENABLE_NVIDIA/ENABLE_AMD=true imply it):
 Notes:
   * When resuming mid-chain (e.g. --from-stage media), the required upstream
     digest is resolved from the parent stage's current registry tag.
-  * Digest pinning requires pushing each cross stage; this is mandatory and
-    matches the existing documented cross flow.
+  * Digest pinning requires pushing each cross stage, so a publishing run
+    passes --push; a run with neither --push nor --no-push is refused.
   * For single-stage rebuilds, use build-cross-stage.sh instead:
       bash linux/scripts/build-cross-stage.sh --stage sdk --arch arm64 --push
 EOF
@@ -235,8 +232,7 @@ _chain_extra_arg() {
 
 _chain_parse_args() {
   ONLY_STAGE=""
-  # shellcheck disable=SC2034 # read by cli-parsers.sh, which warns that --push is inert (--no-push is the toggle)
-  ORCHESTRATOR_UNSUPPORTED_FLAGS="--push"
+  _chain_push_enabled=0
   run_orchestrator_arg_loop usage _chain_extra_arg \
     TARGET_ARCHES USE_FAST_UBUNTU_MIRROR FAST_UBUNTU_MIRROR_URL \
     FAST_UBUNTU_PORTS_MIRROR_URL IMAGE_REPO VULKAN_VERSION _chain_push_enabled \
@@ -254,6 +250,20 @@ _chain_resolve_final_image() {
   if [ "${FINAL_IMAGE_SET}" -eq 0 ]; then
     FINAL_IMAGE="$(cross_final_image_tag)"
   fi
+}
+
+# Pushing is opt-in: a run that forgets --no-push must not publish a dev host's stage tags.
+_chain_require_push_choice() {
+  if [ "${DESCRIBE_CHAIN}" -eq 1 ] || [ "${VERIFY_CHAIN_ONLY}" -eq 1 ]; then
+    return 0
+  fi
+  if [ "${_chain_push_enabled}" = 1 ] && [ "${CROSS_NO_PUSH:-0}" = 1 ]; then
+    err "--push and --no-push (or CROSS_NO_PUSH=1) contradict each other; pass one of them."
+  fi
+  if [ "${_chain_push_enabled}" = 1 ] || [ "${CROSS_NO_PUSH:-0}" = 1 ]; then
+    return 0
+  fi
+  err "build-cross-chain.sh pushes only on request: pass --push to publish the stage tags, wrappers and manifest, or --no-push to build locally."
 }
 
 # A variant chain's refusals (stage-defs.sh cross_variant_refusal says why).
@@ -723,6 +733,7 @@ _chain_warn_emulated_platform() {
 
 main() {
   _chain_parse_args "$@"
+  _chain_require_push_choice
   cross_run_id_ensure
   _chain_resolve_final_image
   _chain_warn_emulated_platform

@@ -22,7 +22,7 @@ page that owns it: [`docs/INDEX.md`](docs/INDEX.md) maps topic to page, and
 | One test suite | `bash linux/scripts/tests/test-<name>.sh` | host |
 | Lint changed Python | `bash linux/scripts/lint-python.sh` | host |
 | Prove mutation recipes | `python3 docs/scripts/verify_mutations.py --only <id> --jobs 1` | host |
-| Build the Linux chain | `bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs` | Linux host |
+| Build the Linux chain | `bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs --push` | Linux host |
 | Stop a chain | `bash linux/scripts/stop-cross-chain.sh` | Linux host |
 | Build the Windows image | `.\windows\Build-Buildkit.ps1` (`-Gpu` for nvidia) | Windows host, non-admin `pwsh` |
 | Propagate a version pin | `python3 docs/scripts/sync_versions.py --write` | host |
