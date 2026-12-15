@@ -3912,6 +3912,30 @@
   "why": "the library owns the path and the Dockerfile ENV is pinned to it; a change on the owner's side must fail too, not silently diverge into two values that agree by hand"
  },
  {
+  "id": "sccache.cap-owner-drift",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": ": \"${SCCACHE_CACHE_SIZE:=48G}\"",
+  "replace": ": \"${SCCACHE_CACHE_SIZE:=30G}\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the library owns the cap; a smaller default trims the shared sccache mount wherever base's ENV does not reach"
+ },
+ {
+  "id": "sccache.cap-config-file-drift",
+  "target": "linux/Dockerfile.base",
+  "find": "'size = 51539607552'",
+  "replace": "'size = 32212254720'",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the baked config.toml is the cap whenever SCCACHE_CONF is read without SCCACHE_DIR"
+ },
+ {
+  "id": "sccache.cap-base-image-fallback-drift",
+  "target": "linux/scripts/01-core/base-image.sh",
+  "find": "BASE_IMAGE_CCACHE_MAXSIZE=\"${CCACHE_MAXSIZE:-48G}\"",
+  "replace": "BASE_IMAGE_CCACHE_MAXSIZE=\"${CCACHE_MAXSIZE:-30G}\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "a stale fallback is a third cap value that applies when base-image.sh runs without base's ENV"
+ },
+ {
   "id": "rust.copy-chown",
   "target": "linux/Dockerfile.package",
   "find": "COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /usr/local/rustup /usr/local/rustup",
@@ -12518,10 +12542,10 @@
  {
   "id": "hailo.cap-parity",
   "target": "linux/Dockerfile.torch",
-  "find": "        SCCACHE_CACHE_SIZE=30G CCACHE_MAXSIZE=30G \\",
-  "replace": "        CCACHE_MAXSIZE=30G \\",
+  "find": "        SCCACHE_CACHE_SIZE=48G CCACHE_MAXSIZE=48G \\",
+  "replace": "        CCACHE_MAXSIZE=48G \\",
   "test": "bash linux/scripts/tests/test-hailo-build.sh",
-  "why": "without base's cap the Hailo RUN's sccache server runs at compiler-cache.sh's 10G and trims the shared mount"
+  "why": "without base's cap the Hailo RUN's sccache server runs at compiler-cache.sh's default, and a smaller one trims the shared mount"
  },
  {
   "id": "hailo.dockerfile-default",
@@ -46296,8 +46320,8 @@
  {
   "id": "lib.onnx-wasm-proof-docker-policy",
   "target": "linux/Dockerfile.media",
-  "find": "ORT_WEB_REQUIRED=\"${ORT_WEB_REQUIRED}\" ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\"",
-  "replace": "ORT_WEB_REQUIRED=0 ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\"",
+  "find": "ORT_WEB_REQUIRED=\"${ORT_WEB_REQUIRED}\" ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\" \\\n        bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh;",
+  "replace": "ORT_WEB_REQUIRED=0 ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\" \\\n        bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh;",
   "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
   "why": "The Docker boundary retains the requested strict policy."
  },
@@ -64386,10 +64410,10 @@
  {
   "id": "lib.onnx-wasm-proof-docker-delivery-strict",
   "target": "linux/Dockerfile.media",
-  "find": "if [ \"${ORT_WEB_REQUIRED}\" = 1 ]; then",
-  "replace": "if [ \"${ORT_WEB_REQUIRED}\" = 0 ]; then",
+  "find": "ORT_WEB_REQUIRED=\"${ORT_WEB_REQUIRED}\" ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\" \\\n        bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh --verify-delivery;",
+  "replace": "ORT_WEB_REQUIRED=0 ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\" \\\n        bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh --verify-delivery;",
   "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
-  "why": "Only strict builds run the post-JS delivery gate."
+  "why": "The post-JS delivery gate gets the stage policy, so amd64 always verifies it."
  },
  {
   "id": "compiler-llvm-tools.foreign-sdk-target-driver-elf",
@@ -82393,5 +82417,77 @@
   "replace": "while IFS= read -r line; do break; printf",
   "test": "bash linux/scripts/tests/test-pr-verdict.sh",
   "why": "a red check that names no job sends the reader to the raw logs of every one"
+ },
+ {
+  "id": "lib.ort-web-mandatory-docker-default",
+  "target": "linux/Dockerfile.media",
+  "find": "ARG ORT_WEB_REQUIRED=\n",
+  "replace": "ARG ORT_WEB_REQUIRED=0\n",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "A default of 0 would refuse every amd64 media build; empty lets the scripts decide."
+ },
+ {
+  "id": "lib.ort-web-mandatory-amd64-sets",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "''|1) export ORT_WEB_REQUIRED=1 ;;",
+  "replace": "''|1) : ;;",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "amd64 must turn an unset policy into a required ORT Web build."
+ },
+ {
+  "id": "lib.ort-web-mandatory-amd64-refuses-0",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "*) err \"ORT_WEB_REQUIRED=${ORT_WEB_REQUIRED}: ORT Web is mandatory on amd64\" ;;",
+  "replace": "*) : ;;",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "ORT_WEB_REQUIRED=0 must not opt amd64 out of ORT Web."
+ },
+ {
+  "id": "lib.ort-web-mandatory-cache-driver-calls",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "ort_web_require_on_amd64\nrevision=",
+  "replace": "revision=",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "The cache driver applies the amd64 mandate before it builds."
+ },
+ {
+  "id": "lib.ort-web-mandatory-delivery-skip",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "[ \"${ORT_WEB_REQUIRED:-0}\" != 1 ]; then\n    info \"ORT Web delivery not verified",
+  "replace": "[ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then\n    info \"ORT Web delivery not verified",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "Only an optional arch may skip the delivery check."
+ },
+ {
+  "id": "lib.ort-web-mandatory-build-step-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh",
+  "find": "|| err \"${label} failed; ORT Web is mandatory on amd64\"",
+  "replace": "|| warn \"${label} failed; ORT Web is mandatory on amd64\"",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "A failed web step on amd64 fails the build."
+ },
+ {
+  "id": "lib.sccache-launcher-plain-asm-waiver",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  set -- \"$@\" -Wno-unused-command-line-argument",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "sccache's color flag is unused on a plain .s, which emcc's -Werror system libraries reject."
+ },
+ {
+  "id": "lib.sccache-launcher-plain-asm-only-clang",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "case \"${1##*/}\" in *clang*) ;; *) return 1 ;; esac",
+  "replace": "case \"${1##*/}\" in *) ;; esac",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "GCC never gets the clang-only waiver."
+ },
+ {
+  "id": "lib.sccache-launcher-plain-asm-only-s",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "case \"${_pa_arg}\" in *.s) return 0 ;; esac",
+  "replace": "case \"${_pa_arg}\" in *.[sS]) return 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "A preprocessed .S claims the color flag and keeps its warnings."
  }
 ]

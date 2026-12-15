@@ -1497,9 +1497,10 @@ hits or the whole build. Two classes must both bypass to a direct compiler run:
 - `sccache: encountered fatal error` — the CMake `TryCompile` ENOENT class.
 - `sccache: error: failed to execute compile` with `caused by: Failed to send
   data to or receive data from server` — the sccache **server** died mid-build.
-  Observed live on the first F2 media validation build (2026-08-30); the
-  launcher did not classify it as sccache-internal, handed it to ninja as a real
-  compiler failure, and killed the TVM step.
+
+sccache 0.21 appends `-fdiagnostics-color=always`, which clang leaves unused on a
+plain `.s` input, and emcc's `-Werror` system-library builds then fail. The launcher
+adds `-Wno-unused-command-line-argument` to such a clang call.
 
 A real compiler error must pass through untouched (the compiler is never
 re-run), and a clean compile passes through. `test-sccache-launcher.sh` pins
@@ -1829,9 +1830,8 @@ unset and asserts the ENV equals what it produces — plus a second assertion th
 neither value sits under `/workspace`. Drift on either side fails the suite.
 
 **The caps and server knobs (2026-09-28).** `Dockerfile.package` now also repeats
-base's `CCACHE_MAXSIZE=30G`, `SCCACHE_CACHE_SIZE=30G`, `SCCACHE_IDLE_TIMEOUT=0` and
-`SCCACHE_ERROR_LOG=/tmp/sccache.log`. Until then the published `:latest` (v0.0.28)
-carried only the two dirs, so every consumer's sccache ran with its 10 GiB default.
+base's `CCACHE_MAXSIZE`, `SCCACHE_CACHE_SIZE` ([the cap](#the-compiler-cache-cap)), `SCCACHE_IDLE_TIMEOUT=0` and
+`SCCACHE_ERROR_LOG=/tmp/sccache.log`.
 `test-compiler-cache.sh` asserts the four equal base's. `SCCACHE_CONF` stays out on
 purpose: it changes nothing while `SCCACHE_DIR` is set (see below). A uid that cannot
 open the shipped log gets a per-user one from the launcher, as
@@ -1850,10 +1850,9 @@ metadata is rewritten.
 Hailo fold-in, 2026-09-20): the Hailo `RUN` in `Dockerfile.torch` builds HailoRT,
 pyhailort, libzmq and TAPPAS on the `ccache-<arch>` and `sccache-<arch>` cache mounts.
 The paragraph above says nothing after the package ENV does; that stopped being true
-there. Base's caps do not reach that `RUN` either, for the same rootfs-handoff reason,
-so `compiler-cache.sh`'s 10G defaults applied. An sccache server trims its directory to
-its own cap on its first compile (the design probe of 2026-09-23 saw an 8 MiB cap cut a
-41 MiB directory to 8 MiB), and `ccache -M 10G` rewrote the shared `ccache.conf`. The
+there. Base's caps do not reach that `RUN` either, for the same rootfs-handoff reason.
+An sccache server trims its directory to its own cap on its first compile, and `ccache -M`
+rewrites the shared `ccache.conf`, so a smaller cap there shrinks the shared cache. The
 `RUN` mounts `sccache-${TARGETARCH}` and `ccache-${TARGETARCH}`, the ids every cross
 stage mounts for the arch `CROSS_BUILD_PLATFORM` names. On that arch the Hailo `RUN`
 shares the chain's own cache and could shrink it: amd64 on the cross host, arm64 on the
@@ -1872,8 +1871,8 @@ published `:latest` on 2026-09-28 with `sccache --show-stats`:
 | --- | --- |
 | `SCCACHE_DIR` | 10 GiB |
 | `SCCACHE_DIR` + `SCCACHE_CONF` | 10 GiB |
-| `SCCACHE_CONF` alone | 30 GiB (the file) |
-| `SCCACHE_DIR` + `SCCACHE_CACHE_SIZE=30G` | 30 GiB |
+| `SCCACHE_CONF` alone | the file's `size` |
+| `SCCACHE_DIR` + `SCCACHE_CACHE_SIZE` | `SCCACHE_CACHE_SIZE` |
 
 The rest of the file still applies: with `SCCACHE_DIR` set, a test file's `[dist]` scheduler reached
 the server while its `[cache.disk]` `dir` and `size` did not (sccache 0.18.0 in `:latest`,
@@ -1884,11 +1883,17 @@ Base's ENV and `compiler-cache.sh` always set `SCCACHE_DIR`, so the baked
 What applies is sccache's env default: preprocessor-cache mode **on**, with
 `file_stat_matches = false` and `hash_working_directory = true`. The chain's entry
 points turn the mode off with `SCCACHE_DIRECT=false`; the shipped image sets no
-`SCCACHE_DIRECT`, so a consumer runs with the mode on. Since 2026-09-24 the Hailo `RUN` passes `SCCACHE_CACHE_SIZE=30G` and
-`CCACHE_MAXSIZE=30G`, and `tests/test-hailo-build.sh` pins them to `Dockerfile.base`;
-its `[CACHE] hailo/<phase>` lines print `cap=30 GiB`. `compiler-cache.sh` keeps its 10G
-defaults: changing them is an `01-core` edit, which re-keys the chain from the compiler
-stage.
+`SCCACHE_DIRECT`, so a consumer runs with the mode on.
+
+### The compiler cache cap
+
+`compiler-cache.sh`'s `:=` defaults own the one cap, 48G, of `CCACHE_MAXSIZE` and
+`SCCACHE_CACHE_SIZE`. `Dockerfile.base` (ENV and `config.toml` `size`),
+`Dockerfile.package`, the Hailo `RUN` and `base-image.sh`'s fallback repeat it;
+`test-compiler-cache.sh` and `test-hailo-build.sh` fail on a copy that differs.
+At 30G the amd64 mount filled and LRU evicted objects the next run compiled again
+([why](#a-full-cache-that-misses-is-a-cap-below-the-working-set)). Read a mount's size with
+`buildctl du` before changing the cap; the edit to `Dockerfile.base` rebuilds the whole chain once.
 
 ## Keeping the compiler cache across CI runs
 

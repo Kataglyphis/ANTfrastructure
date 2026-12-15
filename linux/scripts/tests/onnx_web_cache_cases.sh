@@ -9,7 +9,9 @@ cat > "${work}/lib/common.sh" <<'SH'
 parse_common_args() { :; }
 git() { printf '%040d\n' 1; }
 source "$(dirname "${BASH_SOURCE[0]}")/logging.sh"
+arch_oci() { printf '%s' "${FIXTURE_ARCH}"; }
 SH
+sed -n -e '/^is_amd64_arch()/p' -e '/^ort_web_require_on_amd64()/,/^}/p' "${scripts}/lib/common.sh" >> "${work}/lib/common.sh"
 mv "${work}/bin/node" "${work}/bin/cache-fixture-node"
 cat > "${work}/bin/node" <<'SH'
 #!/usr/bin/env bash
@@ -51,7 +53,7 @@ _run() {
     FIXTURE_EMITTER="${TESTS_DIR}/wasm_proof_fixture.py" FIXTURE_PROOF="${work}/lib/ort-webgpu-wasm-proof.py" \
     ORT_VERSION="${version}" ORT_SRC_DIR="${work}/source" WASM_CONFIG="${config}" \
     WASM_OUTPUT_DIR="${case_root}/output" ORT_WEB_SHARED_CACHE="${case_root}/shared" \
-    ORT_WASM_WEBGPU_FLAVORS="${flavors}" ORT_WEB_REQUIRED="${required}" bash "${work}/step.sh" "${extra[@]}" 2>&1)" || status=$?
+    FIXTURE_ARCH="${fixture_arch:-arm64}" ORT_WASM_WEBGPU_FLAVORS="${flavors}" ORT_WEB_REQUIRED="${required}" bash "${work}/step.sh" "${extra[@]}" 2>&1)" || status=$?
 }
 t_case "only a complete checked pool is sealed and reused without a compiler call"
 _case; _run 1
@@ -129,6 +131,24 @@ _case; _run 2
 t_assert_eq 2 "${status}" "${output}"
 t_assert_eq 0 "$(grep -c '^build$' "${case_root}/events" || true)"
 
+t_case "amd64 makes ORT Web mandatory: an unset policy turns a failed build fatal"
+_case; fixture_arch=amd64 _run "" fail
+t_assert_eq 17 "${status}" "${output}"
+t_assert_fails test -e "${case_root}/shared/.complete"
+
+t_case "amd64 refuses ORT_WEB_REQUIRED=0 before any build"
+_case; fixture_arch=amd64 _run 0
+t_assert_eq 1 "${status}" "${output}"
+t_assert_contains "${output}" 'ORT Web is mandatory on amd64'
+t_assert_eq 0 "$(grep -c '^build$' "${case_root}/events" || true)"
+
+t_case "another arch keeps the optional pool and skips the delivery check"
+_case; _run "" fail
+t_assert_eq 0 "${status}" "${output}"
+_run "" good true v1.31.1 Release --verify-delivery
+t_assert_eq 0 "${status}" "${output}"
+t_assert_contains "${output}" 'ORT Web delivery not verified: optional on arm64'
+
 t_case "a legacy marker alone never bypasses a failed strict rebuild"
 _case
 : > "${case_root}/shared/.complete"
@@ -157,15 +177,17 @@ err() { _log_emit ERROR 2 "$@"; exit 87; }
 SH
 _case; _run 1
 t_assert_eq 87 "${status}" "${output}"
-t_assert_contains "${output}" 'failed and ORT_WEB_REQUIRED=1'
+t_assert_contains "${output}" 'WASM build failed; ORT Web is mandatory on amd64'
 t_assert_fails test -e "${case_root}/shared/.complete"
 t_case "the Dockerfile executes the strict wrapper and checks delivery after JS staging"
 dockerfile="$(cat "${TESTS_DIR}/../../Dockerfile.media")"
-t_assert_contains "${dockerfile}" 'ORT_WEB_REQUIRED="${ORT_WEB_REQUIRED}" ORT_WASM_WEBGPU_FLAVORS="${ORT_WASM_WEBGPU_FLAVORS}"'
+web_run="$(sed -n '/^LABEL kataglyphis.step=onnxruntime-web$/,/^LABEL kataglyphis.step=onnxruntime-pkgconfig$/p' <<<"${dockerfile}")"
+t_assert_contains "${web_run}" 'ORT_WEB_REQUIRED="${ORT_WEB_REQUIRED}" ORT_WASM_WEBGPU_FLAVORS="${ORT_WASM_WEBGPU_FLAVORS}"'
 t_assert_contains "${dockerfile}" 'bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh;'
 t_assert_contains "${dockerfile}" 'ORT_WEB_REQUIRED="${ORT_WEB_REQUIRED}" bash /opt/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh --step js;'
 delivery_run="$(sed -n '/^LABEL kataglyphis.step=onnxruntime-pkgconfig$/,/^LABEL kataglyphis.step=onnxruntime-pkgconfig-verify$/p' <<<"${dockerfile}")"
-t_assert_contains "${delivery_run}" 'if [ "${ORT_WEB_REQUIRED}" = 1 ]; then'
+t_assert_contains "${delivery_run#*--step js;}" 'ORT_WEB_REQUIRED="${ORT_WEB_REQUIRED}" ORT_WASM_WEBGPU_FLAVORS="${ORT_WASM_WEBGPU_FLAVORS}"'
+t_assert_eq 1 "$(grep -c '^ARG ORT_WEB_REQUIRED=$' <<<"${dockerfile}")"
 t_assert_contains "${delivery_run#*--step js;}" 'bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh --verify-delivery;'
 
 t_summary
