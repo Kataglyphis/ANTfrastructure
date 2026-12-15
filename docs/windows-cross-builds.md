@@ -1424,11 +1424,13 @@ A build system that is not told otherwise picks MSVC's tool, so each one is told
 | cross wheels (`Invoke-CrossWheelBuild`: consumer stages, the free-threaded twin, target sdists) | `cl.exe`, `link.exe` from VsDevCmd | `Enable-ClangClCrossShim`, which names the target; the wheel fails with a Rich header | `PythonWheel.CrossFreeThreaded.Tests.ps1` |
 | CPython (`PCbuild`, ClangCL toolset) | VS's bundled clang-cl and lld-link | `LLVMInstallDir` and `LLVMToolsVersion` from the `clang-cl` on `PATH` | `SourceBuild.ClangToolchainRouting.Tests.ps1` |
 | clang-cl linking on its own (launcher, smoke probes) | `link.exe` | `CLANG_DEFAULT_LINKER=lld` in the patched LLVM | `Build.LlvmFromSource.Tests.ps1` |
+| a sub-build that names no compiler (ORT's oneDNN ExternalProject, cc-rs, a consumer's CMake) | VsDevCmd's `cl.exe` and `link.exe` | `CC`/`CXX=clang-cl` and `CC_LD`/`CXX_LD=lld-link` in `Dockerfile.base`; `dnnl.dll` fails with a Rich header | `Build.BaseRustArgs.Tests.ps1`, `SourceBuild.OrtCpuEp.Tests.ps1` |
 
 lld-link writes no Rich header and MSVC's `link.exe` always does, so `Assert-LldLinkedModule` fails a
 setuptools module that carries one. `Assert-ClangDefaultLinker` checks the patched LLVM the same
 way. Its clang-cl links a test program, and the build fails if the result has the header. `Test-RustLldLinker.ps1` and `Test-PyavClangToolchain.ps1` prove
-the cargo and setuptools rows on the host.
+the cargo and setuptools rows on the host. The smoke gate configures a CMake project that names no compiler
+and fails unless CMake took clang-cl and lld-link and the binary has no Rich header.
 
 ## aarch64 compiler-rt is a base prerequisite
 

@@ -1390,6 +1390,22 @@ Assert-Test -Name "CMake+Ninja+clang-cl build" -Condition {
     return $LASTEXITCODE -eq 0
 } -FailMessage "CMake build with Ninja+clang-cl failed"
 
+# A consumer that names no compiler gets the image's defaults, which must be clang-cl, lld-link and a Rich-free binary.
+if (-not $smokeCross) {
+    $buildDefault = Join-Path $tmpDir2 'build-default'
+    Assert-Test -Name "CMake with no compiler named takes clang-cl and lld-link" -Condition {
+        & cmake -S $tmpDir2 -B $buildDefault -G Ninja 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { return $false }
+        $cache = [IO.File]::ReadAllText((Join-Path $buildDefault 'CMakeCache.txt'))
+        return $cache -match '(?m)^CMAKE_CXX_COMPILER:\w+=.*[\\/]clang-cl\.exe\r?$' -and $cache -match '(?m)^CMAKE_LINKER:\w+=.*[\\/]lld-link\.exe\r?$'
+    } -FailMessage "CMake without -DCMAKE_CXX_COMPILER did not resolve clang-cl and lld-link: are CC and CXX set in the image?"
+    Assert-Test -Name "the default CMake build links without MSVC's Rich header" -Condition {
+        & cmake --build $buildDefault 2>&1 | Out-Null
+        $exe = Join-Path $buildDefault 'smoke_cmake.exe'
+        return $LASTEXITCODE -eq 0 -and (Test-Path $exe) -and -not (Test-PeRichHeader -Path $exe)
+    } -FailMessage "the default CMake build failed or link.exe linked smoke_cmake.exe"
+}
+
 if ($smokeCross) {
     Assert-Test -Name "CMake-built exe is target-arch (PE machine)" -Condition {
         $exe2 = Join-Path $buildDir2 'smoke_cmake.exe'

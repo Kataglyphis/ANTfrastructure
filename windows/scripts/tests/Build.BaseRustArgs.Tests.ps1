@@ -28,3 +28,12 @@ Describe 'Dockerfile.base: cargo links with lld-link' {
         }
     }
 }
+
+Describe 'Dockerfile.base: a build that names no compiler gets clang-cl and lld-link' {
+
+    It 'sets CC, CXX, CC_LD and CXX_LD above the rust RUN, so cc-rs in the rust layer sees them too (mutation)' {
+        $want = [ordered]@{ CC = 'clang-cl'; CXX = 'clang-cl'; CC_LD = 'lld-link'; CXX_LD = 'lld-link' }
+        $unset = @($want.Keys | Where-Object { $script:AboveRust -notmatch "(?m)^(ENV\s+|\s+)$_=$([regex]::Escape($want[$_]))\s*(``)?\r?$" })
+        Assert-Equal '' ($unset -join ', ') 'compiler defaults missing from an ENV above the rust RUN'
+    }
+}

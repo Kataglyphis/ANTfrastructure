@@ -1235,6 +1235,16 @@ HKLM registration the bundle README names; `Test-Arm64Bundle.ps1` runs
 `:winamd64` carries the device since the 2026-10-04 republish (the smoke lists
 llvmpipe); the `:winarm64` bundle is published and its device gate lists llvmpipe (12/12 on the Snapdragon X).
 
+## The Windows image compiles with clang-cl and links with lld-link
+
+A Windows build that names no compiler gets LLVM's: the image sets `CC` and `CXX` to `clang-cl`
+and `CC_LD` and `CXX_LD` to `lld-link`. CMake then picks `lld-link` and `llvm-lib` from beside
+clang-cl, meson and cc-rs follow `CC`, and cargo links with `lld-link`. The smoke gate configures a
+CMake project with no compiler named and fails unless it gets clang-cl, lld-link and a binary
+without MSVC's Rich header. MSVC stays for its headers, libraries and the Visual Studio generator,
+which ignores `CC`. Which build names which tool:
+[windows-cross-builds.md](windows-cross-builds.md#clang-cl-everywhere).
+
 ## Native DLL provenance
 
 Windows images carry manifests that tie shipped DLLs to their source and original license texts:

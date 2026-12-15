@@ -822,6 +822,7 @@ function Install-OrtDnnlRuntime {
     $dnnlRoot = Join-Path $BuildDir 'dnnl'
     $dll = @(Get-ChildItem -LiteralPath (Join-Path $dnnlRoot 'install') -Filter 'dnnl.dll' -File -Recurse -ErrorAction SilentlyContinue)
     if ($dll.Count -ne 1) { throw "DNNL EP: expected one dnnl.dll under $dnnlRoot\install, found $($dll.Count)" }
+    Assert-LldLinkedModule -BuildDir $dll[0].DirectoryName -Label 'DNNL EP' -Include 'dnnl.dll'
     $source = Get-OrtDnnlSource -DnnlRoot $dnnlRoot
     if ($source.Revision -cne $Pin.Commit -or $source.Version -cne $Pin.Version) {
         throw "DNNL EP: ORT built oneDNN $($source.Version) at $($source.Revision), but versions.env pins ORT_DNNL_WINDOWS_VERSION=$($Pin.Version) at ORT_DNNL_WINDOWS_COMMIT=$($Pin.Commit)"

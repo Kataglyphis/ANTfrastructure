@@ -79913,5 +79913,45 @@
   "replace": "            if pester.search(text):",
   "test": "bash linux/scripts/tests/test-mutation-pester-targets.sh",
   "why": "a Pester suite marked for the Windows lane is proven there, so the Linux-only rule must let it through"
+ },
+ {
+  "id": "linker-select.base-default-cc",
+  "target": "windows/Dockerfile.base",
+  "find": "ENV CC=clang-cl `\n    CXX",
+  "replace": "ENV CXX",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "an ExternalProject such as ORT's oneDNN compiles with VsDevCmd's cl"
+ },
+ {
+  "id": "linker-select.base-default-cxx",
+  "target": "windows/Dockerfile.base",
+  "find": "    CXX=clang-cl `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "C++ sub-builds that name no compiler take cl"
+ },
+ {
+  "id": "linker-select.base-default-cc-ld",
+  "target": "windows/Dockerfile.base",
+  "find": "    CC_LD=lld-link `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "meson links clang-cl C targets with link.exe"
+ },
+ {
+  "id": "linker-select.base-default-cxx-ld",
+  "target": "windows/Dockerfile.base",
+  "find": "    CC_LD=lld-link `\n    CXX_LD=lld-link\n",
+  "replace": "    CC_LD=lld-link\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "meson links clang-cl C++ targets with link.exe"
+ },
+ {
+  "id": "linker-select.ort-dnnl-rich-gate",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    Assert-LldLinkedModule -BuildDir $dll[0].DirectoryName -Label 'DNNL EP' -Include 'dnnl.dll'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1 -ResultFile logs/test-results/ort-cpu-ep-mutation.json",
+  "why": "a oneDNN that link.exe linked ships in the ORT wheel unnoticed"
  }
 ]

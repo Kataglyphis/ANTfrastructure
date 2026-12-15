@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — clang-cl everywhere: image defaults, oneDNN and a Rich-header census
+
+- A census of the published `:winamd64` (`Get-RichHeaderCensus.ps1`) listed every PE that MSVC's `link.exe` linked. Besides the sites already moved, two are the chain's own: ORT's oneDNN (`dnnl.dll`) and the Flet client. Everything else is a prebuilt binary: PyPI wheels, the QNN SDK, DirectML, D3D12Core, vcruntime, rustup, scoop's tools, lavapipe, the LunarG loader and CPython's prebuilt externals. The owner chose an image-wide gate for the chain's own builds, with a reviewed list of prebuilt binaries by origin.
+- ORT builds oneDNN as an ExternalProject, which never sees `-DCMAKE_C_COMPILER` and took VsDevCmd's `cl`. `Dockerfile.base` now sets `CC`/`CXX=clang-cl` and `CC_LD`/`CXX_LD=lld-link` for every build that names no compiler, and `Install-OrtDnnlRuntime` fails a `dnnl.dll` with a Rich header.
+- The smoke gate configures a CMake project that names no compiler and fails unless it gets clang-cl, lld-link and a Rich-free binary.
+
 ## 2026-12-14 — clang-cl everywhere: cargo, meson and torchvision
 
 - An audit of every Windows build found MSVC's `link.exe` or `lib.exe` still in use outside PyAV. This entry covers the first ten sites; the owner chose to close all of them.
