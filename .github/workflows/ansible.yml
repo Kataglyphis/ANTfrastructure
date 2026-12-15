@@ -3,6 +3,7 @@ name: Ansible and monitoring
 
 on:
   pull_request:
+    branches: [develop, main]
     paths:
       - 'linux/ansible/**'
       - 'linux/monitoring/**'

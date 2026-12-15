@@ -9,6 +9,8 @@ on:
       - "Security audit"
       # The docs lane pulls the image too and was refused at 19G free on 2026-11-05 with no retry.
       - 'Docs · build \+ publish'
+      # The hub's preflight, mutation shards and docs site run inside it.
+      - "Nightly · develop when it moved"
     types: [completed]
 
 permissions:

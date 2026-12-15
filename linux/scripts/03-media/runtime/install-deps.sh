@@ -78,6 +78,9 @@ if ! cross_build_is_active; then
 fi
 # Host packages on purpose: the image is a host-runnable cross-dev container, and :<target> installs conflict.
 DEBIAN_FRONTEND=noninteractive install_host_packages "${target_packages[@]}" || true
+# The free-threaded proof loads the chain's +openblas torch twin here, before packaging adds its runtime.
+DEBIAN_FRONTEND=noninteractive openblas_torch_runtime_install /opt/wheels /opt/wheels-free-threaded \
+    || { echo "FATAL: the OpenMP OpenBLAS the chain's +openblas torch loads is not installed" >&2; exit 1; }
 apt-get autoremove --purge -y
 apt-get clean
 normalize_vvdec_soname_link
