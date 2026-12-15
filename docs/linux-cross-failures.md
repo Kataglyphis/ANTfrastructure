@@ -203,6 +203,18 @@ autostart task checks it.
 
 **Fix.** Start it with `linux/scripts/run-user-unit.sh`
 
+### A RUN logs a failure, ends `DONE`, and a later `COPY` reports `"/opt/armnn": not found`
+
+**Cause.** Bash ignores `set -e` in an `&&` member that is not last, so the sccache drain's 0 became the armnn RUN's status.
+
+**Fix.** `;` between the steps; the `run-and-lists` gate holds it ([gate-history.md](gate-history.md#run-and-list-errexit-run-and-lists)).
+
+### Arm NN configure: `source_group missing source group name`
+
+**Cause.** `cmake/Utils.cmake` passes an unquoted group name, empty for `profiling/common/src`; CMake 4.5 rejects it, and no policy restores 4.4's reading.
+
+**Fix.** `patches/armnn/001-quote-source-group-name.patch`, applied by `build-armnn.sh`, quotes it.
+
 ### LiteRT configure: `fatal: expected flush after ref listing`
 
 **Symptom.** Every LiteRT/TFLite cmake configure fails cloning eigen; all three android lanes down inside one window
@@ -214,7 +226,7 @@ autostart task checks it.
 - `GIT_REPOSITORY_AND_TAG_TO_URL_eigen=ON` turns the clone into an archive download of the *same* pinned commit — how the C-API/wheel configure paths already fetch it;
 - `<content>_MATCH`/`_REPLACE` rewrite that archive URL. A `;` in the replacement makes it a cmake **list**, which `ExternalProject` downloads "in turn until one succeeds".
 
-The second URL is TensorFlow's own mirror of the same gitlab path (the `tf_mirror_urls()` rule in `third_party/eigen3/workspace.bzl`), verified byte-identical: both URLs for commit `ea13a98d…` returned sha256 `35c6126e…`, 2870994 bytes. It degrades safely — if the regex ever stops matching, the URL is left untouched and the fetch behaves as it does today.
+The second URL is TensorFlow's byte-identical mirror (`tf_mirror_urls()` in `third_party/eigen3/workspace.bzl`). If the regex stops matching, the URL is left as it is.
 
 ### `logging.sh: line NNN: action: unbound variable` instead of the real error
 
@@ -223,15 +235,12 @@ The second URL is TensorFlow's own mirror of the same gitlab path (the `tf_mirro
 actually failed is nowhere. Hit where it stood in for a
 parallel-GCC apt-lock failure.
 
-**Cause.** `_install_trap` defined `on_err` as a NESTED function that read its
-reporting action (`err` or `warn`) out of the installer's own `local action` —
-i.e. through **dynamic scope**, which only resolves while `_install_trap` is
-still on the call stack. An ERR trap fires long after the installer has
-returned, so under `set -u` the handler aborted on its first line. Two things
-were lost, not one: that abort **replaced** the real error text, and the action
-it existed to run never ran — `install_err_trap` never exited 1 and
-`install_warn_trap` never printed. Every script that sources `logging.sh`
-inherited it.
+**Cause.** `_install_trap` defined `on_err` as a nested function that read its
+action (`err` or `warn`) from the installer's `local action`, through **dynamic
+scope**. An ERR trap fires after the installer returned, so under `set -u` the
+handler aborted on its first line. The abort **replaced** the real error, and
+the action never ran: `install_err_trap` never exited 1, `install_warn_trap`
+never printed.
 
 **Fix.** `on_err` is a top-level function. `_install_trap` bakes the action into
 the trap string with `printf -v '%q'` at install time, while `LINENO` and
@@ -241,10 +250,9 @@ the trap string with `printf -v '%q'` at install time, while `LINENO` and
 
 ### A fault-injection test passes and proves nothing (`grep` is ugrep)
 
-**Symptom.** A regression suite is green — and stays green when you break the
-very thing it guards. Its fault-injection arm (a stub that fails when its argv
-matches a pattern) never fires, and nothing reports that: a pattern matching
-nothing looks exactly like a run with no fault injected.
+**Symptom.** A regression suite stays green when you break what it guards. Its
+fault-injection stub never fires, and a pattern matching nothing looks like a
+run with no fault injected.
 
 **Cause.** The pattern began with `--` and was handed to `grep` positionally.
 `grep` on this host is **ugrep**, which parses a leading-`--` pattern as a

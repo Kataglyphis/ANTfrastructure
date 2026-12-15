@@ -184,7 +184,7 @@ docs/linux-cross-builds.md | long-share | 11.4
 docs/linux-cross-builds.md | ids-per-k | 4.0
 docs/linux-cross-builds.md | bold-per-k | 8.6
 docs/linux-cross-builds.md | words | 18906
-docs/linux-cross-failures.md | words | 19886
+docs/linux-cross-failures.md | words | 19884
 docs/linux-host-setup.md | avg-sentence | 16.7
 docs/linux-host-setup.md | long-share | 8.1
 docs/linux-host-setup.md | ids-per-k | 3.0
@@ -203,7 +203,7 @@ docs/mistral-vibe-glm-setup.md | avg-sentence | 12.9
 docs/mistral-vibe-glm-setup.md | long-share | 2.6
 docs/mistral-vibe-glm-setup.md | ids-per-k | 4.0
 docs/mistral-vibe-glm-setup.md | bold-per-k | 17.0
-docs/mutation-gate.md | words | 7477
+docs/mutation-gate.md | words | 7274
 docs/onnxruntime-single-source.md | avg-sentence | 16.8
 docs/onnxruntime-single-source.md | long-share | 7.8
 docs/onnxruntime-single-source.md | ids-per-k | 4.0

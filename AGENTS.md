@@ -334,7 +334,7 @@ The commit hook, the push hook, `make preflight` and CI nightly on `develop` run
 
 - Push with `--no-verify` only with a by-hand `--changed` proof named in the report; after
   `git commit --no-verify`, run `make preflight`.
-- CI samples the mutation gate only on a pull request, by its files
+- CI samples the mutation gate only on pull requests, by their files
   ([why](docs/mutation-gate.md#the-pull-request-check)). Fix a slow suite; never raise its
   timeout ([sharded](docs/mutation-gate.md#the-mutation-gate-in-ci-sharded)).
 - Keep the hub workflow's ref-scoped concurrency ([lanes](docs/ci-build-triggers.md#this-repositorys-lanes)).
