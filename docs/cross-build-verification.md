@@ -405,10 +405,9 @@ script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
 `preflight.sh` keeps its check list in one place — the `KNOWN_SLUGS` array
-(`preflight.sh:30-53`, 47 slugs), which is also the vocabulary
+(`preflight.sh:37-62`, 49 slugs), which is also the vocabulary
 `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=` accept. **That array is the authority for
-both membership and run order** — the table below groups them by kind and will
-drift if a slug is added without touching it.
+both membership and run order**; the table below groups them by kind.
 
 | Slug | Script | Catches |
 |------|--------|---------|
@@ -445,6 +444,7 @@ drift if a slug is added without touching it.
 | `trailing-conditional` | `verify_trailing_conditional.py` | a function whose LAST statement is a bare test or an `&&` list, so it returns that test's status and a caller under `set -e` dies on the nothing-to-do path; deliberate predicates are frozen in `trailing-conditional.allow` |
 | `run-and-lists` | `verify_run_and_lists.py` | a `set -e` RUN whose failed `&&` member a later command hides |
 | `knob-order` | `verify_knob_order.py` | a bare read that can run before the knob's in-file `${X:=...}` default, following call order |
+| `pester-lane` | `verify_pester_lane.py` | a Windows-only Pester test in an unmarked suite |
 | `apt-update-retry` | `verify_apt_update_routing.py` | an `apt-get update` under `linux/` outside `apt_update_retry` |
 | `comment-size` | inline | comment blocks over 10 lines, against a frozen baseline — prose belongs in `docs/` |
 | `code-size` | `verify_code_size.py` | shell/Python functions over 80 lines and shell/Python/Dockerfile files over 800, against `function-size.allow` / `file-size.allow` |
@@ -464,7 +464,7 @@ drift if a slug is added without touching it.
 Every check with a script is runnable standalone (same command); `crlf-guard`
 and `stage-graph` are inline in `preflight.sh` and have no separate entry point.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
-whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 23 fast slugs in
+whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 24 fast slugs in
 `_FAST_SLUGS` (`:155-158`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
 plus the warning ratchet on staged `.sh` files (`:169-186`, the binary resolved
@@ -472,10 +472,8 @@ through `lint-shell.sh --print-bin`, its one owner), the doc-duplication gate
 when `docs/*.md` moved, and `verify_mutations.py` on a SAMPLE of the entries whose
 find sits on a changed staged line — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and
 it prints `SAMPLED n of m` whenever it cut, because a green hook must not imply
-coverage it did not pay for. Measured end to end 2026-09-04: **8.0 s** for a
-one-file commit (no sampling — all 5 matched entries ran) and **27.2 s** for the
-43-file commit `06e1e24e` (sampling 6 of 132), against **5m26s** for that same
-commit before the cap; those 132 entries uncapped are **322 s** on their own.
+coverage it did not pay for. Measured: **8.0 s** for a one-file commit and
+**27.2 s** for a 43-file commit (sampling 6 of 132), against **5m26s** before the cap.
 `make preflight` and CI still run every entry.
 Why it samples rather than running `--changed` whole:
 [`code-quality-tooling.md`](mutation-gate.md#the-pre-commit-hooks-cost-budget).
