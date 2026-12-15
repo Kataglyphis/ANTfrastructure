@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # The host preflight gates run only before a multi-hour build, so a regression in them surfaces only after it is paid for.
 
 # $Body gets ($fixture, $gate): $gate splats the fixture's shim and state file; -Recorded deploys the state first, and -Replacement then overwrites the shim.

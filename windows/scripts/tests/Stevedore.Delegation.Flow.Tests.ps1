@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # NOT covered: live native commands, privileged scheduler state, filesystem ACLs, real husks or real free bytes.
 
 function New-DelegationFlowSnapshot {

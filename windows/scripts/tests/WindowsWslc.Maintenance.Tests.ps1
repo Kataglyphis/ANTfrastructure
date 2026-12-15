@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # NOT covered: a real wslc, a real fstrim or a registered task; a .cmd shim stands in for wslc.exe.

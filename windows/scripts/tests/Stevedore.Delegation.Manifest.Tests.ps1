@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # NOT covered: real file ACLs, signed runtime loading, live task registration or an actual administrator token.
 
 function New-DelegationManifestState {
