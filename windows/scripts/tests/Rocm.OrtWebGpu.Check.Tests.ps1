@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # The smoke and dependency contracts run without building ORT or a GPU.

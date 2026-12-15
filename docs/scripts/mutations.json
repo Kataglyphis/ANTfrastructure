@@ -39805,7 +39805,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "  ENGINE=wslc.exe\n",
   "replace": "  ENGINE=nerdctl\n",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "a Windows host must run Linux images in wslc, not the host's own engine"
  },
  {
@@ -39813,7 +39813,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "  REPO_ROOT=\"${WIN_ROOT}\"\n",
   "replace": "  :\n",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "wslc binds C:/... paths; a /c/... path mounts nothing"
  },
  {
@@ -39821,7 +39821,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "  [ -z \"${PLATFORM}\" ] || die \"wslc has no --platform; run ${PLATFORM} on a Linux host\"\n",
   "replace": "  :\n",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "a dropped --platform would run another arch than asked"
  },
  {
@@ -39829,7 +39829,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "  [ \"${PRIVILEGED}\" -eq 0 ] || die \"wslc has no --privileged; run this lane on a Linux host\"\n",
   "replace": "  :\n",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "wslc rejects --privileged, so the run would fail late and unclear"
  },
  {
@@ -39837,7 +39837,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "  [ \"${WSLC}\" -eq 1 ] || ARGS+=(--memory-swap \"${MEMORY}\")\n",
   "replace": "  ARGS+=(--memory-swap \"${MEMORY}\")\n",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "wslc rejects --memory-swap, so a capped run would not start"
  },
  {
@@ -39845,7 +39845,7 @@
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "grep -o \"\\\"${1#Config.}\\\":",
   "replace": "grep -o \"\\\"${1}\\\":",
-  "test": "sh linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "wslc prints JSON only, so the image's user must come from its Config.User key"
  },
  {
@@ -77465,7 +77465,7 @@
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:vulkan-windowing=x11',",
   "replace": "'-Dgst-plugins-bad:vulkan-windowing=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWayland.Tests.ps1 -ResultFile mutation-gstwayland.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWayland.Tests.ps1 -ResultFile logs/test-results/mutation-gstwayland.json",
   "why": "auto keeps the Vulkan wayland-protocols lookup, which forcefallback turns into an ERROR: line on Windows",
   "timeout": 300
  },
@@ -77474,7 +77474,7 @@
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:va=disabled',",
   "replace": "'-Dgst-plugins-bad:va=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWayland.Tests.ps1 -ResultFile mutation-gstwayland.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWayland.Tests.ps1 -ResultFile logs/test-results/mutation-gstwayland.json",
   "why": "auto makes forcefallback build libva from source, which fails to configure on Windows on every run",
   "timeout": 300
  },
@@ -77483,7 +77483,7 @@
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-good:cairo=disabled',",
   "replace": "'-Dgst-plugins-good:cairo=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets cairo-gobject ask for cairo, whose win32 backend crashes clang-cl",
   "timeout": 300
  },
@@ -77492,7 +77492,7 @@
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-base:pango=disabled',",
   "replace": "'-Dgst-plugins-base:pango=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets pangocairo ask for cairo",
   "timeout": 300
  },
@@ -77501,7 +77501,7 @@
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:analyticsoverlay=disabled',",
   "replace": "'-Dgst-plugins-bad:analyticsoverlay=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets the analyticsoverlay plugin ask for pangocairo, and so for cairo",
   "timeout": 300
  },
@@ -77510,7 +77510,7 @@
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:rsvg=disabled',",
   "replace": "'-Dgst-plugins-bad:rsvg=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets the rsvg plugin ask for cairo and librsvg",
   "timeout": 300
  },
@@ -77519,7 +77519,7 @@
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:ttml=disabled',",
   "replace": "'-Dgst-plugins-bad:ttml=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets the ttml plugin ask for pango and cairo",
   "timeout": 300
  },
@@ -77528,7 +77528,7 @@
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dpython=disabled',",
   "replace": "'-Dpython=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto lets pygobject ask for pycairo, which asks for cairo",
   "timeout": 300
  },
@@ -77537,7 +77537,7 @@
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Ddevtools=disabled',",
   "replace": "'-Ddevtools=auto',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "auto builds gst-devtools, whose GstValidateVideo asks for cairo",
   "timeout": 300
  },
@@ -77546,7 +77546,7 @@
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:wayland=disabled',",
   "replace": "'-Dgst-plugins-bad:wayland=disabled',\n        '-Dcairo:win32=disabled',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "cairo 1.18.4 has no win32 option; meson rejects it and the cairo requesters fail",
   "timeout": 300
  },
@@ -77555,7 +77555,7 @@
   "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
   "find": "'-Dgst-plugins-bad:wayland=disabled',",
   "replace": "'-Dgst-plugins-bad:wayland=disabled',\n        '-Dgst-devtools:dots-viewer=disabled',",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile mutation-gstcairo.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "gst-devtools has no dots-viewer option; the name is dots_viewer",
   "timeout": 300
  },
@@ -77564,7 +77564,7 @@
   "target": "windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch",
   "find": "+            if !frame_header.is_keyframe && !self.seen_keyframe.load(Ordering::Relaxed) {",
   "replace": "+            if false && !self.seen_keyframe.load(Ordering::Relaxed) {",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile mutation-gstwebrtc-request.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/mutation-gstwebrtc-request.json",
   "why": "without the stream-start wait a late joiner decodes delta frames with no reference; the unit probe is the Rust-side check, this Pester line only pins the text",
   "timeout": 300
  },
@@ -77573,7 +77573,7 @@
   "target": "windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch",
   "find": "+                state.pending_frame.clear();",
   "replace": "+                // clear removed",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile mutation-gstwebrtc-drop.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/mutation-gstwebrtc-drop.json",
   "why": "without the drop a lost frame end panics the depayloader at the next frame start; the Pester gate checks the drop is in the patch and the assert is gone, and the unit probe test_vp8_new_frame_start_drops_incomplete_frame is the behavioural proof"
  },
  {
@@ -79569,5 +79569,53 @@
   "replace": "-Python 'C:\\opt\\OrchestrANT\\.venv\\Scripts\\python.exe'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-pub-mutation.json",
   "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage"
+ },
+ {
+  "id": "mutations.lane-marker-anchored",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "_LANE_MARKER = re.compile(r\"^# mutation-gate: runs on the Windows lane$\", re.MULTILINE)",
+  "replace": "_LANE_MARKER = re.compile(r\"# mutation-gate: runs on the Windows lane$\", re.MULTILINE)",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "an indented or quoted marker would send a suite off the Linux shards without the line that declares it"
+ },
+ {
+  "id": "mutations.lane-delegates-off-windows",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    if on_windows or not lane:",
+  "replace": "    if True:",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "a Linux shard that runs a Pester or Win32 suite fails it unmutated on every push"
+ },
+ {
+  "id": "mutations.lane-only-flag",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    if windows_lane:\n        return lane, []",
+  "replace": "    if windows_lane:\n        return list(entries), []",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "the Windows job must prove only the lane's recipes, which the Linux shards skipped"
+ },
+ {
+  "id": "mutations.lane-wired",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    entries, lane = lane_selection(entries, args.root, args.windows_lane, ON_WINDOWS, say)",
+  "replace": "    lane = []",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "the selection exists only if the gate calls it"
+ },
+ {
+  "id": "mutations.lane-flag-needs-windows",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if args.windows_lane and not ON_WINDOWS:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "--windows-lane on Linux would run Pester suites that skip there and fail every recipe"
+ },
+ {
+  "id": "gate-fixture.pester-target-lane-exempt",
+  "target": "linux/scripts/tests/test-mutation-pester-targets.sh",
+  "find": "            if pester.search(text) and not lane.search(text):",
+  "replace": "            if pester.search(text):",
+  "test": "bash linux/scripts/tests/test-mutation-pester-targets.sh",
+  "why": "a Pester suite marked for the Windows lane is proven there, so the Linux-only rule must let it through"
  }
 ]

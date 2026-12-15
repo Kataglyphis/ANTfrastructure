@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2026 Kataglyphis. SPDX-License-Identifier: MIT
 # NOT covered: ACL-protected layer files, the SYSTEM token, the real C:\ProgramData husks or Docker volume metadata beyond the volumes folder.
 

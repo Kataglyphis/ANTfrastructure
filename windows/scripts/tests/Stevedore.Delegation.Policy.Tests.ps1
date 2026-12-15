@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # NOT covered: actual daemons, task registration, ACL enforcement, physical reclamation or concurrent engine mutations.
 
 Describe 'Delegated Stevedore retention' {

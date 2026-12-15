@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # NOT covered: containerd behavior, real writable-layer contents, volume preservation or operating-system privileges.
 
 Describe 'Canonical stopped container retirement' {

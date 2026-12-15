@@ -27,6 +27,7 @@
 - `Test-PyavClangToolchain.ps1` is split into functions; its script body was at cyclomatic 19, over the limit of 15.
 - 45 mutation ids move into declared families (`gst`, `variant-chain`, `rocm-stack`, `host`, `flet-build`), so the gate-registry check passes without new declarations.
 - `OrtWebGpu.ps1` builds the ORT path with a backslash instead of `Join-Path`, which fails on Linux for a `C:` path.
+- The mutation gate gets a Windows lane. PR #745's first mutation run failed 50 entries in one shard: 91 new recipes named suites that fail on Linux before any mutation (Pester absent, Win32 behaviour, `C:` paths). A suite marked `# mutation-gate: runs on the Windows lane` now goes from the Linux shards to the new `mutations-windows` job in `windows-x64.yml`, which runs `verify_mutations.py --windows-lane` with Pester 6.2. 18 suites carry the marker; GstreamerWebRtc and Stevedore.Delegation.Inventory were ported instead. Tests in `test-mutation-lane.sh`, six mutants, all caught. Six recipes ran a bash suite with `sh`; they use `bash` now.
 
 ## 2026-12-14 — Windows re-uploads failed S3 writes
 

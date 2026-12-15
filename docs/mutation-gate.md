@@ -74,7 +74,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **9932 entries** over **1227 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **9939 entries** over **1227 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
 entries. That was a one-off measurement that scales with the manifest, not a current
 figure.
@@ -285,6 +285,33 @@ pytest, PyYAML). Without them the baselines fail unmutated, as they once did. Ea
 still shards its slice over `--jobs` mirrors, and each job runs the baseline of every
 distinct command it holds.
 
+### The Windows lane
+
+Some suites only Windows can run: Pester-style suites, and suites that test Win32
+behaviour, Windows drives or Windows path semantics. On a Linux shard such a suite fails
+before any mutation, a vacuous bite. Such a suite carries this line, alone and unindented,
+right after `#requires`:
+
+```text
+# mutation-gate: runs on the Windows lane
+```
+
+Off Windows, `verify_mutations.py` hands every recipe whose `-Only` list names a marked
+suite to the Windows job. It prints `delegated N entr(ies) to the Windows job` and counts
+them as delegated in the coverage line. On Windows every recipe runs. `--windows-lane`
+selects only the marked recipes and is refused off Windows.
+
+The `mutations-windows` job in `windows-x64.yml` installs the pinned Python and Pester 6.2
+and runs `verify_mutations.py --windows-lane`. The workflow also triggers on changes to
+`mutations.json` and the runner scripts, so a recipe change reaches the job.
+
+Mark a suite only when porting it is not the fix. A suite that fails on Linux only because
+it calls `Join-Path` on a `C:` path, or names `$env:SystemDrive`, gets the portable form
+instead. Moving a suite moves every recipe that names it.
+
+`test-mutation-lane.sh` covers the selection and the delegation on Linux. Not covered: the
+Windows job itself, which runs only in CI.
+
 ### One build cache per mirror
 
 Each `--jobs` worker proves its entries in a mirror of its own and hands every test it
@@ -351,8 +378,9 @@ the timeout. Baseline failures still fail.
 
 The shards install no Pester. So a recipe whose test is a Pester-style suite (`BeforeAll`,
 `Context` and the other Pester-only keywords) skips there. It then fails every run as a
-vacuous bite. Put the cases a recipe needs in a harness-style suite.
-`test-mutation-pester-targets.sh` refuses a recipe that names a Pester-style one.
+vacuous bite. Put the cases a recipe needs in a harness-style suite, or mark the suite for
+[the Windows lane](#the-windows-lane). `test-mutation-pester-targets.sh` refuses a recipe
+that names an unmarked Pester-style suite.
 `CMake.CPackDiagnostics.Tests.ps1` runs the CPack export, log selection, sorted tails and
 missing-directory cases through the harness on both hosts. It lifts the canonical batch
 logger over a state fixture. The remaining CMake Pester cases keep their separate full-run
@@ -511,7 +539,7 @@ that, deleting the notice call left every suite, the registry and preflight gree
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 124 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 129 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the
@@ -616,8 +644,8 @@ command starts `pwsh`. The same goes for a suite that demands it with
 `needs pwsh, which this host lacks` when `pwsh` is not on `PATH`. The gate asks
 `mutation_push.host_has_pwsh` only when such an entry is selected. It is set aside before
 the parse check, since parsing a PowerShell mutant needs `pwsh` too, so CI both parses and
-proves it. Pester does not matter here. A recipe names harness suites only, which run
-without it. `test-mutation-pester-targets.sh` refuses a Pester-style one, since the Linux
+proves it. Pester matters only on [the Windows lane](#the-windows-lane):
+`test-mutation-pester-targets.sh` refuses an unmarked Pester-style suite, since the Linux
 shards would skip it. The Linux image carries Pester at `PESTER_VERSION` for running a
 Pester-style suite by hand.
 
