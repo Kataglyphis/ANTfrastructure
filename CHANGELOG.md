@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The compiler cache cap is 48G on every Linux arch
+
+- `buildctl du` showed the `sccache-amd64` mount full at 32.4 GB; the amd64 media log at develop `5a479554e` warned `cache full (29450 of 30720 MiB)`, and opencv (1306) and the ROCm torch wheelhouse (467) missed on objects LRU had evicted, which the run at `4601580fe` hit again. riscv64 used 8.4 GB, arm64 5.4 GB.
+- `CCACHE_MAXSIZE` and `SCCACHE_CACHE_SIZE` move from 30G to 48G in `Dockerfile.base` (ENV and `config.toml`), `Dockerfile.package` and the Hailo `RUN`; `compiler-cache.sh`'s defaults move from 10G to 48G and own the value, and `base-image.sh`'s fallback follows. The `Dockerfile.base` edit rebuilds the whole chain once.
+- `test-compiler-cache.sh` pins base's ENV, its `config.toml` size and `base-image.sh`'s fallback to the library; three mutants (`sccache.cap-*`); [`build-cache-tiers.md` § The compiler cache cap](docs/build-cache-tiers.md#the-compiler-cache-cap).
+
 ## 2026-12-15 — An object built without sccache fails the step
 
 - The amd64 media log at develop `5a479554e` printed `Cache errors` 33, 6 and 25 and 16 "ran without the cache" compiles in green steps. On the host, with the pinned sccache 0.21.0, CMake and meson configure probes reproduce both: a probe for a missing header or a flag GCC lacks counts a cache error, and meson's `find_library` query (`-c --print-search-dirs`, no object) or a failing input counted a bypass. None of them lost a cache entry.
