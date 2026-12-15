@@ -2126,6 +2126,18 @@ write: the 2026-10-29 arm64 GStreamer RUN lost 3 of 232 objects to `write close 
 `sccache-drain| re-uploaded <n> of <m> failed write(s) from the disk level`. A key the disk level
 has already evicted is named, not invented. Without the secret in the RUN there is nothing to re-put.
 
+**The server logs opendal's warnings.** sccache 0.21 logs a failed level-1 write only at `debug`
+(`Background write to level 1 failed`) and through opendal's logging layer at `warn`
+(`[WARN  opendal::services] service=s3 name=<bucket> path=<k0>/<k1>/<k2>/<key> written=<n>: write close failed RateLimited (temporary) …`).
+With `SCCACHE_LOG` empty or unset, env_logger keeps errors only, so the log named none of 31 failed
+writes and the drain re-put "0 of 0". `sccache_start_server` therefore starts the S3 server with
+`<caller's filter or error>,opendal::services=warn`, and keeps a filter that already names opendal.
+The drain reads only `write … failed` lines: opendal logs every missed read at `warn` too, and those
+objects never failed. When the log names fewer writes than the stats' `write_failures`, the drain
+prints `the server log names <n> of <m> failed write(s)` and the S3 check fails, even if every
+named one went up. sccache 0.21's S3 operator has no retry layer, so one transient error (a 503,
+a timeout, a reset connection) under a compile burst loses the write for good.
+
 ### The S3 level check
 
 A RUN given the S3 level must use it. Before, every way of losing the level only warned, and the

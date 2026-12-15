@@ -36,11 +36,11 @@ docs/artifact-copy-completeness.md | avg-sentence | 24.1
 docs/artifact-copy-completeness.md | long-share | 29.7
 docs/artifact-copy-completeness.md | ids-per-k | 4.5
 docs/artifact-copy-completeness.md | bold-per-k | 9.0
-docs/branch-and-release-strategy.md | avg-sentence | 18.1
-docs/branch-and-release-strategy.md | long-share | 12.0
-docs/branch-and-release-strategy.md | ids-per-k | 2.4
-docs/branch-and-release-strategy.md | bold-per-k | 10.8
-docs/build-cache-tiers.md | avg-sentence | 20.8
+docs/branch-and-release-strategy.md | avg-sentence | 18.0
+docs/branch-and-release-strategy.md | long-share | 11.9
+docs/branch-and-release-strategy.md | ids-per-k | 2.3
+docs/branch-and-release-strategy.md | bold-per-k | 10.3
+docs/build-cache-tiers.md | avg-sentence | 20.9
 docs/build-cache-tiers.md | long-share | 19.5
 docs/build-cache-tiers.md | ids-per-k | 5.6
 docs/build-cache-tiers.md | bold-per-k | 8.4
@@ -60,8 +60,8 @@ docs/build-watch-list.md | avg-sentence | 17.6
 docs/build-watch-list.md | long-share | 7.9
 docs/build-watch-list.md | ids-per-k | 9.0
 docs/build-watch-list.md | bold-per-k | 17.0
-docs/ci-build-triggers.md | avg-sentence | 18.7
-docs/ci-build-triggers.md | long-share | 6.7
+docs/ci-build-triggers.md | avg-sentence | 15.5
+docs/ci-build-triggers.md | long-share | 2.5
 docs/ci-build-triggers.md | ids-per-k | 5.0
 docs/ci-build-triggers.md | bold-per-k | 3.0
 docs/code-quality-tooling.md | avg-sentence | 11.6
@@ -113,7 +113,7 @@ docs/geniex-local-ai-setup.md | long-share | 6.0
 docs/geniex-local-ai-setup.md | ids-per-k | 0.0
 docs/geniex-local-ai-setup.md | bold-per-k | 14.9
 docs/github-cli-pipeline-monitoring.md | avg-sentence | 17.6
-docs/github-cli-pipeline-monitoring.md | long-share | 12.1
+docs/github-cli-pipeline-monitoring.md | long-share | 11.0
 docs/github-cli-pipeline-monitoring.md | ids-per-k | 2.5
 docs/github-cli-pipeline-monitoring.md | bold-per-k | 5.6
 docs/gpu-artifact-receipts.md | avg-sentence | 16.9
@@ -181,9 +181,9 @@ docs/overview.md | long-share | 7.6
 docs/overview.md | ids-per-k | 8.7
 docs/overview.md | bold-per-k | 11.5
 docs/project-info.md | avg-sentence | 18.8
-docs/project-info.md | long-share | 11.9
+docs/project-info.md | long-share | 11.8
 docs/project-info.md | ids-per-k | 4.0
-docs/project-info.md | bold-per-k | 9.0
+docs/project-info.md | bold-per-k | 8.9
 docs/python-app-bundles.md | avg-sentence | 16.0
 docs/python-app-bundles.md | long-share | 4.1
 docs/python-app-bundles.md | ids-per-k | 2.6
@@ -311,7 +311,7 @@ docs/windows-stevedore-and-docker.md | bold-per-k | 3.1
 linux/ansible/README.md | avg-sentence | 17.7
 linux/ansible/README.md | long-share | 13.4
 linux/ansible/README.md | ids-per-k | 2.0
-linux/ansible/README.md | bold-per-k | 12.4
+linux/ansible/README.md | bold-per-k | 12.3
 linux/deepstream-sbsa/README.md | avg-sentence | 18.1
 linux/deepstream-sbsa/README.md | long-share | 0.0
 linux/deepstream-sbsa/README.md | ids-per-k | 0.0
@@ -404,7 +404,7 @@ windows/scripts/certificates/README.md | avg-sentence | 15.2
 windows/scripts/certificates/README.md | long-share | 0.0
 windows/scripts/certificates/README.md | ids-per-k | 0.0
 windows/scripts/certificates/README.md | bold-per-k | 3.0
-windows/scripts/patches/README.md | avg-sentence | 19.5
-windows/scripts/patches/README.md | long-share | 15.9
+windows/scripts/patches/README.md | avg-sentence | 19.1
+windows/scripts/patches/README.md | long-share | 15.6
 windows/scripts/patches/README.md | ids-per-k | 2.0
 windows/scripts/patches/README.md | bold-per-k | 11.0
