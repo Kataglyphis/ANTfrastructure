@@ -5,8 +5,7 @@ SPDX-License-Identifier: MIT
 
 # The mutation gate
 
-Part of [Code quality tooling](code-quality-tooling.md). The sections below moved here
-from that page. Its headings stay behind as pointers, so existing links keep working.
+Part of [Code quality tooling](code-quality-tooling.md).
 
 ## The mutation gate (`mutations`)
 
@@ -14,6 +13,8 @@ from that page. Its headings stay behind as pointers, so existing links keep wor
 slug `mutations`. For each recorded entry it makes a literal edit that **neuters
 one guarantee**, runs the named test, and requires the test to FAIL. A mutation
 the tests survive is reported and fails the gate.
+
+A key written twice in one entry fails the load (`strict_json.py`), or a merge drops a mutant.
 
 Prepare recurring require-removal data with
 `python3 docs/scripts/generate_require_mutations.py --root ROOT --target RELATIVE_PYTHON --test TEST_COMMAND --prefix FAMILY.PREFIX --why LIMITS --output FRESH_JSON`.
@@ -75,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10099 entries** over **1250 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10141 entries** over **1254 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
 entries. That was a one-off measurement that scales with the manifest, not a current
 figure.
@@ -540,7 +541,7 @@ that, deleting the notice call left every suite, the registry and preflight gree
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 131 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 132 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the

@@ -710,9 +710,10 @@ Runtime5's automatic guardian performed six keep-100 worker invocations. Its thi
 ### B7a. Automatic reclaim
 
 `linux/host-config/reclaim-build-space.sh` frees build space on its own. The owner
-authorized it to run without asking, from a daily timer and from the chain
+authorized it to run unasked, from a daily timer and the chain
 preflight. Apart from stale build trees, it only reads the disk until free space
-is below its floor.
+is below its floor. Work clones and the Windows drive:
+[`automatic-reclaim.md`](automatic-reclaim.md).
 
 ```bash
 bash linux/host-config/reclaim-build-space.sh --dry-run            # what it would remove
@@ -720,10 +721,10 @@ bash linux/host-config/reclaim-build-space.sh --min-free-gb=300    # what the ti
 bash linux/host-config/reclaim-build-space.sh --always --dry-run   # every step, room or not
 ```
 
-It never runs beside a build: it skips, and changes nothing, while a chain,
+It never runs beside a build: it skips, changing nothing, while a chain,
 `nerdctl build`, `buildctl build`, a push, pull, save, load or run is running.
-A running container skips every step but `stale_build_trees`. That step
-checks each volume against the containers' mounts. A check that cannot answer counts
+A running container skips all but the age-based steps, which
+check the containers' mounts. A check that cannot answer counts
 as busy. The processes
 it descends from do not count, so a chain's own preflight can call it.
 
@@ -747,7 +748,7 @@ containers:
   that a running container mounts keeps every tree, and so does every volume
   when the mounts cannot be read.
 
-The other steps run cheapest to rebuild first. After each step it measures again
+The other steps run cheapest to rebuild first. After each it measures again
 and stops once the floor is met:
 
 1. `handoffs`: OCI handoff folders older than six hours under
@@ -772,7 +773,7 @@ shows as failed. What is left is the owner's call, and `disk-hogs.sh` finds it.
 2 means a bad argument.
 
 The timer `reclaim-build-space.timer` starts the service daily at 04:00
-with `--min-free-gb=300`, about what a full amd64 chain needs.
+with `--min-free-gb=300 --work-clones --windows`.
 `apply-host-config.sh` installs both units from the checkout it runs in, and
 `verify-host-config.sh` reports a missing or disabled timer. Run them from the
 owner's checkout, then:
@@ -787,9 +788,9 @@ The chain preflight calls the same script when free space is below what the
 run needs, the runtime lane included, and then measures again.
 `CROSS_PREFLIGHT_RECLAIM=0` turns that off. `FORCE_LOW_DISK=1` and a dry run skip it.
 
-It never touches the BuildKit cachemounts, compile-cache volumes,
-compose volumes, images ghcr.io does not serve, and anything outside the stores
-above, such as checkouts, `~/.cache/kataglyphis` and the owner's files.
+It never touches the BuildKit cachemounts, compose volumes, images ghcr.io does
+not serve, or anything outside the stores above, such as `~/GitHub` and
+`~/.cache/kataglyphis`. Compile-cache volumes stay, except a finished work clone's own.
 
 ### B8. ghcr registry hygiene
 

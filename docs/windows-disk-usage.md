@@ -4,6 +4,11 @@ Part of [Windows host setup](windows-host-setup.md). Read this when a Windows bu
 drive runs low, before anything is deleted. The procedure is the same on every PC; the numbers in
 the last section are one machine's snapshot and only illustrate the pattern.
 
+On a WSL host, the distro's daily reclaim watches C: and runs the unelevated part of
+`Clear-DiskSpace.ps1` below 100 GB free
+([automatic-reclaim.md § The Windows drive](automatic-reclaim.md#the-windows-drive)). The procedure below
+is for what it leaves.
+
 ## Procedure
 
 1. **Read the container build storage first, without elevation.** On a host with the
@@ -47,7 +52,11 @@ the last section are one machine's snapshot and only illustrate the pattern.
    is allow-listed and dry by default (`-Apply` deletes). It is the only filesystem reclaim path.
    Read its header first. Its allowlist covers renamed `*.bak-<stamp>` store husks, rotated
    host-tool logs, and age-gated temp files. A husk goes only after its recovery week, and the
-   delete never follows a link inside it.
+   delete never follows a link inside it. `-UserScopeOnly` keeps to
+   what needs no elevation: user temp, this checkout's scratch, and the stale build trees of each
+   `-BuildTreeRoot` checkout (`-BuildTreeLeaf`, default `build-clangcl-*`; aged by the newest file,
+   `-BuildTreeOlderThanDays`, default 3). `-File` binds a list as one string, so several roots or
+   leaves are joined with `;`.
 
 6. **Compact virtual disks after freeing space.** A VHDX keeps the space it once used. Shrink it
    with `windows/scripts/host/Optimize-HostVhdx.ps1` (Administrator, WSL and Docker stopped).
@@ -114,4 +123,6 @@ deciding anything. The delegated preview now reads that item without elevation.
 
 - [windows-host-setup.md § Host disk reclaim](windows-host-setup.md#host-disk-reclaim): the rules
   for the sanctioned reclaim script and the protected roots.
+- [automatic-reclaim.md](automatic-reclaim.md): the automatic reclaim from WSL, its Windows step
+  and its dry run.
 - [windows-script-reference.md](windows-script-reference.md): the per-script reference.

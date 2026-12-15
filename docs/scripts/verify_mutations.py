@@ -9,7 +9,6 @@ See docs/code-quality-tooling.md#the-mutation-gate-mutations
 import argparse
 import atexit
 import concurrent.futures
-import json
 import os
 import queue
 import re
@@ -41,6 +40,7 @@ from mutation_push import (
 )
 from mutation_shards import describe, load_costs, plan
 from mutation_workspace import drop_bytecode, mutation_workspaces, relative_file_path
+from strict_json import load_path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MANIFEST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mutations.json")
@@ -116,8 +116,7 @@ def mirror_tree(src: str, dst: str) -> str:
 
 
 def load(path: str) -> list[MutationEntry]:
-    with open(path, encoding="utf-8") as fh:
-        data = json.load(fh)
+    data = load_path(path)
     seen = set()
     for m in data:
         for key in ("id", "target", "find", "replace", "test", "why"):

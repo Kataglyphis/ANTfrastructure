@@ -28,6 +28,19 @@
 - WSL is detected from `uname -r` instead of `/proc/version`, so the suite fakes a WSL distro on any Linux runner; its two cases that skipped off WSL run everywhere now.
 - Tests in `test-run-in-ci-image-wsl.sh`, five mutants (`host.run-image-wsl-*`, `host.run-image-engine-must-answer`), all caught.
 
+## 2026-12-15 — The daily reclaim removes finished work clones and watches the Windows drive from WSL
+
+- `reclaim-build-space.sh --work-clones` (new `linux/host-config/reclaim-work-clones.sh`) removes a clone in `~/.cache/*/` (or `--clone-root`) only when it is merged into origin's default branch or deleted on origin, clean, pushed, unwritten for 3 days, used by no process and mounted by no running container. Its own `<name>-sccache` and `<name>-build` volumes go with it. Origin is read with `ls-remote` and a quarantined fetch under a timeout; a failure keeps the clone. `~/GitHub` is never touched.
+- `--windows` (new `linux/host-config/reclaim-windows-space.sh`) acts below 100 GB free on `/mnt/c`: `Clear-DiskSpace.ps1 -UserScopeOnly`, then unused Windows container cache and images through `docker.exe` when its engine runs Windows containers. A Windows build or a running Windows container skips it; it never compacts the WSL disk or stops WSL. It logs to the journal and to `claude-logs`.
+- `Clear-DiskSpace.ps1` gains `-UserScopeOnly`, `-BuildTreeRoot`, `-BuildTreeLeaf` and `-BuildTreeOlderThanDays`; a build tree is aged by its newest file.
+- The timer runs both steps (`--min-free-gb=300 --work-clones --windows`). New suites `test-reclaim-work-clones.sh`, `test-reclaim-windows-space.sh` and `DiskCleanup.UserScope.Tests.ps1`; new mutants. Docs: the new [`automatic-reclaim.md`](docs/automatic-reclaim.md), linked from [`linux-host-setup.md` § B7a](docs/linux-host-setup.md#b7a-automatic-reclaim).
+
+## 2026-12-15 — A Rust staticlib on Windows links `synchronization`, and Corrosion sees rustc's native libs again
+
+- Rust 1.100's std calls `WaitOnAddress` and `WakeByAddressSingle`, which live in `synchronization.lib`. The C++ consumers' clang-cl debug link failed on the new Windows image with `undefined symbol: __declspec(dllimport) WakeByAddressSingle`.
+- `kataglyphis_configure_corrosion_target` (`cmake/CorrosionToolchain.cmake`) adds `synchronization` to the Windows link set. Test in `test-corrosion-toolchain.py`, mutant `cmake-corrosion.windows-links-synchronization`.
+- The fixed list was all the link ever got. `windows/scripts/cargo-retry.cmd` merged cargo's stderr into stdout, so Corrosion never read rustc's `native-static-libs` note. Its stderr now stays stderr; new Pester suite `Build.CargoRetry.Tests.ps1`.
+
 ## 2026-12-15 — `windows-failures.md` splits into eight topic pages
 
 - `docs/windows-failures.md` (20,087 words) splits by topic into itself and seven `windows-*-failures.md` pages, each under the 3000-word page cap. Entries move verbatim, except that some dashes and semicolons in the `DONE 2841.2s` and AArch64 entries become full stops, so those two pages meet the new-page prose limits. Every link to a moved anchor names its new page. `failure-modes.md` lists the pages.

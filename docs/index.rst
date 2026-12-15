@@ -189,6 +189,7 @@ Common development targets:
    linux-accelerator-images
    hailo-support
    linux-host-setup
+   automatic-reclaim
    sccache-standard
    runtime-services
    gstreamer-tensor-inference

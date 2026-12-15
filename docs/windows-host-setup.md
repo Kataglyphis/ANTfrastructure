@@ -84,28 +84,9 @@ Phases:
 > understand, run the script to execute.
 
 > **⚠️ FIRST CHECK on any Windows host doing container builds.**
-> Layer commit/finalize failing as `hcsshim::ActivateLayer 0x20` (BuildKit) or
-> `mkdir \?\Volume{<GUID>}\C:.` (docker classic) is **an ENABLED AMD RDNA4
-> dGPU locking freshly-written container layers** — not a Defender, disk,
-> driver-install or OS-corruption problem, and it survives `-NoCache`, service
-> restarts, a full store reset and a reboot (upstream docker/for-win#14977,
-> A/B-proven on an RX 9070 XT host on 2026-08-10).
->
-> Order of operations:
->
-> 1. `pwsh -File windows\scripts\diagnostics\Test-BuildCopy.ps1 -Heavy` —
->    only a `-Heavy`-green verdict counts; the light lanes can pass while
->    RUN-layer finalize is broken.
-> 2. RDNA4 present? Elevated `Set-Rdna4Gpu.ps1 -Disable` → re-probe
->    `-Heavy` → build → re-enable. `Build-Buildkit.ps1` enforces this via its
->    `Assert-NoActiveRdna4Gpu` preflight.
-> 3. **After ANY red finalize, REBOOT before testing anything else** — a
->    failed finalize wedges hcs state and falsifies every later experiment.
->    This is why early A/B rounds contradicted each other.
->
-> The full A/B history, the list of things falsified along the way, and the
-> superseded 2026-08-09 "faulty Adrenaline install" verdict are owned by
-> [`windows-build-lanes.md`](windows-build-lanes.md#rdna4-dgpu-layer-lock-ab-history-and-diagnostics).
+> A layer finalize failing as `hcsshim::ActivateLayer 0x20` is an AMD RDNA4
+> dGPU. It is not a disk or OS fault. The probe and the fix:
+> [`windows-layer-failures.md`](windows-layer-failures.md#hcsshimactivatelayer-0x20-on-an-amd-radeon-host).
 > The Linux cross lane and every repo gate are unaffected.
 
 ---

@@ -17,6 +17,8 @@ import sys
 from collections.abc import Iterable, Mapping, Sequence
 from typing import NamedTuple, TypeVar
 
+from strict_json import load_path
+
 E = TypeVar("E", bound=Mapping[str, object])
 _COST_LINE = re.compile(
     r"  cost    wall=(?P<wall>[0-9.]+)s baseline=(?P<base>[0-9.]+)s entries=(?P<n>[0-9]+) test=(?P<test>.+?)\r?$")
@@ -124,8 +126,7 @@ def main() -> int:
         with open(path, encoding="utf-8", errors="replace") as fh:
             for cmd, rows in read_cost_lines(fh).items():
                 seen.setdefault(cmd, []).extend(rows)
-    with open(args.manifest, encoding="utf-8") as fh:
-        commands = {str(e["test"]) for e in json.load(fh)}
+    commands = {str(e["test"]) for e in load_path(args.manifest)}
     rows = table(seen, commands)
     with open(args.write, "w", encoding="utf-8") as fh:
         fh.write(json.dumps(rows, indent=1, sort_keys=True) + "\n")
