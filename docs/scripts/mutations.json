@@ -5754,8 +5754,8 @@
  {
   "id": "sccache.bypass-line-names-the-server",
   "target": "linux/scripts/01-core/sccache-launcher.sh",
-  "find": "    printf 'sccache-launcher: sccache failed twice on its own account [server=%s]; compiling directly.\\n' \\\n      \"${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}\" >&2",
-  "replace": "    printf 'sccache-launcher: sccache failed twice on its own account; compiling directly.\\n' >&2",
+  "find": "      printf 'sccache-launcher: sccache failed twice on its own account [server=%s]; compiled %s directly.\\n' \\\n        \"${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}\" \"${_bypass_out}\" >&2",
+  "replace": "      printf 'sccache-launcher: sccache failed twice on its own account; compiled %s directly.\\n' \"${_bypass_out}\" >&2",
   "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
   "why": "the address on the bypass line is what turns the next compile-heavy chain into the experiment: tcp:4226 in a bypass line is this bug still live in that step"
  },
@@ -11670,8 +11670,8 @@
  {
   "id": "rust.web-lane-stats-dumped",
   "target": "linux/scripts/06-packaging/web-lane-tools.sh",
-  "find": "  dump_compiler_cache_stats\n  return 0",
-  "replace": "  return 0",
+  "find": "  dump_compiler_cache_stats\n}",
+  "replace": "  return 0\n}",
   "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
   "why": "a clipped step log keeps only what the producer prints; the stats are the measurement"
  },
@@ -81449,5 +81449,53 @@
   "replace": "[Math]::Floor($delay / 2)",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
   "why": "the jitter must not stretch the documented budget by half"
+ },
+ {
+  "id": "sccache.bypass-counts-only-built-objects",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "    if [ \"${_rc3}\" -eq 0 ] && _bypass_out=\"$(_object_built \"$@\")\"; then",
+  "replace": "    if [ \"${_rc3}\" -eq 0 ] && _bypass_out=\"(no -o)\"; then",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a query that writes no object, meson's -c --print-search-dirs, lost no cache entry; counting it fails a green media step for nothing"
+ },
+ {
+  "id": "sccache.bypass-skips-failing-inputs",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "    if [ \"${_rc3}\" -eq 0 ] && _bypass_out=\"$(_object_built \"$@\")\"; then",
+  "replace": "    if _bypass_out=\"(no -o)\"; then",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a configure probe that fails without sccache too had nothing to cache; counting it is the noise that hid real bypasses"
+ },
+ {
+  "id": "sccache.report-fails-on-bypass",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "    _lost=1\n  fi\n  # Other cache errors",
+  "replace": "  fi\n  # Other cache errors",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "an object built without the cache must fail the step, not print a line a green step swallows"
+ },
+ {
+  "id": "sccache.report-fails-on-read-error",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  if [ \"${_read_errors:-0}\" -gt 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "a cache read error turns a stored hit into a compile; only the report sees it"
+ },
+ {
+  "id": "sccache.media-exit-report-fails-green-step",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  [ \"${_rc}\" -ne 0 ] || exit 1",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the media EXIT trap is where most media builds report; swallowing its status was the green step that hid 16 uncached compiles"
+ },
+ {
+  "id": "sccache.cmake-build-report-propagates",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "  if ! cmake_build_report_cache && [ \"${_build_rc}\" -eq 0 ]; then _build_rc=1; fi",
+  "replace": "  cmake_build_report_cache || true",
+  "test": "bash linux/scripts/tests/test-lib-cmake-build.sh",
+  "why": "cmake_build_main's job-end report must fail a green build that lost cache entries"
  }
 ]

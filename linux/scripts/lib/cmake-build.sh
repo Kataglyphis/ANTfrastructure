@@ -271,7 +271,8 @@ cmake_build_main() {
   # This build's bypasses only: an earlier build that died before its report left a count behind.
   rm -f "${TMPDIR:-/tmp}/sccache-fallbacks.log"
   cmake_build_run || _build_rc=$?
-  cmake_build_report_cache || true
+  # A green build that lost cache entries fails here; a failed build keeps its own status.
+  if ! cmake_build_report_cache && [ "${_build_rc}" -eq 0 ]; then _build_rc=1; fi
   return "${_build_rc}"
 }
 
