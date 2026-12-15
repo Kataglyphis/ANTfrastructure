@@ -80168,7 +80168,9 @@
   "find": "-Python \"$env:PYTHON_BUILD_BIN\\python.exe\"",
   "replace": "-Python 'C:\\opt\\OrchestrANT\\.venv\\Scripts\\python.exe'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-pub-mutation.json",
-  "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage",
+  "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage"
+ },
+ {
   "id": "doc-prose.write-never-raises",
   "target": "linux/scripts/verify_doc_prose.py",
   "find": "    rows = {key: min(was, measured[key[0]][key[1]]) for key, was in census.items()",
@@ -80366,7 +80368,9 @@
   "find": " or not os.path.isfile(os.path.join(root, page)):",
   "replace": ":",
   "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
-  "why": "a page that is not there must stop the gate with its name",
+  "why": "a page that is not there must stop the gate with its name"
+ },
+ {
   "id": "cross-build.autopilot-seen-pair-skipped",
   "target": "linux/scripts/chain-autopilot.sh",
   "find": "    [ ! -e \"${AP_STATE}/attempts/${tip}.${arch}\" ] || continue",
@@ -80444,7 +80448,9 @@
   "find": "ap_run_id() { printf 'ap-%s' \"${1:0:12}\"; }",
   "replace": "ap_run_id() { printf 'ap-%s' \"$$\"; }",
   "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
-  "why": "the three arches of one commit share a run id, or the index's coherence gate refuses them",
+  "why": "the three arches of one commit share a run id, or the index's coherence gate refuses them"
+ },
+ {
   "id": "lib.build-guard-program-not-any-argument",
   "target": "linux/scripts/01-core/disk-guard.sh",
   "find": "      *) [[ \"${_DISK_GUARD_BUILD_SCRIPTS}\" == *\" ${1##*/} \"* ]]; return ;;",
@@ -80498,7 +80504,9 @@
   "find": "|| printf 'pidfile: chain-lifecycle.sh not found beside disk-guard.sh\\n'",
   "replace": "|| true",
   "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
-  "why": "a guard that cannot read the pidfile must refuse, not pass",
+  "why": "a guard that cannot read the pidfile must refuse, not pass"
+ },
+ {
   "id": "sccache.restore-action-mounts-sccache-alone",
   "target": ".github/actions/compiler-cache-restore/action.yml",
   "find": "default: 'sccache:/var/cache/sccache'",
@@ -81128,8 +81136,7 @@
   "find": "  here=\"$(pwd -P)\"\n",
   "replace": "  here=\"$(pwd)\"\n",
   "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
-  "why": "a root reached through a symlink, or named C:/... by native git, would never match the path it holds, and every hook would stop",
-  "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage"
+  "why": "a root reached through a symlink, or named C:/... by native git, would never match the path it holds, and every hook would stop"
  },
  {
   "id": "mutations.lane-marker-anchored",
@@ -81330,5 +81337,29 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
   "why": "a plugin link.exe linked ships in the client unnoticed"
+ },
+ {
+  "id": "linker-select.kleidiai-elf-filter",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "''(^|;)\\s*\\.(type|size)\\s[^;]*''",
+  "replace": "''(^|;)\\s*\\.(nosuch)\\s[^;]*''",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtKleidiai.Tests.ps1 -ResultFile logs/code-quality/kai-asm-mutation.json",
+  "why": "COFF has no .type/.size, so every KleidiAI kernel fails to assemble"
+ },
+ {
+  "id": "linker-select.kleidiai-gnu-branch",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "/P /EP /TC /U_MSC_VER",
+  "replace": "/P /EP /TC /U__clang__",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtKleidiai.Tests.ps1 -ResultFile logs/code-quality/kai-asm-mutation.json",
+  "why": "the armasm branch of KleidiAI's macros reaches clang, which cannot read it"
+ },
+ {
+  "id": "linker-select.kleidiai-preprocess-exit",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "'if ($LASTEXITCODE) { exit $LASTEXITCODE }',",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtKleidiai.Tests.ps1 -ResultFile logs/code-quality/kai-asm-mutation.json",
+  "why": "a failed preprocess assembles a stale or missing .i instead of failing the build"
  }
 ]

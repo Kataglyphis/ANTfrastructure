@@ -1,7 +1,7 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# vcpkg builds with clang-cl, lld-link and llvm-lib; docs/windows-cross-builds.md § clang-cl everywhere.
+# vcpkg builds with clang-cl, lld-link and llvm-lib; docs/windows-clang-cl.md § The rule.
 
 Describe 'Install-Vcpkg builds its ports with clang-cl' {
 

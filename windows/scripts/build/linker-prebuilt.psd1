@@ -1,4 +1,4 @@
-# PEs link.exe linked that the chain does not build, by origin: docs/windows-cross-builds.md § The image-wide Rich-header gate
+# PEs link.exe linked that the chain does not build, by origin: docs/windows-clang-cl.md § The image-wide Rich-header gate
 @{
     Prebuilt = @(
         @{ Path = 'C:\Boot\*'; Origin = 'Windows Server Core base image' }

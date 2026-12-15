@@ -159,7 +159,7 @@ $cmakeArgs = @(
     '-DLLVM_ENABLE_PROJECTS=clang;lld;clang-tools-extra',
     '-DCLANG_ENABLE_CLANGD=OFF',
     '-DLLVM_ENABLE_RUNTIMES=compiler-rt',
-    # clang-cl otherwise calls MSVC's link.exe whenever it links itself; docs/windows-cross-builds.md § clang-cl everywhere.
+    # clang-cl otherwise calls MSVC's link.exe whenever it links itself; docs/windows-clang-cl.md § The rule.
     '-DCLANG_DEFAULT_LINKER=lld',
     '-DLLVM_TARGETS_TO_BUILD=AArch64;X86',
     "-DCMAKE_INSTALL_PREFIX=$InstallPrefix",

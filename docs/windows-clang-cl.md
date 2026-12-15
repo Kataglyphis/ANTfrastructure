@@ -1,0 +1,76 @@
+# clang-cl everywhere on Windows
+
+Part of [Windows builds](windows-builds.md): which compiler, linker and assembler each Windows build
+uses, and the smoke gate that proves no MSVC linker output ships. The cross lane itself:
+[Windows cross builds](windows-cross-builds.md).
+
+## The rule
+
+Everything this repository compiles for Windows uses clang-cl, links with lld-link and archives with
+llvm-lib, on both lanes. MSVC stays in the image for its headers, libraries and SDK, not as a tool.
+A build system that is not told otherwise picks MSVC's tool, so each one is told:
+
+| Build | MSVC default it had | What names the LLVM tool | Test |
+|---|---|---|---|
+| cargo (every crate, build script and baked tool) | `link.exe` | `CARGO_TARGET_<triple>_LINKER=lld-link` in `Dockerfile.base` | `Build.BaseRustArgs.Tests.ps1` |
+| meson Rust (`gst-ptp-helper`) | the `link.exe` of a bare `cl` | `rust_ld = 'lld-link'` in every machine file | `SourceBuild.SharedOperations.Tests.ps1` |
+| meson archiver (GStreamer, dav1d, x264) | `lib.exe` | `AR=llvm-lib` | `SourceBuild.ClangToolchainRouting.Tests.ps1`, `SourceBuild.FfmpegCodecs.Tests.ps1` |
+| setuptools (PyAV, torchvision) | `cl.exe`, `link.exe`, `lib.exe` from `PATH` | shims from `New-LlvmLinkerShim` first on `PATH` | `Build.GstreamerSccacheShim.Tests.ps1` |
+| FFmpeg import libraries `makedef` left out | `lib.exe /def` | `llvm-lib /def`, with a `LIBRARY` line, since llvm-lib has no `/name` | `SourceBuild.ClangToolchainRouting.Tests.ps1` |
+| vcpkg (zlib, both triplets) | `cl.exe`, `link.exe`, `lib.exe`, `rc.exe` | overlay triplets of the stock names from `Install-Vcpkg.ps1` | `Build.VcpkgClangTriplet.Tests.ps1` |
+| scikit-build-core (tvm-ffi, a fresh TVM wheel tree) | `cl.exe`, which Ninja finds first | `CC`/`CXX=clang-cl`; CMake then takes lld-link and llvm-lib | `SourceBuild.TvmFfiVersion.Tests.ps1` |
+| cross wheels (`Invoke-CrossWheelBuild`: consumer stages, the free-threaded twin, target sdists) | `cl.exe`, `link.exe` from VsDevCmd | `Enable-ClangClCrossShim`, which names the target; the wheel fails with a Rich header | `PythonWheel.CrossFreeThreaded.Tests.ps1` |
+| CPython (`PCbuild`, ClangCL toolset) | VS's bundled clang-cl and lld-link | `LLVMInstallDir` and `LLVMToolsVersion` from the `clang-cl` on `PATH` | `SourceBuild.ClangToolchainRouting.Tests.ps1` |
+| Flutter's Visual Studio generator (the Flet client) | `cl.exe`, `link.exe` of the generator's default toolset | a `Directory.Build.rsp` with `/p:PlatformToolset=ClangCL`, which a generated project cannot override, and the LLVM environment; `flet.exe` and the plugins fail with a Rich header | `FletClient.Install.Tests.ps1` |
+| clang-cl linking on its own (launcher, smoke probes) | `link.exe` | `CLANG_DEFAULT_LINKER=lld` in the patched LLVM | `Build.LlvmFromSource.Tests.ps1` |
+| a sub-build that names no compiler (ORT's oneDNN ExternalProject, cc-rs, a consumer's CMake) | VsDevCmd's `cl.exe` and `link.exe` | `CC`/`CXX=clang-cl` and `CC_LD`/`CXX_LD=lld-link` in `Dockerfile.base`; `dnnl.dll` fails with a Rich header | `Build.BaseRustArgs.Tests.ps1`, `SourceBuild.OrtCpuEp.Tests.ps1` |
+
+lld-link writes no Rich header and MSVC's `link.exe` always does, so `Assert-LldLinkedModule` fails a
+setuptools module that carries one. `Assert-ClangDefaultLinker` checks the patched LLVM the same
+way. Its clang-cl links a test program, and the build fails if the result has the header. `Test-RustLldLinker.ps1` and `Test-PyavClangToolchain.ps1` prove
+the cargo and setuptools rows on the host. The smoke gate configures a CMake project that names no compiler
+and fails unless CMake took clang-cl and lld-link and the binary has no Rich header.
+
+## A build that names no compiler
+
+A Windows build that names no compiler gets LLVM's: the image sets `CC` and `CXX` to `clang-cl`
+and `CC_LD` and `CXX_LD` to `lld-link`. CMake then picks `lld-link` and `llvm-lib` from beside
+clang-cl, meson and cc-rs follow `CC`, and cargo links with `lld-link`. The smoke gate configures a
+CMake project with no compiler named and fails unless it gets clang-cl, lld-link and a binary
+without MSVC's Rich header. MSVC stays for its headers, libraries and the Visual Studio generator,
+which ignores `CC`. Which build names which tool: the table above.
+
+## The image-wide Rich-header gate
+
+Smoke section 26 reads the DOS stub of every `.exe`, `.dll` and `.pyd` outside `C:\Windows`. MSVC's
+`link.exe` writes a Rich header there and lld-link never does. Each file with one must match an
+entry in `windows/scripts/build/linker-prebuilt.psd1`, which names a prebuilt binary's origin:
+a vendor installer, an SDK zip, a redistributable, a PyPI wheel. Any other is a file the chain
+linked with MSVC, and the section fails and prints it.
+
+- **A wheel the chain built is never prebuilt.** Every wheel in `C:\runtime\wheels`,
+  `C:\runtime\wheels-free-threaded` and the two `C:\torch-rocm-wheels*` stores marks its installed
+  files, read from the distribution's `RECORD`. Only an entry with `InOwnWheel = $true`, a
+  redistributable such as DirectML or DXC that the wheel carries, may excuse one. The
+  `*\site-packages\*` entry that covers PyPI's wheels does not.
+- **An entry with `Arch` counts on that arch only.** amd64 copies the validation layer from
+  LunarG's SDK; arm64 builds it, so the same path must be lld-linked there.
+- **An unreadable PE fails too**, so a broken file never passes as one without a header.
+
+`WindowsLinkerGate.Common.psm1` runs the check. `Get-RichHeaderCensus.ps1` lists what an image holds, and `Build.ImageLinkerGate.Tests.ps1` holds the
+list to the PEs the chain links itself. The gate reads no static libraries, object files or
+wheels that are not installed.
+
+## KleidiAI assembles with clang
+
+KleidiAI's `.S` kernels carry two macro branches: armasm syntax under `_MSC_VER`, GNU syntax
+otherwise. `Build-OnnxFromSource.ps1` sets KleidiAI's `ASM_MARMASM` rule to a generated
+`kai-asm.ps1`. It preprocesses the GNU branch (`clang-cl /P /EP /TC /U_MSC_VER`), drops the
+ELF-only `.type`/`.size` that COFF rejects, and assembles with `clang`. Its `-march` holds every
+extension a kernel uses; it only decides what assembles, not the encoding.
+`Test-LlvmAssemblers.ps1` proved the route: all 146 kernels give the same code and exported
+symbols as the old armasm64 route.
+
+MLAS keeps two MSVC assemblers for now. llvm-ml fails 36 of its 37 amd64 `.asm` files on MASM
+dialect gaps (`.const` outside a section, typed `extern`, `ifdif` text items), so ml64 stays. Its
+arm64 `.asm` files exist only in armasm syntax, so armasm64 stays.

@@ -1,7 +1,7 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
-# The image-wide Rich-header gate: see docs/windows-cross-builds.md § The image-wide Rich-header gate
+# The image-wide Rich-header gate: see docs/windows-clang-cl.md § The image-wide Rich-header gate
 
 Set-StrictMode -Version Latest
 

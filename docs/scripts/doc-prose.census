@@ -76,7 +76,7 @@ docs/code-quality-tooling.md | long-share | 5.8
 docs/code-quality-tooling.md | ids-per-k | 2.0
 docs/code-quality-tooling.md | bold-per-k | 1.0
 docs/consumer-image-contract.md | avg-sentence | 18.6
-docs/consumer-image-contract.md | long-share | 12.1
+docs/consumer-image-contract.md | long-share | 12.0
 docs/consumer-image-contract.md | ids-per-k | 5.5
 docs/consumer-image-contract.md | bold-per-k | 5.8
 docs/consumer-image-contract.md | words | 20712
@@ -330,11 +330,11 @@ docs/windows-container-build-performance.md | long-share | 13.7
 docs/windows-container-build-performance.md | ids-per-k | 2.3
 docs/windows-container-build-performance.md | bold-per-k | 13.0
 docs/windows-container-build-performance.md | words | 5230
-docs/windows-cross-builds.md | avg-sentence | 21.6
-docs/windows-cross-builds.md | long-share | 20.6
-docs/windows-cross-builds.md | ids-per-k | 7.4
+docs/windows-cross-builds.md | avg-sentence | 21.5
+docs/windows-cross-builds.md | long-share | 19.8
+docs/windows-cross-builds.md | ids-per-k | 7.3
 docs/windows-cross-builds.md | bold-per-k | 14.5
-docs/windows-cross-builds.md | words | 18573
+docs/windows-cross-builds.md | words | 18563
 docs/windows-host-setup.md | avg-sentence | 19.1
 docs/windows-host-setup.md | long-share | 15.0
 docs/windows-host-setup.md | ids-per-k | 6.2
@@ -353,7 +353,7 @@ docs/windows-rocm.md | long-share | 5.1
 docs/windows-rocm.md | ids-per-k | 4.0
 docs/windows-rocm.md | bold-per-k | 11.9
 docs/windows-rocm.md | words | 17120
-docs/windows-script-reference.md | words | 8298
+docs/windows-script-reference.md | words | 7314
 docs/windows-sources-and-smoke.md | words | 9997
 docs/windows-stevedore-and-docker.md | avg-sentence | 13.0
 docs/windows-stevedore-and-docker.md | long-share | 1.4

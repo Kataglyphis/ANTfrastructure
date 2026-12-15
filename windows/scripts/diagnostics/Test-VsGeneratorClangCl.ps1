@@ -13,6 +13,7 @@
 param([string]$Nonce = '')
 $ErrorActionPreference = 'Stop'
 Import-Module 'C:\bkmnt\modules\WindowsTargetArch.Common.psm1' -Force -DisableNameChecking
+Import-Module 'C:\bkmnt\modules\WindowsScripts.Shared.psm1' -Force -DisableNameChecking
 Write-Host "VS generator ClangCL probe, nonce $Nonce"
 
 $clang = (Get-Command clang-cl.exe -ErrorAction Stop).Source
@@ -28,7 +29,7 @@ $project = [ordered]@{
     'lib.cpp' = '__declspec(dllexport) int f() { return 1; }'
 }
 foreach ($case in 'plain', 'rsp') {
-    $dir = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) "vsgen-$case")).FullName
+    $dir = New-TemporaryDirectory -Prefix "vsgen-$case-"
     $files = [ordered]@{} + $project
     if ($case -eq 'rsp') { $files['Directory.Build.rsp'] = '/p:PlatformToolset=ClangCL' }
     foreach ($name in $files.Keys) { [IO.File]::WriteAllText((Join-Path $dir $name), $files[$name]) }

@@ -115,9 +115,19 @@ def mirror_tree(src: str, dst: str) -> str:
     return dst
 
 
+def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """A merge that drops the `},{` between two entries leaves one object whose second id silently wins."""
+    keys = [key for key, _ in pairs]
+    repeated = sorted({key for key in keys if keys.count(key) > 1})
+    if repeated:
+        raise SystemExit(f"manifest entry repeats {', '.join(map(repr, repeated))}: two entries fused into one, "
+                         f"ids {[value for key, value in pairs if key == 'id']}")
+    return dict(pairs)
+
+
 def load(path: str) -> list[MutationEntry]:
     with open(path, encoding="utf-8") as fh:
-        data = json.load(fh)
+        data = json.load(fh, object_pairs_hook=_unique_keys)
     seen = set()
     for m in data:
         for key in ("id", "target", "find", "replace", "test", "why"):

@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 Import-TestRepoModule -Name 'WindowsTargetArch.Common'
-# Each build that would fall back to MSVC's cl, link or lib names the LLVM tool instead; docs/windows-cross-builds.md § clang-cl everywhere.
+# Each build that would fall back to MSVC's cl, link or lib names the LLVM tool instead; docs/windows-clang-cl.md § The rule.
 
 Describe 'GStreamer meson archives with llvm-lib' {
 

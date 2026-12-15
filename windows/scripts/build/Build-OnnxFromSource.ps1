@@ -78,15 +78,20 @@ function Get-OrtKleidiaiDepsEntry {
     return $entry
 }
 
-# armasm64 has no preprocessor and rejects KleidiAI's /arch:armv8.2, so clang-cl /EP /U__clang__ runs first, as MLAS does.
-function Get-KleidiaiArmasmWrapper {
+# KleidiAI's GNU macro branch (/U_MSC_VER) minus the ELF-only .type/.size: docs/windows-cross-builds.md § KleidiAI.
+function Get-KleidiaiAsmWrapper {
     param([Parameter(Mandatory)][string]$Triple)
+    # Every extension any KleidiAI kernel uses; -march only gates what assembles, the encodings stay the same.
+    $march = 'armv9.2-a+sve2p1+sme2+i8mm+bf16+fp16+dotprod'
     return (@(
-            '@echo off',
-            'rem ASM_MARMASM rule for KleidiAI .S under Ninja (Build-OnnxFromSource.ps1): preprocess, then armasm64.',
-            "clang-cl --target=$Triple /nologo /P /EP /TC /U__clang__ `"/Fi%~2.i`" `"%~1`" || exit /b 1",
-            'armasm64 -nologo "%~2.i" -o "%~2" || exit /b 1'
-        ) -join "`r`n") + "`r`n"
+            '#requires -Version 7.0',
+            'param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Object)',
+            "& clang-cl --target=$Triple /nologo /P /EP /TC /U_MSC_VER `"/Fi`$Object.i`" `$Source",
+            'if ($LASTEXITCODE) { exit $LASTEXITCODE }',
+            '[IO.File]::WriteAllLines("$Object.s", ([IO.File]::ReadAllLines("$Object.i") -replace ''(^|;)\s*\.(type|size)\s[^;]*'', ''$1''))',
+            "& clang --target=$Triple '-march=$march' -c `"`$Object.s`" -o `$Object",
+            'exit $LASTEXITCODE'
+        ) -join "`n") + "`n"
 }
 
 # Set right after KleidiAI's enable_language(ASM_MARMASM), which replaces a -D or a rules override.
@@ -102,7 +107,7 @@ function Edit-KleidiaiMarmasmRule {
     $found = [regex]::Matches($CMakeText, $anchor)
     if ($found.Count -ne 1) { throw "KleidiAI CMakeLists.txt has $($found.Count) enable_language(ASM_MARMASM) lines, expected exactly one" }
     $m = $found[0]
-    $rule = "$($m.Groups['indent'].Value)set(CMAKE_ASM_MARMASM_COMPILE_OBJECT `"$($WrapperPath -replace '\\', '/') <SOURCE> <OBJECT>`")"
+    $rule = "$($m.Groups['indent'].Value)set(CMAKE_ASM_MARMASM_COMPILE_OBJECT `"pwsh -NoProfile -NonInteractive -File $($WrapperPath -replace '\\', '/') <SOURCE> <OBJECT>`")"
     $end = $m.Index + $m.Length
     $eol = if ($end -lt $CMakeText.Length -and $CMakeText[$end] -eq "`r") { "`r`n" } else { "`n" }
     return $CMakeText.Substring(0, $end) + $eol + $rule + $CMakeText.Substring($end)
@@ -134,8 +139,8 @@ function Initialize-OrtKleidiaiSource {
         "KleidiAI archive SHA1 $actual is not ORT's deps.txt pin $expected"
     }
     $root = Expand-SourceTarball -Archive $archive -Destination (Join-Path $WorkDir 'src')
-    $wrapper = Join-Path $root 'kai-armasm.cmd'
-    [System.IO.File]::WriteAllText($wrapper, (Get-KleidiaiArmasmWrapper -Triple $Triple), [System.Text.Encoding]::ASCII)
+    $wrapper = Join-Path $root 'kai-asm.ps1'
+    [System.IO.File]::WriteAllText($wrapper, (Get-KleidiaiAsmWrapper -Triple $Triple), [System.Text.Encoding]::ASCII)
     $cml = Join-Path $root 'CMakeLists.txt'
     [System.IO.File]::WriteAllText($cml, (Edit-KleidiaiMarmasmRule -CMakeText ([System.IO.File]::ReadAllText($cml)) -WrapperPath $wrapper))
     Write-Host "KleidiAI $($entry.Url) (SHA1 $sha1) -> $root, ASM_MARMASM rule -> $wrapper"
@@ -601,7 +606,7 @@ function Assert-OrtConfiguredFeatures {
         if (-not (Select-String -LiteralPath $ninjaFile -Pattern 'kleidiai' -SimpleMatch -Quiet)) { throw "onnxruntime_USE_KLEIDIAI=ON, yet $ninjaFile has no kleidiai target -- see $ortCfgLog" }
         # The patched tree was used (not a fresh FetchContent download) and its .S rule is the wrapper.
         $rulesFile = Join-Path $buildDir 'CMakeFiles\rules.ninja'
-        if (-not (Select-String -LiteralPath $rulesFile -Pattern 'kai-armasm.cmd' -SimpleMatch -Quiet)) { throw "KleidiAI's ASM_MARMASM rule in $rulesFile is not $($kleidiSrc.Wrapper): FETCHCONTENT_SOURCE_DIR_KLEIDIAI or the rule patch did not take -- see $ortCfgLog" }
+        if (-not (Select-String -LiteralPath $rulesFile -Pattern (Split-Path -Leaf $kleidiSrc.Wrapper) -SimpleMatch -Quiet)) { throw "KleidiAI's ASM_MARMASM rule in $rulesFile is not $($kleidiSrc.Wrapper): FETCHCONTENT_SOURCE_DIR_KLEIDIAI or the rule patch did not take -- see $ortCfgLog" }
         Write-Host 'ORT: KleidiAI in MLAS ON for the arm64 bundle (configure kept it; build.ninja carries the kleidiai target)'
     }
     if ($cpuEpArgs.Count -gt 0) {

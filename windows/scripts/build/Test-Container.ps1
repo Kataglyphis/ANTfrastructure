@@ -2102,7 +2102,7 @@ Invoke-SmokeSection25
 
 function Invoke-SmokeSection26 {
 Write-TestHeader '26. Every PE link.exe linked has a named origin'
-# See docs/windows-cross-builds.md § The image-wide Rich-header gate
+# See docs/windows-clang-cl.md § The image-wide Rich-header gate
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsLinkerGate.Common.psm1') -Force -DisableNameChecking -ErrorAction Stop
 $prebuilt = (Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'linker-prebuilt.psd1')).Prebuilt
 $wheelDirs = 'C:\runtime\wheels', 'C:\runtime\wheels-free-threaded', 'C:\torch-rocm-wheels', 'C:\torch-rocm-wheels-free-threaded'

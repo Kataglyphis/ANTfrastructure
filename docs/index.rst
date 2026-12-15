@@ -202,6 +202,8 @@ Common development targets:
    windows-builds
    windows-build-matrix
    windows-script-reference
+   windows-diagnostic-probes
+   windows-clang-cl
    windows-sources-and-smoke
    windows-rocm
    windows-nvidia-runtime-evidence-2026-10-30

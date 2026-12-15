@@ -1,5 +1,5 @@
 #requires -Version 7.0
-# Metadata, wrapper and archive checksum fixtures do not fetch, extract or build upstream KleidiAI.
+# Metadata, wrapper and archive checksum fixtures do not fetch, extract or build upstream KleidiAI; stub tools stand in for LLVM.
 
 $script:ortScript = 'windows\scripts\build\Build-OnnxFromSource.ps1'
 
@@ -45,10 +45,10 @@ Describe 'Edit-KleidiaiMarmasmRule' {
     $script:cml = "project(KleidiAI)`n`nif(MSVC)`n    enable_language(ASM_MARMASM)`nelse()`n    enable_language(ASM)`nendif()`n"
 
     It 'sets the rule on the line right after enable_language(ASM_MARMASM), indented alike, forward slashes' {
-        $out = Edit-KleidiaiMarmasmRule -CMakeText $script:cml -WrapperPath 'C:\temp\kleidiai\src\kai-armasm.cmd'
+        $out = Edit-KleidiaiMarmasmRule -CMakeText $script:cml -WrapperPath 'C:\temp\kleidiai\src\kai-asm.ps1'
         $lines = $out -split "`n"
         $at = [array]::IndexOf($lines, '    enable_language(ASM_MARMASM)')
-        Assert-Equal '    set(CMAKE_ASM_MARMASM_COMPILE_OBJECT "C:/temp/kleidiai/src/kai-armasm.cmd <SOURCE> <OBJECT>")' $lines[$at + 1]
+        Assert-Equal '    set(CMAKE_ASM_MARMASM_COMPILE_OBJECT "pwsh -NoProfile -NonInteractive -File C:/temp/kleidiai/src/kai-asm.ps1 <SOURCE> <OBJECT>")' $lines[$at + 1]
         Assert-Equal 'else()' $lines[$at + 2] 'nothing else moves'
         Assert-Equal ($script:cml.Length + $lines[$at + 1].Length + 1) $out.Length 'exactly one line added'
     }
@@ -68,14 +68,54 @@ Describe 'Edit-KleidiaiMarmasmRule' {
     }
 }
 
-Describe 'Get-KleidiaiArmasmWrapper' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:ortScript -FunctionName 'Get-KleidiaiArmasmWrapper')
+Describe 'Get-KleidiaiAsmWrapper' {
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:ortScript -FunctionName 'Get-KleidiaiAsmWrapper')
+    # Stub tools log their argv; clang-cl writes what KleidiAI's GNU macros expand to, clang copies its input.
+    $script:stubClangCl = @'
+$Rest = [string[]]$args
+Add-Content -LiteralPath $env:KAI_STUB_LOG -Value ("clang-cl " + ($Rest -join ' '))
+$fi = ($Rest | Where-Object { $_ -like '/Fi*' }).Substring(3)
+Set-Content -LiteralPath $fi -Value @('.text', '.global k_a; .type k_a, %function', 'k_a:', '    ret', '    .size k_a, .-k_a', '.global k_b ;.type k_b, %function ;.size k_b, .-k_b')
+exit [int]$env:KAI_STUB_EXIT
+'@
+    $script:stubClang = @'
+$Rest = [string[]]$args
+Add-Content -LiteralPath $env:KAI_STUB_LOG -Value ("clang " + ($Rest -join ' '))
+Copy-Item -LiteralPath $Rest[-3] -Destination $Rest[-1]
+'@
 
-    It 'preprocesses with /P /EP /TC /U__clang__ for the target, then assembles with armasm64, CRLF, failing fast' {
-        $cmd = Get-KleidiaiArmasmWrapper -Triple 'aarch64-pc-windows-msvc'
-        Assert-Match '(?m)^clang-cl --target=aarch64-pc-windows-msvc /nologo /P /EP /TC /U__clang__ "/Fi%~2\.i" "%~1" \|\| exit /b 1\r$' $cmd
-        Assert-Match '(?m)^armasm64 -nologo "%~2\.i" -o "%~2" \|\| exit /b 1\r$' $cmd
-        Assert-Equal 0 ([regex]::Matches($cmd, "(?<!`r)`n").Count) 'cmd.exe script: CRLF only'
-        Assert-False ($cmd -match '/arch') 'no /arch reaches armasm64 (A2029)'
+    $script:stubTools = @{ 'clang-cl.ps1' = $script:stubClangCl; 'clang.ps1' = $script:stubClang; 'k.S' = '' }
+
+    function Invoke-KaiWrapper([string]$Dir, [int]$PreprocessExit = 0) {
+        $wrapper = Join-Path $Dir 'kai-asm.ps1'
+        [IO.File]::WriteAllText($wrapper, (Get-KleidiaiAsmWrapper -Triple 'aarch64-pc-windows-msvc'))
+        $env = @{ PATH = "$Dir$([IO.Path]::PathSeparator)$env:PATH"; KAI_STUB_LOG = (Join-Path $Dir 'argv.log'); KAI_STUB_EXIT = "$PreprocessExit" }
+        Invoke-WithProcessEnvironment -Environment $env -ScriptBlock {
+            & pwsh -NoProfile -NonInteractive -File $wrapper (Join-Path $Dir 'k.S') (Join-Path $Dir 'k.obj') | Out-Null
+        }
+        return $LASTEXITCODE
+    }
+
+    It 'preprocesses the GNU branch, drops only .type/.size, and assembles with clang for the target (mutation)' {
+        Invoke-InTestDir -Files $script:stubTools -Body { param($dir)
+            Assert-Equal 0 (Invoke-KaiWrapper $dir)
+            $argv = @(Get-Content -LiteralPath (Join-Path $dir 'argv.log'))
+            Assert-Equal 2 $argv.Count 'one preprocess, one assemble'
+            Assert-Match '^clang-cl --target=aarch64-pc-windows-msvc /nologo /P /EP /TC /U_MSC_VER /Fi\S+k\.obj\.i \S+k\.S$' $argv[0]
+            Assert-Match "^clang --target=aarch64-pc-windows-msvc -march=armv9\.2-a\+sve2p1\+sme2\+i8mm\+bf16\+fp16\+dotprod -c \S+k\.obj\.s -o \S+k\.obj$" $argv[1]
+            $asm = @(Get-Content -LiteralPath (Join-Path $dir 'k.obj'))
+            Assert-Equal '.text|.global k_a;|k_a:|    ret||.global k_b ;;' ($asm -join '|') 'an emptied statement stays as a bare ;'
+        }
+    }
+
+    It 'stops at a failed preprocess with its exit code, before clang runs' {
+        Invoke-InTestDir -Files $script:stubTools -Body { param($dir)
+            Assert-Equal 3 (Invoke-KaiWrapper $dir -PreprocessExit 3)
+            Assert-Equal 1 @(Get-Content -LiteralPath (Join-Path $dir 'argv.log')).Count 'clang never ran'
+        }
+    }
+
+    It 'leaves armasm64 out of the rule' {
+        Assert-False ((Get-KleidiaiAsmWrapper -Triple 'aarch64-pc-windows-msvc') -match 'armasm') 'the MSVC assembler is gone from KleidiAI'
     }
 }
