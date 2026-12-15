@@ -175,6 +175,26 @@ if [ "$(_busy_procs | grep -c . || true)" -gt 0 ]; then
   err "a build is running — refusing (stop it with linux/scripts/stop-cross-chain.sh first)"
 fi
 
+# The setup tool enables a unit only when it is healthy 3 s after its first start, so a slow buildkitd stays off at boot.
+_units_not_enabled() {
+  local u
+  for u in containerd.service buildkit.service; do
+    [ -f "${UNIT_DIR}/${u}" ] || continue
+    [ "$(systemctl --user is-enabled "${u}" 2>/dev/null)" = enabled ] || printf '%s\n' "${u}"
+  done
+  return 0
+}
+mapfile -t _not_enabled < <(_units_not_enabled)
+if [ "${#_not_enabled[@]}" -gt 0 ]; then
+  if [ "${CONFIRM}" != "1" ]; then
+    warn "${_not_enabled[*]} not enabled, so a reboot leaves no buildkit host — NERDCTL_INSTALL_CONFIRM=1 runs: systemctl --user enable --now ${_not_enabled[*]}"
+  else
+    log "enabling ${_not_enabled[*]} so they start at boot"
+    systemctl --user enable --now "${_not_enabled[@]}" \
+      || err "could not enable ${_not_enabled[*]}; run: systemctl --user enable --now ${_not_enabled[*]}"
+  fi
+fi
+
 # Rootful daemons on the same prefix keep running deleted inodes after extraction; not reachable from a rootless prefix.
 _rootful_active=""
 if [ "${ROOTLESS}" != "1" ]; then

@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The rootless units start at boot, and the host check fails when they would not
+
+- A WSL host's cross chain failed after a distro restart with `no buildkit host is available`: `buildkit.service` was installed but never enabled. `containerd-rootless-setuptool.sh` enables a unit only if it is still healthy 3 s after its first start, and nothing in the hub enabled it later.
+- `install-nerdctl-full.sh` now runs `systemctl --user enable --now` on an installed unit that is not enabled (a dry run names it and the fix). `verify-host-config.sh` fails, without `--strict`, on an installed unit that is disabled or stopped, and on a rootless host without `iptables`, which `run-in-ci-image.sh` needs inside WSL. The standalone installer receipts in `binfmt-probe-receipts.json` gain the `is-enabled` probe and its dry-run warning.
+- `test-host-buildkit-enable.sh` (stubbed `systemctl`, nine cases), eleven mutants (`host.buildkit-enable-*`, `host.verify-*`, `host.shadow-path-excludes`); the shadow-`PATH` builder moved into the harness as `t_shadow_path`; [`linux-host-setup.md` § B3c](docs/linux-host-setup.md#b3c-install-rootless-into-homelocal-no-sudo).
+- Two entries in [`linux-cross-failures.md`](docs/linux-cross-failures.md): the unit that was never enabled, and a WSL chain stopped by `instanceIdleTimeout` (`[general] instanceIdleTimeout=-1` in `.wslconfig`). The Linux check does not read `.wslconfig`: finding the Windows profile from WSL needs interop, which a test cannot stub without a new knob. The entry for `Terminal freeze` now names `run-user-unit.sh`, not `setsid`.
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).

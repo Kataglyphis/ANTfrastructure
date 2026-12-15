@@ -430,23 +430,15 @@ actually proven afterwards rather than assumed):
 | cache-mount records | 51 | **51** (unchanged) |
 | buildkitd workers | — | 1 |
 
-Run as `NERDCTL_INCLUDE_ROOTFUL=1 NERDCTL_INSTALL_CONFIRM=1`, so the rootful
-pair was stopped and restarted with the rootless one. Verified afterwards: the
-rootful daemons came back on NEW pids (1982/1983 → 30591/30592, i.e. they are
-not stranded on the deleted old inodes), no daemon's `/proc/<pid>/exe` reads
-`(deleted)`, and both root units report `NeedDaemonReload=no` — the system
-`daemon-reload` took, so nothing flips over unattended later.
+Run with `NERDCTL_INCLUDE_ROOTFUL=1`: the rootful daemons came back on new pids, none
+reads `(deleted)`, and both root units report `NeedDaemonReload=no`.
 
 Two gotchas worth repeating, both hit during that run:
 
-- The env vars must be on **one line** with the `bash` call. Split across two
-  lines they are set in the parent shell, never exported, and the script runs
-  as a plain dry run that changes nothing — which is exactly what happened on
-  the first attempt.
-- Installing into `/usr/local` needs `sudo` (that tree is root-owned), so that
-  mode cannot be driven from a non-interactive session. This used to read as an
-  unconditional rule — it is not. A `$HOME/.local` install needs no sudo at all
-  and is the way to update a host whose sudo prompts for a password; see
+- The env vars must be on **one line** with the `bash` call. On their own line
+  they are never exported, and the script runs as a dry run.
+- Installing into `/usr/local` needs `sudo`, so no non-interactive session can
+  do it. A `$HOME/.local` install needs no sudo; see
   [B3c](#b3c-install-rootless-into-homelocal-no-sudo).
 
 [bk6915]: https://github.com/moby/buildkit/issues/6915
@@ -501,11 +493,8 @@ script now counts them and fails the run at zero.
 | CNI plugins where nerdctl looks | **0** | **18** |
 | sudo needed | yes | **no** |
 
-The binaries were **byte-identical** — sha256 matched across `nerdctl`,
-`containerd`, `buildkitd`, `rootlesskit`, `runc` and `containerd-rootless.sh`,
-because `/usr/local` already held the same bundle. This was a relocation, not a
-version change, which is why the script proves the daemons now *execute* from
-`${PREFIX}/bin` instead of asserting that their reported version moved.
+A relocation moves no version, so the script proves the daemons now execute from
+`${PREFIX}/bin` instead.
 
 **A drop-in `ExecStart` beats the unit file's.**
 `linux/host-config/buildkit.service-override.conf` therefore carries
@@ -513,6 +502,25 @@ version change, which is why the script proves the daemons now *execute* from
 `verify-host-config.sh` substitute the live prefix before installing or
 diffing. Without that, applying host config after a rootless install silently
 reverted `buildkitd` to `/usr/local` — invisible until a build failed.
+
+On a new host, create the units first: `containerd-rootless-setuptool.sh install`, then
+`containerd-rootless-setuptool.sh install-buildkit`. The setup tool enables a unit only if it
+is still healthy 3 s after its first start. A slow first `buildkitd` therefore stays disabled,
+and after a restart a chain fails with `no buildkit host is available`. The installer
+enables both units; a dry run names them. `verify-host-config.sh` fails, even without
+`--strict`, on a unit that is disabled or stopped, and prints the fix:
+
+```bash
+systemctl --user enable --now buildkit.service
+```
+
+Running the CI image from inside WSL (`linux/scripts/run-in-ci-image.sh`) also needs the
+host's `iptables`. Without it a container start fails with `failed to locate iptables`.
+`verify-host-config.sh` fails on a rootless host that lacks it:
+
+```bash
+sudo apt install -y iptables
+```
 
 `NERDCTL_INCLUDE_ROOTFUL` / `NERDCTL_IGNORE_ROOTFUL` are moot here: a
 `$HOME/.local` extraction cannot reach root daemons, so the script skips the
