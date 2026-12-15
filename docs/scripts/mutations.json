@@ -78237,6 +78237,44 @@
   "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
  },
  {
+  "id": "sccache.restore-action-mounts-sccache-alone",
+  "target": ".github/actions/compiler-cache-restore/action.yml",
+  "find": "default: 'sccache:/var/cache/sccache'",
+  "replace": "default: 'sccache:/var/cache/sccache ccache:/var/cache/ccache'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "a ccache mount in the default spends every consumer's cache quota on a cache no build fills"
+ },
+ {
+  "id": "sccache.restore-action-caps-sccache-alone",
+  "target": ".github/actions/compiler-cache-restore/action.yml",
+  "find": "default: 'SCCACHE_CACHE_SIZE=2G'",
+  "replace": "default: 'SCCACHE_CACHE_SIZE=2G CCACHE_MAXSIZE=2G'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "the default caps name only the cache the lanes use"
+ },
+ {
+  "id": "sccache.riscv64-lane-mounts-follow-the-action",
+  "target": ".github/workflows/container-ci-riscv64.yml",
+  "find": "default: 'sccache:/var/cache/sccache'",
+  "replace": "default: 'sccache:/var/cache/sccache ccache:/var/cache/ccache'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "the riscv64 lane's default must not drift from the action's"
+ },
+ {
+  "id": "sccache.riscv64-lane-caps-follow-the-action",
+  "target": ".github/workflows/container-ci-riscv64.yml",
+  "find": "default: 'SCCACHE_CACHE_SIZE=2G'",
+  "replace": "default: 'SCCACHE_CACHE_SIZE=2G CCACHE_MAXSIZE=2G'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "the riscv64 lane's default caps must not drift from the action's"
+ },
+ {
+  "id": "lib.mgx-image-no-ccache-mount",
+  "target": "linux/Dockerfile.amd",
+  "find": "    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH},sharing=locked \\\n",
+  "replace": "    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH},sharing=locked \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH},sharing=locked \\\n",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "MIGraphX compiles through sccache alone; a ccache mount is a dead cache that still splits the layer key",
   "id": "sccache.hub-build-id-names-the-rev",
   "target": "linux/scripts/01-core/versions.env",
   "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot",

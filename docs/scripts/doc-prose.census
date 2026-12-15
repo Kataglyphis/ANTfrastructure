@@ -1,6 +1,6 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
-.github/actions/README.md | avg-sentence | 21.6
-.github/actions/README.md | long-share | 20.6
+.github/actions/README.md | avg-sentence | 21.5
+.github/actions/README.md | long-share | 20.1
 .github/actions/README.md | ids-per-k | 2.3
 .github/actions/README.md | bold-per-k | 3.3
 AGENTS.md | avg-sentence | 15.2
@@ -41,7 +41,7 @@ docs/branch-and-release-strategy.md | long-share | 11.9
 docs/branch-and-release-strategy.md | ids-per-k | 2.3
 docs/branch-and-release-strategy.md | bold-per-k | 10.3
 docs/build-cache-tiers.md | avg-sentence | 20.7
-docs/build-cache-tiers.md | long-share | 19.2
+docs/build-cache-tiers.md | long-share | 19.1
 docs/build-cache-tiers.md | ids-per-k | 5.6
 docs/build-cache-tiers.md | bold-per-k | 8.4
 docs/build-parallelism-memory-tuning.md | avg-sentence | 19.1
