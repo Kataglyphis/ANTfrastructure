@@ -237,6 +237,108 @@ function Get-SlangNewestInputStamp {
         Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1).LastWriteTimeUtc
 }
 
+# A SPIR-V module's words; throws when the file is not a little-endian module.
+function Read-SpirvWord {
+    param([Parameter(Mandatory)][string]$Path)
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 20 -or $bytes.Length % 4) { throw "${Path}: not a SPIR-V module" }
+    $words = [uint32[]]::new($bytes.Length / 4)
+    [Buffer]::BlockCopy($bytes, 0, $words, 0, $bytes.Length)
+    if ($words[0] -ne 0x07230203) { throw "${Path}: not a little-endian SPIR-V module" }
+    return , $words
+}
+
+function Write-SpirvWord {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][uint32[]]$Words)
+    $bytes = [byte[]]::new($Words.Length * 4)
+    [Buffer]::BlockCopy($Words, 0, $bytes, 0, $bytes.Length)
+    [IO.File]::WriteAllBytes($Path, $bytes)
+}
+
+# Decorates every Output BuiltIn Position Invariant in place; returns how many it added. docs/slang-shader-compilation.md#invariant-position
+function Add-SpirvInvariantPosition {
+    param([Parameter(Mandatory)][string]$Path)
+    $words = Read-SpirvWord -Path $Path
+    $opTypePointer = 32; $opVariable = 59; $opDecorate = 71; $opMemberDecorate = 72
+    $builtIn = 11; $invariantDecoration = 18; $position = 0; $output = 3
+
+    $instructions = [Collections.Generic.List[uint32[]]]::new()
+    $index = 5
+    while ($index -lt $words.Length) {
+        $count = [int]($words[$index] -shr 16)
+        if ($count -eq 0 -or $index + $count -gt $words.Length) { throw "${Path}: truncated instruction at word $index" }
+        $instructions.Add([uint32[]]$words[$index..($index + $count - 1)])
+        $index += $count
+    }
+
+    $outputVariables = [Collections.Generic.HashSet[uint32]]::new()
+    $outputPointees = [Collections.Generic.HashSet[uint32]]::new()
+    $invariant = [Collections.Generic.HashSet[string]]::new()
+    foreach ($inst in $instructions) {
+        $op = $inst[0] -band 0xFFFF
+        if ($op -eq $opVariable -and $inst[3] -eq $output) { [void]$outputVariables.Add($inst[2]) }
+        if ($op -eq $opTypePointer -and $inst[2] -eq $output) { [void]$outputPointees.Add($inst[3]) }
+        if ($op -eq $opDecorate -and $inst[2] -eq $invariantDecoration) { [void]$invariant.Add("$($inst[1])") }
+        if ($op -eq $opMemberDecorate -and $inst[3] -eq $invariantDecoration) { [void]$invariant.Add("$($inst[1]):$($inst[2])") }
+    }
+
+    $patched = [Collections.Generic.List[uint32]]::new()
+    $patched.AddRange([uint32[]]$words[0..4])
+    $added = 0
+    foreach ($inst in $instructions) {
+        $patched.AddRange($inst)
+        $op = $inst[0] -band 0xFFFF
+        if ($op -eq $opDecorate -and $inst.Length -ge 4 -and $inst[2] -eq $builtIn -and $inst[3] -eq $position -and
+            $outputVariables.Contains($inst[1])) {
+            $key = "$($inst[1])"
+            $extra = [uint32[]]@(((3 -shl 16) -bor $opDecorate), $inst[1], $invariantDecoration)
+        } elseif ($op -eq $opMemberDecorate -and $inst.Length -ge 5 -and $inst[3] -eq $builtIn -and $inst[4] -eq $position -and
+            $outputPointees.Contains($inst[1])) {
+            $key = "$($inst[1]):$($inst[2])"
+            $extra = [uint32[]]@(((4 -shl 16) -bor $opMemberDecorate), $inst[1], $inst[2], $invariantDecoration)
+        } else {
+            continue
+        }
+        if ($invariant.Add($key)) {
+            $patched.AddRange($extra)
+            $added++
+        }
+    }
+
+    if ($added -gt 0) { Write-SpirvWord -Path $Path -Words $patched.ToArray() }
+    return $added
+}
+
+# spirv-val beside the resolved slangc, then PATH; $null when neither has it.
+function Resolve-SpirvVal {
+    param([Parameter(Mandatory)][string]$Slangc)
+    $beside = Join-Path (Split-Path $Slangc -Parent) 'spirv-val.exe'
+    if (Test-Path -LiteralPath $beside -PathType Leaf) { return $beside }
+    $cmd = Get-Command spirv-val.exe -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    return $null
+}
+
+# The Invariant pass, then spirv-val on a patched module; returns a failure text, $null when it passed.
+function Invoke-SpirvInvariantPositionPass {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Slangc)
+    try {
+        $added = Add-SpirvInvariantPosition -Path $Path
+    } catch {
+        return "$_"
+    }
+    if ($added -eq 0) { return $null }
+    $validator = Resolve-SpirvVal -Slangc $Slangc
+    if (-not $validator) {
+        Write-Warning "spirv-val not found: $Path is decorated Invariant but unvalidated"
+        return $null
+    }
+    $targetEnv = if ($env:SLANG_COMPILE_SPIRV_VAL_ENV) { $env:SLANG_COMPILE_SPIRV_VAL_ENV } else { 'vulkan1.3' }
+    & $validator --target-env $targetEnv $Path
+    if ($LASTEXITCODE -ne 0) { return "spirv-val rejected $Path" }
+    return $null
+}
+
 function Invoke-SlangTargetCompile {
     param(
         [Parameter(Mandatory)][object]$Entry,
@@ -246,7 +348,8 @@ function Invoke-SlangTargetCompile {
         [Parameter(Mandatory)][string]$WgslOutputRoot,
         [Parameter(Mandatory)][datetime]$NewestSource,
         [string[]]$IncludeArgs = @(),
-        [Parameter(Mandatory)][string]$Slangc
+        [Parameter(Mandatory)][string]$Slangc,
+        [switch]$InvariantPosition
     )
     $outExt = if ($Target -eq 'spirv') { 'spv' } else { 'wgsl' }
     $outDir = if ($Target -eq 'spirv') { $SpirvOutputRoot } else { $WgslOutputRoot }
@@ -274,6 +377,15 @@ function Invoke-SlangTargetCompile {
         Write-Warning "slangc failed: $($Entry.file) $($Entry.entry) -> $Target"
         return [pscustomobject]@{ Compiled = $false; Failure = "$SourcePath ($($Entry.entry) -> $Target)" }
     }
+    if ($InvariantPosition -and $Target -eq 'spirv') {
+        $passFailure = Invoke-SpirvInvariantPositionPass -Path $outFile -Slangc $Slangc
+        if ($passFailure) {
+            Write-Warning "Invariant Position pass failed: $passFailure"
+            # Removed, so the next run's staleness check compiles it again instead of keeping a bad module.
+            Remove-Item -LiteralPath $outFile -Force -ErrorAction SilentlyContinue
+            return [pscustomobject]@{ Compiled = $false; Failure = "$SourcePath ($($Entry.entry) -> $Target, Invariant Position)" }
+        }
+    }
     return [pscustomobject]@{ Compiled = $true; Failure = $null }
 }
 
@@ -285,7 +397,8 @@ function Invoke-SlangManifestEntry {
         [Parameter(Mandatory)][string]$SpirvOutputRoot,
         [Parameter(Mandatory)][string]$WgslOutputRoot,
         [Parameter(Mandatory)][datetime]$NewestSource,
-        [Parameter(Mandatory)][string]$Slangc
+        [Parameter(Mandatory)][string]$Slangc,
+        [switch]$InvariantPosition
     )
     $srcPath = Resolve-SlangSourcePath -Relative $Entry.file -SourceRoot $SourceRoot -AdditionalSourceRoots $AdditionalSourceRoots
     if (-not (Test-Path $srcPath)) {
@@ -299,7 +412,7 @@ function Invoke-SlangManifestEntry {
     foreach ($target in $Entry.targets) {
         $result = Invoke-SlangTargetCompile -Entry $Entry -SourcePath $source.Path -Target $target `
             -SpirvOutputRoot $SpirvOutputRoot -WgslOutputRoot $WgslOutputRoot -NewestSource $NewestSource `
-            -IncludeArgs $source.IncludeArgs -Slangc $Slangc
+            -IncludeArgs $source.IncludeArgs -Slangc $Slangc -InvariantPosition:$InvariantPosition
         if ($result.Failure) { $failed += $result.Failure }
         if ($result.Compiled) { $compiled++ }
     }
@@ -451,12 +564,15 @@ function Invoke-SlangShaderCompile {
 
     $newestSource = Get-SlangNewestInputStamp -SourceRoot $SourceRoot -AdditionalSourceRoots $AdditionalSourceRoots `
         -ManifestPath $ManifestPath -Manifest $manifestData
+    $invariantPosition = [bool]($manifestData.PSObject.Properties['spirvInvariantPosition'] -and
+        $manifestData.spirvInvariantPosition -eq $true)
     $failed = @()
     $compiled = 0
     foreach ($entry in $manifestRows) {
         $result = Invoke-SlangManifestEntry -Entry $entry -SourceRoot $SourceRoot `
             -AdditionalSourceRoots $AdditionalSourceRoots -SpirvOutputRoot $SpirvOutputRoot `
-            -WgslOutputRoot $WgslOutputRoot -NewestSource $newestSource -Slangc $slangc
+            -WgslOutputRoot $WgslOutputRoot -NewestSource $newestSource -Slangc $slangc `
+            -InvariantPosition:$invariantPosition
         $failed += @($result.Failures)
         $compiled += $result.Compiled
     }
@@ -485,5 +601,5 @@ function Invoke-SlangShaderCompile {
     }
 }
 
-Export-ModuleMember -Function Test-WgslVaryingsAreLocated, Test-SlangcVersionAtLeast, Resolve-Slangc,
+Export-ModuleMember -Function Test-WgslVaryingsAreLocated, Test-SlangcVersionAtLeast, Resolve-Slangc, Add-SpirvInvariantPosition,
     Get-SlangIncludeArgument, Get-SlangShaderManifest, Copy-SlangPinnedWgslSnapshot, Assert-SlangWgslOutputsMatch, Resolve-SlangSourcePath, Invoke-SlangShaderCompile

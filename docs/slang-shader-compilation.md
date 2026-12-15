@@ -86,6 +86,7 @@ Keys starting with `_` are documentation and ignored.
 | `minSlangcVersionForWgsl` | `"MAJOR.MINOR"` | toolchain floor for the combined emit |
 | `wgslManifest` | relative or absolute path | imports a separate owner's WebGPU entries, copy map, patches and compiler floor |
 | `wgslDestinationPrefix` | path prefix | prepended to imported `wgslMap` destinations; defaults to empty |
+| `spirvInvariantPosition` | `true` or absent | marks each SPIR-V `Position` output `Invariant` after `slangc` ([below](#invariant-position)); never imported |
 
 `wgslManifest` resolves relative to the consuming manifest. It appends the
 owner's entries to the consumer's `manifest`, and takes the map, patches and
@@ -134,6 +135,28 @@ validated. The manifest is read with python3, not jq, because older images have 
 A `depthTexturePatches` pattern that matches nothing is a WARNING, not a
 refusal — it means `slangc`'s output moved under the pattern, which is worth
 seeing but is not itself proof the emit is wrong.
+
+## Invariant Position
+
+Two pipelines can share a vertex shader and still compute different depths. A driver
+may compile each vertex stage with its fragment stage and fuse the position math
+differently. A later pass that tests a prepass's depth with `LessOrEqual` then loses
+fragments. SPIR-V's `Invariant` on the `Position` output forbids that. `slangc` cannot
+emit it ([shader-slang/slang#14772](https://github.com/shader-slang/slang/issues/14772)).
+An `OpDecorate` in `spirv_asm` makes a second `Position` variable, which `spirv-val` rejects.
+
+With `spirvInvariantPosition: true` the drivers patch each compiled SPIR-V module
+(`slang_compile_spirv_invariant_position`, `Add-SpirvInvariantPosition`):
+
+- An `Output` variable decorated `BuiltIn Position` gains `Invariant`.
+- An `Output` block's `Position` member gains the member form.
+- An `Input` `Position` stays as it is. So does one already invariant, so the pass is idempotent.
+- A module that gained a decoration goes through `spirv-val`, found beside `slangc` or on `PATH`.
+  The target environment is `SLANG_COMPILE_SPIRV_VAL_ENV`, `vulkan1.3` by default.
+- A rejected module fails the run and is deleted, so the next run compiles it again.
+- Without `spirv-val` the run warns and keeps the module.
+
+WGSL targets are untouched. WGSL has `@invariant`, which needs its own emit support.
 
 ## Staleness
 

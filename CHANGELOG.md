@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
+
+- A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
+- A manifest's `spirvInvariantPosition: true` makes `slang-compile.sh` and `WindowsSlang.Common` patch each SPIR-V module after `slangc`: every Output `BuiltIn Position` gains `Invariant`, then `spirv-val` checks the module. A rejected module fails the run and is deleted.
+- Four `test-slang-compile.sh` cases, four Pester cases, two mutants (`lib.slang-invariant-*`); [`slang-shader-compilation.md` § Invariant Position](docs/slang-shader-compilation.md#invariant-position).
+
 ## 2026-12-15 — The Windows prologue retries a rate-limited image pull
 
 - Three Windows runs of the consumers died in `prepare-windows-container-host`'s pull on `toomanyrequests` from GHCR, 4 s into the layer downloads, before any build. The pull was logged in: the consumers pass `GHCR_PAT`, and the login step reported `Login Succeeded!`.
