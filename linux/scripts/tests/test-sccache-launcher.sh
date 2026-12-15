@@ -51,6 +51,7 @@ cat > "${_SLC_DIR}/compiler" <<'EOF'
 #!/bin/sh
 echo "COMPILER-RAN" >> "${_SLC_DIR}/compiler.calls"
 [ ! -e "/proc/$$/fd/9" ] || echo held >> "${_SLC_DIR}/compiler.slot"
+[ -z "${SLC_OBJECT:-}" ] || : > "${SLC_OBJECT}"
 [ ! -f "${_SLC_DIR}/compiler.rc" ] || exit "$(cat "${_SLC_DIR}/compiler.rc")"
 exit 0
 EOF
@@ -149,6 +150,39 @@ t_assert_contains "${_first}" "::warning title=sccache bypassed::" "the first by
 _launcher_stderr enoent >/dev/null
 t_assert_fails grep -q '::warning' "${_SLC_DIR}/stderr.txt"
 t_assert_eq "2" "$(t_count_lines "${TMPDIR}/sccache-fallbacks.log")" "every bypass is counted for the job-end report"
+
+# A failing input or a query that writes no object loses nothing; only an object built directly does (see docs/build-cache-tiers.md#what-counts-as-a-bypass).
+_obj_run() {  # $1 = compiler rc, $2 = write the -o object (1/0); prints stderr
+  local _o="${_SLC_DIR}/out.o"
+  rm -f "${_o}" "${_SLC_DIR}/compiler.calls"
+  printf '%s' "$1" > "${_SLC_DIR}/compiler.rc"
+  local _write=""
+  [ "$2" != 1 ] || _write="${_o}"
+  SLC_OBJECT="${_write}" SCC_MODE=enoent PATH="${_SLC_DIR}:${PATH}" sh "${LAUNCH}" "${_SLC_DIR}/compiler" -c foo.c -o "${_o}" \
+    >/dev/null 2>"${_SLC_DIR}/stderr.txt"
+  printf 'rc=%d\n' "$?"
+  cat "${_SLC_DIR}/stderr.txt"
+  rm -f "${_SLC_DIR}/compiler.rc"
+}
+
+t_case "a compile that fails without sccache too is a failing input, not a bypass (cmake and meson probes)"
+rm -f "${TMPDIR}/sccache-fallbacks.log"
+_msg="$(_obj_run 1 0)"
+t_assert_contains "${_msg}" "rc=1" "the compiler's own failure comes back"
+t_assert_fails test -e "${TMPDIR}/sccache-fallbacks.log"
+t_assert_fails grep -q 'sccache-launcher' "${_SLC_DIR}/stderr.txt"
+
+t_case "a green call that writes no object is a query, not a bypass (meson's -c --print-search-dirs)"
+_msg="$(_obj_run 0 0)"
+t_assert_contains "${_msg}" "rc=0"
+t_assert_fails test -e "${TMPDIR}/sccache-fallbacks.log"
+
+t_case "an object built without the cache is a bypass, logged with its path and sccache's reason"
+_msg="$(_obj_run 0 1)"
+t_assert_contains "${_msg}" "compiled ${_SLC_DIR}/out.o directly" "the stderr line names the object"
+t_assert_eq "${_SLC_DIR}/out.o :: sccache: caused by: No such file or directory (os error 2)" \
+  "$(cat "${TMPDIR}/sccache-fallbacks.log")" "the job-end report can name each uncached object"
+rm -f "${TMPDIR}/sccache-fallbacks.log"
 
 # Only a /bin/sh that drops such names (dash) tells a bash launcher from an sh one.
 _sh_drops_hyphens() {
