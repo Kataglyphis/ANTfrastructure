@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
+
+from strict_json import loads as strict_loads
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEPS_JSON_PATH = REPO_ROOT / "docs/deps/deps.json"
 
 
 def load_deps_metadata() -> dict:
-    return json.loads(DEPS_JSON_PATH.read_text(encoding="utf-8"))
+    return strict_loads(DEPS_JSON_PATH.read_text(encoding="utf-8"))
 
 
 def read_dependency_versions(versions_path: Path) -> dict[str, str]:

@@ -18,8 +18,10 @@ printf '#requires -Version 7.0\n  %s\n' "${_marker}" > "${_work}/windows/scripts
 _select() {
   "${PY}" - "${REPO}/docs/scripts" "${_work}" "$@" <<'PY'
 import sys
+
 sys.path.insert(0, sys.argv[1])
 from mutation_push import lane_selection
+
 root, lane_flag, on_win, suites = sys.argv[2], sys.argv[3] == "1", sys.argv[4] == "1", sys.argv[5:]
 entries = [{"id": f"e.{s}", "test": f"pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only {s} -ResultFile r.json"} for s in suites]
 said = []

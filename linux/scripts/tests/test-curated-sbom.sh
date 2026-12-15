@@ -15,7 +15,7 @@ _tree() {
   local d; d="$(mktemp -d "${_work}/tree.XXXXXX")"
   mkdir -p "${d}/docs/scripts" "${d}/docs/deps" "${d}/linux/scripts/01-core"
   cp "${REPO}/docs/scripts/generate_sbom.py" "${REPO}/docs/scripts/deps_table.py" \
-     "${REPO}/docs/scripts/license_obligations.py" "${d}/docs/scripts/"
+     "${REPO}/docs/scripts/license_obligations.py" "${REPO}/docs/scripts/strict_json.py" "${d}/docs/scripts/"
   cp "${REPO}/docs/deps/deps.json" "${d}/docs/deps/"
   cp "${REPO}/linux/scripts/01-core/versions.env" "${REPO}/linux/scripts/01-core/tool-pins.env" "${d}/linux/scripts/01-core/"
   printf '%s' "${d}"
