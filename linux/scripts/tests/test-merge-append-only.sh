@@ -12,6 +12,8 @@ for f in .gitattributes docs/scripts/merge_append_only.py docs/scripts/strict_js
   linux/host-config/git-hooks/pre-merge-commit; do
   install -D -m 0644 "${ROOT}/${f}" "${R}/${f}"
 done
+# Git skips a hook without the exec bit on POSIX, and Windows never checks it.
+chmod 0755 "${R}/linux/host-config/git-hooks/pre-merge-commit"
 # The stub checks only the authority line, the same TOTALS the real suite reads.
 install -D -m 0644 /dev/stdin "${R}/linux/scripts/tests/test-doc-numbers.sh" <<'EOF'
 python3 - <<'PY'
