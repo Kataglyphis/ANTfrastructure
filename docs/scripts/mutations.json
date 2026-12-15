@@ -79165,5 +79165,13 @@
   "replace": "  here=\"$(pwd)\"\n",
   "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
   "why": "a root reached through a symlink, or named C:/... by native git, would never match the path it holds, and every hook would stop"
+ },
+ {
+  "id": "cmake-corrosion.windows-links-synchronization",
+  "target": "cmake/CorrosionToolchain.cmake",
+  "find": "                dbghelp\n                synchronization)",
+  "replace": "                dbghelp)",
+  "test": "bash linux/scripts/tests/test-corrosion-toolchain.sh",
+  "why": "Rust 1.100's std imports WaitOnAddress and WakeByAddress* from synchronization.lib, so a Windows C++ consumer of a Rust staticlib fails to link without it"
  }
 ]
