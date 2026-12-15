@@ -16,6 +16,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/litert-qairt-guard.sh"
 # shellcheck source=litert-tensor-examples.sh
 # shellcheck disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/litert-tensor-examples.sh"
+# shellcheck source=litert-samsung-dispatch.sh
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/litert-samsung-dispatch.sh"
 
 android_build_preamble_init "Android LiteRT build" "${ANDROID_API_LEVEL:-34}"
 
@@ -32,6 +35,7 @@ android_clone_shallow "https://github.com/google-ai-edge/LiteRT.git" "${LITERT_V
 # cwd is the clone root after android_clone_shallow.
 _litert_disable_qairt_header_download "${PWD}"
 litert_prune_tensor_examples "${PWD}"
+litert_tree="${PWD}"
 
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must be set}"
 
@@ -41,8 +45,6 @@ HOST_CXX="$(resolve_host_compiler cxx)"
 mkdir -p litert/build-android && cd litert/build-android
 
 # Upstream's file(DOWNLOAD) checks neither status nor hash, so the headers come from the pin in versions.env through the asset mirror (CON227).
-: "${LITECORE_VERSION:?LITECORE_VERSION not forwarded into the android stage (see Dockerfile.android ARG/ENV)}"
-: "${LITECORE_SHA256:?LITECORE_SHA256 not forwarded into the android stage (see Dockerfile.android ARG/ENV)}"
 if [ -f "$(dirname "${BASH_SOURCE[0]}")/../../../../01-core/modules.sh" ]; then
   # shellcheck source=../../../../01-core/modules.sh disable=SC1091
   source "$(dirname "${BASH_SOURCE[0]}")/../../../../01-core/modules.sh"
@@ -53,16 +55,7 @@ else
 fi
 source_module download-loader.sh
 download_module_load
-litecore_url="https://soc-developer.semiconductor.samsung.com/api/v1/resource/download-file/ai-litecore-ubuntu2404-v${LITECORE_VERSION}.tar.gz"
-litecore_root="${PWD}/_litecore"
-mkdir -p "${litecore_root}"
-# Samsung re-packs an archive under the same name (2026-11-03): a mismatch means re-pin from the live file, never relax the check.
-download_verified_file "${litecore_url}" "${LITECORE_SHA256}" "${litecore_root}/litecore.tar.gz" \
-  || { echo "FATAL: Samsung AI LiteCore v${LITECORE_VERSION} headers do not match LITECORE_SHA256 (${litecore_url})" >&2; exit 1; }
-tar -xzf "${litecore_root}/litecore.tar.gz" -C "${litecore_root}"
-litecore_include="${litecore_root}/exynos-ai-litecore-v${LITECORE_VERSION}/include"
-[ -f "${litecore_include}/graph_wrapper_api.h" ] \
-  || { echo "FATAL: ${litecore_include}/graph_wrapper_api.h missing from the LiteCore archive" >&2; exit 1; }
+litert_samsung_dispatch_cmake_args "${litert_tree}" "${PWD}" || exit 1
 
 ANDROID_CMAKE_TARGET_ARGS=()
 android_cmake_target_args ANDROID_CMAKE_TARGET_ARGS
@@ -83,7 +76,7 @@ configure_litert_android() {
     -DRUY_BUILD_TESTING=OFF \
     -DLITERT_HOST_C_COMPILER="${HOST_CC}" \
     -DLITERT_HOST_CXX_COMPILER="${HOST_CXX}" \
-    -DLITECORE_HEADERS_DIR="${litecore_include}" \
+    "${LITERT_SAMSUNG_CMAKE_ARGS[@]}" \
     -DCMAKE_INSTALL_PREFIX="${INSTALL_DIR}" \
     ..
 }
@@ -101,6 +94,7 @@ for _cfg_try in $(seq 1 "${_cfg_max}"); do
   rm -rf _deps CMakeCache.txt CMakeFiles 2>/dev/null || true
   sleep 5
 done
+litert_samsung_dispatch_verify "${PWD}" || exit 1
 
 PARALLEL_JOBS="$(media_jobs)"
 ninja -j"${PARALLEL_JOBS}" install || cmake --build . --target install -j1

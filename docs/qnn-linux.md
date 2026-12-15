@@ -192,8 +192,10 @@ force-enables Qualcomm (`:331-334`) with headers we do not have. So
 `_litert_disable_qairt_header_download` patches the guard itself to `if(FALSE)`.
 The patch is idempotent and fails loudly if the anchor moves.
 
-MediaTek's NeuroPilot fetch (AWS S3) and the Samsung LiteCore fetch *are* dodged
-with stub header dirs — both gate on the header EXISTING, so a stub is safe.
+MediaTek's NeuroPilot fetch (AWS S3) *is* dodged with a stub header dir: it gates
+on the header existing, so a stub is safe. A stub `LITECORE_HEADERS_DIR` skips
+Samsung's fetch too, but it force-enables Samsung the way QAIRT's does; see
+[the Samsung section](#the-samsung-exynos-dispatch-is-off).
 
 The guard lives in `03-media/build/litert/android/litert-qairt-guard.sh` and is
 sourced by **both** lanes. It has to be: the android lane clones its own tree, so
@@ -207,6 +209,41 @@ is the **Linux** `aarch64-oe-linux-gcc11.2` build, the wrong ABI for android. So
 its `QAIRT_HEADERS_DIR` is always empty and the download always fired — the
 android build even carries a retry loop written around that download truncating
 mid-transfer, which was the symptom without the cause.
+
+## The Samsung Exynos dispatch is off
+
+The android LiteRT build compiles LiteRT's Samsung Exynos NPU dispatch against
+Samsung's AI LiteCore headers, pinned as `LITECORE_VERSION` and `LITECORE_SHA256`.
+Samsung's portal answers HTTP 403 for that archive, even to a logged-in account,
+and neither the asset mirror nor a build host holds a copy. So the owner approved
+a temporary exception: `LITERT_SAMSUNG_DISPATCH=0` in `versions.env`. The
+re-enable item is in `BACKLOG.md`.
+
+At 0, `03-media/build/litert/android/litert-samsung-dispatch.sh` fetches nothing.
+It passes `LITERT_ENABLE_SAMSUNG=OFF` and a stub `LITECORE_HEADERS_DIR`, and the
+stage logs an INFO line that the dispatch is off. The stub keeps upstream's
+unhashed download from firing. Upstream force-enables Samsung for any header dir,
+so the helper patches that check to `if(FALSE)`, as the QAIRT guard does, and a
+moved anchor fails the stage. After configure, the stage fails if the build graph
+still holds `libLiteRtDispatch_Samsung.so`.
+
+The image never shipped that library: upstream gives it no install rule. So no
+smoke or parity row names it, and the configure check is where the switch shows.
+The cross lane is unaffected; it replaces the Samsung vendor tree.
+
+At 1, the stage behaves as before the switch. It fetches the archive through
+`download_verified_file`, and any failure stops it. The message says whether the
+download or the checksum failed.
+
+To turn the dispatch back on:
+
+1. Put `ai-litecore-ubuntu2404-v<LITECORE_VERSION>.tar.gz` into the asset mirror
+   under `<LITECORE_SHA256>/`, the layout
+   [the asset mirror](linux-cross-builds.md#the-asset-mirror) reads. Or
+   wait until Samsung serves it again.
+2. Set `LITERT_SAMSUNG_DISPATCH=1` in `versions.env` and run
+   `python3 docs/scripts/sync_versions.py --write`.
+3. Rebuild the android stage. Its configure check then requires the library.
 
 ## What is real, and what was invented
 
