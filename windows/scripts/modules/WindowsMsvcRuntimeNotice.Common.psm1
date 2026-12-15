@@ -8,7 +8,7 @@ foreach ($sibling in 'WindowsScripts.Shared', 'WindowsMsiLicense.Common') {
     Import-Module (Join-Path $PSScriptRoot "$sibling.psm1") -DisableNameChecking -ErrorAction Stop
 }
 
-$script:MsvcRuntimeDllPattern = '^(msvcp140.*|vcruntime140.*|concrt140|vccorlib140)\.dll$'
+$script:MsvcRuntimeDllPattern = '^(msvcp140.*|vcruntime140.*|concrt140|vccorlib140|vcomp140)\.dll$'
 $script:MsvcNoticeDir = 'licenses/msvc-runtime'
 $script:MsvcNoticeText = Join-Path $PSScriptRoot '../../../cmake/msvc-runtime-notice.txt'
 

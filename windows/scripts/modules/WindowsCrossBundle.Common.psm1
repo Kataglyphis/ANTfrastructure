@@ -11,12 +11,47 @@ foreach ($sibling in 'WindowsTargetArch.Common', 'WindowsMsvcRuntimeNotice.Commo
 
 # Where the family images install the media stack's DLLs, for the target arch of the image.
 $script:ImageRuntimeBin = 'C:\runtime\bin'
+# vcomp140.dll, the OpenMP runtime oneDNN and torch import, ships in Microsoft.VC*.OpenMP, not in the CRT folder.
+$script:MsvcRedistFolderPattern = '^Microsoft\.VC\d+\.(CRT|OpenMP)$'
+
+<#
+.SYNOPSIS
+    The redistributable VC++ runtime folders in -ArchDirectory (a redist's x64 or arm64 folder): CRT and OpenMP.
+#>
+function Get-MsvcRedistRuntimeDirectory {
+    param([Parameter(Mandatory)][string]$ArchDirectory)
+    return @(Get-ChildItem -LiteralPath $ArchDirectory -Directory -ErrorAction SilentlyContinue |
+            Where-Object Name -Match $script:MsvcRedistFolderPattern | Sort-Object Name | ForEach-Object FullName)
+}
+
+<#
+.SYNOPSIS
+    The VC++ runtime folders a closure searches without a VS developer shell: -CrtDirectory, else the first VS redist CRT for -PackageArch, plus the OpenMP folder beside it.
+#>
+function Get-MsvcRedistSearchPath {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param(
+        [Parameter(Mandatory)][ValidateSet('x64', 'arm64')][string]$PackageArch,
+        [string]$CrtDirectory = '',
+        [string[]]$VsRoot = @('C:\Program Files (x86)\Microsoft Visual Studio', 'C:\Program Files\Microsoft Visual Studio')
+    )
+
+    if (-not $CrtDirectory) {
+        $CrtDirectory = Get-ChildItem $VsRoot -Recurse -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match "[\\/]Redist[\\/]MSVC[\\/][^\\/]+[\\/]$PackageArch[\\/]" } | Select-Object -First 1 -ExpandProperty FullName
+    }
+    if (-not $CrtDirectory) { throw "No $PackageArch VC++ redist CRT directory; pass -CrtDirectory" }
+    # oneDNN's dnnl.dll imports vcomp140.dll, which sits in the OpenMP folder beside the CRT one.
+    $beside = @(Get-MsvcRedistRuntimeDirectory -ArchDirectory (Split-Path $CrtDirectory -Parent))
+    return [string[]]@(@($CrtDirectory) + $beside | Select-Object -Unique)
+}
 
 <#
 .SYNOPSIS
     Where a product's DLL closure comes from, in the order Copy-PeImportClosure should search.
 .DESCRIPTION
-    ONNX_ROOT\bin (the chain's ORT) first, then the image runtime bin, then the toolset's VC++ CRT redist dir.
+    ONNX_ROOT\bin (the chain's ORT) first, then the image runtime bin, then the toolset's VC++ CRT and OpenMP redist dirs.
     Only existing directories are returned, so a missing variable narrows the search instead of failing it.
 #>
 function Get-ProductDllSearchPath {
@@ -26,8 +61,7 @@ function Get-ProductDllSearchPath {
         if ($env:ONNX_ROOT) { Join-Path $env:ONNX_ROOT 'bin' }
         $RuntimeBin
         if ($env:VCToolsRedistDir) {
-            Get-ChildItem -LiteralPath (Join-Path $env:VCToolsRedistDir $packageArch) -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue |
-                ForEach-Object FullName
+            Get-MsvcRedistRuntimeDirectory -ArchDirectory (Join-Path $env:VCToolsRedistDir $packageArch)
         }
     )
     return @($ordered | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
@@ -311,5 +345,5 @@ function New-StagedTestTree {
     }
 }
 
-Export-ModuleMember -Function Get-CrossConfigureArgs, Get-WindowsPackageArch, Get-ProductDllSearchPath, Get-PeImportClosure, Copy-PeImportClosure,
+Export-ModuleMember -Function Get-CrossConfigureArgs, Get-WindowsPackageArch, Get-MsvcRedistRuntimeDirectory, Get-MsvcRedistSearchPath, Get-ProductDllSearchPath, Get-PeImportClosure, Copy-PeImportClosure,
     New-PortableBundle, Assert-InstallTreeLayout, New-StagedTestTree, Copy-StagedTestSources

@@ -5,6 +5,7 @@
 Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsPythonApp.Common.psm1') -DisableNameChecking -ErrorAction Stop
 Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsMsix.Common.psm1') -DisableNameChecking -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.NativeArgs.psm1') -DisableNameChecking -ErrorAction Stop
+Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsCrossBundle.Common.psm1') -DisableNameChecking -ErrorAction Stop
 
 Describe 'New-PythonAppBundle launcher and data staging' {
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/python/New-PythonAppBundle.ps1' -FunctionName @('Initialize-PythonAppBundleWorkspace', 'Initialize-PythonAppBundleIcon', 'New-PythonAppBundleLaunchers', 'Copy-PythonAppBundleData'))
@@ -138,5 +139,68 @@ function clang-cl { $State.Argv = @($args); $global:LASTEXITCODE = 0 }
             -Order @('Assert-PythonAppFletClient', 'Initialize-PythonAppBundleWorkspace') `
             -UnconditionalText @{ 'Assert-PythonAppFletClient' = 'Assert-PythonAppFletClient -App $app' }
         Assert-True ($commands.ContainsKey('Assert-PythonAppFletClient')) 'the refusal must be a call in the driver'
+    }
+}
+
+# A VS tree with an x64 and an arm64 redist, plus the onecore and debug folders the search must pass over.
+function New-VcRedistFixture([string]$Dir) {
+    $msvc = Join-Path $Dir 'vs/2026/BuildTools/VC/Redist/MSVC/14.51.36014'
+    foreach ($rel in 'x64/Microsoft.VC145.CRT', 'x64/Microsoft.VC145.OpenMP', 'x64/Microsoft.VC145.CXXAMP', 'arm64/Microsoft.VC145.CRT',
+        'arm64/Microsoft.VC145.OPENMP', 'onecore/x64/Microsoft.VC145.CRT', 'debug_nonredist/x64/Microsoft.VC145.DebugOpenMP') {
+        $null = New-Item -ItemType Directory -Force -Path (Join-Path $msvc $rel)
+    }
+    return $msvc
+}
+
+# The '|'-joined full paths of -Leaf under -Root, the form the search results are compared in.
+function Join-RedistPath([string]$Root, [string[]]$Leaf) { return (@($Leaf | ForEach-Object { Join-Path $Root $_ }) -join '|') }
+
+Describe 'The VC++ runtime closure finds the OpenMP runtime oneDNN imports' {
+    It 'searches the CRT and the OpenMP folder beside it, found or given, and nothing else' {
+        Invoke-InTestDir { param($d)
+            $msvc = New-VcRedistFixture $d
+            $pairs = @(
+                @{ Want = Join-RedistPath $msvc 'x64/Microsoft.VC145.CRT', 'x64/Microsoft.VC145.OpenMP'; Got = Get-MsvcRedistRuntimeDirectory -ArchDirectory (Join-Path $msvc 'x64'); Why = 'CXXAMP is not a runtime any import names' }
+                @{ Want = Join-RedistPath $msvc 'x64/Microsoft.VC145.CRT', 'x64/Microsoft.VC145.OpenMP'; Got = Get-MsvcRedistSearchPath -PackageArch x64 -VsRoot (Join-Path $d 'vs'); Why = 'the redist CRT, never onecore''s, then OpenMP' }
+                @{ Want = Join-RedistPath $msvc 'arm64/Microsoft.VC145.CRT', 'arm64/Microsoft.VC145.OPENMP'; Got = Get-MsvcRedistSearchPath -PackageArch arm64 -CrtDirectory (Join-Path $msvc 'arm64/Microsoft.VC145.CRT') -VsRoot (Join-Path $d 'none'); Why = '-CrtDirectory keeps its OpenMP sibling, matched without case' }
+            )
+            foreach ($pair in $pairs) { Assert-Equal $pair.Want (@($pair.Got) -join '|') $pair.Why }
+            Assert-Equal 0 @(Get-MsvcRedistRuntimeDirectory -ArchDirectory (Join-Path $d 'missing')).Count 'a missing redist offers nothing'
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $d 'onecore-only/vs/VC/Redist/MSVC/14.51/onecore/x64/Microsoft.VC145.CRT')
+            foreach ($root in 'none', 'onecore-only/vs') {
+                Assert-Throws { Get-MsvcRedistSearchPath -PackageArch x64 -VsRoot (Join-Path $d $root) } -MessagePattern 'No x64 VC\+\+ redist CRT directory'
+            }
+        }
+    }
+
+    It 'puts vcomp140.dll beside python.exe when the DNNL runtime imports it' {
+        Invoke-InTestDir { param($d)
+            $msvc = New-VcRedistFixture $d
+            $runtime = Join-Path $d 'bundle/runtime'
+            $pe = [ordered]@{
+                (Join-Path $msvc 'x64/Microsoft.VC145.CRT/vcruntime140.dll') = 'KERNEL32.dll'
+                (Join-Path $msvc 'x64/Microsoft.VC145.OpenMP/vcomp140.dll') = 'KERNEL32.dll'
+                (Join-Path $runtime 'python.exe') = 'VCRUNTIME140.dll'
+                (Join-Path $runtime 'Lib/site-packages/onnxruntime/capi/dnnl.dll') = 'VCOMP140.DLL'
+            }
+            foreach ($path in $pe.Keys) { New-OrtTestPe -Path $path -Import @($pe[$path]) }
+            $search = Get-MsvcRedistSearchPath -PackageArch x64 -VsRoot (Join-Path $d 'vs')
+            $names = (Copy-PythonAppRuntimeClosure -Runtime $runtime -SearchDirectory $search -Arch amd64 | Split-Path -Leaf | Sort-Object) -join ' '
+            Assert-Equal 'vcomp140.dll vcruntime140.dll' $names 'the loader looks in the application directory'
+        }
+    }
+
+    It 'hands the bundle driver''s closure that search path, and every product closure the OpenMP folder too' {
+        $driver = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows/scripts/python/New-PythonAppBundle.ps1'))
+        Assert-True ($driver.Contains('$vcSearch = @(Get-MsvcRedistSearchPath -PackageArch $packageArch -CrtDirectory $VcRuntimeDir)')) 'resolved once, honouring -VcRuntimeDir'
+        Assert-True ($driver.Contains('Copy-PythonAppRuntimeClosure -Runtime $runtime -SearchDirectory $vcSearch ')) 'and searched whole'
+        Invoke-InTestDir { param($d)
+            $redist = Join-Path $d 'redist'
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $redist 'x64/Microsoft.VC145.OpenMP'), (Join-Path $redist 'x64/Microsoft.VC145.CRT')
+            Invoke-WithEnv @{ ONNX_ROOT = $null; VCToolsRedistDir = $redist } {
+                $search = Get-ProductDllSearchPath -Arch amd64 -RuntimeBin (Join-Path $d 'missing')
+                Assert-Equal (Join-RedistPath $redist 'x64/Microsoft.VC145.CRT', 'x64/Microsoft.VC145.OpenMP') (@($search) -join '|') 'a DNNL product finds vcomp140.dll'
+            }
+        }
     }
 }

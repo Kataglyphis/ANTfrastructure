@@ -1253,9 +1253,10 @@ Each patch is in this repository at the path shown, and travels with the corresp
 
 ## The MSVC runtime notice
 
-A Windows package that carries `msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll` or
-`vccorlib140.dll` ships `licenses/msvc-runtime/Redist.txt`, copied from the Visual Studio install's
-`Licenses/<lcid>/Redist.txt` (English first), and `licenses/msvc-runtime/README.txt`, the end-user
+A Windows package carrying `msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll`,
+`vccorlib140.dll` or `vcomp140.dll` ships `licenses/msvc-runtime/Redist.txt`, copied from the
+Visual Studio install's `Licenses/<lcid>/Redist.txt` (English first), and
+`licenses/msvc-runtime/README.txt`, the end-user
 notice in [`cmake/msvc-runtime-notice.txt`](../cmake/msvc-runtime-notice.txt). The owner accepts a
 link to the full terms: `https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution`,
 because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, reached Bing's start page on
