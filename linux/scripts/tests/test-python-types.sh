@@ -75,6 +75,7 @@ _set_answer "${ROOT}/linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/05-frameworks/flutter/check-web-artefacts.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/05-frameworks/flutter/version-web-build.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/lib/docs-family-menu.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/lib/graphviz-page.py"
 _set_answer "${ROOT}/linux/scripts/03-media/runtime/ort-venv-census.py" 42
 printf 'from playwright.sync_api import Page\ndef title(page: Page) -> str:\n    return page.title()\n' > "${ROOT}/linux/webserver/scripts/flutter_capture_console_errors.py"
 _set_answer "${ROOT}/windows/scripts/certificates/typed_subject.py" 42
