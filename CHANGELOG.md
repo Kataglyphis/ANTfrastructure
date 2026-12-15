@@ -88,6 +88,19 @@
 - `windows-disk-usage.md` § When the agent reclaims on its own names the two commands an agent runs without asking.
 - Tests in `DiskCleanup.UserScope.Tests.ps1` and `test-reclaim-windows-space.sh`; seven mutants (`windows-lane.cleanup-scratch-*`, `windows-lane.cleanup-delete-honors-keep`).
 
+## 2026-12-15 — The chain autopilot survives a reboot
+
+- The loop ran as a transient unit, which a reboot or `wsl --shutdown` removes, and nothing
+  started the WSL distro after a logon.
+- `linux/host-config/autopilot-autostart.sh --install` writes an enabled `chain-autopilot.service`:
+  `Restart=on-failure` with a 5-minute to 1-hour delay, skipped while a stop request stands, linger
+  checked. Its start step moves the runner checkout to `origin/develop` and refuses a dirty runner,
+  a failed fetch or a held state lock.
+- `windows/scripts/host/Install-WslAutostartTask.ps1` registers a non-admin logon task that starts
+  the distro, and refuses one WSL would stop when idle.
+- New suites `test-autopilot-autostart.sh` and `Host.WslAutostartTask.Tests.ps1`; 21 mutants
+  (`host.autopilot-*`, `host.wsl-autostart-*`).
+
 ## 2026-12-15 — The image pull outlasts an account rate limit
 
 - Five attempts over four minutes were not enough: on the next Windows run, GHCR refused every attempt while several

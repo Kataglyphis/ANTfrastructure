@@ -679,7 +679,7 @@ This helper uses `linux/Dockerfile.sdk` with `BUILD_MODE=cross` and the amd64-ho
 ## The chain autopilot
 
 `linux/scripts/chain-autopilot.sh` builds develop's tip one arch at a time and publishes each green
-result, as a chain run by hand would. Start it as a user unit:
+result. Start it as a user unit, or as an [enabled one that survives a reboot](chain-autopilot-autostart.md):
 
 ```bash
 bash linux/scripts/run-user-unit.sh --unit chain-autopilot --max 30d --dir "$PWD" -- \
@@ -695,7 +695,7 @@ bash linux/scripts/chain-autopilot.sh stop [--now]    # --now also stops the cha
   has not seen the tip; when every arch has, the loop polls.
 - The chain runs `--no-push --to-stage runtime`, so its normal gates apply: the disk preflight,
   the wrapper-smoke gate and the content gates. Nothing ships from a red chain.
-- A green chain starts the unit `autopilot-publish-<arch>` and the loop goes on at once. The
+- A green chain starts the unit `autopilot-publish-<arch>` and the loop goes on. The
   unit pushes only the final wrapper `:latest-<arch>`, never an intermediate. It refuses a tag
   whose digest moved since the chain gated it, and it runs the image-env gate first, because a
   `--no-push` chain never reaches the manifest lane.
@@ -711,7 +711,7 @@ bash linux/scripts/chain-autopilot.sh stop [--now]    # --now also stops the cha
   `--keep-logs` (default 10) stay, and a failed copy is a history event.
 
 What it does not do: retry a red pair on the same commit, build a GPU variant, or set
-`FORCE_LOW_DISK`. While develop moves faster than three chains, `:latest` itself stays put and
+`FORCE_LOW_DISK`. While develop moves faster than three chains, `:latest` stays put and
 only the per-arch tags move.
 
 ## Cross packaging to multi-arch manifest

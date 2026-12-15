@@ -81793,5 +81793,173 @@
   "replace": "ARG SEED_WORKERS=32\n",
   "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
   "why": "without a per-run ARG the RUN replays a cached plan instead of reading the cache again"
+ },
+ {
+  "id": "host.autopilot-restart-on-failure",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "Restart=on-failure",
+  "replace": "Restart=always",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "a loop ended by chain-autopilot.sh stop exits 0 and must stay ended"
+ },
+ {
+  "id": "host.autopilot-restart-delay",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "RestartSec=5min",
+  "replace": "RestartSec=1",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "a loop that fails at once must not restart in a hot loop"
+ },
+ {
+  "id": "host.autopilot-stop-condition",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "ConditionPathExists=!${AS_STATE}/stop\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "a stop request must survive a reboot; the loop itself deletes the file at start"
+ },
+ {
+  "id": "host.autopilot-linger-recheck",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "  if [ \"$(as_linger)\" != yes ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "without linger the unit never starts at boot, so install must fail with the fix"
+ },
+ {
+  "id": "host.autopilot-dirty-runner",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "  [ -z \"${dirty}\" ] || err",
+  "replace": "  true || err",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "a refresh must not detach over local changes in the runner"
+ },
+ {
+  "id": "host.autopilot-status-read",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "--untracked-files=no)\" || err",
+  "replace": "--untracked-files=no)\" || true",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "an unreadable runner status must not pass as a clean tree"
+ },
+ {
+  "id": "host.autopilot-refresh-lock",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "  flock -n 9 || err",
+  "replace": "  true || err",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "the runner must not move under a loop that holds the state lock"
+ },
+ {
+  "id": "host.autopilot-fetch-before-checkout",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "\"${AS_BRANCH}\" || err \"cannot fetch ${AS_REMOTE}/${AS_BRANCH}; the unit retries\"",
+  "replace": "\"${AS_BRANCH}\" || true",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "a failed fetch must not detach the runner at a stale FETCH_HEAD"
+ },
+ {
+  "id": "host.autopilot-no-restart-while-active",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "  if systemctl --user is-active --quiet \"${AS_UNIT}.service\"; then\n    log \"${AS_UNIT} is running",
+  "replace": "  if false; then\n    log \"${AS_UNIT} is running",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "a reinstall must not restart the unit and kill its chain"
+ },
+ {
+  "id": "host.autopilot-path-shape",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "[[ \"$2\" =~ ^/[A-Za-z0-9._/@+-]+$ ]] ||",
+  "replace": "[[ \"$2\" =~ ^/ ]] ||",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "a space or a % in a path breaks the unquoted ExecStart"
+ },
+ {
+  "id": "host.autopilot-path-percent-escape",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "  v=\"${v//%/%%}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "systemd reads a bare % in Environment= as a specifier"
+ },
+ {
+  "id": "host.autopilot-nerdctl-on-path",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "  command -v nerdctl >/dev/null 2>&1 || err",
+  "replace": "  true || err",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "the unit keeps the installer's PATH, which must reach nerdctl"
+ },
+ {
+  "id": "host.autopilot-install-clears-stop",
+  "target": "linux/host-config/autopilot-autostart.sh",
+  "find": "    rm -f \"${AS_STATE}/stop\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-autopilot-autostart.sh",
+  "why": "an install means run; a leftover stop file would skip the unit"
+ },
+ {
+  "id": "host.wsl-autostart-general-section",
+  "target": "windows/scripts/host/Install-WslAutostartTask.ps1",
+  "find": "if ($section -eq 'general' -and ",
+  "replace": "if (",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslAutostartTask.Tests.ps1 -ResultFile logs/code-quality/wsl-autostart-mutation.json",
+  "why": "instanceIdleTimeout is read from [general] only"
+ },
+ {
+  "id": "host.wsl-autostart-negative-timeout",
+  "target": "windows/scripts/host/Install-WslAutostartTask.ps1",
+  "find": "return [int]$Matches[1] -lt 0",
+  "replace": "return $true",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslAutostartTask.Tests.ps1 -ResultFile logs/code-quality/wsl-autostart-mutation.json",
+  "why": "a positive timeout still stops the distro when idle"
+ },
+ {
+  "id": "host.wsl-autostart-distro-registered",
+  "target": "windows/scripts/host/Install-WslAutostartTask.ps1",
+  "find": "if ($Registered -notcontains $Distro) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslAutostartTask.Tests.ps1 -ResultFile logs/code-quality/wsl-autostart-mutation.json",
+  "why": "a task for an unknown distro fails at every logon"
+ },
+ {
+  "id": "host.wsl-autostart-refuses-blockers",
+  "target": "windows/scripts/host/Install-WslAutostartTask.ps1",
+  "find": "if ($blockers.Count -gt 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslAutostartTask.Tests.ps1 -ResultFile logs/code-quality/wsl-autostart-mutation.json",
+  "why": "a task that WSL undoes when idle must not be registered"
+ },
+ {
+  "id": "host.wsl-autostart-report-only",
+  "target": "windows/scripts/host/Install-WslAutostartTask.ps1",
+  "find": "    if ($ReportOnly) { return }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslAutostartTask.Tests.ps1 -ResultFile logs/code-quality/wsl-autostart-mutation.json",
+  "why": "-ReportOnly changes nothing"
+ },
+ {
+  "id": "host.wsl-autostart-logon-user",
+  "target": "windows/scripts/host/Install-WslAutostartTask.ps1",
+  "find": "New-ScheduledTaskTrigger -AtLogOn -User $UserId",
+  "replace": "New-ScheduledTaskTrigger -AtLogOn",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslAutostartTask.Tests.ps1 -ResultFile logs/code-quality/wsl-autostart-mutation.json",
+  "why": "the task starts at the owner's logon, not at any user's"
+ },
+ {
+  "id": "host.wsl-autostart-limited",
+  "target": "windows/scripts/host/Install-WslAutostartTask.ps1",
+  "find": "-RunLevel Limited",
+  "replace": "-RunLevel Highest",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslAutostartTask.Tests.ps1 -ResultFile logs/code-quality/wsl-autostart-mutation.json",
+  "why": "the task needs no elevation and must not ask for it"
+ },
+ {
+  "id": "host.wsl-autostart-uninstall-existing",
+  "target": "windows/scripts/host/Install-WslAutostartTask.ps1",
+  "find": "if ($existing) { Unregister",
+  "replace": "if ($true) { Unregister",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslAutostartTask.Tests.ps1 -ResultFile logs/code-quality/wsl-autostart-mutation.json",
+  "why": "-Uninstall without a task must not fail"
  }
 ]

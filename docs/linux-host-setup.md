@@ -881,9 +881,8 @@ and the key is stored unchecked. `--clear` removes the file.
 
 ### B10. Ghost-watch
 
-A build host runs for days, and an orphaned process runs with it. On 2026-10-21 this host
-had a test fixture spinning at 100 % for 2.8 days and 24 headless Chromes holding 22 GB,
-all left behind by interrupted test runs. What stops new ones is in the repo: `run-tests.sh`
+A build host runs for days, and an orphaned process runs with it
+([B11](#b11-background-jobs-and-test-processes) names the two that did). What stops new ones is in the repo: `run-tests.sh`
 and the mutation gate kill each test's process group when it ends, times out or the run is
 interrupted, and agents start background jobs as systemd units
 ([B11](#b11-background-jobs-and-test-processes)). Ghost-watch is the safety net for what still slips through.
@@ -918,7 +917,8 @@ transcript. Each was a child that outlived whatever started it. So:
    your PATH. A bare unit starts without the user's tool directory, so preflight lost uv. Then `systemctl --user list-units
    '<prefix>*'` shows what runs, `systemctl --user stop <name>` ends it with every child, and
    nothing outlives its bound. A job meant to outlive the session (a chain, a watcher) says so in
-   its handoff, by unit name.
+   its handoff, by unit name. One meant to outlive a reboot is an enabled unit
+   ([the autopilot's](chain-autopilot-autostart.md)).
 2. A test fixture ends on its own. A spin or a sleep has a bound (`while [ "${SECONDS}" -lt 60 ]`,
    `sleep 60`). A fixture that only a kill can end outlives every interrupted run.
    `run-tests.sh` gives each suite its own `TMPDIR` and fails one that leaves an entry there. Use
