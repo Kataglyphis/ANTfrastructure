@@ -580,6 +580,25 @@ only warns there, since the Windows image build needs none of them.
 
 ---
 
+### B9. Start the WSL build distro at logon
+
+A Linux build host that is a WSL distro runs nothing after a reboot until something starts the
+distro. The chain autopilot's unit needs that start
+([`linux-host-setup.md` § B12](linux-host-setup.md#b12-chain-autopilot-autostart)). Non-admin:
+
+```pwsh
+pwsh -File windows\scripts\host\Install-WslAutostartTask.ps1 -Distro Ubuntu-26.04 -ReportOnly
+pwsh -File windows\scripts\host\Install-WslAutostartTask.ps1 -Distro Ubuntu-26.04
+pwsh -File windows\scripts\host\Install-WslAutostartTask.ps1 -Distro Ubuntu-26.04 -Uninstall
+```
+
+- The task `ANTfrastructure WSL autostart` runs `wsl.exe -d <distro> --exec /bin/true` at your
+  logon, as you, without elevation. The distro's systemd then starts its enabled user units.
+- `/bin/true` returns at once. The distro stays up only with `instanceIdleTimeout=-1` under
+  `[general]` in `%USERPROFILE%\.wslconfig`. The script refuses to register without it, and it
+  refuses a distro that `wsl.exe -l` does not list.
+- It starts at logon, not at boot: after a reboot nothing runs until you log on.
+
 ## Phase C — Build-service tuning [admin]
 
 Do C1–C3 in this order: C1 and C2 are plain registry edits, C3

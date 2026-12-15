@@ -710,6 +710,9 @@ bash linux/scripts/chain-autopilot.sh stop [--now]    # --now also stops the cha
 - A red chain's stage logs go to `logs/<sha7>-<arch>-build-logs/` before the reap; the newest
   `--keep-logs` (default 10) stay, and a failed copy is a history event.
 
+To keep the loop across a reboot, install it as an enabled unit:
+[`linux-host-setup.md` § B12](linux-host-setup.md#b12-chain-autopilot-autostart).
+
 What it does not do: retry a red pair on the same commit, build a GPU variant, or set
 `FORCE_LOW_DISK`. While develop moves faster than three chains, `:latest` itself stays put and
 only the per-arch tags move.
