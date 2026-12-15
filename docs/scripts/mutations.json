@@ -78295,10 +78295,18 @@
  {
   "id": "lib.onnx-wasm-emcc-through-the-resolver",
   "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
-  "find": "  export EM_COMPILER_WRAPPER\n",
+  "find": "export EM_COMPILER_WRAPPER\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
   "why": "an unexported wrapper never reaches emcc, and the wasm RUN compiles thousands of objects uncached"
+ },
+ {
+  "id": "lib.onnx-wasm-no-uncached-fallback",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "EM_COMPILER_WRAPPER=\"$(compiler_cache_launcher)\" || exit $?\n",
+  "replace": "EM_COMPILER_WRAPPER=\"$(compiler_cache_launcher)\" || true\n",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "sccache is mandatory, so a wasm build without it must fail rather than compile thousands of objects uncached"
  },
  {
   "id": "lib.onnx-wasm-launcher-env-in-this-shell",
