@@ -81753,29 +81753,5 @@
   "replace": "|| warn \"${label} failed; ORT Web is mandatory on amd64\"",
   "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
   "why": "A failed web step on amd64 fails the build."
- },
- {
-  "id": "lib.sccache-launcher-plain-asm-waiver",
-  "target": "linux/scripts/01-core/sccache-launcher.sh",
-  "find": "  set -- \"$@\" -Wno-unused-command-line-argument",
-  "replace": "  :",
-  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
-  "why": "sccache's color flag is unused on a plain .s, which emcc's -Werror system libraries reject."
- },
- {
-  "id": "lib.sccache-launcher-plain-asm-only-clang",
-  "target": "linux/scripts/01-core/sccache-launcher.sh",
-  "find": "case \"${1##*/}\" in *clang*) ;; *) return 1 ;; esac",
-  "replace": "case \"${1##*/}\" in *) ;; esac",
-  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
-  "why": "GCC never gets the clang-only waiver."
- },
- {
-  "id": "lib.sccache-launcher-plain-asm-only-s",
-  "target": "linux/scripts/01-core/sccache-launcher.sh",
-  "find": "case \"${_pa_arg}\" in *.s) return 0 ;; esac",
-  "replace": "case \"${_pa_arg}\" in *.[sS]) return 0 ;; esac",
-  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
-  "why": "A preprocessed .S claims the color flag and keeps its warnings."
  }
 ]
