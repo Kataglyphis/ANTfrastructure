@@ -61384,8 +61384,8 @@
  {
   "id": "lint-gates.hook-fixture-mutation-workspace",
   "target": "linux/scripts/tests/test-consumer-hooks.sh",
-  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py linux/scripts/verify-shell-eol.sh)",
-  "replace": "docs/scripts/mutation_push.py linux/scripts/verify-shell-eol.sh)",
+  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py linux/scripts/verify-shell-eol.sh\n",
+  "replace": "docs/scripts/mutation_push.py linux/scripts/verify-shell-eol.sh\n",
   "test": "bash linux/scripts/tests/test-consumer-hooks.sh",
   "why": "The real local consumer hook pair must retain every required mutation-runner companion. Removing its copied workspace module must fail clean-push and stale-recipe assertions; this does not qualify downloaded linters or public remotes."
  },
@@ -78328,7 +78328,9 @@
   "find": "    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH},sharing=locked \\\n",
   "replace": "    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH},sharing=locked \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH},sharing=locked \\\n",
   "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
-  "why": "MIGraphX compiles through sccache alone; a ccache mount is a dead cache that still splits the layer key",
+  "why": "MIGraphX compiles through sccache alone; a ccache mount is a dead cache that still splits the layer key"
+ },
+ {
   "id": "sccache.hub-build-id-names-the-rev",
   "target": "linux/scripts/01-core/versions.env",
   "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot",
@@ -78403,10 +78405,12 @@
  {
   "id": "lib.onnx-wasm-launcher-env-in-this-shell",
   "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
-  "find": "compiler_cache_launcher_env 2>/dev/null || true\nif EM_COMPILER_WRAPPER",
-  "replace": "if EM_COMPILER_WRAPPER",
+  "find": "compiler_cache_launcher_env || exit $?\nEM_COMPILER_WRAPPER=",
+  "replace": "EM_COMPILER_WRAPPER=",
   "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
-  "why": "the server address set inside the launcher's command substitution never reaches the compiles",
+  "why": "the server address set inside the launcher's command substitution never reaches the compiles"
+ },
+ {
   "id": "linux-lane.hub-preflight-not-on-pr",
   "target": ".github/workflows/linux-x64.yml",
   "find": "  preflight:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
@@ -78727,6 +78731,86 @@
   "why": "the WSL compact must stay behind the shared elevation guard"
  },
  {
+  "id": "actions.container-marker-log-branch",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "\"${{ inputs.log-file }}\")\"\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "replace": "\"${{ inputs.log-file }}\")\"\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "a lane with a log file would run the consumers' guarded entry scripts without the marker, and they refuse"
+ },
+ {
+  "id": "actions.container-marker-plain-branch",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "replace": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "a lane without a log file would run the consumers' guarded entry scripts without the marker, and they refuse"
+ },
+ {
+  "id": "actions.container-marker-caller-wins",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n            ${{ inputs.extra-args }} \\\n",
+  "replace": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            ${{ inputs.extra-args }} \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "docker keeps the last -e, so a marker after extra-args overrides a caller that sets its own value"
+ },
+ {
+  "id": "linux-lane.ci-tests-step-in-the-image",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "        id: tests\n        uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop\n",
+  "replace": "        id: tests\n        run: bash scripts/linux/ci_tests.sh\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "an entry script on the bare runner has neither the image nor the marker, and the consumer refuses it"
+ },
+ {
+  "id": "mutations.workflow-in-image-gets-the-marker",
+  "target": ".github/workflows/mutation-gates.yml",
+  "find": "docker run --init --rm -e KATAGLYPHIS_IN_CONTAINER=1 -v",
+  "replace": "docker run --init --rm -v",
+  "test": "bash linux/scripts/tests/test-mutation-workflow.sh",
+  "why": "an in-image recipe that runs a consumer's guarded entry script would be refused"
+ },
+ {
+  "id": "mutations.workflow-bare-runner-gets-no-marker",
+  "target": ".github/workflows/mutation-gates.yml",
+  "find": "          runner=()\n",
+  "replace": "          runner=()\n          export KATAGLYPHIS_IN_CONTAINER=1\n",
+  "test": "bash linux/scripts/tests/test-mutation-workflow.sh",
+  "why": "the marker on the bare runner would claim a container that is not there"
+ },
+ {
+  "id": "lint-gates.hook-push-container-wraps",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "if [ -f \"${_container}\" ]; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "replace": "if false; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "project tools run in the CI image; on the host the consumers' guarded wrapper refuses and every push stops"
+ },
+ {
+  "id": "lint-gates.hook-push-container-bare-branch",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "elif [ -f \"${_container}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "a host path to the aggregator names nothing inside the container"
+ },
+ {
+  "id": "lint-gates.hook-container-relative-path",
+  "target": "linux/scripts/lib/consumer-hook-container.sh",
+  "find": "\"${here}\"/*) printf '%s\\n' \"${full#\"${here}\"/}\" ;;",
+  "replace": "\"${here}\"/*) printf '%s\\n' \"${full}\" ;;",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
+  "why": "the container mounts the repository elsewhere, so only a path relative to its root resolves there"
+ },
+ {
+  "id": "lint-gates.hook-push-container-hub-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "_rel=\"$(hook_repo_relative pre-push \"the hub\" \"${_hub}\")\" || exit 1",
+  "replace": "_rel=\"$(hook_repo_relative pre-push \"the hub\" \"${_hub}\")\" || _rel=\"${_hub}\"",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "a hub outside the repository is not mounted; the push must stop by name, not fail inside the container"
+ },
+ {
   "id": "sccache.cerbero-shim-execs-the-launcher",
   "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
   "find": "exec \"${launcher}\" \"$@\"\nSHIM",
@@ -78781,5 +78865,61 @@
   "replace": "    [ -z",
   "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
   "why": "gst-plugins-rs's cargo would run with RUSTC_WRAPPER unset and compile uncached"
+ },
+ {
+  "id": "lint-gates.hook-container-outside-refused",
+  "target": "linux/scripts/lib/consumer-hook-container.sh",
+  "find": "      return 1 ;;",
+  "replace": "      printf '%s\\n' \"$3\" ;;",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
+  "why": "a path outside the repository is not mounted; the hook must stop by name, not fail inside the container"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-wraps",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "if [ -f \"${_container}\" ]; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "replace": "if false; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "project tools run in the CI image; on the host the consumers' guarded wrapper refuses and every commit stops"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-bare-branch",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "elif [ -f \"${_container}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a host path to the aggregator names nothing inside the container"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-hub-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "_rel=\"$(hook_repo_relative pre-commit \"the hub\" \"${_hub}\")\" || exit 1",
+  "replace": "_rel=\"$(hook_repo_relative pre-commit \"the hub\" \"${_hub}\")\" || _rel=\"${_hub}\"",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a hub outside the repository is not mounted; the commit must stop by name, not fail inside the container"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-index-relative",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "if [ -n \"${_index}\" ] && [ -f \"${_container}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a host path to the index names nothing inside the container, and git commit -a keeps its index in a lock file only there"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-index-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "\"this commit's index\" \"${_index}\")\" || exit 1",
+  "replace": "\"this commit's index\" \"${_index}\")\" || true",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a linked worktree keeps its index outside the repository; without it the staged checks would grade another index"
+ },
+ {
+  "id": "lint-gates.hook-container-physical-spelling",
+  "target": "linux/scripts/lib/consumer-hook-container.sh",
+  "find": "  here=\"$(pwd -P)\"\n",
+  "replace": "  here=\"$(pwd)\"\n",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
+  "why": "a root reached through a symlink, or named C:/... by native git, would never match the path it holds, and every hook would stop"
  }
 ]

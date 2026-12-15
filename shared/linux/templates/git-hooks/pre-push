@@ -3,6 +3,8 @@
 set -euo pipefail
 
 _hub="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+# shellcheck source=../../../../linux/scripts/lib/consumer-hook-container.sh
+source "${_hub}/linux/scripts/lib/consumer-hook-container.sh"
 _root="$(git rev-parse --show-toplevel)"
 # See docs/failure-modes.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
@@ -26,10 +28,18 @@ if [ "${_dirty}" -gt 0 ]; then
 fi
 
 # The repo's own wrapper carries its flags; the bare aggregator knows none of them.
+_container=scripts/linux/run-in-container.sh
 if [ -f scripts/linux/run-lint-gates.sh ]; then
   _gates=(scripts/linux/run-lint-gates.sh)
+elif [ -f "${_container}" ]; then
+  _rel="$(hook_repo_relative pre-push "the hub" "${_hub}")" || exit 1
+  _gates=("${_rel}/linux/scripts/run-lint-gates.sh" .)
 else
   _gates=("${_hub}/linux/scripts/run-lint-gates.sh" "${_root}")
+fi
+# Project tools run in the CI image, never on the host; the container sees only the repository, so paths stay relative.
+if [ -f "${_container}" ]; then
+  _gates=("${_container}" bash "${_gates[@]}")
 fi
 echo "pre-push: ${_gates[*]}"
 bash "${_gates[@]}" </dev/null || {

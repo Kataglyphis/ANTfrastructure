@@ -1509,8 +1509,8 @@ and holds a local copy of the CI image, it also writes 256 MB under `--memory 64
 137, and the same write under `1g` must pass. When either is missing, as inside the CI image (no engine) or on a fresh CI runner (no local
 copy), the case prints SKIP.
 
-CI workflow steps keep using the `run-in-linux-container` composite action; this
-is for everything that is not a workflow step.
+CI workflow steps keep using the `run-in-linux-container` composite action, which passes the
+same `KATAGLYPHIS_IN_CONTAINER=1`; this is for everything that is not a workflow step.
 
 ### `ci-image-ref.sh` — the family CI image reference
 
