@@ -39,16 +39,18 @@ name = "text"
 run = "cat logs/v/text/$QUALITY_PERF_RUN.json"
 metrics = [{ key = "decode_tok_s", unit = "tok/s", better = "higher" }]
 """
-# Maps the image paths onto their bind sources and runs the command here, as the real engine would there.
+# Maps the image paths onto their bind sources and runs the command here with the -e pairs, as the real engine would there.
 ENGINE = r"""#!/usr/bin/env bash
 [ "$1" = run ] || exit 3
 shift
-maps=() workdir=""
+maps=() envs=() workdir=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --rm) shift ;;
     --user) printf '%s\n' "$2" >> "${FIXTURE_USERS}"; shift 2 ;;
     --name|--platform|--security-opt) shift 2 ;;
+    --mount) shift 2 ;;
+    -e) envs+=("$2"); shift 2 ;;
     -v) maps+=("$2"); shift 2 ;;
     -w) workdir="$2"; shift 2 ;;
     *) break ;;
@@ -60,7 +62,7 @@ for m in "${maps[@]}"; do
   cmd="${cmd//"${rest%%:*}"/"${src}"}" workdir="${workdir//"${rest%%:*}"/"${src}"}"
 done
 echo started >> "${FIXTURE_STARTS}"
-cd "${workdir}" && HOME="${FIXTURE_HOME}" exec bash -c "${cmd}"
+cd "${workdir}" && HOME="${FIXTURE_HOME}" exec env "${envs[@]}" bash -c "${cmd}"
 """
 LSCPU = "#!/usr/bin/env bash\nprintf 'Architecture: x86_64\\nModel name:   Fixture CPU 9000\\n'\n"
 BASELINE = "perf/baseline-fixture-cpu-9000.json"
@@ -87,7 +89,9 @@ class PerfHost(unittest.TestCase):
         self.starts = self.base.joinpath("starts")
         env = {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "TMPDIR": str(self.base),
                "FIXTURE_HOME": str(self.base.joinpath("home")), "FIXTURE_STARTS": str(self.starts),
-               "FIXTURE_USERS": str(self.base.joinpath("users"))}
+               "FIXTURE_USERS": str(self.base.joinpath("users")),
+               # The runner mounts the host's S3 key file on its own; the fixture's path has none.
+               "KATAGLYPHIS_SCCACHE_S3_FILE": str(self.base.joinpath("no-key", "sccache-s3.env"))}
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()
         self.addCleanup(patcher.stop)

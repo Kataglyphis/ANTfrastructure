@@ -11,7 +11,7 @@ _sandbox() {
   local dir="$1"
   mkdir -p "${dir}/host-config" "${dir}/scripts/01-core" "${dir}/scripts/02-toolchain" "${dir}/stubs" "${dir}/home"
   cp "${WRAPPER}" "${dir}/host-config/init-sccache.sh"
-  cp "${TESTS_DIR}/../01-core/logging.sh" "${dir}/scripts/01-core/logging.sh"
+  cp "${TESTS_DIR}/../01-core/logging.sh" "${TESTS_DIR}/../01-core/sccache-s3-level.sh" "${dir}/scripts/01-core/"
   cat > "${dir}/host-config/install-sccache.sh" <<'SH'
 #!/usr/bin/env bash
 echo "install-sccache${1:+ $*}" >> "${SANDBOX_CALLS}"
