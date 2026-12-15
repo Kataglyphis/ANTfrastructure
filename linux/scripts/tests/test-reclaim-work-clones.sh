@@ -1,39 +1,15 @@
 #!/usr/bin/env bash
 # Real git clones of a local origin, fakes for nerdctl, df and pgrep: pins every keep and delete rule of the work-clone step.
 set -euo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/test-harness.sh"
-{ read -r repo; read -r work; } < <(t_suite_init "$@")
-
-box="${work}/box"
-mkdir -p "${box}/host-config" "${box}/scripts/01-core" "${work}/bin"
-cp "${repo}/linux/host-config/reclaim-build-space.sh" "${repo}/linux/host-config/reclaim-work-clones.sh" \
-  "${repo}/linux/host-config/reclaim-windows-space.sh" "${box}/host-config/"
-cp "${repo}/linux/scripts/01-core/disk-guard.sh" "${repo}/linux/scripts/01-core/chain-lifecycle.sh" \
-  "${repo}/linux/scripts/01-core/runtime-push.sh" "${box}/scripts/01-core/"
-calls="${work}/calls"
+source "$(dirname "${BASH_SOURCE[0]}")/reclaim-fixture.sh"
+work="$(reclaim_fixture_init "$@" | sed -n 1p)"
+reclaim_fixture_nerdctl "${work}/bin"
+reclaim_fixture_idle "${work}/bin"
 home="${work}/home"
 wave="${home}/.cache/wave"
 vols="${work}/vols"
 
-cat > "${work}/bin/df" <<'EOF'
-#!/usr/bin/env bash
-printf 'Avail\n900G\n'
-EOF
-cat > "${work}/bin/pgrep" <<'EOF'
-#!/usr/bin/env bash
-exit 1
-EOF
-cat > "${work}/bin/nerdctl" <<'EOF'
-#!/usr/bin/env bash
-printf 'nerdctl %s\n' "$*" >> "${FAKE_CALLS}"
-case "$*" in
-  "ps -q") [ "${FAKE_PS_FAIL}" != 1 ] || exit 1; printf '%s' "${FAKE_CONTAINERS}" ;;
-  "inspect --format "*) printf '%s|%s\n' "${FAKE_MOUNT_NAME}" "${FAKE_MOUNT_SOURCE}" ;;
-  "volume ls -q") printf '%s\n' ${FAKE_VOLUMES} ;;
-  "volume inspect --format {{.Mountpoint}} "*) printf '%s/%s' "${FAKE_VOLROOT}" "${*: -1}" ;;
-esac
-exit 0
-EOF
+printf '#!/usr/bin/env bash\nprintf "Avail\\n900G\\n"\n' > "${work}/bin/df"
 chmod +x "${work}/bin/"*
 
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
@@ -41,7 +17,7 @@ g() { HOME="${home}" git -c init.defaultBranch=main -c advice.detachedHead=false
 
 # A bare origin on main, and a helper clone that plays the other developer.
 fixture() {
-  rm -rf "${home}" "${work}/origin.git" "${work}/peer" "${vols}" "${calls}"
+  rm -rf "${home}" "${work}/origin.git" "${work}/peer" "${vols}" "${work}/calls"
   mkdir -p "${wave}" "${home}/GitHub" "${vols}"
   g init --bare "${work}/origin.git"
   g clone "${work}/origin.git" "${work}/peer"
@@ -49,7 +25,7 @@ fixture() {
   g -C "${work}/peer" add a
   g -C "${work}/peer" commit -m one
   g -C "${work}/peer" push origin main
-  : > "${calls}"
+  : > "${work}/calls"
 }
 
 # clone <name> [parent]: a clone on branch feat with one pushed commit, not merged yet.
@@ -79,15 +55,12 @@ merge_elsewhere() {
 age() { find "$1" -exec touch -h -d '5 days ago' {} +; }
 
 reclaim() {
-  env PATH="${work}/bin:/usr/local/bin:/usr/bin:/bin" HOME="${home}" FAKE_CALLS="${calls}" XDG_RUNTIME_DIR="${work}" \
-    CROSS_CHAIN_PIDFILE="${work}/chain.pid" BUILDKIT_CACHE_DIR="${work}/cache" FAKE_VOLROOT="${vols}" \
-    CROSS_CONTEXT_ROOT="${work}/none" RUNTIME_CONTEXT_ROOT="${work}/none" FAKE_MOUNT_NAME= FAKE_MOUNT_SOURCE=/srv/data \
-    FAKE_VOLUMES="${FAKE_VOLUMES:-}" "$@" bash "${box}/host-config/reclaim-build-space.sh" ${RECLAIM_ARGS---work-clones}
+  # shellcheck disable=SC2086 # RECLAIM_ARGS holds one argument per word
+  reclaim_fixture_run "${work}" FAKE_VOLROOT="${vols}" FAKE_MOUNT_NAME= \
+    FAKE_MOUNT_SOURCE=/srv/data FAKE_VOLUMES="${FAKE_VOLUMES:-}" "$@" -- ${RECLAIM_ARGS---work-clones}
 }
 
 run_reclaim() { rc=0; out="$(reclaim "$@" 2>&1)" || rc=$?; }
-
-exists() { if [ -e "$1" ]; then echo yes; else echo no; fi; }
 
 t_case "a merged, clean, pushed and idle clone goes, with its own volumes"
 fixture
@@ -97,9 +70,9 @@ t_assert_eq 0 "${rc}" "exit status"
 t_assert_eq no "$(exists "${wave}/Merged")" "the clone goes"
 t_assert_contains "${out}" "removing work clone ("
 t_assert_contains "${out}" "merged into origin/main): ${wave}/Merged"
-t_assert_grep "${calls}" '^nerdctl volume rm merged-sccache$'
-t_assert_grep "${calls}" '^nerdctl volume rm merged-build$'
-t_assert_no_grep "${calls}" 'volume rm other-sccache'
+t_assert_grep "${work}/calls" '^nerdctl volume rm merged-sccache$'
+t_assert_grep "${work}/calls" '^nerdctl volume rm merged-build$'
+t_assert_no_grep "${work}/calls" 'volume rm other-sccache'
 
 t_case "a branch deleted on origin goes once its commits are on a remote ref"
 fixture
@@ -166,7 +139,7 @@ fixture
 clone cwd; merge "${wave}/cwd"; clone held; merge "${wave}/held"; age "${wave}"
 (cd "${wave}/cwd" && exec sleep 60) &
 cwd_pid=$!
-sleep 60 < "${wave}/held/f" &
+bash -c 'exec 3< "$1"; exec sleep 60' _ "${wave}/held/f" &
 held_pid=$!
 run_reclaim
 t_stop_children "${cwd_pid}" "${held_pid}"
@@ -186,7 +159,7 @@ run_reclaim FAKE_PS_FAIL=1
 t_assert_eq yes "$(exists "${wave}/mounted")" "unreadable mounts keep every clone"
 t_assert_contains "${out}" "keeping every work clone: the running containers' mounts cannot be read"
 
-t_case "~/GitHub is never touched, named as a root or reached through a symlink"
+t_case "the owner's GitHub folder is never touched, named as a root or reached through a symlink"
 fixture
 clone proj "${home}/GitHub"; merge "${home}/GitHub/proj"; age "${home}/GitHub/proj"
 ln -s "${home}/GitHub/proj" "${wave}/link"
@@ -237,7 +210,7 @@ FAKE_VOLUMES="shared-sccache used-build" run_reclaim FAKE_CONTAINERS=c1 FAKE_MOU
 t_assert_eq no "$(exists "${wave}/Shared")" "the clone itself goes"
 t_assert_contains "${out}" "keeping volume shared-sccache: ${home}/GitHub/shared shares its name"
 t_assert_contains "${out}" "keeping volume used-build: a running container mounts it"
-t_assert_no_grep "${calls}" '^nerdctl volume rm'
+t_assert_no_grep "${work}/calls" '^nerdctl volume rm'
 
 t_case "--dry-run removes nothing and names what would go"
 fixture
@@ -246,7 +219,7 @@ RECLAIM_ARGS="--work-clones --dry-run" FAKE_VOLUMES="merged-sccache" run_reclaim
 t_assert_eq 0 "${rc}" "exit status"
 t_assert_eq yes "$(exists "${wave}/Merged")" "the clone stays"
 t_assert_contains "${out}" "would remove volume merged-sccache of work clone Merged"
-t_assert_no_grep "${calls}" '^nerdctl volume rm'
+t_assert_no_grep "${work}/calls" '^nerdctl volume rm'
 
 t_case "without --work-clones the step does not run"
 fixture
@@ -261,6 +234,6 @@ for bad in --clone-age-days=0 --clone-fetch-timeout=x --clone-root=; do
   RECLAIM_ARGS="${bad}" run_reclaim
   t_assert_eq 2 "${rc}" "${bad} is refused"
 done
-t_assert_eq 0 "$(wc -l < "${calls}")" "nothing ran"
+t_assert_eq 0 "$(wc -l < "${work}/calls")" "nothing ran"
 
 t_summary

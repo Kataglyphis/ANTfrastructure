@@ -569,11 +569,9 @@ returns to Windows only while the file is sparse. Work through three steps.
    ([§ B7](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches)).
    On the C++ consumers' hosts, finished build trees in the `-build` volumes are the
    usual answer.
-2. Free it in the guest. `reclaim-build-space.sh` removes stale build trees and
-   finished work clones and, below its floor, more. Its daily timer is the automatic path
-   ([§ B7a](linux-host-setup.md#b7a-automatic-reclaim)). The same timer frees C: below
-   100 GB, from the distro. It never compacts: the compact below shuts WSL down and ends
-   every session, so it stays a step the owner starts.
+2. Free it in the guest. `reclaim-build-space.sh` removes stale build trees and,
+   below its floor, more. Its timer automates it
+   ([§ B7a](linux-host-setup.md#b7a-automatic-reclaim)) and [frees C:](automatic-reclaim.md#the-windows-drive).
 3. Return it to Windows. Check the file first, from an Administrator shell:
 
    ```powershell

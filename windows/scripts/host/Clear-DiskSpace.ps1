@@ -170,7 +170,8 @@ function Get-NewestWriteTime {
 function Split-ReclaimList {
     # One value per entry, from repeated values and ';'-joined ones alike.
     param([AllowEmptyCollection()][string[]]$Values)
-    return @($Values | ForEach-Object { $_ -split ';' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $options = [StringSplitOptions]::RemoveEmptyEntries -bor [StringSplitOptions]::TrimEntries
+    return @(($Values -join ';').Split(';', $options))
 }
 
 function Assert-BuildTreeRoots {

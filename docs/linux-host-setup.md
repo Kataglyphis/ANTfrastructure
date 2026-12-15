@@ -709,27 +709,22 @@ Runtime5's automatic guardian performed six keep-100 worker invocations. Its thi
 
 ### B7a. Automatic reclaim
 
-`linux/host-config/reclaim-build-space.sh` frees disk space on its own. The owner
-authorized it to run without asking, from a daily timer and from the chain
-preflight. This section is the one place that says what it cleans, when, and how
-a new host adopts it. Apart from stale build trees and finished work clones, it
-only reads the disk until free space is below a floor. On a WSL host it also
-watches the Windows drive from inside the distro, where the agent sessions run.
+`linux/host-config/reclaim-build-space.sh` frees build space on its own. The owner
+authorized it to run unasked, from a daily timer and the chain
+preflight. Apart from stale build trees, it only reads the disk until free space
+is below its floor. Work clones and the Windows drive:
+[`automatic-reclaim.md`](automatic-reclaim.md).
 
 ```bash
-bash linux/host-config/reclaim-build-space.sh --dry-run --work-clones --windows   # what it would remove
-bash linux/host-config/reclaim-build-space.sh --min-free-gb=300 --work-clones --windows   # what the timer runs
-bash linux/host-config/reclaim-build-space.sh --always --dry-run --work-clones --windows   # every step, room or not
+bash linux/host-config/reclaim-build-space.sh --dry-run            # what it would remove
+bash linux/host-config/reclaim-build-space.sh --min-free-gb=300    # what the timer runs
+bash linux/host-config/reclaim-build-space.sh --always --dry-run   # every step, room or not
 ```
 
-`--dry-run` reads only: it deletes nothing, writes no transcript, and asks
-`Clear-DiskSpace.ps1` for its report instead of `-Apply`.
-
-It never runs beside a build: it skips, and changes nothing, while a chain,
+It never runs beside a build: it skips, changing nothing, while a chain,
 `nerdctl build`, `buildctl build`, a push, pull, save, load or run is running.
-A running container skips every step but `stale_build_trees`, `work_clones` and
-the Windows step. The first two check each volume and clone against the
-containers' mounts. A check that cannot answer counts
+A running container skips all but the age-based steps, which
+check the containers' mounts. A check that cannot answer counts
 as busy. The processes
 it descends from do not count, so a chain's own preflight can call it.
 
@@ -741,7 +736,7 @@ check, `_disk_guard_build_procs` in `01-core/disk-guard.sh`.
 `install-nerdctl-full.sh` keeps its own text match, because it must run as a
 single copied file.
 
-The first steps are age-based and run at any free space, beside unrelated
+The first step is age-based and runs at any free space, beside unrelated
 containers:
 
 - `stale_build_trees`: a named volume whose name ends in `-build`, such as the
@@ -752,28 +747,8 @@ containers:
   short. `--build-volume=NAME`, repeatable, names the volumes instead. A volume
   that a running container mounts keeps every tree, and so does every volume
   when the mounts cannot be read.
-- `work_clones`, with `--work-clones`: a git clone an agent made for one task, such
-  as `~/.cache/<wave>/<clone>`. The candidates are the folders directly inside
-  each `--clone-root=DIR` (repeatable). Without one, each folder in `~/.cache` is
-  a root. A clone goes only when all of these hold:
-  - its branch is merged into origin's default branch, or deleted on origin;
-  - nothing is uncommitted, untracked, stashed or unpushed, in submodules too;
-  - nothing in it was written for 3 days (`--clone-age-days`), by its newest file;
-  - no process has its working directory or an open file inside it;
-  - no running container mounts it, or a folder that holds it.
 
-  Origin is asked with `git ls-remote`. When the default branch's tip is not in
-  the clone, the fetch goes into a temporary object store, so the clone's refs,
-  objects and `FETCH_HEAD` stay as they were. Both stop after
-  `--clone-fetch-timeout` seconds (60), never prompt, and a failure keeps the
-  clone. The volumes `<name>-sccache` and `<name>-build`, named as
-  `run-in-ci-image.sh` names them from the clone's folder, go with it. Another
-  checkout whose folder maps to the same name, or a running container that
-  mounts one, keeps them. `~/GitHub` is never touched: not as a root, and not
-  through a symlink. A linked worktree is left to `git worktree`. Each kept clone
-  is logged with its reason, each removed one with its size and why.
-
-The other steps run cheapest to rebuild first. After each step it measures again
+The other steps run cheapest to rebuild first. After each it measures again
 and stops once the floor is met:
 
 1. `handoffs`: OCI handoff folders older than six hours under
@@ -792,52 +767,16 @@ and stops once the floor is met:
 6. `exports`: folders in `~/.cache/kata-buildcache` that nothing wrote to for
    14 days (`--export-age-days`).
 
-The Windows step, with `--windows`, runs next. It has its own floor, drive and
-build check, so a Linux container does not stop it:
-
-- It acts only when the drive (`--windows-drive`, default `/mnt/c`) has less
-  than `--windows-min-free-gb` free (100). No drive there means no WSL host, and
-  the step is skipped.
-- It never runs beside a Windows build. A `docker.exe`, `nerdctl.exe`,
-  `buildctl.exe` or `buildkitd.exe` process, or any running Windows container
-  such as the C++ consumers' `bb-build-persistent`, skips it. So does a
-  `tasklist.exe` that cannot answer.
-- It never compacts the WSL disk and never stops WSL: `Compact-WslDisk.ps1` and
-  `wsl --shutdown` end every session in the distro.
-
-Then it works cheapest to rebuild first, and measures the drive again after each:
-
-1. `Clear-DiskSpace.ps1 -UserScopeOnly`, through `pwsh.exe`: user temp older than
-   7 days, and the build trees (`build-clangcl-*`, or each
-   `--windows-build-leaf=PATTERN`) of every `--windows-build-root=DIR`, a Windows
-   checkout given by its WSL path. A build tree goes when nothing in it was
-   written for `--build-tree-age-days`. It needs no elevation.
-2. When `docker.exe` is installed and its engine runs Windows containers:
-   dangling images and build cache (`docker.exe image prune -f`,
-   `docker.exe builder prune -f`).
-3. Then images that no container uses (`docker.exe image prune -a -f`). The
-   persistent build container keeps its image.
-
-A systemd unit's `PATH` holds no Windows folders, so the step looks for the tools
-where Windows installs them. Without `docker.exe` or a Windows engine it logs that
-and skips the images. Its log lines also go to a transcript,
-`reclaim-windows-space-<time>.log`, in `--windows-log-dir`. By default that is the
-`claude-logs` folder in the Windows profile, where the owner reads script output.
-
-Exit code 0 means each floor is met, or the run was skipped or a dry run.
-3 means every step ran and a drive is still below its floor; the unit then
-shows as failed. What is left is the owner's call: `disk-hogs.sh` finds it in the
-distro, [`windows-disk-usage.md`](windows-disk-usage.md) on Windows.
+Exit code 0 means the floor is met, or the run was skipped or a dry run.
+3 means every step ran and the disk is still below the floor; the unit then
+shows as failed. What is left is the owner's call, and `disk-hogs.sh` finds it.
 2 means a bad argument.
 
 The timer `reclaim-build-space.timer` starts the service daily at 04:00
-with `--min-free-gb=300 --work-clones --windows`. 300 GB is about what a full
-amd64 chain needs. To change a default, edit `ExecStart` in
-`linux/host-config/reclaim-build-space.service`, for example
-`--windows-build-root=/mnt/c/Users/<user>/GitHub/<checkout>`, and install again.
-On a new host, run this from the owner's checkout. `apply-host-config.sh`
-installs both units from the checkout it runs in, and `verify-host-config.sh`
-reports a missing or disabled timer. Dry-run it once, then:
+with `--min-free-gb=300 --work-clones --windows`.
+`apply-host-config.sh` installs both units from the checkout it runs in, and
+`verify-host-config.sh` reports a missing or disabled timer. Run them from the
+owner's checkout, then:
 
 ```bash
 systemctl --user daemon-reload
@@ -848,12 +787,10 @@ journalctl --user -u reclaim-build-space.service     # what the last run removed
 The chain preflight calls the same script when free space is below what the
 run needs, the runtime lane included, and then measures again.
 `CROSS_PREFLIGHT_RECLAIM=0` turns that off. `FORCE_LOW_DISK=1` and a dry run skip it.
-The preflight passes neither `--work-clones` nor `--windows`.
 
-It never touches the BuildKit cachemounts, compile-cache volumes other than a
-removed work clone's own, compose volumes, images ghcr.io does not serve, and
-anything outside the stores above. That covers `~/GitHub`, any checkout that is
-not a finished work clone, `~/.cache/kataglyphis` and the owner's files.
+It never touches the BuildKit cachemounts, compose volumes, images ghcr.io does
+not serve, or anything outside the stores above, such as `~/GitHub` and
+`~/.cache/kataglyphis`. Compile-cache volumes stay, except a finished work clone's own.
 
 ### B8. ghcr registry hygiene
 

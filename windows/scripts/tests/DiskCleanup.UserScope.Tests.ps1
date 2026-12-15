@@ -6,41 +6,37 @@
 Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unelevated' {
     BeforeAll {
         $script:reclaim = Join-Path (Get-RepoRoot) 'windows\scripts\host\Clear-DiskSpace.ps1'
+        # Dot-sourced whole, so $PSScriptRoot resolves the checkout scratch; the script's own guard keeps it from running.
+        . $script:reclaim
 
-        function Invoke-UserScopeFixture {
-            param([switch]$ApplyChanges, [switch]$HusksToo, [string[]]$Roots = @())
-
-            . $script:reclaim
-            $fixture = @{ Deleted = @(); Daemons = @(); Rules = @() }
-            $settings = @{ Apply = $ApplyChanges; UserScopeOnly = $true; StoreHusksOnly = [bool]$HusksToo; NoDaemonPrune = $false
-                AllowDuringBuild = $false; TempOlderThanDays = 7; KeepGB = 100; BuildTreeRoot = $Roots }
-            foreach ($setting in $settings.GetEnumerator()) { Set-Variable -Name $setting.Key -Value $setting.Value -Scope Local }
-            function Assert-BuildTreeRoots { param($Roots) }
-            function Get-ReclaimPlan {
-                param($Rules)
-                $fixture.Rules = @($Rules)
-                [pscustomobject]@{ Path = 'C:\co\build-clangcl-debug'; What = 'stale build tree'; AgeDays = 9; SizeGB = 1; Linked = $false }
+        # A real run in a child pwsh: TEMP and one checkout in a sandbox, docker and buildctl stand-ins that only record a call.
+        function Invoke-UserScopeRun {
+            param([string]$Sandbox, [string[]]$Switches)
+            $bin = Join-Path $Sandbox 'bin'
+            $calls = Join-Path $Sandbox 'daemon-calls'
+            $null = New-Item -ItemType Directory -Force -Path $bin
+            foreach ($tool in 'docker', 'buildctl') {
+                $stub = Join-Path $bin $tool
+                Set-Content -LiteralPath $stub -Value "#!/bin/sh`necho $tool `"`$@`" >> '$calls'"
+                if (-not $IsWindows) { & chmod +x $stub }
             }
-            function Test-Protected { param($Path); return $false }
-            function Write-HostMaintenanceMessage { param($Message, $Color) }
-            function Test-HasReparsePoint { param($Path); return $false }
-            $commands = @{
-                'Get-Process' = { param($Name, $ErrorAction) }
-                'Get-PSDrive' = { param($Name, $ErrorAction) }
-                'Remove-Item' = { param($LiteralPath, [switch]$Recurse, [switch]$Force, $ErrorAction); $fixture.Deleted += $LiteralPath }
-                'Write-Host' = { param([Parameter(ValueFromPipeline)]$Object); process { } }
-            }
-            foreach ($command in $commands.GetEnumerator()) { Set-Item -LiteralPath ('Function:local:' + $command.Key) -Value $command.Value }
-            function docker { $fixture.Daemons += "docker:$($args -join ' ')"; $LASTEXITCODE = 0 }
-            function buildctl { $fixture.Daemons += "buildctl:$($args -join ' ')"; $LASTEXITCODE = 0 }
-
-            $result = Invoke-FreeDiskSpace
-            [pscustomobject]@{ ExitCode = $result; Deleted = @($fixture.Deleted); Daemons = @($fixture.Daemons); Rules = $fixture.Rules }
+            $vars = @{ TEMP = (Join-Path $Sandbox 'temp'); PATH = "$bin$([IO.Path]::PathSeparator)$env:PATH" }
+            $out = Invoke-WithEnv $vars { & pwsh -NoProfile -File $script:reclaim -UserScopeOnly @Switches 2>&1 | Out-String }
+            [pscustomobject]@{ Exit = $LASTEXITCODE; Out = $out; Daemons = @(Get-Content -LiteralPath $calls -ErrorAction SilentlyContinue) }
         }
 
-        # Dot-sourced whole, so $PSScriptRoot resolves the checkout scratch; the guard keeps it from running.
-        . $script:reclaim
-        function Get-HostMaintenanceTreeStats { param($Root) [pscustomobject]@{ Bytes = 0 } }
+        # Creates the folders under Root, then dates the Aged ones nine days back, older than every age limit here.
+        function New-AgedDirs {
+            param([string]$Root, [string[]]$Dirs, [string[]]$Aged)
+            foreach ($dir in $Dirs) { $null = New-Item -ItemType Directory -Force -Path (Join-Path $Root $dir) }
+            foreach ($dir in $Aged) { (Get-Item -LiteralPath (Join-Path $Root $dir) -Force).LastWriteTime = (Get-Date).AddDays(-9) }
+        }
+
+        # <sandbox>/co is a checkout with an old build tree; temp holds one old and one fresh entry.
+        function New-UserScopeSandbox {
+            param([string]$Sandbox)
+            New-AgedDirs $Sandbox @('co/.git', 'co/build-clangcl-old/obj', 'temp/stale', 'temp/fresh') @('co/build-clangcl-old/obj', 'co/build-clangcl-old', 'temp/stale')
+        }
     }
 
     It 'selects user temp, the checkout scratch and the build trees, never a store, ProgramData or Windows temp' {
@@ -54,10 +50,7 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
         }
         $tree = @($rules | Where-Object { $_.What -eq 'stale build tree' })
         Assert-Equal 1 $tree.Count
-        Assert-Equal 'C:\co' $tree[0].Root
-        Assert-Equal 'build-clangcl-*' $tree[0].Leaf
-        Assert-Equal 'Directory' $tree[0].Kind
-        Assert-Equal 4 $tree[0].MinAgeDays
+        Assert-Equal 'C:\co|build-clangcl-*|Directory|4' (($tree[0].Root, $tree[0].Leaf, $tree[0].Kind, $tree[0].MinAgeDays) -join '|')
         Assert-True $tree[0].AgeByNewest 'a build tree must be aged by its newest file'
     }
 
@@ -72,31 +65,15 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
         Assert-Equal 0 @(Split-ReclaimList -Values @()).Count
     }
 
-    It 'ages a build tree by its newest file, so one fresh object deep inside keeps it' {
+    It 'ages a build tree by its newest file, and keeps one whose files cannot be read' {
         Invoke-InTestDir {
             param($d)
-            $stale = New-Item -ItemType Directory -Force -Path (Join-Path $d 'build-clangcl-old/sub')
-            $deep = New-Item -ItemType Directory -Force -Path (Join-Path $d 'build-clangcl-deep/a/b')
-            Set-Content -LiteralPath (Join-Path $stale.FullName 'obj') -Value x
-            Set-Content -LiteralPath (Join-Path $deep.FullName 'fresh') -Value x
-            $old = (Get-Date).AddDays(-9)
-            foreach ($p in @("$d/build-clangcl-old/sub/obj", "$d/build-clangcl-old/sub", "$d/build-clangcl-old",
-                    "$d/build-clangcl-deep/a/b", "$d/build-clangcl-deep/a", "$d/build-clangcl-deep")) {
-                (Get-Item -LiteralPath $p -Force).LastWriteTime = $old
-            }
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $d 'build-clangcl-deep/a/b')
+            Set-Content -LiteralPath (Join-Path $d 'build-clangcl-deep/a/b/fresh') -Value x
+            New-AgedDirs $d @('build-clangcl-old/sub') @('build-clangcl-old/sub', 'build-clangcl-old', 'build-clangcl-deep/a/b', 'build-clangcl-deep/a', 'build-clangcl-deep')
             $rules = @(Get-ReclaimRules -UserScopeOnly -BuildTreeRoot @($d) | Where-Object { $_.What -eq 'stale build tree' })
-            $paths = @(Get-ReclaimPlan -Rules $rules | ForEach-Object { Split-Path -Leaf $_.Path })
-            Assert-Equal 'build-clangcl-old' ($paths -join '|')
-        }
-    }
-
-    It 'keeps a build tree whose newest write cannot be read' {
-        Invoke-InTestDir {
-            param($d)
-            $tree = New-Item -ItemType Directory -Force -Path (Join-Path $d 'build-clangcl-x')
-            $tree.LastWriteTime = (Get-Date).AddDays(-9)
+            Assert-Equal 'build-clangcl-old' ((@(Get-ReclaimPlan -Rules $rules) | ForEach-Object { Split-Path -Leaf $_.Path }) -join '|')
             function Get-NewestWriteTime { param($Path) return $null }
-            $rules = @(Get-ReclaimRules -UserScopeOnly -BuildTreeRoot @($d) | Where-Object { $_.What -eq 'stale build tree' })
             Assert-Equal 0 @(Get-ReclaimPlan -Rules $rules).Count
         }
     }
@@ -112,25 +89,43 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
         Assert-Throws { Assert-BuildTreeRoots -Roots @((Get-RepoRoot)) } -MessagePattern 'protected root'
     }
 
-    It 'applies without touching either daemon' {
-        $result = Invoke-UserScopeFixture -ApplyChanges -Roots @('C:\co')
-        Assert-Equal 0 $result.ExitCode
-        Assert-Equal 0 $result.Daemons.Count
-        Assert-Equal 'C:\co\build-clangcl-debug' ($result.Deleted -join '|')
-        Assert-Equal 0 @($result.Rules | Where-Object { $_.What -match 'store husk' }).Count
+    It 'applies to stale temp and build trees only, without calling either daemon' {
+        Invoke-InTestDir {
+            param($d)
+            New-UserScopeSandbox $d
+            $run = Invoke-UserScopeRun $d @('-BuildTreeRoot', "$d/co;$d/missing.invalid", '-Apply')
+            Assert-Equal 2 $run.Exit 'a root that is no checkout refuses the whole run'
+            Assert-True (Test-Path -LiteralPath "$d/temp/stale") 'the refused run deleted something'
+            $run = Invoke-UserScopeRun $d @('-BuildTreeRoot', "$d/co", '-Apply')
+            Assert-Equal 0 $run.Exit $run.Out
+            Assert-False (Test-Path -LiteralPath "$d/co/build-clangcl-old") 'the stale build tree stayed'
+            Assert-False (Test-Path -LiteralPath "$d/temp/stale") 'the stale temp entry stayed'
+            Assert-True (Test-Path -LiteralPath "$d/temp/fresh") 'a fresh temp entry went'
+            Assert-True (Test-Path -LiteralPath "$d/co/.git") 'the checkout itself went'
+            Assert-Equal 0 $run.Daemons.Count ($run.Daemons -join '; ')
+        }
     }
 
     It 'reports without deleting when -Apply is absent' {
-        $result = Invoke-UserScopeFixture
-        Assert-Equal 0 $result.ExitCode
-        Assert-Equal 0 $result.Deleted.Count
-        Assert-Equal 0 $result.Daemons.Count
+        Invoke-InTestDir {
+            param($d)
+            New-UserScopeSandbox $d
+            $run = Invoke-UserScopeRun $d @('-BuildTreeRoot', "$d/co")
+            Assert-Equal 0 $run.Exit $run.Out
+            Assert-Match 'build-clangcl-old' $run.Out
+            Assert-True (Test-Path -LiteralPath "$d/co/build-clangcl-old") 'a report deleted the build tree'
+            Assert-True (Test-Path -LiteralPath "$d/temp/stale") 'a report deleted temp'
+        }
     }
 
     It 'refuses to combine with -StoreHusksOnly, and -StevedoreOnly refuses it' {
-        $result = Invoke-UserScopeFixture -ApplyChanges -HusksToo
-        Assert-Equal 2 $result.ExitCode
-        Assert-Equal 0 $result.Deleted.Count
+        Invoke-InTestDir {
+            param($d)
+            New-UserScopeSandbox $d
+            $run = Invoke-UserScopeRun $d @('-StoreHusksOnly', '-Apply')
+            Assert-Equal 2 $run.Exit $run.Out
+            Assert-True (Test-Path -LiteralPath "$d/temp/stale") 'the refused run deleted something'
+        }
         $raw = Get-Content -Raw $script:reclaim
         Assert-Match '\$StoreHusksOnly -or \$UserScopeOnly -or \$BuildTreeRoot\.Count\)' $raw 'StevedoreOnly no longer refuses the user-scope selectors'
     }

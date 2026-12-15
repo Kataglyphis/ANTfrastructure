@@ -416,12 +416,6 @@ profile, and the host had to be rebuilt by hand).
 - `-StoreHusksOnly` selects only `C:\ProgramData\{containerd,buildkitd,Docker}.bak-*`
   directories and disables every daemon report/prune call, even with `-Apply`. It excludes TEMP,
   logs and checkout scratch. Report with this selector first; apply only after checking the list.
-- `-UserScopeOnly` selects what needs no elevation: user TEMP, the repo `out/` scratch and the
-  `-BuildTreeRoot` build trees. It disables every daemon call. A build-tree root must be a git
-  checkout and below every protected root. `-BuildTreeLeaf` (default `build-clangcl-*`) names its
-  build trees. A tree goes when nothing in it was written for `-BuildTreeOlderThanDays` (default
-  3). Under `-File`, join several roots or leaves with `;`. The WSL reclaim calls this selector
-  ([linux-host-setup.md § B7a](linux-host-setup.md#b7a-automatic-reclaim)).
 - `-KeepGB` uses GiB, matching the build driver's free-space probes. BuildKit's
   `--free-storage` uses decimal MB: the shared boundary conversion rounds up
   `GiB * 1073741824 / 1000000`; 100 GiB becomes 107375 MB, not 102400 MB.
@@ -460,7 +454,8 @@ profile, and the host had to be rebuilt by hand).
   use `-StoreHusksOnly` to disable it for husk cleanup. Refuses the destructive half while a build
   looks live unless `-AllowDuringBuild`.
 - Parameters: `-Apply`, `-KeepGB` (buildkit free-space target, default 100), `-TempOlderThanDays`,
-  `-AllowDuringBuild`, `-NoDaemonPrune`, `-StoreHusksOnly`, `-StevedoreOnly`, `-ImageTag`,
+  `-AllowDuringBuild`, `-NoDaemonPrune`, `-{StoreHusks,Stevedore,UserScope}Only`,
+  [`-BuildTree{Root,Leaf,OlderThanDays}`](windows-disk-usage.md#procedure), `-ImageTag`,
   `-ExpectedImageId`, `-ContainerId`, `-ExpectedContainerImageId`, `-RegularCache`,
   `-StevedoreNamespace`, `-ContainerdAddress`, `-BuildkitAddress`.
 - For recurring agent operation, use the versioned `Install-StevedoreMaintenance.ps1`,

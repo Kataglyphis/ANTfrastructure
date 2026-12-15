@@ -6,7 +6,7 @@ the last section are one machine's snapshot and only illustrate the pattern.
 
 On a WSL host, the distro's daily reclaim watches C: and runs the unelevated part of
 `Clear-DiskSpace.ps1` below 100 GB free
-([linux-host-setup.md § B7a](linux-host-setup.md#b7a-automatic-reclaim)). The procedure below
+([automatic-reclaim.md § The Windows drive](automatic-reclaim.md#the-windows-drive)). The procedure below
 is for what it leaves.
 
 ## Procedure
@@ -108,6 +108,6 @@ deciding anything.
 
 - [windows-host-setup.md § Host disk reclaim](windows-host-setup.md#host-disk-reclaim): the rules
   for the sanctioned reclaim script and the protected roots.
-- [linux-host-setup.md § B7a](linux-host-setup.md#b7a-automatic-reclaim): the automatic reclaim
-  from WSL, its Windows step and its dry run.
+- [automatic-reclaim.md](automatic-reclaim.md): the automatic reclaim from WSL, its Windows step
+  and its dry run.
 - [windows-script-reference.md](windows-script-reference.md): the per-script reference.

@@ -79,6 +79,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Runtime services, raw `gst-launch-1.0` pipelines, Android GStreamer, the webserver image | [`runtime-services.md`](runtime-services.md) |
 | The offline secret scan per arch | [`gitleaks-offline-evaluation.md`](gitleaks-offline-evaluation.md) |
 | Setting up a Linux build host: drivers, rootless stack, disk, apt, UFW, RustDesk, WSL2 checks | [`linux-host-setup.md`](linux-host-setup.md) |
+| The daily reclaim's work-clone and Windows-drive steps, run from WSL | [`automatic-reclaim.md`](automatic-reclaim.md) |
 | Linux containers on a Windows host: Rancher Desktop, WSL2, mounts, emulation, KVM | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md) |
 | Getting disk space back from WSL: `disk-hogs.sh`, freeing it in the guest, a one-off compaction with `Compact-WslDisk.ps1` | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#getting-disk-space-back-from-wsl) |
 | General Linux commands, not repo-specific | [`linux-reference.md`](linux-reference.md) |
