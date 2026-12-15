@@ -21,6 +21,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The cross chain pushes only with `--push`
+
+- A dev host started `build-cross-chain.sh --target-arches arm64 --to-stage runtime` without `--no-push`; it would have pushed stage tags to ghcr and was stopped in time. Pushing was the default.
+- A build run now names `--push` or `--no-push` (or `CROSS_NO_PUSH=1`), or stops before it builds; both together stop too. `--describe-chain` and `--verify-chain` need neither. `--push` keeps the old default byte for byte. No CI workflow runs the chain, so CI is unchanged.
+- Callers: `chain-latest.sh` passes `--push`, the autopilot already passes `--no-push`, `make cross-build`/`cross-stage` take `CHAIN_PUSH`. No consumer calls the chain.
+- `test-chain-push-optin.sh` (real entry point, dry runs), seven mutants (`lib.chain-push-*`, `lib.chain-latest-opts-in-push`); [`linux-cross-builds.md` § Push and publish rules](docs/linux-cross-builds.md#push-and-publish-rules).
+
+
 ## 2026-12-15 — Pins: ruff 0.17.6 → 0.17.7
 
 - `RUFF_VERSION` in `tool-pins.env` and the quality project's `"ruff==0.17.7"`, re-locked with the pinned uv 0.13.7;

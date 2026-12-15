@@ -690,7 +690,7 @@ env -u CROSS_VARIANT -u ENABLE_NVIDIA -u ENABLE_AMD -u BUILDKIT_HOST -u CROSS_BU
   CROSS_DISK_GUARD_GB=999999 BUILDKIT_CACHE_DIR="${_dry}/bc" \
   CROSS_CHAIN_PIDFILE="${_dry}/pid" CROSS_CHAIN_STATUS_FILE="${_dry}/status.json" CROSS_CONTEXT_ROOT="${_dry}/contexts" \
   RESOURCE_MONITOR=0 APP_REF=0123456789abcdef0123456789abcdef01234567 \
-  timeout 120 bash "${TESTS_DIR}/../build-cross-chain.sh" --dry-run --target-arches amd64 --log-dir "${_dry}/logs" \
+  timeout 120 bash "${TESTS_DIR}/../build-cross-chain.sh" --push --dry-run --target-arches amd64 --log-dir "${_dry}/logs" \
   --no-verify-ancestry > "${_dry}/out" 2>&1 || _dry_rc=$?
 t_assert_eq "0" "${_dry_rc}" "the dry run itself must finish: $(tail -3 "${_dry}/out")"
 t_assert_grep "${_dry}/out" 'Cross chain complete'

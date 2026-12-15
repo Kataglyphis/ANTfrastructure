@@ -39,7 +39,7 @@ shell libraries and quality gates serve the family at `@develop`. The [docs site
 nerdctl run -it --rm ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest
 git clone --recurse-submodules --branch develop https://github.com/Kataglyphis/ANTfrastructure.git
 cd ANTfrastructure
-bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs
+bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs --push
 ```
 
 ```pwsh

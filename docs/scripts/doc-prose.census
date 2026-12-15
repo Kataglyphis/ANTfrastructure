@@ -180,10 +180,10 @@ docs/linux-build-basics.md | ids-per-k | 3.2
 docs/linux-build-basics.md | bold-per-k | 5.1
 docs/linux-build-basics.md | words | 6081
 docs/linux-cross-builds.md | avg-sentence | 18.5
-docs/linux-cross-builds.md | long-share | 11.5
+docs/linux-cross-builds.md | long-share | 11.4
 docs/linux-cross-builds.md | ids-per-k | 4.0
-docs/linux-cross-builds.md | bold-per-k | 8.7
-docs/linux-cross-builds.md | words | 18911
+docs/linux-cross-builds.md | bold-per-k | 8.6
+docs/linux-cross-builds.md | words | 18907
 docs/linux-cross-failures.md | words | 19887
 docs/linux-host-setup.md | avg-sentence | 17.0
 docs/linux-host-setup.md | long-share | 8.8
