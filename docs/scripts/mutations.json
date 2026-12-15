@@ -81467,6 +81467,118 @@
   "why": "a stage whose measured peak does not fit must not start"
  },
  {
+  "id": "doc-numbers.merge-ours-section-first",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "\"\".join(blocks[0][1] + blocks[1][1])",
+  "replace": "\"\".join(blocks[1][1] + blocks[0][1])",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "the merge keeps ours' inserted block above theirs, as a reader of the merged branch expects"
+ },
+ {
+  "id": "doc-numbers.merge-insertion-hunks-only",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "        if old_count == \"0\":\n",
+  "replace": "        if True:\n",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a hunk that replaces lines is an edit, and an edit is never unioned"
+ },
+ {
+  "id": "doc-numbers.merge-edits-kept",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "*stripped, marker)",
+  "replace": "stripped[0], stripped[0], marker)",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "each side's other edits must survive the union, not only its inserted lines"
+ },
+ {
+  "id": "doc-numbers.merge-rest-merges-clean",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "    if rc or merged.count(SENTINEL) != 1:\n        return None\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "an edit both sides made to one line must stay a conflict, not ride along with the union"
+ },
+ {
+  "id": "doc-numbers.merge-entries-from-one-side",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "\n                and all(e in (by_id[0].get(e[\"id\"]), by_id[1].get(e[\"id\"])) for e in both))",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "keys added inside the last entry are line insertions but no side's version of that entry"
+ },
+ {
+  "id": "doc-numbers.merge-ids-unique",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "sorted(ids) == sorted(by_id[0].keys() | by_id[1].keys())",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "the same id appended on both sides would run one mutant twice and hide the other"
+ },
+ {
+  "id": "doc-numbers.merge-refusal-is-a-conflict",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "        return 1\n    write(ours_path, resolved)",
+  "replace": "        return 0\n    write(ours_path, resolved)",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a refused union must leave git's conflict, never a silent merge"
+ },
+ {
+  "id": "doc-numbers.merge-totals-masked",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "TOTALS.sub(MASK, t) for t in",
+  "replace": "t for t in",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "both sides re-deriving the totals line must not conflict the page"
+ },
+ {
+  "id": "doc-numbers.merge-totals-keep-ours",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "merged.replace(MASK, TOTALS.search(ours).group(0))",
+  "replace": "merged.replace(MASK, TOTALS.search(theirs).group(0))",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "the masked totals line comes back as ours', the side the merge commit is on"
+ },
+ {
+  "id": "doc-numbers.merge-missing-script-conflicts",
+  "target": "linux/host-config/merge-append-only.sh",
+  "find": "else git merge-file --marker-size=%L %A %O %B; fi",
+  "replace": "else true; fi",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a checkout without the driver must get git's conflict, not ours unmarked"
+ },
+ {
+  "id": "doc-numbers.merge-no-python-conflicts",
+  "target": "linux/host-config/merge-append-only.sh",
+  "find": "  exec git merge-file --marker-size=\"$5\" \"$2\" \"$1\" \"$3\"",
+  "replace": "  exit 0",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a host without Python must get git's conflict, not ours unmarked"
+ },
+ {
+  "id": "doc-numbers.merge-hook-checks-numbers",
+  "target": "linux/host-config/git-hooks/pre-merge-commit",
+  "find": "if ! bash linux/scripts/tests/test-doc-numbers.sh >\"${_log}\" 2>&1; then",
+  "replace": "if ! true; then",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a driver-resolved merge must not commit stale manifest totals"
+ },
+ {
+  "id": "doc-numbers.merge-hook-sees-manifest-change",
+  "target": "linux/host-config/git-hooks/pre-merge-commit",
+  "find": "if git diff --cached --quiet HEAD -- docs/scripts/mutations.json; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a merge that changes the manifest must be checked, not skipped"
+ },
+ {
+  "id": "doc-numbers.merge-manifest-attribute",
+  "target": ".gitattributes",
+  "find": "docs/scripts/mutations.json merge=append-only",
+  "replace": "docs/scripts/mutations.json -merge",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "without the attribute two appending branches conflict again"
+ },
+ {
   "id": "sccache.bypass-counts-only-built-objects",
   "target": "linux/scripts/01-core/sccache-launcher.sh",
   "find": "    if [ \"${_rc3}\" -eq 0 ] && _bypass_out=\"$(_object_built \"$@\")\"; then",

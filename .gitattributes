@@ -48,3 +48,7 @@ docs/**/*.py text eol=lf
 linux/**/*.py text eol=lf
 # /gateway/info reports the sha256 of these files, so every checkout must mount the same bytes.
 linux/llm-stack/gateway/** text eol=lf
+# Parallel branches only append here; a JSON-aware driver, since merge=union drops the "},". Registered by make hooks.
+CHANGELOG.md merge=append-only
+docs/scripts/mutations.json merge=append-only
+docs/mutation-gate.md merge=append-only
