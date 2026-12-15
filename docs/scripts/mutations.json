@@ -3880,6 +3880,30 @@
   "why": "the library owns the path and the Dockerfile ENV is pinned to it; a change on the owner's side must fail too, not silently diverge into two values that agree by hand"
  },
  {
+  "id": "sccache.cap-owner-drift",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": ": \"${SCCACHE_CACHE_SIZE:=48G}\"",
+  "replace": ": \"${SCCACHE_CACHE_SIZE:=30G}\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the library owns the cap; a smaller default trims the shared sccache mount wherever base's ENV does not reach"
+ },
+ {
+  "id": "sccache.cap-config-file-drift",
+  "target": "linux/Dockerfile.base",
+  "find": "'size = 51539607552'",
+  "replace": "'size = 32212254720'",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the baked config.toml is the cap whenever SCCACHE_CONF is read without SCCACHE_DIR"
+ },
+ {
+  "id": "sccache.cap-base-image-fallback-drift",
+  "target": "linux/scripts/01-core/base-image.sh",
+  "find": "BASE_IMAGE_CCACHE_MAXSIZE=\"${CCACHE_MAXSIZE:-48G}\"",
+  "replace": "BASE_IMAGE_CCACHE_MAXSIZE=\"${CCACHE_MAXSIZE:-30G}\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "a stale fallback is a third cap value that applies when base-image.sh runs without base's ENV"
+ },
+ {
   "id": "rust.copy-chown",
   "target": "linux/Dockerfile.package",
   "find": "COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /usr/local/rustup /usr/local/rustup",
@@ -18260,102 +18284,6 @@
   "why": "build-docs.yml passes the site to build so the click runs in the image's Chrome, inside the one container command"
  },
  {
-  "id": "sccache.cap-owner-drift",
-  "target": "linux/scripts/01-core/compiler-cache.sh",
-  "find": ": \"${SCCACHE_CACHE_SIZE:=48G}\"",
-  "replace": ": \"${SCCACHE_CACHE_SIZE:=30G}\"",
-  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
-  "why": "the library owns the cap; a smaller default trims the shared sccache mount wherever base's ENV does not reach"
- },
- {
-  "id": "sccache.cap-config-file-drift",
-  "target": "linux/Dockerfile.base",
-  "find": "'size = 51539607552'",
-  "replace": "'size = 32212254720'",
-  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
-  "why": "the baked config.toml is the cap whenever SCCACHE_CONF is read without SCCACHE_DIR"
- },
- {
-  "id": "sccache.cap-base-image-fallback-drift",
-  "target": "linux/scripts/01-core/base-image.sh",
-  "find": "BASE_IMAGE_CCACHE_MAXSIZE=\"${CCACHE_MAXSIZE:-48G}\"",
-  "replace": "BASE_IMAGE_CCACHE_MAXSIZE=\"${CCACHE_MAXSIZE:-30G}\"",
-  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
-  "why": "a stale fallback is a third cap value that applies when base-image.sh runs without base's ENV"
- },
- {
-  "id": "lib.ort-web-mandatory-docker-default",
-  "target": "linux/Dockerfile.media",
-  "find": "ARG ORT_WEB_REQUIRED=\n",
-  "replace": "ARG ORT_WEB_REQUIRED=0\n",
-  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
-  "why": "A default of 0 would refuse every amd64 media build; empty lets the scripts decide."
- },
- {
-  "id": "lib.ort-web-mandatory-amd64-sets",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
-  "find": "''|1) export ORT_WEB_REQUIRED=1 ;;",
-  "replace": "''|1) : ;;",
-  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
-  "why": "amd64 must turn an unset policy into a required ORT Web build."
- },
- {
-  "id": "lib.ort-web-mandatory-amd64-refuses-0",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
-  "find": "*) err \"ORT_WEB_REQUIRED=${ORT_WEB_REQUIRED}: ORT Web is mandatory on amd64\" ;;",
-  "replace": "*) : ;;",
-  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
-  "why": "ORT_WEB_REQUIRED=0 must not opt amd64 out of ORT Web."
- },
- {
-  "id": "lib.ort-web-mandatory-cache-driver-calls",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
-  "find": "ort_web_require_on_amd64\nrevision=",
-  "replace": "revision=",
-  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
-  "why": "The cache driver applies the amd64 mandate before it builds."
- },
- {
-  "id": "lib.ort-web-mandatory-delivery-skip",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
-  "find": "[ \"${ORT_WEB_REQUIRED:-0}\" != 1 ]; then\n    info \"ORT Web delivery not verified",
-  "replace": "[ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then\n    info \"ORT Web delivery not verified",
-  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
-  "why": "Only an optional arch may skip the delivery check."
- },
- {
-  "id": "lib.ort-web-mandatory-build-step-fatal",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh",
-  "find": "|| err \"${label} failed; ORT Web is mandatory on amd64\"",
-  "replace": "|| warn \"${label} failed; ORT Web is mandatory on amd64\"",
-  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
-  "why": "A failed web step on amd64 fails the build."
- },
- {
-  "id": "lib.sccache-launcher-plain-asm-waiver",
-  "target": "linux/scripts/01-core/sccache-launcher.sh",
-  "find": "  set -- \"$@\" -Wno-unused-command-line-argument",
-  "replace": "  :",
-  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
-  "why": "sccache's color flag is unused on a plain .s, which emcc's -Werror system libraries reject."
- },
- {
-  "id": "lib.sccache-launcher-plain-asm-only-clang",
-  "target": "linux/scripts/01-core/sccache-launcher.sh",
-  "find": "case \"${1##*/}\" in *clang*) ;; *) return 1 ;; esac",
-  "replace": "case \"${1##*/}\" in *) ;; esac",
-  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
-  "why": "GCC never gets the clang-only waiver."
- },
- {
-  "id": "lib.sccache-launcher-plain-asm-only-s",
-  "target": "linux/scripts/01-core/sccache-launcher.sh",
-  "find": "case \"${_pa_arg}\" in *.s) return 0 ;; esac",
-  "replace": "case \"${_pa_arg}\" in *.[sS]) return 0 ;; esac",
-  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
-  "why": "A preprocessed .S claims the color flag and keeps its warnings."
- },
- {
   "id": "version-web-build.entry-hash",
   "target": "linux/scripts/05-frameworks/flutter/version-web-build.py",
   "find": "    text, entries = ENTRY.subn(lambda m: versioned(web, m), text)",
@@ -18442,6 +18370,134 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "without the call no API site has the menu, and nothing else fails"
+ },
+ {
+  "id": "docs-site.markdown-readme-order",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    return [\"README.md\", *first, *rest, *(t for t in TAIL if t in known)]",
+  "replace": "    return [\"README.md\", *sorted([*first, *rest]), *(t for t in TAIL if t in known)]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the sidebar follows the README's documentation table, not the alphabet: getting started comes first"
+ },
+ {
+  "id": "docs-site.markdown-linked-pages-only",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    queue = [\"README.md\", *sorted(f for f in known if f.startswith(\"docs/\"))]",
+  "replace": "    queue = [\"README.md\", *sorted(known - set(TAIL))]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a Markdown file nobody links to, such as a vendored licence text, is no page of the site"
+ },
+ {
+  "id": "docs-site.markdown-cards",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + self.cards(match.group(0)) + rest[at:]",
+  "replace": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + match.group(0) + rest[at:]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the documentation table is the start page's cards; as a table the site opens on a wall of rows"
+ },
+ {
+  "id": "docs-site.markdown-no-self-link",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            head = re.sub(rf\"(?m)^{home}\\s*$\\n?|{home} \u00b7 | \u00b7 {home}\", \"\", head)\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the README's link to the docs site would reload the page the reader is on"
+ },
+ {
+  "id": "docs-site.markdown-title-outside-fences",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if any(MD_H1.match(line) for line in prose_lines(text)):",
+  "replace": "    if any(MD_H1.match(line) for line in text.splitlines()):",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a shell comment in a code block is no title; read as one, the README keeps its centred header and logo"
+ },
+ {
+  "id": "docs-site.markdown-html-images",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        self.raw_images.add(path)\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "Sphinx copies no image an HTML <img> shows, so the page would show a broken picture"
+ },
+ {
+  "id": "docs-site.beside-keeps-own-index",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if {f\"{base}index.md\", f\"{base}index.rst\"} & set(files):",
+  "replace": "    if False:",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a site with a start page of its own would get a second one"
+ },
+ {
+  "id": "docs-site.beside-never-overwrites",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        if base + page in files:",
+  "replace": "        if False:",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a tracked page would be replaced by the root's page of the same name"
+ },
+ {
+  "id": "docs-site.beside-orphans",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    own = [f for f in own if not ORPHAN.match((root / f).read_text(encoding=\"utf-8\"))]\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a page that says it is no part of the sidebar would be in it"
+ },
+ {
+  "id": "docs-site.beside-own-address",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            return next((f for f in (stem + \".md\", stem + \".rst\") if f in self.files), path), frag",
+  "replace": "            return path, frag",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a README row that names a page by its address would list it as built elsewhere"
+ },
+ {
+  "id": "docs-site.beside-rst-anchor",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "\"\" if resolved.endswith(\".rst\") else frag)",
+  "replace": "frag)",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "MyST fails the build on an anchor of a reStructuredText page"
+ },
+ {
+  "id": "docs-site.beside-index-groups",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if index in guides:\n        grouped",
+  "replace": "    if False:\n        grouped",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the hub's 160 pages would stand in one list"
+ },
+ {
+  "id": "docs-site.python-builder-start-page",
+  "target": "linux/scripts/02-toolchain/python/ci_build_docs.sh",
+  "find": "python3 \"$SCRIPT_DIR/../../stage_markdown_site.py\" --beside --root \"$WORKSPACE_ROOT\" \"$WORKSPACE_ROOT/docs/source\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
+  "why": "a Python package without an index page would have no site"
+ },
+ {
+  "id": "docs-site.docs-build-start-page",
+  "target": "linux/scripts/lib/docs-build.sh",
+  "find": "  docs_build_start_page || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lib-docs-build.sh",
+  "why": "a C++ product without an index page would have no site"
+ },
+ {
+  "id": "docs-site.graphs-page",
+  "target": "linux/scripts/lib/docs-build.sh",
+  "find": "  if [[ -z \"${generator}\" && -n \"${DOCS_BUILD_SVG_SOURCE_DIR:-}\" ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-lib-docs-build.sh",
+  "why": "the staged graphs would be on no page"
+ },
+ {
+  "id": "agents-drift.site-address",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    if re.search(rf\"\\]\\(https://[^/)]+/{re.escape(stem)}\\.html[#)]\", build_list):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh",
+  "why": "a README that links its pages by their site address would name none of them"
  },
  {
   "id": "docs-site.docs-build-clicks-the-toggles",
@@ -79355,134 +79411,6 @@
   "why": "the api input's reference is reachable only through this sidebar entry"
  },
  {
-  "id": "docs-site.markdown-readme-order",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "    return [\"README.md\", *first, *rest, *(t for t in TAIL if t in known)]",
-  "replace": "    return [\"README.md\", *sorted([*first, *rest]), *(t for t in TAIL if t in known)]",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "the sidebar follows the README's documentation table, not the alphabet: getting started comes first"
- },
- {
-  "id": "docs-site.markdown-linked-pages-only",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "    queue = [\"README.md\", *sorted(f for f in known if f.startswith(\"docs/\"))]",
-  "replace": "    queue = [\"README.md\", *sorted(known - set(TAIL))]",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "a Markdown file nobody links to, such as a vendored licence text, is no page of the site"
- },
- {
-  "id": "docs-site.markdown-cards",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + self.cards(match.group(0)) + rest[at:]",
-  "replace": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + match.group(0) + rest[at:]",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "the documentation table is the start page's cards; as a table the site opens on a wall of rows"
- },
- {
-  "id": "docs-site.markdown-no-self-link",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "            head = re.sub(rf\"(?m)^{home}\\s*$\\n?|{home} \u00b7 | \u00b7 {home}\", \"\", head)\n",
-  "replace": "",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "the README's link to the docs site would reload the page the reader is on"
- },
- {
-  "id": "docs-site.markdown-title-outside-fences",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "    if any(MD_H1.match(line) for line in prose_lines(text)):",
-  "replace": "    if any(MD_H1.match(line) for line in text.splitlines()):",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "a shell comment in a code block is no title; read as one, the README keeps its centred header and logo"
- },
- {
-  "id": "docs-site.markdown-html-images",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "        self.raw_images.add(path)\n",
-  "replace": "",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "Sphinx copies no image an HTML <img> shows, so the page would show a broken picture"
- },
- {
-  "id": "docs-site.beside-keeps-own-index",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "    if {f\"{base}index.md\", f\"{base}index.rst\"} & set(files):",
-  "replace": "    if False:",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "a site with a start page of its own would get a second one"
- },
- {
-  "id": "docs-site.beside-never-overwrites",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "        if base + page in files:",
-  "replace": "        if False:",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "a tracked page would be replaced by the root's page of the same name"
- },
- {
-  "id": "docs-site.beside-orphans",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "    own = [f for f in own if not ORPHAN.match((root / f).read_text(encoding=\"utf-8\"))]\n",
-  "replace": "",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "a page that says it is no part of the sidebar would be in it"
- },
- {
-  "id": "docs-site.beside-own-address",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "            return next((f for f in (stem + \".md\", stem + \".rst\") if f in self.files), path), frag",
-  "replace": "            return path, frag",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "a README row that names a page by its address would list it as built elsewhere"
- },
- {
-  "id": "docs-site.beside-rst-anchor",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "\"\" if resolved.endswith(\".rst\") else frag)",
-  "replace": "frag)",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "MyST fails the build on an anchor of a reStructuredText page"
- },
- {
-  "id": "docs-site.beside-index-groups",
-  "target": "linux/scripts/stage_markdown_site.py",
-  "find": "    if index in guides:\n        grouped",
-  "replace": "    if False:\n        grouped",
-  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
-  "why": "the hub's 160 pages would stand in one list"
- },
- {
-  "id": "docs-site.python-builder-start-page",
-  "target": "linux/scripts/02-toolchain/python/ci_build_docs.sh",
-  "find": "python3 \"$SCRIPT_DIR/../../stage_markdown_site.py\" --beside --root \"$WORKSPACE_ROOT\" \"$WORKSPACE_ROOT/docs/source\"\n",
-  "replace": "",
-  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
-  "why": "a Python package without an index page would have no site"
- },
- {
-  "id": "docs-site.docs-build-start-page",
-  "target": "linux/scripts/lib/docs-build.sh",
-  "find": "  docs_build_start_page || return $?\n",
-  "replace": "",
-  "test": "bash linux/scripts/tests/test-lib-docs-build.sh",
-  "why": "a C++ product without an index page would have no site"
- },
- {
-  "id": "docs-site.graphs-page",
-  "target": "linux/scripts/lib/docs-build.sh",
-  "find": "  if [[ -z \"${generator}\" && -n \"${DOCS_BUILD_SVG_SOURCE_DIR:-}\" ]]; then",
-  "replace": "  if false; then",
-  "test": "bash linux/scripts/tests/test-lib-docs-build.sh",
-  "why": "the staged graphs would be on no page"
- },
- {
-  "id": "agents-drift.site-address",
-  "target": "linux/scripts/verify_agents_drift.py",
-  "find": "    if re.search(rf\"\\]\\(https://[^/)]+/{re.escape(stem)}\\.html[#)]\", build_list):",
-  "replace": "    if False:",
-  "test": "bash linux/scripts/tests/test-agents-drift.sh",
-  "why": "a README that links its pages by their site address would name none of them"
- },
- {
   "id": "docs-site.markdown-api-reserved",
   "target": "linux/scripts/stage_markdown_site.py",
   "find": "    if api and any(p.startswith(\"api/\") for p in pages):",
@@ -81825,5 +81753,77 @@
   "replace": "  cmake_build_report_cache || true",
   "test": "bash linux/scripts/tests/test-lib-cmake-build.sh",
   "why": "cmake_build_main's job-end report must fail a green build that lost cache entries"
+ },
+ {
+  "id": "lib.ort-web-mandatory-docker-default",
+  "target": "linux/Dockerfile.media",
+  "find": "ARG ORT_WEB_REQUIRED=\n",
+  "replace": "ARG ORT_WEB_REQUIRED=0\n",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "A default of 0 would refuse every amd64 media build; empty lets the scripts decide."
+ },
+ {
+  "id": "lib.ort-web-mandatory-amd64-sets",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "''|1) export ORT_WEB_REQUIRED=1 ;;",
+  "replace": "''|1) : ;;",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "amd64 must turn an unset policy into a required ORT Web build."
+ },
+ {
+  "id": "lib.ort-web-mandatory-amd64-refuses-0",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "*) err \"ORT_WEB_REQUIRED=${ORT_WEB_REQUIRED}: ORT Web is mandatory on amd64\" ;;",
+  "replace": "*) : ;;",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "ORT_WEB_REQUIRED=0 must not opt amd64 out of ORT Web."
+ },
+ {
+  "id": "lib.ort-web-mandatory-cache-driver-calls",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "ort_web_require_on_amd64\nrevision=",
+  "replace": "revision=",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "The cache driver applies the amd64 mandate before it builds."
+ },
+ {
+  "id": "lib.ort-web-mandatory-delivery-skip",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "[ \"${ORT_WEB_REQUIRED:-0}\" != 1 ]; then\n    info \"ORT Web delivery not verified",
+  "replace": "[ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then\n    info \"ORT Web delivery not verified",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "Only an optional arch may skip the delivery check."
+ },
+ {
+  "id": "lib.ort-web-mandatory-build-step-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh",
+  "find": "|| err \"${label} failed; ORT Web is mandatory on amd64\"",
+  "replace": "|| warn \"${label} failed; ORT Web is mandatory on amd64\"",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "A failed web step on amd64 fails the build."
+ },
+ {
+  "id": "lib.sccache-launcher-plain-asm-waiver",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  set -- \"$@\" -Wno-unused-command-line-argument",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "sccache's color flag is unused on a plain .s, which emcc's -Werror system libraries reject."
+ },
+ {
+  "id": "lib.sccache-launcher-plain-asm-only-clang",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "case \"${1##*/}\" in *clang*) ;; *) return 1 ;; esac",
+  "replace": "case \"${1##*/}\" in *) ;; esac",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "GCC never gets the clang-only waiver."
+ },
+ {
+  "id": "lib.sccache-launcher-plain-asm-only-s",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "case \"${_pa_arg}\" in *.s) return 0 ;; esac",
+  "replace": "case \"${_pa_arg}\" in *.[sS]) return 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "A preprocessed .S claims the color flag and keeps its warnings."
  }
 ]

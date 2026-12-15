@@ -528,13 +528,39 @@ function New-TestWheel {
     return $Path
 }
 
-# <Tool>.cmd per -Tool in -Dir: logs "<Tool> %*" to %FAKE_LOG%, then runs fake-<Tool>.ps1; pwsh -File would split --x=a:b at its colon.
-function New-FakeToolShim {
-    param([Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][string[]]$Tool)
-    foreach ($name in $Tool) {
-        Set-Content -LiteralPath (Join-Path $Dir "$name.cmd") -Encoding ascii -Value @(
-            '@echo off', ">>`"%FAKE_LOG%`" echo $name %*", "pwsh -NoProfile -File `"%~dp0fake-$name.ps1`" %*")
+# A native command -Name in -Dir that runs fake-<Name>.ps1 beside it with pwsh: a .cmd on Windows, an sh script elsewhere.
+function New-TestToolShim {
+    param([Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][string]$Name, [switch]$Log)
+    if ($IsWindows) {
+        $shim = Join-Path $Dir "$Name.cmd"
+        Set-Content -LiteralPath $shim -Encoding ascii -Value @(
+            @('@echo off') + @(if ($Log) { ">>`"%FAKE_LOG%`" echo $Name %*" }) + @("pwsh -NoProfile -File `"%~dp0fake-$Name.ps1`" %*"))
+        return $shim
     }
+    $shim = Join-Path $Dir $Name
+    $logLine = if ($Log) { "echo `"$Name `$*`" >> `"`$FAKE_LOG`"`n" } else { '' }
+    # The full pwsh path: a test may run the shim under a PATH that holds only its own directory.
+    [IO.File]::WriteAllText($shim, "#!/bin/sh`n$logLine" +
+        "exec '$([Environment]::ProcessPath)' -NoProfile -File `"`${0%/*}/fake-$Name.ps1`" `"`$@`"`n")
+    [IO.File]::SetUnixFileMode($shim, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
+    return $shim
+}
+
+# Shims that log '<tool> <args>' to FAKE_LOG before running fake-<tool>.ps1; -PassThru returns their paths.
+function New-FakeToolShim {
+    param([Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][string[]]$Tool, [switch]$PassThru)
+    foreach ($name in $Tool) {
+        $shim = New-TestToolShim -Dir $Dir -Name $name -Log
+        if ($PassThru) { $shim }
+    }
+}
+
+# A fake native command -Name whose behaviour is the pwsh -Body; returns the path to call it by.
+function New-TestPwshTool {
+    param([Parameter(Mandatory)][string]$Directory, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string[]]$Body)
+    $null = [IO.Directory]::CreateDirectory($Directory)
+    Set-Content -LiteralPath (Join-Path $Directory "fake-$Name.ps1") -Encoding utf8 -Value $Body
+    return New-TestToolShim -Dir $Directory -Name $Name
 }
 
 function Get-TestResult { return $script:Results }
@@ -929,7 +955,7 @@ function Start-LoopbackListener {
 
 Export-ModuleMember -Function Start-LoopbackListener, Describe, It, Reset-TestState, Get-TestResult, Get-RepoRoot, Get-RepoText, Get-IdentityOnnxHex, Get-ModuleImportClosure, Get-ScriptFunctionDefinition, Get-TestScriptAst, ConvertTo-TestScriptAst, Get-TestAstCommands, Get-TestCommandArguments, Get-TestScriptCommands, `
     Import-FunctionModule, Invoke-WithFunctionModule, Assert-Equal, Assert-True, Assert-False, Assert-Null, Assert-NotNull, Assert-Match, Assert-MatchCount, Assert-Throws, `
-    Invoke-WithEnv, Remove-TestDir, New-TestDir, Invoke-InTestDir, New-TestPeFile, New-OrtTestExportTable, New-OrtTestPe, New-TestWheel, New-FakeToolShim
+    Invoke-WithEnv, Remove-TestDir, New-TestDir, Invoke-InTestDir, New-TestPeFile, New-OrtTestExportTable, New-OrtTestPe, New-TestWheel, New-FakeToolShim, New-TestPwshTool
 
 function Invoke-SourceFileDiagnosticCase {
     param([string]$InitialText, [scriptblock]$Transform, [string]$ExpectedText, [bool]$Changed)
