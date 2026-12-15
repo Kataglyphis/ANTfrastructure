@@ -21,6 +21,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — Two mutation recipes hidden by duplicate keys are their own entries again
+
+- Two objects in `docs/scripts/mutations.json` each held two recipes. JSON keeps the last value of a repeated key, so `lib.onnx-wasm-launcher-env-in-this-shell` and `lib.mgx-image-no-ccache-mount` never ran. Each is its own object again.
+- `lib.onnx-wasm-launcher-env-in-this-shell` names today's `compiler_cache_launcher_env || exit $?` line. Proven: both bite.
+
 ## 2026-12-15 — CI containers and the consumer push hook carry `KATAGLYPHIS_IN_CONTAINER=1`
 
 - The consumers' build, test, lint and package entry scripts now refuse a host run unless `KATAGLYPHIS_IN_CONTAINER=1`. `run-in-ci-image.sh` sets it locally; two hub paths still ran those scripts without it.

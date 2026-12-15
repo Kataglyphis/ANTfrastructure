@@ -78274,7 +78274,9 @@
   "find": "    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH},sharing=locked \\\n",
   "replace": "    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH},sharing=locked \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH},sharing=locked \\\n",
   "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
-  "why": "MIGraphX compiles through sccache alone; a ccache mount is a dead cache that still splits the layer key",
+  "why": "MIGraphX compiles through sccache alone; a ccache mount is a dead cache that still splits the layer key"
+ },
+ {
   "id": "sccache.hub-build-id-names-the-rev",
   "target": "linux/scripts/01-core/versions.env",
   "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot",
@@ -78349,10 +78351,12 @@
  {
   "id": "lib.onnx-wasm-launcher-env-in-this-shell",
   "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
-  "find": "compiler_cache_launcher_env 2>/dev/null || true\nif EM_COMPILER_WRAPPER",
-  "replace": "if EM_COMPILER_WRAPPER",
+  "find": "compiler_cache_launcher_env || exit $?\nEM_COMPILER_WRAPPER=",
+  "replace": "EM_COMPILER_WRAPPER=",
   "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
-  "why": "the server address set inside the launcher's command substitution never reaches the compiles",
+  "why": "the server address set inside the launcher's command substitution never reaches the compiles"
+ },
+ {
   "id": "linux-lane.hub-preflight-not-on-pr",
   "target": ".github/workflows/linux-x64.yml",
   "find": "  preflight:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
