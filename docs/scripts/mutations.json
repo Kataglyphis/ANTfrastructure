@@ -81369,5 +81369,29 @@
   "replace": "    if False:\n",
   "test": "bash linux/scripts/tests/test-mutation-parse.sh",
   "why": "a merge that fuses two entries silently drops the first id and its mutant"
+ },
+ {
+  "id": "linker-select.probe-tool-needs-output",
+  "target": "windows/scripts/modules/WindowsToolchainProbe.Common.psm1",
+  "find": "if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $Output))",
+  "replace": "if ($LASTEXITCODE -eq 0)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsToolchainProbe.Common.Tests.ps1 -ResultFile logs/code-quality/probe-module-mutation.json",
+  "why": "a tool that exits 0 without writing its output would count as built"
+ },
+ {
+  "id": "linker-select.probe-pair-llvm-side",
+  "target": "windows/scripts/modules/WindowsToolchainProbe.Common.psm1",
+  "find": "    if (-not $Llvm.Ok) { return \"LLVM-FAILS $($Llvm.Detail)\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsToolchainProbe.Common.Tests.ps1 -ResultFile logs/code-quality/probe-module-mutation.json",
+  "why": "a failed LLVM run would be fingerprinted instead of reported"
+ },
+ {
+  "id": "linker-select.probe-pair-case",
+  "target": "windows/scripts/modules/WindowsToolchainProbe.Common.psm1",
+  "find": "-cne (& $Fingerprint $Llvm.Detail)",
+  "replace": "-ne (& $Fingerprint $Llvm.Detail)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsToolchainProbe.Common.Tests.ps1 -ResultFile logs/code-quality/probe-module-mutation.json",
+  "why": "disassembly that differs only in case would pass as the same code"
  }
 ]

@@ -353,7 +353,7 @@ docs/windows-rocm.md | long-share | 5.1
 docs/windows-rocm.md | ids-per-k | 4.0
 docs/windows-rocm.md | bold-per-k | 11.9
 docs/windows-rocm.md | words | 17120
-docs/windows-script-reference.md | words | 7314
+docs/windows-script-reference.md | words | 7291
 docs/windows-sources-and-smoke.md | words | 9997
 docs/windows-stevedore-and-docker.md | avg-sentence | 13.0
 docs/windows-stevedore-and-docker.md | long-share | 1.4

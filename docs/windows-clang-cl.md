@@ -74,3 +74,7 @@ symbols as the old armasm64 route.
 MLAS keeps two MSVC assemblers for now. llvm-ml fails 36 of its 37 amd64 `.asm` files on MASM
 dialect gaps (`.const` outside a section, typed `extern`, `ifdif` text items), so ml64 stays. Its
 arm64 `.asm` files exist only in armasm syntax, so armasm64 stays.
+
+nvcc keeps MSVC's `cl` as its host compiler. Given clang-cl, nvcc stops with "Host compiler targets
+unsupported OS", and `-allow-unsupported-compiler` does not lift that check. clang's own CUDA
+frontend is no way out: the image's LLVM builds no NVPTX target. `Test-NvccClangCl.ps1` shows both.

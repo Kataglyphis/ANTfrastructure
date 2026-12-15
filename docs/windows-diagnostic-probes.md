@@ -28,7 +28,11 @@ Builds an exe and a DLL with CMake's Visual Studio generator and no toolset, as 
 
 ## `Test-LlvmAssemblers.ps1`
 
-Assembles ORT's MLAS amd64 `.asm` with ml64 and llvm-ml, and KleidiAI's `.S` through armasm64 and through clang, at the pinned sources. It prints `SAME` when the disassembly and exported symbols match, otherwise `DIFFERENT` or which side fails. It does not cover MLAS's arm64 `.asm`, which only armasm64 reads. Run it with `Invoke-DiagnosticProbe.ps1 -ProbeScript Test-LlvmAssemblers.ps1 -BaseImage docker.io/local/kataglyphis:bk-winamd64 -VerdictPattern 'ASM-SUMMARY' -LogName llvm-asm.log`.
+It and `Test-NvccClangCl.ps1` grade each pair through `WindowsToolchainProbe.Common.psm1`. Assembles ORT's MLAS amd64 `.asm` with ml64 and llvm-ml, and KleidiAI's `.S` through armasm64 and through clang, at the pinned sources. It prints `SAME` when the disassembly and exported symbols match, otherwise `DIFFERENT` or which side fails. It does not cover MLAS's arm64 `.asm`, which only armasm64 reads. Run it with `Invoke-DiagnosticProbe.ps1 -ProbeScript Test-LlvmAssemblers.ps1 -BaseImage docker.io/local/kataglyphis:bk-winamd64 -VerdictPattern 'ASM-SUMMARY' -LogName llvm-asm.log`.
+
+## `Test-NvccClangCl.ps1`
+
+Compiles a plain kernel, a thrust sort and a CUB block reduce with nvcc twice: `-ccbin cl` and `-ccbin clang-cl -allow-unsupported-compiler`. A pair is `SAME` when both build, the SASS matches and the clang-cl object links with lld-link. It also reports whether clang's own CUDA frontend builds each source. It runs no kernel. Run it with `Invoke-DiagnosticProbe.ps1 -ProbeScript Test-NvccClangCl.ps1 -BaseImage docker.io/local/kataglyphis:bk-winamd64-nvidia -VerdictPattern 'NVCC-SUMMARY' -LogName nvcc-clangcl.log`.
 
 ## `Test-GstRsPatchUnit.ps1`
 

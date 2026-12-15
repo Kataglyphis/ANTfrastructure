@@ -13,6 +13,7 @@
 param([string]$Nonce = '')
 $ErrorActionPreference = 'Stop'
 Import-Module 'C:\bkmnt\modules\WindowsScripts.Shared.psm1' -Force -DisableNameChecking
+Import-Module 'C:\bkmnt\modules\WindowsToolchainProbe.Common.psm1' -Force -DisableNameChecking
 Write-Host "LLVM assembler probe, nonce $Nonce"
 
 $llvmBin = Split-Path (Get-Command clang-cl.exe -ErrorAction Stop).Source -Parent
@@ -27,19 +28,8 @@ function Get-ObjectCode([string]$Object) {
     return (@($lines | Where-Object { $_ -match '^\s+[0-9a-f]+:' }) + @($symbols | ForEach-Object { ($_ -split '\s+')[-1] } | Sort-Object)) -join "`n"
 }
 
-# Runs one assembler; returns the object path, or the first error line.
-function Invoke-Assembler([scriptblock]$Command, [string]$Object) {
-    $out = & $Command 2>&1
-    if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $Object)) { return [pscustomobject]@{ Ok = $true; Detail = $Object } }
-    $first = @($out | Where-Object { "$_" -match 'error' } | Select-Object -First 1)
-    return [pscustomobject]@{ Ok = $false; Detail = $(if ($first) { "$($first[0])".Trim() } else { "exit $LASTEXITCODE" }) }
-}
-
 function Write-AsmVerdict([string]$Group, [string]$Name, $Msvc, $Llvm) {
-    $verdict = if (-not $Msvc.Ok) { "MSVC-FAILS $($Msvc.Detail)" }
-    elseif (-not $Llvm.Ok) { "LLVM-FAILS $($Llvm.Detail)" }
-    elseif ((Get-ObjectCode $Msvc.Detail) -eq (Get-ObjectCode $Llvm.Detail)) { 'SAME' }
-    else { 'DIFFERENT' }
+    $verdict = Get-ToolPairVerdict -Msvc $Msvc -Llvm $Llvm -Fingerprint { param($o) Get-ObjectCode $o }
     Write-Host "ASM $Group $Name $verdict"
     return $verdict
 }
@@ -63,8 +53,8 @@ function Test-MlasAmd64([string]$OrtRoot) {
     }
     foreach ($src in @(Get-ChildItem -LiteralPath $dir -Filter '*.asm' -File)) {
         $a = Join-Path $work "ml64-$($src.BaseName).obj"; $b = Join-Path $work "llvmml-$($src.BaseName).obj"
-        $msvc = Invoke-Assembler { & (Join-Path $msvcBin 'x64\ml64.exe') /nologo /c /I $dir /I $sdkShared "/Fo$a" $src.FullName } $a
-        $llvm = Invoke-Assembler { & (Join-Path $llvmBin 'llvm-ml.exe') -m64 /nologo /c /I $llvmDir /I $sdkShared "/Fo$b" (Join-Path $llvmDir $src.Name) } $b
+        $msvc = Invoke-ProbeTool -Output $a -Command { & (Join-Path $msvcBin 'x64\ml64.exe') /nologo /c /I $dir /I $sdkShared "/Fo$a" $src.FullName }
+        $llvm = Invoke-ProbeTool -Output $b -Command { & (Join-Path $llvmBin 'llvm-ml.exe') -m64 /nologo /c /I $llvmDir /I $sdkShared "/Fo$b" (Join-Path $llvmDir $src.Name) }
         Write-AsmVerdict 'mlas-amd64' $src.Name $msvc $llvm
     }
 }
@@ -74,19 +64,19 @@ function Test-KleidiaiArm64([string]$Root) {
     foreach ($src in @(Get-ChildItem -LiteralPath (Join-Path $Root 'kai') -Recurse -Filter '*.S' -File)) {
         $inc = $src.DirectoryName
         $a = Join-Path $work "armasm-$($src.BaseName).obj"; $b = Join-Path $work "clang-$($src.BaseName).obj"; $pre = "$a.i"
-        $msvc = Invoke-Assembler {
+        $msvc = Invoke-ProbeTool -Output $a -Command {
             & clang-cl --target=$triple /nologo /P /EP /TC /U__clang__ "/I$Root" "/I$inc" "/Fi$pre" $src.FullName
             if ($LASTEXITCODE -eq 0) { & (Join-Path $msvcBin 'arm64\armasm64.exe') -nologo $pre -o $a }
-        } $a
+        }
         # The GNU branch of KleidiAI's macros, without the two ELF-only directives COFF has no use for.
         $gnu = "$b.s"
-        $llvm = Invoke-Assembler {
+        $llvm = Invoke-ProbeTool -Output $b -Command {
             & clang-cl --target=$triple /nologo /P /EP /TC /U_MSC_VER "/I$Root" "/I$inc" "/Fi$gnu.i" $src.FullName
             if ($LASTEXITCODE -eq 0) {
                 Set-Content -LiteralPath $gnu -Value @(Get-Content -LiteralPath "$gnu.i" | ForEach-Object { $_ -replace '(^|;)\s*\.(type|size)\s[^;]*', '$1' })
                 & clang --target=$triple '-march=armv9.2-a+sve2p1+sme2+i8mm+bf16+fp16+dotprod' -c $gnu -o $b
             }
-        } $b
+        }
         Write-AsmVerdict 'kleidiai' $src.Name $msvc $llvm
         $raw = Join-Path $work "raw-$($src.BaseName).obj"
         & clang-cl --target=$triple /nologo /c /U_MSC_VER '/clang:-march=armv9.2-a+sve2p1+sme2+i8mm+bf16+fp16+dotprod' "/I$Root" "/I$inc" "/Fo$raw" $src.FullName 2>&1 | Out-Null
@@ -105,8 +95,7 @@ $kai = Get-Tarball $row[1] 'kleidiai'
 $unfiltered = [Collections.Generic.List[string]]::new()
 $kleidi = @(Test-KleidiaiArm64 $kai)
 foreach ($set in @(@('mlas-amd64', $mlas), @('kleidiai', $kleidi), @('kleidiai-clang-cl-direct', @($unfiltered)))) {
-    $groups = $set[1] | ForEach-Object { ($_ -split ' ')[0] } | Group-Object | ForEach-Object { "$($_.Name)=$($_.Count)" }
-    Write-Host "ASM-SUMMARY $($set[0]) files=$($set[1].Count) $($groups -join ' ')"
+    Write-Host (Format-VerdictSummary -Tag 'ASM-SUMMARY' -Group $set[0] -Verdict $set[1])
 }
 $global:LASTEXITCODE = 0
 Write-Host "ASM-SUMMARY mlas-arm64 asm=$(@(Get-ChildItem (Join-Path $ort 'onnxruntime\core\mlas\lib\arm64') -Filter '*.asm' -ErrorAction SilentlyContinue).Count) aarch64-S=$(@(Get-ChildItem (Join-Path $ort 'onnxruntime\core\mlas\lib\aarch64') -Filter '*.S' -ErrorAction SilentlyContinue).Count)"
