@@ -33,9 +33,15 @@ sccache_s3_endpoint_reachable() {
   return 1
 }
 
+# The host's key file, which set-sccache-s3-level.sh writes; one owner, so every reader agrees on where it is.
+sccache_s3_host_key_file() {
+  printf '%s\n' "${KATAGLYPHIS_SCCACHE_S3_FILE:-${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env}"
+}
+
 # The secret's file: SCCACHE_S3_SECRET_FILE, else the RUN's mount, else the host file, which a host build reads (it has no mount).
 _sccache_s3_secret_file() {
-  local host="${KATAGLYPHIS_SCCACHE_S3_FILE:-${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env}"
+  local host
+  host="$(sccache_s3_host_key_file)"
   if [ -n "${SCCACHE_S3_SECRET_FILE:-}" ] || [ -e /run/secrets/sccache_s3 ] || [ ! -e "${host}" ]; then
     printf '%s\n' "${SCCACHE_S3_SECRET_FILE:-/run/secrets/sccache_s3}"
   else

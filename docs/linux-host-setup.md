@@ -711,7 +711,8 @@ Runtime5's automatic guardian performed six keep-100 worker invocations. Its thi
 
 `linux/host-config/reclaim-build-space.sh` frees build space on its own. The owner
 authorized it to run without asking, from a daily timer and from the chain
-preflight. It only reads the disk until free space is below its floor.
+preflight. Apart from stale build trees, it only reads the disk until free space
+is below its floor.
 
 ```bash
 bash linux/host-config/reclaim-build-space.sh --dry-run            # what it would remove
@@ -720,20 +721,35 @@ bash linux/host-config/reclaim-build-space.sh --always --dry-run   # every step,
 ```
 
 It never runs beside a build: it skips, and changes nothing, while a chain,
-`nerdctl build`, `buildctl build`, a push, pull, save, load or run, or any
-container is running. A check that cannot answer counts as busy. The processes
+`nerdctl build`, `buildctl build`, a push, pull, save, load or run is running.
+A running container skips every step but `stale_build_trees`. That step
+checks each volume against the containers' mounts. A check that cannot answer counts
+as busy. The processes
 it descends from do not count, so a chain's own preflight can call it.
 
-The steps run cheapest to rebuild first. After each step it measures again and
-stops once the floor is met:
+The first step is age-based and runs at any free space, beside unrelated
+containers:
+
+- `stale_build_trees`: a named volume whose name ends in `-build`, such as the
+  `/build` volume of the C++ consumers' containers, holds one build tree per
+  top-level folder. A tree that nothing under it was written to for 3 days
+  (`--build-tree-age-days`) goes, and the log names its size. A finished one-off
+  build leaves such a tree behind, and they fill the disk long before it is
+  short. `--build-volume=NAME`, repeatable, names the volumes instead. A volume
+  that a running container mounts keeps every tree, and so does every volume
+  when the mounts cannot be read.
+
+The other steps run cheapest to rebuild first. After each step it measures again
+and stops once the floor is met:
 
 1. `handoffs`: OCI handoff folders older than six hours under
    `cross-stage-contexts` and `runtime-build-contexts`. A finished or stopped
    chain leaves them behind.
 2. `dangling`: untagged images (`nerdctl image prune -f`, without `-a`).
 3. `volumes`: unused volumes. It keeps compose volumes, which hold a stack's
-   data such as models and chats, and every volume whose name marks a compile
-   cache (`sccache`, `ccache`, `cargo`, `uv-cache`).
+   data such as models and chats. It keeps every volume whose name marks a
+   compile cache (`sccache`, `ccache`, `cargo`, `uv-cache`, a `-uv` suffix).
+   It keeps every `-build` volume. A full disk never wipes them.
 4. `layers`: `prune-safe.sh` with `PRUNE_KEEP_GB=120`. The cachemounts survive,
    and the script proves it.
 5. `published`: a local `ghcr.io` tag whose digest ghcr.io still serves, so a
