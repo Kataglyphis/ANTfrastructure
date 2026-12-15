@@ -88,7 +88,7 @@ for kind in c cpp; do
   t_assert_eq 0 "${cache_status}"
   t_assert_ok test -s "${cache_case_output}/fixture.o"
   t_assert_eq 2 "$(grep -c '^cache-compile$' "${cache_case_output}/calls")"
-  t_assert_contains "${cache_output}" 'compiling directly'
+  t_assert_contains "${cache_output}" 'sccache failed twice on its own account'
   t_assert_contains "${cache_output}" 'parent-address=/tmp/sccache-'
   t_assert_eq 'command_status=0' "$(head -n 1 "${cache_case_output}/fixture-cache/exit-status.txt")"
   t_case "${kind}: compiler failures retain their raw status without a direct retry"
