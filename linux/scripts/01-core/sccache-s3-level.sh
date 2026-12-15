@@ -128,6 +128,14 @@ except OSError:
     sys.exit(1)' "$1" 2>/dev/null
 }
 
+# opendal logs a failed S3 write at warn, which an empty or unset SCCACHE_LOG hides; the drain re-puts each write from those lines.
+_sccache_s3_log_filter() {
+  case ",${SCCACHE_LOG:-}," in
+    *,opendal*) printf '%s\n' "${SCCACHE_LOG}" ;;
+    *) printf '%s\n' "${SCCACHE_LOG:-error},opendal::services=warn" ;;
+  esac
+}
+
 # Starts the server, with the S3 level when the RUN has its secret; the key stays out of the build's own environment.
 sccache_start_server() {
   local -a s3=()
@@ -148,7 +156,7 @@ sccache_start_server() {
   sccache_s3_env s3 why
   if [ "${#s3[@]}" -gt 0 ]; then
     # The client can exit 0 after giving up on a server that is still checking its levels.
-    if out="$(env "${s3[@]}" sccache --start-server 2>&1)" && ! grep -qE 'Timed out waiting for server startup|Server startup failed' <<<"${out}"; then
+    if out="$(env "${s3[@]}" SCCACHE_LOG="$(_sccache_s3_log_filter)" sccache --start-server 2>&1)" && ! grep -qE 'Timed out waiting for server startup|Server startup failed' <<<"${out}"; then
       _sccache_s3_log "sccache levels: disk ${SCCACHE_DIR:-} -> s3 $(printf '%s\n' "${s3[@]}" | sed -n 's/^SCCACHE_ENDPOINT=//p')"
       _sccache_s3_set_state s3
       return 0
@@ -207,12 +215,26 @@ _sccache_error_log() {
   printf '%s\n' "${log}"
 }
 
+# <log>: opendal's line for each failed S3 write; a read that missed logs "read failed" and is no failed write.
+_sccache_s3_failed_write_lines() {
+  grep -E 'service=s3 name=[^ ]* path=[A-Za-z0-9_./-]+[^:]*: write (close |abort )?failed' "$1" 2>/dev/null || true
+}
+
+# <log>: its failed-write lines, else any level or S3 line, since a server older than 0.21 words them otherwise.
+_sccache_s3_reason_lines() {
+  if _sccache_s3_failed_write_lines "$1" | grep -q .; then
+    _sccache_s3_failed_write_lines "$1" | cut -c1-300
+  else
+    grep -iE -e 's3|level|upload|write' "$1" 2>/dev/null || true
+  fi
+}
+
 # The server log's last level or S3 lines, since the drain's tally only counts failed writes.
 _sccache_s3_failure_reason() {
-  local log lines
+  local log reason
   log="$(_sccache_error_log)"
-  lines="$(grep -iE -e 's3|level|upload|write' "${log}" 2>/dev/null | tail -n 5 || true)"
-  printf 'sccache-drain| failed writes; %s says:\n%s\n' "${log}" "${lines:-nothing about levels or S3}" >&2
+  reason="$(_sccache_s3_reason_lines "${log}" | tail -n 5)"
+  printf 'sccache-drain| failed writes; %s says:\n%s\n' "${log}" "${reason:-nothing about levels or S3}" >&2
 }
 
 # <PUT> <s3 path> <file> <NAME=value>...: one SigV4 request with the standard library (the images carry no S3 client); 0 on 2xx.
@@ -265,9 +287,9 @@ _sccache_s3_put() {
   _sccache_s3_request PUT "$@"
 }
 
-# A failed S3 write leaves the object on the disk level only (sccache does not retry); re-put each one the server log names, 1 when any stays on disk only.
+# <failed>: a failed S3 write leaves the object on the disk level only (sccache does not retry); re-put each one the server log names, 1 when any stays on disk only or the log names fewer than failed.
 _sccache_s3_reupload_failed() {
-  local log disk="${SCCACHE_DIR:-/var/cache/sccache}" path key file n=0 ok=0
+  local failed="${1:-0}" log disk="${SCCACHE_DIR:-/var/cache/sccache}" path key file n=0 ok=0
   log="$(_sccache_error_log)"
   local -a env=()
   sccache_s3_env env
@@ -285,9 +307,13 @@ _sccache_s3_reupload_failed() {
       continue
     fi
     if _sccache_s3_put "${path}" "${file}" "${env[@]}"; then ok=$((ok + 1)); fi
-  done < <(grep -oE 'service=s3 name=[^ ]+ path=[A-Za-z0-9_./-]+' "${log}" 2>/dev/null | sed 's/.*path=//' | sort -u)
+  done < <(_sccache_s3_failed_write_lines "${log}" | grep -oE ' path=[A-Za-z0-9_./-]+' | sed 's/^ path=//' | sort -u)
   printf 'sccache-drain| re-uploaded %d of %d failed write(s) from the disk level\n' "${ok}" "${n}" >&2
-  # A log that names none of the failed writes leaves them all on disk.
+  # A write the log does not name stays on disk only, so naming fewer than the stats count fails too.
+  if [ "${n}" -lt "${failed}" ]; then
+    printf 'sccache-drain| the server log names %d of %d failed write(s)\n' "${n}" "${failed}" >&2
+    return 1
+  fi
   if [ "${n}" -gt 0 ] && [ "${ok}" -eq "${n}" ]; then return 0; fi
   return 1
 }
@@ -314,7 +340,7 @@ sccache_s3_drain() {
         printf 'sccache-drain| every upload done after %d s (%s)\n' "${now}" "${tally}" >&2
         if [ "${failed:-0}" -ne 0 ]; then
           _sccache_s3_failure_reason
-          _sccache_s3_reupload_failed || left="${failed}"
+          _sccache_s3_reupload_failed "${failed}" || left="${failed}"
         fi
         break
       fi

@@ -246,6 +246,7 @@ Common development targets:
    shared-script-libraries
    slang-shader-compilation
    python-ci
+   cmake-product-build
    python-app-bundles
    branch-and-release-strategy
    gpu-artifact-receipts

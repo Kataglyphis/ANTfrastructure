@@ -93,6 +93,21 @@ out="$(_start ok)"
 t_assert_contains "${out}" "sccache levels: disk"
 t_assert_contains "${out}" "shell key=none"
 t_assert_eq "start uds=${WORK}/no.sock key=GKtest chain=disk,s3" "$(cat "${WORK}/calls")"
+
+t_case "the S3 server logs opendal's warnings, where sccache 0.21 reports a failed write, and keeps a filter it was given"
+_fake_sccache ok '{}'
+sed -i '4i [ "$1" != --start-server ] || echo "log=${SCCACHE_LOG-unset}" >> "${DIR}/.log"' "${WORK}/bin/sccache"
+_logvar() {
+  rm -f "${WORK}/.log"
+  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="${WORK}/no.sock" bash -c \
+    'source "$1"; sccache_s3_endpoint_reachable() { return 0; }; sccache_start_server' _ "${LIB}" >/dev/null 2>&1
+  tail -n 1 "${WORK}/.log" 2>/dev/null || echo "log=none"
+}
+_secret "${FULL[@]}"
+t_assert_eq "log=error,opendal::services=warn" "$(unset SCCACHE_LOG; _logvar)" "unset: errors as before, plus opendal's warnings"
+t_assert_eq "log=error,opendal::services=warn" "$(SCCACHE_LOG='' _logvar)" "empty: the same, not error-only"
+t_assert_eq "log=sccache=debug,opendal::services=warn" "$(SCCACHE_LOG=sccache=debug _logvar)" "a debug filter gains opendal's warnings"
+t_assert_eq "log=opendal=trace" "$(SCCACHE_LOG=opendal=trace _logvar)" "a filter that names opendal stays as given"
 t_assert_eq "s3" "$(cat "${STATE}" 2>/dev/null)" "the drain learns the server took the S3 level"
 
 t_case "a server that will not start with the S3 level is restarted on disk alone"
@@ -265,6 +280,28 @@ _out="$(SCCACHE_S3_SECRET_FILE="${WORK}/secret-s3" SCCACHE_DIR="${WORK}/disk" SC
 t_assert_contains "${_out}" "re-upload: ffff${_key:4:8} is not on the disk level" "a key the disk level evicted is named, not invented"
 t_assert_contains "${_out}" "re-uploaded 2 of 3 failed write(s)" "a compile object (k0/k1/key on disk, k0/k1/k2/key in S3) and a preprocessor entry (its full path on both) are both found"
 t_assert_contains "$(cat "${WORK}/s3/put" 2>/dev/null)" "/sccache/preprocessor/b/4/b/b4${_key:2} " "the preprocessor entry went up under its S3 path"
+t_case "sccache 0.21's warn line for a failed write is re-put; a missed read is not a failed write; naming fewer than the stats count fails"
+_k2="c66$(printf '%061d' 7)"
+mkdir -p "${WORK}/disk/c/6"
+printf 'object two' > "${WORK}/disk/c/6/${_k2}"
+rm -f "${WORK}/s3/put"
+{
+  printf '[2026-12-14T19:04:45Z WARN  opendal::services] service=s3 name=sccache path=c/6/6/%s range=0-: read failed NotFound (permanent) at read, context: { uri: http://h/sccache/c/6/6/%s }\n' "${_k2}" "${_k2}"
+  printf '[2026-12-14T19:04:45Z WARN  opendal::services] service=s3 name=sccache path=0/0/0/%s range=0-: read failed NotFound (permanent) at read\n' "000$(printf '%061d' 1)"
+  printf '[2026-12-14T19:06:15Z WARN  opendal::services] service=s3 name=sccache path=c/6/6/%s written=544: write close failed RateLimited (temporary) at write, context: { uri: http://h/sccache/c/6/6/%s, response: Parts { status: 503 }, service: s3, path: c/6/6/%s, written: 544 } => S3Error { code: "SlowDown" }\n' "${_k2}" "${_k2}" "${_k2}"
+} > "${WORK}/sccache-021.log"
+_out="$(SCCACHE_S3_SECRET_FILE="${WORK}/secret-s3" SCCACHE_DIR="${WORK}/disk" SCCACHE_ERROR_LOG="${WORK}/sccache-021.log" _drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 2 0),$(level 'L1 (s3)' 1 1)]}}")"
+t_assert_contains "${_out}" "re-uploaded 1 of 1 failed write(s) from the disk level" "the WARN RateLimited line is found: ${_out}"
+t_assert_contains "${_out}" "write close failed RateLimited" "the reason quotes the write line"
+t_assert_eq 0 "$(grep -c 'read failed NotFound' <<<"${_out}")" "a missed read is not a reason"
+t_assert_contains "$(cat "${WORK}/s3/put" 2>/dev/null)" "/sccache/c/6/6/${_k2} " "the object went up under its S3 path"
+t_assert_eq 1 "$(wc -l < "${WORK}/s3/put" 2>/dev/null | tr -d ' ')" "one PUT: the two missed reads are not re-put"
+_out="$(SCCACHE_S3_SECRET_FILE="${WORK}/secret-s3" SCCACHE_DIR="${WORK}/disk" SCCACHE_ERROR_LOG="${WORK}/sccache-021.log" _drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 4 0),$(level 'L1 (s3)' 1 3)]}}")"
+t_assert_contains "${_out}" "the server log names 1 of 3 failed write(s)" "two failures the log does not name: ${_out}"
+_secret "${FULL[@]}"
+_out="$(printf 's3\n' > "${STATE}"; SCCACHE_S3_SECRET_FILE="${WORK}/secret-s3" SCCACHE_DIR="${WORK}/disk" SCCACHE_ERROR_LOG="${WORK}/sccache-021.log" _drain "{\"stats\":{\"compile_requests\":9,\"multi_level\":[$(lv 'L0 (disk)' 0 4 4 0),$(lv 'L1 (s3)' 0 4 1 3)]}}"; echo "rc=$?")"
+t_assert_contains "${_out}" "FAIL: 3 write(s) to the S3 level failed and the re-upload did not recover them all" "re-putting the one named write does not pass three failures"
+t_assert_contains "${_out}" "rc=1"
 kill "${_s3pid}" 2>/dev/null || true
 _out="$(SCCACHE_S3_SECRET_FILE="${WORK}/none" SCCACHE_DIR="${WORK}/disk" SCCACHE_ERROR_LOG="${WORK}/sccache.log" _drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 2 0),$(level 'L1 (s3)' 1 1)]}}")"
 t_assert_contains "${_out}" "no S3 level in this RUN, so nothing to re-upload" "without the secret the drain only reports"
