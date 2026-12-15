@@ -6,7 +6,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/test-harness.sh"
 
 box="${work}/box"
 mkdir -p "${box}/host-config" "${box}/scripts/01-core" "${work}/bin"
-cp "${repo}/linux/host-config/reclaim-build-space.sh" "${box}/host-config/"
+cp "${repo}/linux/host-config/reclaim-build-space.sh" "${repo}/linux/host-config/reclaim-work-clones.sh" \
+  "${repo}/linux/host-config/reclaim-windows-space.sh" "${box}/host-config/"
 cp "${repo}/linux/scripts/01-core/disk-guard.sh" "${repo}/linux/scripts/01-core/chain-lifecycle.sh" \
   "${repo}/linux/scripts/01-core/runtime-push.sh" "${box}/scripts/01-core/"
 calls="${work}/calls"

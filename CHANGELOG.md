@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — The daily reclaim removes finished work clones and watches the Windows drive from WSL
+
+- `reclaim-build-space.sh --work-clones` (new `linux/host-config/reclaim-work-clones.sh`) removes a clone in `~/.cache/*/` (or `--clone-root`) only when it is merged into origin's default branch or deleted on origin, clean, pushed, unwritten for 3 days, used by no process and mounted by no running container. Its own `<name>-sccache` and `<name>-build` volumes go with it. Origin is read with `ls-remote` and a quarantined fetch under a timeout; a failure keeps the clone. `~/GitHub` is never touched.
+- `--windows` (new `linux/host-config/reclaim-windows-space.sh`) acts below 100 GB free on `/mnt/c`: `Clear-DiskSpace.ps1 -UserScopeOnly`, then unused Windows container cache and images through `docker.exe` when its engine runs Windows containers. A Windows build or a running Windows container skips it; it never compacts the WSL disk or stops WSL. It logs to the journal and to `claude-logs`.
+- `Clear-DiskSpace.ps1` gains `-UserScopeOnly`, `-BuildTreeRoot`, `-BuildTreeLeaf` and `-BuildTreeOlderThanDays`; a build tree is aged by its newest file.
+- The timer runs both steps (`--min-free-gb=300 --work-clones --windows`). New suites `test-reclaim-work-clones.sh`, `test-reclaim-windows-space.sh` and `DiskCleanup.UserScope.Tests.ps1`; new mutants. Docs: [`linux-host-setup.md` § B7a](docs/linux-host-setup.md#b7a-automatic-reclaim).
+
 ## 2026-12-14 — The chain autopilot
 
 - New `linux/scripts/chain-autopilot.sh` (owner directive): builds develop's tip one arch at a time, and publishes each green wrapper while the next chain runs.

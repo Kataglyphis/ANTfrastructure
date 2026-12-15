@@ -24,6 +24,15 @@ param(
     # Only renamed container stores; daemon GC is always disabled.
     [switch]$StoreHusksOnly,
 
+    # Only what an unelevated user may delete: user temp, this checkout's scratch and -BuildTreeRoot; daemon GC is disabled.
+    [switch]$UserScopeOnly,
+
+    # Checkouts whose stale build trees go; ';' separates several, because -File binds a list as one string.
+    [string[]]$BuildTreeRoot = @(),
+    [string[]]$BuildTreeLeaf = @('build-clangcl-*'),
+    [ValidateRange(1, 3650)]
+    [int]$BuildTreeOlderThanDays = 3,
+
     # Restrict this run to explicitly selected Stevedore image tags and/or regular BuildKit cache.
     [switch]$StevedoreOnly,
     [string[]]$ImageTag = @(),
@@ -47,17 +56,27 @@ Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostElevation.Common.p
 
 # The allowlist, root plus leaf pattern per rule, is the whole security boundary: adding a rule is a reviewed change.
 function Get-ReclaimRules {
-    param([int]$TempAgeDays = 7, [switch]$StoreHusksOnly)
+    param([int]$TempAgeDays = 7, [switch]$StoreHusksOnly, [switch]$UserScopeOnly,
+        [string[]]$BuildTreeRoot = @(), [string[]]$BuildTreeLeaf = @('build-clangcl-*'), [int]$BuildTreeAgeDays = 3)
 
     $repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
 
-    $rules = @(
+    $rules = @()
+    if (-not $UserScopeOnly) {
+        $rules += @(
         # --- dead container-store husks (renamed aside, never read again) ---
         @{ Root = 'C:\ProgramData'; Leaf = 'containerd.bak-*'; Kind = 'Directory'; MinAgeDays = 0; What = 'containerd store husk' }
         @{ Root = 'C:\ProgramData'; Leaf = 'buildkitd.bak-*'; Kind = 'Directory'; MinAgeDays = 0; What = 'buildkitd store husk' }
         @{ Root = 'C:\ProgramData'; Leaf = 'Docker.bak-*'; Kind = 'Directory'; MinAgeDays = 0; What = 'docker store husk' }
-    )
-    if (-not $StoreHusksOnly) {
+        )
+    }
+    if ($UserScopeOnly) {
+        $rules += @(
+        @{ Root = $env:TEMP; Leaf = '*'; Kind = 'Any'; MinAgeDays = $TempAgeDays; What = 'user temp' }
+        @{ Root = (Join-Path $repoRoot 'out'); Leaf = 'build-logs-*'; Kind = 'Any'; MinAgeDays = 3; What = 'archived build logs' }
+        @{ Root = (Join-Path $repoRoot 'out'); Leaf = 'probe-*'; Kind = 'Directory'; MinAgeDays = 3; What = 'diagnostic probe scratch' }
+        )
+    } elseif (-not $StoreHusksOnly) {
         $rules += @(
         @{ Root = 'C:\ProgramData\kataglyphis'; Leaf = 'logs-*'; Kind = 'Any'; MinAgeDays = 7; What = 'rotated host-tool logs' }
 
@@ -69,6 +88,12 @@ function Get-ReclaimRules {
         @{ Root = (Join-Path $repoRoot 'out'); Leaf = 'build-logs-*'; Kind = 'Any'; MinAgeDays = 3; What = 'archived build logs' }
         @{ Root = (Join-Path $repoRoot 'out'); Leaf = 'probe-*'; Kind = 'Directory'; MinAgeDays = 3; What = 'diagnostic probe scratch' }
         )
+    }
+    # A build tree is aged by its newest file, since a build rewrites files deep inside and not the top folder.
+    foreach ($root in $BuildTreeRoot) {
+        foreach ($leaf in $BuildTreeLeaf) {
+            $rules += @{ Root = $root; Leaf = $leaf; Kind = 'Directory'; MinAgeDays = $BuildTreeAgeDays; AgeByNewest = $true; What = 'stale build tree' }
+        }
     }
 
     # A rule without a root is dropped, never resolved against the current directory.
@@ -129,6 +154,34 @@ function Get-EntrySizeGB {
     } catch { return 0.0 }
 }
 
+function Get-NewestWriteTime {
+    # The newest write under a folder, the folder included; $null when any part cannot be read.
+    param([Parameter(Mandatory)][string]$Path)
+    try {
+        $self = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        $newest = $self.LastWriteTime
+        foreach ($item in @(Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction Stop)) {
+            if ($item.LastWriteTime -gt $newest) { $newest = $item.LastWriteTime }
+        }
+        return $newest
+    } catch { return $null }
+}
+
+function Split-ReclaimList {
+    # One value per entry, from repeated values and ';'-joined ones alike.
+    param([AllowEmptyCollection()][string[]]$Values)
+    return @($Values | ForEach-Object { $_ -split ';' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+function Assert-BuildTreeRoots {
+    # A build-tree root must be a checkout and below every protected root, or its build-* children are someone's data.
+    param([AllowEmptyCollection()][string[]]$Roots)
+    foreach ($root in $Roots) {
+        if (Test-Protected $root) { throw "Build-tree root is or holds a protected root: $root" }
+        if (-not (Test-Path -LiteralPath (Join-Path $root '.git'))) { throw "Build-tree root is not a git checkout: $root" }
+    }
+}
+
 function Get-ReclaimPlan {
     # Resolves the given rule table into candidates, so tests can pass their own.
     param([Parameter(Mandatory)][object[]]$Rules)
@@ -143,7 +196,10 @@ function Get-ReclaimPlan {
         $hits = @(Get-ChildItem @params)
 
         foreach ($h in $hits) {
-            $ageDays = ($now - $h.LastWriteTime).TotalDays
+            $newest = if ($rule['AgeByNewest']) { Get-NewestWriteTime -Path $h.FullName } else { $h.LastWriteTime }
+            # An unreadable tree may hide a fresh file, so it is no candidate.
+            if ($null -eq $newest) { continue }
+            $ageDays = ($now - $newest).TotalDays
             if ($ageDays -lt $rule.MinAgeDays) { continue }
             $plan += [pscustomobject]@{
                 Path    = $h.FullName
@@ -374,7 +430,7 @@ function Assert-StevedoreSelectors {
 }
 
 function Invoke-StevedoreOnlyMode {
-    if ($AllowDuringBuild -or $NoDaemonPrune -or $StoreHusksOnly) { throw 'StevedoreOnly cannot be combined with other cleanup selectors.' }
+    if ($AllowDuringBuild -or $NoDaemonPrune -or $StoreHusksOnly -or $UserScopeOnly -or $BuildTreeRoot.Count) { throw 'StevedoreOnly cannot be combined with other cleanup selectors.' }
     $targets = @(Get-StevedoreTargets -Tags $ImageTag -Ids $ExpectedImageId)
     $containers = @(Get-StevedoreTargets -Tags $ContainerId -Ids $ExpectedContainerImageId -Container)
     $bin = Join-Path $env:ProgramFiles 'Stevedore\bin'
@@ -387,9 +443,20 @@ function Invoke-StevedoreOnlyMode {
 function Invoke-FreeDiskSpace {
     Assert-StevedoreSelectors -Selected ([bool]$StevedoreOnly) -BoundParameters $script:cleanupBoundParameters
     if ($StevedoreOnly) { return (Invoke-StevedoreOnlyMode) }
+    if ($StoreHusksOnly -and $UserScopeOnly) {
+        Write-HostMaintenanceMessage 'StoreHusksOnly and UserScopeOnly select different rules; pick one.' 'Red'
+        return 2
+    }
+    $buildRoots = @(Split-ReclaimList -Values $BuildTreeRoot)
+    try { Assert-BuildTreeRoots -Roots $buildRoots } catch {
+        Write-HostMaintenanceMessage ('REFUSING THE WHOLE RUN: ' + $_.Exception.Message) 'Red'
+        return 2
+    }
     Write-HostMaintenanceMessage '== resolving the allowlist ==' 'Cyan'
-    $daemonPrune = -not ($NoDaemonPrune -or $StoreHusksOnly)
-    $plan = @(Get-ReclaimPlan -Rules (Get-ReclaimRules -TempAgeDays $TempOlderThanDays -StoreHusksOnly:$StoreHusksOnly))
+    $daemonPrune = -not ($NoDaemonPrune -or $StoreHusksOnly -or $UserScopeOnly)
+    $plan = @(Get-ReclaimPlan -Rules (Get-ReclaimRules -TempAgeDays $TempOlderThanDays -StoreHusksOnly:$StoreHusksOnly `
+        -UserScopeOnly:$UserScopeOnly -BuildTreeRoot $buildRoots -BuildTreeLeaf (Split-ReclaimList -Values $BuildTreeLeaf) `
+        -BuildTreeAgeDays $BuildTreeOlderThanDays))
 
     # Fail closed: one target on a protected root means the resolution is wrong, so nothing runs.
     foreach ($t in $plan) {

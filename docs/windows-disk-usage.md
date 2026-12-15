@@ -4,6 +4,11 @@ Part of [Windows host setup](windows-host-setup.md). Read this when a Windows bu
 drive runs low, before anything is deleted. The procedure is the same on every PC; the numbers in
 the last section are one machine's snapshot and only illustrate the pattern.
 
+On a WSL host, the distro's daily reclaim watches C: and runs the unelevated part of
+`Clear-DiskSpace.ps1` below 100 GB free
+([linux-host-setup.md § B7a](linux-host-setup.md#b7a-automatic-reclaim)). The procedure below
+is for what it leaves.
+
 ## Procedure
 
 1. **Measure first, read-only.** Run the report as Administrator. It deletes nothing:
@@ -33,7 +38,11 @@ the last section are one machine's snapshot and only illustrate the pattern.
 4. **Reclaim only through the sanctioned script.** `windows/scripts/host/Clear-DiskSpace.ps1`
    is allow-listed and dry by default (`-Apply` deletes). It is the only filesystem reclaim path.
    Read its header first. Its allowlist covers dead `*.bak-<stamp>` store husks (for example
-   `Docker.bak-*`), rotated host-tool logs, and age-gated temp files.
+   `Docker.bak-*`), rotated host-tool logs, and age-gated temp files. `-UserScopeOnly` keeps to
+   what needs no elevation: user temp, this checkout's scratch, and the stale build trees of each
+   `-BuildTreeRoot` checkout (`-BuildTreeLeaf`, default `build-clangcl-*`; aged by the newest file,
+   `-BuildTreeOlderThanDays`, default 3). `-File` binds a list as one string, so several roots or
+   leaves are joined with `;`.
 
 5. **Compact virtual disks after freeing space.** A VHDX keeps the space it once used. Shrink it
    with `windows/scripts/host/Optimize-HostVhdx.ps1` (Administrator, WSL and Docker stopped).
@@ -99,4 +108,6 @@ deciding anything.
 
 - [windows-host-setup.md § Host disk reclaim](windows-host-setup.md#host-disk-reclaim): the rules
   for the sanctioned reclaim script and the protected roots.
+- [linux-host-setup.md § B7a](linux-host-setup.md#b7a-automatic-reclaim): the automatic reclaim
+  from WSL, its Windows step and its dry run.
 - [windows-script-reference.md](windows-script-reference.md): the per-script reference.

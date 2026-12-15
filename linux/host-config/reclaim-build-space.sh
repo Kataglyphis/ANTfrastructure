@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes stale build trees, then frees build space step by step until the floor is met; never while a build runs: docs/linux-host-setup.md#b7a-automatic-reclaim
+# Removes stale build trees and finished work clones, frees build space step by step until each floor is met; never while a build runs: docs/linux-host-setup.md#b7a-automatic-reclaim
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -7,6 +7,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${HERE}/../scripts/01-core/disk-guard.sh"
 # shellcheck source=../scripts/01-core/runtime-push.sh
 source "${HERE}/../scripts/01-core/runtime-push.sh"
+# shellcheck source=reclaim-work-clones.sh
+source "${HERE}/reclaim-work-clones.sh"
+# shellcheck source=reclaim-windows-space.sh
+source "${HERE}/reclaim-windows-space.sh"
 
 MIN_FREE_GB=300
 ALWAYS=0
@@ -21,11 +25,16 @@ CONTEXT_ROOTS=(
   "${RUNTIME_CONTEXT_ROOT:-${XDG_CACHE_HOME:-${HOME}/.cache}/opencode/runtime-build-contexts}"
 )
 STEPS=(reclaim_handoffs reclaim_dangling reclaim_volumes reclaim_layers reclaim_published reclaim_exports)
+# The opt-in steps: --work-clones and --windows, each with its own options.
+WORK_CLONES=0
+WINDOWS=0
 # Run first, at any free space and beside unrelated containers: a finished build tree is waste either way.
 AGE_STEPS=(reclaim_stale_build_trees)
 
 usage() {
   printf 'usage: reclaim-build-space.sh [--min-free-gb=N] [--always] [--dry-run] [--export-age-days=N] [--build-tree-age-days=N] [--build-volume=NAME]...\n' >&2
+  printf '         [--work-clones] [--clone-root=DIR]... [--clone-age-days=N] [--clone-fetch-timeout=SECONDS]\n' >&2
+  printf '         [--windows] [--windows-min-free-gb=N] [--windows-drive=DIR] [--windows-build-root=DIR]... [--windows-build-leaf=PATTERN]... [--windows-log-dir=DIR]\n' >&2
   exit 2
 }
 
@@ -41,12 +50,25 @@ parse_args() {
       --build-volume=?*) BUILD_VOLUMES+=("${arg#*=}") ;;
       --always) ALWAYS=1 ;;
       --dry-run) DRY=1 ;;
+      --work-clones) WORK_CLONES=1 ;;
+      --clone-root=?*) WORK_CLONES=1; CLONE_ROOTS+=("${arg#*=}") ;;
+      --clone-age-days=*) WORK_CLONES=1; CLONE_AGE_DAYS="${arg#*=}" ;;
+      --clone-fetch-timeout=*) WORK_CLONES=1; CLONE_FETCH_TIMEOUT="${arg#*=}" ;;
+      --windows) WINDOWS=1 ;;
+      --windows-min-free-gb=*) WINDOWS=1; WINDOWS_MIN_FREE_GB="${arg#*=}" ;;
+      --windows-drive=?*) WINDOWS=1; WINDOWS_DRIVE="${arg#*=}" ;;
+      --windows-build-root=?*) WINDOWS=1; WINDOWS_BUILD_ROOTS+=("${arg#*=}") ;;
+      --windows-build-leaf=?*) WINDOWS=1; WINDOWS_BUILD_LEAVES+=("${arg#*=}") ;;
+      --windows-log-dir=?*) WINDOWS=1; WINDOWS_LOG_DIR="${arg#*=}" ;;
       *) usage ;;
     esac
   done
   _disk_guard_positive_integer "${MIN_FREE_GB}" || usage
   _disk_guard_positive_integer "${EXPORT_AGE_DAYS}" || usage
   _disk_guard_positive_integer "${BUILD_TREE_AGE_DAYS}" || usage
+  _disk_guard_positive_integer "${CLONE_AGE_DAYS}" || usage
+  _disk_guard_positive_integer "${CLONE_FETCH_TIMEOUT}" || usage
+  _disk_guard_positive_integer "${WINDOWS_MIN_FREE_GB}" || usage
 }
 
 # Runs the command, or only prints it under --dry-run.
@@ -240,14 +262,20 @@ main() {
   fi
   before="$(free_gb)"
   say "${before:-?}G free, floor ${MIN_FREE_GB}G$([ "${ALWAYS}" = 1 ] && printf ' (--always)')$([ "${DRY}" = 1 ] && printf ' (--dry-run)')"
+  [ "${WORK_CLONES}" = 0 ] || AGE_STEPS+=(reclaim_work_clones)
   for step in "${AGE_STEPS[@]}"; do
     say "step ${step#reclaim_} (age-based: runs at any free space)"
     "${step}"
   done
+  if [ "${WINDOWS}" = 1 ]; then
+    # Its own drive, floor and build check: a Linux container does not touch Windows' stores.
+    say "step windows_space (its own floor: ${WINDOWS_MIN_FREE_GB}G on ${WINDOWS_DRIVE})"
+    reclaim_windows_space
+  fi
   if [ -n "${busy}" ]; then
     say "SKIPPED the floor-driven steps: a container is running:"
     printf '%s\n' "${busy}" | sed 's/^/  /'
-    return 0
+    return "$(windows_rc 0)"
   fi
   for step in "${STEPS[@]}"; do
     if floor_met; then say "floor met; stopping before ${step#reclaim_}"; break; fi
@@ -260,7 +288,7 @@ main() {
     say "STILL BELOW the ${MIN_FREE_GB}G floor after every step; the rest is the owner's call (bash linux/host-config/disk-hogs.sh)"
     return 3
   fi
-  return 0
+  return "$(windows_rc 0)"
 }
 
 main "$@"
