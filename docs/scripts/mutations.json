@@ -79379,6 +79379,14 @@
   "why": "the staged graphs would be on no page"
  },
  {
+  "id": "agents-drift.site-address",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    if re.search(rf\"\\]\\(https://[^/)]+/{re.escape(stem)}\\.html[#)]\", build_list):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh",
+  "why": "a README that links its pages by their site address would name none of them"
+ },
+ {
   "id": "docs-site.markdown-api-reserved",
   "target": "linux/scripts/stage_markdown_site.py",
   "find": "    if api and any(p.startswith(\"api/\") for p in pages):",
