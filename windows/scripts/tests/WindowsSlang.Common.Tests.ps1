@@ -32,23 +32,11 @@ Describe 'WindowsSlang.Common' {
 
     function New-SlangFixtureCompiler {
       param([string]$Workspace, [string]$Wgsl)
-      $scriptPath = Join-Path $Workspace ("slangc-" + [IO.Path]::GetFileNameWithoutExtension($Wgsl) + '.cmd')
-      [IO.File]::WriteAllLines($scriptPath, @(
-        '@echo off',
-        'if "%~1"=="-version" (',
-        '  echo 2026.8',
-        '  exit /b 0',
-        ')',
-        ':seek',
-        'if "%~1"=="-o" goto emit',
-        'if "%~1"=="" exit /b 2',
-        'shift',
-        'goto seek',
-        ':emit',
-        "copy /Y `"$Wgsl`" `"%~2`" >nul",
-        'exit /b %errorlevel%'
-      ), [Text.Encoding]::ASCII)
-      return $scriptPath
+      return New-TestPwshTool -Directory $Workspace -Name ('slangc-' + [IO.Path]::GetFileNameWithoutExtension($Wgsl)) -Body @(
+        "if (`$args[0] -eq '-version') { '2026.8'; exit 0 }"
+        "`$at = [array]::IndexOf(`$args, '-o'); if (`$at -lt 0) { exit 2 }"
+        "Copy-Item -LiteralPath '$Wgsl' -Destination `$args[`$at + 1] -Force"
+      )
     }
 
     function New-SlangFixtureManifestPair {
@@ -329,7 +317,7 @@ Describe 'WindowsSlang.Common' {
       }
       $goodCompiler = New-SlangFixtureCompiler -Workspace $script:root -Wgsl $script:goodWgsl
       $badCompiler = New-SlangFixtureCompiler -Workspace $script:root -Wgsl $script:badWgsl
-      $target = Join-Path $destination 'crate\owned.wgsl'
+      $target = Join-Path $destination 'crate' 'owned.wgsl'
 
       InModuleScope WindowsSlang.Common -Parameters @{
         Root = $root; Stage = $stage; Destination = $destination; Manifest = $manifest
