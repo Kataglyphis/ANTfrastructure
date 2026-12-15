@@ -3125,6 +3125,51 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
         resolved to one owner each first, so the check went on with no allowlist row.
       - Let `agents-drift` also check from docs to tree, so a deleted package the docs still name fails.
       2026-12-08: the code-quality-tooling page is split into topic pages (PR #621). The failure-modes, windows-builds and dependency-updates splits are PRs #625, #627 and #628 (merged 2026-12-09). The next docs phases follow their merge.
+      2026-12-13: the owner's hard cut supersedes the 6000 and 3000 word targets above; the hub `AGENTS.md`
+      is under 3000 words. The rest continues as CON348 and CON349.
+
+- [ ] **CON348 — docs wave 2: one site builder, the API under `/api/`, drift lists out of AGENTS.md** [L, ★★].
+      Owner decisions 2026-12-13 (docs/decisions.md). Starts once the hub's `docs/family-site` and `docs/hard-cut`
+      pull requests are merged.
+      1. Switch OxidANT, OmniAccelerANT, ANThology and jotrockenmitlocken to the shared builder, with the family
+         menu and the rustdoc or dartdoc reference under `/api/` of the same site.
+      2. In every consumer that runs `agents-drift`, move the unit list to `docs/crates.md` (or the repo's
+         equivalent page) and the workflow and console-script list to `docs/ci.md`. Set `[agents] units` and
+         `workflows` in `quality-report.toml`, and link each page from sections 1 and 5.
+      3. Bump each consumer's hub pin to the merged commit, run `verify_doc_prose.py --root . --seed-words` there
+         once, and lower its `AGENTS.md` toward 1500 words.
+      Done when every active consumer builds its site through the shared builder and no consumer `AGENTS.md`
+      carries a drift list.
+
+- [ ] **CON349 — docs wave 3: cut every page over 3000 words** [L, ★★]. Owner decision 2026-12-13. Hub first, then
+      each consumer after its `--seed-words`. Split a page by topic or delete its history (git and the CHANGELOG keep
+      it), lower its `words` row in the same commit, and delete the row once the page fits. The hub's pages over
+      the ceiling, with their words when the ceiling went on:
+      `docs/shared-script-libraries.md` 27595, `docs/linux-accelerator-images.md` 26053,
+      `docs/cross-build-verification.md` 23158, `docs/build-cache-tiers.md` 21816,
+      `docs/consumer-image-contract.md` 20712, `docs/linux-cross-failures.md` 19900, `docs/linux-cross-builds.md`
+      18541, `docs/windows-cross-builds.md` 18514, `docs/geniex-local-ai-setup.md` 5802, `docs/windows-rocm.md`
+      16735, `docs/windows-build-lanes.md` 15676, `docs/windows-failures.md` 15017, `docs/local-proof-workflows.md`
+      13568, `docs/windows-build-invariants.md` 13529, `docs/windows-build-resources.md` 12259,
+      `docs/third-party-licenses.md` 11987, `docs/windows-build-matrix.md` 11931, `docs/linux-host-setup.md` 11073,
+      `docs/windows-host-setup.md` 10366, `docs/onnxruntime-single-source.md` 10127,
+      `docs/windows-sources-and-smoke.md` 9998, `docs/docs-sites.md` 9817, `docs/python-ci.md` 9812,
+      `docs/gate-operations.md` 9193, `docs/dependency-rewrite-driver.md` 8982,
+      `docs/dependency-fleet-and-sources.md` 8441, `docs/dependency-pins-and-lockfiles.md` 8473,
+      `docs/adopting-in-a-new-project.md` 8552, `docs/python-app-bundles.md` 7413, `docs/mutation-gate.md` 7253,
+      `docs/windows-script-reference.md` 7240, `docs/size-and-complexity-gates.md` 6165,
+      `docs/artifact-copy-completeness.md` 6117, `docs/linux-build-basics.md` 6076, `docs/gen1-riscv64-genai.md`
+      5972, `docs/upstreamable-patches.md` 5953, `docs/gate-history.md` 5835, `docs/shell-and-container-gates.md`
+      5722, `docs/cpp-and-python-tooling.md` 5565, `docs/readme-and-docs-gates.md` 5307, `docs/other-failures.md`
+      5240, `docs/windows-container-build-performance.md` 5230, `linux/ansible/README.md` 5034,
+      `docs/gpu-artifact-receipts.md` 4774, `.github/actions/README.md` 4751, `docs/gate-reports.md` 4490,
+      `docs/hailo-support.md` 4259, `docs/vulkan-foreign-arch-sdk.md` 4058, `docs/rancher-desktop-linux-containers.md` 4041,
+      `docs/ftp-deploys.md` 3912, `docs/overview.md` 3714,
+      `docs/build-parallelism-memory-tuning.md` 3694, `docs/duplication-and-knob-contracts.md` 3670,
+      `docs/image-acceptance.md` 3658, `docs/windows-agentic-loop.md` 3555, `docs/language-ai.md` 3406,
+      `linux/sccache-s3/README.md` 3347, `linux/monitoring/README.md` 3233, `cmake/README.md` 3199, `linux/llm-stack/README.md` 3139,
+      `shared/config/README.md` 3048.
+      Done when `docs/scripts/doc-prose.census` holds no `words` row but the `*` row.
 
 - [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py
       --audit-coverage` lists who moves each pin, and every `renovate-local.sh` run prints its brief form. On

@@ -480,7 +480,9 @@ runs under cp1252).
 ## The allowlist contract
 
 Quality fixes must reduce exceptions. Refactor the underlying code before changing an
-allowlist. Adding an entry, increasing a frozen budget, raising a threshold or narrowing
+allowlist. The function-size, complexity, comment-size and masked-declaration lists are empty;
+keep them empty. Never rename variables, reformat a copy or add a suppression to evade a
+duplication finding. Adding an entry, increasing a frozen budget, raising a threshold or narrowing
 scan coverage requires explicit owner authorization. Existing rationales explain the
 current debt; they do not authorize more. Remove an entry when its finding is fixed.
 A duplication report may identify shared syntax rather than shared behavior; inspect

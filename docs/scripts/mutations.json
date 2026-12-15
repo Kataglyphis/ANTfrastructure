@@ -68096,22 +68096,6 @@
   "why": "a drop not written down lets the next change grow back into the gap"
  },
  {
-  "id": "doc-prose.write-never-raises",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "    return {key: min(was, measured[key[0]][key[1]]) for key, was in census.items()",
-  "replace": "    return {key: measured[key[0]][key[1]] for key, was in census.items()",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
-  "why": "--write that raises a row turns the ratchet into a recorder"
- },
- {
-  "id": "doc-prose.stale-rows-fail",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "    stale = sorted({page for page, metric in census if metric not in measured.get(page, {})})",
-  "replace": "    stale: list[str] = []",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
-  "why": "rows of a page that is gone are cover for the next page of that name"
- },
- {
   "id": "doc-prose.malformed-row-refused",
   "target": "linux/scripts/verify_doc_prose.py",
   "find": "        if len(parts) != 3 or parts[1] not in spec.metrics or not re.fullmatch(r\"\\d+(\\.\\d)?\", parts[2]):",
@@ -68166,22 +68150,6 @@
   "replace": "sum(n >= LONG_SENTENCE for n in lengths)",
   "test": "bash linux/scripts/tests/test-doc-prose.sh -k limits",
   "why": "a 30-word sentence is not over 30"
- },
- {
-  "id": "doc-prose.agents-consumer-target",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "AGENTS_TARGET = {True: 6000, False: 3000}",
-  "replace": "AGENTS_TARGET = {True: 6000, False: 3001}",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k agents",
-  "why": "a consumer AGENTS.md targets 3000 words"
- },
- {
-  "id": "doc-prose.agents-hub-target",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "AGENTS_TARGET = {True: 6000, False: 3000}",
-  "replace": "AGENTS_TARGET = {True: 6001, False: 3000}",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k hub",
-  "why": "the hub AGENTS.md targets 6000 words"
  },
  {
   "id": "doc-prose.agents-words-counted",
@@ -78237,6 +78205,204 @@
   "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
  },
  {
+  "id": "doc-prose.write-never-raises",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    rows = {key: min(was, measured[key[0]][key[1]]) for key, was in census.items()",
+  "replace": "    rows = {key: measured[key[0]][key[1]] for key, was in census.items()",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
+  "why": "--write that raises a row turns the ratchet into a recorder"
+ },
+ {
+  "id": "doc-prose.stale-rows-fail",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    stale = sorted({page for page, metric in census if page != ALL_PAGES and metric not in measured.get(page, {})})",
+  "replace": "    stale: list[str] = []",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
+  "why": "rows of a page that is gone are cover for the next page of that name"
+ },
+ {
+  "id": "doc-prose.agents-consumer-target",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "AGENTS_TARGET = {True: 3000, False: 1500}",
+  "replace": "AGENTS_TARGET = {True: 3000, False: 1501}",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k agents",
+  "why": "a consumer AGENTS.md targets 1500 words"
+ },
+ {
+  "id": "doc-prose.agents-hub-target",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "AGENTS_TARGET = {True: 3000, False: 1500}",
+  "replace": "AGENTS_TARGET = {True: 3001, False: 1500}",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k hub",
+  "why": "the hub AGENTS.md targets 3000 words"
+ },
+ {
+  "id": "doc-prose.page-words-counted",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "            metrics[WORDS] = float(len(text.split()))",
+  "replace": "            metrics[WORDS] = 0.0",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "the page ceiling needs every page's real word count"
+ },
+ {
+  "id": "doc-prose.page-word-limit",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "PAGE_WORDS = 3000",
+  "replace": "PAGE_WORDS = 3001",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "a page holds at most 3000 words"
+ },
+ {
+  "id": "doc-prose.words-row-only-falls",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    if row is not None and now > max(row, limit):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "a long page that grows past its words row is the regression the row exists to stop"
+ },
+ {
+  "id": "doc-prose.words-fall-recorded",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    if row is not None and row > limit and now < row:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "a words row left above its page lets the page grow back"
+ },
+ {
+  "id": "doc-prose.older-census-reports",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    strict = hub or WORDS in star",
+  "replace": "    strict = True",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "a consumer's hub pin bump must not turn its existing long pages red"
+ },
+ {
+  "id": "doc-prose.star-row-binds",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    strict = hub or WORDS in star",
+  "replace": "    strict = hub",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "once a consumer seeded the limit, a new page over it must fail"
+ },
+ {
+  "id": "doc-prose.hub-always-binds",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    strict = hub or WORDS in star",
+  "replace": "    strict = WORDS in star",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k hub_words",
+  "why": "the hub holds every page to the limit with or without the all-pages row"
+ },
+ {
+  "id": "doc-prose.star-row-capped",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    if set(star) - {WORDS} or star.get(WORDS, 0) > PAGE_WORDS:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "an all-pages row above 3000 would raise the ceiling for every page"
+ },
+ {
+  "id": "doc-prose.star-row-not-stale",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "page for page, metric in census if page != ALL_PAGES and metric",
+  "replace": "page for page, metric in census if metric",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "the all-pages row measures no page and must not read as stale"
+ },
+ {
+  "id": "doc-prose.seed-words-keeps-rows",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "if WORDS in values and (page, WORDS) not in census and values[WORDS]",
+  "replace": "if WORDS in values and values[WORDS]",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "--seed-words must never raise a row the census already holds"
+ },
+ {
+  "id": "doc-prose.seed-words-once",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    if (ALL_PAGES, WORDS) in census:\n        raise CensusError",
+  "replace": "    if False:\n        raise CensusError",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "a second --seed-words would record today's growth as the new row"
+ },
+ {
+  "id": "doc-prose.seed-words-only-over",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "            if metric != WORDS or value > word_limit(page, {}, hub)}",
+  "replace": "            if True}",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "--seed writes words rows only for pages over the limit; the rest ride the all-pages row"
+ },
+ {
+  "id": "doc-prose.write-drops-met-words-row",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    rows = {key: value for key, value in rows.items() if key[1] != WORDS or value > word_limit(key[0], census, hub)}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k agents",
+  "why": "a words row within the limit would let the page grow back to it"
+ },
+ {
+  "id": "doc-prose.write-keeps-star-row",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "        rows[(ALL_PAGES, WORDS)] = census[(ALL_PAGES, WORDS)]",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "--write must keep the all-pages row, which measures no page"
+ },
+ {
+  "id": "agents-drift.pages-units",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    body, where, path = listing(root, \"units\", body)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "with [agents] units set, the page must carry the unit list"
+ },
+ {
+  "id": "agents-drift.pages-workflows",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    body, where, path = listing(root, \"workflows\", body)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "with [agents] workflows set, the page must carry the workflow and script list"
+ },
+ {
+  "id": "agents-drift.pages-linked",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if page is not None and not links(page, sections(agents).get(number, \"\")):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a section that hands its list to a page must link it, or readers never find the list"
+ },
+ {
+  "id": "agents-drift.pages-link-is-markdown",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    return re.search(rf\"\\]\\(\\s*(?:\\./)?{re.escape(page)}(?:#[^)\\s]*)?\\s*\\)\", text) is not None",
+  "replace": "    return page in text",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a bare path is no link a reader or the site can follow"
+ },
+ {
+  "id": "agents-drift.pages-graded",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    findings += check_links(root, agents)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "the link check must run in the gate"
+ },
+ {
+  "id": "agents-drift.pages-unknown-key",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if key not in AGENTS_PAGES:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a misspelt [agents] key would silently keep the section check"
+ },
+ {
+  "id": "agents-drift.pages-must-exist",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": " or not os.path.isfile(os.path.join(root, page)):",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a page that is not there must stop the gate with its name",
   "id": "cross-build.autopilot-seen-pair-skipped",
   "target": "linux/scripts/chain-autopilot.sh",
   "find": "    [ ! -e \"${AP_STATE}/attempts/${tip}.${arch}\" ] || continue",

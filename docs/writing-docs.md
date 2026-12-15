@@ -13,7 +13,7 @@ gate measures four of them.
 
 | Text | Home |
 |---|---|
-| A rule an agent must not break | `AGENTS.md`, in one or two sentences |
+| A rule an agent must not break, or a canonical command | `AGENTS.md`, in one or two sentences |
 | How something works, how to run it, what breaks | the `docs/` page that owns the topic; [INDEX.md](INDEX.md) names it |
 | What changed, and when | `CHANGELOG.md` |
 | Open work | `BACKLOG.md` |
@@ -21,6 +21,18 @@ gate measures four of them.
 | A family term such as receipt, floor or lane | [glossary.md](glossary.md) |
 
 `AGENTS.md` changes only for a new or changed rule. A README changes only for a new entry point.
+
+## Budgets
+
+| Text | At most |
+|---|---|
+| The hub's `AGENTS.md` | 3000 words |
+| A consumer's `AGENTS.md` | 1500 words |
+| Any other page | 3000 words |
+| A README | 100 lines, 700 words, 160 characters a line ([the README rule](repository-family.md#the-readme-rule)) |
+
+A page over its budget is split by topic or cut; history leaves it, because git and `CHANGELOG.md`
+keep it. A page that was over the budget before the limit has a census row that may only fall.
 
 ## The rules
 
@@ -164,7 +176,8 @@ Fix: <the command or change that fixes it>.
 
 ### A "Common tasks" block for AGENTS.md
 
-It sits near the top of `AGENTS.md`. Each row is an exact command and the place it runs. A command
+It sits in section 5 of a consumer's `AGENTS.md` ([the template](../shared/templates/AGENTS.md.template))
+and near the top of the hub's. Each row is an exact command and the place it runs. A command
 that needs the CI image says so, through `run-in-ci-image.sh`
 ([shared-script-libraries.md](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)).
 The rows below show the shape for a CMake repo; write the repo's own commands.
@@ -189,5 +202,6 @@ Follow [repository-family.md § The README rule](repository-family.md#the-readme
 The `doc-prose` gate measures each page's average sentence length, its share of sentences over 30
 words, its dates and decision ids per 1000 words and its bold per 1000 words. A page in the census
 may only get better. A page without census rows must stay within 22 words per sentence, 15 % long
-sentences and 2 dates or ids per 1000 words. `AGENTS.md` also has a word budget. The details:
-[code-quality-tooling.md § Doc prose](readme-and-docs-gates.md#doc-prose-doc-prose).
+sentences and 2 dates or ids per 1000 words. It also holds every page and `AGENTS.md` to the word
+budgets above. The details:
+[readme-and-docs-gates.md § Doc prose](readme-and-docs-gates.md#doc-prose-doc-prose).

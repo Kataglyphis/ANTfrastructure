@@ -63,7 +63,7 @@ A fresh host starts at [Linux Host Setup](docs/linux-host-setup.md) or [Windows 
 | Package an app and check its licences | [Python app bundles](docs/python-app-bundles.md) · [Licences](docs/third-party-licenses.md) |
 | Run the local proofs and the hub's own tools | [Local proofs](docs/local-proof-workflows.md) |
 | Know every quality gate and its exceptions | [Quality tooling](docs/code-quality-tooling.md) · [Gate registry](docs/code-quality-gates.md) |
-| Write a docs page, a rule or a README | [Writing docs](docs/writing-docs.md) · [Family rules](docs/repository-family.md) |
+| Write a docs page, a rule or a README | [Writing docs](docs/writing-docs.md) · [The README rule](docs/repository-family.md#the-readme-rule) |
 | Serve LLMs on the family's reference server | [linux/llm-stack/README.md](linux/llm-stack/README.md) |
 | Run a coding agent on-device on a Snapdragon (GenieX) | [GenieX setup](docs/geniex-local-ai-setup.md) |
 | Read the rules and the owner's decisions | [AGENTS.md](AGENTS.md) · [Decisions](docs/decisions.md) |
@@ -71,6 +71,6 @@ A fresh host starts at [Linux Host Setup](docs/linux-host-setup.md) or [Windows 
 
 ## Contributing and contact
 
-Reuse the shared functionality first, and run `make hooks` and `make preflight` before a push. See the
-[adoption rules](docs/adopting-in-a-new-project.md#reuse-before-adding-functionality), the [family rules](docs/repository-family.md)
-and [AGENTS.md § Validation](AGENTS.md#validation). Licence: MIT, see [LICENSE](LICENSE).
+Run `make hooks` once and `make preflight` before a push. The family rules are in
+[AGENTS.md](AGENTS.md#rules-for-every-family-repository). Contributing and contact: [the family page](docs/repository-family.md).
+Licence: MIT, see [LICENSE](LICENSE).

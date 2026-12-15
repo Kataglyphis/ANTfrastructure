@@ -446,6 +446,12 @@ Moved out of `AGENTS.md` at the owner's decision, unedited except for this headi
 
 **Single source of truth: `linux/scripts/01-core/versions.env`.** Update it first.
 
+A host-tool pin that no stage from base through android reads goes in `01-core/tool-pins.env` instead:
+shellcheck, gitleaks, hadolint, actionlint, mold, binaryen, ruff, syft, Renovate and dartdoc.
+`Dockerfile.base` bind-mounts `versions.env`, so any edit to it rebuilds the compiler image, even for a
+lint tool. The torch stage reads shellcheck's and hadolint's pins from `tool-pins.env`. Renovate,
+`bump_versions.py` and `sync_versions.py` read both files.
+
 **Renovate detects, this script finishes.** Every `# renovate:`-annotated key in `versions.env` and `tool-pins.env` is reported by Renovate's customManager (locally `renovate-local.sh --managers custom.regex`), and that same CLI's `--apply` writes the self-contained keys its file-scoped allowlist clears. `bump_versions.py` shrinks to the part no datasource can do: the paired `*_SHA256`/`*_COMMIT` refresh, the keys with no feed, the two registry digests, and the SLAVED PROTOC derivation. What is annotated and what is not (with reasons): [`docs/dependency-updates.md`](dependency-fleet-and-sources.md#what-is-still-not-annotated-and-why).
 
 **Automated sweep: `python3 docs/scripts/bump_versions.py`** (report), `--write` (safe tier), `--write-all` (report tier + paired checksum extras — extras MUST be applied together with the version, see the CUDA-hash incident note in the script). `--only KEY[,KEY]` limits `--write` to those safe keys, for a bump of one tool. With `--write-all` it may also name report keys, so one report key moves without the tier's other lookups. Three tiers: SAFE / REPORT / MANUAL, plus a self-audit for unclassified keys — a key counts as classified when it is in a tier, carries a `# renovate:` annotation, or matches the non-version filter.

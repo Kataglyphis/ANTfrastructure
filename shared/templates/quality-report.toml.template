@@ -6,3 +6,9 @@ schema_version = 1
 [docs]
 build_list = "docs/source/index.rst"
 source = "docs/source"
+
+# Optional: the pages that carry AGENTS.md's section 1 unit list and section 5 workflow and
+# console-script list; each section then links its page. Leave the table out to keep the lists there.
+# [agents]
+# units = "docs/crates.md"
+# workflows = "docs/ci.md"

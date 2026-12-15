@@ -4,8 +4,8 @@ Part of [Windows builds](windows-builds.md): the script reference, the pin suite
 
 ## Windows Script Reference
 
-The **authoritative per-script reference** for the Windows lane (AGENTS.md § Windows Build Notes
-points here; update THIS table, never a copy). Rows marked **HOST maintenance** run on the build
+The **authoritative per-script reference** for the Windows lane (update this table,
+never a copy). Rows marked **HOST maintenance** run on the build
 host, need the stated elevation, and must never run while a build solves.
 
 Scan the list, then read the entry. Grouped by where the script lives; every entry is individually
@@ -592,7 +592,7 @@ missing or malformed manifest; callers keep their own identity and payload check
 #### `WindowsGstPlugins.Common.psm1`
 
 The mandatory GStreamer plugin CONTRACT (§ Mandatory GStreamer plugins and
-AGENTS.md § Windows Build Invariants):
+[windows-build-invariants.md](windows-build-invariants.md)):
 
 - `Get-RequiredGstPlugin`: libav/opencv/onnx/webrtc/nice/tflite, WebRTC's
   dtls/srtp/sctp/rtpmanager/openh264 and the gst-plugins-rs rswebrtc/rsrtp, with per-plugin
