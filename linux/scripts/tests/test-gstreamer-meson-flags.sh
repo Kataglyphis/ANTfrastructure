@@ -5,6 +5,7 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 source "${TESTS_DIR}/gstreamer-fixtures.sh"
 gst_test_load_functions "${TESTS_DIR}/../03-media/core/common.sh" media_prepare_cross_compilers || exit 1
+gst_test_load_functions "${TESTS_DIR}/../01-core/cross-python.sh" cross_prepend_target_python_pkg_config_path || exit 1
 gst_test_load_functions "${TESTS_DIR}/../01-core/common.sh" _common_meson_cross _common_meson_native append_available_meson_provider append_available_meson_toolchain_flags || exit 1
 SUBJECT="${1:-${TESTS_DIR}/../03-media/build/gstreamer/common/build-gstreamer-monorepo.sh}"
 t_source_functions "${SUBJECT}" _gst_monorepo_riscv_flags _gst_monorepo_wrap_flags || exit 1
