@@ -403,8 +403,8 @@ policy. Every rule, and how a new host gets them:
 
 Freeze the closure between cache-hitting runs, and keep `buildkitd.toml`'s GC budget. Mount
 files, not directories: the named exceptions are in [§ 1](docs/build-cache-tiers.md#14-whole-directory-mounts-the-named-exceptions). Restart buildkitd only between runs. One resolver,
-`compiler_cache_launcher()`, decides the compiler cache: never name a cache tool at a call site,
-never copy the decision, and keep both cache mounts on every RUN that compiles. Never edit a
+`compiler_cache_launcher()`, picks sccache or fails: never name a cache tool at a call site,
+never copy the decision, and keep the sccache mount on every RUN that compiles. Never edit a
 running orchestrator's main script. Windows caches on other mechanisms. A host with the S3 file fails its build when the level is unreachable, and `KATAGLYPHIS_SCCACHE_S3=off` is the only opt-out. The five rules:
 [`build-cache-tiers.md` § Caching discipline](docs/build-cache-tiers.md#caching-discipline).
 
@@ -535,7 +535,7 @@ index, and a published image's environment names nothing outside the container. 
 Run checks here first, not on a runner: in the family image or on this host ([mechanism](docs/consumer-image-contract.md#run-it-locally-first)).
 
 Four places run the gates: the commit hook, the push hook,
-`make preflight` by hand and CI on every push. Install the hooks once with `make hooks`. What each
+`make preflight` by hand and CI nightly on `develop`. Install the hooks once with `make hooks`. What each
 costs: [mutation-gate.md § The pre-commit hook's cost budget](docs/mutation-gate.md#the-pre-commit-hooks-cost-budget)
 and [§ The pre-push hook](docs/mutation-gate.md#the-pre-push-hook).
 

@@ -17,7 +17,7 @@
 
 Automated validation in this repository is the no-build gate suite; no workflow here builds an image:
 
-- `linux-x64.yml` runs `bash linux/scripts/preflight.sh` on every push and PR to `main`/`develop` (the mutation gate as four shards) and the docs build. The version snapshot (`python3 docs/scripts/sync_versions.py --check`) is its `version-snapshot` slug. `windows-x64.yml` runs the PowerShell lint and the Pester suites when `windows/` changes. Every trigger: [`ci-build-triggers.md` § This repository's lanes](ci-build-triggers.md#this-repositorys-lanes).
+- `linux-x64.yml` runs `bash linux/scripts/preflight.sh` (the mutation gate as nine shards) in the nightly run of `develop`. A pull request runs only its `submodule-cycles` job. The version snapshot (`python3 docs/scripts/sync_versions.py --check`) is its `version-snapshot` slug. `windows-x64.yml` runs the PowerShell lint, the Pester suites and the patch drift check in the same nightly run of `develop`, on a Windows runner. Every trigger: [`ci-build-triggers.md` § This repository's lanes](ci-build-triggers.md#this-repositorys-lanes).
 - Local container validation is currently documented as targeted smoke builds in `docs/linux-build-basics.md` and `docs/linux-cross-builds.md`.
 - The `wrapper-smoke` target in `Dockerfile.package` provides cheap packaging validation before publish.
 - `build-cross-chain.sh --verify-chain` performs a dry-run stale-check of the entire cross chain against registry digests without building anything.
@@ -61,10 +61,10 @@ The smoke test validates (1) build tools, (2) Python 3.15, (3) Rust, (4) LLVM/Cl
 
 **Symptom:** caching is weird or files cannot be found.
 
-**Solution:** If sccache is interfering with builds, turn it off explicitly. `USE_SCCACHE=0` is the blanket switch in `linux/scripts/01-core/compiler-cache.sh`: `setup_sccache` returns early, so no Rust wrapper is wired, and `setup_ccache` picks plain ccache for `CMAKE_*_COMPILER_LAUNCHER` instead of the sccache launcher — C/C++ stays cached, on the documented ccache fallback. An *exported empty* `RUSTC_WRAPPER` is the Rust-only opt-out:
+**Solution:** If sccache is interfering with builds, turn it off explicitly. `USE_SCCACHE=0` is the blanket switch in `linux/scripts/01-core/compiler-cache.sh`: `setup_sccache` returns early, so no Rust wrapper is wired, and `setup_ccache` pins no `CMAKE_*_COMPILER_LAUNCHER`. The stage builds uncached, with a warning; nothing falls back to ccache. An *exported empty* `RUSTC_WRAPPER` is the Rust-only opt-out:
 
 ```bash
-export USE_SCCACHE=0      # no sccache at all; C/C++ falls back to ccache
+export USE_SCCACHE=0      # no compiler cache at all; the stage builds uncached
 export RUSTC_WRAPPER=""   # Rust only
 ```
 

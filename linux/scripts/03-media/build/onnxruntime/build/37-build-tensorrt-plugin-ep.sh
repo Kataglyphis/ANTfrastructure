@@ -112,7 +112,7 @@ trtep_sources() {
 trtep_cuda_cache_args() {
   local -n _tcc_out="$1"
   local -a build_args=() arg
-  append_onnx_gpu_cache_args build_args CUDA
+  append_onnx_gpu_cache_args build_args CUDA || return $?
   for arg in "${build_args[@]}"; do [ "${arg}" = --cmake_extra_defines ] || _tcc_out+=("-D${arg}"); done
 }
 

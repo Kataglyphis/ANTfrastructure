@@ -27,7 +27,8 @@ _REAL=(shared/linux/templates/git-hooks/pre-commit shared/linux/templates/git-ho
   linux/scripts/run-lint-gates.sh linux/scripts/01-core/gates.sh linux/scripts/01-core/python-probe.sh
   linux/scripts/gate_scope.py linux/scripts/quality_allow.py linux/scripts/verify_large_files.py
   docs/scripts/verify_mutations.py docs/scripts/mutation_parse.py docs/scripts/mutation_shards.py
-  docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py linux/scripts/verify-shell-eol.sh)
+  docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py linux/scripts/verify-shell-eol.sh
+  linux/scripts/lib/consumer-hook-container.sh linux/scripts/lib/log-bootstrap.sh linux/scripts/01-core/logging.sh)
 # Short of a real token's length, so the hub's own secret scan does not read this suite as a leak.
 _TOKEN="ghp_fixture"
 
@@ -112,6 +113,13 @@ _stage() {
   git -C "$1" add -f "$2"
 }
 
+# <dir> <want rc> [<file> <text>]: commit what is staged, and that file, through the commit hook; hold its verdict.
+_commit() {
+  [ "$#" -lt 4 ] || _stage "$1" "$3" "$4"
+  _run "$1" commit -q -m change
+  t_assert_eq "$2" "${_rc}" "${_out}"
+}
+
 # <dir> <want rc> [<file> <text>]: commit what is staged, and that file, past the commit hook; push; hold the push hook's verdict.
 _push() {
   [ "$#" -lt 4 ] || _stage "$1" "$3" "$4"
@@ -134,10 +142,8 @@ _section_commit() {
 
   t_case "the adoption page's config line runs the hook, and a clean commit passes on the staged checks alone"
   d="$(_consumer)"
-  _stage "${d}" README.md "more"
   SECONDS=0
-  _run "${d}" commit -q -m clean
-  t_assert_eq 0 "${_rc}" "${_out}"
+  _commit "${d}" 0 README.md "more"
   t_assert_contains "${_out}" "pre-commit: scripts/linux/run-lint-gates.sh --staged" "the repo's own wrapper carries its flags"
   t_assert_contains "${_out}" "STAGED CHECKS OK (3 gate(s))" "large files, behind the wrapper's --ratchets, the secret scan and the line endings"
   t_assert_grep "${HOOK_TEST_ARGV}" '^lint-secrets\.sh .*/tree/README\.md$'
@@ -181,13 +187,9 @@ _section_commit() {
   git -C "${d}" checkout -q -- scripts/linux/subject.sh
 
   t_case "a vendored subtree is left to its own repository, the repo's own file beside it is not"
-  _stage "${d}" third_party/Vendored/deep/x.txt "token = ${_TOKEN}"
-  _run "${d}" commit -q -m vendored
-  t_assert_eq 0 "${_rc}" "${_out}"
+  _commit "${d}" 0 third_party/Vendored/deep/x.txt "token = ${_TOKEN}"
   t_assert_contains "${_out}" "nothing to scan"
-  _stage "${d}" third_party/own.txt "token = ${_TOKEN}"
-  _run "${d}" commit -q -m own
-  t_assert_eq 1 "${_rc}" "${_out}"
+  _commit "${d}" 1 third_party/own.txt "token = ${_TOKEN}"
   git -C "${d}" reset -q --hard
 
   t_case "a commit that only deletes passes without a scan"
@@ -274,6 +276,133 @@ _section_push() {
   t_assert_no_grep "${HOOK_TEST_ARGV}" '^--against-hub'
   _push "${bare}" 1 scripts/linux/subject.sh "GUARD=renamed"
   t_assert_contains "${_out}" "demo.guard"
+}
+
+# [bare]: a consumer whose run-in-container.sh records its command, then fails with CONTAINER_RC or runs it with the marker; its wrapper refuses a host run.
+_consumer_in_container() {
+  local d
+  d="$(_consumer "$@")"
+  cat > "${d}/scripts/linux/run-in-container.sh" <<'RUNNER'
+printf 'container %s\n' "$*" >> "${HOOK_TEST_ARGV}"
+[ "${CONTAINER_RC:-0}" = 0 ] || exit "${CONTAINER_RC}"
+KATAGLYPHIS_IN_CONTAINER=1 exec "$@"
+RUNNER
+  if [ -f "${d}/scripts/linux/run-lint-gates.sh" ]; then
+    sed -i '/^set -euo pipefail$/a [ "${KATAGLYPHIS_IN_CONTAINER:-}" = 1 ] || { echo "host run refused"; exit 2; }' "${d}/scripts/linux/run-lint-gates.sh"
+  fi
+  git -C "${d}" add scripts/linux >/dev/null 2>&1
+  printf '%s' "${d}"
+}
+
+_section_container() {
+  local d tip
+
+  t_case "with a run-in-container.sh the push runs the guarded wrapper through it, never on the host"
+  d="$(_consumer_in_container)"
+  _push "${d}" 0
+  t_assert_contains "${_out}" "pre-push: scripts/linux/run-in-container.sh bash scripts/linux/run-lint-gates.sh"
+  t_assert_grep "${HOOK_TEST_ARGV}" '^container bash scripts/linux/run-lint-gates\.sh$'
+  t_assert_contains "${_out}" "LINT GATES OK (14 gate(s))"
+  t_assert_eq "$(git -C "${d}" rev-parse HEAD)" "$(_tip "${d}")"
+
+  t_case "a container run that fails stops the push"
+  tip="$(_tip "${d}")"
+  export CONTAINER_RC=3
+  _push "${d}" 1 README.md "red in the image"
+  unset CONTAINER_RC
+  t_assert_contains "${_out}" "pre-push: lint gates FAILED, the push is stopped"
+  t_assert_eq "${tip}" "$(_tip "${d}")" "the push did not land"
+
+  t_case "without a wrapper the container runs the bare aggregator by its path inside the repository"
+  d="$(_consumer_in_container bare)"
+  _push "${d}" 0
+  t_assert_contains "${_out}" "pre-push: scripts/linux/run-in-container.sh bash third_party/ANTfrastructure/linux/scripts/run-lint-gates.sh ."
+  t_assert_grep "${HOOK_TEST_ARGV}" '^container bash third_party/ANTfrastructure/linux/scripts/run-lint-gates\.sh \.$'
+  t_assert_contains "${_out}" "LINT GATES OK (13 gate(s))"
+
+  t_case "a hub outside the repository, which the container cannot see, stops the push by name"
+  tip="$(_tip "${d}")"
+  git -C "${d}" config core.hooksPath "$(_git_root "${_work}")/hub/shared/linux/templates/git-hooks"
+  _push "${d}" 1 README.md "hub outside"
+  t_assert_contains "${_out}" "so scripts/linux/run-in-container.sh cannot reach it"
+  t_assert_no_grep "${HOOK_TEST_ARGV}" '^container '
+  t_assert_eq "${tip}" "$(_tip "${d}")" "the push did not land"
+}
+
+_section_commit_container() {
+  local d wt head
+
+  t_case "with a run-in-container.sh the commit runs the guarded wrapper through it, the index by its path inside the repository"
+  d="$(_consumer_in_container)"
+  git -C "${d}" commit -q --no-verify -m runner >/dev/null 2>&1
+  _commit "${d}" 0 README.md "in the image"
+  t_assert_contains "${_out}" "pre-commit: scripts/linux/run-in-container.sh bash scripts/linux/run-lint-gates.sh --staged --index .git/index"
+  t_assert_grep "${HOOK_TEST_ARGV}" '^container bash scripts/linux/run-lint-gates\.sh --staged --index \.git/index$'
+  t_assert_contains "${_out}" "STAGED CHECKS OK (3 gate(s))"
+
+  t_case "in the container, the lock file git commit -a builds is the index graded"
+  head="$(git -C "${d}" rev-parse HEAD)"
+  printf 'token = %s\n' "${_TOKEN}" >> "${d}/scripts/linux/subject.sh"
+  _run "${d}" commit -q -a -m all
+  t_assert_grep "${HOOK_TEST_ARGV}" '^container bash scripts/linux/run-lint-gates\.sh --staged --index \.git/index\.lock$'
+  t_assert_contains "${_out}" "subject.sh:github-pat" "the leak only -a stages was found: rc ${_rc}"
+  t_assert_eq "${head}" "$(git -C "${d}" rev-parse HEAD)" "no commit was made"
+  git -C "${d}" checkout -q -- scripts/linux/subject.sh
+
+  t_case "a container run that fails stops the commit"
+  export CONTAINER_RC=3
+  _commit "${d}" 1 README.md "red in the image"
+  unset CONTAINER_RC
+  t_assert_contains "${_out}" "pre-commit: FAILED"
+  t_assert_eq "${head}" "$(git -C "${d}" rev-parse HEAD)" "no commit was made"
+  git -C "${d}" reset -q --hard
+
+  t_case "an index outside the repository, as in a linked worktree, stops the commit by name"
+  wt="$(_git_root "${_work}")/worktree.$$"
+  git -C "${d}" worktree add -q "${wt}" -b side >/dev/null 2>&1
+  _commit "${wt}" 1 README.md "in a worktree"
+  t_assert_contains "${_out}" "pre-commit: this commit's index at "
+  t_assert_contains "${_out}" "so scripts/linux/run-in-container.sh cannot reach it"
+  t_assert_no_grep "${HOOK_TEST_ARGV}" '^container '
+
+  t_case "without a wrapper the container runs the bare aggregator by its path inside the repository"
+  d="$(_consumer_in_container bare)"
+  git -C "${d}" commit -q --no-verify -m runner >/dev/null 2>&1
+  _commit "${d}" 0 README.md "bare in the image"
+  t_assert_grep "${HOOK_TEST_ARGV}" '^container bash third_party/ANTfrastructure/linux/scripts/run-lint-gates\.sh \. --staged --index \.git/index$'
+  t_assert_contains "${_out}" "STAGED CHECKS OK (2 gate(s))"
+
+  t_case "a hub outside the repository stops the commit by name"
+  git -C "${d}" config core.hooksPath "$(_git_root "${_work}")/hub/shared/linux/templates/git-hooks"
+  _commit "${d}" 1 README.md "hub outside"
+  t_assert_contains "${_out}" "pre-commit: the hub at "
+  t_assert_no_grep "${HOOK_TEST_ARGV}" '^container '
+}
+
+# <dir> <what> <path>: hook_repo_relative run from <dir>, in a subshell so the library's loggers stay out of this suite.
+_repo_relative() {
+  # shellcheck source=../lib/consumer-hook-container.sh
+  (cd "$1" && source "${HUB}/linux/scripts/lib/consumer-hook-container.sh" && hook_repo_relative t "$2" "$3")
+}
+
+_section_paths() {
+  local d out
+
+  t_case "hook_repo_relative names a path inside the working directory relative to it, however that directory is spelled"
+  d="$(mktemp -d "${_work}/paths.XXXXXX")"
+  mkdir -p "${d}/repo/.git" "${d}/elsewhere"
+  ln -s "${d}/repo" "${d}/link"
+  t_assert_eq ".git/index" "$(_repo_relative "${d}/repo" "the index" "${d}/repo/.git/index")"
+  t_assert_eq ".git/index" "$(_repo_relative "${d}/link" "the index" "${d}/repo/.git/index")"
+  t_assert_eq ".git/index" "$(_repo_relative "${d}/repo" "the index" "${d}/link/.git/index")"
+  t_assert_eq "third_party/hub" "$(_repo_relative "${d}/repo" "the hub" "${d}/repo/third_party/hub")"
+
+  t_case "hook_repo_relative refuses a path outside the working directory, by name and with 1"
+  out="$(_repo_relative "${d}/repo" "the index" "${d}/elsewhere/index" 2>&1)"
+  t_assert_eq 1 "$?" "${out}"
+  t_assert_contains "${out}" "t: the index at ${d}/elsewhere/index is outside"
+  t_assert_eq 1 "$(_repo_relative "${d}/repo" "a sibling" "${d}/repository/x" >/dev/null 2>&1; echo $?)" \
+    "a sibling whose name starts like the root is outside"
 }
 
 _section_extension() {
@@ -442,5 +571,5 @@ _section_notice() {
 }
 
 _hub_copy "${_work}/hub"
-t_sections _section_commit _section_eol _section_push _section_extension _section_image_runner _section_handover _section_notice -- "$@"
+t_sections _section_commit _section_eol _section_push _section_container _section_commit_container _section_paths _section_extension _section_image_runner _section_handover _section_notice -- "$@"
 t_summary

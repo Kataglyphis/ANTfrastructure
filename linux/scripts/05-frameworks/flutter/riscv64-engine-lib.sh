@@ -180,10 +180,9 @@ re_compile_cache() {
     re_die "compiler_cache_launcher is not loaded; the engine would build uncached"
   fi
   compiler_cache_launcher_env || return $?
-  launcher="$(compiler_cache_launcher)" || launcher=""
+  launcher="$(compiler_cache_launcher)" || re_die "sccache is unusable; the engine does not build uncached"
   case "${launcher}" in
-    '') re_log "no compile cache; the engine builds uncached"; return 1 ;;
-    ccache) return 0 ;;
+    '') re_log "USE_SCCACHE is off; the engine builds uncached"; return 1 ;;
     /*)
       re_point_compile_prefix "${root}/engine/src/build/toolchain/linux/BUILD.gn" "${launcher}" || re_die "compile prefix was not pointed at ${launcher}"
       return 0 ;;

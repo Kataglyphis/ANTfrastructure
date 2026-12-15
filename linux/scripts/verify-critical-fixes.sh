@@ -135,9 +135,8 @@ _critical_cache_export_behavior() {
   _cc_info() { :; }
   _resolve_compiler_cache_launcher() { printf '%s' "${resolved}"; }
   export USE_SCCACHE=1 SCCACHE_DIR="${fixture}/cache" SCCACHE_CACHE_SIZE=1G
-  for resolved in "${fixture}/local/sccache-launcher.sh" sccache ccache ''; do
-    expected=sccache
-    case "${resolved}" in *sccache*) expected="${resolved}" ;; esac
+  for resolved in "${fixture}/local/sccache-launcher.sh" sccache; do
+    expected="${resolved}"
     for existing in '' existing-launcher; do
       unset RUSTC_WRAPPER
       CMAKE_C_COMPILER_LAUNCHER="${existing}" CMAKE_CXX_COMPILER_LAUNCHER="${existing}"
@@ -147,6 +146,11 @@ _critical_cache_export_behavior() {
       [ "${CMAKE_CXX_COMPILER_LAUNCHER}" = "${existing:-${expected}}" ] || return 1
     done
   done
+  # sccache is mandatory: a failed verdict must stop the stage, never export a wrapper.
+  _resolve_compiler_cache_launcher() { return 1; }
+  unset RUSTC_WRAPPER
+  if setup_sccache; then return 1; fi
+  [ -z "${RUSTC_WRAPPER:-}" ] || return 1
   return 0
 }
 
@@ -187,8 +191,8 @@ fix7_hardening_2026_07() {
     if grep -qE '(RUSTC_WRAPPER|CMAKE_C(XX)?_COMPILER_LAUNCHER)="\$\{[A-Za-z_]+:-\}"' "${ccsh}" 2>/dev/null; then
       fail "compiler-cache.sh can leave a launcher EMPTY; the standing decision is always-sccache"
     else
-      _critical_source_verdict "compiler-cache.sh resolves the guarded launcher and falls back to sccache, never to uncached" \
-        "compiler-cache.sh no longer resolves a guarded launcher with an sccache fallback" quiet _critical_cache_launcher_contract \
+      _critical_source_verdict "compiler-cache.sh resolves the guarded launcher, falls back to bare sccache, and fails without sccache" \
+        "compiler-cache.sh no longer resolves a guarded launcher, or exports a wrapper when sccache is unusable" quiet _critical_cache_launcher_contract \
         "${ccsh}" "${REPO_ROOT}/linux/scripts/01-core/compiler-cache-utils.sh"
     fi
     # Repo-wide: launchers use compiler_cache_launcher() or ${...:-sccache}, never a bare ="sccache".

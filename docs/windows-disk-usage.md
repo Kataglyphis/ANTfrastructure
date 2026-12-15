@@ -37,6 +37,8 @@ the last section are one machine's snapshot and only illustrate the pattern.
 
 5. **Compact virtual disks after freeing space.** A VHDX keeps the space it once used. Shrink it
    with `windows/scripts/host/Optimize-HostVhdx.ps1` (Administrator, WSL and Docker stopped).
+   A WSL distro's disk takes `Compact-WslDisk.ps1` once, and stays sparse from then on
+   ([§ Getting disk space back from WSL](rancher-desktop-linux-containers.md#getting-disk-space-back-from-wsl)).
    Deleting files inside a running distro does not give the bytes back to C:.
 
 ## Not reclaimable by the agent

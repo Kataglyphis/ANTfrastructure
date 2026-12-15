@@ -3,7 +3,8 @@ name: Develop red · watch
 
 on:
   schedule:
-    - cron: "13,43 * * * *"
+    # Hourly: the heavy develop runs come once a night, so a faster watch finds nothing sooner.
+    - cron: "13 * * * *"
   workflow_dispatch:
 
 permissions:

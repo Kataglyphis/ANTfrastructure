@@ -38,7 +38,7 @@ _await() {
   : > "${_work}/log"
   : > "${_work}/output"
   out="$(PATH="${EXTRA_PATH:-}${_work}/bin:${PATH}" GH_LOG="${_work}/log" FIX="${_work}" REPO=o/r HEAD_SHA=abc \
-    RUN_ID=1 BRANCH=develop REQUIRE_JOBS="${JOBS:-}" GITHUB_OUTPUT="${_work}/output" TIMEOUT_MINUTES="${TIMEOUT:-5}" POLL_SECONDS=0 \
+    RUN_ID=1 BRANCH=develop AWAIT_EVENT="${EVENT:-push}" REQUIRE_JOBS="${JOBS:-}" GITHUB_OUTPUT="${_work}/output" TIMEOUT_MINUTES="${TIMEOUT:-5}" POLL_SECONDS=0 \
     timeout 30 bash "${AWAIT}" 2>&1)"
   rc=$?
 }
@@ -69,6 +69,27 @@ t_assert_contains "$(cat "${_work}/log")" "--paginate repos/o/r/actions/runs?hea
 t_assert_contains "$(cat "${_work}/log")" "api repos/o/r/commits/develop --jq .sha"
 t_assert_eq "superseded=false" "$(cat "${_work}/output")"
 t_assert_eq 0 "$(grep -c -F /jobs "${_work}/log")" "no required job, no jobs read"
+
+t_case "a scheduled run waits on the commit's scheduled runs; no AWAIT_EVENT keeps push"
+_reset
+_plant 1 "2|completed|success|Nightly"
+EVENT=schedule _await
+t_assert_eq "0" "${rc}"
+t_assert_contains "${out}" "every other schedule run of abc passed (1)"
+t_assert_contains "$(cat "${_work}/log")" "actions/runs?head_sha=abc&event=schedule&per_page=100"
+_reset
+_plant 1 "2|completed|success|lint"
+out="$(PATH="${_work}/bin:${PATH}" GH_LOG="${_work}/log" FIX="${_work}" REPO=o/r HEAD_SHA=abc RUN_ID=1 BRANCH=develop \
+  TIMEOUT_MINUTES=5 POLL_SECONDS=0 timeout 30 bash "${AWAIT}" 2>&1)"
+t_assert_contains "${out}" "every other push run of abc passed (1)"
+
+t_case "an AWAIT_EVENT that is no event name is refused before any read"
+_reset
+: > "${_work}/log"
+EVENT='push&head_sha=x' _await
+t_assert_eq "2" "${rc}"
+t_assert_contains "${out}" "await-green: bad event"
+t_assert_eq "" "$(cat "${_work}/log")"
 
 t_case "a required job green in a successful run publishes; skipped and neutral runs are not read"
 _reset

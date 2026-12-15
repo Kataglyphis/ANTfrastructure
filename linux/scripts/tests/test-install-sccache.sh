@@ -86,6 +86,28 @@ _load_pins_from "${CASE_DIR}/versions.env"
 t_assert_eq 1 "${RC}" "a malformed pin is refused"
 t_assert_contains "${OUT}" "SCCACHE_LINUX_RISCV64_SHA256='not-a-digest' is not a sha256" "the refusal names the pin"
 
+t_case "a hub build id and its /sccache-v base are pins; a stray id or base is refused"
+CASE_DIR="$(t_mktemp -d)"
+sed -e 's/^SCCACHE_LINUX_VERSION=.*/SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot/' \
+  -e 's|^SCCACHE_LINUX_DOWNLOAD_BASE=.*|SCCACHE_LINUX_DOWNLOAD_BASE=https://example.invalid/releases/download/sccache-v|' "${REAL_PIN_FILE}" > "${CASE_DIR}/versions.env"
+_load_pins_from "${CASE_DIR}/versions.env"
+t_assert_eq 0 "${RC}" "the hub id and base load: ${OUT}"
+sed 's/^SCCACHE_LINUX_VERSION=.*/SCCACHE_LINUX_VERSION=0.21.0-main-iwithsysroot/' "${REAL_PIN_FILE}" > "${CASE_DIR}/versions.env"
+_load_pins_from "${CASE_DIR}/versions.env"
+t_assert_eq 1 "${RC}" "an id without a 7-hex rev is refused"
+sed 's|^SCCACHE_LINUX_DOWNLOAD_BASE=.*|SCCACHE_LINUX_DOWNLOAD_BASE=https://example.invalid/download/sccache-|' "${REAL_PIN_FILE}" > "${CASE_DIR}/versions.env"
+_load_pins_from "${CASE_DIR}/versions.env"
+t_assert_eq 1 "${RC}" "a base not ending in v is refused"
+
+t_case "the read-back folds the hub id's separators and still matches whole tokens"
+CASE_DIR="$(t_mktemp -d)"
+_banner_matches() { _fake_sccache "${CASE_DIR}/s" "$2"; SCCACHE_LINUX_VERSION="$1" reports_pin "${CASE_DIR}/s" && echo yes || echo no; }
+t_assert_eq yes "$(_banner_matches 0.21.0-3d067ce-iwithsysroot 0.21.0+3d067ce.iwithsysroot)" "the hub build's banner is its pin"
+t_assert_eq no "$(_banner_matches 0.21.0-3d067ce-iwithsysroot 0.21.0)" "mozilla's release is not the hub pin"
+t_assert_eq no "$(_banner_matches 0.21.0 0.21.0+3d067ce.iwithsysroot)" "the hub build is not mozilla's pin"
+t_assert_eq no "$(_banner_matches 0.21.0 10.21.0)" "a longer version is not the pin"
+t_assert_eq yes "$(_banner_matches 0.21.0 0.21.0)" "a plain release still matches"
+
 t_case "a pin written twice is refused, even when both lines agree"
 CASE_DIR="$(t_mktemp -d)"
 { cat "${REAL_PIN_FILE}"; grep '^SCCACHE_LINUX_VERSION=' "${REAL_PIN_FILE}"; } > "${CASE_DIR}/versions.env"

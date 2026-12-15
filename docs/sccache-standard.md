@@ -21,8 +21,15 @@ Every compiler uses sccache, GCC included.
 | Linux riscv64 | as amd64 | as amd64 | as amd64; the riscv64 release is pinned too | as amd64 |
 | Windows amd64 | dufs WebDAV server, port 5000 | `Set-SccacheS3Level.ps1` | `Install-NewHost.ps1` | `Test-HostSetup.ps1` reports the level reachable |
 | Build containers | the cache mount | the host's key file, as a BuildKit secret | the image | the RUN log prints `sccache-s3-check| ok` |
+| Local container runs (`run-in-ci-image.sh`) | the named volume `<checkout>-sccache` | the host's key file, mounted at `/run/secrets/sccache_s3` | the image | the start line reads `S3 level on`; the run ends with `sccache-s3-check| ok` |
 
 Windows on Arm is not covered by this page yet.
+
+## Local container runs
+
+`linux/scripts/run-in-ci-image.sh` gives every local run both levels without a flag. Level 0 is the named volume `<checkout directory, lowercased>-sccache` at `SCCACHE_DIR`, unless the caller mounts its own there. Level 1 comes from the host's key file whenever it exists: the runner mounts it, starts the server with the level, and drains the uploads when the command ends. Cargo reaches the cache too, since `RUSTC_WRAPPER` points at the guarded launcher.
+
+The first line on stderr names what the run got: `sccache: disk level volume <name> at /var/cache/sccache (default), S3 level on (key file …)`. `--no-s3-level` or `KATAGLYPHIS_SCCACHE_S3=off` leaves level 1 out, and `--no-sccache-volume` leaves the volume out. A key file that is not mode 600 fails the run. Through Rancher's distro on a Windows host level 1 is off, and the line says why. The C++ consumers' wrappers need only the hub pin bump. The options are in [`shared-script-libraries.md`](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image).
 
 ## Set up a Linux host
 
@@ -58,6 +65,7 @@ One command runs steps 1 to 5 and stops at the first failure: `bash linux/host-c
 | `GNU GCC is used, using ccache instead of sccache.` | The repo's pin of ANTfrastructure predates the rule that GNU compilers use sccache too. | Bump the `third_party/ANTfrastructure` pin in that repo. |
 | A server that started before the key was stored | It keeps running without level 1. | Run `sccache --stop-server`. |
 | `S3 level: fail` with no level 1, right after `sccache --stop-server`, while the bucket answers | The socket file the stopped server left behind looked like a running server, so the start skipped level 1. Fixed in `sccache-s3-level.sh` by hub #703. | Use the fixed hub, stop the server, and run the probe again. |
+| `cache full (… of … MiB) with … hits … the cap is below this build's working set`, or `Cache size` equal to `Max cache size` with no hits | One run's entries outgrow `SCCACHE_CACHE_SIZE`, so LRU evicts the build's first entries before the run ends and the next run finds none. | Run the lane once uncapped, read `Cache size`, and set the cap above it within the repository's cache quota: [build-cache-tiers](build-cache-tiers.md#a-full-cache-that-misses-is-a-cap-below-the-working-set). |
 | `this server cannot chain levels (no SCCACHE_SERVER_UDS)` in the log, or a build that talks to the default TCP port 4226 | `SCCACHE_SERVER_UDS` was exported inside a `$(...)` subshell, which cannot export to the build's shell. | Call `compiler_cache_launcher_env` in the shell that runs the compiles, before any `$(compiler_cache_launcher)`. The mechanism: [build-cache-tiers](build-cache-tiers.md#the-server-address-must-be-exported-where-the-compiles-run). |
 
 ## Known gaps

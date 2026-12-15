@@ -61,8 +61,8 @@ install_build_dependencies() {
     fi
 
     if command -v install_host_packages >/dev/null 2>&1; then
-        # ccache is a host tool; without it the multi-hour cross builds never hit the cache.
-        install_host_packages git ninja-build cmake pkg-config unzip rsync ccache sccache
+        # sccache is a host tool; without it the multi-hour cross builds never hit the cache.
+        install_host_packages git ninja-build cmake pkg-config unzip rsync sccache
         install_host_packages libopenblas-dev liblapack-dev zlib1g-dev libjpeg-dev libpng-dev libtiff-dev libwebp-dev
         if ! install_target_packages libopenblas-dev liblapack-dev zlib1g-dev libjpeg-dev libpng-dev libtiff-dev libwebp-dev; then
             warn "Some riscv64 target build dependencies are unavailable; continuing with the staged sysroot"
@@ -77,15 +77,15 @@ install_build_dependencies() {
     fi
 
     apt-get install -y --no-install-recommends \
-        git ninja-build cmake pkg-config unzip rsync ccache sccache \
+        git ninja-build cmake pkg-config unzip rsync sccache \
         libopenblas-dev liblapack-dev zlib1g-dev libjpeg-dev libpng-dev libtiff-dev libwebp-dev
 }
 
 install_native_build_dependencies() {
-    # ccache is the decisive lever: IREE's bundled LLVM is a ~1 h compile.
+    # sccache is the decisive lever: IREE's bundled LLVM is a ~1 h compile.
     apt-get update -y || true
     apt-get install -y --no-install-recommends \
-        git ninja-build cmake pkg-config unzip rsync ccache sccache || return 1
+        git ninja-build cmake pkg-config unzip rsync sccache || return 1
 }
 
 prepare_build_environment() {
@@ -290,7 +290,6 @@ _torch_run_setup_py() {
         _wheelhouse_prepare_cross_env torch && \
         export PYTHON_EXECUTABLE="${BUILD_PYTHON}" Python_EXECUTABLE="${BUILD_PYTHON}" Python3_EXECUTABLE="${BUILD_PYTHON}" && \
         export MAX_JOBS="${MAX_JOBS}" && \
-        export CCACHE_DIR="${CCACHE_DIR:-/var/cache/ccache}" CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-64G}" CCACHE_COMPRESS=1 && \
         export BLAS=OpenBLAS USE_NUMPY=1 && \
         export USE_CUDA=0 USE_CUDNN=0 USE_CUSPARSELT=0 USE_CUDSS=0 USE_CUFILE=0 USE_ROCM=0 USE_XPU=0 && \
         export USE_DISTRIBUTED=0 USE_GLOO=0 USE_MPI=0 USE_TENSORPIPE=0 USE_NCCL=0 && \
@@ -398,7 +397,7 @@ _torch_cmake_args() {
     local -n _tca_ref="$1"
     append_common_cross_cmake_args _tca_ref
     _tca_ref+=("-DBLAS=OpenBLAS")
-    torch_append_compiler_cache_args _tca_ref
+    torch_append_compiler_cache_args _tca_ref || return $?
 }
 
 install_host_torch_for_vision() {

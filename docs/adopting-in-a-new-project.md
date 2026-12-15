@@ -450,6 +450,96 @@ The lanes below are reusable workflows, each called with
   `CONTAINER_SECRET_ENV` secret, one `KEY=value` per line, which reaches docker as an
   `--env-file`.
 
+### The nightly workflow
+
+A repository on the [nightly model](branch-and-release-strategy.md#nightly) copies this
+`nightly.yml` and names its own lanes. Each lane workflow needs `workflow_call`. The C++
+consumers add their Windows x64 lane; the others leave it out.
+
+```yaml
+name: Nightly · develop when it moved
+
+on:
+  schedule:
+    - cron: '37 1 * * *'   # an odd minute of its own per repository
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Run the lanes even when develop did not move.
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One nightly run per ref at a time; a new one waits instead of cancelling a round.
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  changed:
+    permissions:
+      contents: read
+      actions: read
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/nightly-gate.yml@develop
+    with:
+      force: ${{ inputs.force == true }}
+
+  # Each lane: the union of what its own jobs ask for.
+  linux-x64:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/linux-x64.yml
+    secrets: inherit
+
+  mutations:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mutation-gates.yml
+    secrets: inherit
+
+  # The lanes gate the publish through needs:, so await-green stays off here.
+  docs:
+    needs: [changed, linux-x64]
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docs.yml   # passes publish-on-schedule: true to build-docs.yml
+    secrets: inherit
+
+  windows-x64:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows-x64.yml
+    secrets: inherit
+
+  # Never skipped: a skipped required check counts as passed.
+  verdict:
+    name: Nightly verdict
+    needs: [changed, linux-x64, mutations, docs, windows-x64]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: Kataglyphis/ANTfrastructure/.github/actions/nightly-verdict@develop
+        with:
+          needs: ${{ toJSON(needs) }}
+```
+
+- Grant each lane the union of what its jobs ask for, such as `actions: write` for a cache
+  save. A called workflow gets at most the calling job's grant ([how a repository implements it](branch-and-release-strategy.md#how-a-repository-implements-it)).
+- `force: ${{ inputs.force == true }}`, not `${{ inputs.force }}`: a scheduled run has no
+  inputs, and the comparison hands the boolean input a boolean.
+- Add the nightly workflow's name to the repository's `retry-disk-refusal.yml`, and its
+  badge to the README.
+
 ### Workflow file names and display names
 
 Owner decision 2026-09-24, for every repository in the family, this one included.
@@ -621,7 +711,9 @@ Import-BuildModule @('WindowsScripts.Shared', 'WindowsBuild.Common', ...)
 ```
 
 Run the app with a sibling `Start-Windows.ps1`. Project-specific modules go in
-`<scripts>/windows/modules/`, which the resolver checks after this repo.
+`<scripts>/windows/modules/`, which the resolver checks after this repo. A new CMake product's
+`Build-Windows.ps1` is a thin wrapper over the hub's `Invoke-CmakeProductBuild.ps1`
+([`cmake-product-build.md` § The wrapper](cmake-product-build.md#the-wrapper)).
 
 **The verb carries the meaning.** The family uses three of PowerShell's approved verbs in narrower
 senses than the approved-verb list gives them: `Start-` launches the built application, `Invoke-`
@@ -707,6 +799,7 @@ on 2026-10-05 (CON55), so each consumer links one list instead of keeping its ow
 | What NSIS or WiX said when a `--target package` step failed (the tail of each `_CPack_Packages` log) | `Write-CPackGeneratorLog` | same file | a package step that ends at CPack's "Problem running NSIS command" |
 | `CI_COMPILER_CACHE` into container-local directories and back, and whether this sccache may keep a clang-cl module build's cache | `Restore-CiCompilerCache`, `Save-CiCompilerCache`, `Test-SccacheModuleSafe` | same file, [`build-cache-tiers.md`](build-cache-tiers.md) | a robocopy `/MOVE` pair in the build script |
 | A Python repo's Windows CI build: pytest legs, gating static analysis, packaging | `Invoke-PythonCiBuild.ps1` and a `scripts\windows\python-ci.psd1` | [`python-ci.md` § The Windows build driver](python-ci.md#the-windows-build-driver) | a `Build-Windows.ps1` with its own `Write-Log*`, `Invoke-Step` and uv shims |
+| A new CMake product's Windows build: configurations, gates, portable bundle, staged cross tests, MSIX | `Invoke-CmakeProductBuild.ps1`, a `scripts\windows\Build-Windows.config.psd1` and a module of hook functions | [`cmake-product-build.md`](cmake-product-build.md) | a new `Build-Windows.ps1` that runs its own configure, bundle, staging and MSIX steps |
 | Tool guards, workspace paths, a hub pin from `versions.env` | `Assert-Command`, `Resolve-WorkspacePath`, `Get-ANTfrastructurePin` | [`WindowsScripts.Shared.psm1`](../windows/scripts/modules/WindowsScripts.Shared.psm1) | a second implementation, or a `versions.env` regex |
 | Logging inside a container | `Start-ContainerLog`, `Write-ContainerLog`, `Invoke-ContainerLoggedCommand` | [`WindowsContainerLog.Common.psm1`](../windows/scripts/modules/WindowsContainerLog.Common.psm1) | a `Say`/`Run-Logged` pair per script |
 | CI version stamping (bash) | `version_util.sh --github-env`, `--resolve-ci`, `--normalize` | [`version_util.sh`](../linux/scripts/02-toolchain/rust/version_util.sh) | re-reading `VERSION.txt` or `Cargo.toml` yourself |
@@ -794,6 +887,16 @@ That directory holds a `pre-commit` and a `pre-push`. Each calls the repo's own
 |---|---|---|
 | `pre-commit` | `<wrapper> --staged --index <the index of this commit>`: the large-file check (only when the wrapper passes `--ratchets`) and the secret scan over the staged blobs ([the staged checks](shared-script-libraries.md#the-staged-checks---staged)) | 2.4 to 3.0 s, one staged file in a clone of OxidANT; 5 to 16 s in a clone of OrchestrANT with all four cores busy |
 | `pre-push` | `<wrapper>`, the full gates, then `scripts/linux/pre-push-checks.sh` when the repo has that file | 127 to 188 s in the clone of OxidANT and 47 to 84 s in the one of OrchestrANT, beside other builds |
+
+**Both hooks run their gates in the CI image** when the repo has `scripts/linux/run-in-container.sh`.
+The push hook runs `bash scripts/linux/run-in-container.sh bash scripts/linux/run-lint-gates.sh`. The
+commit hook adds `--staged --index <index>`. Project tools run in the CI container, never on the host.
+The consumers' entry scripts refuse a host run without `KATAGLYPHIS_IN_CONTAINER=1`. So the runner must
+set it, and run its arguments from the repository root. The container sees only the repository. So
+the index goes by its path inside it, and so does the aggregator when there is no wrapper, with `.` as
+the root. An index or a hub outside the repository stops the hook by name. A linked worktree keeps its
+index there. A repo without the runner keeps the host run. Tests: `test-consumer-hooks.sh`. Recipes:
+`lint-gates.hook-push-container-*`, `lint-gates.hook-commit-container-*`, `lint-gates.hook-container-*`.
 
 The commit hook leaves every whole-tree gate to the push, mutation staleness included. Both check
 shell line endings: the commit hook the staged bytes, the push hook the working tree.

@@ -240,6 +240,16 @@ with one at each end, for `contains(needs.<job>.outputs.lanes, ' <lane> ')`. The
 it serves: [`docs/branch-and-release-strategy.md`](../../docs/branch-and-release-strategy.md);
 its cases: `linux/scripts/tests/test-requested-lanes.sh`.
 
+### `nightly-verdict`
+The `Nightly verdict` of a `nightly.yml` that starts with `nightly-gate.yml`. Call it in a job
+named `Nightly verdict` with `if: always()` that needs the gate and every lane. It fails when the
+gate or a lane failed or was cancelled. A lane its own `if:` left out passes. A moved `develop`
+with no lane run is red. When `develop` did
+not move, it copies the earlier run's conclusion. Inputs: `needs` (required, the job's
+`toJSON(needs)`), `gate` (default `changed`, the gate's job id).
+[Nightly](../../docs/branch-and-release-strategy.md#nightly) explains why `main` requires
+it, and `test-nightly-verdict.sh` under `linux/scripts/tests/` holds the cases.
+
 ### `upload-codeql-sarif`
 Probes for CodeQL SARIF results with a *step* and uploads them, instead of
 gating on `hashFiles()`. Inputs: `workspace` (required - the absolute path of
@@ -395,7 +405,9 @@ Inputs: `image` ([shared defaults](#the-two-images-and-the-one-place-they-are-na
 `script` (bash fragment, verbatim), `workdir`,
 `log-file` (tee target), `extra-args` (verbatim extra `docker run` args).
 Used by consumer repos to run their build/test steps inside the published
-`:latest` images.
+`:latest` images. Every run gets `KATAGLYPHIS_IN_CONTAINER=1`, which the consumers' entry scripts
+read to refuse a host run; a caller's own `-e` in `extra-args` comes later and wins.
+`linux/scripts/tests/test-ci-container-marker.sh` runs both `docker run` lines against a stub.
 
 > **Warning — script injection surface:** `script`, `extra-args` and
 > `log-file` are substituted **verbatim** into the action's `run:` block.
@@ -406,8 +418,8 @@ Used by consumer repos to run their build/test steps inside the published
 
 ### `compiler-cache-restore` / `compiler-cache-save`
 Keep a Linux container lane's compiler cache across runs. `run-in-linux-container`
-starts every step in a fresh `--rm` container, so `/var/cache/{sccache,ccache}`
-die with it. Restore brings the newest cache of a lane back from
+starts every step in a fresh `--rm` container, so `/var/cache/sccache`
+dies with it. Restore brings the newest cache of a lane back from
 `actions/cache` into a runner directory and creates the mount points; save
 stores it again under a per-run key. Measured in AccelerANTgine's linux-x64 lane
 against a same-time control (2026-09-29): the clang job fell from 25.1 to
@@ -430,13 +442,14 @@ about 7 s.
 ```
 
 Restore inputs: `key` (the lane id; lanes that share one share a cache), `mounts`
-(space-separated `<subdir>:<container path>`, default the image's sccache and
-ccache dirs), `env` (space-separated `NAME=value`, default caps of 2G each).
+(space-separated `<subdir>:<container path>`, default the image's sccache dir),
+`env` (space-separated `NAME=value`, default `SCCACHE_CACHE_SIZE=2G`). A lane that
+still needs ccache adds `ccache:/var/cache/ccache` and `CCACHE_MAXSIZE` itself.
 Outputs: `docker-args`, `path`, `restored-key`.
 
 Save inputs:
 - `key`.
-- `enabled`: `auto`, the default, saves on pushes to the default branch only. Pull
+- `enabled`: `auto`, the default, saves on pushes and scheduled runs on the default branch only. Pull
   requests, dispatches and pushes to other branches (a release push to `main`) restore
   the default branch's entry without spending quota.
 - `path`: the directory to save; the default is what restore prepared.

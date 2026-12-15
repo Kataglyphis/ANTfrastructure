@@ -20,7 +20,7 @@ case "${1:-}" in
     echo "  FFMPEG_PREFIX    FFmpeg install prefix (default: /opt/ffmpeg)"
     echo "  PYAV_WHEELS_DIR  Wheel output dir (default: /opt/pyav/wheels)"
     echo "  PYAV_FT_WHEELS_DIR  free-threaded twin output dir (default: /opt/pyav/wheels-free-threaded)"
-    echo "  USE_CCACHE       Compile through ccache when available (default: true)"
+    echo "  USE_CCACHE       Compile through sccache (default: true)"
     exit 0
     ;;
 esac
@@ -97,11 +97,11 @@ pyav_fetch() {
     info "PyAV source: ${PYAV_SRC} (version $(sed -n 's/^__version__ = "\(.*\)"/\1/p' "${PYAV_SRC}/av/about.py" 2>/dev/null || echo '?'))"
 }
 
-# ccache/sccache wraps the COMPILE command only; the link keeps the bare compiler.
+# sccache wraps the COMPILE command only; the link keeps the bare compiler.
 pyav_compile_cc() {
     local cc="$1"
     local _launcher
-    media_compiler_launcher _launcher
+    media_compiler_launcher _launcher || return $?
     if [ -n "${_launcher}" ]; then
         printf '%s' "${_launcher} ${cc}"
         return 0

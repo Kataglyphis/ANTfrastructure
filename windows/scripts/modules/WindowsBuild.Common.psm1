@@ -836,7 +836,6 @@ function Set-SccacheMaxJobsDefault {
     return $true
 }
 
-# Consumer API with no in-repo caller: see docs/consumer-inventory.md § Why a grep was not enough
 function Initialize-BuildCacheEnvironment {
     param(
         [Parameter(Mandatory=$true)]

@@ -364,6 +364,34 @@ else
     echo "         state is deleted at the end instead of shipping in the layer (CERB-CACHE)" >&2
 fi
 
+# <dir>: cerbero hard-codes `ccache` as its wrapper, so a shim of that name hands each compile to the one resolver's launcher.
+cerbero_compiler_cache_shim() {
+    local dir="$1" launcher q
+    if ! declare -F _resolve_compiler_cache_launcher >/dev/null || ! declare -F setup_sccache >/dev/null; then
+        echo "ERROR: cerbero's compiler cache needs 01-core/compiler-cache.sh, the one resolver" >&2
+        return 1
+    fi
+    launcher="$(_resolve_compiler_cache_launcher)" || return 1
+    [ -n "${launcher}" ] || return 0
+    q="$(printf '%q' "${launcher}")"
+    mkdir -p "${dir}"
+    # ccache's own commands (-s, -z, --version) mean nothing to sccache; refusing them keeps a caller from misreading it.
+    {
+        printf '#!/usr/bin/env bash\nlauncher=%s\n' "${q}"
+        cat <<'SHIM'
+case "${1:-}" in ""|-*) printf 'ccache shim: "%s" is a ccache command; this build caches through %s\n' "${1:-}" "${launcher}" >&2; exit 2 ;; esac
+exec "${launcher}" "$@"
+SHIM
+    } > "${dir}/ccache"
+    chmod 755 "${dir}/ccache"
+    printf '%s\n' "${launcher}"
+}
+
+CERBERO_CACHE_SHIM_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cerbero-cache-shim.XXXXXX")"
+CERBERO_CACHE_LAUNCHER="$(cerbero_compiler_cache_shim "${CERBERO_CACHE_SHIM_DIR}")" || exit 1
+CERBERO_USE_CCACHE=False
+[ -z "${CERBERO_CACHE_LAUNCHER}" ] || CERBERO_USE_CCACHE=True
+
 # API level to cerbero's DistroVersion
 CERBERO_VARIANTS_OVERRIDE=""
 
@@ -441,7 +469,7 @@ extra_mirrors = ['https://gstreamer.freedesktop.org/data/src/mirror']
 
 # Toolchain configuration
 allow_system_libs = False
-use_ccache = True if os.path.exists('/usr/bin/ccache') else False
+use_ccache = ${CERBERO_USE_CCACHE}
 EOF
 
 echo "==> Configuration created:"
@@ -486,6 +514,9 @@ fi
 # Build
 (
     unset RUSTUP_HOME CARGO_HOME RUSTC_WRAPPER
+    # cerbero's cargo inherits this environment, so gst-plugins-rs compiles through the same launcher.
+    setup_sccache || exit 1
+    [ -z "${CERBERO_CACHE_LAUNCHER}" ] || export PATH="${CERBERO_CACHE_SHIM_DIR}:${PATH}"
     export DEBIAN_FRONTEND=noninteractive
     export M4=/usr/bin/m4
     export SETUPTOOLS_USE_DISTUTILS=local

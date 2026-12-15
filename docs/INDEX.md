@@ -119,7 +119,8 @@ The two halves of one topic often split:
 | Building in the Linux image, presets, the basics | [`linux-build-basics.md`](linux-build-basics.md) |
 | Running Linux containers on a Windows host | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md) |
 | **A bind mount that resolves but is empty** — containerd's own mount namespace, Windows vs WSL path form, and why the obvious `/mnt` probe misleads | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#an-empty-mount-is-not-a-missing-drive) |
-| **Setting up WSL2 itself**: store-less install, `wsl.conf` interop, VHD reclaim, `usbipd` passthrough | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#setting-up-wsl2-itself) |
+| **Setting up WSL2 itself**: store-less install, `wsl.conf` interop, `usbipd` passthrough | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#setting-up-wsl2-itself) |
+| **Getting disk space back from WSL**: find it with `disk-hogs.sh`, free it in the guest, compact a dense `ext4.vhdx` once with `Compact-WslDisk.ps1` and keep it sparse | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#getting-disk-space-back-from-wsl) |
 | **Sizing WSL2 for container builds** — the shared VM cap, `.wslconfig`, earlyoom, a cap per container, a lean editor: why a build froze the Windows host | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#sizing-the-vm-for-container-builds) |
 | **A Windows-on-Arm laptop as a development host** — unified memory, sizing on 32 GB and 8 cores, what to run locally and what to leave to CI, lavapipe's vector width, after a freeze | [`windows-on-arm-dev-host.md`](windows-on-arm-dev-host.md) |
 | **A named volume that is silently a directory** — `-v name:/path` is a bind under Windows nerdctl; use the long `--mount type=volume` form | [`rancher-desktop-linux-containers.md`](rancher-desktop-linux-containers.md#-v-namepath-is-a-bind-under-windows-nerdctl) |
@@ -255,6 +256,7 @@ Wiring a new project: [Start here](#start-here).
 | How long the shared lanes keep package, report and hand-off artifacts (`artifact-retention-days`) | [`python-ci.md` § How long the artifacts live](python-ci.md#how-long-the-artifacts-live) |
 | One Linux arch per caller of the Python lane (`arches`) | [`python-ci.md` § One arch per caller](python-ci.md#one-arch-per-caller-the-arches-input) |
 | **A Python repo's Windows CI build** without a `Build-Windows.ps1` of its own: `Invoke-PythonCiBuild.ps1` and the repo's `scripts\windows\python-ci.psd1` | [`python-ci.md` § The Windows build driver](python-ci.md#the-windows-build-driver) |
+| **A CMake product's Windows build** (configurations, gates, bundle, staged tests, MSIX) with a thin `Build-Windows.ps1`: `Invoke-CmakeProductBuild.ps1` and the repo's `scripts\windows\Build-Windows.config.psd1` | [`cmake-product-build.md`](cmake-product-build.md) |
 
 ### Backlogs, history and archives
 
