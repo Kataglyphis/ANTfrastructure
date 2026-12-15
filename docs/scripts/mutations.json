@@ -81449,5 +81449,117 @@
   "replace": "[Math]::Floor($delay / 2)",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
   "why": "the jitter must not stretch the documented budget by half"
+ },
+ {
+  "id": "pester-lane.then-branch-flagged",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "            yield then[0], then[1], m.start()\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k if",
+  "why": "an It inside if ($IsWindows) is the shape that let six IREE mutants survive a Linux shard"
+ },
+ {
+  "id": "pester-lane.marker-exempts",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        if MARKER.search(text):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k if",
+  "why": "a marked suite is the Windows job's, and the fix the gate names must make it pass"
+ },
+ {
+  "id": "pester-lane.verdict-fails",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "    if problems:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k if",
+  "why": "a finding that prints nothing and exits 0 is a gate that cannot fail"
+ },
+ {
+  "id": "pester-lane.keyword-any-case",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "re.IGNORECASE | re.MULTILINE)",
+  "replace": "re.MULTILINE)",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k if",
+  "why": "PowerShell commands are case-insensitive, so a lowercase it is still a test"
+ },
+ {
+  "id": "pester-lane.else-branch-flagged",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        if other:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k negated",
+  "why": "the else of if (-not $IsWindows) runs only on Windows"
+ },
+ {
+  "id": "pester-lane.elseif-walked",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        end = branch[1]",
+  "replace": "        break",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k negated",
+  "why": "an elseif between the negated test and its else must not hide the else"
+ },
+ {
+  "id": "pester-lane.return-guard-flagged",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        if m.group(1).lower() == \"if\" and RETURN_ONLY.match(",
+  "replace": "        if False and RETURN_ONLY.match(",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k negated",
+  "why": "if (-not $IsWindows) { return } makes the rest of its block Windows-only"
+ },
+ {
+  "id": "pester-lane.linux-only-not-flagged",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        if not NEGATED.match(cond):",
+  "replace": "        if True:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k negated",
+  "why": "an It that runs off Windows only is proven on Linux; flagging it would demand a wrong marker"
+ },
+ {
+  "id": "pester-lane.skip-flagged",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        if SKIP.search(head):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k skip",
+  "why": "-Skip:(-not $IsWindows) skips the It on a Linux shard as surely as an if"
+ },
+ {
+  "id": "pester-lane.strings-masked",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "    code = mask(text)",
+  "replace": "    code = text",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k masked",
+  "why": "a test block quoted in a string or a comment is not a test"
+ },
+ {
+  "id": "pester-lane.comment-masked",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "    if text[i] == \"#\" and (i == 0",
+  "replace": "    if False and (i == 0",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k masked",
+  "why": "a commented-out if ($IsWindows) block is not a test"
+ },
+ {
+  "id": "pester-lane.here-string-masked",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "    if text.startswith((\"@'\", '@\"'), i) and",
+  "replace": "    if False and",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k masked",
+  "why": "a here-string holds data, and its lone quotes would desynchronise the string scan"
+ },
+ {
+  "id": "pester-lane.no-suite-fails",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "    if count == 0:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k scope",
+  "why": "a moved suite folder must fail the gate, not pass it on nothing"
+ },
+ {
+  "id": "pester-lane.registered",
+  "target": "linux/scripts/preflight.sh",
+  "find": "run_check pester-lane \"pester windows-lane marker\"",
+  "replace": ": run_check pester-lane \"pester windows-lane marker\"",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k wiring",
+  "why": "a gate preflight never runs guards nothing"
  }
 ]

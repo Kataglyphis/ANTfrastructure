@@ -235,6 +235,7 @@ Common development targets:
    gate-operations
    gate-reports
    mutation-gate
+   mutation-gate-windows-lane
    cpp-and-python-tooling
    size-and-complexity-gates
    readme-and-docs-gates

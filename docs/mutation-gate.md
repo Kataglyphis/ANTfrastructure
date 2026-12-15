@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10168 entries** over **1258 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10182 entries** over **1264 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
 entries. That was a one-off measurement that scales with the manifest, not a current
 figure.
@@ -289,30 +289,7 @@ distinct command it holds.
 
 ### The Windows lane
 
-Some suites only Windows can run: Pester-style suites, and suites that test Win32
-behaviour, Windows drives or Windows path semantics. On a Linux shard such a suite fails
-before any mutation, a vacuous bite. Such a suite carries this line, alone and unindented,
-right after `#requires`:
-
-```text
-# mutation-gate: runs on the Windows lane
-```
-
-Off Windows, `verify_mutations.py` hands every recipe whose `-Only` list names a marked
-suite to the Windows job. It prints `delegated N entr(ies) to the Windows job` and counts
-them as delegated in the coverage line. On Windows every recipe runs. `--windows-lane`
-selects only the marked recipes and is refused off Windows.
-
-The `mutations-windows` job in `windows-x64.yml` installs the pinned Python and Pester 6.2
-and runs `verify_mutations.py --windows-lane`. The workflow also triggers on changes to
-`mutations.json` and the runner scripts, so a recipe change reaches the job.
-
-Mark a suite only when porting it is not the fix. A suite that fails on Linux only because
-it calls `Join-Path` on a `C:` path, or names `$env:SystemDrive`, gets the portable form
-instead. Moving a suite moves every recipe that names it.
-
-`test-mutation-lane.sh` covers the selection and the delegation on Linux. Not covered: the
-Windows job itself, which runs only in CI.
+Moved to [The Windows lane](mutation-gate-windows-lane.md#the-windows-lane).
 
 ### One build cache per mirror
 
