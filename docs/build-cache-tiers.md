@@ -1897,10 +1897,11 @@ stage.
 ## Keeping the compiler cache across CI runs
 
 A consumer lane starts every step in a fresh `--rm` container, so the image's
-`/var/cache/{sccache,ccache}` die with it and every CI run compiles cold. The
+`/var/cache/sccache` dies with it and every CI run compiles cold. The
 [`compiler-cache-restore` / `compiler-cache-save`](../.github/actions/README.md#compiler-cache-restore--compiler-cache-save)
-actions mount a runner directory at those paths and carry it between runs
-through `actions/cache`.
+actions mount a runner directory there and carry it between runs
+through `actions/cache`. The default mounts and caps sccache alone; a lane that
+still needs another cache adds it through the `mounts` and `env` inputs.
 
 **Measured** in AccelerANTgine's linux-x64 lane on 2026-09-29, each warm run beside a
 control run of the same commit at the same time (3 control, 2 warm, 1 cold):
