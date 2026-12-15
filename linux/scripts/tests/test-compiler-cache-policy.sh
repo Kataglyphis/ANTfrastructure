@@ -21,7 +21,7 @@ _cc_info() { :; }
 _cc_warn() { printf 'WARN %s\n' "$*" >&2; }
 _ccache_available() { return 0; }
 _sccache_available() { return 1; }
-_resolve_compiler_cache_launcher() { printf '%s' "$launcher"; }
+_resolve_compiler_cache_launcher() { [ "$launcher" != dead ] || return 1; printf '%s' "$launcher"; }
 command() {
   if [ "$kind" = dump ] && [ "$launcher" = ccache ] && [ "${2:-}" = sccache ]; then return 1; fi
   builtin command "$@"
@@ -48,38 +48,38 @@ BASH
 
 full=$'Compile requests 12\nCompile requests executed 11\nCache hits 3\nCache hits (C/C++) 3\nCache misses 9\nCache read errors 2\nCache write errors 1\nCache timeouts 4\nForced recaches 5\nNon-cacheable 6\nUnsupported 7\nErrors 8\nCache location Local disk\nMax cache size 1 GiB'
 narrow=$'Compile requests 12\nCompile requests executed 11\nCache hits 3\nCache hits (C/C++) 3\nCache misses 9\nNon-cacheable 6\nUnsupported 7\nErrors 8'
+launcher=/guarded/sccache-launcher.sh
 for kind in setup gcc dump; do
-  for launcher in /guarded/sccache-launcher.sh ccache; do
-    for status in 0 7; do
-      t_case "${kind}/${launcher} stats status ${status}"
-      directory="$(mktemp -d "${WORK}/stats.XXXXXX")"
-      rc=0
-      timeout 5 bash "${WORK}/stats.sh" "${CACHE}" "${UTILS}" "${WORK}/gcc-stats.sh" "${directory}" "${kind}" "${launcher}" "${status}" > "${directory}/out" 2> "${directory}/err" || rc=$?
-      expected_rc=0
-      if [ "${kind}" = dump ] && [ "${launcher}" != ccache ] && [ "${status}" = 7 ]; then expected_rc=7; fi
-      t_assert_eq "${expected_rc}" "${rc}"
-      expected="${full}"
-      if [ "${kind}" = gcc ]; then expected="${narrow}"; fi
-      if [ "${launcher}" = ccache ]; then expected=$'row 1\nrow 2\nrow 3\nrow 4\nrow 5'; fi
-      if [ "${expected_rc}" != 0 ]; then expected=''; fi
-      if [ "${kind}" = dump ]; then
-        t_assert_eq '' "$(cat "${directory}/out")" 'media diagnostic dumps remain on stderr'
-        t_assert_eq "${expected}" "$(cat "${directory}/err")"
-      else
-        t_assert_eq "${expected}" "$(cat "${directory}/out")" 'phase stats retain their original selected rows on stdout'
-        expected_err=''
-        if [ "${kind}" = setup ] && [ "${launcher}" = ccache ]; then expected_err='WARN sccache unusable (absent or server not answering) -- using ccache for C/C++'; fi
-        t_assert_eq "${expected_err}" "$(cat "${directory}/err")" 'tool diagnostics stay suppressed while the ccache fallback warning remains'
-      fi
-      tool=sccache
-      if [ "${launcher}" = ccache ]; then tool=ccache; fi
-      expected_calls="${tool} --show-stats"
-      if [ "${kind}" = setup ]; then expected_calls="ccache -M 1G"$'\n'"${expected_calls}"; fi
-      if [ "${kind}" = dump ] && [ "${launcher}" != ccache ] && [ "${status}" = 0 ]; then expected_calls="${expected_calls}"$'\n'"${expected_calls}"$'\n'"${expected_calls} --stats-format json"$'\n'"${expected_calls}"; fi
-      t_assert_eq "${expected_calls}" "$(cat "${directory}/calls")" 'stats do not start a server or alter cache command arguments'
-    done
+  for status in 0 7; do
+    t_case "${kind}/${launcher} stats status ${status}"
+    directory="$(mktemp -d "${WORK}/stats.XXXXXX")"
+    rc=0
+    timeout 5 bash "${WORK}/stats.sh" "${CACHE}" "${UTILS}" "${WORK}/gcc-stats.sh" "${directory}" "${kind}" "${launcher}" "${status}" > "${directory}/out" 2> "${directory}/err" || rc=$?
+    expected_rc=0
+    if [ "${kind}" = dump ] && [ "${status}" = 7 ]; then expected_rc=7; fi
+    t_assert_eq "${expected_rc}" "${rc}"
+    expected="${full}"
+    if [ "${kind}" = gcc ]; then expected="${narrow}"; fi
+    if [ "${expected_rc}" != 0 ]; then expected=''; fi
+    if [ "${kind}" = dump ]; then
+      t_assert_eq '' "$(cat "${directory}/out")" 'media diagnostic dumps remain on stderr'
+      t_assert_eq "${expected}" "$(cat "${directory}/err")"
+    else
+      t_assert_eq "${expected}" "$(cat "${directory}/out")" 'phase stats retain their original selected rows on stdout'
+      t_assert_eq '' "$(cat "${directory}/err")" 'tool diagnostics stay suppressed'
+    fi
+    expected_calls="sccache --show-stats"
+    if [ "${kind}" = dump ] && [ "${status}" = 0 ]; then expected_calls="${expected_calls}"$'\n'"${expected_calls}"$'\n'"${expected_calls} --stats-format json"$'\n'"${expected_calls}"; fi
+    t_assert_eq "${expected_calls}" "$(cat "${directory}/calls")" 'stats do not start a server, alter cache arguments or ask ccache'
   done
 done
+
+t_case "setup_ccache fails when sccache is unusable, and wires no launcher and no ccache (mutation)"
+directory="$(mktemp -d "${WORK}/stats.XXXXXX")"
+rc=0
+timeout 5 bash -c 'source "$1" "$2" "$3" "$4" "$5" setup dead 0 2>/dev/null' _ "${WORK}/stats.sh" "${CACHE}" "${UTILS}" "${WORK}/gcc-stats.sh" "${directory}" > "${directory}/out" || rc=$?
+t_assert_eq 1 "${rc}"
+t_assert_eq "" "$(cat "${directory}/calls" 2>/dev/null)" "no stats and no ccache call for a stage that stops"
 
 for module in "${CACHE}" "${CMAKE}"; do
   for value in '' 0 false FALSE False no NO off OFF true 1 yes on Falsee No Off; do

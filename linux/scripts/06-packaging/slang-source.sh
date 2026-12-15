@@ -136,8 +136,8 @@ sls_produce() {
     return 0
   fi
   [ -n "${version}" ] && [ -n "${commit}" ] || { sls_err "SLANG_VERSION and SLANG_SOURCE_COMMIT must both be pinned"; return 1; }
-  compiler_cache_launcher_env 2>/dev/null || true
-  launcher="$(compiler_cache_launcher)" || launcher=""
+  compiler_cache_launcher_env || return $?
+  launcher="$(compiler_cache_launcher)" || return $?
   work="$(mktemp -d "${TMPDIR:-/tmp}/slang-source.XXXXXX")" || return 1
   sls_fetch "${version}" "${commit}" "${work}/src" || return 1
   sls_build "${out}" "${arch}" "${launcher}" "${work}" "${work}/src" || return 1

@@ -23,11 +23,11 @@ BASH
 for builder in gcc clang; do
   if [ "${builder}" = gcc ]; then
     file="${GCC_SCRIPT}"
-    cache_line='  --compiler-cache                  Enable the compiler cache (sccache first, ccache fallback)'
+    cache_line='  --compiler-cache                  Enable the compiler cache (sccache; a dead sccache fails the build)'
     alias_line='  --ccache                          DEPRECATED alias for --compiler-cache'
   else
     file="${CLANG_SCRIPT}"
-    cache_line='  --compiler-cache          Enable the compiler cache (sccache first, ccache fallback)'
+    cache_line='  --compiler-cache          Enable the compiler cache (sccache; a dead sccache fails the build)'
     alias_line='  --ccache                  DEPRECATED alias for --compiler-cache'
   fi
   usage_source="$(t_fn_src "${file}" usage)" || exit 1

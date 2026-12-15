@@ -309,7 +309,7 @@ t_assert_contains "${_out}" "no S3 level in this RUN, so nothing to re-upload" "
 rm -f "${WORK}/s.sock"
 t_assert_eq "" "$(PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_SERVER_UDS="${WORK}/s.sock" bash "${LIB}" drain 2>&1)" "no socket, no server to ask"
 
-# One pass over every Dockerfile RUN: "drain:" for a sccache RUN short of its secret, library or drain, "mounts:" for a compiling one without both caches.
+# One pass over every Dockerfile RUN: "drain:" for a sccache RUN short of its secret, library or drain, "mounts:" for a compiling one without the sccache mount or with a dead ccache one.
 bad="$(PYTHONPATH="${TESTS_DIR}" python3 - "${LINUX_DIR}" <<'EOF'
 import glob, os, re, sys
 from pathlib import Path
@@ -326,7 +326,7 @@ for f in sorted(glob.glob(os.path.join(sys.argv[1], "Dockerfile.*"))):
             if not (lib and "type=secret,id=sccache_s3,required=false" in b and b.rstrip().endswith("sccache-s3-level.sh drain")):
                 print("drain:" + where)
         if re.search(r"setup-dependencies\.sh\b[^;&|]*\b(vulkan|dockerfile-gcc|dockerfile-llvm|target-clang)\b", b):
-            if not ("target=/var/cache/sccache" in b and "target=/var/cache/ccache" in b):
+            if "target=/var/cache/sccache" not in b or "target=/var/cache/ccache" in b:
                 print("mounts:" + where)
 EOF
 )" || { printf 'Dockerfile cache scan failed\n' >&2; exit 1; }
@@ -334,7 +334,7 @@ EOF
 t_case "every Dockerfile RUN on the sccache mount carries the secret, the library, and ends in the drain"
 t_assert_eq "" "$(grep '^drain:' <<<"${bad}" || true)" "RUNs missing the secret mount, the library or the closing drain"
 
-t_case "every RUN whose setup-dependencies.sh command compiles mounts both compiler caches"
+t_case "every RUN whose setup-dependencies.sh command compiles mounts sccache and no ccache"
 t_assert_eq "" "$(grep '^mounts:' <<<"${bad}" || true)" "compiling RUNs without the compiler-cache mounts"
 
 t_case "the runtime lane's wrapper build hands the secret over, since Dockerfile.torch mounts it"

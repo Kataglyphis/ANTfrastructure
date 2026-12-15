@@ -61,7 +61,7 @@ t_assert_eq "0" "$(printf '%s\n' "${_native}" | grep -c -E 'python_cross_cache_w
 
 t_case "the cross configure wraps CC after its target env exists and before it configures"
 _cfg="$(t_fn_src "${BUILD_PY}" _python_cross_configure)" || exit 1
-_order="$(printf '%s\n' "${_cfg}" | awk '/prepare_cross_target_env "/ {p = NR} /^  python_cross_cache_wrap$/ {w = NR} /^  \($/ {s = NR} END {print (p && w && s && p < w && w < s) ? "ordered" : "unordered"}')"
+_order="$(printf '%s\n' "${_cfg}" | awk '/prepare_cross_target_env "/ {p = NR} /^  python_cross_cache_wrap( \|\| return \$\?)?$/ {w = NR} /^  \($/ {s = NR} END {print (p && w && s && p < w && w < s) ? "ordered" : "unordered"}')"
 t_assert_eq "ordered" "${_order}" "prepare, then wrap, then the configure subshell"
 
 t_case "both target variants scrub and verify their staged sysconfig, and each target dumps its stats"
@@ -122,9 +122,9 @@ t_assert_contains "${_out}" "PASSED" "a present module is scrubbed and verified 
 t_assert_eq "" "$(grep -l -e sccache "${_mod}/_sysconfigdata__linux_aarch64-linux-gnu.py" || true)" "and names no cache"
 
 _run="$(awk '/^RUN /{blk = ""; inrun = 1} inrun {blk = blk $0 "\n"} inrun && $0 !~ /\\$/ {if (blk ~ /build_python\.sh/) printf "%s", blk; inrun = 0}' "${DOCKERFILE}")"
-t_case "the Python RUN keeps both cache mounts, the S3 secret and per-file core binds"
+t_case "the Python RUN keeps the sccache mount, the S3 secret and per-file core binds, and no ccache mount"
 t_assert_contains "${_run}" "target=/var/cache/sccache" "sccache mount"
-t_assert_contains "${_run}" "target=/var/cache/ccache" "ccache mount"
+t_assert_eq "0" "$(printf '%s\n' "${_run}" | grep -c -e 'target=/var/cache/ccache' || true)" "sccache is the only compiler cache"
 t_assert_contains "${_run}" "type=secret,id=sccache_s3,required=false" "S3 secret"
 t_assert_eq "0" "$(printf '%s\n' "${_run}" | grep -c -E 'source=linux/scripts/01-core/?,' || true)" "no whole-directory core bind"
 

@@ -41,7 +41,7 @@ case "${1:-}" in
     echo "  FFMPEG_PREFIX  Install prefix (default: /opt/ffmpeg)"
     echo "  FFMPEG_SRC     Source checkout dir (default: /tmp/ffmpeg-\$\$)"
     echo "  NPROC          Parallel jobs (default: auto with memory cap)"
-    echo "  USE_CCACHE     Enable ccache (default: true)"
+    echo "  USE_CCACHE     Compile through sccache (default: true)"
     echo "  USE_LLD        Use lld linker (default: true)"
     exit 0
     ;;
@@ -269,7 +269,7 @@ _ffmpeg_hwaccel_args() {
     fi
 }
 
-# Append lld linker + ccache/cc configuration.
+# Append lld linker + compiler-cache/cc configuration.
 _ffmpeg_linker_ccache_args() {
     local -n _fflc_out="$1"
 
@@ -280,7 +280,7 @@ _ffmpeg_linker_ccache_args() {
     fi
 
     local _ff_cc_launcher
-    media_compiler_launcher _ff_cc_launcher
+    media_compiler_launcher _ff_cc_launcher || return $?
     if [ -n "${_ff_cc_launcher}" ]; then
         if cross_build_is_active; then
             _fflc_out+=("--cc=${_ff_cc_launcher} ${CC}")

@@ -375,22 +375,10 @@ run_cmake_build_with_fallback() {
   }
 }
 
-# Installs ccache and exports CCACHE_DIR; callers wire the compiler themselves.
-ensure_ccache_env() {
-  if ! command -v ccache >/dev/null 2>&1; then
-    warn "ccache not found, installing..."
-    apt_install ccache
-  fi
-  CCACHE_DIR="${CCACHE_DIR:-${HOME}/.cache/ccache}"
-  mkdir -p "${CCACHE_DIR}"
-  export CCACHE_DIR
-  info "Using ccache with CCACHE_DIR=${CCACHE_DIR}"
-}
-
-# Non-zero when sccache is unusable, so callers fall back to ccache; a dead server fails compiles, so it must answer.
+# Non-zero when sccache is unusable, which fails the build; a dead server fails compiles, so it must answer.
 ensure_sccache_env() {
   command -v sccache >/dev/null 2>&1 || {
-    warn "sccache not found — caller should fall back to ccache"
+    warn "sccache not found on PATH"
     return 1
   }
   SCCACHE_DIR="${SCCACHE_DIR:-/var/cache/sccache}"
@@ -408,7 +396,7 @@ ensure_sccache_env() {
   export SCCACHE_DIRECT="${SCCACHE_DIRECT:-false}"
   export SCCACHE_ERROR_LOG="${SCCACHE_ERROR_LOG:-/tmp/sccache.log}"
   if ! compiler_cache_sccache_ready hook; then
-    warn "sccache server did not answer — caller should fall back to ccache"
+    warn "sccache server did not answer (see ${SCCACHE_ERROR_LOG})"
     return 1
   fi
   info "Using sccache with SCCACHE_DIR=${SCCACHE_DIR} (cap ${SCCACHE_CACHE_SIZE:-unset}) [server=${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}]"
@@ -416,43 +404,43 @@ ensure_sccache_env() {
 }
 
 
-# Echoes sccache, else ccache, for CC/CXX; stdout is the value, so helpers log to stderr (info() writes to fd 1).
+# Echoes the sccache launcher, or nothing under the USE_SCCACHE=0 opt-out; stdout is the value, so helpers log to stderr.
 compiler_cache_launcher() {
-  if [ "${USE_SCCACHE:-1}" != "0" ] && ensure_sccache_env >&2; then
+  if _flag_disabled "${USE_SCCACHE:-1}"; then
+    warn "USE_SCCACHE=${USE_SCCACHE}: this stage builds uncached, by choice"
+    return 0
+  fi
+  if ensure_sccache_env >&2; then
     compiler_cache_guarded_launcher "${_COMMON_SH_DIR}"
     return 0
   fi
-  if ensure_ccache_env >&2 2>/dev/null && command -v ccache >/dev/null 2>&1; then
-    warn "falling back to ccache for this stage"
-    printf '%s' ccache
-    return 0
-  fi
-  warn "no usable compiler cache (neither sccache nor ccache) — building uncached"
+  # sccache is mandatory; there is no second cache to fall back to. See docs/build-cache-tiers.md#caching-discipline
+  printf 'ERROR: sccache is unusable in this stage and no other compiler cache is allowed; USE_SCCACHE=0 builds uncached on purpose\n' >&2
   return 1
 }
 
 # Call in the compiling shell: docs/build-cache-tiers.md#the-server-address-must-be-exported-where-the-compiles-run
 compiler_cache_launcher_env() {
-  if [ "${USE_SCCACHE:-1}" != "0" ]; then
+  if ! _flag_disabled "${USE_SCCACHE:-1}"; then
     ensure_sccache_env >&2 || true
   fi
   return 0
 }
 
-# <result var> <CUDA|HIP>: the sccache launcher for that GPU language, or empty; ccache cannot wrap nvcc or hipcc. docs/build-cache-tiers.md#54-where-sccache-is-actually-worth-it
+# <result var> <CUDA|HIP>: the sccache launcher for that GPU language, or empty when ENABLE_SCCACHE_<lang> is off. docs/build-cache-tiers.md#54-where-sccache-is-actually-worth-it
 compiler_cache_gpu_launcher() {
   local -n _ccgl_out="$1"
   local _ccgl_language="$2" _ccgl_enabled="ENABLE_SCCACHE_$2" _ccgl_launcher
   local -A _ccgl_compiler=([CUDA]=nvcc [HIP]=HIP)
   _ccgl_out=''
   [ "${!_ccgl_enabled:-0}" = 1 ] || return 0
-  compiler_cache_launcher_env 2>/dev/null || true
-  _ccgl_launcher="$(compiler_cache_launcher 2>/dev/null || true)"
+  compiler_cache_launcher_env || return $?
+  _ccgl_launcher="$(compiler_cache_launcher)" || return $?
   case "${_ccgl_launcher}" in
     *sccache*)
       info "sccache: wrapping ${_ccgl_compiler[${_ccgl_language}]} via CMAKE_${_ccgl_language}_COMPILER_LAUNCHER (${_ccgl_launcher})"
       _ccgl_out="${_ccgl_launcher}" ;;
-    *) warn "sccache unavailable for ${_ccgl_language} caching — building uncached" ;;
+    *) warn "USE_SCCACHE=0: ${_ccgl_language} builds uncached" ;;
   esac
   return 0
 }

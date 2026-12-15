@@ -32,12 +32,12 @@ on:
         description: compiler-cache-restore's `mounts`.
         required: false
         type: string
-        default: 'sccache:/var/cache/sccache ccache:/var/cache/ccache'
+        default: 'sccache:/var/cache/sccache'
       cache-env:
         description: compiler-cache-restore's `env`.
         required: false
         type: string
-        default: 'SCCACHE_CACHE_SIZE=2G CCACHE_MAXSIZE=2G'
+        default: 'SCCACHE_CACHE_SIZE=2G'
       sysroot-mode:
         description: setup-riscv64-cross's `sysroot-mode`, `skopeo` or `export`; `export` is the old path, kept switchable.
         required: false

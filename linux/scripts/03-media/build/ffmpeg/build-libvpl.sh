@@ -27,7 +27,7 @@ ffmpeg_build_libvpl() {
     download_verified_file "$(ffmpeg_libvpl_url "${LIBVPL_VERSION}")" "${LIBVPL_SHA256}" "${archive}" || return 1
     tar -xf "${archive}" -C "${work}/src" --strip-components=1 || return 1
     ffmpeg_libvpl_cmake_args "${prefix}" args
-    append_cmake_cache_linker_args args
+    append_cmake_cache_linker_args args || return $?
     if cross_build_is_active; then append_cmake_cross_args args; fi
     cmake -S "${work}/src" -B "${work}/build" "${args[@]}" || return 1
     run_cmake_build_with_fallback "${work}/build" "${NPROC:-2}" || return 1

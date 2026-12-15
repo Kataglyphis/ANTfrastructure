@@ -158,7 +158,7 @@ qnnep_compile() {
     "CMAKE_POLICY_VERSION_MINIMUM=${CMAKE_POLICY_VERSION_MINIMUM:-3.5}" onnxruntime_BUILD_UNIT_TESTS=OFF
   )
   if cross_build_is_active; then append_onnx_cross_cmake_build_args args; fi
-  append_onnx_ccache_build_args args
+  append_onnx_ccache_build_args args || return $?
   info ">>> QNN plugin EP v${QNNEP_VERSION}: ${JOBS} jobs, QAIRT at ${QNNEP_QAIRT}, chain ORT at ${QNNEP_ORT_DIR}"
   # -S: the fork's tools/python/util imports a helper it no longer ships whenever torch is importable; build.py needs only the stdlib.
   qnnep_configure "${HOST_PYTHON_BIN}" -S "${QNNEP_SRC}/tools/ci_build/build.py" "${args[@]}" --update 2>&1 | tee "${work}/build.log"
