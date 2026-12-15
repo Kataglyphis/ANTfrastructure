@@ -51,7 +51,7 @@ fake_tool "${work}/fakes/Program Files/Docker/docker.exe" <<'EOF'
 #!/usr/bin/env bash
 printf 'docker %s\n' "$*" >> "${FAKE_CALLS}"
 case "$*" in
-  "info --format {{.OSType}}") [ -n "${FAKE_DOCKER_OS}" ] || exit 1; printf '%s\r\n' "${FAKE_DOCKER_OS}" ;;
+  "info --format {{.OSType}}") if [ -z "${FAKE_DOCKER_OS}" ]; then exit 1; fi; printf '%s\r\n' "${FAKE_DOCKER_OS}" ;;
   "ps --format {{.Names}}") [ -z "${FAKE_WIN_CONTAINERS}" ] || printf '%s\r\n' "${FAKE_WIN_CONTAINERS}" ;;
   "builder prune -f") if [ -n "${FAKE_FREE_AFTER_CACHE}" ]; then printf '%s' "${FAKE_FREE_AFTER_CACHE}" > "${FAKE_WIN_FREE_FILE}"; fi ;;
 esac
