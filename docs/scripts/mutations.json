@@ -34657,6 +34657,38 @@
   "why": "files outside any upload folder would be dropped from the release without a word"
  },
  {
+  "id": "lint-gates.readme-badges-table-latest-release",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "([release_badge(slug)] + workflow_badges(",
+  "replace": "(workflow_badges(",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "a README without its newest release hides which version is out"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-latest-release-first",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "Badge(\"Release\", -1, \"\",",
+  "replace": "Badge(\"Release\", 99, \"\",",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "the version stands ahead of the release workflows' status"
+ },
+ {
+  "id": "release.publish-source-only-said",
+  "target": "linux/scripts/06-packaging/publish-github-release.sh",
+  "find": "{ [ -z \"$assets\" ] && [ \"$source_only\" = 1 ]; } || usage",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-publish-github-release.sh",
+  "why": "a release that lost its packages would pass as a source-only one"
+ },
+ {
+  "id": "release.publish-source-only-passed",
+  "target": ".github/workflows/release-publish.yml",
+  "find": "then files=(--source-only); fi",
+  "replace": "then files=(--assets release); fi",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "a repository without packages could never release"
+ },
+ {
   "id": "release.publish-passes-lone-upload",
   "target": ".github/workflows/release-publish.yml",
   "find": "then lone=(--lone-upload \"${ARTIFACTS}\"); fi",

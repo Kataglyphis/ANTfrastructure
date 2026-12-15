@@ -44,7 +44,7 @@ docs/branch-and-release-strategy.md | avg-sentence | 18.0
 docs/branch-and-release-strategy.md | long-share | 11.9
 docs/branch-and-release-strategy.md | ids-per-k | 2.3
 docs/branch-and-release-strategy.md | bold-per-k | 10.3
-docs/branch-and-release-strategy.md | words | 3787
+docs/branch-and-release-strategy.md | words | 3785
 docs/build-cache-tiers.md | avg-sentence | 20.5
 docs/build-cache-tiers.md | long-share | 18.3
 docs/build-cache-tiers.md | ids-per-k | 5.1

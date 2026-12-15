@@ -23,6 +23,10 @@
 
 ## 2026-12-15 — The Sphinx sites get their start page from the README too
 
+- **One versioning rule, and the newest release in every README** ([versioning](docs/versioning.md)): tag `v<version>`,
+  title `<repository> <version>`, notes from the CHANGELOG. `readme_badge_table.py` writes the badge, so each consumer runs
+  it with `--write` when it takes this hub. `release-publish.yml` takes `source-only: true` for a repository without packages.
+
 - `stage_markdown_site.py --beside` writes the start page, the sidebar and the project pages next to the Sphinx
   sources a repository tracks. `docs-build.sh`, `ci_build_docs.sh` and the hub's `build-docs.sh` call it; a site
   that tracks an index page keeps it. The hub's hand-kept `docs/index.rst` is gone: `docs/INDEX.md` groups its sidebar.
