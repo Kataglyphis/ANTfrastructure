@@ -81515,7 +81515,7 @@
   "why": "only a list whose final action is an assignment chooses a value"
  },
  {
-  "id": "armnn.run-fails-on-build",
+  "id": "lib.armnn-run-fails-on-build",
   "target": "linux/Dockerfile.media",
   "find": "build-armnn.sh; \\\n",
   "replace": "build-armnn.sh && \\\n",
@@ -81523,7 +81523,7 @@
   "why": "a failed Arm NN build must fail the RUN, not reach the drain and exit 0"
  },
  {
-  "id": "armnn.patch-before-configure",
+  "id": "lib.armnn-patch-before-configure",
   "target": "linux/scripts/03-media/build/armnn/build-armnn.sh",
   "find": "  clone_armnn\n  patch_armnn_sources\n",
   "replace": "  clone_armnn\n",
@@ -81531,7 +81531,7 @@
   "why": "CMake 4.5 rejects the unpatched source_group call"
  },
  {
-  "id": "armnn.patch-quotes-name",
+  "id": "lib.armnn-patch-quotes-name",
   "target": "linux/scripts/patches/armnn/001-quote-source-group-name.patch",
   "find": "+        source_group(\"${source_path_backslashes}\" FILES ${source})",
   "replace": "+        source_group( ${source_path_backslashes} FILES ${source})",
