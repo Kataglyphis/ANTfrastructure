@@ -247,7 +247,7 @@ docs/riscv64-rva23-baseline.md | long-share | 14.0
 docs/riscv64-rva23-baseline.md | ids-per-k | 6.0
 docs/riscv64-rva23-baseline.md | bold-per-k | 7.0
 docs/riscv64-venv-parity.md | avg-sentence | 21.4
-docs/riscv64-venv-parity.md | long-share | 20.5
+docs/riscv64-venv-parity.md | long-share | 20.0
 docs/riscv64-venv-parity.md | ids-per-k | 2.0
 docs/riscv64-venv-parity.md | bold-per-k | 4.0
 docs/runtime-services.md | avg-sentence | 18.9

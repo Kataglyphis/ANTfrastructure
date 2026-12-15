@@ -12,9 +12,10 @@ _T_WAIVED_CASE=""
 t_case() { _T_CASE="$1"; _T_WAIVED_CASE=""; }
 # t_export_pins <KEY...>: export each versions.env value, as the build hands it to a subject that reads it with :?.
 t_export_pins() {
-  local key value
+  local key value core
+  core="$(dirname "${BASH_SOURCE[0]}")/../01-core"
   for key in "$@"; do
-    value="$(sed -n "s/^${key}=//p" "$(dirname "${BASH_SOURCE[0]}")/../01-core/versions.env" | head -n 1)"
+    value="$(sed -n "s/^${key}=//p" "${core}/versions.env" "${core}/tool-pins.env" | head -n 1)"
     export "${key}=${value}"
   done
 }
