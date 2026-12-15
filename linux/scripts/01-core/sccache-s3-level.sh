@@ -243,7 +243,7 @@ _sccache_s3_failure_reason() {
   printf 'sccache-drain| failed writes; %s says:\n%s\n' "${log}" "${reason:-nothing about levels or S3}" >&2
 }
 
-# <PUT|GET> <s3 path> <file> <NAME=value>...: one SigV4 request with the standard library (the images carry no S3 client); 0 on 2xx, 2 on 404.
+# <PUT> <s3 path> <file> <NAME=value>...: one SigV4 request with the standard library (the images carry no S3 client); 0 on 2xx.
 _sccache_s3_request() {
   env "${@:4}" python3 - "$1" "$2" "$3" <<'PY'
 import datetime
@@ -261,10 +261,8 @@ if "://" not in endpoint:
     endpoint = ("https://" if env.get("SCCACHE_S3_USE_SSL", "true").lower() == "true" else "http://") + endpoint
 host = endpoint.split("://", 1)[1]
 region, bucket = env.get("SCCACHE_REGION") or "us-east-1", env["SCCACHE_BUCKET"]
-body = b""
-if method == "PUT":
-    with open(name, "rb") as f:
-        body = f.read()
+with open(name, "rb") as f:
+    body = f.read()
 now = datetime.datetime.now(datetime.UTC)
 amz, day = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y%m%d")
 digest = hashlib.sha256(body).hexdigest()
@@ -276,45 +274,23 @@ for part in (day, region, "s3", "aws4_request"):
     key = hmac.new(key, part.encode(), hashlib.sha256).digest()
 signature = hmac.new(key, to_sign.encode(), hashlib.sha256).hexdigest()
 auth = f"AWS4-HMAC-SHA256 Credential={env['AWS_ACCESS_KEY_ID']}/{scope}, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature={signature}"
-req = urllib.request.Request(f"{endpoint}/{bucket}/{path}", data=body if method == "PUT" else None, method=method,
+req = urllib.request.Request(f"{endpoint}/{bucket}/{path}", data=body, method=method,
                              headers={"x-amz-content-sha256": digest, "x-amz-date": amz, "Authorization": auth})
 try:
     with urllib.request.urlopen(req, timeout=600) as r:
-        if method == "GET":
-            with open(name, "wb") as out:
-                while chunk := r.read(1 << 20):
-                    out.write(chunk)
         sys.exit(0 if 200 <= r.status < 300 else 1)
 except urllib.error.HTTPError as e:
     print(f"{path}: HTTP {e.code}", file=sys.stderr)
-    sys.exit(2 if e.code == 404 else 1)
+    sys.exit(1)
 except Exception as e:  # noqa: BLE001 -- the caller prints the path; one line of cause is enough
     print(f"{path}: {e}", file=sys.stderr)
     sys.exit(1)
 PY
 }
 
-# <s3 path> <file> <NAME=value>...: the PUT half, kept for its callers.
+# <s3 path> <file> <NAME=value>...: PUT <file> as that object.
 _sccache_s3_put() {
   _sccache_s3_request PUT "$@"
-}
-
-# <GET|PUT> <s3 path> <file>: one object of the shared level, with the RUN's secret; 1 without a level, 2 when a GET finds nothing.
-_sccache_s3_transfer() {
-  local -a env=()
-  sccache_s3_env env
-  [ "${#env[@]}" -gt 0 ] || return 1
-  _sccache_s3_request "$1" "$2" "$3" "${env[@]}"
-}
-
-# <s3 path> <file>: GET into <file>.
-sccache_s3_fetch() {
-  _sccache_s3_transfer GET "$@"
-}
-
-# <s3 path> <file>: PUT <file>.
-sccache_s3_store() {
-  _sccache_s3_transfer PUT "$@"
 }
 
 # <failed>: a failed S3 write leaves the object on the disk level only (sccache does not retry); re-put each one the server log names, 1 when any stays on disk only or the log names fewer than failed.

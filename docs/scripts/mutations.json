@@ -78165,6 +78165,76 @@
   "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
  },
  {
+  "id": "sccache.hub-build-id-names-the-rev",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "a release named for one rev but built from another hides which sccache the images run"
+ },
+ {
+  "id": "sccache.hub-iwithsysroot-in-the-key",
+  "target": "shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch",
+  "find": "take_arg!(\"-iwithsysroot\", PathBuf, CanBeSeparated, PreprocessorArgumentPath),",
+  "replace": "take_arg!(\"-iwithsysroot\", PathBuf, CanBeSeparated, PassThrough),",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "an include path outside the preprocessor arguments would hand an emcc build another sysroot's object"
+ },
+ {
+  "id": "sccache.hub-patches-are-git-am",
+  "target": "shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch",
+  "find": "From 1d21bf3fda8529bf484f745abc43ee0e8d8a9b3c Mon Sep 17 00:00:00 2001\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "build-sccache.sh applies patches with git am, which refuses a plain diff"
+ },
+ {
+  "id": "sccache.linux-installs-the-hub-build",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot",
+  "replace": "SCCACHE_LINUX_VERSION=0.21.0",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "mozilla's 0.21.0 refuses every emcc compile, so the wasm build would run uncached"
+ },
+ {
+  "id": "sccache.linux-base-is-its-own-key",
+  "target": "linux/scripts/01-core/base-image.sh",
+  "find": "local url=\"${SCCACHE_LINUX_DOWNLOAD_BASE}${ver}",
+  "replace": "local url=\"${SCCACHE_DOWNLOAD_BASE}${ver}",
+  "test": "bash linux/scripts/tests/test-sccache-pinned-install.sh",
+  "why": "the shared base is Windows' mozilla release, where no hub-id asset exists"
+ },
+ {
+  "id": "sccache.host-accepts-the-hub-id",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "'^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9a-f]{7}-[a-z0-9]+)?$'",
+  "replace": "'^[0-9]+\\.[0-9]+\\.[0-9]+$'",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "the host installer would refuse the pin every Linux image installs"
+ },
+ {
+  "id": "sccache.host-readback-folds-separators",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "| head -n 1 | tr '+-' '..' || true)",
+  "replace": "| head -n 1 || true)",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "the hub build prints 0.21.0+3d067ce.x, so the read-back would call a good install a failure"
+ },
+ {
+  "id": "lib.onnx-wasm-emcc-through-the-resolver",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "  export EM_COMPILER_WRAPPER\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "an unexported wrapper never reaches emcc, and the wasm RUN compiles thousands of objects uncached"
+ },
+ {
+  "id": "lib.onnx-wasm-launcher-env-in-this-shell",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "compiler_cache_launcher_env 2>/dev/null || true\nif EM_COMPILER_WRAPPER",
+  "replace": "if EM_COMPILER_WRAPPER",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "the server address set inside the launcher's command substitution never reaches the compiles",
   "id": "linux-lane.hub-preflight-not-on-pr",
   "target": ".github/workflows/linux-x64.yml",
   "find": "  preflight:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
