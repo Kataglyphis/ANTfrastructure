@@ -67,4 +67,4 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
 # Build scripts call bare clang-cl, so shadowing the scoop shims is the whole integration.
 ENV PATH="C:\llvm-patched\bin;$PATH"
 # The ORT build binds these from trt-sdk; an exported layer, since a freshly committed one is locked (docs/windows-layer-failures.md).
-RUN $null = New-Item -ItemType Directory -Force -Path 'C:\tensorrt', 'C:\tensorrt-bundle'
+RUN New-Item -ItemType Directory -Force -Path 'C:\tensorrt', 'C:\tensorrt-bundle' | Out-Null
