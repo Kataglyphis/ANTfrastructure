@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import re
 import shutil
@@ -54,6 +55,16 @@ def between(text: str, start: str, end: str) -> str:
     return start + body
 
 
+def fonts(package: Path, out: Path) -> str:
+    """The theme's @font-face rules, their files copied to <out>; nothing when the theme ships no font."""
+    sheet = package / "_static/css/fonts.css"
+    if not sheet.is_file():
+        return ""
+    for font in (package / "_static/fonts").iterdir():
+        shutil.copyfile(font, out / font.name)
+    return sheet.read_text(encoding="utf-8").replace("../fonts/", "")
+
+
 def stylesheet(package: Path) -> str:
     """The theme's own tokens and menu rules, for every generator's dark mode, plus LAYOUT."""
     css = (package / "_static/css/custom.css").read_text(encoding="utf-8")
@@ -68,15 +79,15 @@ def menu_html(package: Path, repository_url: str, out: Path) -> str:
     import jinja2
 
     sys.path.insert(0, str(package.parent))
-    from sphinx_kataglyphis.family import LOGO_DIR, TEMPLATES_DIR, menu
+    family = importlib.import_module("sphinx_kataglyphis.family")
 
-    data = menu(repository_url, "")
+    data = family.menu(repository_url, "")
     for item in (data, *data["sites"]):
-        shutil.copyfile(package / f"_static/{LOGO_DIR}/{item['logo']}.svg", out / f"{item['logo']}.svg")
+        shutil.copyfile(package / f"_static/{family.LOGO_DIR}/{item['logo']}.svg", out / f"{item['logo']}.svg")
         item["logo_src"] = f"{ROOT}{OUT}/{item['logo']}.svg"
     for site in data["sites"]:
         site["href"] = f"{ROOT}index.html" if site["current"] else site["url"]
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR), autoescape=True)
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader(family.TEMPLATES_DIR), autoescape=True)
     return env.get_template("kataglyphis-family-bar.html").render(kataglyphis_family=data)
 
 
@@ -115,7 +126,7 @@ def main(site: Path, repository_url: str) -> None:
         out = site / OUT
         out.mkdir(exist_ok=True)
         (out / "menu.js").write_text(script(package, menu_html(package, repository_url, out)), encoding="utf-8")
-        (out / "menu.css").write_text(stylesheet(package), encoding="utf-8")
+        (out / "menu.css").write_text(fonts(package, out) + stylesheet(package), encoding="utf-8")
     print(f"docs-family-menu: {changed} page(s) of {site}")
 
 

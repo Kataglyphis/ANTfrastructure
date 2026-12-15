@@ -68,7 +68,7 @@ mapfile -d '' -t quality_files < <(git ls-files -z -- '.claude/hooks/*.py' 'docs
   'linux/scripts/owned_nerdctl_args.py' 'linux/scripts/owned-nerdctl.py' \
   'linux/scripts/qairt-key-handoff.py' 'linux/scripts/qairt-private-transfer.py' \
   'linux/scripts/layer-audit.py' 'linux/scripts/lib/cmakelang-py315.py' \
-  'linux/scripts/lib/fetch-data-lock.py' 'linux/scripts/lib/dartdoc-guides.py' 'linux/scripts/lib/stage-ort-web.py' \
+  'linux/scripts/lib/fetch-data-lock.py' 'linux/scripts/lib/dartdoc-guides.py' 'linux/scripts/lib/stage-ort-web.py' 'linux/scripts/lib/docs-family-menu.py' \
   'linux/scripts/renovate_audit.py' 'linux/scripts/renovate_cmake.py' 'linux/scripts/renovate_gradle.py' \
   'linux/scripts/renovate_locator.py' 'linux/scripts/renovate_pep_git.py' \
   'linux/scripts/renovate_planner.py' 'linux/scripts/renovate_uv_exports.py' \

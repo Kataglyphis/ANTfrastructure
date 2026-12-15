@@ -46,9 +46,9 @@ _set_sibling_client() {
 }
 
 _assert_clean_quality() {
-  t_assert_contains "$1" "ty quality gate: clean (162 files)"
+  t_assert_contains "$1" "ty quality gate: clean (164 files)"
   t_assert_contains "$1" "ty Windows gate: clean (1 files)"
-  t_assert_contains "$1" "Linux Python report: clean (162 files)"
+  t_assert_contains "$1" "Linux Python report: clean (164 files)"
   t_assert_contains "$1" "Windows Python report: clean (2 files)"
   t_assert_contains "$1" "rc=0"
 }
@@ -73,6 +73,8 @@ _set_answer "${ROOT}/linux/scripts/tests/typed_subject.py" 42
 _set_answer "${ROOT}/linux/scripts/05-frameworks/flutter/typed_subject.py" 42
 _set_answer "${ROOT}/linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py" 42
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/05-frameworks/flutter/check-web-artefacts.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/05-frameworks/flutter/version-web-build.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/lib/docs-family-menu.py"
 _set_answer "${ROOT}/linux/scripts/03-media/runtime/ort-venv-census.py" 42
 printf 'from playwright.sync_api import Page\ndef title(page: Page) -> str:\n    return page.title()\n' > "${ROOT}/linux/webserver/scripts/flutter_capture_console_errors.py"
 _set_answer "${ROOT}/windows/scripts/certificates/typed_subject.py" 42
@@ -245,9 +247,9 @@ t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-private-returns-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-parameters-returns-gate.txt"
-  t_assert_contains "${out}" "Ruff signature annotation gate: clean (169 files)"
-  t_assert_contains "${out}" "Ruff private return gate: clean (169 files)"
-  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (156 files)"
+  t_assert_contains "${out}" "Ruff signature annotation gate: clean (171 files)"
+  t_assert_contains "${out}" "Ruff private return gate: clean (171 files)"
+  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (158 files)"
 
 for sibling in "${sibling_clients[@]}"; do
   _set_answer "${ROOT}/${sibling%%:*}" 42
@@ -549,6 +551,8 @@ parameter_targets=(
   linux/scripts/03-media/runtime/ort-venv-census.py \
   linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py \
   linux/scripts/05-frameworks/flutter/check-web-artefacts.py \
+  linux/scripts/05-frameworks/flutter/version-web-build.py \
+  linux/scripts/lib/docs-family-menu.py \
   linux/scripts/lib/fetch-data-lock.py \
   linux/scripts/lib/stage-ort-web.py \
   shared/python/ort_web_parity.py \

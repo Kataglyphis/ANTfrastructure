@@ -82,6 +82,15 @@ t_assert_contains "${css}" ':is(html[data-theme="dark"], html[data-theme="ayu"],
 t_assert_no_grep "${w}/site/kataglyphis-family/menu.css" '\.unrelated'
 t_assert_no_grep "${w}/site/kataglyphis-family/menu.css" '\.kg-family-footer'
 
+t_case "the theme's font lies beside the menu, so no page asks a font host"
+mkdir -p "${PKG}/_static/fonts"
+echo "font" > "${PKG}/_static/fonts/brand.woff2"
+echo "@font-face { src: url('../fonts/brand.woff2'); }" > "${PKG}/_static/css/fonts.css"
+_site "${w}/font"
+_menu "${w}/font" https://github.com/K/two >/dev/null
+t_assert_contains "$(cat "${w}/font/kataglyphis-family/menu.css")" "url('brand.woff2')"
+t_assert_ok test -s "${w}/font/kataglyphis-family/brand.woff2"
+
 t_case "a second run adds no second bar"
 t_assert_contains "$(_menu "${w}/site" https://github.com/K/two)" "docs-family-menu: 0 page(s)"
 t_assert_eq "${deep}" "$(cat "${w}/site/crate/deep/index.html")"
