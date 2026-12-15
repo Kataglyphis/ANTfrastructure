@@ -47,6 +47,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Windows failures: arm64, riscv64, cross builds | [`windows-cross-failures.md`](windows-cross-failures.md) |
 | Windows failures: compile, link, sccache | [`windows-compile-failures.md`](windows-compile-failures.md) |
 | Windows failures: scripts, CI, fetches | [`windows-script-failures.md`](windows-script-failures.md) |
+| Linux failures: compile, link, sccache | [`linux-compile-failures.md`](linux-compile-failures.md) |
 | GPU, toolchain, CI and cache failures | [`other-failures.md`](other-failures.md) |
 | Prerequisites, tests, roadmap, repository size, the hub's docs build | [`project-info.md`](project-info.md) |
 | Models and scenes outside the code: ModelANT, AssetANT, the SHA-256 lock | [`data-repositories.md`](data-repositories.md) |

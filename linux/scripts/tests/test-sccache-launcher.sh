@@ -43,6 +43,7 @@ case "${SCC_MODE:-ok}" in
           echo "sccache: encountered fatal error" >&2
           echo "sccache: caused by: No such file or directory (os error 2)" >&2
           exit 1 ;;
+  argv)   printf '%s\n' "$@" > "${_SLC_DIR}/sccache.argv"; exit 0 ;;
   *)      echo "compiled ok" >&2
           exit 0 ;;
 esac
@@ -269,6 +270,28 @@ t_assert_eq "1" "$(_calls compiler.calls)"
 t_assert_eq "0" "$(_launch_env TMPDIR="${_SLC_DIR}/tmp" SCCACHE_ERROR_LOG="${_SLC_DIR}/log-is-a-dir" SCC_MODE=logcheck)"
 t_assert_eq "${_uid_log}" "$(_seen_log)" "bash takes the per-user log too"
 t_assert_eq "" "$(_calls compiler.calls)"
+LAUNCH_SH='sh'
+
+_argv_of() {
+  rm -f "${_SLC_DIR}/sccache.argv"
+  SCC_MODE=argv PATH="${_SLC_DIR}:${PATH}" "${LAUNCH_SH:-sh}" "${LAUNCH}" "$@" >/dev/null 2>&1
+  tr '\n' ' ' < "${_SLC_DIR}/sccache.argv"
+}
+_quiet=-Wno-unused-command-line-argument
+
+for _shell in sh bash; do
+  LAUNCH_SH="${_shell}"
+  t_case "${_shell}: clang assembling a plain .s gets ${_quiet}, so emcc's -Werror survives sccache's colour flag"
+  t_assert_eq "/e/clang ${_quiet} -c -Werror lib/tempret.s -o t.o " "$(_argv_of /e/clang -c -Werror lib/tempret.s -o t.o)"
+  t_assert_eq "/e/clang++ ${_quiet} -x assembler -c in.asm -- " "$(_argv_of /e/clang++ -x assembler -c in.asm --)" \
+    "-x assembler counts, and the flag goes before a -- that would make it an input"
+  t_assert_eq "clang-21 ${_quiet} -xassembler -c in.asm " "$(_argv_of clang-21 -xassembler -c in.asm)"
+  t_case "${_shell}: a C source, a preprocessed .S and a non-clang compiler keep their arguments"
+  t_assert_eq "/e/clang -c foo.c -o foo.o " "$(_argv_of /e/clang -c foo.c -o foo.o)"
+  t_assert_eq "/e/clang -c start.S -o start.o " "$(_argv_of /e/clang -c start.S -o start.o)"
+  t_assert_eq "/usr/bin/gcc -c start.s " "$(_argv_of /usr/bin/gcc -c start.s)"
+  t_assert_eq "/e/clang -x assembler-with-cpp -c a.asm " "$(_argv_of /e/clang -x assembler-with-cpp -c a.asm)"
+done
 LAUNCH_SH='sh'
 
 t_case "no writable log anywhere: sccache runs without one instead of failing"

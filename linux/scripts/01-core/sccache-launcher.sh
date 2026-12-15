@@ -57,6 +57,26 @@ _error_log_resolve() {
 }
 _error_log_resolve
 
+# Succeeds when clang gets a plain-assembler input, which never reads the -fdiagnostics-color=always sccache appends.
+_clang_assembles() {
+  case "${1##*/}" in *clang*) ;; *) return 1 ;; esac
+  _ca_prev=""
+  for _ca_arg in "$@"; do
+    case "${_ca_prev}:${_ca_arg}" in
+      -x:assembler|*:-xassembler|*:*.s) return 0 ;;
+    esac
+    _ca_prev="${_ca_arg}"
+  done
+  return 1
+}
+
+# Under -Werror (emcc's system libraries) that unused flag fails the compile: docs/linux-compile-failures.md#ort-web-configure-could-not-find-threads-and-could-not-find-iconv
+if _clang_assembles "$@"; then
+  _ca_compiler="$1"
+  shift
+  set -- "${_ca_compiler}" -Wno-unused-command-line-argument "$@"
+fi
+
 _err="$(mktemp /tmp/sccache-launcher.XXXXXX 2>/dev/null)" || _err=""
 
 if [ -z "${_err}" ]; then

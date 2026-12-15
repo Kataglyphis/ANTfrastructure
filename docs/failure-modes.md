@@ -190,6 +190,10 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#a-cros
 
 Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensorrt-plugin-reports-throws-with-exceptions-disabled).
 
+## ORT Web configure: `Could NOT find Threads` and `Could NOT find Iconv`
+
+Moved to [Linux failures: compile, link and sccache](linux-compile-failures.md#ort-web-configure-could-not-find-threads-and-could-not-find-iconv).
+
 ## Contents
 
 

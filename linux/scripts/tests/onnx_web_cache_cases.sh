@@ -124,6 +124,14 @@ t_assert_eq 0 "${status}" "${output}"
 t_assert_eq 0 "$(grep -c '^WASM-FACTORY-REPLAY:' <<<"${output}")"
 t_assert_eq 1 "$(grep -c '^build$' "${case_root}/events")"
 
+t_case "an arch that builds no ORT Web, or an explicit opt-out, has no delivery to verify"
+_case; _run 0 good true v1.31.1 Release --verify-delivery
+t_assert_eq 0 "${status}" "${output}"
+t_assert_contains "${output}" 'ORT_WEB_REQUIRED=0: no onnxruntime-web delivery to verify'
+t_assert_eq 0 "$(grep -c 'WASM-PROOF' <<<"${output}")" "the opt-out runs no proof"
+_run 1 good true v1.31.1 Release --verify-delivery
+t_assert_eq 1 "${status}" "an empty required delivery still fails"
+
 t_case "an invalid strict-mode value cannot silently select optional policy"
 _case; _run 2
 t_assert_eq 2 "${status}" "${output}"
@@ -159,13 +167,34 @@ _case; _run 1
 t_assert_eq 87 "${status}" "${output}"
 t_assert_contains "${output}" 'failed and ORT_WEB_REQUIRED=1'
 t_assert_fails test -e "${case_root}/shared/.complete"
+_case; _run ''
+t_assert_eq 87 "${status}" "an unset requirement fails closed: ORT Web is mandatory on amd64"
+t_assert_eq 0 "$(grep -c 'OPTIONAL' <<<"${output}")" "${output}"
 t_case "the Dockerfile executes the strict wrapper and checks delivery after JS staging"
 dockerfile="$(cat "${TESTS_DIR}/../../Dockerfile.media")"
-t_assert_contains "${dockerfile}" 'ORT_WEB_REQUIRED="${ORT_WEB_REQUIRED}" ORT_WASM_WEBGPU_FLAVORS="${ORT_WASM_WEBGPU_FLAVORS}"'
+web_run="$(sed -n '/^LABEL kataglyphis.step=onnxruntime-web$/,/^LABEL kataglyphis.step=onnxruntime-pkgconfig$/p' <<<"${dockerfile}")"
+t_assert_contains "${web_run}" 'ORT_WEB_REQUIRED="${ORT_WEB_REQUIRED}" ORT_WASM_WEBGPU_FLAVORS="${ORT_WASM_WEBGPU_FLAVORS}"'
 t_assert_contains "${dockerfile}" 'bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh;'
 t_assert_contains "${dockerfile}" 'ORT_WEB_REQUIRED="${ORT_WEB_REQUIRED}" bash /opt/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh --step js;'
 delivery_run="$(sed -n '/^LABEL kataglyphis.step=onnxruntime-pkgconfig$/,/^LABEL kataglyphis.step=onnxruntime-pkgconfig-verify$/p' <<<"${dockerfile}")"
-t_assert_contains "${delivery_run}" 'if [ "${ORT_WEB_REQUIRED}" = 1 ]; then'
+t_assert_eq 0 "$(grep -c 'if \[ "${ORT_WEB_REQUIRED}" = 1 \]' <<<"${delivery_run}")" "delivery is always checked; the script skips an arch without ORT Web"
+t_assert_contains "${delivery_run}" 'ORT_WEB_REQUIRED="${ORT_WEB_REQUIRED}" ORT_WASM_WEBGPU_FLAVORS="${ORT_WASM_WEBGPU_FLAVORS}" \'
+t_assert_eq 'ARG ORT_WEB_REQUIRED=' "$(grep -E '^ARG ORT_WEB_REQUIRED' <<<"${dockerfile}")" "an empty default lets lib/common.sh require ORT Web on amd64"
+
+t_case "lib/common.sh requires ORT Web on amd64, builds none elsewhere, and keeps an explicit value"
+t_source_functions "${scripts}/lib/common.sh" init_defaults
+_resolved() {
+  (fixture_arch="$1" ORT_WEB_REQUIRED="$2"
+   export ORT_VERSION=fixture GENAI_VERSION=fixture
+   is_amd64_arch() { [ "${fixture_arch}" = amd64 ]; }
+   init_defaults || exit 1
+   printf '%s' "${ORT_WEB_REQUIRED}")
+}
+t_assert_eq 1 "$(_resolved amd64 '')"
+t_assert_eq 0 "$(_resolved arm64 '')"
+t_assert_eq 0 "$(_resolved riscv64 '')"
+t_assert_eq 0 "$(_resolved amd64 0)" "an explicit opt-out stays"
+t_assert_eq 1 "$(_resolved arm64 1)"
 t_assert_contains "${delivery_run#*--step js;}" 'bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh --verify-delivery;'
 
 t_summary

@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — ORT Web builds through sccache again, and amd64 media fails without it
+
+- The amd64 media log at develop `5a479554e` shipped without ORT Web: the first wasm pass's configure found no `Threads` and no `Iconv`, and the step only warned. sccache appends `-fdiagnostics-color=always` to the clang compile of `emscripten_tempret.s`, and emcc builds `libcompiler_rt-mt.a` with `-Werror`, so with an empty emscripten cache every probe that links failed. `sccache-launcher.sh` now inserts `-Wno-unused-command-line-argument` for clang's plain-assembler compiles, which stay cached.
+- On the host, with emsdk 4.0.23, the hub's sccache build and a fresh emscripten cache, the ORT `v1.31.1` Pass 1 configure (`build.py --update`) reproduces the log with the develop launcher: 763 requests, 698 `multiple input files`, `Could NOT find Threads`, `Could NOT find Iconv`. With the fixed launcher it finds both and generates. No wasm was compiled.
+- ORT Web is mandatory on amd64: an unset `ORT_WEB_REQUIRED` resolves to 1 there and to 0 on the arches that build none, `Dockerfile.media`'s default is empty, and `--verify-delivery` runs in every media build. Only an explicit `ORT_WEB_REQUIRED=0` ships amd64 without it.
+- Two launcher cases under `sh` and `bash`, four cache cases; mutants `sccache.launcher-assembler-*` and `lib.onnx-web-*`; [`linux-compile-failures.md`](docs/linux-compile-failures.md#ort-web-configure-could-not-find-threads-and-could-not-find-iconv).
+
 ## 2026-12-15 — An object built without sccache fails the step
 
 - The amd64 media log at develop `5a479554e` printed `Cache errors` 33, 6 and 25 and 16 "ran without the cache" compiles in green steps. On the host, with the pinned sccache 0.21.0, CMake and meson configure probes reproduce both: a probe for a missing header or a flag GCC lacks counts a cache error, and meson's `find_library` query (`-c --print-search-dirs`, no object) or a failing input counted a bypass. None of them lost a cache entry.

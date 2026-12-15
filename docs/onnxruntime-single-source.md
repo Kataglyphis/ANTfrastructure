@@ -856,7 +856,7 @@ Rules for the ORT build, its plugin execution providers and its WebGPU and WASM 
 - Record both WASM products before their configured trees change. Reuse the shared pool only after its source, mode, direct recipe and every artifact hash pass.
 - Both WASM factory receipts require the real linked C export, exact unregister/negative controls, raw Node success and unchanged module/loader/recipe bytes. Initialization or Dawn instance creation is insufficient.
 - Instrumented WASM products carry the Hub probe's original MIT notice as a hash-bound sidecar. Keep the companion identical to the root LICENSE and refuse foreign or linked destinations.
-- Media chains forward ORT_WEB_REQUIRED=1 and require fresh Node factory replays of both delivered flavors after JS staging. Preserve strict failures and the explicit disabled-flavor check.
+- amd64 media requires ORT Web unless ORT_WEB_REQUIRED=0, and fresh Node factory replays of both flavors after JS staging. Keep strict failures and the disabled-flavor check.
 - Python proof suites carry python-proof-fixture.sh. Raw zero, a nonempty executed unittest suite and its successful summary are all required.
 - Native/GIL and free-threaded builds carry `ort-webgpu-build-proof.py`. Record each linker product before its configured tree changes.
 - Build receipts retain pre-repair bytes. Wheel repair checks their source/mode and records validated final hashes before runtime registration proof.

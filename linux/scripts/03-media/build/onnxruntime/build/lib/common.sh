@@ -126,6 +126,10 @@ init_defaults() {
   SKIP_DEP_INSTALL="${SKIP_DEP_INSTALL:-false}"
   # false sheds the WebGPU wasm flavors, and the js step then trims the ort.webgpu*/ort.jspi* bundles.
   ORT_WASM_WEBGPU_FLAVORS="${ORT_WASM_WEBGPU_FLAVORS:-true}"
+  # Unset or empty, amd64 requires ORT Web and other arches build none; only an explicit 0 ships amd64 without it.
+  if [ -z "${ORT_WEB_REQUIRED:-}" ]; then
+    if is_amd64_arch; then ORT_WEB_REQUIRED=1; else ORT_WEB_REQUIRED=0; fi
+  fi
 }
 
 parse_common_args() {
@@ -186,7 +190,7 @@ parse_common_args() {
   export BUILD_GENAI GENAI_VERSION GENAI_REPO GENAI_SRC_DIR GENAI_BUILD_DIR GENAI_OUTPUT_DIR GENAI_CONFIG
   export USE_UV_VENV UV_VENV_DIR
   export CMAKE_POLICY_VERSION_MINIMUM
-  export SKIP_DEP_INSTALL ORT_WASM_WEBGPU_FLAVORS
+  export SKIP_DEP_INSTALL ORT_WASM_WEBGPU_FLAVORS ORT_WEB_REQUIRED
 }
 
 genai_extensions_src_dir() { printf '%s/.pinned-deps/onnxruntime-extensions\n' "${GENAI_SRC_DIR}"; }

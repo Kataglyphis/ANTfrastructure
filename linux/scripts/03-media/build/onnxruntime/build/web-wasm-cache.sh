@@ -8,11 +8,15 @@ case "${1:-}" in
 esac
 source "${here}/lib/common.sh"
 parse_common_args "$@"
-case "${ORT_WEB_REQUIRED:-0}" in 0|1) ;; *) printf '%s\n' 'ORT_WEB_REQUIRED must be 0 or 1' >&2; exit 2 ;; esac
+case "${ORT_WEB_REQUIRED:-1}" in 0|1) ;; *) printf '%s\n' 'ORT_WEB_REQUIRED must be 0 or 1' >&2; exit 2 ;; esac
 revision="$(git -C "${ORT_SRC_DIR}" rev-parse --verify HEAD)"
 proof=(python3 "${here}/lib/ort-webgpu-wasm-proof.py")
 options=(--source-ref "${ORT_VERSION}" --source-revision "${revision}" --config "${WASM_CONFIG}" --flavors "${ORT_WASM_WEBGPU_FLAVORS}")
 if [ -n "${check_mode}" ]; then
+  if [ "${check_mode}" = --verify-delivery ] && [ "${ORT_WEB_REQUIRED}" = 0 ]; then
+    info "ORT_WEB_REQUIRED=0: no onnxruntime-web delivery to verify"
+    exit 0
+  fi
   action=verify
   if [ "${check_mode}" = --verify-delivery ] && [ "${ORT_WASM_WEBGPU_FLAVORS}" = true ]; then action=replay; fi
   exec "${proof[@]}" "${action}" --prefix "${WASM_OUTPUT_DIR}" "${options[@]}"
@@ -30,14 +34,14 @@ else
       cp -a "${WASM_OUTPUT_DIR}/." "${shared}/"
       "${proof[@]}" seal-cache --prefix "${shared}" "${options[@]}"
       "${proof[@]}" verify-cache --prefix "${shared}" "${options[@]}"
-    elif [ "${ORT_WEB_REQUIRED:-0}" = 1 ]; then
+    elif [ "${ORT_WEB_REQUIRED:-1}" = 1 ]; then
       exit 1
     else
       warn "Optional WASM output lacks a complete proof; shared cache remains unstamped"
     fi
   else
     status=$?
-    if [ "${ORT_WEB_REQUIRED:-0}" = 1 ]; then exit "${status}"; fi
+    if [ "${ORT_WEB_REQUIRED:-1}" = 1 ]; then exit "${status}"; fi
     warn "Optional WASM build failed; shared cache remains unstamped"
   fi
 fi

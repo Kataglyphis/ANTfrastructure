@@ -2787,8 +2787,7 @@ The C++ WASM WebGPU Asyncify and JSPI flavors also select `static_plugin` and
 check the first three flags ON, with external Dawn OFF for Emscripten's integrated
 Dawn. They use reduced operators rather than the minimal build that pinned ORT
 forbids with static plugins. The JSEP JavaScript backend retains its own path.
-A failed configuration follows the existing optional-flavor policy or fails under
-`ORT_WEB_REQUIRED=1`. Shared completed WASM assets use cache epoch `-wgpu4`, so
+A failed configuration fails the step unless `ORT_WEB_REQUIRED=0`. Shared completed WASM assets use cache epoch `-wgpu4`, so
 this migration cannot reuse the legacy in-tree EP binaries or the uninstrumented `-wgpu3` pool.
 The cache identity also includes `ONNXRUNTIME_WASM_BUILD_TYPE` and the enabled flavor
 set; completed Debug, Release and disabled-flavor assets cannot shadow each other. Both flavors use one shared driver
@@ -2842,12 +2841,11 @@ Node processes and emits their raw result records without rewriting products.
 This proves factory registration and its negative controls only; browser/device
 availability, inference and complete global-runtime teardown remain separate.
 
-For CON233's own chains, export `ORT_WEB_REQUIRED=1 ORT_WASM_WEBGPU_FLAVORS=true`.
-The canonical media-stage argument builder forwards both; required build, copy and
-receipt failures propagate through the outer driver. After JS staging,
+ORT Web is mandatory on amd64. `lib/common.sh` reads an empty `ORT_WEB_REQUIRED`
+as 1 there and 0 elsewhere. Only 0 opts out. After JS staging,
 `web-wasm-cache.sh --verify-delivery` replays both enabled factory modules in
 separate Node processes, retains their raw result records and checks both
-products and receipts again. Cached builds still run these checks.
+products and receipts again. Cached builds run them too. 0 skips them.
 The same mode verifies the core artifacts when flavors
 are explicitly disabled. `--verify-only` remains available for receipt and
 artifact inspection. Neither mode creates a cache or rebuilds products.

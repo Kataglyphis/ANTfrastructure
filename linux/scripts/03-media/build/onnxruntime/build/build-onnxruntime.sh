@@ -65,12 +65,11 @@ ensure_onnx_gpu_placeholder_output_dir
 run_web_build_step() {
   local script="$1" label="$2"
   if is_amd64_arch; then
-    # The runtime image never consumes onnx-web, so a transient npm/GitHub failure must not abort the media stage.
     if ! bash "${SCRIPT_DIR}/${script}" "${FORWARDED_ARGS[@]}"; then
-      if [ "${ORT_WEB_REQUIRED:-0}" = "1" ]; then
+      if [ "${ORT_WEB_REQUIRED:-1}" = "1" ]; then
         err "${label} failed and ORT_WEB_REQUIRED=1"
       fi
-      warn "${label} failed (onnx-web is OPTIONAL — shipping without it; common cause: a transient npm/GitHub network error fetching electron/SafeInt)"
+      warn "${label} failed; ORT_WEB_REQUIRED=0 ships this image without onnxruntime-web"
     fi
   else
     info "Skipping ${label} on non-amd64 architecture (arch=$(detect_target_arch))"

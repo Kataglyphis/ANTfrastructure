@@ -65,7 +65,7 @@ run_optional_flavor_pass() {
   if "$@" && assert_onnx_webgpu_static_plugin "${BUILD_DIR}/${WASM_CONFIG}" ON OFF; then
     return 0
   fi
-  if [ "${ORT_WEB_REQUIRED:-0}" = "1" ]; then
+  if [ "${ORT_WEB_REQUIRED:-1}" = "1" ]; then
     err "${label} failed and ORT_WEB_REQUIRED=1"
   fi
   warn "${label} failed — shipping onnxruntime-web WITHOUT this flavor (50-build-js.sh will trim its JS bundles)"
@@ -86,7 +86,7 @@ run_webgpu_flavor_pass() {
     record_wasm_receipt "${_wgp_label}" "${_wgp_flavor}" || return $?
   else
     _wgp_status=$?
-    if [ "${ORT_WEB_REQUIRED:-0}" = 1 ]; then return "${_wgp_status}"; fi
+    if [ "${ORT_WEB_REQUIRED:-1}" = 1 ]; then return "${_wgp_status}"; fi
     warn "${_wgp_label} failed before its proof; no flavor receipt was published"
   fi
   return 0
@@ -99,7 +99,7 @@ record_wasm_receipt() {
     --source-ref "${ORT_VERSION}" --source-revision "${_wasm_revision}" --config "${WASM_CONFIG}" \
     --flavor "$2" --cmake-dir "${BUILD_DIR}/${WASM_CONFIG}" || status=$?
   if [ "${status}" -ne 0 ]; then
-    if [ "${ORT_WEB_REQUIRED:-0}" = 1 ]; then return "${status}"; fi
+    if [ "${ORT_WEB_REQUIRED:-1}" = 1 ]; then return "${status}"; fi
     warn "$1: no valid compiled-product receipt; shared cache remains unaccepted"
   fi
   return 0
@@ -113,7 +113,7 @@ collect_wasm_artifacts() {
   local status=0
   # The build leaves each loader's pre-rewrite copy as *.mjs.bak; it must never reach a site.
   find "${BUILD_DIR}/${WASM_CONFIG}" -type f ! -name '*.bak' '(' "${names[@]}" ')' -print0 | xargs -0 cp -t "${WASM_OUTPUT_DIR}/" 2>/dev/null || status=$?
-  if [ "${status}" -ne 0 ] && [ "${ORT_WEB_REQUIRED:-0}" = 1 ]; then return "${status}"; fi
+  if [ "${status}" -ne 0 ] && [ "${ORT_WEB_REQUIRED:-1}" = 1 ]; then return "${status}"; fi
   return 0
 }
 

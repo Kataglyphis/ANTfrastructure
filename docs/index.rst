@@ -155,6 +155,7 @@ Common development targets:
    windows-media-failures
    windows-cross-failures
    windows-compile-failures
+   linux-compile-failures
    windows-script-failures
    other-failures
    adopting-in-a-new-project

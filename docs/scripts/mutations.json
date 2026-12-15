@@ -22382,7 +22382,7 @@
  {
   "id": "lib.onnx-wasm-collector-copy-advisory",
   "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
-  "find": "if [ \"${status}\" -ne 0 ] && [ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then return \"${status}\"; fi",
+  "find": "if [ \"${status}\" -ne 0 ] && [ \"${ORT_WEB_REQUIRED:-1}\" = 1 ]; then return \"${status}\"; fi",
   "replace": "if [ \"${status}\" -ne 0 ]; then return \"${status}\"; fi",
   "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
   "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
@@ -22398,8 +22398,8 @@
  {
   "id": "lib.onnx-wasm-optional-fatal-optin",
   "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
-  "find": "[ \"${ORT_WEB_REQUIRED:-0}\" = \"1\" ]",
-  "replace": "[ \"${ORT_WEB_REQUIRED:-0}\" = \"0\" ]",
+  "find": "[ \"${ORT_WEB_REQUIRED:-1}\" = \"1\" ]",
+  "replace": "[ \"${ORT_WEB_REQUIRED:-1}\" = \"0\" ]",
   "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
   "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
  },
@@ -46232,7 +46232,7 @@
  {
   "id": "lib.onnx-wasm-proof-outer-required",
   "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
-  "find": "if [ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then exit \"${status}\"; fi",
+  "find": "if [ \"${ORT_WEB_REQUIRED:-1}\" = 1 ]; then exit \"${status}\"; fi",
   "replace": "if false; then exit \"${status}\"; fi",
   "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
   "why": "Required inner failures remain failed at the outer cache boundary."
@@ -46240,7 +46240,7 @@
  {
   "id": "lib.onnx-wasm-proof-complete-output",
   "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
-  "find": "elif [ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then",
+  "find": "elif [ \"${ORT_WEB_REQUIRED:-1}\" = 1 ]; then",
   "replace": "elif false; then",
   "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
   "why": "A zero-exit build with a missing flavor cannot pass strict policy."
@@ -46256,16 +46256,16 @@
  {
   "id": "lib.onnx-wasm-proof-strict-value",
   "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
-  "find": "case \"${ORT_WEB_REQUIRED:-0}\" in 0|1) ;;",
-  "replace": "case \"${ORT_WEB_REQUIRED:-0}\" in 0|1|2) ;;",
+  "find": "case \"${ORT_WEB_REQUIRED:-1}\" in 0|1) ;;",
+  "replace": "case \"${ORT_WEB_REQUIRED:-1}\" in 0|1|2) ;;",
   "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
   "why": "Invalid policy values cannot silently select optional behavior."
  },
  {
   "id": "lib.onnx-wasm-proof-docker-policy",
   "target": "linux/Dockerfile.media",
-  "find": "ORT_WEB_REQUIRED=\"${ORT_WEB_REQUIRED}\" ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\"",
-  "replace": "ORT_WEB_REQUIRED=0 ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\"",
+  "find": "ORT_WEB_REQUIRED=\"${ORT_WEB_REQUIRED}\" ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\" \\\n        bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh; \\",
+  "replace": "ORT_WEB_REQUIRED=0 ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\" \\\n        bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh; \\",
   "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
   "why": "The Docker boundary retains the requested strict policy."
  },
@@ -64354,10 +64354,10 @@
  {
   "id": "lib.onnx-wasm-proof-docker-delivery-strict",
   "target": "linux/Dockerfile.media",
-  "find": "if [ \"${ORT_WEB_REQUIRED}\" = 1 ]; then",
-  "replace": "if [ \"${ORT_WEB_REQUIRED}\" = 0 ]; then",
+  "find": "    ORT_WEB_REQUIRED=\"${ORT_WEB_REQUIRED}\" ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\" \\\n        bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh --verify-delivery; \\\n",
+  "replace": "",
   "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
-  "why": "Only strict builds run the post-JS delivery gate."
+  "why": "Every media build runs the post-JS delivery gate; the script itself skips an arch without ORT Web."
  },
  {
   "id": "compiler-llvm-tools.foreign-sdk-target-driver-elf",
@@ -75938,7 +75938,7 @@
  {
   "id": "lib.onnx-wasm-pass-required-receipt",
   "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
-  "find": "    if [ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then return \"${status}\"; fi\n    warn \"$1: no valid compiled-product receipt",
+  "find": "    if [ \"${ORT_WEB_REQUIRED:-1}\" = 1 ]; then return \"${status}\"; fi\n    warn \"$1: no valid compiled-product receipt",
   "replace": "    warn \"$1: no valid compiled-product receipt",
   "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
   "why": "ORT_WEB_REQUIRED=1 must stop on a pass without a receipt, not warn"
@@ -81497,5 +81497,45 @@
   "replace": "  cmake_build_report_cache || true",
   "test": "bash linux/scripts/tests/test-lib-cmake-build.sh",
   "why": "cmake_build_main's job-end report must fail a green build that lost cache entries"
+ },
+ {
+  "id": "sccache.launcher-assembler-quiet",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  set -- \"${_ca_compiler}\" -Wno-unused-command-line-argument \"$@\"",
+  "replace": "  set -- \"${_ca_compiler}\" \"$@\"",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "emcc builds its system libraries with -Werror, so the -fdiagnostics-color=always sccache appends to a .s compile fails Threads and Iconv probes"
+ },
+ {
+  "id": "sccache.launcher-assembler-plain-s",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "-x:assembler|*:-xassembler|*:*.s) return 0 ;;",
+  "replace": "-x:assembler|*:-xassembler) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "emscripten_tempret.s is named by suffix, not -x assembler"
+ },
+ {
+  "id": "lib.onnx-web-required-on-amd64",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "if is_amd64_arch; then ORT_WEB_REQUIRED=1; else ORT_WEB_REQUIRED=0; fi",
+  "replace": "ORT_WEB_REQUIRED=0",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "ORT Web is mandatory on amd64: an unset requirement must not ship the image without it"
+ },
+ {
+  "id": "lib.onnx-web-delivery-skip-only-optout",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "[ \"${check_mode}\" = --verify-delivery ] && [ \"${ORT_WEB_REQUIRED}\" = 0 ]; then",
+  "replace": "[ \"${check_mode}\" = --verify-delivery ]; then",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "only ORT_WEB_REQUIRED=0 may skip the delivery gate"
+ },
+ {
+  "id": "lib.onnx-web-docker-arg-unset",
+  "target": "linux/Dockerfile.media",
+  "find": "ARG ORT_WEB_REQUIRED=\n",
+  "replace": "ARG ORT_WEB_REQUIRED=0\n",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "a Dockerfile default of 0 would opt every amd64 build out of ORT Web again"
  }
 ]
