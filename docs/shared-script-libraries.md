@@ -1443,8 +1443,9 @@ like a POSIX path into a Windows one, destroys every `-v`/`-w` argument, and
 fails with "expected an absolute path". A note nobody reads is how that keeps
 being rediscovered.
 
-**On a Windows host the Linux images run in WSL containers.** Without `--engine`, the helper asks
-`wslc.exe --version`. When that answers, it runs the image in wslc, from Git Bash or a WSL distro. wslc mounts the checkout
+**On a Windows host the Linux images run in WSL containers.** Without `--engine`, Git Bash runs the image in
+wslc when `wslc.exe --version` answers; a WSL distro tries its own engine first
+([order](linux-containers-on-windows.md#which-tool-drives-which-engine)). wslc mounts the checkout
 by its Windows path (`C:/...`). Stevedore's `docker.exe` and `nerdctl` drive the
 Windows engine and hold no Linux images. A checkout off the Windows drives is refused by name
 ([why](linux-containers-on-windows.md#an-empty-mount-is-not-a-missing-drive)). So are `--platform`,

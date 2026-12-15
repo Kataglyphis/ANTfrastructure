@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — `run-in-ci-image.sh` in WSL prefers the distro's own engine
+
+- PR #745 made the runner default to `wslc.exe` whenever the host was not plain Linux and wslc answered. In a WSL distro with wslc installed, every run from a checkout on the ext4 disk then stopped with `is not on a Windows drive, so wslc cannot mount it`, and the S3 level was off under wslc.
+- Without `--engine`, a WSL distro now takes `nerdctl`, then `docker`, whichever answers `info`, and falls back to `wslc.exe` only when neither does. Git Bash keeps wslc; an explicit `--engine` always wins.
+- WSL is detected from `uname -r` instead of `/proc/version`, so the suite fakes a WSL distro on any Linux runner; its two cases that skipped off WSL run everywhere now.
+- Tests in `test-run-in-ci-image-wsl.sh`, five mutants (`host.run-image-wsl-*`, `host.run-image-engine-must-answer`), all caught.
+
 ## 2026-12-15 — `windows-failures.md` splits into eight topic pages
 
 - `docs/windows-failures.md` (20,087 words) splits by topic into itself and seven `windows-*-failures.md` pages, each under the 3000-word page cap. Entries move verbatim, except that some dashes and semicolons in the `DONE 2841.2s` and AArch64 entries become full stops, so those two pages meet the new-page prose limits. Every link to a moved anchor names its new page. `failure-modes.md` lists the pages.
