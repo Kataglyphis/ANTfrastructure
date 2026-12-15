@@ -21,6 +21,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-15 — A Rust staticlib on Windows links `synchronization`, and Corrosion sees rustc's native libs again
+
+- Rust 1.100's std calls `WaitOnAddress` and `WakeByAddressSingle`, which live in `synchronization.lib`. The C++ consumers' clang-cl debug link failed on the new Windows image with `undefined symbol: __declspec(dllimport) WakeByAddressSingle`.
+- `kataglyphis_configure_corrosion_target` (`cmake/CorrosionToolchain.cmake`) adds `synchronization` to the Windows link set. Test in `test-corrosion-toolchain.py`, mutant `cmake-corrosion.windows-links-synchronization`.
+- The fixed list was all the link ever got. `windows/scripts/cargo-retry.cmd` merged cargo's stderr into stdout, so Corrosion never read rustc's `native-static-libs` note. Its stderr now stays stderr; new Pester suite `Build.CargoRetry.Tests.ps1`.
+
 ## 2026-12-15 — `windows-failures.md` splits into eight topic pages
 
 - `docs/windows-failures.md` (20,087 words) splits by topic into itself and seven `windows-*-failures.md` pages, each under the 3000-word page cap. Entries move verbatim, except that some dashes and semicolons in the `DONE 2841.2s` and AArch64 entries become full stops, so those two pages meet the new-page prose limits. Every link to a moved anchor names its new page. `failure-modes.md` lists the pages.
