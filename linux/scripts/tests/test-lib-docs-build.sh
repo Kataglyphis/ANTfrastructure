@@ -93,7 +93,11 @@ mkdir -p "${_work}/badvenv/bin" "${_work}/nosvg"
 printf 'return 9\n' > "${_work}/badvenv/bin/activate"
 _assert_step_fails 9 "${ENV} DOCS_BUILD_VENV_DIR=$(printf '%q' "${_work}/badvenv") docs_build_main"
 _assert_step_fails 1 "${ENV} DOCS_BUILD_SVG_SOURCE_DIR=$(printf '%q' "${_work}/nosvg") docs_build_main"
-_assert_step_fails 1 "${ENV} DOCS_BUILD_GENERATOR_SCRIPT=gen.py DOCS_BUILD_PYTHON=false docs_build_main"
+# Two steps run Python, so each fails with a status of its own.
+printf '#!/bin/sh\ncase "$1" in gen.py) exit 3 ;; */stage_markdown_site.py) exit 5 ;; esac\n' > "${_work}/failing-python"
+chmod +x "${_work}/failing-python"
+_assert_step_fails 3 "${ENV} DOCS_BUILD_GENERATOR_SCRIPT=gen.py DOCS_BUILD_PYTHON=$(printf '%q' "${_work}/failing-python") docs_build_main"
+_assert_step_fails 5 "${ENV} DOCS_BUILD_PYTHON=$(printf '%q' "${_work}/failing-python") docs_build_main"
 
 t_case "a failed sidebar check stops the pipeline after make html"
 lc_reset
