@@ -184,11 +184,11 @@ docs/linux-cross-builds.md | long-share | 11.5
 docs/linux-cross-builds.md | ids-per-k | 4.0
 docs/linux-cross-builds.md | bold-per-k | 8.7
 docs/linux-cross-builds.md | words | 18910
-docs/linux-cross-failures.md | words | 19887
-docs/linux-host-setup.md | avg-sentence | 17.0
-docs/linux-host-setup.md | long-share | 8.7
+docs/linux-cross-failures.md | words | 19886
+docs/linux-host-setup.md | avg-sentence | 16.8
+docs/linux-host-setup.md | long-share | 8.3
 docs/linux-host-setup.md | ids-per-k | 3.0
-docs/linux-host-setup.md | bold-per-k | 10.3
+docs/linux-host-setup.md | bold-per-k | 10.2
 docs/linux-host-setup.md | words | 11278
 docs/linux-reference.md | avg-sentence | 13.2
 docs/linux-reference.md | long-share | 1.9
