@@ -80,6 +80,12 @@
 - `test-host-buildkit-enable.sh` (stubbed `systemctl`, ten cases), eleven mutants (`host.buildkit-enable-*`, `host.verify-*`, `host.shadow-path-excludes`); the shadow-`PATH` builder moved into the harness as `t_shadow_path`; [`linux-host-setup.md` § B3c](docs/linux-host-setup.md#b3c-install-rootless-into-homelocal-no-sudo).
 - Two entries in [`linux-cross-failures.md`](docs/linux-cross-failures.md): the unit that was never enabled, and a WSL chain stopped by `instanceIdleTimeout` (`[general] instanceIdleTimeout=-1` in `.wslconfig`). The Linux check does not read `.wslconfig`: finding the Windows profile from WSL needs interop, which a test cannot stub without a new knob. The entry for `Terminal freeze` now names `run-user-unit.sh`, not `setsid`.
 
+## 2026-12-15 — The pre-commit hook lints a staged Dockerfile
+
+- hadolint SC2283 in `windows/Dockerfile.toolchain-builder` reached `develop` (fixed in #796, which this change builds on): no hook tier ran `dockerfile-lint`, so only CI saw it.
+- `lint-dockerfiles.sh --staged <list>` lints the staged Dockerfiles of its own set, or the whole set when a gate input (`.hadolint.yaml`, `tool-pins.env`, the lint scripts) is staged; nothing staged, nothing linted. The hook calls it with its staged list and stops the commit on a finding.
+- Cost in the CI image: 0.7-1.2 s for a commit without a Dockerfile, 3.9-5.9 s for one Dockerfile, 33-36 s for a staged gate input. `test-lint-dockerfiles-staged.sh`, two `test-precommit-hook.sh` cases, 8 recipes; [`mutation-gate.md` § The pre-commit hook's cost budget](docs/mutation-gate.md#the-pre-commit-hooks-cost-budget).
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).

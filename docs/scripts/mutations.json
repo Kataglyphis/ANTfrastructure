@@ -82081,5 +82081,69 @@
   "replace": "      if [ ! -x",
   "test": "bash linux/scripts/tests/test-preflight-host-tools.sh",
   "why": "a shadow PATH must leave out the tools a case says are missing"
+ },
+ {
+  "id": "pre-commit.dockerfile-lint-verdict-kept",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "--staged \"${_staged_df}\" || _df_rc=$?",
+  "replace": "--staged \"${_staged_df}\" || true",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a hadolint finding the hook swallows reached develop once; the lint's status must stop the commit"
+ },
+ {
+  "id": "pre-commit.dockerfile-lint-stops",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "  if [ \"${_df_rc}\" -ne 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a failed lint that only prints lets the commit through"
+ },
+ {
+  "id": "dockerfile-lint.staged-selects",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  staged_dockerfiles \"${STAGED_LIST}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k select",
+  "why": "without the selection every commit lints the whole set, the cost the hook's budget refuses"
+ },
+ {
+  "id": "dockerfile-lint.staged-only-staged",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "    if [ -n \"${staged[${df}]:-}\" ]; then keep+=(\"${df}\"); fi",
+  "replace": "    keep+=(\"${df}\")",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k select",
+  "why": "a commit without a Dockerfile must pay nothing, and one with a Dockerfile only for it"
+ },
+ {
+  "id": "dockerfile-lint.staged-input-lints-all",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  for df in \"${GATE_INPUTS[@]}\"; do [ -z \"${staged[${df}]:-}\" ] || return 0; done",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k inputs",
+  "why": "a rule-policy or hadolint-pin change moves every Dockerfile's verdict"
+ },
+ {
+  "id": "dockerfile-lint.staged-pin-is-input",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "linux/scripts/verify_dockerfile_step_labels.py linux/scripts/01-core/tool-pins.env",
+  "replace": "linux/scripts/verify_dockerfile_step_labels.py",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k inputs",
+  "why": "a hadolint bump lives in tool-pins.env and can add findings to Dockerfiles nobody staged"
+ },
+ {
+  "id": "dockerfile-lint.staged-refuses-root",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  { [ \"$#\" -eq 2 ] && [ \"${LINT_ROOT_GIVEN}\" -eq 0 ]; } || err",
+  "replace": "  true || err",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k verdict",
+  "why": "the staged paths are the hub's; under a consumer root they would select nothing and pass"
+ },
+ {
+  "id": "dockerfile-lint.staged-unreadable-fails",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  [ -r \"$2\" ] || err \"--staged: cannot read $2\"",
+  "replace": "  true",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k verdict",
+  "why": "a list that cannot be read reads as a commit with no Dockerfile and passes"
  }
 ]
