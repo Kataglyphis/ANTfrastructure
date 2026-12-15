@@ -51,6 +51,7 @@ $script:cleanupBoundParameters = @($PSBoundParameters.Keys)
 $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScriptRoot } else { Split-Path $PSScriptRoot -Parent }
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostMaintenance.Common.psm1')
 Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostMaintenance.TreeDelete.psm1')
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsHostElevation.Common.psm1')
 
 
 # A renamed store is kept a week for recovery and must be owned by SYSTEM or Administrators: users can create look-alikes in ProgramData.
@@ -408,7 +409,7 @@ function Invoke-StevedoreRegularPrune {
 }
 
 function Assert-StevedoreAdmin {
-    if (-not (Test-Elevated)) { throw 'Administrator rights are required.' }
+    Assert-HostAdministrator -Message 'Administrator rights are required.'
 }
 
 function Assert-StevedoreReclaimOptions {

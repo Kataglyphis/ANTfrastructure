@@ -25,7 +25,7 @@ android_build_preamble_init() {
   if [ -f /opt/scripts/core/compiler-cache.sh ]; then
     # shellcheck disable=SC1091
     source /opt/scripts/core/compiler-cache.sh
-    setup_ccache 2>/dev/null || true
+    setup_ccache || return 1
     setup_lld_linker 2>/dev/null || true
   fi
 

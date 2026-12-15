@@ -97,7 +97,7 @@ source_toolchain_elf_strip() {
 
 toolchain_cache_usage() {
   local description_column="$1"
-  printf '  %-*s %s\n' "$((description_column - 3))" --compiler-cache 'Enable the compiler cache (sccache first, ccache fallback)'
+  printf '  %-*s %s\n' "$((description_column - 3))" --compiler-cache 'Enable the compiler cache (sccache; a dead sccache fails the build)'
   printf '  %-*s %s\n' "$((description_column - 3))" --ccache 'DEPRECATED alias for --compiler-cache'
 }
 

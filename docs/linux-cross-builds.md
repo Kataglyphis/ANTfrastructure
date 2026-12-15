@@ -639,7 +639,7 @@ This helper uses `linux/Dockerfile.sdk` with `BUILD_MODE=cross` and the amd64-ho
 - A red `develop` is fixed before anything else lands on it. Before every push in
   any family repository, `gh issue list -R Kataglyphis/ANTfrastructure -l develop-red`: an open
   issue names the repository, workflow and jobs that are red, with their runs. `develop-red.yml`
-  opens it within half an hour of the red run and closes it when the jobs pass again
+  opens it within an hour of the red run and closes it when the jobs pass again
   ([`github-cli-pipeline-monitoring.md` § A red develop opens an issue](github-cli-pipeline-monitoring.md#a-red-develop-opens-an-issue)).
 - `build-runtime-artifacts.sh --push` pushes only the final per-arch wrapper images.
 - `build-runtime-manifest.sh --push` pushes wrappers + the final manifest.
@@ -675,6 +675,43 @@ This helper uses `linux/Dockerfile.sdk` with `BUILD_MODE=cross` and the amd64-ho
   Cross such a fix by restarting a chain, never by resuming one: a driver started before it has
   no gate, and a parent built before it still carries the leak. Why, and what the gates cannot see:
   [`windows-build-resources.md` § What the published image carries](windows-build-resources.md#what-the-published-image-carries).
+
+## The chain autopilot
+
+`linux/scripts/chain-autopilot.sh` builds develop's tip one arch at a time and publishes each green
+result. It only builds and pushes what a chain run by hand would. Start it as a user unit:
+
+```bash
+bash linux/scripts/run-user-unit.sh --unit chain-autopilot --max 30d --dir "$PWD" -- \
+  bash linux/scripts/chain-autopilot.sh run
+bash linux/scripts/chain-autopilot.sh run --dry-run   # the next step, nothing built
+bash linux/scripts/chain-autopilot.sh status
+bash linux/scripts/chain-autopilot.sh stop [--now]    # --now also stops the chain
+```
+
+- One chain at a time. The loop waits while any `build-cross-chain.sh` runs, its own or one
+  started by hand. Each run gets a fresh detached worktree under `~/.cache/kataglyphis`.
+- The rotation is `--arches` (default amd64, arm64, riscv64). The next arch is the first that
+  has not seen the tip. A red pair (commit, arch) is not retried until develop moves. When every
+  arch has seen the tip, the loop polls.
+- The chain runs `--no-push --to-stage runtime`, so its normal gates apply: the disk preflight,
+  the wrapper-smoke gate and the content gates. Nothing ships from a red chain.
+- A green chain starts the unit `autopilot-publish-<arch>` and the loop goes on at once. The
+  unit pushes only the final wrapper `:latest-<arch>`, never an intermediate. It refuses a tag
+  whose digest moved since the chain gated it, and it runs the image-env gate first, because a
+  `--no-push` chain never reaches the manifest lane.
+- The next chain is always another arch: an arch whose publish runs is skipped, so no chain
+  rewrites a tag being pushed. The disk guards remove only `:cross-*` tags.
+- The index moves only when every arch of one commit is pushed. All chains of a commit share
+  the run id `ap-<sha12>`, so `build-runtime-manifest.sh --manifest-only --push` sees one
+  generation. It runs every gate and never `--force`; a refusal is recorded, not bypassed.
+- State lives in `logs/autopilot/`: `status.json` is the last event, `history.log` one line per
+  event, `logs/` each chain's log and `chain-status.json`. The loop removes a worktree once its
+  chain failed or its publish ended.
+
+What it does not do: retry a red pair on the same commit, build a GPU variant, or set
+`FORCE_LOW_DISK`. While develop moves faster than three chains, `:latest` itself stays put and
+only the per-arch tags move.
 
 ## Cross packaging to multi-arch manifest
 

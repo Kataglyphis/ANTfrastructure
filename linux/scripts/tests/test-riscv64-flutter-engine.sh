@@ -282,7 +282,7 @@ cache_root() {
   printf '%s' "${r}"
 }
 resolver_stub='compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { printf "%s" "${STUB_LAUNCHER}"; }'
-t_case "the engine build takes its compile cache from the resolver; an empty answer builds uncached"
+t_case "the engine build takes its compile cache from the resolver; anything but sccache stops it"
 root="$(cache_root)"
 t_assert_rc 0 env STUB_LAUNCHER=/opt/scripts/core/sccache-launcher.sh bash -c "source \"${LIB}\"; ${resolver_stub}; re_compile_cache \"${root}\""
 t_assert_contains "$(cat "${root}/engine/src/build/toolchain/linux/BUILD.gn")" 'compiler_prefix = "/opt/scripts/core/sccache-launcher.sh "' "the resolver's launcher is patched in"
@@ -290,8 +290,11 @@ root="$(cache_root)"
 t_assert_rc 1 env STUB_LAUNCHER= bash -c "source \"${LIB}\"; ${resolver_stub}; re_compile_cache \"${root}\""
 t_assert_contains "$(cat "${root}/engine/src/build/toolchain/linux/BUILD.gn")" 'compiler_prefix = "ccache "' "no launcher leaves the file untouched"
 root="$(cache_root)"
-t_assert_rc 0 env STUB_LAUNCHER=ccache bash -c "source \"${LIB}\"; ${resolver_stub}; re_compile_cache \"${root}\""
-t_assert_contains "$(cat "${root}/engine/src/build/toolchain/linux/BUILD.gn")" 'compiler_prefix = "ccache "' "a ccache answer keeps upstream's prefix"
+t_assert_fails env STUB_LAUNCHER=ccache bash -c "source \"${LIB}\"; ${resolver_stub}; re_compile_cache \"${root}\""
+t_assert_contains "$(cat "${root}/engine/src/build/toolchain/linux/BUILD.gn")" 'compiler_prefix = "ccache "' "a ccache answer is refused, never patched in"
+root="$(cache_root)"
+t_assert_fails bash -c "source \"${LIB}\"; compiler_cache_launcher_env() { :; }; compiler_cache_launcher() { return 1; }; re_compile_cache \"${root}\""
+t_assert_contains "$(cat "${root}/engine/src/build/toolchain/linux/BUILD.gn")" 'compiler_prefix = "ccache "' "a dead sccache stops the engine build before it patches anything"
 
 build_args() {
   bash -c 'source "$1"; re_run_logged() { printf "%s\n" "$@"; }; re_build /r linux_debug_riscv64 debug --no-lto 4 "$2"' _ "${LIB}" "$1"

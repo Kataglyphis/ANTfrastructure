@@ -149,8 +149,8 @@ t_assert_contains "${_out}" "/carrier/.hailo-cache-bin/sccache (sccache 0.17.0)"
   "the nested client is the server's own binary, not the distro 0.13 the clean PATH finds first"
 t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -c -e PATH-LEAKED -e CARRIER-FAILED)" "nothing of the parent's PATH crosses"
 t_assert_contains "${_out}" $'\n0\nexport PATH='"${_SB_ROOT}" "no compiler or linker flags in the carrier file"
-t_assert_contains "${_out}" $'/carrier/.hailo-cache-bin:"${PATH}"\nccache\nsccache\nrc=0' \
-  "the one PATH entry the carrier adds holds the parent's sccache and ccache, nothing else"
+t_assert_contains "${_out}" $'/carrier/.hailo-cache-bin:"${PATH}"\nsccache\nrc=0' \
+  "the one PATH entry the carrier adds holds the parent's sccache, nothing else; no ccache to fall back to"
 
 t_case "every variable setup_ccache exports is carried, and setup_lld_linker's are not"
 _out="$(_hb '
@@ -161,12 +161,12 @@ _out="$(_hb '
   new="$(LC_ALL=C comm -13 <(printf "%s\n" "${before}") <(compgen -e | LC_ALL=C sort))"
   carried="$(hailo_cache_env_names | LC_ALL=C sort)"
   echo "UNCARRIED=$(LC_ALL=C comm -23 <(printf "%s\n" "${new}") <(printf "%s\n" "${carried}") | tr "\n" " ")"
-  echo "CARRIED=$(printf "%s\n" "${carried}" | grep -xE "SCCACHE_SERVER_UDS|CMAKE_CXX_COMPILER_LAUNCHER|CCACHE_DIR" | tr "\n" " ")"')"
+  echo "CARRIED=$(printf "%s\n" "${carried}" | grep -xE "SCCACHE_SERVER_UDS|CMAKE_CXX_COMPILER_LAUNCHER|SCCACHE_ERROR_LOG" | tr "\n" " ")"')"
 t_assert_eq "UNCARRIED=CMAKE_EXE_LINKER_FLAGS CMAKE_MODULE_LINKER_FLAGS CMAKE_SHARED_LINKER_FLAGS LDFLAGS RUSTFLAGS " \
   "$(printf '%s\n' "${_out}" | grep '^UNCARRIED=')" \
   "a cache variable compiler-cache.sh exports that the carrier drops is a nested build that loses its cache"
-t_assert_eq "CARRIED=CCACHE_DIR CMAKE_CXX_COMPILER_LAUNCHER SCCACHE_SERVER_UDS " "$(printf '%s\n' "${_out}" | grep '^CARRIED=')" \
-  "the launcher, the server address and the cache dir are among them"
+t_assert_eq "CARRIED=CMAKE_CXX_COMPILER_LAUNCHER SCCACHE_ERROR_LOG SCCACHE_SERVER_UDS " "$(printf '%s\n' "${_out}" | grep '^CARRIED=')" \
+  "the launcher, the server address and the error log are among them"
 
 # ---- 3. hailo_nested_configure, against the fake cmake ----------------------------------------
 _configure() {  # <mode> <launcher> [channel|nochannel] -> the library call and what the nested build saw
@@ -207,7 +207,7 @@ t_case "carry without a launcher (USE_CCACHE off): nothing to carry, a warning, 
 _out="$(_configure carry "")"
 t_assert_contains "${_out}" "NESTED=NONE"
 t_assert_contains "${_out}" "CMAKE-HOME=caller" "with nothing to carry the configure keeps the caller's HOME"
-t_assert_contains "${_out}" "no compiler-cache launcher resolved"
+t_assert_contains "${_out}" "no compiler-cache launcher (USE_SCCACHE="
 t_assert_contains "${_out}" "rc=0"
 
 t_case "carry when the spawner no longer carries upstream's channel: rc 1 before cmake runs"
@@ -261,7 +261,7 @@ _gate_is 1 "compiled 200 objects and the cache saw 1 requests: the carrier did n
 
 t_case "the gate: what it does not fail on"
 _gate_is 0 "HAILO_NESTED_CACHE=off" off "${_L}" 1
-_gate_is 0 "no compiler-cache launcher resolved" carry "" 1
+_gate_is 0 "no compiler-cache launcher (USE_SCCACHE=" carry "" 1
 _gate_is 0 "counters are unreadable" carry "${_L}" 1 dead
 
 t_case "the gate: a nested build that left no log is a moved build, and fails"
@@ -273,10 +273,8 @@ _out="$(_hb 'echo 206 > "${SB}/req"; echo 34 > "${SB}/hits"; echo 172 > "${SB}/m
 t_assert_contains "${_out}" "206|34|172|30 GiB"
 t_assert_contains "$(_hb 'touch "${SB}/sccache.dead"; hailo_cache_counters sccache')" $'-|-|-|-\nrc=0' "an unreadable server is '-', never a failure"
 
-t_case "ccache: hits are direct + preprocessed, requests are hits + misses"
-_out="$(_hb 'printf "cache_miss\t1\ndirect_cache_hit\t1\npreprocessed_cache_hit\t2\nlocal_storage_hit\t9\n" > "${SB}/ccache.stats"; hailo_cache_counters ccache')"
-t_assert_contains "${_out}" "4|3|1|30.0 GB"
-t_assert_contains "$(_hb 'hailo_cache_counters ""; hailo_cache_counters /usr/bin/gcc')" $'-|-|-|-\n-|-|-|-\nrc=0'
+t_case "anything but sccache has no counters: ccache is no launcher of ours any more"
+t_assert_contains "$(_hb 'hailo_cache_counters ""; hailo_cache_counters /usr/bin/gcc; hailo_cache_counters ccache')" $'-|-|-|-\n-|-|-|-\n-|-|-|-\nrc=0'
 
 t_case "the per-phase line: seconds and deltas from the mark"
 _out="$(_hb 'echo 10 > "${SB}/req"; echo 4 > "${SB}/hits"; echo 6 > "${SB}/miss"; m="$(hailo_cache_mark sccache)"

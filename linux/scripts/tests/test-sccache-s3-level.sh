@@ -93,6 +93,21 @@ out="$(_start ok)"
 t_assert_contains "${out}" "sccache levels: disk"
 t_assert_contains "${out}" "shell key=none"
 t_assert_eq "start uds=${WORK}/no.sock key=GKtest chain=disk,s3" "$(cat "${WORK}/calls")"
+
+t_case "the S3 server logs opendal's warnings, where sccache 0.21 reports a failed write, and keeps a filter it was given"
+_fake_sccache ok '{}'
+sed -i '4i [ "$1" != --start-server ] || echo "log=${SCCACHE_LOG-unset}" >> "${DIR}/.log"' "${WORK}/bin/sccache"
+_logvar() {
+  rm -f "${WORK}/.log"
+  PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_S3_SECRET_FILE="${WORK}/secret" SCCACHE_SERVER_UDS="${WORK}/no.sock" bash -c \
+    'source "$1"; sccache_s3_endpoint_reachable() { return 0; }; sccache_start_server' _ "${LIB}" >/dev/null 2>&1
+  tail -n 1 "${WORK}/.log" 2>/dev/null || echo "log=none"
+}
+_secret "${FULL[@]}"
+t_assert_eq "log=error,opendal::services=warn" "$(unset SCCACHE_LOG; _logvar)" "unset: errors as before, plus opendal's warnings"
+t_assert_eq "log=error,opendal::services=warn" "$(SCCACHE_LOG='' _logvar)" "empty: the same, not error-only"
+t_assert_eq "log=sccache=debug,opendal::services=warn" "$(SCCACHE_LOG=sccache=debug _logvar)" "a debug filter gains opendal's warnings"
+t_assert_eq "log=opendal=trace" "$(SCCACHE_LOG=opendal=trace _logvar)" "a filter that names opendal stays as given"
 t_assert_eq "s3" "$(cat "${STATE}" 2>/dev/null)" "the drain learns the server took the S3 level"
 
 t_case "a server that will not start with the S3 level is restarted on disk alone"
@@ -134,7 +149,7 @@ t_assert_contains "$(_drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 20
 t_assert_contains "$(_drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 20 0),$(level 'L1 (s3)' 5 0)]}}" 0)" \
   "15 upload(s) still pending after 0 s"
 t_assert_eq "sccache-stats| 0 requests, 0 hits, 0 misses, 0 errors, 0 not cacheable
-sccache-s3-check| no S3 level configured for this RUN; disk only" "$(_drain '{"stats":{"multi_level":null}}')" \
+sccache-s3-check| no S3 level configured for this RUN; disk only" "$(SCCACHE_S3_SECRET_FILE="${WORK}/absent" _drain '{"stats":{"multi_level":null}}')" \
   "a server without a chain has nothing to drain, but still reports its totals and that no S3 level was configured"
 
 # _check <json> [state]: the drain against a RUN whose secret configures the S3 level; its stderr, then rc=<status>.
@@ -244,10 +259,6 @@ class H(http.server.BaseHTTPRequestHandler):
         with open(root + "/put", "w") as f:
             f.write(f"{self.path} {self.headers.get('Authorization', '')} {body.decode()}\n")
         self.send_response(200); self.end_headers()
-    def do_GET(self):
-        if not self.path.endswith("/have.tgz"):
-            self.send_response(404); self.end_headers(); return
-        self.send_response(200); self.send_header("Content-Length", "9"); self.end_headers(); self.wfile.write(b"archive-9")
     def log_message(self, *a): pass
 srv = http.server.HTTPServer(("127.0.0.1", 0), H)
 print(srv.server_address[1], flush=True)
@@ -269,12 +280,28 @@ _out="$(SCCACHE_S3_SECRET_FILE="${WORK}/secret-s3" SCCACHE_DIR="${WORK}/disk" SC
 t_assert_contains "${_out}" "re-upload: ffff${_key:4:8} is not on the disk level" "a key the disk level evicted is named, not invented"
 t_assert_contains "${_out}" "re-uploaded 2 of 3 failed write(s)" "a compile object (k0/k1/key on disk, k0/k1/k2/key in S3) and a preprocessor entry (its full path on both) are both found"
 t_assert_contains "$(cat "${WORK}/s3/put" 2>/dev/null)" "/sccache/preprocessor/b/4/b/b4${_key:2} " "the preprocessor entry went up under its S3 path"
-t_case "sccache_s3_fetch and sccache_s3_store move one object of the shared level with the RUN's secret"
-_fetch() { SCCACHE_S3_SECRET_FILE="${WORK}/secret-s3" bash -c 'source "$1"; sccache_s3_fetch "$2" "$3"' _ "${LIB}" "$@" 2>&1; echo "rc=$?"; }
-t_assert_contains "$(_fetch ccache/have.tgz "${WORK}/got.tgz")" "rc=0" "a present object is fetched"
-t_assert_eq "archive-9" "$(cat "${WORK}/got.tgz" 2>/dev/null)" "byte for byte"
-t_assert_contains "$(_fetch ccache/missing.tgz "${WORK}/none.tgz")" "rc=2" "an absent one says 2 (HTTP 404), the caller's cue to fill it"
-t_assert_contains "$(SCCACHE_S3_SECRET_FILE="${WORK}/none" bash -c 'source "$1"; sccache_s3_store x "$2"' _ "${LIB}" "${WORK}/got.tgz" 2>&1; echo "rc=$?")" "rc=1" "no secret, no level: 1, nothing sent"
+t_case "sccache 0.21's warn line for a failed write is re-put; a missed read is not a failed write; naming fewer than the stats count fails"
+_k2="c66$(printf '%061d' 7)"
+mkdir -p "${WORK}/disk/c/6"
+printf 'object two' > "${WORK}/disk/c/6/${_k2}"
+rm -f "${WORK}/s3/put"
+{
+  printf '[2026-12-14T19:04:45Z WARN  opendal::services] service=s3 name=sccache path=c/6/6/%s range=0-: read failed NotFound (permanent) at read, context: { uri: http://h/sccache/c/6/6/%s }\n' "${_k2}" "${_k2}"
+  printf '[2026-12-14T19:04:45Z WARN  opendal::services] service=s3 name=sccache path=0/0/0/%s range=0-: read failed NotFound (permanent) at read\n' "000$(printf '%061d' 1)"
+  printf '[2026-12-14T19:06:15Z WARN  opendal::services] service=s3 name=sccache path=c/6/6/%s written=544: write close failed RateLimited (temporary) at write, context: { uri: http://h/sccache/c/6/6/%s, response: Parts { status: 503 }, service: s3, path: c/6/6/%s, written: 544 } => S3Error { code: "SlowDown" }\n' "${_k2}" "${_k2}" "${_k2}"
+} > "${WORK}/sccache-021.log"
+_out="$(SCCACHE_S3_SECRET_FILE="${WORK}/secret-s3" SCCACHE_DIR="${WORK}/disk" SCCACHE_ERROR_LOG="${WORK}/sccache-021.log" _drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 2 0),$(level 'L1 (s3)' 1 1)]}}")"
+t_assert_contains "${_out}" "re-uploaded 1 of 1 failed write(s) from the disk level" "the WARN RateLimited line is found: ${_out}"
+t_assert_contains "${_out}" "write close failed RateLimited" "the reason quotes the write line"
+t_assert_eq 0 "$(grep -c 'read failed NotFound' <<<"${_out}")" "a missed read is not a reason"
+t_assert_contains "$(cat "${WORK}/s3/put" 2>/dev/null)" "/sccache/c/6/6/${_k2} " "the object went up under its S3 path"
+t_assert_eq 1 "$(wc -l < "${WORK}/s3/put" 2>/dev/null | tr -d ' ')" "one PUT: the two missed reads are not re-put"
+_out="$(SCCACHE_S3_SECRET_FILE="${WORK}/secret-s3" SCCACHE_DIR="${WORK}/disk" SCCACHE_ERROR_LOG="${WORK}/sccache-021.log" _drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 4 0),$(level 'L1 (s3)' 1 3)]}}")"
+t_assert_contains "${_out}" "the server log names 1 of 3 failed write(s)" "two failures the log does not name: ${_out}"
+_secret "${FULL[@]}"
+_out="$(printf 's3\n' > "${STATE}"; SCCACHE_S3_SECRET_FILE="${WORK}/secret-s3" SCCACHE_DIR="${WORK}/disk" SCCACHE_ERROR_LOG="${WORK}/sccache-021.log" _drain "{\"stats\":{\"compile_requests\":9,\"multi_level\":[$(lv 'L0 (disk)' 0 4 4 0),$(lv 'L1 (s3)' 0 4 1 3)]}}"; echo "rc=$?")"
+t_assert_contains "${_out}" "FAIL: 3 write(s) to the S3 level failed and the re-upload did not recover them all" "re-putting the one named write does not pass three failures"
+t_assert_contains "${_out}" "rc=1"
 kill "${_s3pid}" 2>/dev/null || true
 _out="$(SCCACHE_S3_SECRET_FILE="${WORK}/none" SCCACHE_DIR="${WORK}/disk" SCCACHE_ERROR_LOG="${WORK}/sccache.log" _drain "{\"stats\":{\"multi_level\":[$(level 'L0 (disk)' 2 0),$(level 'L1 (s3)' 1 1)]}}")"
 t_assert_contains "${_out}" "no S3 level in this RUN, so nothing to re-upload" "without the secret the drain only reports"
@@ -282,7 +309,7 @@ t_assert_contains "${_out}" "no S3 level in this RUN, so nothing to re-upload" "
 rm -f "${WORK}/s.sock"
 t_assert_eq "" "$(PATH="${WORK}/bin:${PATH}" TMPDIR="${WORK}/tmp" SCCACHE_SERVER_UDS="${WORK}/s.sock" bash "${LIB}" drain 2>&1)" "no socket, no server to ask"
 
-# One pass over every Dockerfile RUN: "drain:" for a sccache RUN short of its secret, library or drain, "mounts:" for a compiling one without both caches.
+# One pass over every Dockerfile RUN: "drain:" for a sccache RUN short of its secret, library or drain, "mounts:" for a compiling one without the sccache mount or with a dead ccache one.
 bad="$(PYTHONPATH="${TESTS_DIR}" python3 - "${LINUX_DIR}" <<'EOF'
 import glob, os, re, sys
 from pathlib import Path
@@ -299,7 +326,7 @@ for f in sorted(glob.glob(os.path.join(sys.argv[1], "Dockerfile.*"))):
             if not (lib and "type=secret,id=sccache_s3,required=false" in b and b.rstrip().endswith("sccache-s3-level.sh drain")):
                 print("drain:" + where)
         if re.search(r"setup-dependencies\.sh\b[^;&|]*\b(vulkan|dockerfile-gcc|dockerfile-llvm|target-clang)\b", b):
-            if not ("target=/var/cache/sccache" in b and "target=/var/cache/ccache" in b):
+            if "target=/var/cache/sccache" not in b or "target=/var/cache/ccache" in b:
                 print("mounts:" + where)
 EOF
 )" || { printf 'Dockerfile cache scan failed\n' >&2; exit 1; }
@@ -307,7 +334,7 @@ EOF
 t_case "every Dockerfile RUN on the sccache mount carries the secret, the library, and ends in the drain"
 t_assert_eq "" "$(grep '^drain:' <<<"${bad}" || true)" "RUNs missing the secret mount, the library or the closing drain"
 
-t_case "every RUN whose setup-dependencies.sh command compiles mounts both compiler caches"
+t_case "every RUN whose setup-dependencies.sh command compiles mounts sccache and no ccache"
 t_assert_eq "" "$(grep '^mounts:' <<<"${bad}" || true)" "compiling RUNs without the compiler-cache mounts"
 
 t_case "the runtime lane's wrapper build hands the secret over, since Dockerfile.torch mounts it"

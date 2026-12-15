@@ -188,7 +188,7 @@ mgxep_seed_all() {
 plugin_ep_cmake_args() {
   local -n _pca_out="$1"
   _pca_out=(-S "$2" -B "$3/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_FULLY_DISCONNECTED=ON "${@:4}")
-  append_cmake_cache_linker_args "$1"
+  append_cmake_cache_linker_args "$1" || return $?
 }
 
 # <so> <closure report> <NEEDED ERE> <name>: the closure resolves and the module links <name>; neither initializes a factory or proves inference.
@@ -283,7 +283,7 @@ plugin_ep_build_env() {
   rm -rf "$1"; mkdir -p "$1"
   # shellcheck source=lib/common.sh
   source "${SCRIPT_DIR}/lib/common.sh"
-  source_build_acceleration_helpers
+  source_build_acceleration_helpers || return $?
   detect_jobs
   PLUGIN_EP_CORE="/opt/scripts/core"; [ -d "${PLUGIN_EP_CORE}" ] || PLUGIN_EP_CORE="${SCRIPT_DIR}/../../../../01-core"
   # shellcheck source=../../../../01-core/load-versions-env.sh
@@ -349,7 +349,7 @@ mgxep_compile() {
     # CMake pads a build RUNPATH with an empty entry (read as cwd) for an install rewrite that this copy-only step never runs.
     -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON
   )
-  append_cmake_cache_linker_args cmake_args
+  append_cmake_cache_linker_args cmake_args || return $?
   info ">>> MIGraphX plugin EP ${MGXEP_COMMIT:0:12}: ${#MGXEP_DEFINES[@]} pinned seeds, ${JOBS} jobs, MIGraphX at ${mgx}"
   CXXFLAGS="${CXXFLAGS:-} -D__HIP_PLATFORM_AMD__=1" plugin_ep_configure_and_build "${work}" cmake_args MGXEP_DEFINES
   MGXEP_SO="$(plugin_ep_built_module "${work}/build" libmigraphx-ep.so)"

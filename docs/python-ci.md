@@ -548,6 +548,13 @@ Test: `windows/scripts/tests/Uv.ChainOpenCv.Tests.ps1`.
 
 ## What the test leg runs
 
+**Every driver runs in the image, with the marker.** Four steps call the consumer's
+`ci_static_analysis.sh`, `ci_tests.sh`, `ci_build_docs.sh` and `ci_packaging.sh`. Each goes through the
+`run-in-linux-container` action, which passes `KATAGLYPHIS_IN_CONTAINER=1` into the container. The
+consumers' entry scripts refuse a run without it. No step sets it on the bare runner. Tests:
+`linux/scripts/tests/test-ci-container-marker.sh`, recipes `actions.container-marker-*` and
+`linux-lane.ci-tests-step-in-the-image`.
+
 **The project's own `testpaths`.** `ci_tests.sh` passes pytest no path unless `PYTEST_PATHS` (the
 `test-paths` input, comma-separated) names some, so pytest reads the consumer's `testpaths`. It
 used to hard-code `tests/unit`: when WebDavClient gained its arm64 and Windows lanes (2025-10-20),

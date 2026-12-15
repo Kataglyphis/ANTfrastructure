@@ -39,7 +39,6 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
 LABEL kataglyphis.step=migraphx-source
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=secret,id=sccache_s3,required=false \
     --mount=type=bind,from=hub-scripts,source=/${HUB_SCRIPTS_KEY}/files,target=/opt/scripts,ro \
-    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH},sharing=locked \
     --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH},sharing=locked \
     --mount=type=cache,target=/var/cache/migraphx-source,id=migraphx-source-${TARGETARCH},sharing=locked \
     --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH},sharing=locked \

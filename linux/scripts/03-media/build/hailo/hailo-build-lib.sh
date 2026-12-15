@@ -42,7 +42,7 @@ hailo_cache_env_names() {
 
 # hailo_nested_env_home <dir>: a symlink mirror of HOME whose .bash_profile runs the real login file, then exports the cache env.
 hailo_nested_env_home() {
-  local dir="$1" real="${HOME:-/root}" entry name login="" v tool bin
+  local dir="$1" real="${HOME:-/root}" entry name login="" v bin
   for entry in "${real}"/.[!.]* "${real}"/..?* "${real}"/*; do
     [ -e "${entry}" ] || [ -L "${entry}" ] || continue
     name="${entry##*/}"
@@ -50,10 +50,8 @@ hailo_nested_env_home() {
   done
   # The clean PATH finds the distro sccache 0.13 first; client and server must be one binary.
   mkdir -p "${dir}/.hailo-cache-bin" || return 1
-  for tool in sccache ccache; do
-    bin="$(command -v "${tool}" 2>/dev/null || true)"
-    [ -z "${bin}" ] || ln -s "${bin}" "${dir}/.hailo-cache-bin/${tool}" || return 1
-  done
+  bin="$(command -v sccache 2>/dev/null || true)"
+  [ -z "${bin}" ] || ln -s "${bin}" "${dir}/.hailo-cache-bin/sccache" || return 1
   for name in .bash_profile .bash_login .profile; do
     if [ -f "${real}/${name}" ]; then login="${real}/${name}"; break; fi
   done
@@ -85,13 +83,6 @@ hailo_cache_counters() {
         /^Cache misses[[:space:]]+[0-9]+[[:space:]]*$/ { m = $NF }
         /^Max cache size[[:space:]]/ { c = $0; sub(/^Max cache size[[:space:]]+/, "", c) }
         END { if (r == "") print "-|-|-|-"; else printf "%d|%d|%d|%s\n", r, h, m, c }' ;;
-    *ccache*)
-      { ccache --print-stats 2>/dev/null || true
-        printf 'max_size\t%s\n' "$(ccache --get-config max_size 2>/dev/null || true)"; } | awk -F'\t' '
-        $1 == "direct_cache_hit" || $1 == "preprocessed_cache_hit" { h += $2; seen = 1 }
-        $1 == "cache_miss" { m = $2; seen = 1 }
-        $1 == "max_size" { c = $2 }
-        END { if (!seen) print "-|-|-|-"; else printf "%d|%d|%d|%s\n", h + m, h, m, c }' ;;
     *) printf '%s\n' '-|-|-|-' ;;
   esac
 }
@@ -130,7 +121,7 @@ hailo_assert_nested_cache_reached() {
     return 0
   fi
   if [ -z "${launcher}" ]; then
-    _hailo_warn "no compiler-cache launcher resolved (USE_CCACHE=${USE_CCACHE:-}): the nested build ran uncached"
+    _hailo_warn "no compiler-cache launcher (USE_SCCACHE=${USE_SCCACHE:-} USE_CCACHE=${USE_CCACHE:-}, the opt-out): the nested build ran uncached"
     return 0
   fi
   if [ -z "${objs}" ] || [ "${objs}" -eq 0 ]; then

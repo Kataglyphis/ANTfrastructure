@@ -6,6 +6,8 @@ _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # shellcheck source=linux/scripts/lib/cli-value-options.sh
 source "${_SCRIPT_DIR}/lib/cli-value-options.sh"
+# shellcheck source=linux/scripts/01-core/sccache-s3-level.sh
+source "${_SCRIPT_DIR}/01-core/sccache-s3-level.sh"
 
 die() { printf 'run-in-ci-image.sh: %s\n' "$*" >&2; exit 2; }
 
@@ -30,6 +32,8 @@ PRIVILEGED=0
 VOLUMES=()
 ENVS=()
 SECRET_FILE=""
+NO_S3_LEVEL=0
+NO_SCCACHE_VOLUME=0
 CMD=()
 
 [ "$#" -ge 1 ] || die "the repo root is required (got no arguments)"
@@ -68,12 +72,19 @@ while [ "$#" -gt 0 ]; do
       [ -f "${2-}" ] || die "--secret-file needs an existing file, got \"${2-}\""
       [ "$(stat -c '%a' "$2")" = 600 ] || die "--secret-file $2 must be mode 600 (chmod 600 it)"
       SECRET_FILE="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
+    --no-s3-level) NO_S3_LEVEL=1; shift ;;
+    --no-sccache-volume) NO_SCCACHE_VOLUME=1; shift ;;
     --) shift; CMD=("$@"); break ;;
     *) die "unknown argument \"$1\" (did you forget the -- before the command?)" ;;
   esac
 done
 
 [ "${#CMD[@]}" -gt 0 ] || die "no command given; everything after -- is the command"
+[ -z "${SECRET_FILE}" ] || [ "${NO_S3_LEVEL}" -eq 0 ] || die "--secret-file and --no-s3-level contradict each other; pass one"
+# has_env <NAME>: 0 when the caller passed NAME with --env, whose value then wins over a default; 1 is an answer, not a failure.
+has_env() { [[ " ${ENVS[*]%%=*} " == *" $1 "* ]] || return 1; }
+# The consumers' build scripts refuse a host run and look for this to know they are in the container.
+has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=(KATAGLYPHIS_IN_CONTAINER=1)
 [ -z "${MEMORY}" ] || [[ "${MEMORY}" =~ ^[1-9][0-9]*[kmgKMG]?$ ]] || die "--memory needs a size like 12g, got \"${MEMORY}\""
 [ -z "${CPUS}" ] || [[ "${CPUS}" =~ ^[0-9]+(\.[0-9]+)?$ && ! "${CPUS}" =~ ^0+(\.0+)?$ ]] \
   || die "--cpus needs a positive number like 6 or 2.5, got \"${CPUS}\""
@@ -124,6 +135,27 @@ if [ "${#ENGINE_CMD[@]}" -eq 0 ]; then
   command -v "${ENGINE}" >/dev/null 2>&1 || die "${ENGINE} is not on PATH"
   ENGINE_CMD=("${ENGINE}")
 fi
+# A host with the S3 key file gets the level without asking, so a local run caches like CI: docs/sccache-standard.md#local-container-runs
+S3_KEY_FILE="$(sccache_s3_host_key_file)"
+if [ -n "${SECRET_FILE}" ]; then
+  S3_LEVEL="on (--secret-file ${SECRET_FILE})"
+elif [ "${NO_S3_LEVEL}" -eq 1 ]; then
+  S3_LEVEL="off (--no-s3-level)"
+elif [[ "${KATAGLYPHIS_SCCACHE_S3:-on}" =~ ^(0|off|false|no)$ ]]; then
+  S3_LEVEL="off (KATAGLYPHIS_SCCACHE_S3=${KATAGLYPHIS_SCCACHE_S3})"
+elif [ ! -e "${S3_KEY_FILE}" ]; then
+  S3_LEVEL="off (no key file at ${S3_KEY_FILE})"
+elif [ "${WSLC}" -eq 1 ]; then
+  # wslc takes no --secret-file, so the auto default must not fail every run there.
+  S3_LEVEL="off (wslc cannot pass ${S3_KEY_FILE}; run from a Linux host for the S3 level)"
+else
+  [ -f "${S3_KEY_FILE}" ] || die "the sccache S3 key file ${S3_KEY_FILE} is not a regular file (--no-s3-level runs without the S3 level)"
+  [ "$(stat -c '%a' "${S3_KEY_FILE}")" = 600 ] \
+    || die "the sccache S3 key file ${S3_KEY_FILE} must be mode 600 (chmod 600 it; --no-s3-level runs without the S3 level)"
+  SECRET_FILE="${S3_KEY_FILE}"
+  S3_LEVEL="on (key file ${S3_KEY_FILE})"
+fi
+
 # engine <args...>: the chosen engine, with MSYS's path rewriting off so -v and -w paths arrive as written.
 engine() { MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' "${ENGINE_CMD[@]}" "$@"; }
 
@@ -146,7 +178,7 @@ if [ -z "${USER_SPEC}" ] && [ "$(uname -s)" = Linux ] \
   && [[ "$(engine_says info --format '{{.SecurityOptions}}')" == *rootless* ]]; then
   USER_SPEC=0:0
   # As root GNU tar restores an archive's owners, and one beyond the subuid range fails the extraction.
-  [[ " ${ENVS[*]%%=*} " == *" TAR_OPTIONS "* ]] || ENVS+=(TAR_OPTIONS=--no-same-owner)
+  has_env TAR_OPTIONS || ENVS+=(TAR_OPTIONS=--no-same-owner)
 fi
 
 ON_PLATFORM=()
@@ -178,6 +210,30 @@ LIMITS=""
 [ -z "${MEMORY}" ] || LIMITS+=", memory ${MEMORY}"
 [ -z "${CPUS}" ] || LIMITS+=", ${CPUS} cpus"
 printf 'run-in-ci-image.sh: image %s, %s%s\n' "${IMAGE}" "${AGE}" "${LIMITS}" >&2
+
+SCCACHE_DISK_DIR=/var/cache/sccache
+for pair in "${ENVS[@]}"; do [[ "${pair}" != SCCACHE_DIR=* ]] || SCCACHE_DISK_DIR="${pair#SCCACHE_DIR=}"; done
+DISK_LEVEL="${SCCACHE_DISK_DIR} in the container, gone after the run"
+for volume in "${VOLUMES[@]}"; do
+  case "${SCCACHE_DISK_DIR}/" in "${volume#*:}"/*) DISK_LEVEL="volume ${volume%%:*} at ${volume#*:}" ;; esac
+done
+# A disk level that dies with the container caches nothing between runs, so every caller would mount the same volume.
+SCCACHE_VOLUME=""
+if [ "${NO_SCCACHE_VOLUME}" -eq 1 ]; then
+  DISK_LEVEL+=" (--no-sccache-volume)"
+elif [[ "${DISK_LEVEL}" != volume\ * ]]; then
+  SCCACHE_VOLUME="$(basename "${REPO_ROOT}")"
+  SCCACHE_VOLUME="${SCCACHE_VOLUME,,}"
+  SCCACHE_VOLUME="${SCCACHE_VOLUME//[^a-z0-9_.-]/-}"
+  SCCACHE_VOLUME="${SCCACHE_VOLUME#"${SCCACHE_VOLUME%%[a-z0-9]*}"}"
+  SCCACHE_VOLUME="${SCCACHE_VOLUME:-repo}-sccache"
+  DISK_LEVEL="volume ${SCCACHE_VOLUME} at ${SCCACHE_DISK_DIR} (default)"
+fi
+if has_env RUSTC_WRAPPER; then RUSTC_WRAPPER_SAYS="the caller's"; else RUSTC_WRAPPER_SAYS="the guarded launcher, resolved in the container"; fi
+IN_CONTAINER_SAYS="$(printf '%s\n' "${ENVS[@]}" | sed -n 's/^KATAGLYPHIS_IN_CONTAINER=//p' | tail -n 1)"
+# One line names every cache default, so a log shows whether the cache outlived the run and reached the bucket.
+printf 'run-in-ci-image.sh: sccache: disk level %s, S3 level %s, RUSTC_WRAPPER %s; KATAGLYPHIS_IN_CONTAINER=%s\n' \
+  "${DISK_LEVEL}" "${S3_LEVEL}" "${RUSTC_WRAPPER_SAYS}" "${IN_CONTAINER_SAYS}" >&2
 
 COMMON=("${ON_PLATFORM[@]}")
 if [ "${ENGINE##*/}" = nerdctl ]; then COMMON+=(--security-opt apparmor=unconfined); fi
@@ -214,6 +270,8 @@ if [ -n "${MEMORY}" ]; then
 fi
 [ -z "${CPUS}" ] || ARGS+=(--cpus "${CPUS}")
 for volume in "${VOLUMES[@]}"; do ARGS+=(--mount "type=volume,source=${volume%%:*},target=${volume#*:}"); done
+# Not handed to the run's user: the images make SCCACHE_DIR world-writable, and a new volume copies that mode.
+[ -z "${SCCACHE_VOLUME}" ] || ARGS+=(--mount "type=volume,source=${SCCACHE_VOLUME},target=${SCCACHE_DISK_DIR}")
 for pair in "${ENVS[@]}"; do ARGS+=(-e "${pair}"); done
 ARGS+=(-v "${REPO_ROOT}:/workspace" -w "${WORKDIR}")
 if [ "${MOUNT_HUB}" -eq 1 ]; then
@@ -227,11 +285,18 @@ EMPTY_CHECK='[ -n "$(ls -A /workspace 2>/dev/null)" ] || { echo "run-in-ci-image
 # Every directory: a Windows-drive mount is root-owned to uid 1001, submodules too; the config dies with the container.
 WRAP_OPEN=""
 WRAP_CLOSE=""
+if ! has_env RUSTC_WRAPPER; then
+  # The image's copy first, else the checkout's hub; cc-rs ignores a wrapper not named sccache, so its C stays direct.
+  # shellcheck disable=SC2016 # expands in the container's bash, not here.
+  WRAP_OPEN='for __rw in /opt/scripts/core/sccache-launcher.sh /workspace/third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh; do [ -x "${__rw}" ] && { export RUSTC_WRAPPER="${__rw}"; break; }; done; if [ -n "${RUSTC_WRAPPER:-}" ]; then echo "run-in-ci-image.sh: RUSTC_WRAPPER=${RUSTC_WRAPPER}" >&2; else echo "run-in-ci-image.sh: RUSTC_WRAPPER stays empty: no guarded launcher in the image or the checkout" >&2; fi; '
+fi
 if [ -n "${SECRET_FILE}" ]; then
   ARGS+=(--mount "type=bind,source=${SECRET_FILE},target=/run/secrets/sccache_s3,readonly")
-  # The subshell keeps an exit from skipping the S3 drain; a failed drain fails the run.
+  # A server the first compile autostarts has no S3 level, and the drain would fail the run for it.
   # shellcheck disable=SC2016 # expands in the container's bash, not here.
-  WRAP_OPEN='( '
+  WRAP_OPEN+='if command -v sccache >/dev/null 2>&1; then export SCCACHE_SERVER_UDS="${SCCACHE_SERVER_UDS:-/tmp/sccache-$(id -u).sock}"; source /opt/scripts/core/sccache-s3-level.sh && sccache_start_server; fi; '
+  # The subshell keeps an exit from skipping the S3 drain; a failed drain fails the run.
+  WRAP_OPEN+='( '
   # shellcheck disable=SC2016 # expands in the container's bash, not here.
   WRAP_CLOSE=' ); __run_rc=$?; bash /opt/scripts/core/sccache-s3-level.sh drain; __drain_rc=$?; [ "${__run_rc}" -eq 0 ] || exit "${__run_rc}"; exit "${__drain_rc}"'
 fi

@@ -41,10 +41,12 @@ _cache_fixture() (
     cc) export USE_CCACHE=true USE_SCCACHE=true CCACHE_DIR=/tmp/cc CCACHE_MAXSIZE=1G ;;
     rust) export USE_SCCACHE=true SCCACHE_DIR=/tmp/sc SCCACHE_CACHE_SIZE=1G ;;
     both) export USE_CCACHE=true USE_SCCACHE=true ;;
+    off) export USE_CCACHE=true USE_SCCACHE=false ;;
   esac
   case "$resolver" in
     bootstrap) unset -f compiler_cache_launcher 2>/dev/null || true ;;
     inherit|sabotage) ;;
+    fail) compiler_cache_launcher() { printf 'ERROR: sccache is unusable\n' >&2; return 1; } ;;
     *) compiler_cache_launcher() { printf '%s' "$resolver"; } ;;
   esac
   if [ "$address" != preserve ]; then
@@ -66,7 +68,7 @@ _cache_fixture() (
     printf '%s|%s' "$inner" "${SCCACHE_SERVER_UDS:-UNSET}"
     return
   fi
-  "$setup"
+  "$setup" || printf 'rc=%s|' "$?"
   local missing=EMPTY
   if [ "$address" != preserve ]; then missing=UNSET; fi
   printf '%s' "${!output-$missing}"
@@ -78,22 +80,27 @@ t_case "setup_ccache (framework path) honors the resolver's guarded-launcher ver
 _out1="$( _cache_fixture ok /opt/scripts/core/sccache-launcher.sh cc setup_ccache CMAKE_C_COMPILER_LAUNCHER 2>/dev/null )"
 t_assert_eq "${_out1}" "/opt/scripts/core/sccache-launcher.sh"
 
-t_case "setup_ccache (framework path) falls back to ccache on a dead-server verdict"
-_out2="$( _cache_fixture ok ccache cc setup_ccache CMAKE_C_COMPILER_LAUNCHER 2>/dev/null )"
-t_assert_eq "${_out2}" "ccache"
+t_case "setup_ccache (framework path) fails on a dead-server verdict and wires no launcher (mutation)"
+_out2="$( _cache_fixture ok fail cc setup_ccache CMAKE_C_COMPILER_LAUNCHER 2>/dev/null )"
+t_assert_eq "rc=1|EMPTY" "${_out2}"
 
 # Bootstrap path (android preamble): the guarded launcher beside compiler-cache.sh beats bare sccache.
 t_case "setup_ccache (bootstrap path) resolves the guarded launcher when sccache answers"
 _out3="$( _cache_fixture ok bootstrap cc setup_ccache CMAKE_C_COMPILER_LAUNCHER 2>/dev/null )"
 t_assert_eq "${_out3}" "$(cd "$(dirname "${CCSH}")" && pwd)/sccache-launcher.sh"
 
-t_case "setup_ccache (bootstrap path) falls back to ccache when the server is dead"
-_out4="$( _cache_fixture dead inherit cc setup_ccache CMAKE_C_COMPILER_LAUNCHER 2>/dev/null )"
-t_assert_eq "${_out4}" "ccache"
+t_case "setup_ccache (bootstrap path) fails when the server is dead, though ccache is on PATH (mutation)"
+_out4="$( _cache_fixture dead inherit cc setup_ccache CMAKE_C_COMPILER_LAUNCHER 2>"${CACHE_FIXTURE_WORK}/dead.err" )"
+t_assert_eq "rc=1|EMPTY" "${_out4}"
+t_assert_contains "$(cat "${CACHE_FIXTURE_WORK}/dead.err")" "no other compiler cache is allowed"
 
-t_case "setup_ccache (bootstrap path) stays ccache when sccache is absent"
+t_case "setup_ccache (bootstrap path) fails when sccache is absent"
 _out5="$( _cache_fixture absent inherit cc setup_ccache CMAKE_C_COMPILER_LAUNCHER 2>/dev/null )"
-t_assert_eq "ccache" "${_out5}"
+t_assert_eq "rc=1|EMPTY" "${_out5}"
+
+t_case "USE_SCCACHE=false (bootstrap path) is the opt-out: no launcher, rc 0"
+_out5="$( _cache_fixture absent inherit off setup_ccache CMAKE_C_COMPILER_LAUNCHER 2>/dev/null )"
+t_assert_eq "EMPTY" "${_out5}"
 
 t_case "an unavailable cache tool beside core utilities must not hide those utilities"
 _grouped="${CACHE_FIXTURE_WORK}/grouped"
@@ -115,13 +122,12 @@ _grouped_probe="$(
 )"
 t_assert_eq helpers-ready "${_grouped_probe}"
 _grouped_output="$(PATH="${_grouped}" _cache_fixture absent inherit cc setup_ccache CMAKE_C_COMPILER_LAUNCHER 2>/dev/null)"
-t_assert_eq ccache "${_grouped_output}"
+t_assert_eq "rc=1|EMPTY" "${_grouped_output}"
 t_assert_fails test -e "${CACHE_FIXTURE_WORK}/unavailable-invoked"
 
-# Rust has no ccache fallback, so a ccache verdict keeps RUSTC_WRAPPER sccache-class.
-t_case "setup_sccache keeps RUSTC_WRAPPER sccache-class on a ccache verdict"
-_out6="$( _cache_fixture ok ccache rust setup_sccache RUSTC_WRAPPER 2>/dev/null )"
-t_assert_eq "${_out6}" "sccache"
+t_case "setup_sccache fails on a failed verdict instead of exporting a wrapper (mutation)"
+_out6="$( unset RUSTC_WRAPPER; _cache_fixture ok fail rust setup_sccache RUSTC_WRAPPER 2>/dev/null )"
+t_assert_eq "rc=1|EMPTY" "${_out6}"
 
 t_case "setup_sccache (bootstrap) resolves the guarded launcher for RUSTC_WRAPPER"
 _out7="$( _cache_fixture ok bootstrap rust setup_sccache RUSTC_WRAPPER 2>/dev/null )"
