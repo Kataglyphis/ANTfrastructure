@@ -763,6 +763,13 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       and Android runs.
 ## Open — Linux image (all arches)
 
+- [b] **Re-enable Samsung Exynos dispatch once LiteCore is reachable or mirrored** [S, ★].
+      Since 2026-12-15 Samsung's portal answers HTTP 403 for AI LiteCore v1.2.0, even to the
+      owner logged in, and neither this host nor the asset mirror holds a copy, so
+      `LITERT_SAMSUNG_DISPATCH=0` (owner exception, 2026-12-15) builds the android LiteRT without
+      the Samsung dispatch. Blocked on the archive: mirror it under `LITECORE_SHA256` or wait for
+      Samsung, then set the switch to 1
+      ([how](docs/qnn-linux.md#the-samsung-exynos-dispatch-is-off)).
 - [ ] **Back to mozilla's sccache once it carries both emcc fixes** [S, ★★]. The hub's build
       (`shared/upstream/sccache/`) carries the two fixes emcc needs (mozilla/sccache#3119 and
       #3124). When a mozilla release has both, point `SCCACHE_LINUX_DOWNLOAD_BASE`, `SCCACHE_LINUX_VERSION` and the sha256 pins back at

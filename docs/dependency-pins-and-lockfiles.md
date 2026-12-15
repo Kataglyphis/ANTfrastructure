@@ -581,11 +581,11 @@ each with its oracle, since neither vendor lists versions. Two more joined later
 | `ANDROID_NDK_VERSION` | Google's `repository2-3.xml`, newest `ndk;*` on `channel-0` (stable) | none: sdkmanager checks the archive |
 | `ANDROID_SDK_VERSION` | the same XML, the build number of the newest stable `cmdline-tools;X.Y` (no alpha, no `latest` alias) | `ANDROID_CMDLINE_TOOLS_SHA256`, hashed from a download that must match Google's sha1 |
 | `TEMURIN_JDK_WINDOWS_VERSION` | Adoptium's `assets/latest/<major>/hotspot` API, same major only | `TEMURIN_JDK_WINDOWS_X64_SHA256`; the release's `.sha256.txt` must equal the API's checksum |
-| `LITECORE_VERSION` | the archive LiteRT main's Samsung vendor SDK fetches (`ci/tools/python/vendor_sdk/samsung/setup.py`) | `LITECORE_SHA256` |
+| `LITECORE_VERSION` | the archive LiteRT main's Samsung SDK fetches (`ci/tools/python/vendor_sdk/samsung/setup.py`), now [off](qnn-linux.md#the-samsung-exynos-dispatch-is-off) | `LITECORE_SHA256` |
 | `QNN_SDK_VERSION` | the Community zip LiteRT main's `third_party/qairt/workspace.bzl` fetches, refused unless the software center serves it | `QNN_SDK_ZIP_SHA256` |
 
 Following LiteRT main means "the newest the consumer that uses it has validated", not the newest
-Samsung or Qualcomm have uploaded (Samsung once served v1.2.1 while LiteRT pinned v1.2.0); a hand pin ahead of the oracle is reported as behind until the oracle catches up.
+Samsung or Qualcomm have uploaded (Samsung once served v1.2.1 while LiteRT pinned v1.2.0); a hand pin ahead of the oracle reads as behind until the oracle catches up.
 
 ### What one call does not move
 
