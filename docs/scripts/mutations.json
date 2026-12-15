@@ -79685,8 +79685,8 @@
  {
   "id": "release.nightly-verdict-cancelled-is-red",
   "target": "linux/scripts/nightly-verdict.sh",
-  "find": "select(.value.result != \"success\" and .value.result != \"skipped\")",
-  "replace": "select(.value.result == \"failure\")",
+  "find": "'.value.result != \"success\" and .value.result != \"skipped\"'",
+  "replace": "'.value.result == \"failure\"'",
   "test": "bash linux/scripts/tests/test-nightly-verdict.sh",
   "why": "a cancelled lane proves nothing about the commit"
  },
@@ -80427,20 +80427,12 @@
   "why": "the server address set inside the launcher's command substitution never reaches the compiles"
  },
  {
-  "id": "linux-lane.hub-preflight-not-on-pr",
-  "target": ".github/workflows/linux-x64.yml",
-  "find": "  preflight:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
-  "replace": "  preflight:\n",
-  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
-  "why": "preflight costs every pull request its full round again, which the nightly run already grades"
- },
- {
   "id": "linux-lane.hub-mutations-not-on-pr",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "  mutations:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
+  "find": "  mutations:\n    # A pull request proves only its own entries, in pr-mutations.\n    if: github.event_name != 'pull_request'\n",
   "replace": "  mutations:\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
-  "why": "nine mutation shards on every pull request are the cost the nightly model removes"
+  "why": "nine mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
  },
  {
   "id": "linux-lane.hub-callable",
@@ -82281,5 +82273,125 @@
   "replace": "  false \\\n    || die",
   "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
   "why": "a consumer keeps the warning-only rule its own gates follow"
+ },
+ {
+  "id": "linux-lane.needs-verdict-bad-needs-exits-2",
+  "target": "linux/scripts/lib/needs-verdict.sh",
+  "find": "\"$3\"\n  return 2\n",
+  "replace": "\"$3\"\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a malformed needs object must stop both verdicts, never fall through to a judgement over nothing"
+ },
+ {
+  "id": "linux-lane.hub-preflight-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  preflight:\n    runs-on: ubuntu-26.04\n",
+  "replace": "  preflight:\n    if: github.event_name != 'pull_request'\n    runs-on: ubuntu-26.04\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a pull request without preflight merged a hadolint red that only the nightly run saw"
+ },
+ {
+  "id": "linux-lane.pr-mutations-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  pr-mutations:\n    if: github.event_name == 'pull_request'\n",
+  "replace": "  pr-mutations:\n    if: github.event_name != 'pull_request'\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a scoped gate that skips the pull request let six survivors merge unseen"
+ },
+ {
+  "id": "linux-lane.pr-mutations-range",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "--push-range \"origin/${BASE_REF}...HEAD\"",
+  "replace": "--push-range \"HEAD...HEAD\"",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "an empty range selects nothing and the gate passes green on any pull request"
+ },
+ {
+  "id": "linux-lane.pr-mutations-no-delegation",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "--push-range \"origin/${BASE_REF}...HEAD\"",
+  "replace": "--push-range \"origin/${BASE_REF}...HEAD\" --delegate-webgpu",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "CI is where delegated entries are proved; a CI job that delegates proves them nowhere"
+ },
+ {
+  "id": "linux-lane.pr-mutations-full-history",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0\n",
+  "replace": "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a shallow merge commit has no origin/<base>, so the range fails instead of selecting"
+ },
+ {
+  "id": "linux-lane.pr-mutations-same-setup",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n",
+  "replace": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "without pytest the baselines fail unmutated and every selected entry reads vacuous"
+ },
+ {
+  "id": "linux-lane.pr-verdict-always",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "    if: always() && github.event_name == 'pull_request'\n",
+  "replace": "    if: github.event_name == 'pull_request'\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict skipped behind a red job is a skipped required check, which GitHub counts as passed"
+ },
+ {
+  "id": "linux-lane.pr-verdict-needs-scoped-mutants",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "    needs: [preflight, pr-mutations, submodule-cycles]\n",
+  "replace": "    needs: [preflight, submodule-cycles]\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict that does not need the scoped gate is green while its survivors fail"
+ },
+ {
+  "id": "linux-lane.pr-verdict-name",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "    name: PR verdict\n",
+  "replace": "    name: Pull request verdict\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the develop protection requires the check by this name; a renamed job is a required check that never reports"
+ },
+ {
+  "id": "linux-lane.pr-verdict-skipped-is-red",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "'.value.result != \"success\"' || exit 1",
+  "replace": "'.value.result == \"failure\"' || exit 1",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a skipped or cancelled job proved nothing and must not read as a pass"
+ },
+ {
+  "id": "linux-lane.pr-verdict-red-exits",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "'.value.result != \"success\"' || exit 1\n",
+  "replace": "'.value.result != \"success\"' || true\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "an annotation without a failing exit leaves the required check green"
+ },
+ {
+  "id": "linux-lane.pr-verdict-empty-needs",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "type == \"object\" and length > 0",
+  "replace": "type == \"object\"",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a verdict that needs nothing passes on every pull request"
+ },
+ {
+  "id": "linux-lane.needs-verdict-red-returns-1",
+  "target": "linux/scripts/lib/needs-verdict.sh",
+  "find": "done <<<\"${red}\"\n  return 1\n",
+  "replace": "done <<<\"${red}\"\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "both verdicts exit on this status; a red job that returns 0 leaves the check green"
+ },
+ {
+  "id": "linux-lane.needs-verdict-names-every-job",
+  "target": "linux/scripts/lib/needs-verdict.sh",
+  "find": "while IFS= read -r line; do printf",
+  "replace": "while IFS= read -r line; do break; printf",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a red check that names no job sends the reader to the raw logs of every one"
  }
 ]

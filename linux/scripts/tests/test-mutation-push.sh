@@ -205,9 +205,11 @@ root = sys.argv[1]
 cmds = {e["test"] for e in json.load(open("mutations.json"))}
 print(" ".join(sorted({c.rsplit("/", 1)[-1].split()[0] for c in cmds if mutation_push.needs_webgpu(c, root)})))' "${REPO}")"
 t_assert_eq "test-ort-web-loader-chrome.sh" "${_webgpu_suites}" "the other Chrome suites run here before a push"
-for _f in linux/scripts/preflight.sh .github/workflows/linux-x64.yml .github/workflows/mutation-gates.yml; do
+for _f in linux/scripts/preflight.sh .github/workflows/mutation-gates.yml; do
   t_assert_eq "0" "$(grep -c -e '--delegate-webgpu' -e '--push-range' "${REPO}/${_f}")" "${_f} proves every entry"
 done
+t_assert_eq "0" "$(grep -c -e '--delegate-webgpu' "${REPO}/.github/workflows/linux-x64.yml")" "CI has the adapter, so no CI job delegates"
+t_assert_eq "1" "$(grep -c -e '--push-range' "${REPO}/.github/workflows/linux-x64.yml")" "only the pull request job scopes; the shards prove every entry"
 
 _external_gate() {
   python3 "${REPO}/${GATE}" --root "${_work}/repo" --manifest "${_work}/repo/docs/scripts/mutations.json" "$@" 2>&1
