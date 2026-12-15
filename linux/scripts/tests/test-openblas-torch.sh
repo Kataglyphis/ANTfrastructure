@@ -6,6 +6,8 @@ source "${TESTS_DIR}/test-harness.sh"
 source "${TESTS_DIR}/torch-smoke-fixture.sh"
 STP="${TESTS_DIR}/../06-packaging/setup-torch-venv.sh"
 PLATFORM="${TESTS_DIR}/../01-core/platform.sh"
+MEDIA_DEPS="${TESTS_DIR}/../03-media/runtime/install-deps.sh"
+FINALIZE="${TESTS_DIR}/../03-media/runtime/finalize-media.sh"
 
 mkdir -p "${W}/openblas-openmp" "${W}/openblas-pthread"
 cp "${STANDIN_SO}" "${W}/openblas-openmp/libopenblas.so.0"
@@ -49,18 +51,47 @@ t_assert_contains "$(_run)" "XX  torchvision 0.29.2+cpu is the chain's +openblas
 t_case "CON263: both smoke paths run the assert"
 t_assert_eq 2 "$(grep -c -x -e '  *assert_openblas_torch' "${STV}")" "the full smoke and STV_ASSERT_ONLY"
 
-t_case "CON263: the wrapper installs and selects the OpenMP OpenBLAS only beside a +openblas chain torch"
+t_case "CON263: the shared helper installs and selects the OpenMP OpenBLAS only beside a +openblas chain torch"
 _rt() {
-  LOCAL_WHEELS_DIR="$1" SELECT_RC="$2" bash -c "$(t_fn_src "${STP}" install_openblas_torch_runtime)"$'\n''apt-get() { echo "APT $*"; }; openblas_select_openmp() { echo SELECT; return "${SELECT_RC}"; }; install_openblas_torch_runtime; echo "rc=$?"' 2>&1
+  SELECT_RC="$1" bash -c "$(t_fn_src "${PLATFORM}" openblas_torch_runtime_install)"$'\n''apt-get() { echo "APT $*"; }; openblas_select_openmp() { echo SELECT; return "${SELECT_RC}"; }; openblas_torch_runtime_install "$@"; echo "rc=$?"' _ "${@:2}" 2>&1
 }
-mkdir -p "${W}/wheels" "${W}/none"
+mkdir -p "${W}/wheels" "${W}/ft" "${W}/none" "${W}/rocm"
 : > "${W}/wheels/torch-2.15.0+openblas-cp315-cp315-linux_x86_64.whl"
-_out="$(_rt "${W}/wheels" 0)"
+: > "${W}/ft/torch-2.15.0+openblas-cp315-cp315t-linux_x86_64.whl"
+: > "${W}/rocm/torch-2.15.0+rocm10.2-cp315-cp315-linux_x86_64.whl"
+_out="$(_rt 0 "${W}/wheels")"
 t_assert_contains "${_out}" "APT install -y --no-install-recommends libopenblas0-openmp"
 t_assert_contains "${_out}" "SELECT"$'\n'"rc=0"
-t_assert_eq "rc=0" "$(_rt "${W}/none" 0)" "no chain torch: nothing installed, nothing selected"
-t_assert_contains "$(_rt "${W}/wheels" 1)" "ERROR: the +openblas torch would load the pthread OpenBLAS"
-t_assert_contains "$(t_fn_src "${STP}" setup_torch_deps)" "install_openblas_torch_runtime" "the deps step runs it"
+t_assert_contains "$(_rt 0 "${W}/none" "${W}/ft")" "SELECT"$'\n'"rc=0" "a free-threaded twin alone needs it too"
+t_assert_eq "rc=0" "$(_rt 0 "${W}/none" "${W}/rocm")" "ROCm or no chain torch: nothing installed, nothing selected"
+t_assert_eq "rc=0" "$(_rt 0)" "no directory named: nothing installed"
+_out="$(SELECT_RC=0 bash -c "$(t_fn_src "${PLATFORM}" openblas_torch_runtime_install)"$'\n''apt-get() { echo "APT $*"; return 100; }; openblas_select_openmp() { echo SELECT; }; openblas_torch_runtime_install "$1"; echo "rc=$?"' _ "${W}/wheels" 2>&1)"
+t_assert_contains "${_out}" "rc=1" "a failed apt install fails the helper"
+t_assert_eq "" "$(grep -x -e SELECT <<<"${_out}")" "nothing is selected after a failed install"
+_out="$(_rt 1 "${W}/wheels")"
+t_assert_contains "${_out}" "ERROR: the +openblas torch would load the pthread OpenBLAS"
+t_assert_contains "${_out}" "rc=1"
+
+t_case "CON263: the wrapper's deps step and media final both call the one helper"
+t_assert_contains "$(t_fn_src "${STP}" setup_torch_deps)" "openblas_torch_runtime_install \"\${LOCAL_WHEELS_DIR:-/opt/wheels}\" || exit 1"
+t_assert_eq "" "$(grep -e 'libopenblas0-openmp' "${STP}" "${MEDIA_DEPS}")" "no second copy of the install"
+
+t_case "media final installs the OpenMP OpenBLAS for both wheel stores before the free-threaded proof"
+_deps="$(cat "${MEDIA_DEPS}")"
+t_assert_contains "${_deps}" "openblas_torch_runtime_install /opt/wheels /opt/wheels-free-threaded"
+_fin="$(cat "${FINALIZE}")"
+_d="${_fin%%install-deps.sh*}"; _v="${_fin%%verify-wheels.sh --free-threaded*}"
+t_assert_eq 1 "$(( ${#_d} < ${#_v} ))" "install-deps.sh runs before the free-threaded verify"
+_mh() {
+  OB_RC="$1" bash -c 'openblas_torch_runtime_install() { echo "HELPER $*"; return "${OB_RC}"; }
+'"$(sed -n '/openblas_torch_runtime_install \/opt\/wheels/,/exit 1; }/p' "${MEDIA_DEPS}")"'
+echo "after"' 2>&1
+}
+_out="$(_mh 0)"
+t_assert_contains "${_out}" "HELPER /opt/wheels /opt/wheels-free-threaded"$'\n'"after"
+_out="$(_mh 1)"
+t_assert_contains "${_out}" "FATAL: the OpenMP OpenBLAS the chain's +openblas torch loads is not installed"
+t_assert_eq "" "$(grep -x -e after <<<"${_out}")" "a failed install stops media final"
 
 t_case "CON263: openblas_select_openmp sets the alternative and fails when the link stays on another build"
 _sel() {

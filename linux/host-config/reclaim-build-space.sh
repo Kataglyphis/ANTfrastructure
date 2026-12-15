@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Frees build space step by step until the floor is met; never while a build runs: docs/linux-host-setup.md#b7a-automatic-reclaim
+# Removes stale build trees, then frees build space step by step until the floor is met; never while a build runs: docs/linux-host-setup.md#b7a-automatic-reclaim
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,6 +12,8 @@ MIN_FREE_GB=300
 ALWAYS=0
 DRY=0
 EXPORT_AGE_DAYS=14
+BUILD_TREE_AGE_DAYS=3
+BUILD_VOLUMES=()
 HANDOFF_AGE_MIN=360
 CACHE_DIR="${BUILDKIT_CACHE_DIR:-${HOME}/.cache/kata-buildcache}"
 CONTEXT_ROOTS=(
@@ -19,9 +21,11 @@ CONTEXT_ROOTS=(
   "${RUNTIME_CONTEXT_ROOT:-${XDG_CACHE_HOME:-${HOME}/.cache}/opencode/runtime-build-contexts}"
 )
 STEPS=(reclaim_handoffs reclaim_dangling reclaim_volumes reclaim_layers reclaim_published reclaim_exports)
+# Run first, at any free space and beside unrelated containers: a finished build tree is waste either way.
+AGE_STEPS=(reclaim_stale_build_trees)
 
 usage() {
-  printf 'usage: reclaim-build-space.sh [--min-free-gb=N] [--always] [--dry-run] [--export-age-days=N]\n' >&2
+  printf 'usage: reclaim-build-space.sh [--min-free-gb=N] [--always] [--dry-run] [--export-age-days=N] [--build-tree-age-days=N] [--build-volume=NAME]...\n' >&2
   exit 2
 }
 
@@ -33,6 +37,8 @@ parse_args() {
     case "${arg}" in
       --min-free-gb=*) MIN_FREE_GB="${arg#*=}" ;;
       --export-age-days=*) EXPORT_AGE_DAYS="${arg#*=}" ;;
+      --build-tree-age-days=*) BUILD_TREE_AGE_DAYS="${arg#*=}" ;;
+      --build-volume=?*) BUILD_VOLUMES+=("${arg#*=}") ;;
       --always) ALWAYS=1 ;;
       --dry-run) DRY=1 ;;
       *) usage ;;
@@ -40,6 +46,7 @@ parse_args() {
   done
   _disk_guard_positive_integer "${MIN_FREE_GB}" || usage
   _disk_guard_positive_integer "${EXPORT_AGE_DAYS}" || usage
+  _disk_guard_positive_integer "${BUILD_TREE_AGE_DAYS}" || usage
 }
 
 # Runs the command, or only prints it under --dry-run.
@@ -60,6 +67,70 @@ floor_met() {
   free="$(free_gb)"
   if [ -n "${free}" ] && [ "${free}" -ge "${MIN_FREE_GB}" ]; then return 0; fi
   return 1
+}
+
+# Named volumes that hold one build tree per top-level entry: the *-build ones, or exactly those given.
+build_volumes() {
+  if [ "${#BUILD_VOLUMES[@]}" -gt 0 ]; then
+    printf '%s\n' "${BUILD_VOLUMES[@]}"
+    return 0
+  fi
+  nerdctl volume ls -q 2>/dev/null | grep -e '-build$' || true
+}
+
+# "name|source" per mount of every running container; a failed answer fails, so the caller keeps every tree.
+running_mounts() {
+  local ids
+  ids="$(nerdctl ps -q 2>/dev/null)" || return 1
+  [ -n "${ids}" ] || return 0
+  # shellcheck disable=SC2086 # one container id per word
+  nerdctl inspect --format '{{range .Mounts}}{{.Name}}|{{.Source}}{{"\n"}}{{end}}' ${ids} 2>/dev/null
+}
+
+# 0 when a running container mounts the volume by name or its directory, or a path inside it.
+volume_in_use() {
+  local volume="$1" dir="$2" mounts="$3" name source
+  # Not a tab: IFS whitespace would fold a bind mount's empty name into its source.
+  while IFS='|' read -r name source; do
+    if [ "${name}" = "${volume}" ]; then return 0; fi
+    case "${source}" in "${dir}"|"${dir}"/*) return 0 ;; esac
+  done <<< "${mounts}"
+  return 1
+}
+
+# Removes each top-level entry of a build volume when nothing anywhere under it was written for the age limit.
+reclaim_stale_build_trees() {
+  local mounts volume dir tree newest size
+  # This step's own guard: it also runs while containers do, so each volume is checked against their mounts.
+  if ! mounts="$(running_mounts)"; then
+    say "keeping every build tree: the running containers' mounts cannot be read"
+    return 0
+  fi
+  while IFS= read -r volume; do
+    [ -n "${volume}" ] || continue
+    dir="$(nerdctl volume inspect --format '{{.Mountpoint}}' "${volume}" 2>/dev/null)" || dir=""
+    if [ -z "${dir}" ] || [ ! -d "${dir}" ]; then
+      say "keeping volume ${volume}: no directory found for it"
+      continue
+    fi
+    if volume_in_use "${volume}" "${dir}" "${mounts}"; then
+      say "keeping volume ${volume}: a running container mounts it"
+      continue
+    fi
+    while IFS= read -r tree; do
+      # An unreadable corner may hide a fresh file, so a failed search keeps the tree.
+      newest="$(find "${tree}" -newermt "${BUILD_TREE_AGE_DAYS} days ago" -print -quit 2>/dev/null)" || newest="unreadable"
+      [ -z "${newest}" ] || continue
+      size="$(du -sh -- "${tree}" 2>/dev/null | cut -f1)"
+      if [ "${DRY}" = 1 ]; then
+        say "would remove stale build tree (${size:-?}, unwritten for ${BUILD_TREE_AGE_DAYS}+ days): ${volume}:${tree#"${dir}"/}"
+        continue
+      fi
+      say "removing stale build tree (${size:-?}, unwritten for ${BUILD_TREE_AGE_DAYS}+ days): ${volume}:${tree#"${dir}"/}"
+      rm -rf -- "${tree}" 2>/dev/null || true
+      if [ -e "${tree}" ]; then say "could not remove all of ${tree}; keeping the rest"; fi
+    done < <(find "${dir}" -mindepth 1 -maxdepth 1 2>/dev/null | sort)
+  done < <(build_volumes)
 }
 
 reclaim_handoffs() {
@@ -84,6 +155,8 @@ reclaim_dangling() {
 # A compose volume holds a stack's data (models, chats); a compile-cache volume is the same promise as the cachemounts.
 volume_is_kept() {
   case "$1" in *sccache*|*ccache*|*cargo*|*uv-cache*|*-uv) return 0 ;; esac
+  # A build volume loses only its stale trees, in stale_build_trees; whole, it holds the warm incremental builds.
+  case "$1" in *-build) return 0 ;; esac
   local labels
   labels="$(nerdctl volume inspect --format '{{json .Labels}}' "$1" 2>/dev/null)" || labels=""
   case "${labels}" in *com.docker.compose.project*) return 0 ;; esac
@@ -95,7 +168,7 @@ reclaim_volumes() {
   while IFS= read -r volume; do
     [ -n "${volume}" ] || continue
     if volume_is_kept "${volume}"; then
-      say "keeping volume ${volume}: compose data or a compile cache"
+      say "keeping volume ${volume}: compose data, a compile cache or a build volume"
       continue
     fi
     act nerdctl volume rm "${volume}" || say "could not remove volume ${volume}; keeping it"
@@ -142,19 +215,40 @@ reclaim_exports() {
   done
 }
 
+# 0 when only containers keep the run busy; a build process or a failed process check stops every step.
+only_containers_busy() {
+  local line
+  while IFS= read -r line; do
+    case "${line}" in
+      "container "*|"containers: "*) ;;
+      *) return 1 ;;
+    esac
+  done <<< "$1"
+  return 0
+}
+
 main() {
   local busy before after step
   parse_args "$@"
   exec 9> "${XDG_RUNTIME_DIR:-/tmp}/kataglyphis-reclaim.lock"
   if ! flock -n 9; then say "SKIPPED: another reclaim is running"; return 0; fi
   busy="$(_disk_guard_busy_builds)"
-  if [ -n "${busy}" ]; then
+  if [ -n "${busy}" ] && ! only_containers_busy "${busy}"; then
     say "SKIPPED: a build or container is running, nothing was touched:"
     printf '%s\n' "${busy}" | sed 's/^/  /'
     return 0
   fi
   before="$(free_gb)"
   say "${before:-?}G free, floor ${MIN_FREE_GB}G$([ "${ALWAYS}" = 1 ] && printf ' (--always)')$([ "${DRY}" = 1 ] && printf ' (--dry-run)')"
+  for step in "${AGE_STEPS[@]}"; do
+    say "step ${step#reclaim_} (age-based: runs at any free space)"
+    "${step}"
+  done
+  if [ -n "${busy}" ]; then
+    say "SKIPPED the floor-driven steps: a container is running:"
+    printf '%s\n' "${busy}" | sed 's/^/  /'
+    return 0
+  fi
   for step in "${STEPS[@]}"; do
     if floor_met; then say "floor met; stopping before ${step#reclaim_}"; break; fi
     say "step ${step#reclaim_}"

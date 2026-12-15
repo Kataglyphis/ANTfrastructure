@@ -42,7 +42,6 @@ sccache() {
   case "$1" in --version) printf 'sccache 0.14.0\n' ;; --start-server) return 7 ;; --show-stats) printf "stats stdout\n"; printf "stats stderr\n" >&2; return "$health_status" ;; *) return 99 ;; esac
 }
 ccache() { return 0; }
-ensure_ccache_env() { return 0; }
 info() { :; }
 warn() { printf 'WARN %s\n' "$*" >&2; }
 SCCACHE_DIR="$fixture/cache" USE_SCCACHE=1
@@ -56,7 +55,7 @@ WORKER
 
 _cache_readiness_case() {
   local caller="$1" hook="$2" health="$3" launcher="$4" WORK="$6"
-  local rc out expected_rc expected_trace expected expected_error
+  local rc out expected_rc expected_trace expected
   _cache_readiness_worker "$WORK"
   t_case "${caller} hook=${hook} health=${health} launcher=${launcher}"
   rm -f "$WORK/01-core/sccache-launcher.sh" "$WORK/trace"
@@ -68,17 +67,21 @@ _cache_readiness_case() {
   expected_trace+=$'\n--show-stats'
   if [ "$caller" = probe ]; then
     expected_trace=$'--version\n--start-server\n--show-stats'
-    [ "$health" = 0 ] || expected_rc=1
   fi
+  # A dead server fails every caller: sccache is mandatory and nothing falls back to ccache.
+  [ "$health" = 0 ] || expected_rc=1
   t_assert_eq "$expected_rc" "$rc"
   t_assert_eq "$expected_trace" "$(cat "$WORK/trace")"
-  expected_error=''
-  if [ "$caller/$health" = common/1 ]; then expected_error=$'WARN sccache server did not answer — caller should fall back to ccache\nWARN falling back to ccache for this stage'; fi
-  t_assert_eq "$expected_error" "$(cat "$WORK/err")"
+  case "$caller/$health" in
+    common/1) t_assert_contains "$(cat "$WORK/err")" 'WARN sccache server did not answer'
+              t_assert_contains "$(cat "$WORK/err")" 'ERROR: sccache is unusable in this stage and no other compiler cache is allowed' ;;
+    standalone/1) t_assert_contains "$(cat "$WORK/err")" 'ERROR: sccache is absent or its server does not answer' ;;
+    */0) t_assert_eq '' "$(cat "$WORK/err")" ;;
+  esac
   if [ "$caller" != probe ]; then
-    expected=ccache
+    expected=''
     if [ "$health" = 0 ]; then expected=sccache; [ "$launcher" != yes ] || expected="$WORK/01-core/sccache-launcher.sh"; fi
-    t_assert_eq "$expected" "$out"
+    t_assert_eq "$expected" "$out" "never ccache"
   else
     t_assert_contains "$out" '[probe-sccache] sccache: sccache 0.14.0'
   fi

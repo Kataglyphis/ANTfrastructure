@@ -618,7 +618,7 @@ t_assert_contains "${_out}" "ERR glslang-aarch64: the Vulkan component does not 
 
 t_case "the host SDK build exports the resolved launcher before ./vulkansdk runs"
 _cross_src="$(sed -n '/^_build_vulkan_sdk_cross() {/,/^}/p' "${VULKAN_SH}")"
-t_assert_contains "${_cross_src}" "_vulkan_export_compiler_cache
+t_assert_contains "${_cross_src}" "_vulkan_export_compiler_cache || return \$?
     _vulkan_run_vulkansdk" "./vulkansdk's own cmake reads the launchers from the environment"
 _exported="$(bash -c '
   '"$(sed -n '/^_vulkan_export_compiler_cache() {/,/^}/p' "${VULKAN_SH}")"'

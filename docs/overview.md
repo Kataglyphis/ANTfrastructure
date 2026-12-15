@@ -53,7 +53,7 @@ or `06-packaging/`, grade it with the consumer inventory. Those four hold consum
 repo's own lanes barely or never call. In-repo, only `preflight.sh` and `flutter_checks.sh` source
 `lib/code-quality.sh`. `06-packaging/` also holds the images' own packaging and smoke scripts.
 A sweep once deleted `package_archive.sh` as "zero-reference" while a consumer's release job
-was calling it. The rule and the mechanism: `AGENTS.md` § Contributing Reusable Work Here and
+was calling it. The rule and the mechanism: `AGENTS.md` § Scripts and shared code and
 [`consumer-inventory.md`](consumer-inventory.md).
 
 ## The architecture summary AGENTS.md carried

@@ -283,7 +283,7 @@ Describe 'windows/Dockerfile: the final RUN builds the amd64 client into the pat
             'source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=C:\temp\flet\flet-client.pubspec.lock'
         )
         foreach ($needle in $needles) { $script:dockerfile.Contains($needle) | Should -BeTrue -Because $needle }
-        # pub's create-then-rename fails on a cache mount (os error 3); see docs/windows-failures.md
+        # pub's create-then-rename fails on a cache mount (os error 3); see docs/windows-script-failures.md
         $script:dockerfile.Contains('type=cache,target=C:\flet-client-pub') | Should -BeFalse
     }
 

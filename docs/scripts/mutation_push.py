@@ -213,3 +213,17 @@ def lane_selection(entries: Sequence[E], root: str, windows_lane: bool, on_windo
         n = sum(1 for e in lane if str(e["test"]) == cmd)
         say(f"  delegated {n} entr(ies) to the Windows job, {WINDOWS_LANE}: {cmd}")
     return common, lane
+
+
+def flag_clash(in_place: bool, setup_script: str | None, workspace_root: str | None,
+               windows_lane: bool, delegate_webgpu: bool, shard: str | None) -> str | None:
+    """Name the first flag combination verify_mutations.py refuses, or None."""
+    for clash, message in (
+        (in_place and setup_script, "--setup-script requires disposable mirrors; omit --in-place"),
+        (in_place and workspace_root, "--workspace-root requires disposable mirrors; omit --in-place"),
+        (windows_lane and not ON_WINDOWS, "--windows-lane runs Pester and Win32 suites, which need a Windows host"),
+        (delegate_webgpu and shard, "--delegate-webgpu with --shard: CI is what the entries are delegated to"),
+    ):
+        if clash:
+            return message
+    return None

@@ -132,7 +132,7 @@ missing Ubuntu packages only when asked. Missing PowerShell and failed installat
 remain fatal. This fixture does not run Windows executables.
 
 `pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1` measures command coverage
-for each module below, each with a focused Pester suite:
+per module, each with its own Pester suite:
 
 | Module | Minimum command coverage |
 |---|---:|
@@ -157,8 +157,8 @@ The target-inventory test pins every suite/module pair and floor. Mutations prov
 removing the ONNX, wasm-opt, WebDAV, MSIX signing, container-image bootstrap or Vulkan
 target, or lowering its floor, fails the test. The hub runner requires at least one
 passing test per Pester file. The reusable `run-pester-suite` action requires at least
-one pass across its selected path, which may be a file or a directory. Individual
-skipped tests remain allowed alongside a pass. The runner rejects a missing, empty,
+one pass across its selected path, which may be a file or a directory. Skipped tests
+beside a pass are fine. The runner rejects a missing, empty,
 malformed or wrong-module Cobertura XML report. It also rejects zero measured files or
 commands, inconsistent counts, a missing or duplicate target, or a score below its
 floor. Parallel child suites pass their results to the parent, which writes the verdict
@@ -526,7 +526,7 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
 defeats: a definition whose **own file** never names it again. It cannot be a gate
-on this tree, and the numbers say why. 1241 definitions qualify, and nearly all are
+on this tree, and the numbers say why. 1239 definitions qualify, and nearly all are
 alive: library helpers called by whoever sources the file, stubs a suite defines
 for the code under test, `"check_${name}"` dispatch. Filter to files that are
 self-contained — they source nothing, and no other corpus file names them by
@@ -537,7 +537,7 @@ false-positive machine; a gate on the filtered set would be inert.
 is keyed on `(file, name)` rather than on the file's reachability: a candidate
 whose name a **second file also defines**. That is exactly the surface where the
 gate's live/dead verdict comes from a name it does not own — the same-name masking
-under "The limitation: same-name masking" — and it reports **488** rows today where the reachability
+under "The limitation: same-name masking" — and it reports **487** rows today where the reachability
 tier reports 0. The header also carries the slice of that list the unlinked-definer
 arm can decide: the arm reaches **0** of them today, and the arm, not the census, is
 what fails it. `--census` prints all four counts, lists both sets, and always exits 0.

@@ -324,6 +324,7 @@ jobs:
           extra-args: -e SELFTEST_MARKER=ok
           script: >-
             bash -lc 'echo "MARKER=${SELFTEST_MARKER:-unset}"; echo "CWD=$(pwd)";
+            echo "IN_CONTAINER=${KATAGLYPHIS_IN_CONTAINER:-unset}";
             echo "ACTION_DIRS=$(ls -1d .github/actions/*/ | wc -l)"'
 
       - name: The container saw the env, the mount and the workdir
@@ -334,6 +335,7 @@ jobs:
           cat "${log}"
           grep -qx 'MARKER=ok' "${log}" || { echo "::error::extra-args did not deliver SELFTEST_MARKER into the container"; exit 1; }
           grep -qx 'CWD=/selftest-workspace' "${log}" || { echo "::error::the workdir input did not become the container working directory"; exit 1; }
+          grep -qx 'IN_CONTAINER=1' "${log}" || { echo "::error::the container did not get KATAGLYPHIS_IN_CONTAINER=1, so the consumers' entry scripts refuse to run"; exit 1; }
           expected="$(find .github/actions -mindepth 1 -maxdepth 1 -type d | wc -l)"
           seen="$(sed -n 's/^ACTION_DIRS=//p' "${log}")"
           [ "${seen}" = "${expected}" ] || { echo "::error::the container saw ${seen:-no} action directories under the mounted workspace, and this checkout holds ${expected}"; exit 1; }

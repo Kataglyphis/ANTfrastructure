@@ -25,7 +25,7 @@ compiler_tool_enabled() {
 compiler_cache_stats_for_launcher() {
   case "$1" in
     *sccache*) sccache --show-stats 2>/dev/null | grep -E "$2" || true ;;
-    *) ccache --show-stats 2>/dev/null | head -5 || true ;;
+    *) : ;;
   esac
 }
 

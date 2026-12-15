@@ -405,7 +405,9 @@ Inputs: `image` ([shared defaults](#the-two-images-and-the-one-place-they-are-na
 `script` (bash fragment, verbatim), `workdir`,
 `log-file` (tee target), `extra-args` (verbatim extra `docker run` args).
 Used by consumer repos to run their build/test steps inside the published
-`:latest` images.
+`:latest` images. Every run gets `KATAGLYPHIS_IN_CONTAINER=1`, which the consumers' entry scripts
+read to refuse a host run; a caller's own `-e` in `extra-args` comes later and wins.
+`linux/scripts/tests/test-ci-container-marker.sh` runs both `docker run` lines against a stub.
 
 > **Warning — script injection surface:** `script`, `extra-args` and
 > `log-file` are substituted **verbatim** into the action's `run:` block.
@@ -416,8 +418,8 @@ Used by consumer repos to run their build/test steps inside the published
 
 ### `compiler-cache-restore` / `compiler-cache-save`
 Keep a Linux container lane's compiler cache across runs. `run-in-linux-container`
-starts every step in a fresh `--rm` container, so `/var/cache/{sccache,ccache}`
-die with it. Restore brings the newest cache of a lane back from
+starts every step in a fresh `--rm` container, so `/var/cache/sccache`
+dies with it. Restore brings the newest cache of a lane back from
 `actions/cache` into a runner directory and creates the mount points; save
 stores it again under a per-run key. Measured in AccelerANTgine's linux-x64 lane
 against a same-time control (2026-09-29): the clang job fell from 25.1 to
@@ -440,8 +442,9 @@ about 7 s.
 ```
 
 Restore inputs: `key` (the lane id; lanes that share one share a cache), `mounts`
-(space-separated `<subdir>:<container path>`, default the image's sccache and
-ccache dirs), `env` (space-separated `NAME=value`, default caps of 2G each).
+(space-separated `<subdir>:<container path>`, default the image's sccache dir),
+`env` (space-separated `NAME=value`, default `SCCACHE_CACHE_SIZE=2G`). A lane that
+still needs ccache adds `ccache:/var/cache/ccache` and `CCACHE_MAXSIZE` itself.
 Outputs: `docker-args`, `path`, `restored-key`.
 
 Save inputs:

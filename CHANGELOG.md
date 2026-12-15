@@ -31,6 +31,18 @@
 - Flutter builds the Flet client through CMake's Visual Studio generator with no toolset, so `flet.exe` and its plugins were MSVC's. A CMake `CMAKE_GENERATOR_TOOLSET` is ignored when the caller passes `-G`, and a `Directory.Build.props` loses to the generated project's own `PlatformToolset`. `Install-FletClient.ps1` now writes a `Directory.Build.rsp` with `/p:PlatformToolset=ClangCL`, a global property, and hands MSBuild the image's LLVM. A probe (`Test-VsGeneratorClangCl.ps1`) showed the plain build Rich and the rsp build Rich-free, compiled by the image's clang-cl and linked by lld-link. `Get-ClangClToolsetEnvironment`, CPython's LLVM lookup, moved to `WindowsTargetArch.Common.psm1` for it.
 - The media merge stage mounted `Build-TargetSdistWheel.ps1` without `WindowsSdistCompiler.Common.psm1`, which the cross-wheel change made it import. The module-closure suite caught it before a chain ran; `buildmods` now copies the module.
 
+## 2026-12-15 — `windows-failures.md` splits into eight topic pages
+
+- `docs/windows-failures.md` (20,087 words) splits by topic into itself and seven `windows-*-failures.md` pages, each under the 3000-word page cap. Entries move verbatim, except that some dashes and semicolons in the `DONE 2841.2s` and AArch64 entries become full stops, so those two pages meet the new-page prose limits. Every link to a moved anchor names its new page. `failure-modes.md` lists the pages.
+
+## 2026-12-15 — The arm64 final stage trims Flet with the host CPython; PR #745's gates
+
+- Arm64 run `20261215-003516` failed in `final`: `Invoke-FletTrim` could not find `C:\opt\OrchestrANT\.venv\Scripts\python.exe`. The cross lane drops the torch stage that makes that venv. The trim now runs with `$env:PYTHON_BUILD_BIN\python.exe`; test in `FletClient.Install.Tests.ps1`, mutant `flet-build.dockerfile-trim-python-venv-back`.
+- `Test-PyavClangToolchain.ps1` is split into functions; its script body was at cyclomatic 19, over the limit of 15.
+- 45 mutation ids move into declared families (`gst`, `variant-chain`, `rocm-stack`, `host`, `flet-build`), so the gate-registry check passes without new declarations.
+- `OrtWebGpu.ps1` builds the ORT path with a backslash instead of `Join-Path`, which fails on Linux for a `C:` path.
+- The mutation gate gets a Windows lane. PR #745's first mutation run failed 50 entries in one shard: 91 new recipes named suites that fail on Linux before any mutation (Pester absent, Win32 behaviour, `C:` paths). A suite marked `# mutation-gate: runs on the Windows lane` now goes from the Linux shards to the new `mutations-windows` job in `windows-x64.yml`, which runs `verify_mutations.py --windows-lane` with Pester 6.2. 18 suites carry the marker; GstreamerWebRtc and Stevedore.Delegation.Inventory were ported instead. Tests in `test-mutation-lane.sh`, six mutants, all caught. Six recipes ran a bash suite with `sh`; they use `bash` now.
+
 ## 2026-12-14 — clang-cl everywhere: cargo, meson and torchvision
 
 - An audit of every Windows build found MSVC's `link.exe` or `lib.exe` still in use outside PyAV. This entry covers the first ten sites; the owner chose to close all of them.
@@ -47,14 +59,6 @@
 - `Assert-LldLinkedModule` moved to `WindowsTargetArch.Common.psm1`, beside `Test-PeRichHeader`. The harness's `New-TestStubPeFile` gives its tests real PE bytes.
 - The call-closure test now follows a dot-sourced sibling builder's imports; torchvision gets its build helpers from the torch script.
 - Tests and forty new mutants, all caught; the PyAV mutants follow the code into the module.
-
-## 2026-12-15 — The arm64 final stage trims Flet with the host CPython; PR #745's gates
-
-- Arm64 run `20261215-003516` failed in `final`: `Invoke-FletTrim` could not find `C:\opt\OrchestrANT\.venv\Scripts\python.exe`. The cross lane drops the torch stage that makes that venv. The trim now runs with `$env:PYTHON_BUILD_BIN\python.exe`; test in `FletClient.Install.Tests.ps1`, mutant `flet-build.dockerfile-trim-python-venv-back`.
-- `Test-PyavClangToolchain.ps1` is split into functions; its script body was at cyclomatic 19, over the limit of 15.
-- 45 mutation ids move into declared families (`gst`, `variant-chain`, `rocm-stack`, `host`, `flet-build`), so the gate-registry check passes without new declarations.
-- `OrtWebGpu.ps1` builds the ORT path with a backslash instead of `Join-Path`, which fails on Linux for a `C:` path.
-- The mutation gate gets a Windows lane. PR #745's first mutation run failed 50 entries in one shard: 91 new recipes named suites that fail on Linux before any mutation (Pester absent, Win32 behaviour, `C:` paths). A suite marked `# mutation-gate: runs on the Windows lane` now goes from the Linux shards to the new `mutations-windows` job in `windows-x64.yml`, which runs `verify_mutations.py --windows-lane` with Pester 6.2. 18 suites carry the marker; GstreamerWebRtc and Stevedore.Delegation.Inventory were ported instead. Tests in `test-mutation-lane.sh`, six mutants, all caught. Six recipes ran a bash suite with `sh`; they use `bash` now.
 
 ## 2026-12-14 — Windows re-uploads failed S3 writes
 
@@ -189,7 +193,7 @@
 
 **Cause.** The snapshot is the layer `trt-sdk`'s `RUN` committed seconds earlier (line 22, 3.6 s). Step `#7` binds it through `--mount=type=bind,from=trt-sdk` while it is still locked. The first fix, a separate warm solve, did not help: in `-220353` the layer was cached and still locked 4 s later. The Defender exclusions were complete (`logs/defender-exclusions-20261213.txt`).
 
-**Fix.** Owner decision: `trt-sdk` has no `RUN`. The toolchain's last stage creates the empty `C:\tensorrt` and `C:\tensorrt-bundle`, which the nvidia SDK image already has. The warm solve is gone again. [windows-failures.md](docs/windows-failures.md#a-freshly-committed-layer-cannot-be-bound-for-seconds) has the entry.
+**Fix.** Owner decision: `trt-sdk` has no `RUN`. The toolchain's last stage creates the empty `C:\tensorrt` and `C:\tensorrt-bundle`, which the nvidia SDK image already has. The warm solve is gone again. [windows-failures.md](docs/windows-layer-failures.md#a-freshly-committed-layer-cannot-be-bound-for-seconds) has the entry.
 
 **Tests.** `BuildKit.SolveOrderParity` refuses a layer in `trt-sdk` and checks both directories in the toolchain. 2 mutation entries bite; the 2 warm-solve entries are gone.
 
@@ -242,7 +246,7 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 
 **Cause.** gst-plugins-rs' signaller sends every message from a spawned task. webrtcsrc's `unprepare()` calls `end_session()` and then `stop()`, which closes the message channel. When the runtime's one worker had not run the end-session task yet, the send found the channel closed. The signaller emitted `error`, webrtcsrc posted it as an element error, and the message was lost. Upstream `main` has the same code.
 
-**Fix.** `003-signaller-queue-before-stop.patch` queues every message with `try_send` before the call returns, and `stop()` drains the queue. `end_session` and `end_session_with_error` now go through the same `send()`. The tolerance is gone: `Get-GstLoopbackTeardownError` and `Set-GstLoopbackTeardownResult` are removed, and `Assert-GstWebRtcLoopback` passes only a consumer that exits 0, on the smoke gate and the arm64 bundle gate alike. Details: [windows-failures.md](docs/windows-failures.md#signalling-error-error-send-failed-because-receiver-is-gone-after-the-loopbacks-eos).
+**Fix.** `003-signaller-queue-before-stop.patch` queues every message with `try_send` before the call returns, and `stop()` drains the queue. `end_session` and `end_session_with_error` now go through the same `send()`. The tolerance is gone: `Get-GstLoopbackTeardownError` and `Set-GstLoopbackTeardownResult` are removed, and `Assert-GstWebRtcLoopback` passes only a consumer that exits 0, on the smoke gate and the arm64 bundle gate alike. Details: [windows-failures.md](docs/windows-media-failures.md#signalling-error-error-send-failed-because-receiver-is-gone-after-the-loopbacks-eos).
 
 **Tests.** `test_end_session_right_before_stop` holds the runtime's one worker, so the race happens on every run. `Test-GstRsPatchUnit.ps1` now tests each fix's own crate and keeps an inline test module in the reverted file (`gst-rs-patch-unit.run.txt`). The reverted signaller fails exactly the new test, on `left: ["Error: send failed because receiver is gone"]`. With every fix, `gst-plugin-webrtc` passes 4 lib tests and `gst-plugin-rtp` 193, with no warnings in the changed files. `SourceBuild.GstreamerWebRtc` checks the patch text, that the gate fails an exit 1, and that nothing rewrites the consumer's exit code. Its five tolerance tests are gone. 4 mutation entries bite.
 
@@ -254,7 +258,7 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 
 **Cause.** `RtpBaseDepay2::finish_pending_buffers` in gst-plugins-rs logs a failed downstream push and returns `Ok`. The consumer ends on `identity eos-after=60`, a flow return. decodebin3's multiqueue returns that EOS upstream and waits for an EOS event. Only `rtpjitterbuffer` sends one, and only when its own push returns EOS. The C `rtpvp8depay` returns the push result, which is why it passes. Upstream `main` has the same code.
 
-**Fix.** `002-basedepay-return-push-error.patch` returns the push error. It applies alone and after 001. Details: [windows-failures.md](docs/windows-failures.md#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos).
+**Fix.** `002-basedepay-return-push-error.patch` returns the push error. It applies alone and after 001. Details: [windows-failures.md](docs/windows-media-failures.md#the-vp8-smoke-consumer-never-ends-rtpbasedepay2-swallows-the-downstream-eos).
 
 **Tests.** The unit test `test_vp8_depay_returns_downstream_eos`. `Test-Vp8DepayKeyframeUnit.ps1` became `Test-GstRsPatchUnit.ps1`, which reverts each fix in turn (`gst-rs-patch-unit.run.txt`). The reverted base class fails exactly the new test (`left: Ok(Ok)`, `right: Err(Eos)`), and the reverted VP8 depayloader exactly its 2 tests. With every fix, 193 lib tests pass, 6 of them vp8, with no warnings in the changed files. The wiring It now checks every patch in the folder. Mutations `gstreamer-webrtc.basedepay-patch-wired` and `gst.webrtc-basedepay-returns-push-error` bite.
 
@@ -292,7 +296,7 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 
 **Cause.** Not yet proven. A default of `request-keyframe=true` was tried and the chain `cpu-chain-console-20261212-011721.txt` still failed the same test, so that default is not the cause. Open suspects: the sender (`webrtcsink` with `keyframe-mode=disabled`) and the DISCONT flag after each reset. The sender suspect is weakened: the experiment `Test-Vp8SenderKeyframe.ps1` (encoder keyframes every 60 frames) still timed out in both loopback variants. The DISCONT suspect is refuted by `Test-Vp8DiscontExperiment.ps1` (the same stall signature without the flag). Turning the sender's retransmission off (`Test-Vp8NoRetransmit.ps1`) does not end the stall either. The timeline `Test-Vp8LossTimeline.ps1` shows decoding stops at 3 s while about 45 packets a second stay missing; the receive-queue overruns start only at 55 s, so they follow the stall and do not cause it.
 
-**Fix.** `001-vp8depay-keyframe-first.patch` waits for and requests the first keyframe at stream start, and keeps `request-keyframe` at its upstream default (false). Details: [windows-failures.md](docs/windows-failures.md#vp8-loopback-decodes-nothing-rtpvp8depay2-starts-without-a-keyframe).
+**Fix.** `001-vp8depay-keyframe-first.patch` waits for and requests the first keyframe at stream start, and keeps `request-keyframe` at its upstream default (false). Details: [windows-failures.md](docs/windows-media-failures.md#vp8-loopback-decodes-nothing-rtpvp8depay2-starts-without-a-keyframe).
 
 **Tests.** The unit test `test_vp8_waits_for_keyframe`; the WebRTC wiring It in `SourceBuild.GstreamerWebRtc.Tests.ps1`; mutation `gst.webrtc-vp8-stream-start-wait`. `Test-Vp8DepayKeyframeUnit.ps1` is red on the reverted depayloader and green with the patch (191 lib tests ok, 4 of them vp8, no warnings in the changed files).
 
@@ -324,7 +328,7 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 
 **Cause.** `rtpvp8depay2` passed inter frames on before any keyframe. A consumer that joins mid-GOP never gets one, because `webrtcsink` with `keyframe-mode=disabled` sends keyframes only on request.
 
-**Fix.** The gst-plugins-rs patch `001-vp8depay-keyframe-first.patch`, applied in the Phase 8b build before cargo. The depayloader drops inter frames until the first keyframe and requests one upstream. Proof: `Test-Vp8DepayKeyframeUnit.ps1` (red without the patch, green with it), the wiring test, and mutation `gstreamer-webrtc.vp8-patch-wired`. Details: [windows-failures.md](docs/windows-failures.md#vp8-loopback-decodes-nothing-rtpvp8depay2-starts-without-a-keyframe). The chain and the lab are still open; see BACKLOG CON241.
+**Fix.** The gst-plugins-rs patch `001-vp8depay-keyframe-first.patch`, applied in the Phase 8b build before cargo. The depayloader drops inter frames until the first keyframe and requests one upstream. Proof: `Test-Vp8DepayKeyframeUnit.ps1` (red without the patch, green with it), the wiring test, and mutation `gstreamer-webrtc.vp8-patch-wired`. Details: [windows-failures.md](docs/windows-media-failures.md#vp8-loopback-decodes-nothing-rtpvp8depay2-starts-without-a-keyframe). The chain and the lab are still open; see BACKLOG CON241.
 
 ## 2026-12-11 — The flet client's tools keep their output out of its return value
 
@@ -353,7 +357,7 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 ## 2026-12-11 — The IREE bulk goes to a fresh directory per RUN
 
 - **Symptom.** Run `20261211-155717` ended at `media-tvm-built` with `buildctl failed (exit 1)`. The ninja log renames no longer failed, so the Log-Split held. Instead, every `build_tools` (flatcc) object failed with `sccache: error: failed to persist temporary file … (os error 3)`, and so did one MLIR object, `PDL/PDLPatternMatch.cpp.obj`. The first flatcc failure is at stage-log line 15839.
-- **Cause (inferred).** The bulk junctions pointed at fixed names on the cache mount, and an earlier RUN had populated those names. The failing objects sit in nested directories that ninja creates during the build. Objects directly in directories that configure made compiled fine. [The failure entry](docs/windows-failures.md#sccache-fails-os-error-3-writing-irees-objects) has the detail.
+- **Cause (inferred).** The bulk junctions pointed at fixed names on the cache mount, and an earlier RUN had populated those names. The failing objects sit in nested directories that ninja creates during the build. Objects directly in directories that configure made compiled fine. [The failure entry](docs/windows-compile-failures.md#sccache-fails-os-error-3-writing-irees-objects) has the detail.
 - **Fix.** `$script:IreeBulkRun` gives each RUN a fresh `r<8 hex>` directory on the mount, and the junctions point into it. The mount is still emptied at the start and cleared after the wheels.
 - **Tests.** `SourceBuild.IreeScratch.Tests.ps1` passes 14 of 14. Mutations `lib.iree-bulk-run-dir-dropped` and `lib.iree-bulk-run-not-fresh` are caught. The eleven older IREE entries are re-checked one at a time with `verify_mutations.py --only`: 13 of 13 bite.
 - **Not covered.** Whether the loss stops is not yet proven. The next chain run past the IREE main build is the proof.
@@ -369,7 +373,7 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 ## 2026-12-11 — The IREE build root keeps the ninja logs off the cache mount
 
 - **Symptom.** The CPU chain stopped twice in `media-tvm-built` with `ninja: error: failed recompaction: No such file or directory`, then `CMake Generate step failed`. Run `20261211-130736` failed at the free-threaded twin's configure into the populated cache-mount tree (stage log line 31948). Run `20261211-151008` failed earlier, in the GIL pass's own build: `[1/N] Re-running CMake` cycles began at 635 s (stage log line 15856), and the twin was never reached. The first fix, emptying the tree before the twin's configure, was therefore not the whole cause.
-- **Cause (inferred).** Ninja renames its log over itself, and the rename fails on the cache mount ([the failure entry](docs/windows-failures.md#irees-regenerate-fails-with-failed-recompaction-on-the-cache-mount)). Both failing calls are restats on the mount's log. Not established: what starts the GIL pass's regeneration cycles; the run `130736` had none.
+- **Cause (inferred).** Ninja renames its log over itself, and the rename fails on the cache mount ([the failure entry](docs/windows-gpu-ml-failures.md#irees-regenerate-fails-with-failed-recompaction-on-the-cache-mount)). Both failing calls are restats on the mount's log. Not established: what starts the GIL pass's regeneration cycles; the run `130736` had none.
 - **Not an option.** Moving the whole tree into the RUN's scratch: the scratch is about 20 GB, and the tree outgrows it ([the 20 GB RUN scratch](docs/windows-build-resources.md#the-20-gb-run-scratch)).
 - **Fix.** The build root `C:\temp\iree-build` is scratch and holds the ninja logs. Its top-level build dirs (`$script:IreeBulkDirs`) are junctions into the cache mount, so the objects stay on the mount. The twin reconfigures the same root and reuses the GIL pass's objects; its emptying and relinking are gone. `Assert-IreeBulkOnMount` runs after the build and names a bulk dir that is not on the mount. Invariant: [the IREE build root keeps the ninja logs off the cache mount](docs/windows-build-invariants.md#the-iree-build-root-keeps-the-ninja-logs-off-the-cache-mount).
 - **Tests.** `SourceBuild.IreeScratch.Tests.ps1` passes on the Windows host. Eleven IREE scratch and bulk mutations in `docs/scripts/mutations.json` each fail their test: `verify_mutations.py --only` on those ids caught 11 of 11.
@@ -379,7 +383,7 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 
 - **Symptom.** The CPU chain run `20261211-120539` stopped in `media-merge` (GStreamer) at the S3 check. One 21.7 MB write to the S3 level was reset by its endpoint mid-upload (`opendal` ERROR at 11:44:01 UTC). The gate failed the RUN as designed. An anonymous probe of the endpoint answered afterwards with HTTP 403.
 - **Cause.** The reset is external and transient, and no repo defect sits behind it. Reading the failure exposed three defects, each fixed and tested: a failing phase completed its sccache session twice, and the second pass restarted the stopped server; structured-log stamps carried local time under a `Z`; meson's wayland fallback logged `ERROR:` on every GStreamer build.
-- **Fix.** The session completes once (`WindowsSourceBuild.Common.psm1`). The stamp is UTC (`WindowsInstaller.Common.psm1`). `-Dgst-plugins-bad:wayland=disabled` in `Get-GstMesonSetupArgs` (`Build-GstreamerFromSource.ps1`). Entries: [failures](docs/windows-failures.md#the-s3-check-fails-on-a-write-that-the-endpoint-reset-mid-upload), [invariants](docs/windows-build-invariants.md#logs).
+- **Fix.** The session completes once (`WindowsSourceBuild.Common.psm1`). The stamp is UTC (`WindowsInstaller.Common.psm1`). `-Dgst-plugins-bad:wayland=disabled` in `Get-GstMesonSetupArgs` (`Build-GstreamerFromSource.ps1`). Entries: [failures](docs/windows-compile-failures.md#the-s3-check-fails-on-a-write-that-the-endpoint-reset-mid-upload), [invariants](docs/windows-build-invariants.md#logs).
 - **Tests.** `SourceBuild.SccacheSession.Tests.ps1` (one It added), `Installer.StructuredLog.Tests.ps1` and `SourceBuild.GstreamerWayland.Tests.ps1` (new). Each mutation turned its test red: the guard removed (`expected [1] but got [2]`), the old stamp (`3600 s off the UTC clock`), the wayland argument removed.
 - **Not covered.** The restart's logs for the S3 write and the meson line are not yet seen. The restart rebuilds from `Dockerfile.base` on, because the installer module is a `COPY` there, so the toolchain's LLVM build runs again.
 
@@ -404,7 +408,7 @@ The duplication gate passes on the Windows tree with no new allowlist entry. Two
 
 - **Symptom.** The CPU chain run `20261211-081005` stopped in `media-tvm-built` at IREE's configure. After `[1/2] Re-running CMake`, `ninja: error: failed recompaction: No such file or directory` came from `_deps/nanobind-subbuild` (stage log lines 15323–15327), then `CMake step for nanobind failed: 1`. Three attempts failed the same way. The stages before it, and LiteRT, were green.
 - **Cause (inferred).** CMake 4.5 runs `ninja -t recompact` in each FetchContent subbuild. Ninja renames `.ninja_log.recompact` over `.ninja_log`. The IREE tree has been on the `iree-build-winamd64` cache mount since 2026-11-06, and a rename there fails with `ERROR_PATH_NOT_FOUND`. The failing call was not observed. A minimal FetchContent project on the host (CMake 3.29, Ninja 1.12) does not fail.
-- **Fix.** `Build-IreeFromSource.ps1` passes `-DFETCHCONTENT_BASE_DIR=C:/temp/iree-deps` to each IREE configure with Python bindings (the twin's included), and removes that directory with the source tree. Invariant and history: [windows-build-invariants.md](docs/windows-build-invariants.md#fetchcontents-base-dir-stays-off-the-iree-cache-mount), [windows-failures.md](docs/windows-failures.md#irees-regenerate-fails-with-failed-recompaction-on-the-cache-mount).
+- **Fix.** `Build-IreeFromSource.ps1` passes `-DFETCHCONTENT_BASE_DIR=C:/temp/iree-deps` to each IREE configure with Python bindings (the twin's included), and removes that directory with the source tree. Invariant and history: [windows-build-invariants.md](docs/windows-build-invariants.md#fetchcontents-base-dir-stays-off-the-iree-cache-mount), [windows-failures.md](docs/windows-gpu-ml-failures.md#irees-regenerate-fails-with-failed-recompaction-on-the-cache-mount).
 - **Tests.** `SourceBuild.IreeScratch.Tests.ps1` gains one It (4/4 pass). Mutated three ways (flag dropped, base under the mount, cleanup without the base): each red, file restored byte-identical. Also green: `SourceBuild.IreeTwin.Tests.ps1` 5/5, `SourceBuild.IreeTvmRocm.Tests.ps1` 44/44, `SourceBuild.FreeThreadedTwin.Tests.ps1` 27/27, `SourceBuild.Cleanup.Tests.ps1` 3/3.
 - **Not covered.** A container configure and build, and whether CMake still regenerates at build time. The next chain run answers both.
 
@@ -447,6 +451,131 @@ Windows and Linux arm64 both fetch the public Community zip at `QNN_SDK_VERSION`
 ## 2026-12-10 — Scoop installer pin moves to `4d2e09dd…` (Windows base)
 
 Upstream rotated `get.scoop.sh` again, and the base stage's gate rejected the new bytes on all four attempts. Verified before the bump: `get.scoop.sh` and the GitHub raw `install.ps1` hash identically to the new value. The pin in `versions.env` moved, and `Dockerfile.base` followed through `sync_versions.py`.
+
+## 2026-12-14 — The chain autopilot
+
+- New `linux/scripts/chain-autopilot.sh` (owner directive): builds develop's tip one arch at a time, and publishes each green wrapper while the next chain runs.
+- Pushes only `:latest-<arch>`, after a digest pin and the image-env gate; the index moves only over one commit's arches, through every manifest gate.
+- New suite `test-chain-autopilot.sh`; ten mutants. Docs: [`linux-cross-builds.md` § The chain autopilot](docs/linux-cross-builds.md#the-chain-autopilot).
+
+## 2026-12-15 — Two mutation recipes hidden by duplicate keys are their own entries again
+
+- Two objects in `docs/scripts/mutations.json` each held two recipes. JSON keeps the last value of a repeated key, so `lib.onnx-wasm-launcher-env-in-this-shell` and `lib.mgx-image-no-ccache-mount` never ran. Each is its own object again.
+- `lib.onnx-wasm-launcher-env-in-this-shell` names today's `compiler_cache_launcher_env || exit $?` line. Proven: both bite.
+
+## 2026-12-15 — CI containers and the consumer hooks carry `KATAGLYPHIS_IN_CONTAINER=1`
+
+- The consumers' build, test, lint and package entry scripts now refuse a host run unless `KATAGLYPHIS_IN_CONTAINER=1`. `run-in-ci-image.sh` sets it locally; two hub paths still ran those scripts without it.
+- **CI.** The `run-in-linux-container` action passes `-e KATAGLYPHIS_IN_CONTAINER=1` in both `docker run` lines, before `extra-args`, so a caller's own `-e` wins. That covers `python-ci-linux.yml`'s `ci_static_analysis.sh`, `ci_tests.sh`, `ci_build_docs.sh` and `ci_packaging.sh`, `build-docs.yml`, `container-ci-riscv64.yml`, and every consumer lane that calls the action. `mutation-gates.yml` passes it on its `in-image: true` path only. `lint-gates.yml` runs the hub's aggregator on the bare runner and gets no marker.
+- **The consumer pre-push hook.** When the repo has `scripts/linux/run-in-container.sh`, the hook runs `bash scripts/linux/run-in-container.sh bash scripts/linux/run-lint-gates.sh`. Without a wrapper it passes the aggregator by its path inside the repository and `.` as the root; a hub outside the repository stops the push by name. A repo without the runner keeps the host run.
+- **The consumer pre-commit hook** takes the same route: `bash scripts/linux/run-in-container.sh bash scripts/linux/run-lint-gates.sh --staged --index <index>`. The index, which `git commit -a` keeps in a lock file, goes by its path inside the repository. An index outside the repository, as in a linked worktree, stops the commit by name. New `linux/scripts/lib/consumer-hook-container.sh` holds the path check both hooks share. `lint-gates.hook-fixture-mutation-workspace` follows the fixture list it mutates.
+- Tests: new suite `test-ci-container-marker.sh` (both `docker run` lines over a stub docker, the caller's override, the four entry steps of `python-ci-linux.yml`); new section `container` in `test-consumer-hooks.sh` (a guarded wrapper, a failing container run, the bare aggregator, a hub outside the repository) and `commit_container` (the index of a plain commit and of `git commit -a`, a failing container run, a linked worktree, the bare aggregator, a hub outside the repository), `paths` (the helper alone, through a symlinked root, a sibling that starts like the root); `test-mutation-workflow.sh` holds the marker to the image path; `actions-selftest.yml` checks it inside a real container on GitHub. 17 new mutants (`actions.container-marker-*`, `linux-lane.ci-tests-step-in-the-image`, `mutations.workflow-*-marker`, `lint-gates.hook-push-container-*`, `lint-gates.hook-commit-container-*`, `lint-gates.hook-container-*`).
+- Not covered: `scripts/linux/pre-push-checks.sh` still runs on the host, and the Windows container action passes no marker.
+
+## 2026-12-14 — The build guard counts real build processes, not text in a command line
+
+- `reclaim-build-space.sh` skipped the amd64 chain's preflight reclaim because a shell whose `-c` string named `build-cross-chain.sh` matched `pgrep -f`. `apply-host-config.sh` refused on ShellCheck argument lists the same way.
+- `_disk_guard_build_procs` in `01-core/disk-guard.sh` keeps `pgrep -f` as a prefilter, then reads each match's argv from `/proc`: the program must be a build script (run directly or by `bash`/`env`), or `buildctl`/`nerdctl` with a build verb. A live chain pidfile counts; a stale or garbage one does not; a missing `chain-lifecycle.sh` counts as busy. `apply-host-config.sh` now uses it. `install-nerdctl-full.sh` keeps its text match, because the binfmt suite runs it as a lone copied file.
+- Proven: the new `test-build-guard-procs.sh` with real fixture processes, `test-reclaim-build-space.sh` against a real stub chain, and seven new `lib.build-guard-*` mutants that each turn the suite red. Not covered: processes of another user.
+
+## 2026-12-14 — cerbero compiles through sccache
+
+- cerbero 1.29.2 names `ccache` itself: `config/android.config` puts it in front of `CC` and `CXX`, and `build.py` sets `CMAKE_*_COMPILER_LAUNCHER=ccache`. `build-android-from-source.sh` now writes a shim named `ccache` that execs the resolver's launcher, and puts its dir first on `PATH` for the cerbero run only. The shim refuses ccache's own commands (`-s`, `-z`, `--version`) with exit 2. `use_ccache` follows the shim, not `/usr/bin/ccache`; under `USE_SCCACHE=0` there is no shim and `use_ccache` is off.
+- cerbero's cargo inherits the environment, so the run calls `setup_sccache` after it unsets `RUSTC_WRAPPER`: gst-plugins-rs compiles through the same launcher.
+- The five Android library RUNs drop the ccache mount together; nothing writes it, and the parity gate holds.
+- Proven: the new `test-cerbero-compiler-cache.sh` (31 assertions) and eight mutants. On this host, the shim with sccache 0.21.0 and cerbero's Android flags gave a hit on the second compile, identical objects and 0 non-cacheable calls. Not proven: a real cerbero build, its hit rate, and gst-plugins-rs through the wrapper; the next Android chain run shows them.
+
+## 2026-12-14 — sccache is mandatory; nothing falls back to ccache
+
+- Owner decision: sccache is the only compiler cache on the Linux lane. `compiler_cache_launcher` prints the sccache launcher, or fails with an ERROR when sccache is absent or its server does not answer. `USE_SCCACHE=0` stays the deliberate opt-out: the resolver prints nothing and the stage builds uncached, with a warning. `ensure_ccache_env` is gone.
+- Every call site takes the required policy (`|| return $?`, or `|| exit $?` in `build-gcc.sh` and `build-clang.sh`); the `|| true`, `|| x=""` and `|| printf ccache` forms are gone, and so are the callers' own `|| true` around `setup_ccache`, `setup_sccache` and `media_common_init`'s cache setup. `media_compiler_launcher`, the Vulkan SDK and `append_cmake_cache_linker_args` fail when the resolver is not loaded.
+- `compiler-cache.sh`: `setup_ccache` keeps its name for its callers but wires only sccache, `setup_sccache` fails without sccache, and `_resolve_compiler_cache_launcher` has no ccache answer. IREE, ONNX Runtime, hailo, the riscv64 Flutter engine, opencv's CUDA wrap and the GPU helper lost their ccache branches; the app wheelhouse no longer installs ccache.
+- The ccache cache mounts are gone from every RUN except two where ccache is the tool itself: emcc in the ONNX Runtime web build (sccache cannot cache emcc) and cerbero in the Android GStreamer build (cerbero supports only ccache). The four other Android library stages keep it too, since the parity gate holds all five identical. The images still ship ccache for their consumers.
+- The last ccache users outside emcc and cerbero move too. `Dockerfile.amd`'s MIGraphX RUN loses its ccache mount, which no compile used. `compiler-cache-restore` and `container-ci-riscv64.yml` default to the sccache mount and cap alone. A consumer that passes its own `mounts` or `env` keeps them. The backend repair profile in `gpu_source_profile.py` re-binds `Dockerfile.amd`'s hash to the new bytes; that was a mount change, and no HIP build ran for it. Proven: the new `test-compiler-cache-action-defaults.sh`, the updated `migraphx_image_tests.py`, and five new mutants that each turn their suite red.
+- ONNX Runtime's cache now turns on with `USE_CCACHE` alone; a missing ccache binary used to keep sccache off that build. The Meson files fail when the resolver is missing or fails; only the opt-out leaves Meson on plain `CC`/`CXX`.
+- `test-compiler-cache-launcher.sh` now accepts only the required policy at every resolver and env call; new cases and mutants pin the failing resolver, the opt-out, the standalone resolver, the Meson files, the riscv64 engine and the compiling RUNs' mounts.
+
+
+## 2026-12-14 — Linux installs the hub's sccache, and emcc compiles through it
+
+- `sccache-release.yml` published `sccache-v0.21.0-3d067ce-iwithsysroot`; its `SHA256SUMS` matches all four archives here. Linux now installs it: new key `SCCACHE_LINUX_DOWNLOAD_BASE` (the hub's releases), `SCCACHE_LINUX_VERSION` = `SCCACHE_BUILD_ID`, and the three Linux sha256 pins. Windows keeps mozilla's 0.21.0 zip through `SCCACHE_DOWNLOAD_BASE`: its banner check would reject the hub id, and emcc does not run there.
+- Renovate now watches only `SCCACHE_WINDOWS_VERSION`; `spec_sccache` moves the Windows zip alone, and the Linux pins are in `bump_versions.py`'s `MANUAL` list until mozilla ships the fix (BACKLOG).
+- `install-sccache.sh` takes a hub build id and a `/sccache-v` base, and its read-back folds `0.21.0+3d067ce.iwithsysroot` to the pin.
+- `40-build-wasm.sh` sets `EM_COMPILER_WRAPPER` to `compiler_cache_launcher`'s answer. The ccache dir, its S3 archive and `sccache_s3_fetch` / `sccache_s3_store` are gone; the archive `ccache/onnxruntime-web-<ORT_VERSION>.tar.gz` stays in the bucket, unread.
+- Tests: new cases in `test-install-sccache.sh`, `test-sccache-hub-build.sh` and `test-onnx-wasm-passes.sh`; six mutants.
+- Proven here: the released x86_64 binary prints `0.21.0+3d067ce.iwithsysroot`. emsdk 4.0.23's emcc through `sccache-launcher.sh` and that binary gave byte-identical objects and archives, a hit on the second compile, and no non-cacheable call. Not proven: a real ORT web build in the image. The next media RUN's `sccache-stats|` line proves it.
+
+## 2026-12-14 — The hub's sccache build becomes v0.21.0 with -iwithsysroot
+
+- mozilla's v0.21.0 marks every emcc compile non-cacheable: its clang parser does not know `-iwithsysroot`, which emcc passes behind `-Xclang`. `shared/upstream/sccache/patches/` now holds a one-line fix (a `take_arg!` preprocessor path argument plus a parser test), also proposed upstream.
+- `SCCACHE_SOURCE_REV` moves to the `v0.21.0` tag's commit and `SCCACHE_BUILD_ID` to `0.21.0-3d067ce-iwithsysroot`. The #2809 ptxas patch left `patches/`; mozilla ships it since 0.20, and it no longer applies.
+- New suite `test-sccache-hub-build.sh` and three mutants: the id names the rev, each patch is a `git am` patch, and the flag reaches the cache key.
+- Proven: the patched build compiles with `build-sccache.sh` here, and emsdk 4.0.23's emcc through it gave a byte-identical object, a hit on the second compile and a CMake configure with no non-cacheable call. Not proven: the published release, and a real ORT web build through it. The images still install mozilla's release until `sccache-release.yml` has run and `versions.env` points at it.
+
+## 2026-12-14 — `Compact-WslDisk.ps1` returns a WSL distro's freed space to Windows
+
+- A host's C: fell to 4 GB free while its distro's `ext4.vhdx` held 766 GB. Removing about 400 GB of stale build trees freed the space inside WSL only: the file was not sparse, because `.wslconfig`'s `sparseVhd=true` applies only to new distros. Setting the flag and running `fstrim` returned about 6 GB, since blocks the guest had already discarded are never released again. A one-time compact took the file from 702 GB to 274 GB allocated.
+- New `windows/scripts/host/Compact-WslDisk.ps1` does that compact. It resolves the distro's vhdx from the `Lxss` registry key (`-Distro`, default: the default distro), shuts WSL down and waits with a deadline, checks the free space, then clears the sparse flag, runs `diskpart compact vdisk` and sets the file sparse again. It logs to `-LogDir`, prints the allocated size and free space at each step, and takes `-WhatIf`. It treats a native tool's stderr as output, so wsl's "Sparse VHDs are experimental" note no longer stops Windows PowerShell 5.1.
+- It runs under Windows PowerShell 5.1, so it omits `#requires -Version 7.0` (`repository-family.md`).
+- New module `WindowsHostElevation.Common.psm1`, also 5.1-parsable, owns the elevation check: `Assert-HostAdministrator -Message`. `Compact-WslDisk.ps1` and `Clear-DiskSpace.ps1` import it; `Clear-DiskSpace.ps1` throws the same message as before. Proven by the new suite `WindowsHostElevation.Common.Tests.ps1`; 4 new mutants bite (`host.elevation-guard-*`).
+- `rancher-desktop-linux-containers.md` § Getting disk space back from WSL replaces "The virtual disk only grows": find the space, free it in the guest, return it to Windows. `INDEX.md` and `windows-disk-usage.md` point there.
+- Proven: new suite `Host.WslDiskCompact.Tests.ps1` (registry resolution, the free-space guard, stderr and exit codes, the wait deadline); `Bootstrap.Ps51Compat.Tests.ps1` now also keeps this script 5.1-parsable and refuses `??`, `&&` and `||` in both of its scripts; 8 new mutants bite (`host.wsl-compact-*`); a `-WhatIf` run and a parse under Windows PowerShell 5.1.
+- Not proven: a compact by the script itself; the procedure it automates was run by hand.
+
+## 2026-12-14 — The build-space reclaim removes stale build trees from `-build` volumes
+
+- Finished one-off build trees in the C++ consumers' `/build` volume had filled a host's disk, and no step reached them: the `volumes` step removes only a whole unused volume, and only below the floor.
+- `reclaim-build-space.sh` runs a new first step, `stale_build_trees`, at any free space. In every named volume whose name ends in `-build` (or each `--build-volume=NAME`), it removes a top-level entry when nothing anywhere under it was written for `--build-tree-age-days` (default 3), and logs each removal with its size. It also runs beside unrelated containers, such as a long-running service: a volume a running container mounts keeps its trees, and every tree stays when the mounts cannot be read. A build process still stops every step, and a running container still stops the floor-driven ones. `--dry-run` prints `would remove`.
+- The floor-driven `volumes` step now also keeps every `-build` volume, next to the compile-cache names it already kept (`sccache`, `ccache`, `cargo`, `uv-cache`, `-uv`), so a full disk never wipes a whole build volume.
+- Proven: new cases in `test-reclaim-build-space.sh` (old, fresh and deep-fresh trees, a volume mounted by name or by a path inside it, an unrelated container, unreadable mounts, a non-`-build` volume, `--build-volume`, the age flag, dry run, a met floor, kept build and cache volumes); 14 new mutants bite (`host.reclaim-build-trees-*`, `host.reclaim-build-process-stops-every-step`, `host.reclaim-container-skips-floor-steps`, `host.reclaim-keeps-build-volumes`).
+- Not proven: a run against a real nerdctl store; this change enables no timer.
+
+## 2026-12-14 — run-in-ci-image.sh runs every local container with both sccache levels
+
+- The owner wants every local run in the container with sccache, disk level plus S3 level. The C++ consumers' wrappers passed no `--secret-file`, so their local runs had no S3 level, and their disk level died with the container unless the wrapper mounted a volume.
+- **S3 level by default.** Without `--secret-file`, the runner mounts the host's key file (`KATAGLYPHIS_SCCACHE_S3_FILE`, else `~/.config/kataglyphis/sccache-s3.env`) when it exists. A key file that is not mode 600 fails the run, as `--secret-file` does. `--no-s3-level` or `KATAGLYPHIS_SCCACHE_S3=off` leaves it out. `--secret-file` together with `--no-s3-level` is refused. Through Rancher's distro the key file is skipped with a notice; an explicit `--secret-file` there is still refused.
+- With the level on, the container starts the sccache server with it before the command. Otherwise the first compile would autostart a server without it, and the drain would fail the run.
+- **Disk level by default.** With no caller volume at `SCCACHE_DIR` (default `/var/cache/sccache`), the runner mounts the named volume `<checkout directory, lowercased>-sccache` there. `--no-sccache-volume` leaves it out.
+- **`RUSTC_WRAPPER` by default.** Without a caller's `--env RUSTC_WRAPPER=…`, the container points it at the image's `/opt/scripts/core/sccache-launcher.sh`, else at the checkout's `third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh`. The images ship it empty. cc-rs wraps its C compiles only in a `RUSTC_WRAPPER` named `sccache`, so a build script's C stays uncached, not broken. `--env RUSTC_WRAPPER=` keeps it empty.
+- **`KATAGLYPHIS_IN_CONTAINER=1` by default**, which the consumers' host-run guards read; a caller's value wins.
+- Every run prints `run-in-ci-image.sh: sccache: disk level …, S3 level on|off (<reason>), RUSTC_WRAPPER …; KATAGLYPHIS_IN_CONTAINER=…` before the command.
+- `sccache_s3_host_key_file` in `sccache-s3-level.sh` owns the key file's path. `init-sccache.sh`, `set-sccache-s3-level.sh` and `cross-stage-build.sh` call it instead of repeating the literal.
+- New suite `test-run-in-ci-image-defaults.sh`. `test-run-in-ci-image-secret.sh` and `test-run-in-ci-image-wsl.sh` cover the auto mount, both opt-outs, the mode refusal, the Rancher skip and an explicit `--secret-file` that wins. The runner suites point `KATAGLYPHIS_SCCACHE_S3_FILE` at a path of their own, so a host key file does not leak into them. 18 new mutants.
+- Consumers need only the pin bump. A wrapper's own `--volume <repo>-sccache:/var/cache/sccache` and `--env KATAGLYPHIS_IN_CONTAINER=1` still work, and both can go.
+
+## 2026-12-14 — A full sccache cache that misses names its cap
+
+- A C++ consumer's clang debug lane had 0 hits in 584 compiles on run after run, with `Cache size` at its 1,200 MiB cap; the stats said only "cache may be dead".
+- Cause: one cold run of that lane leaves 1,688 MiB, so LRU evicts the build's first entries before the run ends and the saved archive holds only its tail. Hash keys were stable: uncapped, a second cold build in a fresh container hit 574 of 586; under the 1,200 MiB cap it hit 0, as in CI.
+- `dump_compiler_cache_stats` reads exact sizes from sccache's JSON stats and, for a cache within 10 % of its cap that served under half the requests, warns that the cap is below the working set.
+- New suite `test-sccache-cap-bound.sh`; six mutants. `build-cache-tiers.md` explains the mechanism, `sccache-standard.md` lists the trap.
+
+## 2026-12-14 — Media final installs the OpenMP OpenBLAS before it proves the free-threaded torch
+
+- The amd64 chain's media stage failed in `finalize-media.sh`: the free-threaded proof of `torch-2.15.0+openblas` (cp315t) could not load `libopenblas.so.0`. The chain's `+openblas` torch is never auditwheel-repaired, and only `setup-torch-venv.sh` in the package stage installed `libopenblas0-openmp`.
+- `openblas_torch_runtime_install` (`platform.sh`) is now the one helper. It installs `libopenblas0-openmp` and selects it with `openblas_select_openmp`, and only when a wheel store holds a `+openblas` torch. Media final's `install-deps.sh` calls it for `/opt/wheels` and `/opt/wheels-free-threaded`, and fails the stage if it fails. `setup-torch-venv.sh` calls the same helper instead of its own copy. ROCm, arm64 and riscv64 install nothing.
+- The non-free-threaded torch is not loaded in media final: `smoke-media.sh` imports torch only from `/opt/venv`, which the package stage builds.
+- Proven: new cases in `test-openblas-torch.sh`, which cover the free-threaded store alone, a ROCm wheel, a failed apt install, the order in `finalize-media.sh` and the fatal exit. Five new mutants turn it red, and two are re-anchored. Not proven: a media run; the next amd64 chain proves it.
+
+## 2026-12-14 — The hub runs its own nightly model: a pull request runs the cheap gates, develop its full round nightly
+
+- New `nightly.yml` (*Nightly · develop when it moved*): daily at 01:07 UTC, before every consumer's, and on dispatch with `force`. It calls the local `nightly-gate.yml`, then `linux-x64.yml`, `docs.yml` and `windows-x64.yml` when `develop` moved, and ends in the `Nightly verdict` job through the local `nightly-verdict` action. The docs lane `needs:` the Linux lane, so a red round publishes nothing.
+- `linux-x64.yml` and `docs.yml` take `workflow_call` and lose their push to `develop`. `linux-x64.yml` loses its push to `main` as well, since the nightly run graded that commit; `docs.yml` keeps it for the `main` site. On a pull request, preflight, the nine mutation shards and the site skip by a job-level `if:`; `submodule-cycles` and `Type-check Sphinx configuration` still run. `docs.yml` passes `publish-on-schedule: true`, so the nightly run publishes the develop site.
+- `windows-x64.yml` (PowerShell lint, Pester, patch drift; no build) becomes a nightly lane: `workflow_call` and dispatch only, no push and no pull request. Nothing on `main` needed its push.
+- `docs.yml` and `llm-stack-serving.yml` cancel a pull request's run when a newer push supersedes it. Every other run gets its own concurrency group, so no publish and no `develop` run is ever cancelled.
+- Trigger fixes: `llm-stack-serving.yml` pushes only on `develop` and `main`, `ansible.yml` takes pull requests into `develop` and `main` only, `retry-disk-refusal.yml` retries the nightly run, and `develop-red.yml` watches hourly instead of twice an hour.
+- `branch-and-release-strategy.md` § The hub's own nightly run, `ci-build-triggers.md`, `gate-operations.md`, `project-info.md` and the README badges say so.
+- Proven: new suite `test-hub-nightly.sh`, and `Lint.AnalyzerPin.Tests.ps1` now pins the nightly call of the Windows lane instead of its push and PR paths; 14 new mutants bite (`linux-lane.hub-*`, `windows-lane.hub-*`, `docs-site.hub-*`, `release.hub-nightly-*`).
+- Not proven: a real scheduled run. `develop`'s required checks still list preflight, the nine mutation shards and the docs site, which a pull request no longer reports: they must leave the protection before this merges.
+
+## 2026-12-14 — The drain finds sccache 0.21's failed S3 writes again
+
+- The amd64 compiler stage failed its S3 check: 31 of 11752 writes failed, and the drain re-put "0 of 0".
+- sccache 0.21 logs a failed write only at `debug` and opendal's `warn`; the hub's empty `SCCACHE_LOG` kept errors only.
+- The S3 server now starts with `opendal::services=warn` added to its filter. The drain re-puts only `write … failed` paths, and fails when the log names fewer than the stats count.
+- Proven against the real 0.21.0 and a fake S3 that answers 503: before, FAIL with 0 of 0; after, 3 of 3 re-put and the check passes.
+- Four `sccache.s3-*` mutants; one existing mutant follows the new call.
+
 ## 2026-12-14 — The nightly gate: cheap gates on develop, a nightly round when develop moved, `Nightly verdict` for `main`
 
 - New reusable `nightly-gate.yml` and `linux/scripts/nightly-changed.sh`. The gate lists the caller's earlier completed runs on `develop` through the Actions API, leaves out this run and cancelled runs, and outputs `run`, `previous-sha` and `previous-conclusion`. `run` is `true` with no earlier run, with `force`, off `develop`, or when the newest earlier run graded another commit. A failed read fails the job.
@@ -584,6 +713,14 @@ Upstream rotated `get.scoop.sh` again, and the base stage's gate rejected the ne
 - With #717 in, OrchestrANT's riscv64 wheel built, but its smoke failed: `_oxidant.cpython-315-riscv64-linux-gnu.so` was an x86-64 ELF (run 49109941948). The cross packaging set no Cargo target, so setuptools_rust built for the host.
 - `packaging_cross_env` now exports `CARGO_BUILD_TARGET=riscv64gc-unknown-linux-gnu` and `PYO3_CROSS_PYTHON_VERSION`. `test-python-ci-packaging-arm.sh` asserts both on each wheel build and keeps them out of every uv call; two mutants are caught.
 - Proven locally on OrchestrANT #57's tree in the family image with a riscv64 sysroot: `_oxidant` is a RISC-V ELF, and the wheel smoke loads all 102 compiled modules under QEMU. Not yet proven: a riscv64 lane run with this fix.
+
+## 2026-12-13 — Docs hard cut, wave 1: the hub's gates, AGENTS.md and front pages
+
+- `doc-prose`: the `AGENTS.md` targets fall to 3000 words in the hub and 1500 in a consumer, and every graded page gets a `words` metric with a 3000-word ceiling. The census row `* | words | 3000` turns the ceiling on; a page over it has a row that may only fall. A consumer census without that row only reports its long pages, so a pin bump turns nothing red, until `--seed-words` records them. The hub census is seeded: 60 pages are over the ceiling.
+- `agents-drift`: `[agents] units` and `workflows` in `quality-report.toml` name the page that carries section 1's or section 5's list; the section must then link it. Without the table nothing changes.
+- 21 new mutation recipes prove the new checks. With the four recipes the change moved, all 26 run here are caught.
+- The hub `AGENTS.md` is rules and commands only, 5089 to 2988 words, with a "Common tasks" table and a new "Rules for every family repository" section for consumers to link. Mechanism details it still carried moved to `dependency-pins-and-lockfiles.md`, `gate-operations.md` and `consumer-workflow-refs.md`.
+- `docs/INDEX.md` lists one row per page, 6738 to 2019 words. `repository-family.md`, `writing-docs.md` (the budgets), `readme-and-docs-gates.md` and the consumer templates follow the cut; `decisions.md` records the owner's four decisions of this day, and CON348 and CON349 hold waves 2 and 3.
 
 ## 2026-12-13 — The deb proof accepts the launchers the builder writes
 

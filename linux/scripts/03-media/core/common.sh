@@ -109,7 +109,7 @@ _media_load_modules() {
 
 _media_setup_rust_cache() {
   if [ "${ENABLE_SCCACHE_RUST:-0}" = "1" ] && declare -F setup_sccache >/dev/null 2>&1; then
-    setup_sccache || true
+    setup_sccache || return 1
     { sccache --show-stats 2>/dev/null | grep -E '^(Compile requests|Cache hits|Cache misses|Cache (read |write )?errors|Cache timeouts|Forced recaches|Non-cacheable|Unsupported|Errors|Cache location|Max cache size)' || true; } >&2
   fi
 }
@@ -151,9 +151,11 @@ media_common_init() {
   _media_assert_critical_fns || return 1
 
   _media_load_modules cross-meson.sh cross-apt.sh downloads.sh
-  source_module compiler-cache.sh && { setup_ccache; setup_lld_linker; } || true
+  source_module compiler-cache.sh || return 1
+  setup_ccache || return 1
+  setup_lld_linker
   _media_load_modules qnn-sdk.sh
-  _media_setup_rust_cache
+  _media_setup_rust_cache || return 1
   _media_load_modules compiler-resolution.sh python-host.sh cmake-cache-linker.sh abseil-headers.sh
 
   media_load_arch_flags "${_media_arch_flags_args[@]}"
@@ -234,15 +236,12 @@ media_jobs() {
 media_compiler_launcher() {
   local -n _mcl_launcher="$1"
   _mcl_launcher=""
-  if declare -F compiler_cache_launcher >/dev/null 2>&1; then
-    compiler_cache_launcher_env 2>/dev/null || true
-    _mcl_launcher="$(compiler_cache_launcher 2>/dev/null || true)"
-    return 0
+  if ! declare -F compiler_cache_launcher >/dev/null 2>&1; then
+    printf 'ERROR: media_compiler_launcher needs 01-core/common.sh, the one compiler-cache resolver\n' >&2
+    return 1
   fi
-  if command -v ccache >/dev/null 2>&1 && is_truthy "${USE_CCACHE:-true}"; then
-    _mcl_launcher="ccache"
-  fi
-  return 0
+  compiler_cache_launcher_env || return $?
+  _mcl_launcher="$(compiler_cache_launcher)" || return $?
 }
 
 # Older SDKs may omit the strip callback; completed installs remain usable.

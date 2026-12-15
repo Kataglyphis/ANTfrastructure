@@ -32,6 +32,7 @@ from mutation_push import (
     ON_WINDOWS,
     changed_files,
     coverage_line,
+    flag_clash,
     lane_selection,
     refuse_without_pwsh,
     select_push,
@@ -776,17 +777,8 @@ def main() -> int:
     except ValueError as exc:
         sys.stderr.write(f"ERROR: {exc}\n")
         return 2
-    if args.in_place and args.setup_script:
-        sys.stderr.write("ERROR: --setup-script requires disposable mirrors; omit --in-place\n")
-        return 2
-    if args.in_place and args.workspace_root:
-        sys.stderr.write("ERROR: --workspace-root requires disposable mirrors; omit --in-place\n")
-        return 2
-    if args.windows_lane and not ON_WINDOWS:
-        sys.stderr.write("ERROR: --windows-lane runs Pester and Win32 suites, which need a Windows host\n")
-        return 2
-    if args.delegate_webgpu and args.shard:
-        sys.stderr.write("ERROR: --delegate-webgpu with --shard: CI is what the entries are delegated to\n")
+    if clash := flag_clash(args.in_place, args.setup_script, args.workspace_root, args.windows_lane, args.delegate_webgpu, args.shard):
+        sys.stderr.write(f"ERROR: {clash}\n")
         return 2
     scope = f" (shard {args.shard}: {len(entries)} entr(ies))" if args.shard else ""
     checked = run_check_mode(args, entries, scope)

@@ -51,7 +51,8 @@ mirror's tests. Setup failure is fatal and the caller checkout is not modified. 
 `in-image: true` the proving step runs inside the family CI image
 (`IMAGE_REGISTRY_PREFIX:CI_IMAGE_LINUX_TAG` from `versions.env`), mounted at the caller's
 own path. This gives a recipe the image's pinned `PYTHON_VERSION` and its chain-built
-wheels. PyPI has no ORT or GenAI wheel for that Python, so the bare runner cannot install
+wheels, and `KATAGLYPHIS_IN_CONTAINER=1`, so a recipe may run a consumer's guarded entry script.
+The bare-runner path does not set it. PyPI has no ORT or GenAI wheel for that Python, so the bare runner cannot install
 an app extra on it. Mutation logs are uploaded from ignored
 `logs/code-quality/mutations/`. Each consumer owns its recipes because each recipe must
 break one of that consumer's guarantees.
@@ -74,7 +75,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **9995 entries** over **1244 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10150 entries** over **1267 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
 entries. That was a one-off measurement that scales with the manifest, not a current
 figure.
@@ -539,7 +540,7 @@ that, deleting the notice call left every suite, the registry and preflight gree
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 129 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 131 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the

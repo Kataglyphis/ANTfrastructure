@@ -59,7 +59,7 @@ Moved out of `AGENTS.md` at the owner's decision, unedited except for this headi
 
 The two owner directives that govern this -- local CLI everywhere, and report
 unless `--apply` was asked for in that turn -- are RULES and stayed in
-`AGENTS.md` § Dependency Updates. What follows is how the tool behaves.
+`AGENTS.md` § Rules for every family repository. What follows is how the tool behaves.
 
 ```bash
 linux/scripts/renovate-local.sh .              # what is behind, per this repo's config

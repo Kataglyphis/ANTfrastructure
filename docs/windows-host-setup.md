@@ -84,28 +84,9 @@ Phases:
 > understand, run the script to execute.
 
 > **⚠️ FIRST CHECK on any Windows host doing container builds.**
-> Layer commit/finalize failing as `hcsshim::ActivateLayer 0x20` (BuildKit) or
-> `mkdir \?\Volume{<GUID>}\C:.` (docker classic) is **an ENABLED AMD RDNA4
-> dGPU locking freshly-written container layers** — not a Defender, disk,
-> driver-install or OS-corruption problem, and it survives `-NoCache`, service
-> restarts, a full store reset and a reboot (upstream docker/for-win#14977,
-> A/B-proven on an RX 9070 XT host on 2026-08-10).
->
-> Order of operations:
->
-> 1. `pwsh -File windows\scripts\diagnostics\Test-BuildCopy.ps1 -Heavy` —
->    only a `-Heavy`-green verdict counts; the light lanes can pass while
->    RUN-layer finalize is broken.
-> 2. RDNA4 present? Elevated `Set-Rdna4Gpu.ps1 -Disable` → re-probe
->    `-Heavy` → build → re-enable. `Build-Buildkit.ps1` enforces this via its
->    `Assert-NoActiveRdna4Gpu` preflight.
-> 3. **After ANY red finalize, REBOOT before testing anything else** — a
->    failed finalize wedges hcs state and falsifies every later experiment.
->    This is why early A/B rounds contradicted each other.
->
-> The full A/B history, the list of things falsified along the way, and the
-> superseded 2026-08-09 "faulty Adrenaline install" verdict are owned by
-> [`windows-build-lanes.md`](windows-build-lanes.md#rdna4-dgpu-layer-lock-ab-history-and-diagnostics).
+> A layer finalize failing as `hcsshim::ActivateLayer 0x20` is an AMD RDNA4
+> dGPU. It is not a disk or OS fault. The probe and the fix:
+> [`windows-layer-failures.md`](windows-layer-failures.md#hcsshimactivatelayer-0x20-on-an-amd-radeon-host).
 > The Linux cross lane and every repo gate are unaffected.
 
 ---
@@ -812,7 +793,7 @@ both, `Test-HostSetup.ps1` checks both, and a from-base chain measured both:
   a RUN that started an sccache server reaches DONE ~30 s after its last line, not ~120 s.
 
 A RUN's tail names the missing one: ~120 s after an sccache RUN is the TIME_WAIT; ~180, ~450 and
-~2841 s are the shim. `docs/windows-failures.md` § Every RUN step reports `DONE 2841.2s` decodes them.
+~2841 s are the shim. `docs/windows-stall-failures.md` § Every RUN step reports `DONE 2841.2s` decodes them.
 
 ### C6. `TcpTimedWaitDelay` = 30 s (REQUIRED for a chain without idle tails)
 
@@ -956,7 +937,7 @@ Run these before every chain launch (30 seconds; each one has cost a real run):
 - **Transient retries are automatic:** the driver retries the known flake
   families (ActivateLayer 0x20, hcs-temp finalize/export). On any OTHER weird
   hcsshim failure: check free disk first
-  ([`failure-modes.md`](windows-failures.md#exportlayer-0x3-spawn-flakes-exportlayer-0x70--disk-exhaustion-in-costume)).
+  ([`failure-modes.md`](windows-layer-failures.md#exportlayer-0x3-spawn-flakes-exportlayer-0x70--disk-exhaustion-in-costume)).
 
 ### E2. Launch (non-admin)
 
@@ -1224,7 +1205,7 @@ Verify with `-ReportOnly`: the gate hash must match the live binary and the
 env line must show the knob. (The pre-2026-09-01 recipe — `microsoft/hcsshim`
 @ `81e2e01` + `local-45min-deployed.patch` — is retired: under the
 lost-notification regression the fixed 45 min taxed every RUN with 2841.2 s;
-see `docs/windows-failures.md` § "Every RUN step reports DONE 2841.2s".)
+see `docs/windows-stall-failures.md` § "Every RUN step reports DONE 2841.2s".)
 
 **The other `Publish-ShimPatch.ps1` modes:**
 

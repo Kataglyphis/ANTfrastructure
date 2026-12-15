@@ -6,8 +6,9 @@ SPDX-License-Identifier: MIT
 # The Kataglyphis repositories
 
 One owner, one build image and one set of rules cover every repository below. This page holds
-what is true for all of them, so each README stays a short overview that links here for the rest
-(owner, 2026-10-19).
+what is true for all of them, so each README stays a short overview that links here. The rules an
+agent or contributor follows in every repository are in
+[`AGENTS.md` § Rules for every family repository](../AGENTS.md#rules-for-every-family-repository).
 
 ## The repositories
 
@@ -36,38 +37,38 @@ scenes live outside the code on purpose: [`data-repositories.md`](data-repositor
 | --- | --- |
 | `README.md` | The overview: what the project is, how to start, where the docs are (the rule is below) |
 | `docs/` | The guides. The docs site on each repository's homepage is built from them |
-| `AGENTS.md` | Rules for coding agents and new contributors, from the [`AGENTS.md` template](../shared/templates/README.md) |
+| `AGENTS.md` | Rules and commands for coding agents and new contributors, at most 1500 words, from the [`AGENTS.md` template](../shared/templates/README.md) |
 | `BACKLOG.md` | Known work that is not done yet, in the format the agentic loop reads; "No open work." when the queue is empty, never a missing file ([template](../shared/templates/BACKLOG.md.template)) |
-| `quality-report.toml` | The docs build list the `agents-drift` gate reads, and the lane outputs `quality-report.sh` collects |
+| `quality-report.toml` | The docs build list and the optional `[agents]` pages the `agents-drift` gate reads, and the lane outputs `quality-report.sh` collects |
 | `CHANGELOG.md` | What changed, newest first; a repository with a release keeps one, since the release notes come from it ([naming rules](adopting-in-a-new-project.md#the-rest-of-the-naming-rules-in-one-place)) |
 | `LICENSE` | MIT almost everywhere, see [Licence](#licence) |
 
 Every repository but the profile page has all of them, data repositories included. Its `AGENTS.md`
 keeps the template's six numbered sections, and its lint lane runs `agents-drift`. The gate fails a
-missing or reordered section. It also fails a workflow or package the file does not name
-([§ Agents drift](readme-and-docs-gates.md#agents-drift-agents-drift)). The README's documentation
-table links `AGENTS.md`, `BACKLOG.md` and `CHANGELOG.md`. The profile page has a README and a short
-`AGENTS.md` only.
+missing or reordered section, and a workflow or package that neither the file nor its `[agents]`
+page names ([§ Agents drift](readme-and-docs-gates.md#agents-drift-agents-drift)). The README's
+documentation table links `AGENTS.md`, `BACKLOG.md` and `CHANGELOG.md`. The profile page has a
+README and a short `AGENTS.md` only.
 
 ## The README rule
 
 **A README is the front page, read in a minute.** It says what the project is and where to
 read on; everything else has a page of its own. In this order:
 
-1. **Header:** the repository's own ant logo (`images/logo.svg`, from DocumANTation's
+1. Header: the repository's own ant logo (`images/logo.svg`, from DocumANTation's
    `scripts/make_repo_logos.py`), the name, and the tagline in one line.
-2. **Badges:** the CI lanes first; dependency, social and donate badges after them, in the same block.
+2. Badges: the CI lanes first; dependency, social and donate badges after them, in the same block.
    Every workflow but a `workflow_call`-only one has its badge, which the opt-in `readme-badges` gate
    checks ([`code-quality-tooling.md` § README badges](readme-and-docs-gates.md#readme-badges-readme-badges)).
    The block between the `readme-badges` markers is generated: run `readme_badge_table.py --root . --write`
    ([§ README badge table](readme-and-docs-gates.md#readme-badge-table-readme_badge_tablepy)).
-3. **One paragraph:** what it does and for whom.
-4. **Highlights:** at most six bullets of one line each.
-5. **Quick start:** clone, then the one command that builds or runs it. A screen at most.
-6. **Documentation:** a table with one row per guide, plus the docs site and `AGENTS.md`.
-7. **Footer:** one line to this page for contributing and contact, and the `LICENSE` link.
+3. One paragraph: what it does and for whom.
+4. Highlights: at most six bullets of one line each.
+5. Quick start: clone, then the one command that builds or runs it. A screen at most.
+6. Documentation: a table with one row per guide, plus the docs site and `AGENTS.md`.
+7. Footer: one line to this page for contributing and contact, and the `LICENSE` link.
 
-**At most 100 lines, 700 words and 160 characters a line.** Badges count toward the lines only. The
+A README holds at most 100 lines, 700 words and 160 characters a line. Badges count toward the lines only. The
 generated block between the `readme-badges` markers is one line. A
 line that is only a link is exempt from the words and the width. The `readme-length` gate checks all
 three, in the hub's preflight and in every consumer's lint gates. A README already over the words or
@@ -80,21 +81,21 @@ repository over them has a row in the hub's `readme-structure.census` that may o
 
 What leaves the README:
 
-- **A procedure, flag list, measurement, troubleshooting table or piece of history** goes to a
-  page in that repository's `docs/`, and the README links to it.
-- **Anything that is true for more than one repository** goes to this hub, here or on the page
+- A procedure, flag list, measurement, troubleshooting table or piece of history goes to a page in
+  that repository's `docs/`, and the README links to it.
+- Anything true for more than one repository goes to this hub, here or on the page
   [`INDEX.md`](INDEX.md) names, and every README links to it instead of repeating it.
-- **Contributing, contact and licence boilerplate** is this page's. A README says what is
-  different about its own repository and nothing more.
+- Contributing, contact and licence boilerplate is this page's. A README says what is different
+  about its own repository and nothing more.
 
-**Link to another repository with an absolute URL** on its `develop` branch, such as
+Link to another repository with an absolute URL on its `develop` branch, such as
 `https://github.com/Kataglyphis/ANTfrastructure/blob/develop/docs/INDEX.md`. GitHub does not
 follow a relative link into a submodule, so a README link to
 `third_party/ANTfrastructure/docs/…` works in a checkout and is a 404 on the repository page.
 `AGENTS.md`, which agents read in a checkout, keeps its relative links.
 
-**A README that is rendered somewhere else as well links its own files absolutely too.** Four
-places show a README away from GitHub, and a relative link is a 404 in each:
+A README that is rendered somewhere else links its own files absolutely too. Four places show a
+README away from GitHub, and a relative link is a 404 in each:
 
 | Where | Because of |
 | --- | --- |
@@ -108,40 +109,29 @@ language, so that rustdoc runs none of them as a doc test.
 
 ## Contributing
 
-- **Issues and pull requests are welcome** in every repository. Fork it, branch in your fork,
-  and open the pull request against `develop`.
-- **The repositories keep two branches.** All work lands on `develop`; `main` moves only by the
-  owner's fast-forward to a commit whose every lane is green, and each such push is a release:
-  [`branch-and-release-strategy.md`](branch-and-release-strategy.md).
-- **Clone with the submodules:** `git clone --recurse-submodules`, or
-  `git submodule update --init --recursive` in a clone you already have. A build is supported at
-  the recorded gitlinks only:
-  [`adopting-in-a-new-project.md` § Bumping the pin](adopting-in-a-new-project.md#bumping-the-pin).
-- **Build and test with the script CI runs, in the image CI uses**, and reproduce a failure
-  there before pushing: [`linux-build-basics.md`](linux-build-basics.md),
-  [`windows-builds.md`](windows-builds.md). On Windows the bash scripts run in Git Bash and the
-  PowerShell ones in `pwsh` 7, never Windows PowerShell 5.1.
-- **Install the repository's pre-commit hook once.** Its `AGENTS.md` names the command; it runs
-  CI's first gates in seconds.
-- **Commit messages read `type(scope): what changed`**, with `feat`, `fix`, `docs`,
-  `refactor`, `test`, `ci` or `chore`. `[ci <lane>]` in the message asks for a lane beyond
-  Linux x64.
-- **Docs change in the same commit as the behaviour they describe**, and read like a developer
-  wrote them: short and precise, no filler, no marketing, no repetition.
-- **Dependencies move through Renovate**, never by hand: the App's pull requests, or the local CLI on request:
-  [`dependency-updates.md`](dependency-updates.md).
-- **Search with ripgrep** (`rg`): `winget install --id BurntSushi.ripgrep.MSVC -e --scope user`
-  on Windows, `apt install ripgrep` on Linux.
-- **Terminal multiplexers the owner uses beside them:** [tmux](https://github.com/tmux/tmux/wiki)
-  and [zellij](https://zellij.dev/), and [psmux](https://github.com/marlocarlo/psmux) on Windows.
+Issues and pull requests are welcome in every repository. Fork it, branch in your fork, and open
+the pull request against `develop`. The branch, commit, docs and dependency rules are in
+[`AGENTS.md` § Rules for every family repository](../AGENTS.md#rules-for-every-family-repository).
+
+1. Clone with the submodules: `git clone --recurse-submodules`, or
+   `git submodule update --init --recursive` in a clone you have. A build is supported at the
+   recorded gitlinks only ([bumping the pin](adopting-in-a-new-project.md#bumping-the-pin)).
+2. Install the repository's pre-commit hook once; its `AGENTS.md` names the command.
+3. Build and test with the script CI runs, in the image CI uses, and reproduce a failure there
+   before pushing ([Linux](linux-build-basics.md), [Windows](windows-builds.md)).
+
+Install ripgrep with `winget install --id BurntSushi.ripgrep.MSVC -e --scope user` on Windows or
+`apt install ripgrep` on Linux. The owner uses the terminal multiplexers
+[tmux](https://github.com/tmux/tmux/wiki), [zellij](https://zellij.dev/) and, on Windows,
+[psmux](https://github.com/marlocarlo/psmux).
 
 ## Licence
 
-- **The code is MIT** in every repository but ModelANT, whose scripts are Apache-2.0: each
+- The code is MIT in every repository but ModelANT, whose scripts are Apache-2.0: each
   repository's `LICENSE`, and an `SPDX-License-Identifier` header where the repository uses them.
-- **Bundled third-party software keeps its own licence**:
+- Bundled third-party software keeps its own licence:
   [`third-party-licenses.md`](third-party-licenses.md).
-- **A model or a scene carries its own licence**, recorded with its release:
+- A model or a scene carries its own licence, recorded with its release:
   [`data-repositories.md`](data-repositories.md).
 
 ## Contact
@@ -154,8 +144,7 @@ form, never in a public issue.
 
 ## Contributing reusable work
 
-Consumers push reusable work upstream rather than keep local copies (BeschleunigerBallett's
-AGENTS.md states this as a rule). Wiring a new project to the hub (submodule, module resolver,
+Consumers push reusable work upstream rather than keep local copies. Wiring a new project to the hub (submodule, module resolver,
 Windows and Linux container builds, the agentic loop, launchers, CI actions) is a checklist in
 [`adopting-in-a-new-project.md`](adopting-in-a-new-project.md). Read it before hand-rolling any of
 that in a consumer. When adding to the hub:
@@ -168,8 +157,10 @@ that in a consumer. When adding to the hub:
 - PowerShell 7 (pwsh) is the standard shell and the Windows containers' default SHELL. Every
   `.ps1`/`.psm1` declares `#requires -Version 7.0` on line 1 (or directly under the SPDX header),
   before any `param()`.
-- Two tracked files omit it on purpose, both pinned 5.1-parsable by a suite. They are the script
-  that installs pwsh and the delete guard, which must not fail open on a host without `pwsh`. The two
+- Four tracked files omit it on purpose, each pinned 5.1-parsable by a suite. Two are the script
+  that installs pwsh and the delete guard, which must not fail open on a host without `pwsh`.
+  `Compact-WslDisk.ps1` runs in a fresh Administrator shell, and it imports the fourth,
+  `WindowsHostElevation.Common.psm1`. The two
   scripts in `linux/ansible/scripts/` omit it too: they can run under Windows PowerShell 5.1 on a
   managed host. Two Pester suites also lack it: `HostMaintenance.ToolLookup.Tests.ps1` and
   `StevedoreInventory.Tests.ps1`.
@@ -202,7 +193,7 @@ that in a consumer. When adding to the hub:
   reference.
 - A "zero callers" grep of this tree is no evidence. Consumers pin a submodule commit and reach
   modules by name or by backslash path, so they neither break at delete time nor appear in the
-  grep. Four sweeps made that mistake; the last deleted three live files, restored a week later.
+  grep.
 - Bash file names. New files are kebab-case. The snake_case names under `linux/scripts/`
   (`02-toolchain/python/ci_*.sh` and `build_python.sh`, `02-toolchain/rust/cargo_*.sh`,
   `_*_guard.sh` and `_cargo_wrapper.sh`, `version_util.sh`, `01-core/python_uv.sh`,

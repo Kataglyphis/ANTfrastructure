@@ -10,6 +10,7 @@ Set-StrictMode -Version Latest
 if (-not (Get-Command Invoke-ContainerClientCommand -ErrorAction SilentlyContinue)) {
     Import-Module (Join-Path $PSScriptRoot 'WindowsContainerBuild.Reuse.psm1') -DisableNameChecking
 }
+Import-Module (Join-Path $PSScriptRoot 'WindowsHostElevation.Common.psm1')
 
 $script:FamilyPrefix = 'ghcr.io/kataglyphis/'
 $script:Stderr = [Collections.Generic.List[string]]::new()
@@ -126,23 +127,6 @@ function Get-WslcReclaimPlan {
     Get-WslcImageRetirement -Images $Snapshot.Images -Containers $Snapshot.Containers -FreeBytes $FreeBytes `
         -TaggedFloorBytes $TaggedFloorBytes -FamilyFloorBytes $FamilyFloorBytes
     Get-WslcVolumeRetirement -Volumes $Snapshot.Volumes -Containers $Snapshot.Containers
-}
-
-function Get-FileAllocatedBytes {
-    <# .SYNOPSIS The bytes a file holds on disk; less than its length once a sparse file has holes. #>
-    param([Parameter(Mandatory)][string]$Path)
-    if (-not ('WslcMaintenance.NativeFile' -as [type])) {
-        Add-Type -Namespace WslcMaintenance -Name NativeFile -MemberDefinition @'
-[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-public static extern uint GetCompressedFileSizeW(string lpFileName, out uint lpFileSizeHigh);
-'@
-    }
-    $high = [uint32]0
-    $low = [WslcMaintenance.NativeFile]::GetCompressedFileSizeW($Path, [ref]$high)
-    if ($low -eq [uint32]::MaxValue -and [Runtime.InteropServices.Marshal]::GetLastWin32Error() -ne 0) {
-        throw "Cannot read the allocated size of $Path."
-    }
-    ([long]$high -shl 32) + $low
 }
 
 function Get-WslcSessionDisk {

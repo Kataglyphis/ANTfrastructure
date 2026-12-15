@@ -40,11 +40,13 @@ chmod +x "${w}/bin/"*
 
 # The host the fakes play: Git Bash with wslc and a checkout on C:, unless a case changes one.
 UNAME=MINGW64_NT-10.0 WSLC=1 ROOT=C:/GitHub/Repo IMAGE_JSON=""
+# The runner mounts the host's S3 key file on its own, so the suite points it at a path of its own.
+export KATAGLYPHIS_SCCACHE_S3_FILE="${w}/host-key/sccache-s3.env"
 
 # _run [runner options...]: one runner call with the fakes first on PATH, its stderr in ${w}/err.
 _run() {
   rm -f "${w}/wslc.args" "${w}/host.args"
-  PATH="${w}/bin:${PATH}" FAKE_UNAME="${UNAME}" FAKE_WSLC="${WSLC}" FAKE_WIN_ROOT="${ROOT}" FAKE_IMAGE_JSON="${IMAGE_JSON}" \
+  env -u KATAGLYPHIS_SCCACHE_S3 PATH="${w}/bin:${PATH}" FAKE_UNAME="${UNAME}" FAKE_WSLC="${WSLC}" FAKE_WIN_ROOT="${ROOT}" FAKE_IMAGE_JSON="${IMAGE_JSON}" \
     RUN_IN_CI_IMAGE_MAX_AGE_DAYS=0 bash "${RUNNER}" "${w}/repo" --image example/ci:latest "$@" -- true 2>"${w}/err"
 }
 
@@ -113,6 +115,22 @@ else
   t_assert_eq 1 "$(t_rc test -e "${w}/wslc.args")" "no wslc call"
   t_assert_grep "${w}/host.args" '^run '
 fi
+
+t_case "through wslc a host key file is left out with a notice, not a failure"
+mkdir -p "${w}/host-key"
+printf 'SCCACHE_BUCKET=test-bucket\n' > "${KATAGLYPHIS_SCCACHE_S3_FILE}"
+chmod 600 "${KATAGLYPHIS_SCCACHE_S3_FILE}"
+_run
+t_assert_eq 0 "$?" "the run passes without the S3 level"
+t_assert_no_grep "${w}/wslc.args" '/run/secrets'
+t_assert_no_grep "${w}/wslc.args" 'sccache-s3-level'
+t_assert_grep "${w}/err" "S3 level off [(]wslc cannot pass ${KATAGLYPHIS_SCCACHE_S3_FILE}; run from a Linux host for the S3 level[)], "
+
+t_case "through wslc an explicit --secret-file is still refused"
+_run --secret-file "${KATAGLYPHIS_SCCACHE_S3_FILE}"
+t_assert_eq 2 "$?" "an explicit key file exits 2"
+t_assert_grep "${w}/err" "is not passed through wslc"
+rm -rf "${w}/host-key"
 
 t_case "a linked worktree is refused by name before any engine call, a submodule's relative gitdir is not"
 printf 'gitdir: C:/GitHub/Repo/.git/worktrees/side\n' > "${w}/repo/.git"

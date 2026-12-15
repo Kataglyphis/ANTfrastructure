@@ -114,7 +114,7 @@ cp "${TMP}/bin/git" "${TMP}/bin/ninja" "${TMP}/nocmake/" 2>/dev/null || true
 # shellcheck source=linux/scripts/tests/cross-stub-fixture.sh
 source "${TESTS_DIR}/cross-stub-fixture.sh"
 STUB_WHEEL_PLATFORM="linux_riscv64"
-STUB_LAUNCHER="ccache"
+STUB_LAUNCHER="/opt/scripts/core/sccache-launcher.sh"
 STUB_QNN=""
 STUB_RETAG_LOG=""
 log()  { printf 'INFO:%s\n' "$*" >&2; }
@@ -193,14 +193,12 @@ t_assert_contains "${_cmake_log}" "-DIREE_BUILD_COMPILER=ON" "native configure f
 t_assert_contains "${_cmake_log}" "-DIREE_ENABLE_PYTHON_STABLE_ABI=OFF" "native abi3 flag"
 
 t_case "compiler-cache setup reaches the native build step (dynamic scope)"
-t_assert_contains "${_cmake_log}" "-DCMAKE_C_COMPILER_LAUNCHER=ccache" "ccache_cmake_args lost"
-t_assert_contains "${_cmake_log}" "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache" "ccache_cmake_args lost"
+t_assert_contains "${_cmake_log}" "-DCMAKE_C_COMPILER_LAUNCHER=/opt/scripts/core/sccache-launcher.sh" "ccache_cmake_args lost"
+t_assert_contains "${_cmake_log}" "-DCMAKE_CXX_COMPILER_LAUNCHER=/opt/scripts/core/sccache-launcher.sh" "ccache_cmake_args lost"
 
-t_case "ccache exports survive the helper boundary"
-t_assert_eq "64G" "${CCACHE_MAXSIZE:-}" "CCACHE_MAXSIZE export"
-t_assert_eq "1" "${CCACHE_COMPRESS:-}" "CCACHE_COMPRESS export"
-t_assert_contains "${CCACHE_SLOPPINESS:-}" "pch_defines" "CCACHE_SLOPPINESS export"
-t_assert_eq "ccache" "${_iree_launcher:-}" "_iree_launcher must stay non-local"
+t_case "sccache exports survive the helper boundary"
+t_assert_eq "64G" "${SCCACHE_CACHE_SIZE:-}" "SCCACHE_CACHE_SIZE export"
+t_assert_eq "/opt/scripts/core/sccache-launcher.sh" "${_iree_launcher:-}" "_iree_launcher must stay non-local"
 
 t_case "abi3 setup.py patch is applied to the fetched tree"
 t_assert_contains "$(cat "${TMP}/work/iree/runtime/setup.py")" "False and " "runtime setup.py not patched"
@@ -229,7 +227,7 @@ t_case "sccache cap + log env are exported for the build steps"
 t_assert_eq "0" "${RC}" "build_iree_wheels rc"
 t_assert_eq "64G" "${SCCACHE_CACHE_SIZE:-}" "SCCACHE_CACHE_SIZE export"
 t_assert_contains "$(cat "${TMP}/cmake.log")" "-DCMAKE_C_COMPILER_LAUNCHER=/usr/bin/sccache" "launcher"
-STUB_LAUNCHER="ccache"
+STUB_LAUNCHER="/opt/scripts/core/sccache-launcher.sh"
 
 # ── cross lane ───────────────────────────────────────────────────────────────
 STUB_CROSS=1
@@ -260,7 +258,7 @@ t_assert_fails grep -q "QNN" "${TMP}/cmake.log"
 
 t_case "the NATIVE sub-build pin carries host compilers + the cache launcher"
 t_assert_contains "${_cmake_log}" "-DCROSS_TOOLCHAIN_FLAGS_NATIVE=" "CROSS_TOOLCHAIN_FLAGS_NATIVE lost"
-t_assert_contains "${_cmake_log}" ";-DCMAKE_C_COMPILER_LAUNCHER=ccache;-DCMAKE_CXX_COMPILER_LAUNCHER=ccache" "_iree_launcher lost in native_flags"
+t_assert_contains "${_cmake_log}" ";-DCMAKE_C_COMPILER_LAUNCHER=/opt/scripts/core/sccache-launcher.sh;-DCMAKE_CXX_COMPILER_LAUNCHER=/opt/scripts/core/sccache-launcher.sh" "_iree_launcher lost in native_flags"
 
 t_case "cross target is runtime-only, and that reaches the packaging step"
 t_assert_eq "1" "$(_wheels)" "cross must ship exactly the runtime wheel"

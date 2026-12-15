@@ -324,7 +324,7 @@ SAFE: list[tuple[str, Spec, str]] = [
     ("GIT_VERSION", spec_git, "windows base scoop layer"),
     ("NUGET_VERSION", spec_nuget, "windows base scoop layer + toolchain run"),
     ("UV_VERSION", spec_uv, "linux base uv layer + tail + windows base scoop layer"),
-    ("SCCACHE_LINUX_VERSION", spec_sccache, "every linux image (sccache is in base) + windows base; C/C++ cache entries miss once"),
+    ("SCCACHE_WINDOWS_VERSION", spec_sccache, "windows base; C/C++ cache entries miss once"),
     ("GARAGE_VERSION", spec_garage, "host only: garage.service, which linux/host-config/install-garage.sh moves; no image reads it"),
     ("NODE_VERSION", spec_node, "linux base node layer + tail (same-major only)"),
     ("CMAKE_VERSION", spec_cmake, "linux base + windows scoop layer"),
@@ -434,8 +434,10 @@ MANUAL = [
     "CPYTHON_ANDROID_DEP_SQLITE_TAG", "CPYTHON_ANDROID_DEP_XZ_TAG",
     # Moves with ACL_VERSION by hand; the build refuses any other commit.
     "ACL_COMMIT",
-    # The hub's sccache build, no longer installed (shared/upstream/sccache); the download base moves by hand.
+    # The hub's sccache build, which Linux installs until mozilla ships -iwithsysroot (shared/upstream/sccache).
     "SCCACHE_SOURCE_REPO", "SCCACHE_SOURCE_REV", "SCCACHE_BUILD_ID", "SCCACHE_DOWNLOAD_BASE",
+    "SCCACHE_LINUX_DOWNLOAD_BASE", "SCCACHE_LINUX_VERSION", "SCCACHE_LINUX_X86_64_SHA256",
+    "SCCACHE_LINUX_AARCH64_SHA256", "SCCACHE_LINUX_RISCV64_SHA256",
     # Garage's release host; the installer checks each download against the pinned digest.
     "GARAGE_DOWNLOAD_BASE",
     # Slaved to LiteRT's vendored protobuf (bump:hold and recipe in versions.env); no feed of its own.
@@ -486,6 +488,10 @@ MANUAL = [
     # Build-LitertLmBazel.ps1's bazel and git-lfs and their release digests, moved together by hand (recipe in versions.env, hub #185).
     "LITERT_LM_BAZEL_WINDOWS_VERSION", "LITERT_LM_BAZEL_WINDOWS_AMD64_SHA256",
     "GIT_LFS_WINDOWS_VERSION", "GIT_LFS_WINDOWS_AMD64_SHA256",
+    # Set-LitertLmHighwayPin's replacement for LiteRT-LM's Highway pin: re-check it, with its tarball digest, at each LITERT_LM_VERSION.
+    "LITERT_LM_HIGHWAY_VERSION", "LITERT_LM_HIGHWAY_SHA256",
+    # The oldest wslc the Windows drivers are proven on: raised by hand after a proof, never to the newest release.
+    "WSLC_MIN_VERSION",
     # The source-built ai-edge-litert's accelerator carrier: URL + PyPI's digest, and the DLL's own (recipe in versions.env).
     "LITERT_WINDOWS_ACCELERATOR_WHEEL_URL", "LITERT_WINDOWS_ACCELERATOR_WHEEL_SHA256", "LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256",
     # LITERT_VERSION's commit and its .bazelversion's bazel, moved with it; Build-LitertWheelBazel.ps1 throws on a mismatch.

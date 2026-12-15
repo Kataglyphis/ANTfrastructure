@@ -206,6 +206,51 @@ printf '%s\n%s\n' "${long}" "${long}" >> "${d}/AGENTS.md"
 t_assert_eq 1 "$(t_rc "${PY}" "${d}/linux/scripts/verify_agents_drift.py" --root "${d}")" "a hub with a repeated line fails"
 }
 
+# _pages: the clean consumer whose section 1 and section 5 lists live on [agents] pages the sections link.
+_pages() {
+  local d; d="$(_copy)"
+  printf '\n[agents]\nunits = "guide/units.md"\nworkflows = "guide/ci.md"\n' >> "${d}/quality-report.toml"
+  printf '# Units\n\npkg, crates/alpha, Src/mod and packages/dartish.\n' > "${d}/guide/units.md"
+  printf '# CI\n\nci.yml alpha pkg-run other-bin native-tool\n' > "${d}/guide/ci.md"
+  printf 'guide/units.md|units|Units\nguide/ci.md|ci|CI\n' >> "${d}/docs.list"
+  sed -i 's#^pkg, crates/alpha, Src/mod and packages/dartish\.$#The units: [the units page](guide/units.md).#' "${d}/AGENTS.md"
+  sed -i 's|^ci\.yml alpha pkg-run other-bin native-tool$|Each workflow and command: [CI](./guide/ci.md#workflows).|' "${d}/AGENTS.md"
+  _add "${d}"
+  printf '%s' "${d}"
+}
+
+# _pages_case <expected> <file> <sed>...: the _pages fixture with each sed run on its file, then graded.
+_pages_case() {
+  local d want=$1; d="$(_pages)"; shift
+  while [ "$#" -ge 2 ]; do sed -i "$2" "${d}/$1"; shift 2; done
+  case "${want}" in
+    stop:*) t_assert_eq 2 "$(t_rc _grade "${d}")" "${want#stop:}"
+            t_assert_contains "$(_grade "${d}" 2>&1)" "${want#stop:}" ;;
+    *) _red "${d}" "${want%%=*}" "${want#*=}" ;;
+  esac
+}
+
+_group_pages() {
+t_case "[agents] pages carry the section 1 and section 5 lists, and each section links its page"
+t_assert_eq 0 "$(t_rc _grade "$(_pages)")" "the pages name everything, and the sections link them"
+t_case "a name the page leaves out fails, even when the section names it"
+_pages_case "section1-unit=guide/units.md does not name Src/mod" guide/units.md 's#Src/mod and ##' \
+  AGENTS.md 's#^The units: .*#& Src/mod#'
+_pages_case "section5-script=guide/ci.md does not name console script other-bin" guide/ci.md 's# other-bin##' \
+  AGENTS.md 's#^Each workflow and command: .*#& other-bin#'
+d="$(_pages)"; printf 'name: new\n' > "${d}/.github/workflows/new.yml"; _add "${d}"
+_red "${d}" section5-workflow "guide/ci.md does not name workflow new.yml"
+t_case "a section that does not link its page fails; naming the path is no link"
+_pages_case "section1-link=section 1 does not link guide/units.md, the page [agents] units names" \
+  AGENTS.md 's#^The units: .*#The units: `guide/units.md`.#'
+_pages_case "section5-link=section 5 does not link guide/ci.md, the page [agents] workflows names" \
+  AGENTS.md 's#^Each workflow and command: .*#See guide/ci.md.#'
+t_case "an unknown [agents] key or a page that is not there stops the gate"
+_pages_case "stop:[agents] takes units and workflows, not crates" quality-report.toml '$a crates = "guide/units.md"'
+_pages_case "stop:[agents] units names a page that does not exist: guide/gone.md" \
+  quality-report.toml 's#^units = .*#units = "guide/gone.md"#'
+}
+
 PARITY="${SCRIPTS}/parity_manifest.py"
 # _parity: the clean consumer with a two-target manifest whose page is its rendering.
 _parity() {
@@ -349,6 +394,7 @@ if _want backlog; then _group_backlog; fi
 if _want json; then _group_json; fi
 if _want hub; then _group_hub; fi
 if _want parity; then _group_parity; fi
+if _want pages; then _group_pages; fi
 if _want lintgates; then _group_lintgates; fi
 
 t_summary

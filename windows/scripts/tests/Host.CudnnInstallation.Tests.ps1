@@ -38,7 +38,7 @@ Describe 'Install-Cuda cuDNN verification' {
 
 Describe 'Install-Cuda network installer package list' {
     It 'names only subpackages the pinned installer ships, with CCCL from cccl (mutation)' {
-        # See docs/windows-failures.md § The CUDA network installer exits 0xE0E00019.
+        # See docs/windows-gpu-ml-failures.md § The CUDA network installer exits 0xE0E00019.
         $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..\host\Install-Cuda.ps1'), [ref]$null, [ref]$null)
         $assign = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$cudaPkgs' }, $true)
         $names = @($assign.Right.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object Value)

@@ -5714,8 +5714,8 @@
  {
   "id": "sccache.server-address-hoisted-setup-ccache",
   "target": "linux/scripts/01-core/compiler-cache.sh",
-  "find": "    if _sccache_available; then\n      sccache_export_server_address || return 1\n    fi\n    _cc_launcher=\"$(_resolve_compiler_cache_launcher)\"",
-  "replace": "    _cc_launcher=\"$(_resolve_compiler_cache_launcher)\"",
+  "find": "  if _sccache_available && ! _flag_disabled \"${USE_SCCACHE}\"; then\n    sccache_export_server_address || return 1\n  fi\n  _cc_launcher=\"$(_resolve_compiler_cache_launcher)\" || return 1",
+  "replace": "  _cc_launcher=\"$(_resolve_compiler_cache_launcher)\" || return 1",
   "test": "bash linux/scripts/tests/test-compiler-cache.sh",
   "why": "YB root cause: with the address set only inside the $( ) resolver it never reaches ninja, every client falls back to TCP 4226 and concurrent BuildKit steps are served by each other's sccache server"
  },
@@ -5770,15 +5770,31 @@
  {
   "id": "sccache.launcher-env-honours-the-switch",
   "target": "linux/scripts/01-core/common.sh",
-  "find": "  if [ \"${USE_SCCACHE:-1}\" != \"0\" ]; then\n    ensure_sccache_env >&2 || true",
+  "find": "  if ! _flag_disabled \"${USE_SCCACHE:-1}\"; then\n    ensure_sccache_env >&2 || true",
   "replace": "  if true; then\n    ensure_sccache_env >&2 || true",
   "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
   "why": "USE_SCCACHE=0 is the way a stage opts out; probing anyway starts a server for a build that asked for none"
  },
  {
+  "id": "sccache.resolver-fails-without-sccache",
+  "target": "linux/scripts/01-core/common.sh",
+  "find": "USE_SCCACHE=0 builds uncached on purpose\\n' >&2\n  return 1\n}",
+  "replace": "USE_SCCACHE=0 builds uncached on purpose\\n' >&2\n  printf ccache\n  return 0\n}",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "a dead sccache must stop the stage; owner, 2026-12-14: nothing falls back to ccache"
+ },
+ {
+  "id": "sccache.resolver-opt-out-builds-uncached",
+  "target": "linux/scripts/01-core/common.sh",
+  "find": "  if _flag_disabled \"${USE_SCCACHE:-1}\"; then\n    warn \"USE_SCCACHE=${USE_SCCACHE}: this stage builds uncached, by choice\"\n    return 0\n  fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "USE_SCCACHE=0 is the documented way to build uncached; without it the opt-out probes and fails"
+ },
+ {
   "id": "sccache.launcher-env-at-every-site",
   "target": "linux/scripts/05-frameworks/tvm-config.sh",
-  "find": "  compiler_cache_launcher_env 2>/dev/null || true\n  _tvm_launcher=",
+  "find": "  compiler_cache_launcher_env || return $?\n  _tvm_launcher=",
   "replace": "  _tvm_launcher=",
   "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
   "why": "one owner is only worth something if every resolution site calls it; a site that resolves the launcher without it addresses TCP 4226 exactly as before"
@@ -6306,10 +6322,26 @@
  {
   "id": "sccache.media-launcher-env-after-resolve",
   "target": "linux/scripts/03-media/core/common.sh",
-  "find": "    compiler_cache_launcher_env 2>/dev/null || true\n    _mcl_launcher=\"$(compiler_cache_launcher 2>/dev/null || true)\"",
-  "replace": "    _mcl_launcher=\"$(compiler_cache_launcher 2>/dev/null || true)\"\n    compiler_cache_launcher_env 2>/dev/null || true",
+  "find": "  compiler_cache_launcher_env || return $?\n  _mcl_launcher=\"$(compiler_cache_launcher)\" || return $?",
+  "replace": "  _mcl_launcher=\"$(compiler_cache_launcher)\" || return $?\n  compiler_cache_launcher_env || return $?",
   "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
   "why": "resolving before the server address is established is the TCP 4226 class: the compiles run against a launcher whose address was set after it was chosen"
+ },
+ {
+  "id": "sccache.media-launcher-fails-without-resolver",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "    printf 'ERROR: media_compiler_launcher needs 01-core/common.sh, the one compiler-cache resolver\\n' >&2\n    return 1\n",
+  "replace": "    printf 'ERROR: media_compiler_launcher needs 01-core/common.sh, the one compiler-cache resolver\\n' >&2\n    return 0\n",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "a media step without the resolver compiled uncached and said nothing"
+ },
+ {
+  "id": "sccache.media-launcher-required-policy",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  _mcl_launcher=\"$(compiler_cache_launcher)\" || return $?\n}",
+  "replace": "  _mcl_launcher=\"$(compiler_cache_launcher)\" || true\n}",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "the optional policy turned a dead sccache into an uncached media build"
  },
  {
   "id": "sccache.media-launcher-subshell-return",
@@ -6318,22 +6350,6 @@
   "replace": "  local _mcl_launcher=\"\"\n  trap 'printf \"%s\" \"${_mcl_launcher}\"' RETURN",
   "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
   "why": "the reason this helper takes an out-variable: a printing version is called as $( ), and the sccache server address compiler_cache_launcher_env exports dies with that subshell before any compile runs"
- },
- {
-  "id": "sccache.media-launcher-use-ccache-ignored",
-  "target": "linux/scripts/03-media/core/common.sh",
-  "find": "if command -v ccache >/dev/null 2>&1 && is_truthy \"${USE_CCACHE:-true}\"; then",
-  "replace": "if command -v ccache >/dev/null 2>&1; then",
-  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
-  "why": "Dockerfile.media documents USE_CCACHE=0/false/no/off as the way to disable ccache; ignoring it makes that switch a no-op"
- },
- {
-  "id": "sccache.media-launcher-ccache-fallback-gone",
-  "target": "linux/scripts/03-media/core/common.sh",
-  "find": "    _mcl_launcher=\"ccache\"",
-  "replace": "    :",
-  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
-  "why": "the fallback is the whole second half of the ladder the two media scripts used to carry; losing it silently builds uncached wherever 01-core is not loaded"
  },
  {
   "id": "sccache.media-launcher-out-var-not-cleared",
@@ -20134,10 +20150,18 @@
  {
   "id": "gpu-runtime.ort-cache-parent-environment",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
-  "find": "  compiler_cache_launcher_env 2>/dev/null || true",
-  "replace": "  ( compiler_cache_launcher_env 2>/dev/null || true )",
+  "find": "  compiler_cache_launcher_env || return $?\n  _onnx_launcher_result=",
+  "replace": "  ( compiler_cache_launcher_env || return $? )\n  _onnx_launcher_result=",
   "test": "bash linux/scripts/tests/test-duplicate-build-helpers.sh",
   "why": "launcher resolution must retain cache setup exports in the caller and keep diagnostics out of the path"
+ },
+ {
+  "id": "ort-chain.onnx-launcher-required",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  _onnx_launcher_result=\"$(compiler_cache_launcher)\" || return $?\n",
+  "replace": "  _onnx_launcher_result=\"$(compiler_cache_launcher)\" || true\n",
+  "test": "bash linux/scripts/tests/test-duplicate-build-helpers.sh",
+  "why": "ONNX Runtime built uncached when sccache was unusable"
  },
  {
   "id": "android-env.sdk-install-exit-status",
@@ -25075,10 +25099,18 @@
  {
   "id": "lib.compiler-tool-toggle-ort-delegation",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
-  "find": "if compiler_tool_enabled ccache \"${USE_CCACHE:-true}\"; then",
+  "find": "if ! _flag_disabled \"${USE_CCACHE:-true}\" tool; then",
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-compiler-tool-toggles.sh",
-  "why": "Enabled ccache still configures the resolved compiler launcher in ONNX build arguments."
+  "why": "An enabled switch still configures the resolved compiler launcher in ONNX build arguments."
+ },
+ {
+  "id": "ort-chain.onnx-cache-needs-no-ccache-binary",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "if ! _flag_disabled \"${USE_CCACHE:-true}\" tool; then",
+  "replace": "if command -v ccache >/dev/null 2>&1 && ! _flag_disabled \"${USE_CCACHE:-true}\" tool; then",
+  "test": "bash linux/scripts/tests/test-compiler-tool-toggles.sh",
+  "why": "a missing ccache binary kept sccache off the ONNX Runtime build"
  },
  {
   "id": "lib.compiler-tool-toggle-availability-status",
@@ -25087,6 +25119,54 @@
   "replace": "    status=1\n  fi\n  return \"$status\"",
   "test": "bash linux/scripts/tests/test-compiler-cache-policy.sh",
   "why": "Raw command availability failures remain observable to direct helper callers."
+ },
+ {
+  "id": "lib.sccache-cap-bound-full-threshold",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "[ $(( _s * 10 )) -ge $(( _m * 9 )) ]",
+  "replace": "[ $(( _s * 10 )) -ge $(( _m * 8 )) ]",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a cache below 90 % of its cap keeps the dead-cache warning instead of blaming the cap"
+ },
+ {
+  "id": "lib.sccache-cap-bound-hit-ratio",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "[ $(( _h * 2 )) -lt \"${_r}\" ]",
+  "replace": "[ $(( _h * 2 )) -le \"${_r}\" ]",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a full cache that serves half its requests is not reported as thrashing"
+ },
+ {
+  "id": "lib.sccache-cap-bound-zero-cap",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  [ \"${_m}\" -gt 0 ] || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a zero or absent cap never reads as a full cache"
+ },
+ {
+  "id": "lib.sccache-cap-bound-wired",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "    if _sccache_cap_bound \"${_req}\" \"${_hits}\" \"${_size}\" \"${_max}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a full cache that misses names the cap, not a dead cache"
+ },
+ {
+  "id": "lib.sccache-cap-bound-size-field",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "sed -n 's/.*\"cache_size\":",
+  "replace": "sed -n 's/.*cache_size\":",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "the cache size is read from cache_size, never from max_cache_size, which shares the suffix"
+ },
+ {
+  "id": "lib.sccache-cap-bound-mib",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "$(( _size / 1048576 ))",
+  "replace": "$(( _size / 1000000 ))",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "the warning reports both sizes in MiB, as sccache and SCCACHE_CACHE_SIZE count them"
  },
  {
   "id": "lib.wheelhouse-sorted-manifest",
@@ -27571,8 +27651,8 @@
  {
   "id": "lib.cross-active-toolchain-closure",
   "target": "linux/Dockerfile.toolchain",
-  "find": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/opt/scripts/core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-gcc; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
-  "replace": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/opt/scripts/core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-gcc; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
+  "find": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/opt/scripts/core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-gcc; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
+  "replace": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/opt/scripts/core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-gcc; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
   "test": "bash linux/scripts/tests/test-cross-active-registration.sh",
   "why": "Cold per-file common imports carry the adjacent pure registration owner without a cached ancestor."
  },
@@ -30227,24 +30307,24 @@
  {
   "id": "lib.sudo-policy-base-uv-caches-companion",
   "target": "linux/Dockerfile.base",
-  "find": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/base-image.sh,target=/tmp/scripts/01-core/base-image.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/tmp/scripts/01-core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/tmp/scripts/01-core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/tmp/scripts/01-core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/tmp/scripts/01-core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/tmp/scripts/01-core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/tmp/scripts/01-core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/tmp/scripts/01-core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/tmp/scripts/01-core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/tmp/scripts/01-core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/tmp/scripts/01-core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/tmp/scripts/01-core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/tmp/scripts/01-core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/use-fast-ubuntu-mirror.sh,target=/tmp/scripts/01-core/use-fast-ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/tmp/scripts/01-core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/tmp/scripts/01-core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/package-lists.sh,target=/tmp/scripts/01-core/package-lists.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/cmake.sh,target=/tmp/scripts/02-toolchain/cmake.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/packaging-deps.sh,target=/tmp/scripts/02-toolchain/packaging-deps.sh,ro \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    set -euo pipefail; \\\n    bash /tmp/scripts/01-core/base-image.sh install-uv \\\n      --version \"${UV_VERSION}\" && \\\n    bash /tmp/scripts/01-core/base-image.sh init-compiler-caches \\\n      --max-size \"${CCACHE_MAXSIZE}\"\n",
-  "replace": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/base-image.sh,target=/tmp/scripts/01-core/base-image.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/tmp/scripts/01-core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/tmp/scripts/01-core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/tmp/scripts/01-core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/tmp/scripts/01-core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/tmp/scripts/01-core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/tmp/scripts/01-core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/tmp/scripts/01-core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/tmp/scripts/01-core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/tmp/scripts/01-core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/tmp/scripts/01-core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/tmp/scripts/01-core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/use-fast-ubuntu-mirror.sh,target=/tmp/scripts/01-core/use-fast-ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/tmp/scripts/01-core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/tmp/scripts/01-core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/package-lists.sh,target=/tmp/scripts/01-core/package-lists.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/cmake.sh,target=/tmp/scripts/02-toolchain/cmake.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/packaging-deps.sh,target=/tmp/scripts/02-toolchain/packaging-deps.sh,ro \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    set -euo pipefail; \\\n    bash /tmp/scripts/01-core/base-image.sh install-uv \\\n      --version \"${UV_VERSION}\" && \\\n    bash /tmp/scripts/01-core/base-image.sh init-compiler-caches \\\n      --max-size \"${CCACHE_MAXSIZE}\"\n",
+  "find": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/base-image.sh,target=/tmp/scripts/01-core/base-image.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/tmp/scripts/01-core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/tmp/scripts/01-core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/tmp/scripts/01-core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/tmp/scripts/01-core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/tmp/scripts/01-core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/tmp/scripts/01-core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/tmp/scripts/01-core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/tmp/scripts/01-core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/tmp/scripts/01-core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/tmp/scripts/01-core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/tmp/scripts/01-core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/tmp/scripts/01-core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/use-fast-ubuntu-mirror.sh,target=/tmp/scripts/01-core/use-fast-ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/tmp/scripts/01-core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/tmp/scripts/01-core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/package-lists.sh,target=/tmp/scripts/01-core/package-lists.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/cmake.sh,target=/tmp/scripts/02-toolchain/cmake.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/packaging-deps.sh,target=/tmp/scripts/02-toolchain/packaging-deps.sh,ro \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    set -euo pipefail; \\\n    bash /tmp/scripts/01-core/base-image.sh install-uv \\\n      --version \"${UV_VERSION}\" && \\\n    bash /tmp/scripts/01-core/base-image.sh init-compiler-caches \\\n      --max-size \"${CCACHE_MAXSIZE}\"\n",
+  "replace": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core/base-image.sh,target=/tmp/scripts/01-core/base-image.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/tmp/scripts/01-core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/tmp/scripts/01-core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/tmp/scripts/01-core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/tmp/scripts/01-core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/tmp/scripts/01-core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/tmp/scripts/01-core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/tmp/scripts/01-core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/tmp/scripts/01-core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/tmp/scripts/01-core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/tmp/scripts/01-core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/tmp/scripts/01-core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/use-fast-ubuntu-mirror.sh,target=/tmp/scripts/01-core/use-fast-ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/tmp/scripts/01-core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/tmp/scripts/01-core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/package-lists.sh,target=/tmp/scripts/01-core/package-lists.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/cmake.sh,target=/tmp/scripts/02-toolchain/cmake.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/packaging-deps.sh,target=/tmp/scripts/02-toolchain/packaging-deps.sh,ro \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    set -euo pipefail; \\\n    bash /tmp/scripts/01-core/base-image.sh install-uv \\\n      --version \"${UV_VERSION}\" && \\\n    bash /tmp/scripts/01-core/base-image.sh init-compiler-caches \\\n      --max-size \"${CCACHE_MAXSIZE}\"\n",
   "test": "bash linux/scripts/tests/test-sudo-policy-closures.sh",
   "why": "Selected fallback APIs require a fresh readonly policy companion in this recipe, including when the parent image is older."
  },
  {
   "id": "lib.sudo-policy-toolchain-gcc-companion",
   "target": "linux/Dockerfile.toolchain",
-  "find": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/opt/scripts/core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-gcc; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
-  "replace": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-gcc; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
+  "find": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/opt/scripts/core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-gcc; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
+  "replace": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-gcc; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
   "test": "bash linux/scripts/tests/test-sudo-policy-closures.sh",
   "why": "Selected fallback APIs require a fresh readonly policy companion in this recipe, including when the parent image is older."
  },
  {
   "id": "lib.sudo-policy-toolchain-llvm-companion",
   "target": "linux/Dockerfile.toolchain",
-  "find": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/opt/scripts/core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-clang.sh,target=/opt/scripts/toolchain/build-clang.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-cross.sh,target=/opt/scripts/toolchain/llvm-cross.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-validate.sh,target=/opt/scripts/toolchain/llvm-validate.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm.sh,target=/opt/scripts/toolchain/llvm.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=cache,target=/var/cache/llvm-src,id=llvm-src-${TARGETARCH} \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    apt-get update -qq && \\\n    apt-get install -y --no-install-recommends binutils-dev; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    LLVM_CROSS_SOURCE_ROOT=/var/cache/llvm-src \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-llvm; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
-  "replace": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-clang.sh,target=/opt/scripts/toolchain/build-clang.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-cross.sh,target=/opt/scripts/toolchain/llvm-cross.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-validate.sh,target=/opt/scripts/toolchain/llvm-validate.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm.sh,target=/opt/scripts/toolchain/llvm.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=cache,target=/var/cache/llvm-src,id=llvm-src-${TARGETARCH} \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    apt-get update -qq && \\\n    apt-get install -y --no-install-recommends binutils-dev; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    LLVM_CROSS_SOURCE_ROOT=/var/cache/llvm-src \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-llvm; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
+  "find": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/opt/scripts/core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-clang.sh,target=/opt/scripts/toolchain/build-clang.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-cross.sh,target=/opt/scripts/toolchain/llvm-cross.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-validate.sh,target=/opt/scripts/toolchain/llvm-validate.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm.sh,target=/opt/scripts/toolchain/llvm.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=cache,target=/var/cache/llvm-src,id=llvm-src-${TARGETARCH} \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    apt-get update -qq && \\\n    apt-get install -y --no-install-recommends binutils-dev; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    LLVM_CROSS_SOURCE_ROOT=/var/cache/llvm-src \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-llvm; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
+  "replace": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-clang.sh,target=/opt/scripts/toolchain/build-clang.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-cross.sh,target=/opt/scripts/toolchain/llvm-cross.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-validate.sh,target=/opt/scripts/toolchain/llvm-validate.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm.sh,target=/opt/scripts/toolchain/llvm.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=cache,target=/var/cache/llvm-src,id=llvm-src-${TARGETARCH} \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    apt-get update -qq && \\\n    apt-get install -y --no-install-recommends binutils-dev; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    LLVM_CROSS_SOURCE_ROOT=/var/cache/llvm-src \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-llvm; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
   "test": "bash linux/scripts/tests/test-sudo-policy-closures.sh",
   "why": "Selected fallback APIs require a fresh readonly policy companion in this recipe, including when the parent image is older."
  },
@@ -38346,9 +38426,9 @@
  },
  {
   "id": "mutations.gate-shard-cannot-delegate",
-  "target": "docs/scripts/verify_mutations.py",
-  "find": "    if args.delegate_webgpu and args.shard:",
-  "replace": "    if False:",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "(delegate_webgpu and shard, ",
+  "replace": "(False, ",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
   "why": "CI is the proof delegation points at; a delegating shard would shrink it silently"
  },
@@ -39699,7 +39779,7 @@
  {
   "id": "host.run-image-rootless-keeps-callers-tar",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "[[ \" ${ENVS[*]%%=*} \" == *\" TAR_OPTIONS \"* ]] || ENVS+=",
+  "find": "has_env TAR_OPTIONS || ENVS+=",
   "replace": "ENVS+=",
   "test": "bash linux/scripts/tests/test-proof-workflows.sh",
   "why": "A TAR_OPTIONS the caller passed is the caller's choice; the default must not follow it and win."
@@ -40135,6 +40215,142 @@
   "replace": "if false; then",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "A worktree's gitdir is a host path the container cannot open; without the refusal every git gate fails as not a checkout."
+ },
+ {
+  "id": "host.run-image-s3-auto-mount",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  SECRET_FILE=\"${S3_KEY_FILE}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "A host with the S3 key file must get the level in every local run without a consumer passing --secret-file."
+ },
+ {
+  "id": "host.run-image-s3-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [ \"${NO_S3_LEVEL}\" -eq 1 ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "--no-s3-level must leave a present host key file out of the run."
+ },
+ {
+  "id": "host.run-image-s3-env-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [[ \"${KATAGLYPHIS_SCCACHE_S3:-on}\" =~ ^(0|off|false|no)$ ]]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "KATAGLYPHIS_SCCACHE_S3=off is the hub's one host opt-out, so the runner must honour it too."
+ },
+ {
+  "id": "host.run-image-s3-mode-refused",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"$(stat -c '%a' \"${S3_KEY_FILE}\")\" = 600 ] \\\n",
+  "replace": "  true \\\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "A host key file others can read must fail loudly, not be mounted."
+ },
+ {
+  "id": "host.run-image-s3-explicit-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -n \"${SECRET_FILE}\" ]; then\n  S3_LEVEL=\"on (--secret-file",
+  "replace": "if false; then\n  S3_LEVEL=\"on (--secret-file",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "An explicit --secret-file must not be replaced by the host's default key file."
+ },
+ {
+  "id": "host.run-image-s3-contradiction-refused",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${SECRET_FILE}\" ] || [ \"${NO_S3_LEVEL}\" -eq 0 ] || die",
+  "replace": "true || die",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "--secret-file with --no-s3-level asks for both; the runner must refuse rather than pick one."
+ },
+ {
+  "id": "host.run-image-s3-server-prestart",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "source /opt/scripts/core/sccache-s3-level.sh && sccache_start_server; fi; ",
+  "replace": "fi; ",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "A server the first compile autostarts has no S3 level, and the drain then fails the run."
+ },
+ {
+  "id": "host.run-image-s3-wslc-skip",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [ \"${WSLC}\" -eq 1 ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "wslc cannot pass the host key file; the auto default must skip it there instead of failing every run."
+ },
+ {
+  "id": "host.run-image-sccache-status-line",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "printf 'run-in-ci-image.sh: sccache: disk level %s, S3 level %s, RUSTC_WRAPPER %s; KATAGLYPHIS_IN_CONTAINER=%s\\n' \\\n",
+  "replace": "printf '' \\\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A reader of the log must see which cache levels and defaults the run had."
+ },
+ {
+  "id": "host.run-image-sccache-default-volume",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${SCCACHE_VOLUME}\" ] || ARGS+=(--mount",
+  "replace": "true || ARGS+=(--mount",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A disk level inside the container dies with it, so a run without a caller's volume caches nothing between runs."
+ },
+ {
+  "id": "host.run-image-sccache-volume-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ \"${NO_SCCACHE_VOLUME}\" -eq 1 ]; then\n  DISK_LEVEL+=",
+  "replace": "if false; then\n  DISK_LEVEL+=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "--no-sccache-volume must leave the default volume out."
+ },
+ {
+  "id": "host.run-image-sccache-caller-volume-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [[ \"${DISK_LEVEL}\" != volume\\ * ]]; then",
+  "replace": "elif true; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A caller's own volume at the sccache directory must not get a second mount there."
+ },
+ {
+  "id": "host.run-image-sccache-volume-name-lowercase",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  SCCACHE_VOLUME=\"${SCCACHE_VOLUME,,}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A volume name with capitals or spaces would be refused by the engine."
+ },
+ {
+  "id": "host.run-image-rustc-wrapper-default",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if ! has_env RUSTC_WRAPPER; then\n  # The image's copy first",
+  "replace": "if false; then\n  # The image's copy first",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The image ships RUSTC_WRAPPER empty, so without the default no cargo compile in a local run reaches sccache."
+ },
+ {
+  "id": "host.run-image-rustc-wrapper-image-first",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "for __rw in /opt/scripts/core/sccache-launcher.sh /workspace/third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh; do",
+  "replace": "for __rw in /workspace/third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh /opt/scripts/core/sccache-launcher.sh; do",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The image's launcher matches the image's sccache; the checkout's copy is the fallback."
+ },
+ {
+  "id": "host.run-image-in-container-default",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=(KATAGLYPHIS_IN_CONTAINER=1)",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The consumers' build scripts refuse a host run and read this to know they are in the container."
+ },
+ {
+  "id": "host.run-image-in-container-caller-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=",
+  "replace": "ENVS+=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A KATAGLYPHIS_IN_CONTAINER the caller passes is the caller's choice; the default must not follow it."
  },
  {
   "id": "quality-report.perf-engine-security-option",
@@ -41531,10 +41747,10 @@
  {
   "id": "probe.opencv-cuda-cache-launcher-env",
   "target": "linux/scripts/02-toolchain/probe-opencv-cuda-cache.sh",
-  "find": "compiler_cache_launcher_env 2>/dev/null || true",
-  "replace": "compiler_cache_launcher_env",
+  "find": "compiler_cache_launcher_env || exit $?",
+  "replace": "compiler_cache_launcher_env || true",
   "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
-  "why": "The real compiler probe carries the canonical guarded environment setup immediately before resolving the launcher."
+  "why": "The real compiler probe carries the required-policy environment setup immediately before resolving the launcher."
  },
  {
   "id": "lib.onnx-webgpu-wasm-cache-epoch",
@@ -49504,7 +49720,7 @@
  {
   "id": "lib.full-preflight-ft-cache-env",
   "target": "linux/scripts/06-packaging/build-free-threaded-probe-deps.sh",
-  "find": "  compiler_cache_launcher_env 2>/dev/null || true\n",
+  "find": "  compiler_cache_launcher_env || exit $?\n",
   "replace": "  :\n",
   "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
   "why": "Every launcher resolution keeps its guarded parent-shell environment call. Source/fixture contracts do not prove actual GPU/image acceptance."
@@ -61279,9 +61495,9 @@
  },
  {
   "id": "mutations.workspace-in-place-refusal",
-  "target": "docs/scripts/verify_mutations.py",
-  "find": "if args.in_place and args.workspace_root:",
-  "replace": "if False:",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "(in_place and workspace_root, ",
+  "replace": "(False, ",
   "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
   "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
  },
@@ -61608,8 +61824,8 @@
  {
   "id": "lint-gates.hook-fixture-mutation-workspace",
   "target": "linux/scripts/tests/test-consumer-hooks.sh",
-  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py linux/scripts/verify-shell-eol.sh)",
-  "replace": "docs/scripts/mutation_push.py linux/scripts/verify-shell-eol.sh)",
+  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py linux/scripts/verify-shell-eol.sh\n",
+  "replace": "docs/scripts/mutation_push.py linux/scripts/verify-shell-eol.sh\n",
   "test": "bash linux/scripts/tests/test-consumer-hooks.sh",
   "why": "The real local consumer hook pair must retain every required mutation-runner companion. Removing its copied workspace module must fail clean-push and stale-recipe assertions; this does not qualify downloaded linters or public remotes."
  },
@@ -68392,22 +68608,6 @@
   "why": "a drop not written down lets the next change grow back into the gap"
  },
  {
-  "id": "doc-prose.write-never-raises",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "    return {key: min(was, measured[key[0]][key[1]]) for key, was in census.items()",
-  "replace": "    return {key: measured[key[0]][key[1]] for key, was in census.items()",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
-  "why": "--write that raises a row turns the ratchet into a recorder"
- },
- {
-  "id": "doc-prose.stale-rows-fail",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "    stale = sorted({page for page, metric in census if metric not in measured.get(page, {})})",
-  "replace": "    stale: list[str] = []",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
-  "why": "rows of a page that is gone are cover for the next page of that name"
- },
- {
   "id": "doc-prose.malformed-row-refused",
   "target": "linux/scripts/verify_doc_prose.py",
   "find": "        if len(parts) != 3 or parts[1] not in spec.metrics or not re.fullmatch(r\"\\d+(\\.\\d)?\", parts[2]):",
@@ -68462,22 +68662,6 @@
   "replace": "sum(n >= LONG_SENTENCE for n in lengths)",
   "test": "bash linux/scripts/tests/test-doc-prose.sh -k limits",
   "why": "a 30-word sentence is not over 30"
- },
- {
-  "id": "doc-prose.agents-consumer-target",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "AGENTS_TARGET = {True: 6000, False: 3000}",
-  "replace": "AGENTS_TARGET = {True: 6000, False: 3001}",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k agents",
-  "why": "a consumer AGENTS.md targets 3000 words"
- },
- {
-  "id": "doc-prose.agents-hub-target",
-  "target": "linux/scripts/verify_doc_prose.py",
-  "find": "AGENTS_TARGET = {True: 6000, False: 3000}",
-  "replace": "AGENTS_TARGET = {True: 6001, False: 3000}",
-  "test": "bash linux/scripts/tests/test-doc-prose.sh -k hub",
-  "why": "the hub AGENTS.md targets 6000 words"
  },
  {
   "id": "doc-prose.agents-words-counted",
@@ -73658,10 +73842,42 @@
  {
   "id": "lib.sccache-s3-check-failed-writes-left",
   "target": "linux/scripts/01-core/sccache-s3-level.sh",
-  "find": "_sccache_s3_reupload_failed || left=\"${failed}\"",
-  "replace": "_sccache_s3_reupload_failed || :",
+  "find": "_sccache_s3_reupload_failed \"${failed}\" || left=\"${failed}\"",
+  "replace": "_sccache_s3_reupload_failed \"${failed}\" || :",
   "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
   "why": "a write the re-upload could not recover stays on one host's disk, which the shared level exists to prevent"
+ },
+ {
+  "id": "sccache.s3-server-logs-opendal-warnings",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "SCCACHE_LOG=\"$(_sccache_s3_log_filter)\" sccache --start-server",
+  "replace": "sccache --start-server",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "sccache 0.21 logs a failed S3 write only at warn, so a server on the default error filter names none and the re-upload finds 0 of 31"
+ },
+ {
+  "id": "sccache.s3-log-filter-keeps-callers",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "*) printf '%s\\n' \"${SCCACHE_LOG:-error},opendal::services=warn\" ;;",
+  "replace": "*) printf '%s\\n' \"error,opendal::services=warn\" ;;",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a debug filter the caller set for a trace must survive the S3 start"
+ },
+ {
+  "id": "sccache.s3-reupload-writes-only",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": ": write (close |abort )?failed' \"$1\"",
+  "replace": ": [a-z]+ (close |abort )?failed' \"$1\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "opendal logs every missed read at warn too, and re-putting those would upload objects that never failed"
+ },
+ {
+  "id": "sccache.s3-reupload-counts-named",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "  if [ \"${n}\" -lt \"${failed}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a failed write the log does not name stays on one disk, so recovering only the named ones must not pass"
  },
  {
   "id": "lib.sccache-s3-check-start-failure-recorded",
@@ -74385,8 +74601,8 @@
  },
  {
   "id": "packaging.openblas-runtime-selected",
-  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
-  "find": "  openblas_select_openmp || { echo \"ERROR: the +openblas torch would load the pthread OpenBLAS\" >&2; exit 1; }\n",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  openblas_select_openmp || { echo \"ERROR: the +openblas torch would load the pthread OpenBLAS\" >&2; return 1; }\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-openblas-torch.sh",
   "why": "CON263: the image keeps Debian's pthread OpenBLAS ahead of the OpenMP one the torch was built for"
@@ -74394,7 +74610,7 @@
  {
   "id": "packaging.openblas-runtime-called",
   "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
-  "find": "  _assert_ffmpeg_so_closure\n  install_openblas_torch_runtime\n",
+  "find": "  _assert_ffmpeg_so_closure\n  openblas_torch_runtime_install \"${LOCAL_WHEELS_DIR:-/opt/wheels}\" || exit 1\n",
   "replace": "  _assert_ffmpeg_so_closure\n",
   "test": "bash linux/scripts/tests/test-openblas-torch.sh",
   "why": "the helper still exists and parses, so a dropped call ships the pthread OpenBLAS silently"
@@ -74406,6 +74622,46 @@
   "replace": "  true || {\n",
   "test": "bash linux/scripts/tests/test-openblas-torch.sh",
   "why": "an alternatives call that silently did nothing must fail, not leave the pthread build linked"
+ },
+ {
+  "id": "packaging.openblas-media-final-installs",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "DEBIAN_FRONTEND=noninteractive openblas_torch_runtime_install /opt/wheels /opt/wheels-free-threaded \\\n",
+  "replace": "true \\\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "media final's free-threaded proof loads the +openblas torch twin with no libopenblas.so.0"
+ },
+ {
+  "id": "packaging.openblas-media-final-reads-the-ft-store",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "openblas_torch_runtime_install /opt/wheels /opt/wheels-free-threaded",
+  "replace": "openblas_torch_runtime_install /opt/wheels",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a lane whose only +openblas torch is the free-threaded twin would skip the runtime"
+ },
+ {
+  "id": "packaging.openblas-media-final-fails-loud",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "    || { echo \"FATAL: the OpenMP OpenBLAS the chain's +openblas torch loads is not installed\" >&2; exit 1; }\n",
+  "replace": "    || true\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a failed install would surface later as an unexplained torch load error in the proof"
+ },
+ {
+  "id": "packaging.openblas-runtime-scans-every-dir",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  for dir in \"$@\"; do\n    compgen -G \"${dir}/torch-*+openblas-*.whl\"",
+  "replace": "  for dir in \"${1:-}\"; do\n    compgen -G \"${dir}/torch-*+openblas-*.whl\"",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "only the first wheel store would decide, missing the free-threaded twin"
+ },
+ {
+  "id": "packaging.openblas-runtime-install-checked",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  apt-get install -y --no-install-recommends libopenblas0-openmp || return 1\n",
+  "replace": "  apt-get install -y --no-install-recommends libopenblas0-openmp\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a failed apt install would select nothing and still pass"
  },
  {
   "id": "lib.usable-cpus-native-quota-caps",
@@ -77232,6 +77488,14 @@
   "why": "a former opt-out that skips the FAIL would let a RUN finish without the level it was given"
  },
  {
+  "id": "lib.sccache-s3-host-key-file-xdg",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env",
+  "replace": "${HOME:-/root}/.config/kataglyphis/sccache-s3.env",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "set-sccache-s3-level.sh writes the key under XDG_CONFIG_HOME; a reader that ignores it misses the key."
+ },
+ {
   "id": "actions.disk-check-wired",
   "target": ".github/actions/prepare-linux-ci-host/action.yml",
   "find": "      run: bash \"${GITHUB_ACTION_PATH}/check-disk-floor.sh\" \"${MIN_FREE_GB}\"\n",
@@ -79037,7 +79301,7 @@
  {
   "id": "disk-guard.busy-builds-spare-the-caller",
   "target": "linux/scripts/01-core/disk-guard.sh",
-  "find": "    case \"${ancestors}\" in *\" ${line%% *} \"*) continue ;; esac",
+  "find": "    case \"${ancestors} ${chain} \" in *\" ${pid} \"*) continue ;; esac",
   "replace": "    :",
   "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
   "why": "without it the chain's own preflight would always see itself and never reclaim"
@@ -79453,10 +79717,58 @@
  {
   "id": "cross-build.cache-linker-names-no-cache-tool",
   "target": "linux/scripts/01-core/cmake-cache-linker.sh",
-  "find": "_accla_launcher=\"$(compiler_cache_launcher)\" || _accla_launcher=\"\"",
+  "find": "_accla_launcher=\"$(compiler_cache_launcher)\" || return $?",
   "replace": "_accla_launcher=\"$(compiler_cache_launcher)\" || _accla_launcher=ccache",
   "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
   "why": "a fallback named at the call site overrides the one resolver for every consumer"
+ },
+ {
+  "id": "cross-build.standalone-resolver-fails",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "no other compiler cache is allowed\\n' >&2\n  return 1\n}",
+  "replace": "no other compiler cache is allowed\\n' >&2\n  printf ccache\n}",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "the standalone resolver fell back to ccache when sccache was absent or dead"
+ },
+ {
+  "id": "sccache.setup-sccache-stops-on-a-failed-pick",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  _sc_launcher=\"$(_resolve_compiler_cache_launcher)\" || return 1\n",
+  "replace": "  _sc_launcher=\"$(_resolve_compiler_cache_launcher)\" || _sc_launcher=sccache\n",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "a dead sccache server as RUSTC_WRAPPER fails every crate late; the stage must stop at setup"
+ },
+ {
+  "id": "sccache.meson-fails-without-resolver",
+  "target": "linux/scripts/01-core/cross-meson.sh",
+  "find": "    printf 'ERROR: the Meson files need 01-core/common.sh, the one compiler-cache resolver\\n' >&2\n    return 1\n",
+  "replace": "    return 0\n",
+  "test": "bash linux/scripts/tests/test-meson-files.sh",
+  "why": "GStreamer and libcamera compiled uncached when the resolver was not loaded"
+ },
+ {
+  "id": "sccache.meson-native-propagates-failure",
+  "target": "linux/scripts/01-core/cross-meson.sh",
+  "find": "  _ensure_meson_cache_native_file || return $?\n",
+  "replace": "  _ensure_meson_cache_native_file || return 0\n",
+  "test": "bash linux/scripts/tests/test-meson-files.sh",
+  "why": "a native Meson build swallowed a dead sccache and compiled uncached"
+ },
+ {
+  "id": "cross-build.riscv64-engine-refuses-ccache",
+  "target": "linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh",
+  "find": "    *) re_die \"unexpected compile cache launcher '${launcher}'\" ;;\n",
+  "replace": "    *) return 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "the engine kept upstream's ccache prefix instead of failing"
+ },
+ {
+  "id": "sccache.compiling-run-has-no-ccache-mount",
+  "target": "linux/Dockerfile.toolchain",
+  "find": "    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-gcc;",
+  "replace": "    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH} \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    set -euo pipefail; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-gcc;",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a ccache mount on a compiling RUN is dead weight now that nothing falls back to it"
  },
  {
   "id": "cross-build.cache-linker-needs-the-resolver",
@@ -79469,18 +79781,10 @@
  {
   "id": "wheels-source.iree-takes-the-resolvers-pick",
   "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
-  "find": "    _iree_launcher=\"$(compiler_cache_launcher)\" || _iree_launcher=\"\"\n",
+  "find": "    _iree_launcher=\"$(compiler_cache_launcher)\" || return $?\n",
   "replace": "    _iree_launcher=\"$(compiler_cache_launcher)\" || _iree_launcher=ccache\n",
   "test": "bash linux/scripts/tests/test-iree-compiler-cache.sh",
-  "why": "IREE's LLVM build fell back to ccache by name and said nothing when no cache was usable"
- },
- {
-  "id": "wheels-source.iree-ccache-knobs-only-for-ccache",
-  "target": "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh",
-  "find": "        ccache) _iree_ccache_env ;;\n",
-  "replace": "        ccache) ;;\n",
-  "test": "bash linux/scripts/tests/test-iree-compiler-cache.sh",
-  "why": "a ccache fallback without its size and sloppiness evicts IREE's LLVM before the next run"
+  "why": "IREE's LLVM build fell back to ccache by name when sccache was unusable"
  },
  {
   "id": "cross-build.qnn-fetch-renames-in-whole",
@@ -79864,6 +80168,967 @@
   "find": "-Python \"$env:PYTHON_BUILD_BIN\\python.exe\"",
   "replace": "-Python 'C:\\opt\\OrchestrANT\\.venv\\Scripts\\python.exe'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-pub-mutation.json",
+  "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage",
+  "id": "doc-prose.write-never-raises",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    rows = {key: min(was, measured[key[0]][key[1]]) for key, was in census.items()",
+  "replace": "    rows = {key: measured[key[0]][key[1]] for key, was in census.items()",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
+  "why": "--write that raises a row turns the ratchet into a recorder"
+ },
+ {
+  "id": "doc-prose.stale-rows-fail",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    stale = sorted({page for page, metric in census if page != ALL_PAGES and metric not in measured.get(page, {})})",
+  "replace": "    stale: list[str] = []",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k ratchet",
+  "why": "rows of a page that is gone are cover for the next page of that name"
+ },
+ {
+  "id": "doc-prose.agents-consumer-target",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "AGENTS_TARGET = {True: 3000, False: 1500}",
+  "replace": "AGENTS_TARGET = {True: 3000, False: 1501}",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k agents",
+  "why": "a consumer AGENTS.md targets 1500 words"
+ },
+ {
+  "id": "doc-prose.agents-hub-target",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "AGENTS_TARGET = {True: 3000, False: 1500}",
+  "replace": "AGENTS_TARGET = {True: 3001, False: 1500}",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k hub",
+  "why": "the hub AGENTS.md targets 3000 words"
+ },
+ {
+  "id": "doc-prose.page-words-counted",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "            metrics[WORDS] = float(len(text.split()))",
+  "replace": "            metrics[WORDS] = 0.0",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "the page ceiling needs every page's real word count"
+ },
+ {
+  "id": "doc-prose.page-word-limit",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "PAGE_WORDS = 3000",
+  "replace": "PAGE_WORDS = 3001",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "a page holds at most 3000 words"
+ },
+ {
+  "id": "doc-prose.words-row-only-falls",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    if row is not None and now > max(row, limit):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "a long page that grows past its words row is the regression the row exists to stop"
+ },
+ {
+  "id": "doc-prose.words-fall-recorded",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    if row is not None and row > limit and now < row:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "a words row left above its page lets the page grow back"
+ },
+ {
+  "id": "doc-prose.older-census-reports",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    strict = hub or WORDS in star",
+  "replace": "    strict = True",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "a consumer's hub pin bump must not turn its existing long pages red"
+ },
+ {
+  "id": "doc-prose.star-row-binds",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    strict = hub or WORDS in star",
+  "replace": "    strict = hub",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "once a consumer seeded the limit, a new page over it must fail"
+ },
+ {
+  "id": "doc-prose.hub-always-binds",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    strict = hub or WORDS in star",
+  "replace": "    strict = WORDS in star",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k hub_words",
+  "why": "the hub holds every page to the limit with or without the all-pages row"
+ },
+ {
+  "id": "doc-prose.star-row-capped",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    if set(star) - {WORDS} or star.get(WORDS, 0) > PAGE_WORDS:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "an all-pages row above 3000 would raise the ceiling for every page"
+ },
+ {
+  "id": "doc-prose.star-row-not-stale",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "page for page, metric in census if page != ALL_PAGES and metric",
+  "replace": "page for page, metric in census if metric",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "the all-pages row measures no page and must not read as stale"
+ },
+ {
+  "id": "doc-prose.seed-words-keeps-rows",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "if WORDS in values and (page, WORDS) not in census and values[WORDS]",
+  "replace": "if WORDS in values and values[WORDS]",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "--seed-words must never raise a row the census already holds"
+ },
+ {
+  "id": "doc-prose.seed-words-once",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    if (ALL_PAGES, WORDS) in census:\n        raise CensusError",
+  "replace": "    if False:\n        raise CensusError",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "a second --seed-words would record today's growth as the new row"
+ },
+ {
+  "id": "doc-prose.seed-words-only-over",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "            if metric != WORDS or value > word_limit(page, {}, hub)}",
+  "replace": "            if True}",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "--seed writes words rows only for pages over the limit; the rest ride the all-pages row"
+ },
+ {
+  "id": "doc-prose.write-drops-met-words-row",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "    rows = {key: value for key, value in rows.items() if key[1] != WORDS or value > word_limit(key[0], census, hub)}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k agents",
+  "why": "a words row within the limit would let the page grow back to it"
+ },
+ {
+  "id": "doc-prose.write-keeps-star-row",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "        rows[(ALL_PAGES, WORDS)] = census[(ALL_PAGES, WORDS)]",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
+  "why": "--write must keep the all-pages row, which measures no page"
+ },
+ {
+  "id": "agents-drift.pages-units",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    body, where, path = listing(root, \"units\", body)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "with [agents] units set, the page must carry the unit list"
+ },
+ {
+  "id": "agents-drift.pages-workflows",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    body, where, path = listing(root, \"workflows\", body)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "with [agents] workflows set, the page must carry the workflow and script list"
+ },
+ {
+  "id": "agents-drift.pages-linked",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if page is not None and not links(page, sections(agents).get(number, \"\")):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a section that hands its list to a page must link it, or readers never find the list"
+ },
+ {
+  "id": "agents-drift.pages-link-is-markdown",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    return re.search(rf\"\\]\\(\\s*(?:\\./)?{re.escape(page)}(?:#[^)\\s]*)?\\s*\\)\", text) is not None",
+  "replace": "    return page in text",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a bare path is no link a reader or the site can follow"
+ },
+ {
+  "id": "agents-drift.pages-graded",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    findings += check_links(root, agents)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "the link check must run in the gate"
+ },
+ {
+  "id": "agents-drift.pages-unknown-key",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if key not in AGENTS_PAGES:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a misspelt [agents] key would silently keep the section check"
+ },
+ {
+  "id": "agents-drift.pages-must-exist",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": " or not os.path.isfile(os.path.join(root, page)):",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a page that is not there must stop the gate with its name",
+  "id": "cross-build.autopilot-seen-pair-skipped",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    [ ! -e \"${AP_STATE}/attempts/${tip}.${arch}\" ] || continue",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a (commit, arch) the loop already built must not be retried until develop moves"
+ },
+ {
+  "id": "cross-build.autopilot-publishing-arch-skipped",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    if ap_publish_busy \"${arch}\"; then continue; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the next chain must not rebuild a wrapper tag its publish unit is still pushing"
+ },
+ {
+  "id": "cross-build.autopilot-publish-pins-gated-digest",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if [ \"${now}\" != \"${AP_DIGEST}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "only the image the chain gated may ship; a tag that moved is refused"
+ },
+ {
+  "id": "cross-build.autopilot-publish-env-gate",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if ! ap_image_env_gate \"${tag}\" \"${AP_ARCH}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a --no-push chain never runs the manifest lane's image-env gate, so the publish must"
+ },
+ {
+  "id": "cross-build.autopilot-push-failure-is-red",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    ap_record publish-failed \"${AP_SHA}\" \"${AP_ARCH}\" \"push of ${tag} failed\"\n    return 1",
+  "replace": "    ap_record publish-failed \"${AP_SHA}\" \"${AP_ARCH}\" \"push of ${tag} failed\"\n    return 0",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a failed push must fail the unit and record nothing as published"
+ },
+ {
+  "id": "cross-build.autopilot-index-waits-for-every-arch",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    [ -s \"${AP_STATE}/published/${1}.${arch}\" ] || return 1",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the index must not move before every arch of the commit is pushed, or the completeness gate sees a shrink"
+ },
+ {
+  "id": "cross-build.autopilot-stop-file-ends-loop",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  [ ! -e \"${AP_STATE}/stop\" ] || return 1\n  [ \"${AP_DRY}\" = 1 ] || ap_reap",
+  "replace": "  [ \"${AP_DRY}\" = 1 ] || ap_reap",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a stop request must end the loop before the next chain starts"
+ },
+ {
+  "id": "cross-build.autopilot-dry-run-builds-nothing",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if [ \"${AP_DRY}\" = 1 ]; then\n    log \"[autopilot] [DRY RUN] tip",
+  "replace": "  if false; then\n    log \"[autopilot] [DRY RUN] tip",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a dry run must not record an attempt, move the rotation or start a chain"
+ },
+ {
+  "id": "cross-build.autopilot-reap-keeps-live-publish",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "      keep=\"${keep}${tree}\"$'\\n'\n      continue",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a worktree its publish unit still runs from must survive the reaper"
+ },
+ {
+  "id": "cross-build.autopilot-run-id-per-commit",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "ap_run_id() { printf 'ap-%s' \"${1:0:12}\"; }",
+  "replace": "ap_run_id() { printf 'ap-%s' \"$$\"; }",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the three arches of one commit share a run id, or the index's coherence gate refuses them",
+  "id": "lib.build-guard-program-not-any-argument",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "      *) [[ \"${_DISK_GUARD_BUILD_SCRIPTS}\" == *\" ${1##*/} \"* ]]; return ;;",
+  "replace": "      *) [[ \"${_DISK_GUARD_BUILD_SCRIPTS}\" == *\" ${1##*/} \"* ]] && return 0; shift ;;",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a build script named after the program, as in a shellcheck argument list, is not a running build"
+ },
+ {
+  "id": "lib.build-guard-whole-name-not-text",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "      *) [[ \"${_DISK_GUARD_BUILD_SCRIPTS}\" == *\" ${1##*/} \"* ]]; return ;;",
+  "replace": "      *) [[ \"$1\" == *build-cross-* ]]; return ;;",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a -c string that only mentions the chain blocked the reclaim the chain itself asked for"
+ },
+ {
+  "id": "lib.build-guard-buildctl-needs-build",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    buildctl*) _disk_guard_has_word build \"$@\"; return ;;",
+  "replace": "    buildctl*) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a buildctl du or prune is not a build in the way"
+ },
+ {
+  "id": "lib.build-guard-pidfile-must-be-live",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "[ \"${pid}\" -gt 1 ] && kill -0 \"${pid}\" 2>/dev/null; then",
+  "replace": "[ \"${pid}\" -gt 1 ]; then",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a stale pidfile left by a killed chain would block every reclaim"
+ },
+ {
+  "id": "lib.build-guard-live-pidfile-counts",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ -n \"${chain}\" ] && [[ \"${ancestors}\" != *\" ${chain} \"* ]]; then printf 'process %s (live chain pidfile)\\n' \"${chain}\"; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "the chain's pidfile names it even when its argv does not"
+ },
+ {
+  "id": "lib.build-guard-chain-listed-once",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    case \"${ancestors} ${chain} \" in",
+  "replace": "    case \"${ancestors} \" in",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "the pidfile and the process scan must not report one chain twice"
+ },
+ {
+  "id": "lib.build-guard-missing-lifecycle-is-busy",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "|| printf 'pidfile: chain-lifecycle.sh not found beside disk-guard.sh\\n'",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a guard that cannot read the pidfile must refuse, not pass",
+  "id": "sccache.restore-action-mounts-sccache-alone",
+  "target": ".github/actions/compiler-cache-restore/action.yml",
+  "find": "default: 'sccache:/var/cache/sccache'",
+  "replace": "default: 'sccache:/var/cache/sccache ccache:/var/cache/ccache'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "a ccache mount in the default spends every consumer's cache quota on a cache no build fills"
+ },
+ {
+  "id": "sccache.restore-action-caps-sccache-alone",
+  "target": ".github/actions/compiler-cache-restore/action.yml",
+  "find": "default: 'SCCACHE_CACHE_SIZE=2G'",
+  "replace": "default: 'SCCACHE_CACHE_SIZE=2G CCACHE_MAXSIZE=2G'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "the default caps name only the cache the lanes use"
+ },
+ {
+  "id": "sccache.riscv64-lane-mounts-follow-the-action",
+  "target": ".github/workflows/container-ci-riscv64.yml",
+  "find": "default: 'sccache:/var/cache/sccache'",
+  "replace": "default: 'sccache:/var/cache/sccache ccache:/var/cache/ccache'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "the riscv64 lane's default must not drift from the action's"
+ },
+ {
+  "id": "sccache.riscv64-lane-caps-follow-the-action",
+  "target": ".github/workflows/container-ci-riscv64.yml",
+  "find": "default: 'SCCACHE_CACHE_SIZE=2G'",
+  "replace": "default: 'SCCACHE_CACHE_SIZE=2G CCACHE_MAXSIZE=2G'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "the riscv64 lane's default caps must not drift from the action's"
+ },
+ {
+  "id": "lib.mgx-image-no-ccache-mount",
+  "target": "linux/Dockerfile.amd",
+  "find": "    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH},sharing=locked \\\n",
+  "replace": "    --mount=type=cache,target=/var/cache/ccache,id=ccache-${TARGETARCH},sharing=locked \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH},sharing=locked \\\n",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "MIGraphX compiles through sccache alone; a ccache mount is a dead cache that still splits the layer key"
+ },
+ {
+  "id": "sccache.hub-build-id-names-the-rev",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "a release named for one rev but built from another hides which sccache the images run"
+ },
+ {
+  "id": "sccache.hub-iwithsysroot-in-the-key",
+  "target": "shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch",
+  "find": "take_arg!(\"-iwithsysroot\", PathBuf, CanBeSeparated, PreprocessorArgumentPath),",
+  "replace": "take_arg!(\"-iwithsysroot\", PathBuf, CanBeSeparated, PassThrough),",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "an include path outside the preprocessor arguments would hand an emcc build another sysroot's object"
+ },
+ {
+  "id": "sccache.hub-patches-are-git-am",
+  "target": "shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch",
+  "find": "From 1d21bf3fda8529bf484f745abc43ee0e8d8a9b3c Mon Sep 17 00:00:00 2001\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "build-sccache.sh applies patches with git am, which refuses a plain diff"
+ },
+ {
+  "id": "sccache.linux-installs-the-hub-build",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot",
+  "replace": "SCCACHE_LINUX_VERSION=0.21.0",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "mozilla's 0.21.0 refuses every emcc compile, so the wasm build would run uncached"
+ },
+ {
+  "id": "sccache.linux-base-is-its-own-key",
+  "target": "linux/scripts/01-core/base-image.sh",
+  "find": "local url=\"${SCCACHE_LINUX_DOWNLOAD_BASE}${ver}",
+  "replace": "local url=\"${SCCACHE_DOWNLOAD_BASE}${ver}",
+  "test": "bash linux/scripts/tests/test-sccache-pinned-install.sh",
+  "why": "the shared base is Windows' mozilla release, where no hub-id asset exists"
+ },
+ {
+  "id": "sccache.host-accepts-the-hub-id",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "'^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9a-f]{7}-[a-z0-9]+)?$'",
+  "replace": "'^[0-9]+\\.[0-9]+\\.[0-9]+$'",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "the host installer would refuse the pin every Linux image installs"
+ },
+ {
+  "id": "sccache.host-readback-folds-separators",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "| head -n 1 | tr '+-' '..' || true)",
+  "replace": "| head -n 1 || true)",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "the hub build prints 0.21.0+3d067ce.x, so the read-back would call a good install a failure"
+ },
+ {
+  "id": "lib.onnx-wasm-emcc-through-the-resolver",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "export EM_COMPILER_WRAPPER\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "an unexported wrapper never reaches emcc, and the wasm RUN compiles thousands of objects uncached"
+ },
+ {
+  "id": "lib.onnx-wasm-no-uncached-fallback",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "EM_COMPILER_WRAPPER=\"$(compiler_cache_launcher)\" || exit $?\n",
+  "replace": "EM_COMPILER_WRAPPER=\"$(compiler_cache_launcher)\" || true\n",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "sccache is mandatory, so a wasm build without it must fail rather than compile thousands of objects uncached"
+ },
+ {
+  "id": "lib.onnx-wasm-launcher-env-in-this-shell",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "compiler_cache_launcher_env || exit $?\nEM_COMPILER_WRAPPER=",
+  "replace": "EM_COMPILER_WRAPPER=",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "the server address set inside the launcher's command substitution never reaches the compiles"
+ },
+ {
+  "id": "linux-lane.hub-preflight-not-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  preflight:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
+  "replace": "  preflight:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "preflight costs every pull request its full round again, which the nightly run already grades"
+ },
+ {
+  "id": "linux-lane.hub-mutations-not-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  mutations:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
+  "replace": "  mutations:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nine mutation shards on every pull request are the cost the nightly model removes"
+ },
+ {
+  "id": "linux-lane.hub-callable",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  workflow_dispatch:\n  workflow_call:\n",
+  "replace": "  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nightly.yml cannot call a lane without workflow_call, and the whole run fails at start"
+ },
+ {
+  "id": "linux-lane.hub-no-push",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "on:\n  pull_request:\n",
+  "replace": "on:\n  push:\n    branches: [main, develop]\n  pull_request:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to develop or main would run preflight and the shards again on a commit the nightly run grades"
+ },
+ {
+  "id": "docs-site.hub-site-not-on-pr",
+  "target": ".github/workflows/docs.yml",
+  "find": "    if: github.event_name != 'pull_request'\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the site build pulls the family image on every pull request, which the nightly run already builds"
+ },
+ {
+  "id": "docs-site.hub-publishes-nightly",
+  "target": ".github/workflows/docs.yml",
+  "find": "      publish-on-schedule: true\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "without develop pushes the hub's develop site would never be published again"
+ },
+ {
+  "id": "release.hub-nightly-local-gate",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    uses: ./.github/workflows/nightly-gate.yml\n",
+  "replace": "    uses: Kataglyphis/ANTfrastructure/.github/workflows/nightly-gate.yml@develop\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a dispatch on a hub branch must grade that branch's gate, not develop's"
+ },
+ {
+  "id": "release.hub-nightly-docs-after-linux",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    needs: [changed, linux-x64]\n",
+  "replace": "    needs: changed\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a docs lane beside a red Linux lane publishes a site of a commit that failed"
+ },
+ {
+  "id": "release.hub-nightly-verdict-always",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    if: always()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict skipped after a red lane reads as passed on main"
+ },
+ {
+  "id": "release.hub-nightly-verdict-needs-every-lane",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    needs: [changed, linux-x64, docs, windows-x64]\n",
+  "replace": "    needs: [changed, linux-x64, docs]\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a lane the verdict does not need can fail while the verdict is green"
+ },
+ {
+  "id": "release.hub-nightly-retried",
+  "target": ".github/workflows/retry-disk-refusal.yml",
+  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly · develop when it moved\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a disk refusal in the nightly docs lane would leave develop red until the next night"
+ },
+ {
+  "id": "windows-lane.hub-callable",
+  "target": ".github/workflows/windows-x64.yml",
+  "find": "  workflow_dispatch:\n  workflow_call:\n",
+  "replace": "  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nightly.yml cannot call the Windows lane without workflow_call, and the whole run fails at start"
+ },
+ {
+  "id": "windows-lane.hub-no-push",
+  "target": ".github/workflows/windows-x64.yml",
+  "find": "on:\n  workflow_dispatch:\n",
+  "replace": "on:\n  push:\n    branches: [develop]\n  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to develop would take a windows-2025 runner per merge again"
+ },
+ {
+  "id": "release.hub-nightly-windows-gated",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    if: needs.changed.outputs.run == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/windows-x64.yml\n",
+  "replace": "    permissions:\n      contents: read\n    uses: ./.github/workflows/windows-x64.yml\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "an unmoved develop would take a windows-2025 runner every night for a verdict it copies anyway"
+ },
+ {
+  "id": "host.reclaim-build-trees-run-at-any-free-space",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    say \"step ${step#reclaim_} (age-based: runs at any free space)\"",
+  "replace": "    if floor_met; then break; fi",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a timer that waits for a full disk lets finished build trees fill it first"
+ },
+ {
+  "id": "host.reclaim-build-trees-age-the-whole-tree",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "find \"${tree}\" -newermt",
+  "replace": "find \"${tree}\" -maxdepth 0 -newermt",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a build writes deep inside its tree, so the top folder's own mtime calls a live tree stale"
+ },
+ {
+  "id": "host.reclaim-build-trees-keep-fresh",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      [ -z \"${newest}\" ] || continue",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a fresh tree can belong to a build that pauses between steps"
+ },
+ {
+  "id": "host.reclaim-build-trees-default-age-3-days",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "BUILD_TREE_AGE_DAYS=3",
+  "replace": "BUILD_TREE_AGE_DAYS=30",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a month of one-off build trees filled the disk before"
+ },
+ {
+  "id": "host.reclaim-build-trees-skip-mounted-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "    if volume_in_use \"${volume}\" \"${dir}\" \"${mounts}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a container that started after the busy check may be writing into the volume"
+ },
+ {
+  "id": "host.reclaim-build-trees-unreadable-mounts-keep",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if ! mounts=\"$(running_mounts)\"; then",
+  "replace": "  if ! mounts=\"$(running_mounts || true)\"; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "mounts that cannot be read may hide a container using the volume"
+ },
+ {
+  "id": "host.reclaim-build-trees-only-build-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "grep -e '-build$' || true",
+  "replace": "cat",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "other volumes hold caches and data that are not one tree per build"
+ },
+ {
+  "id": "host.reclaim-build-trees-named-volumes-replace-the-match",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if [ \"${#BUILD_VOLUMES[@]}\" -gt 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "--build-volume must limit the step to the volumes the caller names"
+ },
+ {
+  "id": "host.reclaim-build-trees-dry-run-removes-nothing",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      if [ \"${DRY}\" = 1 ]; then\n        say \"would remove stale build tree",
+  "replace": "      if false; then\n        say \"would remove stale build tree",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a dry run that deletes is the one outcome a preview must rule out"
+ },
+ {
+  "id": "host.reclaim-build-trees-age-must-be-positive",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  _disk_guard_positive_integer \"${BUILD_TREE_AGE_DAYS}\" || usage",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "an age of zero reclaims a tree a build is writing right now"
+ },
+ {
+  "id": "host.reclaim-build-trees-beside-unrelated-containers",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      \"container \"*|\"containers: \"*) ;;",
+  "replace": "      __never__) ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a long-running service container would block the step for good, and the trees fill the disk"
+ },
+ {
+  "id": "host.reclaim-build-process-stops-every-step",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "      *) return 1 ;;\n    esac\n  done <<< \"$1\"",
+  "replace": "      *) ;;\n    esac\n  done <<< \"$1\"",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a running build may be writing the very tree the age check calls stale"
+ },
+ {
+  "id": "host.reclaim-container-skips-floor-steps",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  if [ -n \"${busy}\" ]; then\n    say \"SKIPPED the floor-driven steps",
+  "replace": "  if false; then\n    say \"SKIPPED the floor-driven steps",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "the floor-driven steps delete layers and images a running container may use"
+ },
+ {
+  "id": "host.reclaim-keeps-build-volumes",
+  "target": "linux/host-config/reclaim-build-space.sh",
+  "find": "  case \"$1\" in *-build) return 0 ;; esac",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a full disk must not wipe a whole build volume; its stale trees go by age instead"
+ },
+ {
+  "id": "host.wsl-compact-room-needs-reserve",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "$needBytes = $holeBytes + $ReserveBytes",
+  "replace": "$needBytes = $holeBytes",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "clearing the sparse flag must leave the reserve free, not just fit the holes"
+ },
+ {
+  "id": "host.wsl-compact-room-guard-refuses",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "Ok = ($FreeBytes -ge $needBytes)",
+  "replace": "Ok = $true",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "the free-space guard must refuse a drive that cannot take the filled holes"
+ },
+ {
+  "id": "host.wsl-compact-native-stderr-is-output",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "    $ErrorActionPreference = 'Continue'\n    $output",
+  "replace": "    $output",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "wsl's stderr note must not stop a 5.1 run whose exit code is 0"
+ },
+ {
+  "id": "host.wsl-compact-native-exit-code-decides",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if ($exitCode -ne 0) { throw",
+  "replace": "if ($exitCode -lt 0) { throw",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "a native step with a non-zero exit code must fail the run"
+ },
+ {
+  "id": "host.wsl-compact-wait-has-deadline",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if ((Get-Date) -ge $deadline) { throw",
+  "replace": "if ($false) { throw",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "the WSL stop wait must give up at its deadline"
+ },
+ {
+  "id": "host.wsl-compact-running-counts-known-names",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "Where-Object { $Known -contains $_ })",
+  "replace": "Where-Object { $_ })",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "wsl's no-distro sentence must not count as a running distro"
+ },
+ {
+  "id": "host.wsl-compact-strips-long-path-prefix",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "$basePath = $basePath -replace '^\\\\\\\\\\?\\\\', ''",
+  "replace": "$basePath = $basePath",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "diskpart and Get-Item do not take the registry's long-path form"
+ },
+ {
+  "id": "host.wsl-compact-unknown-distro-refused",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if ($match.Count -ne 1) { throw",
+  "replace": "if ($match.Count -gt 1) { throw",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "an unknown distro must be refused, not resolved to nothing"
+ },
+ {
+  "id": "host.elevation-guard-refuses-non-admin",
+  "target": "windows/scripts/modules/WindowsHostElevation.Common.psm1",
+  "find": "if (-not $Principal.IsInRole(",
+  "replace": "if ($false -and -not $Principal.IsInRole(",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "a process outside the Administrators role must be refused before it touches a disk"
+ },
+ {
+  "id": "host.elevation-guard-asks-the-admin-role",
+  "target": "windows/scripts/modules/WindowsHostElevation.Common.psm1",
+  "find": "IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)",
+  "replace": "IsInRole([Security.Principal.WindowsBuiltInRole]::User)",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "the guard must ask for the Administrators role, not any role the user holds"
+ },
+ {
+  "id": "host.elevation-guard-clear-disk-space-wired",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "    Assert-HostAdministrator -Message 'Administrator rights are required.'",
+  "replace": "    Write-Verbose 'Administrator rights are required.'",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "the sanctioned disk reclaim must stay behind the shared elevation guard"
+ },
+ {
+  "id": "host.elevation-guard-compact-wsl-disk-wired",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if (-not $WhatIfPreference) { Assert-HostAdministrator -Message",
+  "replace": "if (-not $WhatIfPreference) { Write-Verbose -Message",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "the WSL compact must stay behind the shared elevation guard"
+ },
+ {
+  "id": "actions.container-marker-log-branch",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "\"${{ inputs.log-file }}\")\"\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "replace": "\"${{ inputs.log-file }}\")\"\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "a lane with a log file would run the consumers' guarded entry scripts without the marker, and they refuse"
+ },
+ {
+  "id": "actions.container-marker-plain-branch",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "replace": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "a lane without a log file would run the consumers' guarded entry scripts without the marker, and they refuse"
+ },
+ {
+  "id": "actions.container-marker-caller-wins",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n            ${{ inputs.extra-args }} \\\n",
+  "replace": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            ${{ inputs.extra-args }} \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "docker keeps the last -e, so a marker after extra-args overrides a caller that sets its own value"
+ },
+ {
+  "id": "linux-lane.ci-tests-step-in-the-image",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "        id: tests\n        uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop\n",
+  "replace": "        id: tests\n        run: bash scripts/linux/ci_tests.sh\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "an entry script on the bare runner has neither the image nor the marker, and the consumer refuses it"
+ },
+ {
+  "id": "mutations.workflow-in-image-gets-the-marker",
+  "target": ".github/workflows/mutation-gates.yml",
+  "find": "docker run --init --rm -e KATAGLYPHIS_IN_CONTAINER=1 -v",
+  "replace": "docker run --init --rm -v",
+  "test": "bash linux/scripts/tests/test-mutation-workflow.sh",
+  "why": "an in-image recipe that runs a consumer's guarded entry script would be refused"
+ },
+ {
+  "id": "mutations.workflow-bare-runner-gets-no-marker",
+  "target": ".github/workflows/mutation-gates.yml",
+  "find": "          runner=()\n",
+  "replace": "          runner=()\n          export KATAGLYPHIS_IN_CONTAINER=1\n",
+  "test": "bash linux/scripts/tests/test-mutation-workflow.sh",
+  "why": "the marker on the bare runner would claim a container that is not there"
+ },
+ {
+  "id": "lint-gates.hook-push-container-wraps",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "if [ -f \"${_container}\" ]; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "replace": "if false; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "project tools run in the CI image; on the host the consumers' guarded wrapper refuses and every push stops"
+ },
+ {
+  "id": "lint-gates.hook-push-container-bare-branch",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "elif [ -f \"${_container}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "a host path to the aggregator names nothing inside the container"
+ },
+ {
+  "id": "lint-gates.hook-container-relative-path",
+  "target": "linux/scripts/lib/consumer-hook-container.sh",
+  "find": "\"${here}\"/*) printf '%s\\n' \"${full#\"${here}\"/}\" ;;",
+  "replace": "\"${here}\"/*) printf '%s\\n' \"${full}\" ;;",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
+  "why": "the container mounts the repository elsewhere, so only a path relative to its root resolves there"
+ },
+ {
+  "id": "lint-gates.hook-push-container-hub-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "_rel=\"$(hook_repo_relative pre-push \"the hub\" \"${_hub}\")\" || exit 1",
+  "replace": "_rel=\"$(hook_repo_relative pre-push \"the hub\" \"${_hub}\")\" || _rel=\"${_hub}\"",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "a hub outside the repository is not mounted; the push must stop by name, not fail inside the container"
+ },
+ {
+  "id": "sccache.cerbero-shim-execs-the-launcher",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "exec \"${launcher}\" \"$@\"\nSHIM",
+  "replace": "exec /usr/bin/env \"$@\"\nSHIM",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "a shim that runs the compiler itself leaves every cerbero compile uncached"
+ },
+ {
+  "id": "sccache.cerbero-shim-refuses-ccache-commands",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "case \"${1:-}\" in \"\"|-*) printf",
+  "replace": "case \"${1:-}\" in \"\") printf",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "ccache -s or --version reaching sccache would be misread as ccache's own answer"
+ },
+ {
+  "id": "sccache.cerbero-shim-needs-the-resolver",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": " || ! declare -F setup_sccache >/dev/null; then",
+  "replace": "; then",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "without setup_sccache cerbero's cargo would compile uncached with no error"
+ },
+ {
+  "id": "sccache.cerbero-opt-out-writes-no-shim",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "    [ -n \"${launcher}\" ] || return 0\n    q=",
+  "replace": "    q=",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "under USE_SCCACHE=0 a shim would exec an empty launcher for every compile"
+ },
+ {
+  "id": "sccache.cerbero-use-ccache-keyed-on-the-shim",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "[ -z \"${CERBERO_CACHE_LAUNCHER}\" ] || CERBERO_USE_CCACHE=True\n",
+  "replace": "CERBERO_USE_CCACHE=True\n",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "use_ccache on without a shim sends cerbero to the distro ccache"
+ },
+ {
+  "id": "sccache.cerbero-shim-first-on-path",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "export PATH=\"${CERBERO_CACHE_SHIM_DIR}:${PATH}\"",
+  "replace": "export PATH=\"${PATH}:${CERBERO_CACHE_SHIM_DIR}\"",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "behind /usr/bin the distro ccache wins and sccache never sees a compile"
+ },
+ {
+  "id": "sccache.cerbero-cargo-through-the-launcher",
+  "target": "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh",
+  "find": "    setup_sccache || exit 1\n    [ -z",
+  "replace": "    [ -z",
+  "test": "bash linux/scripts/tests/test-cerbero-compiler-cache.sh",
+  "why": "gst-plugins-rs's cargo would run with RUSTC_WRAPPER unset and compile uncached"
+ },
+ {
+  "id": "lint-gates.hook-container-outside-refused",
+  "target": "linux/scripts/lib/consumer-hook-container.sh",
+  "find": "      return 1 ;;",
+  "replace": "      printf '%s\\n' \"$3\" ;;",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
+  "why": "a path outside the repository is not mounted; the hook must stop by name, not fail inside the container"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-wraps",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "if [ -f \"${_container}\" ]; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "replace": "if false; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "project tools run in the CI image; on the host the consumers' guarded wrapper refuses and every commit stops"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-bare-branch",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "elif [ -f \"${_container}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a host path to the aggregator names nothing inside the container"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-hub-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "_rel=\"$(hook_repo_relative pre-commit \"the hub\" \"${_hub}\")\" || exit 1",
+  "replace": "_rel=\"$(hook_repo_relative pre-commit \"the hub\" \"${_hub}\")\" || _rel=\"${_hub}\"",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a hub outside the repository is not mounted; the commit must stop by name, not fail inside the container"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-index-relative",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "if [ -n \"${_index}\" ] && [ -f \"${_container}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a host path to the index names nothing inside the container, and git commit -a keeps its index in a lock file only there"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-index-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "\"this commit's index\" \"${_index}\")\" || exit 1",
+  "replace": "\"this commit's index\" \"${_index}\")\" || true",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a linked worktree keeps its index outside the repository; without it the staged checks would grade another index"
+ },
+ {
+  "id": "lint-gates.hook-container-physical-spelling",
+  "target": "linux/scripts/lib/consumer-hook-container.sh",
+  "find": "  here=\"$(pwd -P)\"\n",
+  "replace": "  here=\"$(pwd)\"\n",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container -k commit_container -k paths",
+  "why": "a root reached through a symlink, or named C:/... by native git, would never match the path it holds, and every hook would stop",
   "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage"
  },
  {
@@ -79900,9 +81165,9 @@
  },
  {
   "id": "mutations.lane-flag-needs-windows",
-  "target": "docs/scripts/verify_mutations.py",
-  "find": "    if args.windows_lane and not ON_WINDOWS:",
-  "replace": "    if False:",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "(windows_lane and not ON_WINDOWS, ",
+  "replace": "(False, ",
   "test": "bash linux/scripts/tests/test-mutation-lane.sh",
   "why": "--windows-lane on Linux would run Pester suites that skip there and fail every recipe"
  },

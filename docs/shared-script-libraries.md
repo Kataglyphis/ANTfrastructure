@@ -1426,14 +1426,16 @@ bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . -- bash scri
 
 `<repo-root> [--engine docker|nerdctl] [--image REF] [--platform ...] [--workdir ...]
 [--mount-hub-scripts] [--name N] [--user U[:G]] [--keep] [--volume NAME:/PATH]... [--env NAME=VALUE]...
-[--privileged] [--secret-file FILE] [--memory SIZE] [--cpus N] -- <command...>`.
+[--privileged] [--secret-file FILE | --no-s3-level] [--no-sccache-volume] [--memory SIZE] [--cpus N] -- <command...>`.
 
 It replaces the hand-typed `docker run` that had drifted across consumer READMEs. The image comes
 from `ci-image-ref.sh`. The checkout is mounted at `/workspace`, and every directory is a git
 `safe.directory`. The engine is `nerdctl` when present, else `docker`; under nerdctl the run adds
 `--security-opt apparmor=unconfined`. `--image REF` replays an explicit image; record proof with a digest.
 
-`--secret-file FILE` mounts the sccache key file read-only at `/run/secrets/sccache_s3`, where the image's compile launcher reads the S3 level. The file must be mode 600. The command then runs in a subshell and the run ends with `/opt/scripts/core/sccache-s3-level.sh drain`, so the uploads the server still queues reach the bucket before the container exits; a failed drain fails the run. Without the option the run carries neither the mount nor the drain. `tests/test-run-in-ci-image-secret.sh` covers the mount, the drain and both refusals over a fake engine.
+`--secret-file FILE` mounts the sccache key file read-only at `/run/secrets/sccache_s3`, where the image's compile launcher reads the S3 level. The file must be mode 600. The command then runs in a subshell and the run ends with `/opt/scripts/core/sccache-s3-level.sh drain`, so the uploads the server still queues reach the bucket before the container exits; a failed drain fails the run. With the level on, the container first starts the sccache server with it. A server that the first compile autostarts has no S3 level, and the drain would fail the run. `tests/test-run-in-ci-image-secret.sh` covers the mount, the drain and both refusals over a fake engine.
+
+**Both sccache levels by default** ([the standard](sccache-standard.md#local-container-runs)). Without `--secret-file` the runner mounts the host's key file the same way when it exists. That is `KATAGLYPHIS_SCCACHE_S3_FILE`, else `${XDG_CONFIG_HOME:-~/.config}/kataglyphis/sccache-s3.env`. A key file that is not mode 600 fails the run. `--no-s3-level` or `KATAGLYPHIS_SCCACHE_S3=off` leaves it out, and `--secret-file` with `--no-s3-level` is refused. Through wslc the key file is skipped and the start line says why. With no caller volume at `SCCACHE_DIR` (default `/var/cache/sccache`), the named volume `<checkout directory, lowercased>-sccache` is mounted there. `--no-sccache-volume` leaves it out. Without a caller's `--env RUSTC_WRAPPER=…`, the container points `RUSTC_WRAPPER` at the guarded launcher. It takes the image's `/opt/scripts/core/sccache-launcher.sh`, else the checkout's `third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh`, else none. cc-rs wraps only a wrapper named `sccache`, so a build script's C compiles stay direct. `KATAGLYPHIS_IN_CONTAINER=1` reaches the run unless the caller passes its own. One stderr line names all of it, beginning `run-in-ci-image.sh: sccache: disk level …, S3 level on|off (<reason>)`. `tests/test-run-in-ci-image-defaults.sh` covers the defaults.
 
 `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'` are exported by the script rather
 than documented for the reader: from Git Bash, MSYS rewrites anything that looks
@@ -1504,8 +1506,8 @@ and holds a local copy of the CI image, it also writes 256 MB under `--memory 64
 137, and the same write under `1g` must pass. When either is missing, as inside the CI image (no engine) or on a fresh CI runner (no local
 copy), the case prints SKIP.
 
-CI workflow steps keep using the `run-in-linux-container` composite action; this
-is for everything that is not a workflow step.
+CI workflow steps keep using the `run-in-linux-container` composite action, which passes the
+same `KATAGLYPHIS_IN_CONTAINER=1`; this is for everything that is not a workflow step.
 
 ### `ci-image-ref.sh` — the family CI image reference
 

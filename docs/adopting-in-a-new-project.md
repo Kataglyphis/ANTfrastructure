@@ -80,7 +80,7 @@ git submodule update --remote --merge third_party/ANTfrastructure
 ```
 
 A bare `git submodule update --remote` is forbidden in this family (`AGENTS.md`
-§ Dependency Updates). `--remote` follows the `branch =` that `.gitmodules` declares for the
+§ Rules for every family repository). `--remote` follows the `branch =` that `.gitmodules` declares for the
 submodule. Commit the pointer with the consuming change and push the hub's `develop` first (§ 0).
 
 ### Putting every checkout on its branch
@@ -764,7 +764,7 @@ for a purely lexical preference. Match the repo you are in.
 
 `set -euo pipefail` applies to **entry points**, not to sourced libraries: a file-scope `set -e`
 in a library leaks into whoever sources it. The hub's own libraries follow the same rule
-(`AGENTS.md` § Development Rules).
+(`AGENTS.md` § Scripts and shared code).
 
 ### Reach for these before writing a helper
 
@@ -887,6 +887,16 @@ That directory holds a `pre-commit` and a `pre-push`. Each calls the repo's own
 |---|---|---|
 | `pre-commit` | `<wrapper> --staged --index <the index of this commit>`: the large-file check (only when the wrapper passes `--ratchets`) and the secret scan over the staged blobs ([the staged checks](shared-script-libraries.md#the-staged-checks---staged)) | 2.4 to 3.0 s, one staged file in a clone of OxidANT; 5 to 16 s in a clone of OrchestrANT with all four cores busy |
 | `pre-push` | `<wrapper>`, the full gates, then `scripts/linux/pre-push-checks.sh` when the repo has that file | 127 to 188 s in the clone of OxidANT and 47 to 84 s in the one of OrchestrANT, beside other builds |
+
+**Both hooks run their gates in the CI image** when the repo has `scripts/linux/run-in-container.sh`.
+The push hook runs `bash scripts/linux/run-in-container.sh bash scripts/linux/run-lint-gates.sh`. The
+commit hook adds `--staged --index <index>`. Project tools run in the CI container, never on the host.
+The consumers' entry scripts refuse a host run without `KATAGLYPHIS_IN_CONTAINER=1`. So the runner must
+set it, and run its arguments from the repository root. The container sees only the repository. So
+the index goes by its path inside it, and so does the aggregator when there is no wrapper, with `.` as
+the root. An index or a hub outside the repository stops the hook by name. A linked worktree keeps its
+index there. A repo without the runner keeps the host run. Tests: `test-consumer-hooks.sh`. Recipes:
+`lint-gates.hook-push-container-*`, `lint-gates.hook-commit-container-*`, `lint-gates.hook-container-*`.
 
 The commit hook leaves every whole-tree gate to the push, mutation staleness included. Both check
 shell line endings: the commit hook the staged bytes, the push hook the working tree.
