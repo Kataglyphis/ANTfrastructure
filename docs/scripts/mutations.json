@@ -79796,9 +79796,9 @@
  },
  {
   "id": "linker-select.cpython-one-llvm-version",
-  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
-  "find": "    if ($versions.Count -ne 1) { throw \"CPython: $ClangCl needs one resource directory",
-  "replace": "    if ($versions.Count -lt 1) { throw \"CPython: $ClangCl needs one resource directory",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
+  "find": "    if ($versions.Count -ne 1) { throw \"${Label}: $ClangCl needs one resource directory",
+  "replace": "    if ($versions.Count -lt 1) { throw \"${Label}: $ClangCl needs one resource directory",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
   "why": "two resource directories leave the toolset's header version a guess."
  },
@@ -80041,5 +80041,29 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
   "why": "a default CMake build linked by link.exe passes"
+ },
+ {
+  "id": "linker-select.flet-rsp-toolset",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "-Value '/p:PlatformToolset=ClangCL'",
+  "replace": "-Value '/p:Configuration=Release'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "Flutter's generator keeps the MSVC toolset, so flet.exe and its plugins link with link.exe"
+ },
+ {
+  "id": "linker-select.flet-image-llvm",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "Invoke-WithProcessEnvironment -Environment (Get-ClangClToolsetEnvironment -Label 'Flet client') -ScriptBlock {",
+  "replace": "& {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "the ClangCL toolset compiles the client with VS's bundled LLVM, not the image's"
+ },
+ {
+  "id": "linker-select.flet-rich-gate",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "    Assert-LldLinkedModule -BuildDir $exe.Directory.FullName -Label 'Flet client' -Include 'flet.exe', '*_plugin.dll'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "a plugin link.exe linked ships in the client unnoticed"
  }
 ]

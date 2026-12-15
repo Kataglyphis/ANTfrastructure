@@ -1,5 +1,4 @@
-# PEs MSVC's link.exe linked that the chain does not build, by origin; Get-RichHeaderFinding fails every other one.
-# See docs/windows-cross-builds.md § The image-wide Rich-header gate
+# PEs link.exe linked that the chain does not build, by origin: docs/windows-cross-builds.md § The image-wide Rich-header gate
 @{
     Prebuilt = @(
         @{ Path = 'C:\Boot\*'; Origin = 'Windows Server Core base image' }

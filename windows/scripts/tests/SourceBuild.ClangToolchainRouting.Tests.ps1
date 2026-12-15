@@ -1,6 +1,7 @@
 #requires -Version 7.0
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
+Import-TestRepoModule -Name 'WindowsTargetArch.Common'
 # Each build that would fall back to MSVC's cl, link or lib names the LLVM tool instead; docs/windows-cross-builds.md § clang-cl everywhere.
 
 Describe 'GStreamer meson archives with llvm-lib' {
@@ -57,7 +58,7 @@ Describe 'CPython builds with the image''s LLVM, not VS''s' {
             $prelude = 'param($Seen); function Get-CpythonPcbuildArguments { param($SourceDir, $Platform) @(''-p'', $Platform) }; ' +
                 'function cmd { $Seen.Add("$env:LLVMInstallDir|$env:LLVMToolsVersion|$args"); $global:LASTEXITCODE = 0 }'
             Invoke-WithProcessEnvironment -Environment @{ LLVMInstallDir = 'prior'; PATH = "$d\llvm\bin;$env:PATH" } -ScriptBlock {
-                Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsSourceBuild.Common.psm1' -FunctionName Invoke-CpythonPcbuild, Get-CpythonLlvmEnvironment `
+                Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsSourceBuild.Common.psm1' -FunctionName Invoke-CpythonPcbuild `
                     -Prelude $prelude -ArgumentList @(, $seen) -BodyArgumentList @($seen, $d) -Body { param($log, $root)
                     Invoke-MutCpythonPcbuild -SourceDir "$root\src" -Platform ARM64 6>$null
                     Assert-Equal "$root\llvm|23|/c cd /d $root\src && PCbuild\build.bat -p ARM64" $log[0] 'build.bat sees the image LLVM'

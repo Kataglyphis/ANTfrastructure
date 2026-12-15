@@ -1423,6 +1423,7 @@ A build system that is not told otherwise picks MSVC's tool, so each one is told
 | scikit-build-core (tvm-ffi, a fresh TVM wheel tree) | `cl.exe`, which Ninja finds first | `CC`/`CXX=clang-cl`; CMake then takes lld-link and llvm-lib | `SourceBuild.TvmFfiVersion.Tests.ps1` |
 | cross wheels (`Invoke-CrossWheelBuild`: consumer stages, the free-threaded twin, target sdists) | `cl.exe`, `link.exe` from VsDevCmd | `Enable-ClangClCrossShim`, which names the target; the wheel fails with a Rich header | `PythonWheel.CrossFreeThreaded.Tests.ps1` |
 | CPython (`PCbuild`, ClangCL toolset) | VS's bundled clang-cl and lld-link | `LLVMInstallDir` and `LLVMToolsVersion` from the `clang-cl` on `PATH` | `SourceBuild.ClangToolchainRouting.Tests.ps1` |
+| Flutter's Visual Studio generator (the Flet client) | `cl.exe`, `link.exe` of the generator's default toolset | a `Directory.Build.rsp` with `/p:PlatformToolset=ClangCL`, which a generated project cannot override, and the LLVM environment; `flet.exe` and the plugins fail with a Rich header | `FletClient.Install.Tests.ps1` |
 | clang-cl linking on its own (launcher, smoke probes) | `link.exe` | `CLANG_DEFAULT_LINKER=lld` in the patched LLVM | `Build.LlvmFromSource.Tests.ps1` |
 | a sub-build that names no compiler (ORT's oneDNN ExternalProject, cc-rs, a consumer's CMake) | VsDevCmd's `cl.exe` and `link.exe` | `CC`/`CXX=clang-cl` and `CC_LD`/`CXX_LD=lld-link` in `Dockerfile.base`; `dnnl.dll` fails with a Rich header | `Build.BaseRustArgs.Tests.ps1`, `SourceBuild.OrtCpuEp.Tests.ps1` |
 

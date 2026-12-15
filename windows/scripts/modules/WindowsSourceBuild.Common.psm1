@@ -661,16 +661,6 @@ function Get-CpythonPcbuildArguments {
     return @($argv + $ExtraArguments)
 }
 
-function Get-CpythonLlvmEnvironment {
-    <# .SYNOPSIS LLVMInstallDir and LLVMToolsVersion for -ClangCl's LLVM, which MSBuild's ClangCL toolset reads from the environment. #>
-    [OutputType([hashtable])]
-    param([string]$ClangCl = (Get-Command clang-cl.exe -ErrorAction Stop).Source)
-    $root = Split-Path (Split-Path $ClangCl -Parent) -Parent
-    $versions = @(Get-ChildItem -LiteralPath (Join-Path $root 'lib\clang') -Directory -ErrorAction SilentlyContinue)
-    if ($versions.Count -ne 1) { throw "CPython: $ClangCl needs one resource directory under $root\lib\clang, found $($versions.Count)" }
-    return @{ LLVMInstallDir = $root; LLVMToolsVersion = $versions[0].Name }
-}
-
 function Invoke-CpythonPcbuild {
     # Through cmd, which keeps the quoted /p: arguments whole; logs the build's wall time.
     param(
@@ -683,7 +673,7 @@ function Invoke-CpythonPcbuild {
     $kind = if ($FreeThreaded) { 'free-threaded' } else { 'GIL' }
     $clock = [Diagnostics.Stopwatch]::StartNew()
     # The ClangCL toolset otherwise compiles and links with VS's own LLVM, not the image's pinned one.
-    $llvm = Get-CpythonLlvmEnvironment
+    $llvm = Get-ClangClToolsetEnvironment -Label 'CPython'
     Write-Host "$kind CPython build: ClangCL toolset on $($llvm.LLVMInstallDir) (LLVM $($llvm.LLVMToolsVersion))"
     Invoke-WithProcessEnvironment -Environment $llvm -ScriptBlock { & cmd /c "cd /d $SourceDir && PCbuild\build.bat $($buildArgs -join ' ')" | Out-Host }
     if ($LASTEXITCODE -ne 0) { throw "CPython build.bat ($kind, -p $Platform) failed (exit $LASTEXITCODE)" }

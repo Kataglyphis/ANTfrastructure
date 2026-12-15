@@ -311,6 +311,16 @@ function Read-StreamPrefix {
     return ,$buffer
 }
 
+function Get-ClangClToolsetEnvironment {
+    <# .SYNOPSIS LLVMInstallDir and LLVMToolsVersion for -ClangCl's LLVM, which MSBuild's ClangCL toolset reads from the environment. #>
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][string]$Label, [string]$ClangCl = (Get-Command clang-cl.exe -ErrorAction Stop).Source)
+    $root = Split-Path (Split-Path $ClangCl -Parent) -Parent
+    $versions = @(Get-ChildItem -LiteralPath (Join-Path $root 'lib\clang') -Directory -ErrorAction SilentlyContinue)
+    if ($versions.Count -ne 1) { throw "${Label}: $ClangCl needs one resource directory under $root\lib\clang, found $($versions.Count)" }
+    return @{ LLVMInstallDir = $root; LLVMToolsVersion = $versions[0].Name }
+}
+
 function Assert-LldLinkedModule {
     <#
     .SYNOPSIS
@@ -798,6 +808,7 @@ Export-ModuleMember -Function @(
     'Read-PeLayout',
     'Test-PeRichHeader',
     'Assert-LldLinkedModule',
+    'Get-ClangClToolsetEnvironment',
     'Get-PeFileUnder',
     'Get-PeImportNames',
     'Get-PeExportNames',
