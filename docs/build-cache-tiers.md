@@ -930,7 +930,7 @@ today.
 > decision reads authoritative and gets followed.
 
 **sccache is the C/C++ compiler cache, and the only one.** A stage whose sccache is unusable fails;
-ccache remains only where it is the tool itself (emcc, cerbero).
+ccache remains only where it is the tool itself (cerbero).
 There is no per-language split any more, and every site resolves through ONE
 resolver: `compiler_cache_launcher()` (`01-core/common.sh:459-483`) direct
 from the 02-toolchain GCC/LLVM builds and the CMake/onnxruntime/wheelhouse
@@ -976,7 +976,7 @@ only after a detour through the config file:
   through untouched — retrying blindly would hide genuine failures. In the run
   that proved it, the guard fired 1451 times with ZERO build aborts.
 
-  ccache stays installed for emcc, cerbero and the image's consumers; no build falls back to it, and
+  ccache stays installed for cerbero and the image's consumers; no build falls back to it, and
   `probe-sccache.sh` checks each compiler shape and reports whether cache activity
   was recorded. Its sampler sums only aggregate integer executed-request,
   hit and write counters, including the older singular write label. Rates,
@@ -1363,7 +1363,7 @@ The rules:
    - Send a new call site through the resolver; never copy the decision. Copies shipped inert
      twice, so `verify-critical-fixes.sh` refuses the shapes that did it.
    - Keep the sccache mount on every heavy RUN. A ccache mount stays only where ccache is the
-     tool itself: emcc in the ONNX Runtime web build and cerbero in the Android GStreamer build.
+     tool itself: cerbero in the Android GStreamer build.
    - sccache is mandatory: prefer `01-core/sccache-launcher.sh`, accept bare `sccache`, and fail
      the stage when neither answers. Nothing falls back to ccache. `USE_SCCACHE=0` and
      `RUSTC_WRAPPER=""` are the documented opt-outs; they build uncached on purpose.
@@ -2109,14 +2109,13 @@ whose compiles never reached sccache shows a request count far below its compile
 level-1 write failed, it prints the last level, S3 or write lines of `SCCACHE_ERROR_LOG`, or says
 the log names no reason; the 2026-10-26 chain logged `3 written, 9 failed of 12` and nothing else.
 
-**The wasm build's ccache rides the level as an archive** (2026-10-29). sccache cannot cache
-emscripten at all: its clang parser refuses `-Xclang -iwithsysroot/include/fakesdl`, which emcc
-passes on every compile. The onnxruntime-web RUN therefore uses ccache (`EM_COMPILER_WRAPPER`) in
-its own dir `/var/cache/ccache/onnxruntime-web`; `40-build-wasm.sh` restores that dir from
-`ccache/onnxruntime-web-<ORT_VERSION>.tar.gz` in the bucket when the mount is empty
-(`sccache_s3_fetch`) and stores it back when the build added objects (`sccache_s3_store`), both
-SigV4 requests from the standard library with the RUN's secret. One archive per ORT version, a few
-hundred MB; the log lines are `ccache-s3| restored …`, `ccache-s3| stored …`, `ccache-stats| …`.
+**emcc goes through sccache like every other compiler.** emcc passes
+`-Xclang -iwithsysroot/include/fakesdl` on every compile, and mozilla's sccache refuses that
+argument, so each call was non-cacheable. The images install the hub's build, which parses it
+([`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)). `40-build-wasm.sh` sets
+`EM_COMPILER_WRAPPER` to `compiler_cache_launcher`'s answer, so the objects go to the disk level and
+the shared S3 level, and the drain's `sccache-stats|` line measures the RUN. The earlier ccache
+archive in the bucket (`ccache/onnxruntime-web-<ORT_VERSION>.tar.gz`) is no longer read.
 
 **A failed write is re-put from the disk level** (2026-10-29). sccache does not retry a level-1
 write: the 2026-10-29 arm64 GStreamer RUN lost 3 of 232 objects to `write close failed Unexpected
