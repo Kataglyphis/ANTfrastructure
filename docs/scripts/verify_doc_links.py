@@ -84,7 +84,10 @@ CODE_POINTER = re.compile(
 )
 
 sys.path.insert(0, str(HUB_ROOT / "linux" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gate_scope
+from consumer_doc_links import load as load_consumer_links
+from consumer_doc_links import missing as missing_consumer_targets
 from quality_allow import load_keys
 
 MD_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
@@ -440,6 +443,21 @@ def check_index_coverage(docs: dict[str, Doc], findings: list[str]) -> int:
     return checked
 
 
+def check_consumer_targets(findings: list[str]) -> int:
+    """Hub pages and headings a consumer links must stay: docs/consumer-inventory.md#hub-pages-consumers-link."""
+    # Only a hub that declares consumers has links to keep; a gate fixture declares none.
+    if not _is_hub() or not (REPO_ROOT / ".github" / "consumers.json").is_file():
+        return 0
+    try:
+        links = load_consumer_links(Path(__file__).with_name("consumer-doc-links.txt"))
+    except SystemExit as exc:
+        findings.append(f"[consumer] {exc}")
+        return 0
+    for line in missing_consumer_targets(links, REPO_ROOT):
+        findings.append(f"[consumer] {line}  (keep a stub until the consumers move)")
+    return len(links)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Verify docs cross-references.")
     ap.add_argument("--quiet", action="store_true", help="only print on failure")
@@ -481,6 +499,7 @@ def main() -> int:
     n_pages = check_index_coverage(docs, findings)
     n_pointers = check_code_pointers(docs, findings)
     n_headers = check_header_pointers(findings)
+    n_consumer = check_consumer_targets(findings)
 
     if findings:
         print(f"docs cross-reference gate: {len(findings)} finding(s)\n", file=sys.stderr)
@@ -498,7 +517,7 @@ def main() -> int:
             f"docs cross-reference gate OK: {len(docs)} pages, {n_links} links, "
             f"{n_anchors} anchors, {n_sections} {SECTION_SIGN}-refs, "
             f"{n_pages} pages index-covered, {n_pointers} code pointers, "
-            f"{n_headers} bare header pointers frozen."
+            f"{n_headers} bare header pointers frozen, {n_consumer} consumer-linked targets kept."
         )
     return 0
 

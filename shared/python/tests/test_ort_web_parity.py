@@ -11,13 +11,13 @@ import struct
 import sys
 import tempfile
 import unittest
-from unittest import mock
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 # Consumers run this file with python -I, which leaves the module's directory off sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ort_web_parity as web  # noqa: E402
+import ort_web_parity as web
 
 # main() is tested with run() patched out; the fixture keeps the real one.
 REAL_RUN = web.run
