@@ -47,6 +47,26 @@
 - A portable case now drives `Resolve-IreeBuildDir` and `Clear-IreeBuildTree` against a stale mount and root. A `New-Item` stub records each junction, since off Windows `New-Item -ItemType Junction` makes nothing and reports no error. Five entries bite there.
 - The real-junction cases moved to `SourceBuild.IreeJunction.Tests.ps1`, marked for [the Windows lane](docs/mutation-gate.md#the-windows-lane): `LinkType` reads `Junction` only on Windows. `lib.iree-bulk-check-counts-junctions` names that suite. All six bite in the CI image and on the Windows host.
 
+## 2026-12-15 — The sccache seed no longer empties the cache it reads
+
+- The first dry run of `seed-sccache-s3.sh` on the build host found 0 objects and left the chain's
+  `sccache-amd64` and `sccache-arm64` cachemounts empty. Its builds passed `--no-cache`, and BuildKit
+  0.35 resets every cache mount such a build touches. A probe on the host showed it: each `--no-cache`
+  build got a new, empty record for the same id, with or without `ro`.
+- The seed now forces its RUN with a per-run `SEED_RUN_ID` ARG instead, the nonce the Windows probes
+  use. It refuses an arch whose `sccache-<arch>` record is missing or under 1 MiB, and an empty mounted
+  cache fails the RUN. Five new mutants.
+- `linux/sccache-s3/README.md` states the 300 GiB cap and 310 GiB quota the eviction unit sets.
+
+## 2026-12-15 — A Linux host can seed the shared sccache bucket
+
+- `linux/host-config/seed-sccache-s3.sh` is the Linux counterpart of `Copy-SccacheCacheToS3.ps1`.
+  It reads the `sccache-<arch>` cachemounts in a read-only build, maps the disk layout to the S3
+  keys, skips what the bucket holds, and has `--dry-run`. It refuses beside a running chain, and
+  past half the bucket cap without `--allow-large`.
+- `test-seed-sccache-s3.sh` covers the key map, the excludes, the skip, dry run, the refusal and
+  the size guard; six new mutants.
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
