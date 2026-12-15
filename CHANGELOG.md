@@ -27,6 +27,12 @@
 - `CCACHE_MAXSIZE` and `SCCACHE_CACHE_SIZE` move from 30G to 48G in `Dockerfile.base` (ENV and `config.toml`), `Dockerfile.package` and the Hailo `RUN`; `compiler-cache.sh`'s defaults move from 10G to 48G and own the value, and `base-image.sh`'s fallback follows. The `Dockerfile.base` edit rebuilds the whole chain once.
 - `test-compiler-cache.sh` pins base's ENV, its `config.toml` size and `base-image.sh`'s fallback to the library; three mutants (`sccache.cap-*`); [`build-cache-tiers.md` § The compiler cache cap](docs/build-cache-tiers.md#the-compiler-cache-cap).
 
+## 2026-12-15 — ORT Web builds through sccache and is mandatory on amd64
+
+- The amd64 media runs at develop `5a479554e` and `4601580fe` shipped without ORT Web: every emcc configure probe of the WASM build failed (`Could NOT find Iconv`), and the step only warned. Cause: on a cold emscripten cache emcc builds its system libraries with `-Werror`, and sccache 0.21 appends `-fdiagnostics-color=always`, which clang leaves unused on a plain `.s` input (`emscripten_tempret.s`).
+- `sccache-launcher.sh` adds `-Wno-unused-command-line-argument` to a clang call with a `.s` input. `ort_web_require_on_amd64` makes ORT Web mandatory on amd64 and refuses `ORT_WEB_REQUIRED=0` there; the delivery check runs on every amd64 media build.
+- Proven in a CPU-limited container from the sdk image with emsdk 4.0.23: the cold-cache configure failed before and found Threads and Iconv after, with no compilation failure in sccache. The next amd64 chain proves the full WASM build. Four launcher cases, three cache-driver cases; nine new mutants and two re-anchored ones.
+
 
 ## 2026-12-15 — Pins: ruff 0.17.6 → 0.17.7
 
