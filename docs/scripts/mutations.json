@@ -80397,8 +80397,8 @@
  {
   "id": "sccache.hub-build-id-names-the-rev",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot",
-  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot-plainasm",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "a release named for one rev but built from another hides which sccache the images run"
  },
@@ -80421,10 +80421,42 @@
  {
   "id": "sccache.linux-installs-the-hub-build",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot",
+  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
   "replace": "SCCACHE_LINUX_VERSION=0.21.0",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "mozilla's 0.21.0 refuses every emcc compile, so the wasm build would run uncached"
+ },
+ {
+  "id": "sccache.hub-build-id-names-each-patch",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "a release whose id leaves out a patch hides that the images run it"
+ },
+ {
+  "id": "sccache.hub-build-id-patch-order",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-plainasm-iwithsysroot\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-plainasm-iwithsysroot",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "the label words follow git am's patch order, so one id names one patch series"
+ },
+ {
+  "id": "sccache.hub-plain-asm-no-color",
+  "target": "shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch",
+  "find": "ColorMode::Auto => parsed_args.language != Language::Assembler,",
+  "replace": "ColorMode::Auto => true,",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "clang leaves the colour flag unused on a plain .s, and emcc's -Werror system libraries then fail"
+ },
+ {
+  "id": "sccache.install-id-takes-a-label-per-patch",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "(-[0-9a-f]{7}(-[a-z0-9]+)+)?$",
+  "replace": "(-[0-9a-f]{7}-[a-z0-9]+)?$",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "a hub build with two patches has two label words, and the host installer must take its pin"
  },
  {
   "id": "sccache.linux-base-is-its-own-key",
@@ -80437,7 +80469,7 @@
  {
   "id": "sccache.host-accepts-the-hub-id",
   "target": "linux/host-config/install-sccache.sh",
-  "find": "'^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9a-f]{7}-[a-z0-9]+)?$'",
+  "find": "'^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9a-f]{7}(-[a-z0-9]+)+)?$'",
   "replace": "'^[0-9]+\\.[0-9]+\\.[0-9]+$'",
   "test": "bash linux/scripts/tests/test-install-sccache.sh",
   "why": "the host installer would refuse the pin every Linux image installs"

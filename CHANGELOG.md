@@ -21,6 +21,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — The hub's sccache carries the plain-assembler colour fix
+
+- `shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch` (mozilla/sccache#3124): sccache no longer appends `-fdiagnostics-color=always` to a plain assembler compile unless the user asked for colour. clang leaves the flag unused on a `.s`, and emcc's `-Werror` system-library builds failed on it.
+- `SCCACHE_BUILD_ID` and `SCCACHE_LINUX_VERSION` move to `0.21.0-3d067ce-iwithsysroot-plainasm`, one label word per patch in `git am` order; `install-sccache.sh` takes an id with several label words.
+- `test-sccache-hub-build.sh` holds the id's label words to the patch list and checks the fix is in `0002`; `test-install-sccache.sh` loads a two-word id. Four new mutants, two re-pointed.
+- Proven here: both patches apply with `git am` on `v0.21.0`, 750 library tests pass, and ORT Web's wasm configure through the patched binary, without the launcher's waiver, finds Threads and Iconv.
+
 ## 2026-12-15 — The comment-size and code-dupes gates pass again after #811
 
 - `TestHarness.psm1` loses the stale two-line comment above `New-TestToolShim`; its why, the colon split under `pwsh -File`, stays in the one line left.
