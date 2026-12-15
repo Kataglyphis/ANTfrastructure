@@ -182,6 +182,74 @@ function Get-CiImageReference {
     return ('{0}:{1}' -f $versions['IMAGE_REGISTRY_PREFIX'], $versions[$tagKey])
 }
 
+# The PowerShell twin of linux/scripts/01-core/cross-stage-build.sh's _cross_stage_push_error_is_transient.
+$script:TransientRegistryPattern = 'use of closed network connection|failed to do request|failed to copy|error reading from server|' +
+    'unexpected EOF|i/o timeout|TLS handshake timeout|connection reset by peer|connection refused|temporarily unavailable|' +
+    'forcibly closed by the remote host|(500|502|503|504) (Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out)|' +
+    'too many requests|toomanyrequests|(status|code):? ?429([^0-9]|$)|could not resolve host|no such host|' +
+    'temporary failure in name resolution|name or service not known|network is unreachable'
+
+<#
+.SYNOPSIS
+    $true when a registry client's output names a failure a later attempt can clear: a rate limit, a 5xx, a timeout.
+.DESCRIPTION
+    No output also counts as transient, as in the bash classifier: there is nothing to prove the failure deterministic.
+    "manifest unknown", "unauthorized" or "denied" match nothing here, so they fail at once.
+#>
+function Test-TransientRegistryError {
+    param([AllowEmptyString()][AllowNull()][string]$Output)
+    if ([string]::IsNullOrWhiteSpace($Output)) { return $true }
+    return [bool]($Output -imatch $script:TransientRegistryPattern)
+}
+
+<#
+.SYNOPSIS
+    docker pull with bounded, classified retries; returns the last exit code (0 on success).
+.DESCRIPTION
+    A transient failure waits BaseDelaySeconds * 2^(attempt-1), capped at MaxDelaySeconds, then pulls again; layers
+    already downloaded stay, so a retry resumes. Any other failure, or the last attempt, returns its exit code at once.
+.PARAMETER Pull
+    Runs one pull of its argument and emits its output; $LASTEXITCODE is its verdict. Tests swap it for a fake.
+.PARAMETER Sleep
+    Waits its argument in seconds. Tests swap it so no case sleeps.
+#>
+function Invoke-ContainerImagePull {
+    param(
+        [Parameter(Mandatory)][string]$Image,
+        [ValidateRange(1, 20)][int]$MaxAttempts = 5,
+        [ValidateRange(0, 600)][int]$BaseDelaySeconds = 15,
+        [ValidateRange(0, 600)][int]$MaxDelaySeconds = 120,
+        [scriptblock]$Pull = { param($ref) docker pull $ref 2>&1 },
+        [scriptblock]$Sleep = { param($seconds) Start-Sleep -Seconds $seconds }
+    )
+    # docker writes progress to stderr; under Stop the first line would end the step.
+    $ErrorActionPreference = 'Continue'
+    $rc = 1
+    for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+        Write-Host "docker pull attempt $attempt/${MaxAttempts}: $Image"
+        # 127 survives only when no docker ran at all, which is no success.
+        $global:LASTEXITCODE = 127
+        $lines = [System.Collections.Generic.List[string]]::new()
+        & $Pull $Image | ForEach-Object { $line = "$_"; Write-Host $line; $lines.Add($line) }
+        $rc = $global:LASTEXITCODE
+        if ($rc -eq 0) { return 0 }
+        # Only the tail: a long progress log must not turn an old line into the verdict.
+        $tail = ($lines | Select-Object -Last 40) -join "`n"
+        if (-not (Test-TransientRegistryError -Output $tail)) {
+            Write-Host "docker pull attempt $attempt/$MaxAttempts failed (exit $rc), not transient: no retry"
+            return $rc
+        }
+        if ($attempt -ge $MaxAttempts) {
+            Write-Host "docker pull attempt $attempt/$MaxAttempts failed (exit $rc), transient, but no attempt left"
+            return $rc
+        }
+        $delay = [int][Math]::Min($MaxDelaySeconds, $BaseDelaySeconds * [Math]::Pow(2, $attempt - 1))
+        Write-Host "docker pull attempt $attempt/$MaxAttempts failed (exit $rc), transient: retrying in ${delay}s"
+        $null = & $Sleep $delay
+    }
+    return $rc
+}
+
 <#
 .SYNOPSIS
     The toolchain pins a local image's environment does not match, as 'NAME image=X pinned=Y' lines.
@@ -493,6 +561,8 @@ Export-ModuleMember -Function @(
     'Get-OpenClIcdRegistryEntry',
     'Get-CiImageReference',
     'Get-CiImageVersionGap',
+    'Test-TransientRegistryError',
+    'Invoke-ContainerImagePull',
     'Expand-VulkanRuntimeComponents',
     'Get-LavapipeWindowsUrl',
     'Get-VulkanRuntimeComponentsUrl',

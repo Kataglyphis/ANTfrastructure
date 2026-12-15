@@ -87,9 +87,9 @@ repo's `scripts/linux/setup-dependencies.sh` (skipped with a warning when
 absent); `install-uv: true` installs the Astral uv package manager.
 
 ### `prepare-windows-container-host`
-The prologue every containerised Windows job repeats: long paths, checkout,
-short-path clone, data-root move, disk cleanup, registry login, image pull, disk
-report. Inputs: `target-arch` (`amd64` default, or `arm64` for a cross lane),
+The prologue of every containerised Windows job: long paths, checkout,
+short-path clone, data-root move, disk cleanup, registry login, image pull
+(transient registry errors retried), disk report. Inputs: `target-arch` (`amd64` default, or `arm64` for a cross lane),
 `image` (optional — defaults to the family Windows image; see "The two images"
 below), `image-arm64` (optional — defaults to the arm64 cross bundle, pulled
 instead of `image` under `target-arch: arm64`), `registry`, `registry-username`,
@@ -105,7 +105,7 @@ Outputs: `image` (the ref that was pulled), `data-root`, `workspace`, `cleanup`
 - `before` deletes ahead of the pull, the old path, 9.8-13.1 min longer.
 - `off` changes nothing.
 
-Empty follows `free-disk-space`. The pull itself never touches C: once the
+Empty follows `free-disk-space`. The pull never touches C: once the
 data-root is on D:. Measured per mode:
 [`docs/windows-container-build-performance.md` § The prologue on hosted runners](../../docs/windows-container-build-performance.md#the-prologue-on-hosted-runners).
 
@@ -118,7 +118,7 @@ DocumANTation's LaTeX submodules. Omitting the input preserves the
 previous path-specific behavior: the short-path clone recurses, while a plain
 `actions/checkout` initializes direct submodules. A lane that mounts
 `GITHUB_WORKSPACE` instead of a short path sets `short-path-target: ''` and
-chooses `true` or `recursive` according to the sources it actually uses.
+chooses `true` or `recursive` by the sources it uses.
 This repo's `python-ci-windows.yml` exposes that choice to consumers.
 `measure-data-root: 'true'` adds the data-root's
 size on disk to the report after the pull — off by default because it walks
@@ -126,7 +126,7 @@ every layer file the import wrote, on when proving *where* the image landed is
 worth the minute.
 
 Windows twin of `prepare-linux-ci-host`. Measured 2026-08-11: four inline lanes
-repeated the same six-to-seven steps, and each of the three traps in them had
+repeated six-to-seven steps, and each of the three traps in them had
 already cost a lane — MAX_PATH on a deep submodule chain, the image not fitting
 on C:, and a disk shortfall surfacing 20 minutes into the pull instead of
 immediately.
