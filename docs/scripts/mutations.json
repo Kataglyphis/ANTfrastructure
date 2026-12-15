@@ -3904,6 +3904,30 @@
   "why": "the library owns the path and the Dockerfile ENV is pinned to it; a change on the owner's side must fail too, not silently diverge into two values that agree by hand"
  },
  {
+  "id": "sccache.cap-owner-drift",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": ": \"${SCCACHE_CACHE_SIZE:=48G}\"",
+  "replace": ": \"${SCCACHE_CACHE_SIZE:=30G}\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the library owns the cap; a smaller default trims the shared sccache mount wherever base's ENV does not reach"
+ },
+ {
+  "id": "sccache.cap-config-file-drift",
+  "target": "linux/Dockerfile.base",
+  "find": "'size = 51539607552'",
+  "replace": "'size = 32212254720'",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the baked config.toml is the cap whenever SCCACHE_CONF is read without SCCACHE_DIR"
+ },
+ {
+  "id": "sccache.cap-base-image-fallback-drift",
+  "target": "linux/scripts/01-core/base-image.sh",
+  "find": "BASE_IMAGE_CCACHE_MAXSIZE=\"${CCACHE_MAXSIZE:-48G}\"",
+  "replace": "BASE_IMAGE_CCACHE_MAXSIZE=\"${CCACHE_MAXSIZE:-30G}\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "a stale fallback is a third cap value that applies when base-image.sh runs without base's ENV"
+ },
+ {
   "id": "rust.copy-chown",
   "target": "linux/Dockerfile.package",
   "find": "COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /usr/local/rustup /usr/local/rustup",
@@ -12510,10 +12534,10 @@
  {
   "id": "hailo.cap-parity",
   "target": "linux/Dockerfile.torch",
-  "find": "        SCCACHE_CACHE_SIZE=30G CCACHE_MAXSIZE=30G \\",
-  "replace": "        CCACHE_MAXSIZE=30G \\",
+  "find": "        SCCACHE_CACHE_SIZE=48G CCACHE_MAXSIZE=48G \\",
+  "replace": "        CCACHE_MAXSIZE=48G \\",
   "test": "bash linux/scripts/tests/test-hailo-build.sh",
-  "why": "without base's cap the Hailo RUN's sccache server runs at compiler-cache.sh's 10G and trims the shared mount"
+  "why": "without base's cap the Hailo RUN's sccache server runs at compiler-cache.sh's default, and a smaller one trims the shared mount"
  },
  {
   "id": "hailo.dockerfile-default",

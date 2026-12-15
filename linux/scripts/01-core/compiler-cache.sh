@@ -13,11 +13,11 @@ _COMPILER_CACHE_LOADED=1
 : "${USE_CCACHE:=true}"
 : "${USE_SCCACHE:=true}"
 : "${USE_LLD:=true}"
-# Owns the cache paths Dockerfile.package's ENV is pinned to: docs/build-cache-tiers.md#the-shipped-images-cache-dirs
+# Owns the cache paths and caps every Dockerfile repeats: docs/build-cache-tiers.md#the-shipped-images-cache-dirs
 : "${CCACHE_DIR:=/var/cache/ccache}"
-: "${CCACHE_MAXSIZE:=10G}"
+: "${CCACHE_MAXSIZE:=48G}"
 : "${SCCACHE_DIR:=/var/cache/sccache}"
-: "${SCCACHE_CACHE_SIZE:=10G}"
+: "${SCCACHE_CACHE_SIZE:=48G}"
 
 _cc_info() {
   printf '[CACHE] %s\n' "$*"

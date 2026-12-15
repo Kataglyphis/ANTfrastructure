@@ -228,8 +228,8 @@ ENV BUILD_MODE=${BUILD_MODE} \
     # Re-declared after the rootfs export; never under /workspace. docs/build-cache-tiers.md#the-shipped-images-cache-dirs
     CCACHE_DIR=/var/cache/ccache \
     SCCACHE_DIR=/var/cache/sccache \
-    CCACHE_MAXSIZE=30G \
-    SCCACHE_CACHE_SIZE=30G \
+    CCACHE_MAXSIZE=48G \
+    SCCACHE_CACHE_SIZE=48G \
     SCCACHE_IDLE_TIMEOUT=0 \
     SCCACHE_ERROR_LOG=/tmp/sccache.log \
     # No /root/.local/bin: the image runs as uid 1001, so it was dead and a PATH-hijack precondition.
