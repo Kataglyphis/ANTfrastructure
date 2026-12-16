@@ -83901,8 +83901,8 @@
  {
   "id": "consumer-inventory.doc-links-pr-token-required",
   "target": "linux/scripts/consumer_doc_links_pr.py",
-  "find": "    if not os.environ.get(\"GH_TOKEN\"):",
-  "replace": "    if False:",
+  "find": "    if not token:\n        print(f\"::error::{TOKEN_ENV} is not set",
+  "replace": "    if False:\n        print(f\"::error::{TOKEN_ENV} is not set",
   "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
   "why": "a pull request the workflow token opens starts no checks, so it can never merge past the required PR verdict"
  },
@@ -84137,5 +84137,69 @@
   "replace": ")",
   "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
   "why": "a recipe's test command runs outside run-tests.sh, so the mutation runner isolates the global config itself"
+ },
+ {
+  "id": "consumer-inventory.ghcr-token-scope-check",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    if scopes is not None and not scopes & any_of:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "a classic GHCR_TOKEN without repo lists and clones only public repos, a partial view that passes green"
+ },
+ {
+  "id": "consumer-inventory.ghcr-token-scope-header-read",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if name.strip().lower() == \"x-oauth-scopes\":",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "a classic token read as fine-grained skips the scope check it needs"
+ },
+ {
+  "id": "consumer-inventory.ghcr-token-checked-before-clone",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if token and not args.offline:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "the scope check must run before the owned list is trusted and the first clone starts"
+ },
+ {
+  "id": "consumer-inventory.clone-redacts-ghcr-token",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "str(exc).replace(token, '***')",
+  "replace": "str(exc)",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "the findings file becomes an issue body, which GitHub's log masking never reaches"
+ },
+ {
+  "id": "consumer-inventory.clone-names-ghcr-token",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if not token:\n            raise\n",
+  "replace": "        raise\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "an unclonable consumer must name the secret and the read access it lacks"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-scopes-checked",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "        require_scopes(token, {\"repo\", \"public_repo\"}",
+  "replace": "        (token, {\"repo\", \"public_repo\"}",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a classic GHCR_TOKEN without repo or public_repo must fail naming the scope before any push"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-push-names-contents-write",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "f\"HEAD:refs/heads/{args.branch}\"], needs=CONTENTS_WRITE)",
+  "replace": "f\"HEAD:refs/heads/{args.branch}\"])",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a refused push must name GHCR_TOKEN and contents: write, not only git's error"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-create-names-pr-write",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "capture=True, needs=PR_WRITE))",
+  "replace": "capture=True))",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a refused pull request must name GHCR_TOKEN and pull-requests: write, not only gh's error"
  }
 ]
