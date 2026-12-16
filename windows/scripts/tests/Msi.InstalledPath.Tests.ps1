@@ -1,4 +1,5 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # Duplicate filenames need the installed directory, not the first File-table row.

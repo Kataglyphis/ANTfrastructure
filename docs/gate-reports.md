@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Gate reports and the proof registry
 
-Part of [Code quality tooling](code-quality-tooling.md). The sections below moved here from that page unchanged; its headings stay behind as pointers, so existing links keep working.
+Part of [Code quality tooling](code-quality-tooling.md), whose old headings point here.
 
 ## Gate proof registry (`gate-registry`)
 
@@ -68,14 +68,10 @@ question is always "why does *that* suite count?".
   entry whose `test` runs one of the gate's own suites. The prefix is the claim
   and the target is the evidence. Both must agree, so no entry can prove two
   gates.
-- **Why not "the suite that proves this gate runs it".** That was the first
-  rule, and it was circular. "proves" is mention-based. Three suites mention
-  `verify_code_size.py` only because they `cp` it into a fixture as a
-  *dependency* of the gate they actually test. `code-size` therefore claimed 7
-  mutations owned by `gate-registry`, `code-complexity` and `dead-functions`.
-  Keying on the id ended it. `shellcheck`, `artifact-parity` and `stage-graph`
-  lost the mutation half of their proof (all three keep a suite, none dropped
-  to UNPROVEN).
+- **Why not "the suite that proves this gate runs it".** That rule was
+  circular, because "proves" is mention-based. Suites that `cp`
+  `verify_code_size.py` into a fixture as a *dependency* made `code-size` claim
+  mutations other gates own. Keying on the id ended it.
 - **The convention is enforced in both directions, over every entry.** The rule
   is about the ID, not about which files happen to be registered. A prefix that
   names a preflight slug is a claim of ownership. It fails unless the `target`
@@ -118,16 +114,10 @@ question is always "why does *that* suite count?".
 [The allowlist contract](gate-operations.md#the-allowlist-contract)). A slug
 with no proof that is not frozen is NEW and fails. A frozen slug that has since
 gained a proof is STALE, and its line must be deleted. The list only ratchets
-down. The baseline held 15 of 33 slugs. The four gates added that same day all
-shipped with a suite, so none of them is on the list. Lines prefixed
-`mutation-id:` are the second namespace, counted and reported on their own
-line: mutation ids that break the `<slug>.<kebab>` convention. The check found
-two such ids: `shellcheck-warnings.pin-only-path-bin` and
-`shellcheck-warnings.list-files-first`, both pinning `lint-shell.sh`, which
-`shellcheck` owns. Both were renamed to `shellcheck.<kebab>` in
-`mutations.json`, and their freezes were deleted in the same change. Renaming
-without deleting reports STALE. Deleting without renaming reports the prefix
-that cannot own it.
+down. Lines prefixed `mutation-id:` are the second namespace, counted and
+reported on their own line: mutation ids that break the `<slug>.<kebab>`
+convention. Renaming such an id without deleting its freeze reports STALE.
+Deleting without renaming reports the prefix that cannot own it.
 
 Lines prefixed `mutation-family:` are the third namespace and are NOT debt.
 They declare descriptive prefixes for implementation files no gate owns. At the
@@ -138,17 +128,10 @@ declaration goes stale in the same run. The file therefore holds three counts
 (frozen slugs, `mutation-id:` freezes and `mutation-family:` declarations),
 which the gate prints live on every run.
 
-The five ids frozen here were the shape the file-ownership model could not then
-express. Four `mutations.*` ids pinned that gate's CALL SITES in `preflight.sh`
-and the pre-commit hook. `python-lint.heredoc-python-decision` pinned
-`extract_embedded_python.py`, the helper `lint-python.sh` shells out to. The
-registry now credits both shapes (`calls_the_gate()`, `shelled_out()`), so all
-five are credited and their freezes are gone. The last one left after that.
-`shared-config.exact-mode-is-declared-in-the-manifest` pinned
-`shared/config/shared-assets.manifest`, a data file no ownership edge reaches.
-It is now `shared-assets.exact-mode-is-declared-in-the-manifest`, in the
-declared `shared-assets` family, with the same edit and test. No `mutation-id:`
-row is left.
+No `mutation-id:` row is left. The registry credits a gate's call sites
+(`calls_the_gate()`) and the helpers it shells out to (`shelled_out()`). A pin on
+a data file no ownership edge reaches belongs in a declared family, as
+`shared-assets.exact-mode-is-declared-in-the-manifest` does.
 
 The cheapest proof per slug, by shape — the recipes that emptied the list (every
 slug below is proven now; see
@@ -243,6 +226,26 @@ shebang with `head -n 1` and strips the CR before matching. So a *wholly* CRLF
 extension-less script (`#!/usr/bin/env bash\r`) is in scope for this gate and
 for `shellcheck` alike, and `shellcheck.crlf-shebang` pins it. The fix was one
 edit in `lint-shell.sh`, that gate's scope owner, not a second classifier here.
+
+#### Every shebang file is pinned LF
+
+The bytes check fires only on a clone that already has the CR, which a Linux
+runner never does. A Windows clone with `core.autocrlf=true` checks out CRLF
+every file without an `eol=lf` or `-text` attribute, and a `#!` file among them
+fails in any interpreter: the fixture `tests/fixtures/webgpu-native/node` died
+with `env: $'python3\r'` in the CI image from a Windows clone only.
+
+So preflight passes `--shebang-attrs`: the guard fails naming each tracked `#!`
+file whose `git check-attr text eol` is neither `eol: lf` nor `text: unset`. Fix
+it with a `text eol=lf` rule in `.gitattributes`. It grades attributes, not
+bytes, so it fails on Linux too. `run-lint-gates.sh` passes no flag, so
+consumers are unchanged.
+
+`tests/test-crlf-guard.sh` shows an unpinned shebang gain a CR under
+`core.autocrlf=true`. `crlf-guard.shebang-attr-blind`,
+`crlf-guard.shebang-attr-unset-only`, `crlf-guard.shebang-path-split` and
+`crlf-guard.shebang-attrs-not-asked` pin it. It does not see an untracked file,
+or a CR a tool writes into a pinned file.
 
 ### Flags
 

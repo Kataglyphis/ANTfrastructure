@@ -1,4 +1,5 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # cargo-retry.cmd against a cmd.exe copy named cargo.exe, which runs a fixture batch in place of cargo.

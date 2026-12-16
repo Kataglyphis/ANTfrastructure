@@ -48,7 +48,7 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 | Workflow | Shown as | Trigger | What it runs |
 |---|---|---|---|
 | `nightly.yml` | Nightly · develop when it moved | 01:07 UTC daily, and dispatch (input `force`) | `nightly-gate.yml`, then `linux-x64.yml`, `docs.yml` and `windows-x64.yml` when `develop` moved, then the `Nightly verdict` job ([Nightly](branch-and-release-strategy.md#nightly)) |
-| `linux-x64.yml` | Linux x64 · preflight + mutation gate | `nightly.yml`, a PR to `main`/`develop`, and dispatch | the shell preflight gate suite and its mutation gate as nine sharded jobs; a recursive checkout in which `verify_submodule_cycles.py` fails any submodule, at any depth, that vendors this hub again. A PR runs only that `submodule-cycles` job |
+| `linux-x64.yml` | Linux x64 · preflight + mutation gate | `nightly.yml`, a PR to `main`/`develop`, and dispatch | the shell preflight gate suite and its mutation gate as nine sharded jobs; a recursive checkout in which `verify_submodule_cycles.py` fails any submodule, at any depth, that vendors this hub again. A PR runs preflight, `submodule-cycles` and `pr-mutations` (the mutation gate over its changed files) instead of the shards, and the `PR verdict` job over all three |
 | `docs.yml` | Docs · build + publish | `nightly.yml`, a push to `main`, a PR to `main`/`develop`, and dispatch | the Sphinx configuration type check, then the hub's site through `build-docs.yml`: `build-docs.sh`, the link gate, and on a push to `main` or a nightly run the upload. A PR runs only the type check |
 | `windows-x64.yml` | Windows x64 · script tests | `nightly.yml` and dispatch | PowerShell lint, strict complexity with an uploaded JSON report, `windows/scripts/tests`, and targeted Pester coverage reports |
 | `python-refactor.yml` | Python refactor · patch preview | dispatch or `workflow_call`, with one tracked Python file path | pinned safe Ruff fixes and formatting, quality checks, then an uploaded patch and logs; read-only repository token |
@@ -70,13 +70,15 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 | `fleet-health.yml` | Fleet health · weekly | Mondays 09:00 UTC, dispatch | `fleet-health.py --clone --compare previous-run` over the four AI repos; uploads `fleet-health-json`, fails only on exit 2 and keeps one `fleet-health` issue while a code metric regresses ([`fleet-health.md`](fleet-health.md#the-workflow)) |
 
 The hub runs the [nightly model](branch-and-release-strategy.md#nightly). A pull request
-into `develop` runs only the cheap jobs:
+into `develop` runs:
 
 - `submodule-cycles` and `Type-check Sphinx configuration`
 - `verify` (`renovate-entrypoint.yml`) and `audit` (`security-audit.yml`)
 - the path-filtered `actions-selftest.yml`
+- preflight, `pr-mutations` and their `PR verdict`
+  ([the pull request check](mutation-gate.md#the-pull-request-check))
 
-Preflight, the nine mutation shards and the site build skip there by a job-level `if:`.
+The nine mutation shards and the site build skip there by a job-level `if:`.
 They run in `nightly.yml` with the Windows script tests. Its `Nightly verdict` grades the `develop` head.
 
 The Hub's `linux-x64.yml` uses one concurrency group per ref. On `develop`, a newer

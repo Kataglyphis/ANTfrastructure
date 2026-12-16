@@ -48,7 +48,7 @@ body.kg-rustdoc > rustdoc-topbar { top: 2.75rem; }
 
 def between(text: str, start: str, end: str) -> str:
     """The text from one marker up to the next; a theme without them fails the build."""
-    head, found, rest = text.partition(start)
+    _, found, rest = text.partition(start)
     body, closed, _ = rest.partition(end)
     if not found or not closed:
         raise SystemExit(f"docs-family-menu: the theme's custom.css has no '{start}' ... '{end}'")

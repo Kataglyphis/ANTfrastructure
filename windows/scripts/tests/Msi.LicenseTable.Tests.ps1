@@ -1,0 +1,74 @@
+#requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+# Copyright (c) 2026 Kataglyphis
+# SPDX-License-Identifier: MIT
+# Reads real MSI tables through the Windows Installer COM API, which only a Windows host has.
+Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsMsiLicense.Common.psm1') -Force -DisableNameChecking
+
+function Clear-TestMsiReference {
+    param($Object)
+    & (Get-Module WindowsMsiLicense.Common) { param($value) Clear-MsiLicenseComReference $value } $Object
+}
+
+function New-MsiLicenseTableFixture {
+    param([Parameter(Mandatory)][string]$Path)
+    & (Get-Module WindowsMsiLicense.Common) { param($path, $body) Invoke-WithMsiLicenseDatabase -Path $path -Mode 3 -Body $body } $Path {
+        param($database)
+        $view = $null
+        try {
+            $statements = @(
+                'CREATE TABLE `File` (`File` CHAR(72) NOT NULL, `FileName` CHAR(255) NOT NULL, `Sequence` SHORT NOT NULL PRIMARY KEY `File`)',
+                'INSERT INTO `File` (`File`, `FileName`, `Sequence`) VALUES (''payloadA'', ''NOTICE~1.Z|NOTICES.Z'', 1)',
+                'INSERT INTO `File` (`File`, `FileName`, `Sequence`) VALUES (''payloadB'', ''same.txt'', 2)',
+                'INSERT INTO `File` (`File`, `FileName`, `Sequence`) VALUES (''payloadC'', ''same.txt'', 3)',
+                'INSERT INTO `File` (`File`, `FileName`, `Sequence`) VALUES (''payloadD'', ''second.txt'', 4)',
+                'CREATE TABLE `Media` (`DiskId` SHORT NOT NULL, `LastSequence` SHORT NOT NULL, `Cabinet` CHAR(255) PRIMARY KEY `DiskId`)',
+                'INSERT INTO `Media` (`DiskId`, `LastSequence`, `Cabinet`) VALUES (1, 2, ''#cab1.cab'')',
+                'INSERT INTO `Media` (`DiskId`, `LastSequence`, `Cabinet`) VALUES (2, 4, ''#cab2.cab'')'
+            )
+            foreach ($sql in $statements) {
+                $view = $database.OpenView($sql)
+                $null = $view.Execute(); $null = $view.Close()
+                Clear-TestMsiReference $view; $view = $null
+            }
+            $null = $database.Commit()
+        } finally { Clear-TestMsiReference $view }
+    }
+}
+
+Describe 'MSI license tables on a real database' {
+    if ($IsWindows) {
+        It 'reads an actual MSI table, closes its handles and refuses ambiguous names' {
+            Invoke-InTestDir { param($dir)
+                $msi = Join-Path $dir 'file table.msi'
+                New-MsiLicenseTableFixture -Path $msi
+                Assert-Equal 'payloadA' (Get-MsiLicenseFileId -Path $msi -FileName 'NOTICES.Z')
+                Assert-Equal 'payloadA' (Get-MsiLicenseFileId -Path $msi -FileName 'NOTICE~1.Z')
+                Assert-Equal 'cab1.cab::payloadA' (Get-MsiCabinetPattern -Path $msi -FileId 'payloadA')
+                Assert-Equal 'cab2.cab::payloadC' (Get-MsiCabinetPattern -Path $msi -FileId 'payloadC')
+                Assert-Throws { Get-MsiLicenseFileId -Path $msi -FileName 'same.txt' } -MessagePattern 'matched 2 rows'
+                Assert-Throws { Get-MsiLicenseFileId -Path $msi -FileName 'missing' } -MessagePattern 'matched 0 rows'
+                Rename-Item -LiteralPath $msi -NewName 'renamed.msi' -ErrorAction Stop
+            }
+        }
+
+        It 'batches exact filename mappings across cabinets in one verifier call' {
+            Invoke-InTestDir { param($dir)
+                $msi = Join-Path $dir 'batch.msi'; $verifier = Join-Path $dir 'verifier.py'
+                $one = Join-Path $dir 'one'; $two = Join-Path $dir 'two'
+                New-MsiLicenseTableFixture -Path $msi
+                Set-Content -LiteralPath $one -Value 'first text'
+                Set-Content -LiteralPath $two -Value 'second text'
+                Set-Content -LiteralPath $verifier -Value "import sys; sys.exit(0 if len(sys.argv) == 6 and sys.argv[2] == '--require' and sys.argv[3].startswith('cab1.cab::payloadA=') and sys.argv[4] == '--require' and sys.argv[5].startswith('cab2.cab::payloadD=') else 9)"
+                $python = (Get-Command python, python3 -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+                Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'second.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python
+                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'same.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'matched 2 rows'
+                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'missing') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'matched 0 rows'
+                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'second.txt') -LicensePath @($one) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'equal, nonzero counts'
+                Set-Content -LiteralPath $verifier -Value 'import sys; sys.exit(42)'
+                Assert-Throws { Assert-MsiPackageLicenses -Path $msi -FileName @('NOTICES.Z', 'second.txt') -LicensePath @($one, $two) -VerifierPath $verifier -PythonPath $python } -MessagePattern 'exit 42'
+                Rename-Item -LiteralPath $msi -NewName 'renamed-batch.msi' -ErrorAction Stop
+            }
+        }
+    }
+}

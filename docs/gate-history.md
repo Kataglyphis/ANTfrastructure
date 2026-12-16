@@ -76,6 +76,14 @@ cover the vacuity edges. A tree with no Dockerfiles fails rather than reporting
 a clean sweep. `--report-core-usage` stays read-only, and its own docstring
 calls its counts a lower bound.
 
+### RUN and-list errexit (`run-and-lists`)
+
+`verify_run_and_lists.py` fails a `set -e` RUN of a Linux Dockerfile where a failed
+`&&` member is hidden. Bash ignores `set -e` in every `&&` member but the last, so a
+later command decides the exit. The armnn step went green this way. Tests, `||`
+handlers, `if` conditions and `pred && VAR=x` are intended. Heredoc, exec-form and
+non-`set -e` RUNs and `$( )` bodies are not judged; an unparseable RUN fails.
+
 ### Dockerfile context paths (`context-paths`)
 
 `verify_dockerfile_context_paths.py` is the other half of the question above.
@@ -84,18 +92,10 @@ provided. This one asks whether the host-side source exists at all. It checks
 every `COPY`/`ADD` source and every `--mount=type=bind,source=` in every
 tracked Dockerfile, Windows lane included.
 
-It exists because two of them stood broken for weeks. An archive sweep moved
-`Test-SccacheWrite.ps1` into `diagnostics/archive/` and left
-`Dockerfile.sccache-write-probe` mounting the old path. #137 deleted
-`windows/upstream/sccache-nvcc-quote-fix` and left `Dockerfile.probe` mounting
-it, which killed EVERY `-ProbeScript` solve, live probes included. Both fail at
-BuildKit's context checksum, before instruction one, so the message names a
-path and not the lane that died. Both were static facts about the tree the
-whole time. Both are fixed. `diagnostics/archive/` has since been retired, and
-`Test-SccacheWrite.ps1` is back at `windows/scripts/diagnostics/`. That is the
-path `Dockerfile.sccache-write-probe` and `Dockerfile.media-builder` now name.
-The paths above are the historical ones. They are kept because they are why
-this gate exists, not because the tree still spells them.
+It exists because two mounts stood broken for weeks after their sources moved
+or were deleted; one killed every `-ProbeScript` solve. Both fail at BuildKit's
+context checksum, before instruction one, so the message names a path and not
+the lane that died.
 
 The suite's load-bearing case is the sweep shape. The script exists SOMEWHERE,
 just not where the mount says. The rest pin the false-red edges, because a gate

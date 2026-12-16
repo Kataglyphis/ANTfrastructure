@@ -150,6 +150,8 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Gate reports and the proof registry | [`gate-reports.md`](gate-reports.md) |
 | Which gate has a test, a mutation or neither | [`code-quality-gates.md`](code-quality-gates.md) |
 | The mutation gate | [`mutation-gate.md`](mutation-gate.md) |
+| Merging parallel branches: the append-only merge driver, the merge-commit totals check | [`parallel-branch-merges.md`](parallel-branch-merges.md) |
+| The mutation gate's Windows lane and its marker gate, `pester-lane` | [`mutation-gate-windows-lane.md`](mutation-gate-windows-lane.md) |
 | Code size, comment size, complexity, dead functions | [`size-and-complexity-gates.md`](size-and-complexity-gates.md) |
 | README length and badges, doc prose, doc links, AGENTS drift, doc dupes against the hub | [`readme-and-docs-gates.md`](readme-and-docs-gates.md) |
 | Dockerfile lint, the shellcheck ratchet, shell patterns | [`shell-and-container-gates.md`](shell-and-container-gates.md) |
