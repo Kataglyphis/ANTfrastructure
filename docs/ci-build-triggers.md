@@ -81,6 +81,18 @@ into `develop` runs:
 The nine mutation shards and the site build skip there by a job-level `if:`.
 They run in `nightly.yml` with the Windows script tests. Its `Nightly verdict` grades the `develop` head.
 
+### Risky pull requests
+
+A pull request that changes a Dockerfile, a git hook, a gate, a script test, a quality
+list or a workflow is risky. [`pr_risk.py`](../linux/scripts/pr_risk.py) holds the one
+path list, and both the `PR verdict` job and a local merge script read it. The verdict
+diffs `origin/<base>...HEAD`. On a risky pull request it is red unless `preflight` and
+`pr-mutations` ran and succeeded, even if a job was dropped from its `needs`. A diff it
+cannot take counts as risky. Before merging, `pr_risk.py checks` reads `gh pr checks`:
+a risky pull request needs `preflight`, `pr-mutations` and `PR verdict` to pass. A
+skipped check is not a pass. The test is `test-pr-risk.sh`. Neither check stops a merge
+unless branch protection requires `PR verdict`.
+
 The Hub's `linux-x64.yml` uses one concurrency group per ref. On `develop`, a newer
 nightly or dispatched run leaves the running preflight and mutation shards alive. GitHub
 keeps the latest pending run and starts it after the active run ends. Pull requests and

@@ -385,6 +385,17 @@ t_git_commit() {
   git -C "$1" -c user.email=t@t -c user.name=t commit -qm fixture >/dev/null 2>&1
 }
 
+# t_pr_checkout <path>: prints a git checkout whose origin/develop lacks its one commit, which adds the path.
+t_pr_checkout() {
+  local d
+  d="$(t_mktemp -d)" || return 1
+  git -C "${d}" init -q
+  printf 'a\n' > "${d}/README.md"; t_git_commit "${d}"
+  git -C "${d}" update-ref refs/remotes/origin/develop HEAD
+  mkdir -p "$(dirname "${d}/$1")"; printf 'x\n' > "${d}/$1"; t_git_commit "${d}"
+  printf '%s' "${d}"
+}
+
 # t_consumer_fixture <parent-dir> <plant-fn> <shape> [vendored]: prints a consumer git checkout; vendored adds a gitlink.
 
 # <plant-fn> gets `<dir> <shape>`, then shape `vendored` for the nested one; see docs/code-quality-tooling.md#the-mutation-gate-mutations
