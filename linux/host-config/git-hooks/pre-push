@@ -41,6 +41,8 @@ _refs=0
 if [ ! -t 0 ]; then
   while read -r _lref _lsha _rref _rsha; do
     _refs=$((_refs + 1))
+    # A proof receipt holds only its signed record, no source to gate: docs/proof-receipts.md#storage-and-format
+    case "${_rref}" in refs/proofs/*) continue ;; esac
     case "${_lsha}" in *[!0]*) ;; *) continue ;; esac
     case "${_rsha}" in
       *[!0]*)

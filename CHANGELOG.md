@@ -33,6 +33,13 @@ The first release of the hub itself. From here on a tag names a state of the hub
 - **One versioning rule** with a release badge in every README ([versioning](docs/versioning.md)).
 - `release.yml` publishes this and every later version. The sections below are the changes by date.
 
+## 2026-12-16 — A signed local proof receipt stands in for a pull request's preflight and pr-mutations jobs
+
+- A passing `preflight.sh` run on a clean tree, and `prove-locally.sh`, sign a receipt for the exact git tree with the owner's SSH key and keep it at `refs/proofs/<tree>/<id>` ([proof-receipts.md](docs/proof-receipts.md)).
+- `linux-x64.yml`'s `preflight` and `pr-mutations` run `ci-proof-receipt.sh` first, as the base commit has it. On the owner's own pull request into `develop`, with no `.github/` change, a receipt that verifies against the owner's GitHub signing keys, names the merge tree and covers the job's gates skips the remaining steps; the summary says "Proved locally by receipt". Everything else runs as before, and the nightly run and promotion to `main` never read a receipt.
+- `preflight.sh --list-gates` prints the gate list before any host check. The pre-push hook skips `refs/proofs/*`.
+- `test-proof-receipt.sh` proves each fallback red; 17 new mutants cover the checks, the workflow guard and the hook.
+
 ## 2026-12-16 — `registry_pin_ref` pins an index, not its first child
 
 - `registry-digest.py` took the first entry of `nerdctl manifest inspect --verbose`, which for an index is a child, so `build-addon-image.sh --addon esp --push` pinned `:latest`'s arm64 manifest and stopped with `has no linux/amd64 child`. An index's own digest now comes from the registry, checked against the bytes and the children nerdctl saw; a single manifest pins as before ([failure](docs/addon-images.md#has-no-linuxamd64-child)).
