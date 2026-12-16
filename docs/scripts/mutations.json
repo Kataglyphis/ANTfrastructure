@@ -18916,6 +18916,54 @@
   "why": "A repository whose connection keeps dropping is named and the others still settle, rather than a traceback."
  },
  {
+  "id": "develop-red.guard-reads-only-its-repo",
+  "target": "linux/scripts/develop_red_guard.py",
+  "find": "            if mark is not None and mark[\"repo\"] == repo:",
+  "replace": "            if mark is not None:",
+  "test": "bash linux/scripts/tests/test-develop-red-guard.sh",
+  "why": "Another repository's red develop would block every push here, and the way out would name issues this push cannot answer."
+ },
+ {
+  "id": "develop-red.guard-ack-covers-every-issue",
+  "target": "linux/scripts/develop_red_guard.py",
+  "find": "    missing = sorted(set(issues) - acknowledged())",
+  "replace": "    missing = [] if acknowledged() else sorted(issues)",
+  "test": "bash linux/scripts/tests/test-develop-red-guard.sh",
+  "why": "Acknowledging one red lane would wave through a push onto a develop that is red in another."
+ },
+ {
+  "id": "develop-red.guard-acks-only-numbers",
+  "target": "linux/scripts/develop_red_guard.py",
+  "find": "        if not digits.isdigit():\n            raise SystemExit",
+  "replace": "        if not digits.isdigit():\n            continue\n            raise SystemExit",
+  "test": "bash linux/scripts/tests/test-develop-red-guard.sh",
+  "why": "A word like all must not read as an acknowledgement; only the numbers of the issues the push answers do."
+ },
+ {
+  "id": "develop-red.guard-guards-main",
+  "target": "linux/scripts/develop_red_guard.py",
+  "find": "GUARDED = (\"refs/heads/develop\", \"refs/heads/main\")",
+  "replace": "GUARDED = (\"refs/heads/develop\",)",
+  "test": "bash linux/scripts/tests/test-develop-red-guard.sh",
+  "why": "main deploys live, so a red develop must not reach it either."
+ },
+ {
+  "id": "develop-red.guard-unreadable-refuses",
+  "target": "linux/scripts/develop_red_guard.py",
+  "find": "        if not guarded:\n            print(f\"{SAY}: the hub's issues could not be read",
+  "replace": "        if True:\n            print(f\"{SAY}: the hub's issues could not be read",
+  "test": "bash linux/scripts/tests/test-develop-red-guard.sh",
+  "why": "A guard that lets the push through whenever GitHub does not answer is a guard that never asked."
+ },
+ {
+  "id": "mutations.push-asks-develop-red-first",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "${_PY} linux/scripts/develop_red_guard.py --remote-url \"${2:-}\" \"${_pushed[@]}\" || exit 1",
+  "replace": "${_PY} linux/scripts/develop_red_guard.py --remote-url \"${2:-}\" \"${_pushed[@]}\" || true",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "A refusal the hook ignores lets a push land on a red develop, which is the rule this step exists to hold."
+ },
+ {
   "id": "doc-links.link-roots-follow-root",
   "target": "docs/scripts/verify_doc_links.py",
   "find": "        LINK_ROOTS = REPO_ROOT / LINK_ROOTS.name\n",
