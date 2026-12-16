@@ -22,6 +22,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — The consumer inventory files its issue again
+
+- The weekly inventory's report had grown to 90138 characters, past the 65536 an issue body holds, so filing the integrity issue crashed. `linux/scripts/issue_body.py` now writes the body: the checker's `FAIL` lines first, the report cut at a line, and the run that holds it whole.
+- The failure it tried to file: consumers had added links to six hub anchors that `consumer-doc-links.txt` did not record. The list is regenerated from every family consumer's `develop`.
+
 ## 2026-12-16 — The hub's docs site publishes again
 
 - Five links in `BACKLOG.md` named sections that had moved to `linux-cross-failures.md` and `windows-build-matrix.md`. The built-site link gate refused the site, so nothing was published.
