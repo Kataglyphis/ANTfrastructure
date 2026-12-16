@@ -150,6 +150,7 @@ t_assert_contains "$(_mutation_notice 5 5)" "all 5 entries"
 
 t_case "the hook still names the gate it runs, so the registry's hook tier stays true"
 t_assert_ok grep -q -F -e 'docs/scripts/verify_mutations.py' "${HOOK}"
+t_assert_ok grep -q -F -e 'linux/scripts/verify_blob_eol.py --staged' "${HOOK}"
 
 # End-to-end rig in a sandbox root: git, preflight and the gate are stubs, and the gate records its argv.
 _root="${_work}/root"
@@ -167,6 +168,7 @@ esac
 STUB
 chmod +x "${_work}/bin/git"
 gate_stub_recorder "${_root}/docs/scripts/verify_mutations.py"
+printf 'import sys; sys.exit(0)\n' > "${_root}/linux/scripts/verify_blob_eol.py"
 
 _run_hook() {
   rm -f "${_ARGV}"
@@ -216,6 +218,8 @@ _abort_rig() {  # $1 = which gate fails, $2 = staged list; prints the output, th
     > "${_root}/linux/scripts/verify_shellcheck_warnings.py"
   printf 'import sys; sys.exit(%s)\n' "$([ "$1" = docdupes ] && echo 1 || echo 0)" \
     > "${_root}/docs/scripts/verify_doc_dupes.py"
+  printf 'import sys; sys.exit(%s)\n' "$([ "$1" = blobeol ] && echo 1 || echo 0)" \
+    > "${_root}/linux/scripts/verify_blob_eol.py"
   local _o _rc
   rm -f "${_DF_LOG}"
   _o="$(HOOK_TEST_DF_LOG="${_DF_LOG}" HOOK_TEST_DF_RC="$([ "$1" = dockerfile ] && echo 1 || echo 0)" \
@@ -249,6 +253,11 @@ t_assert_contains "${_out}" "rc=1"
 t_case "a doc-duplication failure on a staged page aborts the commit"
 _out="$(_abort_rig docdupes)"
 t_assert_contains "${_out}" "doc duplication FAILED"
+t_assert_contains "${_out}" "rc=1"
+
+t_case "a staged blob that gained CR over an LF one aborts the commit"
+_out="$(_abort_rig blobeol)"
+t_assert_contains "${_out}" "a staged blob gained CR over an LF one"
 t_assert_contains "${_out}" "rc=1"
 
 t_case "stale derived doc numbers abort the commit when the manifest is staged"
@@ -364,6 +373,7 @@ printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "${HOOK_TEST_SC_LOG}"\nexit
   > "${_work}/bin/shellcheck-recorder"
 chmod +x "${_work}/bin/shellcheck-recorder"
 printf 'import sys; sys.exit(0)\n' > "${_repo}/linux/scripts/verify_shellcheck_warnings.py"
+cp "${TESTS_DIR}/../verify_blob_eol.py" "${_repo}/linux/scripts/verify_blob_eol.py"
 gate_stub_recorder "${_repo}/docs/scripts/verify_mutations.py"
 printf 'x\n' > "${_repo}/a/hot.conf"
 printf 'GUARD=on\n' > "${_repo}/linux/scripts/subject.sh"
@@ -434,5 +444,13 @@ _commit 0 -a -m edit04
 t_assert_eq 0 "${_rc}" "${_out}"
 t_assert_eq "1" "$(_gate_ids)" "only the entry on the changed line runs"
 t_assert_contains "$(cat "${_ARGV}")" "hot.e04"
+
+t_case "git commit -a: a CR that only the commit's own index gives an LF file stops the commit"
+_tip="$(_git rev-parse HEAD)"
+printf 'line-00\r\nline-01\n' > "${_repo}/a/hot.conf"
+_commit 0 -a -m crlf
+t_assert_eq 1 "${_rc}" "${_out}"
+t_assert_contains "${_out}" "  a/hot.conf"
+t_assert_eq "${_tip}" "$(_git rev-parse HEAD)" "nothing was committed"
 
 t_summary

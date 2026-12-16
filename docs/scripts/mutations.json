@@ -83409,5 +83409,165 @@
   "replace": "  if false; then\n    return 0\n  fi\n  append_fresh_run_args \"$2\" \"$3\"",
   "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
   "why": "an unset RUNTIME_NO_CACHE must leave every build cached"
+ },
+ {
+  "id": "crlf-blobs.verdict-neutered",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "return lf_text(old) and b\"\\0\" not in new[:SNIFF] and b\"\\r\" in new",
+  "replace": "return False",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A blob that gained CR over an LF base is the damage this gate exists to refuse."
+ },
+ {
+  "id": "crlf-blobs.base-cr-counts-as-lf",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "return b\"\\0\" not in data[:SNIFF] and b\"\\r\" not in data",
+  "replace": "return b\"\\0\" not in data[:SNIFF]",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A base blob that already had CR is not autocrlf damage."
+ },
+ {
+  "id": "crlf-blobs.new-binary-graded",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "lf_text(old) and b\"\\0\" not in new[:SNIFF] and",
+  "replace": "lf_text(old) and",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A blob that became binary may hold CR bytes."
+ },
+ {
+  "id": "crlf-blobs.base-binary-graded",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "return b\"\\0\" not in data[:SNIFF] and b\"\\r\" not in data",
+  "replace": "return b\"\\r\" not in data",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A binary base blob is not an LF one."
+ },
+ {
+  "id": "crlf-blobs.text-unset-graded",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "((\"text\", \"unset\"), (\"eol\", \"crlf\"))",
+  "replace": "((\"eol\", \"crlf\"),)",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A -text path asks git to keep its bytes, CR included."
+ },
+ {
+  "id": "crlf-blobs.eol-crlf-graded",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "((\"text\", \"unset\"), (\"eol\", \"crlf\"))",
+  "replace": "((\"text\", \"unset\"),)",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "An eol=crlf path asks for CR."
+ },
+ {
+  "id": "crlf-blobs.renames-lost",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "\"--no-abbrev\", \"-M\",",
+  "replace": "\"--no-abbrev\", \"--no-renames\",",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A renamed file would read as new, and a new file is not graded."
+ },
+ {
+  "id": "crlf-blobs.staged-reads-head",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "against, diff, source = \"HEAD\", [\"--cached\", \"HEAD\"], [\"--cached\"]",
+  "replace": "against, diff, source = \"HEAD\", [\"HEAD\", \"HEAD\"], [\"--cached\"]",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "The commit carries the index's bytes."
+ },
+ {
+  "id": "crlf-blobs.staged-attrs-from-head",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "against, diff, source = \"HEAD\", [\"--cached\", \"HEAD\"], [\"--cached\"]",
+  "replace": "against, diff, source = \"HEAD\", [\"--cached\", \"HEAD\"], [\"--source\", \"HEAD\"]",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A .gitattributes staged with the file decides for that commit."
+ },
+ {
+  "id": "crlf-blobs.offenders-exit-zero",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "        print(FIX)\n        return 1",
+  "replace": "        print(FIX)\n        return 0",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "Printing the offenders is not enough; the gate must fail."
+ },
+ {
+  "id": "crlf-blobs.no-parent-fallback",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "    parent = rev(root, \"HEAD^1\")\n    if parent:\n        return parent\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "On develop the merge-base is HEAD, so only the parent sees what the last commit brought."
+ },
+ {
+  "id": "crlf-blobs.merge-base-ignored",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "        if merged != head:\n            return merged",
+  "replace": "        if False:\n            return merged",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A branch is graded from where it left develop, not from its last commit."
+ },
+ {
+  "id": "crlf-blobs.no-base-passes",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "    raise GateError(f\"no base to grade HEAD against",
+  "replace": "    return head or \"\"\n    raise GateError(f\"no base to grade HEAD against",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "No base must be a loud failure, not an empty diff that passes."
+ },
+ {
+  "id": "crlf-blobs.hook-reads-plain-index",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "GIT_INDEX_FILE=\"${_index:-$(git rev-parse --git-path index)}\" ${_PY}",
+  "replace": "GIT_INDEX_FILE=\"$(git rev-parse --git-path index)\" ${_PY}",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "git commit -a builds its index in a file the plain index path does not name."
+ },
+ {
+  "id": "crlf-blobs.hook-ignores-verdict",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "linux/scripts/verify_blob_eol.py --staged || {",
+  "replace": "linux/scripts/verify_blob_eol.py --staged || true || {",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "A refused blob must stop the commit."
+ },
+ {
+  "id": "host.clone-eol-bytes-blind",
+  "target": "linux/scripts/lib/clone-eol.sh",
+  "find": "$1 ~ /^i\\/lf +w\\/crlf / && $1 !~ /eol=crlf/",
+  "replace": "$1 ~ /never-matches/",
+  "test": "bash linux/scripts/tests/test-dev-doctor.sh",
+  "why": "WSL's git cannot see the Windows config, so only the bytes on disk tell."
+ },
+ {
+  "id": "host.clone-eol-crlf-attr-counted",
+  "target": "linux/scripts/lib/clone-eol.sh",
+  "find": " && $1 !~ /eol=crlf/",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dev-doctor.sh",
+  "why": "An eol=crlf file asks for CRLF on disk."
+ },
+ {
+  "id": "host.clone-eol-config-blind",
+  "target": "linux/scripts/lib/clone-eol.sh",
+  "find": "if [ \"${setting}\" = true ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-dev-doctor.sh",
+  "why": "core.autocrlf=true writes CRLF at the next checkout, before any file shows it."
+ },
+ {
+  "id": "host.run-image-eol-warning-dropped",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  printf 'run-in-ci-image.sh: WARNING: %s\\n' \"${EOL_WARNING}\" >&2",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "The container grades the CRLF bytes, so the caller must hear about them."
+ },
+ {
+  "id": "host.run-image-eol-scans-ext4",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -n \"$(win_path \"${REPO_ROOT}\")\" ] && EOL_WARNING=",
+  "replace": "if EOL_WARNING=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "Only a Windows-drive clone pays for the scan."
  }
 ]

@@ -10,6 +10,8 @@ source "${_SCRIPT_DIR}/lib/cli-value-options.sh"
 source "${_SCRIPT_DIR}/01-core/sccache-s3-level.sh"
 # shellcheck source=linux/scripts/lib/git-hooks-check.sh
 source "${_SCRIPT_DIR}/lib/git-hooks-check.sh"
+# shellcheck source=linux/scripts/lib/clone-eol.sh
+source "${_SCRIPT_DIR}/lib/clone-eol.sh"
 
 die() { printf 'run-in-ci-image.sh: %s\n' "$*" >&2; exit 2; }
 
@@ -121,6 +123,10 @@ win_path() {
 }
 
 HOST_KIND="$(host_kind)"
+# Only a Windows-drive clone can be a core.autocrlf=true checkout, and the container would grade its CRLF bytes.
+if [ -n "$(win_path "${REPO_ROOT}")" ] && EOL_WARNING="$(clone_eol_crlf "${REPO_ROOT}")"; then
+  printf 'run-in-ci-image.sh: WARNING: %s\n' "${EOL_WARNING}" >&2
+fi
 ENGINE_CMD=()
 # answers <engine> <query...>: 0 when the engine is on PATH and answers the query; 1 is an answer, not a failure.
 answers() { command -v "$1" >/dev/null 2>&1 || return 1; MSYS_NO_PATHCONV=1 "$@" >/dev/null 2>&1; }
