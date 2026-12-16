@@ -276,15 +276,7 @@ ap_cmd_status() {
 }
 
 # The ENV gate build-runtime-manifest.sh runs in create_manifest, which a --no-push chain never reaches.
-ap_image_env_gate() {
-  local tag="$1" arch="$2" env_lines rc=0
-  env_lines="$(mktemp)"
-  "${NERDCTL_BIN:-nerdctl}" image inspect --platform "linux/${arch}" \
-    --format '{{range .Config.Env}}{{println .}}{{end}}' "${tag}" > "${env_lines}" 2>/dev/null || rc=$?
-  [ "${rc}" -ne 0 ] || python3 "${AP_SCRIPTS}/verify_image_env.py" --env-file "${env_lines}" --label "${tag}" || rc=$?
-  rm -f "${env_lines}"
-  return "${rc}"
-}
+ap_image_env_gate() { runtime_image_env_gate "$@"; }
 
 # <sha>: 0 when every arch of the rotation has a pushed wrapper from this commit.
 ap_index_ready() {

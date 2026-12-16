@@ -179,11 +179,11 @@ docs/linux-build-basics.md | long-share | 12.8
 docs/linux-build-basics.md | ids-per-k | 3.2
 docs/linux-build-basics.md | bold-per-k | 5.1
 docs/linux-build-basics.md | words | 6081
-docs/linux-cross-builds.md | avg-sentence | 18.5
-docs/linux-cross-builds.md | long-share | 11.4
-docs/linux-cross-builds.md | ids-per-k | 4.0
+docs/linux-cross-builds.md | avg-sentence | 18.4
+docs/linux-cross-builds.md | long-share | 11.2
+docs/linux-cross-builds.md | ids-per-k | 3.7
 docs/linux-cross-builds.md | bold-per-k | 8.6
-docs/linux-cross-builds.md | words | 18906
+docs/linux-cross-builds.md | words | 18884
 docs/linux-cross-failures.md | words | 19886
 docs/linux-host-setup.md | avg-sentence | 16.7
 docs/linux-host-setup.md | long-share | 8.1
