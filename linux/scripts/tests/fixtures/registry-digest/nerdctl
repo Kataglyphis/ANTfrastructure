@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Answers `manifest inspect [--verbose]` from the fixture files the suite names in STUB_VERBOSE and STUB_INDEX.
+printf '%s\n' "$*" >> "${STUB_CALLS:-/dev/null}"
+[ "$1 $2" = "manifest inspect" ] || { printf 'stub nerdctl: unexpected %s\n' "$*" >&2; exit 2; }
+if [ "$3" = --verbose ]; then cat "${STUB_VERBOSE:?}"; else cat "${STUB_INDEX:?}"; fi
