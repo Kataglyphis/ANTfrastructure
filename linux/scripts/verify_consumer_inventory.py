@@ -576,6 +576,8 @@ def build_args() -> argparse.Namespace:
                     help="also measure Bash/PowerShell reuse across active owned nonfork repos")
     ap.add_argument("--owned-list", metavar="PATH",
                     help="filtered GitHub API identities, required with --reuse-report")
+    ap.add_argument("--doc-links-refresh", metavar="PATH",
+                    help="write the refreshed consumer-doc-links.txt here instead of failing on a link it lacks")
     return ap.parse_args()
 
 
@@ -664,25 +666,29 @@ def print_dangling(dangling: Dangling) -> int:
     return sum(len(v) for v in dangling.values())
 
 
-def doc_link_failures(data: Inventory, checkouts: dict[str, Path], hub_root: Path) -> list[str]:
-    """Consumer links to hub docs that the recorded list lacks: docs/consumer-inventory.md#hub-pages-consumers-link."""
+def doc_link_failures(data: Inventory, checkouts: dict[str, Path], hub_root: Path,
+                      refresh_to: str | None = None) -> list[str]:
+    """Consumer links the hub lacks, then those the recorded list lacks: docs/consumer-inventory.md#hub-pages-consumers-link."""
     sys.path.insert(0, str(HUB_ROOT / "docs" / "scripts"))
     import consumer_doc_links
     # A hub without the list records nothing, so every consumer link it has fails as unrecorded.
     links = consumer_doc_links.load(hub_root / "docs" / "scripts" / consumer_doc_links.LIST.name, bootstrap=True)
-    out = []
+    broken, scanned = [], {}
     for spec in data["consumers"]:
         if spec["self"]:
             continue
-        for target in sorted(consumer_doc_links.scan(checkouts[spec["name"]])):
-            if spec["name"] in links.get(target, set()):
-                continue
-            # The consumer's own doc-link lint owns a link the hub already lacks; the list never records one.
-            if consumer_doc_links.missing({target: {spec["name"]}}, hub_root):
-                sys.stderr.write(f"WARN: {spec['name']} links {target}, which the hub does not have\n")
-                continue
-            out.append(f"{spec['name']} links {target}, which {consumer_doc_links.LIST.name} does not record")
-    return out
+        targets = consumer_doc_links.scan(checkouts[spec["name"]])
+        bad = {t for t in targets if consumer_doc_links.missing({t: {spec["name"]}}, hub_root)}
+        broken += [f"{spec['name']} links {t}, which the hub does not have: fix it in {spec['name']}"
+                   for t in sorted(bad)]
+        scanned[spec["name"]] = targets - bad
+    fresh, stale = consumer_doc_links.refresh(links, scanned)
+    if refresh_to is None:
+        return broken + stale
+    Path(refresh_to).parent.mkdir(parents=True, exist_ok=True)
+    consumer_doc_links.write(fresh, Path(refresh_to))
+    print(f"   {consumer_doc_links.LIST.name} refreshed to {refresh_to}: {len(stale)} unrecorded link(s)")
+    return broken
 
 
 def main() -> int:
@@ -697,7 +703,7 @@ def main() -> int:
             per_consumer, dangling, quality, checkouts = collect(
                 data, args, hub_root, entries, Path(tmp))
             rows = [grade(e, per_consumer) for e in entries]
-            doc_links = doc_link_failures(data, checkouts, hub_root)
+            doc_links = doc_link_failures(data, checkouts, hub_root, args.doc_links_refresh)
             report_out(args, render_report(rows, data["consumers"], dangling, quality))
             report_reuse(args, data, checkouts, hub_root)
     except Failure as exc:

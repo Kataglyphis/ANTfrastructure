@@ -25,20 +25,29 @@ for p in linux/Dockerfile.package linux/Dockerfile.slim windows/Dockerfile.base 
   t_assert_contains "${out}" "${p}"
 done
 
-t_case "hooks, gates, tests, workflows and quality lists are risky"
+t_case "hooks, gates, the test harness and workflows are risky"
 for p in linux/host-config/git-hooks/pre-push .githooks/pre-commit shared/linux/templates/git-hooks/pre-commit \
-  linux/scripts/preflight.sh docs/scripts/verify_mutations.py docs/scripts/mutations.json \
-  linux/scripts/tests/test-asset-mirror.sh linux/scripts/tests/fixtures/a/b.json \
-  docs/scripts/code-dupes.allow readme-badges.allow docs/scripts/doc-prose.census \
+  linux/scripts/preflight.sh docs/scripts/verify_mutations.py docs/scripts/mutation_parse.py \
+  linux/scripts/verify_comment_size.py linux/scripts/verify-shell-eol.sh linux/scripts/lint-shell.sh \
+  linux/scripts/lib/code-quality.sh linux/scripts/tests/run-tests.sh linux/scripts/tests/test-harness.sh \
   .github/workflows/linux-x64.yml .github/actions/native-worker-test-tools/action.yml linux/.dockerignore; do
   _classify "${p}"
   t_assert_eq 0 "${rc}" "${p}"
 done
 
+t_case "a suite, a fixture, a recipe or a quality list is not risky"
+for p in linux/scripts/tests/test-asset-mirror.sh linux/scripts/tests/fixtures/a/b.json \
+  linux/scripts/tests/test-verify-x.sh docs/scripts/mutations.json docs/scripts/mutations.d/linux-lane.json \
+  docs/scripts/code-dupes.allow readme-badges.allow linux/scripts/lint-env-knobs.allow \
+  docs/scripts/doc-prose.census docs/scripts/doc-prose/ci-build-triggers.census; do
+  _classify "${p}"
+  t_assert_eq 1 "${rc}" "${p}"
+done
+
 t_case "docs, a backlog line or a consumer-only script is not risky"
-_classify docs/ci-build-triggers.md CHANGELOG.md BACKLOG.md linux/scripts/03-media/build/x.sh
+_classify docs/ci-build-triggers.md CHANGELOG.md BACKLOG.md linux/scripts/03-media/build/x.sh linux/scripts/01-core/verify-gcc.sh
 t_assert_eq 1 "${rc}"
-t_assert_contains "${out}" "not risky: none of 4"
+t_assert_contains "${out}" "not risky: none of 5"
 
 t_case "case matters: a page about dockerfiles is not a Dockerfile"
 _classify guide/dockerfile-notes.md
