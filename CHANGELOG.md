@@ -22,6 +22,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## [1.0.0] - 2026-12-17
+
+The first release of the hub itself. From here on a tag names a state of the hub that passed every gate; `develop` stays what the family's repositories pin.
+
+- **CI images** for Linux (amd64, arm64, riscv64) and Windows, with the toolchains, SDKs and inference runtimes the family builds on.
+- **Reusable workflows** for builds, tests, security audits, docs and releases ([how to adopt them](docs/adopting-in-a-new-project.md)).
+- **Shared gates**: lint, types, licences, docs prose and a mutation gate that proves the tests can fail.
+- **One docs structure and look** for every repository ([docs site structure](docs/docs-site-structure.md)).
+- **One versioning rule** with a release badge in every README ([versioning](docs/versioning.md)).
+- `release.yml` publishes this and every later version. The sections below are the changes by date.
+
 ## 2026-12-16 — A stale consumer doc-links list becomes a pull request
 
 - The weekly consumer inventory no longer fails when a consumer links a hub page that `consumer-doc-links.txt` does not record. `verify_consumer_inventory.py --doc-links-refresh` writes the list regenerated from every clone, and `linux/scripts/consumer_doc_links_pr.py` opens or updates one pull request from `bot/consumer-doc-links`, or closes it once `develop` is current ([hub pages consumers link](docs/consumer-inventory.md#hub-pages-consumers-link)).

@@ -40,11 +40,11 @@ docs/artifact-copy-completeness.md | long-share | 29.7
 docs/artifact-copy-completeness.md | ids-per-k | 4.5
 docs/artifact-copy-completeness.md | bold-per-k | 9.0
 docs/artifact-copy-completeness.md | words | 6117
-docs/branch-and-release-strategy.md | avg-sentence | 17.9
-docs/branch-and-release-strategy.md | long-share | 11.8
-docs/branch-and-release-strategy.md | ids-per-k | 2.3
-docs/branch-and-release-strategy.md | bold-per-k | 10.3
-docs/branch-and-release-strategy.md | words | 3782
+docs/branch-and-release-strategy.md | avg-sentence | 17.5
+docs/branch-and-release-strategy.md | long-share | 11.1
+docs/branch-and-release-strategy.md | ids-per-k | 2.0
+docs/branch-and-release-strategy.md | bold-per-k | 9.7
+docs/branch-and-release-strategy.md | words | 3765
 docs/build-cache-tiers.md | avg-sentence | 20.2
 docs/build-cache-tiers.md | long-share | 17.7
 docs/build-cache-tiers.md | ids-per-k | 4.7
