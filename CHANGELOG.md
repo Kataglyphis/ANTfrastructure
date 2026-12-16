@@ -26,6 +26,55 @@
 
 - The hub's sccache no longer adds the colour flag to a plain `.s` compile (patch `0002`), so `sccache-launcher.sh` loses `_plain_asm_clang` and its `-Wno-unused-command-line-argument`. Its four launcher cases and three mutants go with it. ORT Web stays mandatory on amd64.
 
+## 2026-12-16 — One docs structure, one versioning rule, a release badge
+
+- **One versioning rule, and the newest release in every README** ([versioning](docs/versioning.md)): tag `v<version>`,
+  title `<repository> <version>`, notes from the CHANGELOG. `readme_badge_table.py` writes the badge, so each consumer runs
+  it with `--write` when it takes this hub. `release-publish.yml` takes `source-only: true` for a repository without packages.
+- `stage_markdown_site.py --beside` writes the start page, the sidebar and the project pages next to the Sphinx
+  sources a repository tracks. `docs-build.sh`, `ci_build_docs.sh` and the hub's `build-docs.sh` call it; a site
+  that tracks an index page keeps it. The hub's hand-kept `docs/index.rst` is gone: `docs/INDEX.md` groups its sidebar.
+- `lib/graphviz-page.py` writes the page of Doxygen's graphs, in place of a copy in each C++ repository.
+- Four links in `BACKLOG.md` named sections that had moved to another page.
+- The markdown builder now lays out the whole site from the README: cards from its documentation table, a sidebar
+  in the table's order under Guides, Reference and Project, and no link from the start page to itself. A repository
+  with an API needs no docs code of its own any more (`api: rustdoc` or `api: dartdoc`).
+- A Markdown file nobody links to is no page. Images outside `images/` and HTML images are published. A `# comment`
+  in a code block no longer counts as the README's title, which kept AssetANT's logo and header on the page.
+- New page: [docs-site-structure.md](docs/docs-site-structure.md).
+- `docs-site.sh build <site>` puts the docs theme's family menu on every dartdoc and rustdoc page (OxidANT,
+  OmniAccelerANT, ANThology, jotrockenmitlocken). Until now only Sphinx sites had it. The new
+  `lib/docs-family-menu.py` renders the theme's own template, so the list of sites stays in `family.json`.
+- The menu's files sit once in `kataglyphis-family/`; a page gets one link and one script tag. Checked on real pages
+  of both generators at 1300 and 400 px; `check-docs-sidebars.js` finds every toggle free.
+- **`flutter-web-isolated.htaccess` sets `FileETag None`.** OmniAccelerANT's `/app/` sent its 1.7 MB `main.dart.wasm` again on every visit: Apache adds `-gzip` to the ETag and then never matches it. By date the answer is a 304.
+- **`05-frameworks/flutter/version-web-build.py`**, from jotrockenmitlocken: each file a web build starts from gets its hash into its address, because `flutter-web.htaccess` lets a browser keep `.js` and `.wasm` for a year. [How to use it](linux/webserver/README.md#versioned-addresses-for-a-web-build).
+- `shared/web/README.md` names the Kataglyphis greens. White on the old mint had a contrast of 1.4 on the cookie button.
+- `test-version-web-build.sh` is new and `test-flutter-web-isolated-htaccess.sh` gains a case; four mutations.
+
+## 2026-12-16 — The PythonCiBuild and PythonWheel.Suite suites pass on Linux too
+
+- `PythonCiBuild` passed 1 of 5 cases on Linux and `PythonWheel.Suite` 2 of 6: the fake uv printed a `python.cmd`, `PATH` was joined with `;`, and expected paths were `\`-joined.
+- `New-PythonCiFixtureTools` hands each uv body `$FakePython`, the python shim `New-FakeToolShim -PassThru` wrote. The suites join `PATH` with `[IO.Path]::PathSeparator` and build expected paths with `Join-Path`.
+- Off Windows the wheel suite's fake `uv venv` links the `Scripts\python.exe` a Windows venv has to the venv's `bin/python`, so the driver's GIL refusal still runs end to end.
+- `Sync-UvChainOpenCv` (`WindowsUv.Common`) probes its `C:\temp\cpython` default with `[IO.Path]::Join`: `Join-Path` threw on a missing `C:` drive off Windows. On Windows the probed path is the same.
+- `code-dupes.allow` drops the `PythonWheel.Suite` / `Rocm.LlamaCpp` row: the pair now shares 7 shingles, under the threshold of 10.
+- `cross-build-verification.md` quotes 48 preflight slugs, `doc-moves` included; the doc-moves merge had kept 47.
+
+## 2026-12-16 — The mutation gate's mirrors move off the RAM-backed /tmp
+
+- Three pushes failed with `No space left on device`: the pre-push gate copied about 32 mirrors of the tree into `/tmp`, tmpfs on the build host, and 116 abandoned `mutation-gate-*` dirs (4.6 GB) sat beside them. They came in whole runs: on SIGTERM the gate's thread pool joined shards that kept draining the queue, so the stop timeout's SIGKILL skipped the `finally` that removes the mirrors.
+- `mutation_workspace.py` puts each run's dir under `KATAGLYPHIS_SCRATCH_DIR`, by default `~/.cache/kataglyphis/scratch`, holds a `.lock` in it for the run's lifetime, and first reaps this user's `mutation-gate-*` dirs older than 6 h that no live run holds, in the scratch and in the temp dir. `verify_mutations.py` empties the queue and kills running tests before the pool joins, and refuses before copying when one mirror does not fit a quarter of the scratch's free space.
+- The pre-push hook runs no check for a push that only deletes refs, and removes its logs in an `EXIT` trap.
+- `test-mutation-workspaces.sh` and `test-prepush-hook.sh` cover each part; ten new mutants (`mutations.scratch-*`, `mutations.push-delete-only-skips-gates`, `mutations.push-mixed-runs-gates`, `mutations.push-logs-removed-on-exit`), and `mutations.workspace-cleanup` and `mutations.push-stale-check-aborts` re-anchored. [`mutation-gate.md` § The mirrors live on disk](docs/mutation-gate.md#the-mirrors-live-on-disk).
+
+## 2026-12-15 — A moved docs page that consumers link leaves a stub for 90 days
+
+- A page that `consumer-doc-links.txt` names keeps a stub at its old path when it is renamed or deleted. The first line is `<!-- moved-to: <page>.md; until: <date> -->`, the body links the new page, and every anchor the list records stays as an `<a id>`. A page the list does not name may go without one.
+- `doc-links` already fails when a listed page or anchor is gone; its finding now points at the stub rule. The new preflight and commit-hook gate `doc-moves` (`docs/scripts/verify_doc_moves.py`) checks each stub: its marker parses, its target is a live page that it links, and its date has not passed and lies at most 90 days ahead. An expired stub names the consumers the list still records.
+- The 90 days are never extended. No stub ships now: no consumer links `rancher-desktop-linux-containers.md` any more.
+- 12 `test-doc-moves.sh` cases, 13 mutants (`doc-moves.*`) and `doc-links.consumer-hint-names-stub-rule`; [`writing-docs.md` § Moving or deleting a page](docs/writing-docs.md#moving-or-deleting-a-page).
+
 ## 2026-12-16 — The hub's sccache carries the plain-assembler colour fix
 
 - `shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch` (mozilla/sccache#3124): sccache no longer appends `-fdiagnostics-color=always` to a plain assembler compile unless the user asked for colour. clang leaves the flag unused on a `.s`, and emcc's `-Werror` system-library builds failed on it.
@@ -49,7 +98,7 @@ Every problem of the 2026-12-15 build day, as symptom → cause → fix. This se
 9. Consumer lint red after hub page renames: #745 renamed `rancher-desktop-linux-containers.md`, and consumers linked the old name. Fix: OxidANT #111, BeschleunigerBallett #87 and a consumer sweep; the guard #799 keeps every hub page and heading a consumer links ([the list](docs/consumer-inventory.md#hub-pages-consumers-link)). Five consumers had their dead anchors fixed on 2026-12-16; stubs for moved pages are in review.
 10. android LiteRT red: Samsung AI LiteCore v1.2.0 answers HTTP 403, even logged in, and the stage called it a checksum mismatch. Fix: #814, the `LITERT_SAMSUNG_DISPATCH` switch, off by owner exception, and a message that names the download or the checksum (entry "LiteRT's Samsung Exynos dispatch is off"; [failure entry](docs/linux-cross-failures.md#android-litert-headers-do-not-match-litecore_sha256-after-an-http-403)).
 11. A red chain's stage logs were lost when the autopilot reaped its worktree. Fix: #777 archives them first ([the autopilot](docs/linux-cross-builds.md#the-chain-autopilot)); the runner was refreshed late, so one more red run lost its logs.
-12. The hub pre-push hook ran the full gates on a branch deletion and blocked it. Workaround: delete through `gh api -X DELETE`. Fix: in progress.
+12. The hub pre-push hook ran the full gates on a branch deletion and blocked it. Workaround: delete through `gh api -X DELETE`. Fix: entry "The mutation gate's mirrors move off the RAM-backed /tmp".
 13. The pre-push mutation gate filled the RAM-backed `/tmp` (`No space left on device`) and left 116 scratch dirs. Fix: in progress.
 14. Develop's commit hooks red after #811: `comment-size` in `TestHarness.psm1` and a `code-dupes` pair. Fix: e3186f0e7 on develop (entry "The comment-size and code-dupes gates pass again after #811").
 15. hadolint SC2283 in `windows/Dockerfile.toolchain-builder`. Fix: #796.

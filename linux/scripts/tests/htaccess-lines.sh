@@ -6,7 +6,7 @@ export LC_ALL=C
 
 # The override classes' directives the host is proven to allow: FileInfo, nothing else.
 # shellcheck disable=SC2034  # read by the suites that source this file
-HTACCESS_FILEINFO='<IfModule|</IfModule>|RewriteEngine|RewriteCond|RewriteRule|Header|RedirectMatch|AddType|AddOutputFilterByType|ErrorDocument|SetEnvIf'
+HTACCESS_FILEINFO='<IfModule|</IfModule>|RewriteEngine|RewriteCond|RewriteRule|Header|RedirectMatch|AddType|AddOutputFilterByType|ErrorDocument|SetEnvIf|FileETag'
 
 # _directives: each directive name the file uses, one per line; a container tag counts as <IfModule.
 _directives() { sed -E 's/^[[:space:]]+//' "${HTACCESS}" | grep -vE '^(#|$)' | awk '{ print $1 }' | sort -u; }

@@ -8,6 +8,8 @@ Import-Module (Join-Path $PSScriptRoot 'WindowsPythonCi.DriverFixture.psm1') -Fo
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsPythonWheel.Suite.psm1') -Force -DisableNameChecking
 
 $script:WheelTests = Join-Path (Get-RepoRoot) 'windows\scripts\python\Invoke-FreeThreadedWheelTests.ps1'
+# A pattern's <s> stands for this system's directory separator, as the driver's Join-Path writes it.
+function script:ConvertTo-SeparatorPattern([string]$Pattern) { return $Pattern.Replace('<s>', [regex]::Escape([IO.Path]::DirectorySeparatorChar)) }
 $script:Table = @('[tool.antfrastructure.free-threaded-wheel-tests]', 'extra = "test"', 'copy = ["tests/unit/test_threads.py", "pytest.ini"]',
     'env = { FIXTURE_COMPILED = "1" }', 'isolated = true', 'pytest-args = ["-W", "error", "-k", "not slow", "tests/unit/test_threads.py"]')
 
@@ -21,11 +23,11 @@ function script:Get-SuiteTestPython {
 # A repo with the table (or -Toml instead), its two test files and a wheel per -Wheels in dist\.
 function script:New-SuiteRepo([string]$Dir, [string[]]$Toml = $script:Table, [string[]]$Wheels = @(), [switch]$Undeclared) {
     $repo = Join-Path $Dir 'repo'
-    $null = New-Item -ItemType Directory -Force -Path (Join-Path $repo 'tests\unit'), (Join-Path $repo 'dist'), (Join-Path $repo 'demo')
+    $null = New-Item -ItemType Directory -Force -Path (Join-Path $repo 'tests' 'unit'), (Join-Path $repo 'dist'), (Join-Path $repo 'demo')
     $classifier = if ($Undeclared) { '' } else { '"Programming Language :: Python :: Free Threading :: 2 - Beta"' }
     Set-Content -LiteralPath (Join-Path $repo 'pyproject.toml') -Value (@('[project]', 'name = "demo"', "classifiers = [$classifier]") + $Toml)
-    foreach ($f in 'tests\unit\test_threads.py', 'pytest.ini', 'demo\__init__.py', 'uv.lock') { Set-Content -LiteralPath (Join-Path $repo $f) -Value '' }
-    foreach ($w in $Wheels) { Set-Content -LiteralPath (Join-Path $repo "dist\$w") -Value '' }
+    foreach ($f in 'tests/unit/test_threads.py', 'pytest.ini', 'demo/__init__.py', 'uv.lock') { Set-Content -LiteralPath (Join-Path $repo $f) -Value '' }
+    foreach ($w in $Wheels) { Set-Content -LiteralPath (Join-Path $repo 'dist' $w) -Value '' }
     return $repo
 }
 
@@ -54,7 +56,7 @@ Describe 'WindowsPythonWheel.Suite: the table, read through the shared helper (C
             $suite = [pscustomobject]@{ Copy = [string[]]@('tests', 'pytest.ini') }
             Copy-FreeThreadedWheelTestFile -Suite $suite -RepoRoot $repo -Destination (Join-Path $d 'run')
             $staged = @(Get-ChildItem -LiteralPath (Join-Path $d 'run') -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath((Join-Path $d 'run'), $_.FullName) })
-            Assert-Equal 'pytest.ini|tests\unit\test_threads.py' (($staged | Sort-Object) -join '|') 'no package source beside the tests'
+            Assert-Equal "pytest.ini|$(Join-Path 'tests' 'unit' 'test_threads.py')" (($staged | Sort-Object) -join '|') 'no package source beside the tests'
             $suite = [pscustomobject]@{ Copy = [string[]]@('tests/absent.py') }
             Assert-Throws { Copy-FreeThreadedWheelTestFile -Suite $suite -RepoRoot $repo -Destination (Join-Path $d 'run2') } -MessagePattern "copy 'tests/absent.py': no such file"
         }
@@ -73,7 +75,7 @@ Describe 'WindowsPythonWheel.Suite: the table, read through the shared helper (C
                     '"-W" "error" "-k" "not slow" "tests/unit/test_threads.py"'),
                 'if errorlevel 1 exit /b %errorlevel%', 'echo free-threaded wheel tests passed: demo-1.0-cp315-cp315t-win_arm64.whl')
             Assert-Equal ($want -join '|') ((Get-Content -LiteralPath (Join-Path $stage 'wheel-tests-3.15t.cmd')) -join '|')
-            Assert-True (Test-Path -LiteralPath (Join-Path $stage 'wheel-tests-3.15t\tests\unit\test_threads.py')) 'the tests, in the run directory'
+            Assert-True (Test-Path -LiteralPath (Join-Path $stage 'wheel-tests-3.15t' 'tests' 'unit' 'test_threads.py')) 'the tests, in the run directory'
             Assert-Equal (Get-FileHash (Get-FreeThreadedWheelSuiteHelper)).Hash (Get-FileHash (Join-Path $stage 'free-threaded-wheel-tests.py')).Hash 'the shared runner beside it'
             $suite.PytestArgs = [string[]]@('-k', '100%')
             Assert-Throws { New-FreeThreadedWheelTestStage -Suite $suite -RepoRoot $repo -StageDir $stage -Name 'w' -Python 'p.exe' -Wheel 'w.whl' } -MessagePattern 'cannot carry'
@@ -81,11 +83,14 @@ Describe 'WindowsPythonWheel.Suite: the table, read through the shared helper (C
     }
 }
 
-# A uv that logs each call (`python find` prints the fake python, `venv` makes a real venv of the host's GIL python, `export` writes its -o).
+# The fake venv also gets Windows uv's Scripts\python.exe off Windows, so the driver's runner refuses a real GIL interpreter.
 function script:New-WheelTestsFake([string]$Dir) {
     return New-PythonCiFixtureTools -Dir $Dir -UvBody @(
-        'if ("$($args[0]) $($args[1])" -eq "python find") { Write-Output (Join-Path $PSScriptRoot "python.cmd"); exit 0 }'
-        'if ($args[0] -eq "venv") { & $env:REAL_PYTHON -m venv --without-pip $args[-1]; exit $LASTEXITCODE }'
+        'if ("$($args[0]) $($args[1])" -eq "python find") { Write-Output $FakePython; exit 0 }'
+        'if ($args[0] -eq "venv") { & $env:REAL_PYTHON -m venv --without-pip $args[-1]; if ($LASTEXITCODE) { exit $LASTEXITCODE }'
+        '    $exe = Join-Path $args[-1] "Scripts" "python.exe"; $bin = Join-Path $args[-1] "bin" "python"'
+        '    if (-not (Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $bin)) { $null = New-Item -ItemType Directory -Force -Path (Split-Path $exe); $null = New-Item -ItemType SymbolicLink -Path $exe -Target $bin }'
+        '    exit 0 }'
         'if ($args[0] -eq "export") { Set-Content -LiteralPath $args[[array]::IndexOf($args, "-o") + 1] -Value "" }'
     ) -PythonBody @(
         'if ($args[2] -eq "table") { & $env:REAL_PYTHON @args; exit $LASTEXITCODE }'
@@ -96,11 +101,11 @@ function script:New-WheelTestsFake([string]$Dir) {
 function script:Invoke-WheelTestsFixture {
     param([Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][string]$Repo, [string[]]$Arguments = @(), [switch]$Declares, [string]$Mode = '')
     $fake = New-WheelTestsFake $Dir
-    $vars = @{ FAKE_DECLARES = $(if ($Declares) { '1' } else { $null }); REAL_PYTHON = (Get-SuiteTestPython); PATH = "$fake;$env:PATH"
+    $vars = @{ FAKE_DECLARES = $(if ($Declares) { '1' } else { $null }); REAL_PYTHON = (Get-SuiteTestPython); PATH = "$fake$([IO.Path]::PathSeparator)$env:PATH"
         PYTHON_VERSION = '9.87.6'; PYTHON_FREE_THREADED_WHEEL = $(if ($Mode) { $Mode } else { $null }); WINDOWS_TARGET_ARCH = $null; FIXTURE_COMPILED = $null
     }
     $result = Invoke-PythonCiFixtureDriver -Dir $Dir -Script $script:WheelTests -Environment $vars -Arguments (@('-RepoRoot', $Repo) + $Arguments)
-    $work = [regex]::Match(($result.Calls -join "`n"), '(?m)^uv export .* -o "?(.+\\ft-wheel-tests-[^\\]+)\\requirements\.txt"?$')
+    $work = [regex]::Match(($result.Calls -join "`n"), (ConvertTo-SeparatorPattern '(?m)^uv export .* -o "?(.+<s>ft-wheel-tests-[^<s>]+)<s>requirements\.txt"?$'))
     $result | Add-Member -NotePropertyName WorkDirectory -NotePropertyValue $work.Groups[1].Value
     return $result
 }
@@ -139,9 +144,9 @@ Describe 'Invoke-FreeThreadedWheelTests.ps1: the Windows twin of test-free-threa
             $r = Invoke-WheelTestsFixture -Dir $d -Repo $repo -Declares
             $calls = $r.Calls -join '|'
             Assert-Match 'uv python find 9\.87t' $calls 'the image''s interpreter, never downloaded'
-            Assert-Match 'uv export --locked --no-emit-project --extra test --format requirements\.txt -o \S+\\ft-wheel-tests-[^\\]+\\requirements\.txt' $calls 'the table''s extra'
-            Assert-Match "uv pip install --python \S+\\venv\\Scripts\\python\.exe --no-deps $([regex]::Escape("$repo\dist\$wheel"))" $calls 'the shipped wheel alone'
-            Assert-Match ('CMD: \S+\\venv\\Scripts\\python\.exe -I \S+free-threaded-wheel-tests\.py run -- -W error -k not slow tests/unit/test_threads\.py') $r.Text 'isolated, through the runner'
+            Assert-Match (ConvertTo-SeparatorPattern 'uv export --locked --no-emit-project --extra test --format requirements\.txt -o \S+<s>ft-wheel-tests-[^<s>]+<s>requirements\.txt') $calls 'the table''s extra'
+            Assert-Match ((ConvertTo-SeparatorPattern 'uv pip install --python \S+<s>venv<s>Scripts<s>python\.exe --no-deps ') + [regex]::Escape((Join-Path $repo 'dist' $wheel))) $calls 'the shipped wheel alone'
+            Assert-Match (ConvertTo-SeparatorPattern 'CMD: \S+<s>venv<s>Scripts<s>python\.exe -I \S+free-threaded-wheel-tests\.py run -- -W error -k not slow tests/unit/test_threads\.py') $r.Text 'isolated, through the runner'
             # The host's python is a GIL build, so the runner refuses it: the failure path, end to end.
             Assert-Equal 1 $r.Code $r.Text
             Assert-Match 'is not a free-threaded interpreter' $r.Text

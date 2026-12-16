@@ -39,5 +39,7 @@
 <IfModule mod_filter.c>
     <IfModule mod_deflate.c>
         AddOutputFilterByType DEFLATE application/wasm
+        # mod_deflate marks a compressed file's ETag and then never matches it: a revisit loaded the whole wasm again. The date does match.
+        FileETag None
     </IfModule>
 </IfModule>

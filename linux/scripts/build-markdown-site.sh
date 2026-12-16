@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The markdown builder: a repository's README and Markdown pages as a site in the family theme. See docs/docs-sites.md#the-markdown-builder
+# The markdown builder: a repository's README and Markdown pages as a site in the family theme. See docs/docs-site-structure.md#build-it-locally
 set -euo pipefail
 
 HUB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

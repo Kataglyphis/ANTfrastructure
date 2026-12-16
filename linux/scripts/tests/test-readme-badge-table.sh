@@ -80,12 +80,18 @@ _section_group() {
   _wf "${d}" reusable.yml "Reusable" 'on: workflow_call'
   _wf "${d}" manual.yml "Manual chore"
   printf 'manual.yml\n' > "${d}/readme-badges.allow"
-  t_assert_eq 2 "$(_gen "${d}" | grep -c '<b>')" "Build and Community, no Tools row"
+  t_assert_eq 3 "$(_gen "${d}" | grep -c '<b>')" "Build, Release and Community, no Tools row"
   t_assert_contains "$(_gen "${d}")" "<b>Community</b>" "Community is a row of its own"
   t_assert_rc 0 _lacks "$(_gen "${d}")" reusable.yml
   t_assert_rc 0 _lacks "$(_gen "${d}")" manual.yml
   rm "${d}/readme-badges.allow"
   t_assert_contains "$(_row "${d}" Tools)" "/manual.yml" "without its allow row the workflow is badged"
+
+  t_case "the latest release stands first in Release, also without a release workflow"
+  d="$(_repo)"
+  t_assert_contains "$(_row "${d}" Release)" '<a href="https://github.com/o/r/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/o/r?label=Latest%20release&amp;style=flat-square"></a>'
+  _wf "${d}" release.yml "Release"
+  t_assert_rc 0 _order "$(_row "${d}" Release)" 'alt="Latest release"' 'alt="Release"'
 
   t_case "a name says Release only at its head; a file name says it anywhere"
   d="$(_repo)"

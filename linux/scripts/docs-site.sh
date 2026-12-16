@@ -146,7 +146,15 @@ _docs_site_api() {
     "${crate}" "${crate}" > "${site}/api/index.html"
 }
 
-# build [<site>]: inside the image, at the repository root; the command or the hub driver the builder names, then check <site>.
+# _docs_site_family_menu <site>: the theme's family menu on the site's dartdoc and rustdoc pages; a Sphinx page has it already.
+_docs_site_family_menu() {
+  local url
+  # The file, not the checkout: the container's user does not own it, and git would refuse to read it.
+  url="$(git config --file .git/config --get remote.origin.url 2>/dev/null || true)"
+  python3 "${DOCS_SITE_HUB}/linux/scripts/lib/docs-family-menu.py" "$1" "${url}"
+}
+
+# build [<site>]: inside the image, at the repository root; the command or the hub driver the builder names, then the family menu and check <site>.
 docs_site_build() {
   case "${DOCS_BUILDER:-}" in
     '') bash -lc "${DOCS_COMMAND:?no command and no builder}" ;;
@@ -160,6 +168,7 @@ docs_site_build() {
     *) die "unknown builder" "builder must be rustdoc, python, dartdoc or markdown, got '${DOCS_BUILDER}'." ;;
   esac
   [ -n "${1:-}" ] || return 0
+  _docs_site_family_menu "$1"
   docs_site_check "$1"
 }
 

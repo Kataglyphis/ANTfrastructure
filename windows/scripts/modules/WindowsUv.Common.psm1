@@ -458,7 +458,8 @@ function Sync-UvChainOpenCv {
     )
 
     $sitePackages = Join-Path $VenvPath 'Lib\site-packages'
-    if (-not (Test-Path -LiteralPath (Join-Path $Source '__init__.py') -PathType Leaf) -or -not (Test-Path -LiteralPath $sitePackages)) { return }
+    # IO.Path, not Join-Path: off Windows the image's C:\ default must read as absent, not throw a missing drive.
+    if (-not (Test-Path -LiteralPath ([IO.Path]::Join($Source, '__init__.py')) -PathType Leaf) -or -not (Test-Path -LiteralPath $sitePackages)) { return }
     $installed = @(Get-ChildItem -LiteralPath $sitePackages -Directory -Filter 'opencv*.dist-info' |
         ForEach-Object { $_.Name -replace '-[^-]+\.dist-info$', '' })
     if ($installed.Count -eq 0) { return }
