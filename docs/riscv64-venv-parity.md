@@ -95,6 +95,8 @@ problems go away with the move; no new condition was needed.
 `protobuf` and `flatbuffers` deliberately stay next to the ORT wheel in
 `reconcile_local_wheels`: they are the wheel's own dangling edges, both have
 zero runtime dependencies, so neither ordering concern above applies to them.
+`protobuf` installs at `PY_PROTOBUF_VERSION` from `tool-pins.env`, which must equal OrchestrANT's
+lock: consumers compare their lock with the image exactly.
 
 ## What stays absent, and why
 
