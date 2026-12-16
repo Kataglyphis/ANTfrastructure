@@ -1,6 +1,8 @@
 # The riscv64 Flutter engine stage (CON70). amd64 and arm64 pass through it; their SDK is Dockerfile.sdk's.
 ARG BASE_IMAGE=local/kataglyphis:sdk
 FROM ${BASE_IMAGE} AS flutter
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 SHELL ["bash", "-c"]
 
 ARG BUILD_MODE

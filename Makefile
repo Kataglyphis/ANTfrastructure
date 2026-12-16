@@ -12,7 +12,7 @@ SCRIPTS := linux/scripts
 
 .DEFAULT_GOAL := help
 
-.PHONY: help preflight lint lint-dockerfiles lint-workflows test-linux-scripts cross-build cross-stage verify-chain describe-chain smoke
+.PHONY: help preflight lint lint-dockerfiles lint-workflows test-linux-scripts cross-build cross-stage family-run verify-chain describe-chain smoke
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -46,6 +46,9 @@ cross-build: ## Full base -> :latest for ARCHES
 
 cross-stage: ## Rebuild a single STAGE for ARCHES
 	bash $(SCRIPTS)/build-cross-chain.sh --only $(STAGE) --target-arches $(ARCHES) --log-dir $(LOG_DIR) $(CHAIN_PUSH)
+
+family-run: ## :latest, nvidia, rocm in a row, each upload beside the next build (FAMILY_ARGS=--dry-run|--no-push|--from-variant V)
+	bash $(SCRIPTS)/family-run.sh $(FAMILY_ARGS)
 
 verify-chain: ## Resolve upstream digests; exit 2 on stale downstream images
 	bash $(SCRIPTS)/build-cross-chain.sh --verify-chain --target-arches $(ARCHES)

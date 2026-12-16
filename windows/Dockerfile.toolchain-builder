@@ -5,6 +5,8 @@
 
 ARG BASE_IMAGE=local/kataglyphis:windows-sdk
 FROM ${BASE_IMAGE} AS builder
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 ARG PYTHON_VERSION=3.15.2
 # Baked as ENV so the `built` stage's compile script sees the canonical version.

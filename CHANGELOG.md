@@ -27,6 +27,15 @@
 - The weekly inventory's report had grown to 90138 characters, past the 65536 an issue body holds, so filing the integrity issue crashed. `linux/scripts/issue_body.py` now writes the body: the checker's `FAIL` lines first, the report cut at a line, and the run that holds it whole.
 - The failure it tried to file: consumers had added links to six hub anchors that `consumer-doc-links.txt` did not record. The list is regenerated from every family consumer's `develop`.
 
+## 2026-12-16 — Batch 2: five branches merged onto develop
+
+- Merged: `run-in-ci-image.sh` runs as the image user, `FRESH_RUN_ID` replaces `--no-cache` over cache mounts (`no-cache-guard`), the `crlf-blobs` commit gate, the pre-push range from develop's merge-base, and `family-run.sh`.
+- `preflight.sh` quotes 52 slugs. `no-cache-guard` joins the commit hook's fast slugs; `crlf-blobs` stays the hook's staged-only block, as its branch built it.
+- The pre-push hook keeps develop's deletion-only exit and log trap, and takes the merge-base range; its suite asserts both.
+- `gpu_source_profile.py` re-pins `Dockerfile.amd` and `Dockerfile.package`: they differ from develop only by the `ARG FRESH_RUN_ID` lines and their one-line comment.
+- `test-precommit-hook.sh` moves the stub exit choice into `_rc_if`, so `_abort_rig` is back under the complexity limit.
+- Merge fallout: four `lib.windows-module-view-arch-*` mutants re-point past `ARG FRESH_RUN_ID`, the revived `lib.sccache-launcher-plain-asm-only-s` goes again, the Windows torch app golden gains `ARG FRESH_RUN_ID`, the `build-cross-chain.sh` help receipt gains `--disk-check`, `test-git-hooks-check.sh` copies `lib/clone-eol.sh` into its hub, and the staged-shell span reads `:179-196`.
+
 ## 2026-12-16 — The 2026-12-15 batch passes the gates develop's merge broke
 
 - `lib/git-hooks-check.sh` and `lib/needs-verdict.sh` source `log-bootstrap.sh`, as every `lib/` module must; the verdict jobs' sparse checkouts carry it.
@@ -34,12 +43,26 @@
 - `merge_append_only.py` and `test-merge-append-only.sh` pass the full ruff ruleset and the type check.
 - Two develop gaps: the nvidia `cuda-repo-cleanup` RUN and the slim package RUN mount `platform.sh` beside `ubuntu-mirror.sh`, and the slim RUN mounts the `asset_mirror` secret (`test-layer-order`, `test-asset-mirror`); the `Dockerfile.package` pin in `gpu_source_profile.py` follows the 48G cache cap.
 
+## 2026-12-16 — The Linux family run: :latest, nvidia, rocm in a row
+
+- Owner decision 2026-12-16: one command builds the Linux image family, and each variant uploads while the next builds, as `Invoke-BkVariantChain.ps1` does on Windows. No commit-watching loop.
+- `family-run.sh` drives `chain-latest.sh --run` once per variant in one user unit. `CROSS_RUNTIME_DEFER_PUBLISH=1` keeps the gated wrappers local; the upload pins their digests, runs the image-env gate, pushes them and publishes the index. A build starts beside an upload only when the new `build-cross-chain.sh --disk-check` passes; the index step shares a lock with the builds. `--from-variant`, `--no-push`, `--dry-run`, `make family-run`.
+- `chain-latest.sh` gains `CHAIN_PUSH` and `--prepare`; the autopilot's image-env gate moves to `runtime_image_env_gate`.
+- `test-family-run.sh` (stub builds, pushes and index; the real `--disk-check`), new cases in `test-chain-latest.sh` and `test-gpu-variant.sh`, `lib.family-run-*` mutants; [`linux-cross-builds.md` § The family run](docs/linux-cross-builds.md#the-family-run).
+
 ## 2026-12-15 — The cross chain pushes only with `--push`
 
 - A dev host started `build-cross-chain.sh --target-arches arm64 --to-stage runtime` without `--no-push`; it would have pushed stage tags to ghcr and was stopped in time. Pushing was the default.
 - A build run now names `--push` or `--no-push` (or `CROSS_NO_PUSH=1`), or stops before it builds; both together stop too. `--describe-chain` and `--verify-chain` need neither. `--push` keeps the old default byte for byte. No CI workflow runs the chain, so CI is unchanged.
 - Callers: `chain-latest.sh` passes `--push`, the autopilot already passes `--no-push`, `make cross-build`/`cross-stage` take `CHAIN_PUSH`. No consumer calls the chain.
 - `test-chain-push-optin.sh` (real entry point, dry runs), seven mutants (`lib.chain-push-*`, `lib.chain-latest-opts-in-push`); [`linux-cross-builds.md` § Push and publish rules](docs/linux-cross-builds.md#push-and-publish-rules).
+
+## 2026-12-16 — `run-in-ci-image.sh` gives CI's verdicts
+
+- Under a rootless engine the command runs as the image's user, as CI does, on a copy of the checkout. Files the run writes go back by ctime ([how](docs/shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)). Running as root, the renovate refusal cases, `test-uv-lock-in-image` and `test-proof-workflows` passed CI and failed here, and the `lib.packaging-execution-*` mutants survived.
+- The S3 level is off unless `KATAGLYPHIS_SCCACHE_S3=on` or `--secret-file` asks for it. CI has none, and the server the runner started failed `test-cache-readiness`.
+- The runner pulls when the registry's manifest no longer names the local digest, and the start line names that digest.
+- Still red in the image, green on CI's bare runner: suites that see the image's environment, tools or `/opt/scripts` (`test-gpu-variant` through `TARGET_ARCH`, `test-sudo-policy`, `test-download-loader`, `test-uv-cache-seed`, `test-uv-chain-ort`, `test-security-audit`, `test-fixture-tool-portability`), and `test-appimage-inspect`, which needs squashfs-tools.
 
 ## 2026-12-16 — The hub's docs site publishes again
 
@@ -136,6 +159,19 @@ Every problem of the 2026-12-15 build day, as symptom → cause → fix. This se
 
 Process lessons for the repo: a step that warns and stays green hid ORT Web's absence for two runs, so a component an arch must ship fails its step. An EXIT trap must keep the failing status, or a red RUN reads DONE. A red chain's logs must outlive its worktree, and a fixed runner must be refreshed before the next run. A pipeline that closes early behaves differently under systemd, where SIGPIPE is ignored.
 
+## 2026-12-16 — No hub build passes `--no-cache` over a cache mount
+
+- BuildKit 0.35 resets every cache mount a `--no-cache` build touches; the sccache seed emptied the
+  chain's `sccache-amd64` and `sccache-arm64` that way. An audit found the same flag in `NO_CACHE=1`
+  (`cross-stage-build.sh`), `RUNTIME_NO_CACHE=1` (the package, wrapper and wheels-export builds),
+  `Build-Buildkit.ps1 -NoCache`/`-NoCacheStage` and `Test-CudaCache.ps1`.
+- Each now re-runs on a per-run `FRESH_RUN_ID` build arg where the Dockerfile has a cache mount
+  (`append_fresh_run_args`, `Get-BkFreshRunArguments`) and keeps the flag where it has none.
+  Every cache-mount Dockerfile declares `ARG FRESH_RUN_ID` without a default, so a normal build keys
+  nothing new. The CUDA cache probe takes a `PROBE_NONCE` instead.
+- New preflight gate `no-cache-guard` (commit hook's fast set) fails the flag over a cache-mount
+  Dockerfile or one it cannot name, and a cache-mount stage without the ARG. 29 new mutants.
+
 ## 2026-12-15 — The app venv's protobuf moves to 7.37.0, at a pin
 
 - Owner decision: the family moves to protobuf 7. `assemble-torch-app.sh` installed `protobuf>=6,<7` beside a chain ORT wheel, which would pull OrchestrANT's locked 7.37.0 back to 6 and fail a consumer's exact image-lock check.
@@ -158,6 +194,19 @@ Process lessons for the repo: a step that warns and stays green hid ORT Web's ab
 - `TestHarness.psm1` loses the stale two-line comment above `New-TestToolShim`; its why, the colon split under `pwsh -File`, stays in the one line left.
 - `WindowsWslc.Maintenance.Tests.ps1` writes its session disks with `Write-TestFileTree`, the shared fixture helper, instead of a copied directory loop.
 - The `packaging.ort-loader-resolved-root` mutant finds the joined `if` that #812 left in `verify_ort_loader_trace.py`, so the pre-push staleness check passes again.
+
+## 2026-12-16 — A commit cannot turn an LF file CRLF, and agent clones are LF
+
+- On 2026-12-15 a commit from a `core.autocrlf=true` Windows clone stored `docs/scripts/mutations.json` and `linux/scripts/tests/binfmt-probe-receipts.json` as CRLF (89,000 lines). The same clones gave the hooks false mutant survivors and broke an extension-less fixture's shebang.
+- New preflight slug `crlf-blobs` (`linux/scripts/verify_blob_eol.py`): a text blob that carries CR where its base blob is LF fails. It grades committed blobs, so Linux CI gives the Windows verdict. Preflight grades `HEAD` against its merge-base with `origin/develop`, or against `HEAD^1` on develop; no base at all exits 2. The pre-commit hook runs it with `--staged`, over the staged files only, through the commit's own index. `-text`, `eol=crlf`, binary and new files pass; a base that already had CR passes. `linux-x64.yml`'s preflight checkout fetches two commits for the parent.
+- `linux/scripts/lib/clone-eol.sh` tells a CRLF checkout by its bytes as well as its config. `dev-doctor.sh` reports it as stale; `run-in-ci-image.sh` warns before it mounts such a clone from a Windows drive. Agent clones on Windows use `git -c core.autocrlf=false clone`, then `git config core.autocrlf false`; the global config stays as it is.
+- `test-blob-eol.sh` (new), `test-precommit-hook.sh`, `test-dev-doctor.sh` and `test-run-in-ci-image-wsl.sh` cover it; 20 mutants (`crlf-blobs.*`, `host.clone-eol-*`, `host.run-image-eol-*`). [`line-endings.md`](docs/line-endings.md) is the new page.
+
+## 2026-12-15 — The pre-push hook counts a branch from develop's merge-base
+
+- A branch that merged `origin/develop` was graded from its old remote tip, so the range held every develop commit the merge brought in: 265 entries selected, 166 failures, all develop's. A clone made from a worktree had no `origin/develop` and fell back to `origin/main`, about 3,500 entries.
+- Every ref but `develop` now counts from `origin/develop...<local>`, the PR check's range. A missing `origin/develop` is fetched; if the fetch fails the push stops. `origin/main` is never the base.
+- `test-mutation-push.sh` pushes a branch that merged a red develop entry, and a clone without `origin/develop`, through the real hook; `test-prepush-hook.sh` pins the ranges. Five mutants (`mutations.push-branch-counts-from-develop`, `-missing-develop-*`, `-no-base-stops`, `-every-ref-from-develop`); `mutations.push-new-ref-counts-from-develop` re-pointed. [`mutation-gate.md` § The pre-push hook](docs/mutation-gate.md#the-pre-push-hook).
 
 ## 2026-12-15 — `python-static --strict` reports no ruff finding
 

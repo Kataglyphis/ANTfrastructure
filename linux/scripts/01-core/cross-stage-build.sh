@@ -271,11 +271,13 @@ _cross_stage_build_impl() {
   local -a build_cmd=(
     "${NERDCTL_BIN:-nerdctl}" build
     "${pull_flag}"
-    ${NO_CACHE:+--no-cache}
     --platform "${CROSS_BUILD_PLATFORM}"
     -t "${tag}"
     -f "${dockerfile}"
   )
+  if [ -n "${NO_CACHE:-}" ]; then
+    append_fresh_run_args build_cmd "${dockerfile}" || return 1
+  fi
 
   _cross_build_append_push_output build_cmd "${tag}" "${push_flag}"
 
@@ -626,6 +628,9 @@ cross_stage_assemble_runtime_helper_args() {
   fi
   # `nerdctl manifest create` resolves members from the registry, which --no-push never fills; CROSS_RUNTIME_SKIP_MANIFEST=1 pushes the children and leaves the index alone (a new arch joins the published set in a later merge).
   if [ "${CROSS_NO_PUSH:-0}" = "1" ]; then
+    _arha_out+=(--skip-manifest)
+  elif [ "${CROSS_RUNTIME_DEFER_PUBLISH:-0}" = "1" ]; then
+    # The stages are pushed and pinned; the gated wrappers wait for family-run.sh's upload.
     _arha_out+=(--skip-manifest)
   else
     _arha_out+=(--push)

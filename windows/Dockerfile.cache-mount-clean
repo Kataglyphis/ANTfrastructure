@@ -2,6 +2,8 @@
 # One-shot sccache mount cleanup, ships nothing; run via Invoke-DiagnosticProbe.ps1 -Dockerfile Dockerfile.cache-mount-clean.
 ARG BASE_IMAGE=local/kataglyphis:bk-windows-toolchain
 FROM ${BASE_IMAGE} AS probe
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 # Cache buster: a CACHED run replays an old verdict, and --no-cache would empty the mount being cleaned.
 ARG PROBE_NONCE="0"
