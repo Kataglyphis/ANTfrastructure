@@ -208,12 +208,12 @@ def _timeout_result(
 
 
 def _run_test(cmd: str, root: str, timeout: float) -> tuple[int | None, bool, str]:
-    """Separate XDG roots keep parallel PowerShell profiles apart; MUTATION_MIRROR lets a build cache be one per mirror."""
+    """Separate XDG roots keep parallel PowerShell profiles apart; MUTATION_MIRROR lets a build cache be one per mirror; a private global gitconfig keeps the host's ~/.gitconfig unwritten."""
     env = {**os.environ, "MUTATION_MIRROR": os.path.basename(os.path.normpath(root))}
     if os.name == "nt":
         return _run_test_process(cmd, root, timeout, env)
     with tempfile.TemporaryDirectory(prefix="mutation-test-cache-") as cache:
-        env["XDG_CACHE_HOME"] = cache
+        env.update(XDG_CACHE_HOME=cache, GIT_CONFIG_GLOBAL=env.get("GIT_CONFIG_GLOBAL") or os.path.join(cache, "gitconfig"))
         return _run_test_process(cmd, root, timeout, env)
 
 

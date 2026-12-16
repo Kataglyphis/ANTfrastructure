@@ -22,9 +22,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
-## 2026-12-16 — The mutation gate runs in twelve shards
+## 2026-12-16 — `:latest-esp` installs Xtensa Rust 1.100.0.0
 
-- Shards 4 and 5 of nine hit their 30-minute limit in nightly run 49778992787; shard 5 had proved 1,119 of its 1,124 entries. Five others took 27 to 29 minutes. `linux-x64.yml` now splits the same plan twelve ways, which brings a job back under the 24 minutes [the gate's page](docs/mutation-gate.md#the-shard-plan) asks for.
+- `ESP_RUST_TOOLCHAIN_VERSION` goes from 1.97.0.0 to 1.100.0.0, by owner decision: the esp-hal crates a firmware
+  lock now resolves (esp-sync 0.4, xtensa-lx-rt 0.24) need Rust 1.100. The SBOM and both licence pages follow.
 
 ## 2026-12-16 — Renovate clones submodules for every repository
 
@@ -82,6 +83,10 @@
 ## 2026-12-16 — Two image steps mount what their apt retry needs
 
 - `Dockerfile.slim` and `Dockerfile.nvidia` mounted `ubuntu-mirror.sh` without `platform.sh`, so `is_truthy` was undefined there and the fast-mirror switch did nothing. `test-layer-order.sh` is green again, and with it four mutation entries of the nightly.
+
+## 2026-12-16 — The mutation gate runs in twelve shards
+
+- Shards 4 and 5 of nine hit their 30-minute limit in nightly run 49778992787; shard 5 had proved 1,119 of its 1,124 entries. Five others took 27 to 29 minutes. `linux-x64.yml` now splits the same plan twelve ways, which brings a job back under the 24 minutes [the gate's page](docs/mutation-gate.md#the-shard-plan) asks for.
 
 ## 2026-12-16 — The launcher drops its plain-assembler waiver
 
