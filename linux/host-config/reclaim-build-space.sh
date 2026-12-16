@@ -31,7 +31,7 @@ AGE_STEPS=(reclaim_stale_build_trees)
 usage() {
   printf 'usage: reclaim-build-space.sh [--min-free-gb=N] [--always] [--dry-run] [--export-age-days=N] [--build-tree-age-days=N] [--build-volume=NAME]...\n' >&2
   printf '         [--work-clones] [--clone-root=DIR]... [--clone-age-days=N] [--clone-fetch-timeout=SECONDS]\n' >&2
-  printf '         [--windows] [--windows-min-free-gb=N] [--windows-drive=DIR] [--windows-build-root=DIR]... [--windows-build-leaf=PATTERN]... [--windows-log-dir=DIR]\n' >&2
+  printf '         [--windows] [--windows-min-free-gb=N] [--windows-drive=DIR] [--windows-build-root=DIR]... [--windows-build-leaf=PATTERN]... [--windows-scratch-root=DIR]... [--windows-log-dir=DIR]\n' >&2
   exit 2
 }
 

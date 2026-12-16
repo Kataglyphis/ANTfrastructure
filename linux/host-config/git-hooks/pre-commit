@@ -154,7 +154,7 @@ _staged_any="$(_staged_paths)" || {
 # with the tool's name -- that parses as a directive and errors out.)
 _FAST_SLUGS="crlf-guard,stdout-returns,copy-coverage,patch-integrity,code-dupes,\
 arg-consistency,masked-decls,comment-size,code-size,code-complexity,dead-functions,large-files,\
-artifact-parity,advert-keys,stage-graph,env-knobs,trailing-conditional,knob-order,apt-update-retry,\
+artifact-parity,advert-keys,stage-graph,env-knobs,trailing-conditional,knob-order,pester-lane,apt-update-retry,\
 doc-links,doc-moves,doc-prose,gate-registry,readme-length"
 
 echo "pre-commit: fast preflight gates…"
@@ -183,6 +183,20 @@ if [ -n "${_staged_sh}" ]; then
     echo "pre-commit: shellcheck warning ratchet FAILED on staged files" >&2
     exit 1
   }
+fi
+
+# A staged Dockerfile or lint input only; lint-dockerfiles.sh --staged owns which, so no list lives here.
+# docs/mutation-gate.md#the-pre-commit-hooks-cost-budget
+if [ -n "${_staged_any}" ]; then
+  _staged_df="$(mktemp)"
+  printf '%s\n' "${_staged_any}" > "${_staged_df}"
+  _df_rc=0
+  LINT_DOCKERFILES_BUILD_CHECK=0 bash linux/scripts/lint-dockerfiles.sh --staged "${_staged_df}" || _df_rc=$?
+  rm -f "${_staged_df}"
+  if [ "${_df_rc}" -ne 0 ]; then
+    echo "pre-commit: dockerfile lint FAILED on staged files" >&2
+    exit 1
+  fi
 fi
 
 # Doc duplication only when docs move — sub-second.

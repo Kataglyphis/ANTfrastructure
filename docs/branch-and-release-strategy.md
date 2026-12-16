@@ -13,7 +13,8 @@ hub moved first ([the hub's own nightly run](#the-hubs-own-nightly-run)).
    only.** These are the lint gates, the PowerShell and Python static checks, the security
    audit, the Renovate entry point and the path-filtered `submodule-pins.yml`. No build and
    no test suite starts. Verify the change locally before the merge
-   ([below](#before-merging-into-develop-verify-locally)).
+   ([below](#before-merging-into-develop-verify-locally)). The hub adds preflight and its own
+   mutants ([PR check](mutation-gate.md#the-pull-request-check)).
 3. **`develop` gets its full Linux round nightly, and only when it moved.** `nightly.yml`
    runs the Linux x64 lane, the mutation gates and the docs, and the Windows x64 lane in the
    C++ consumers. It ends in the `Nightly verdict` check ([Nightly](#nightly)).
@@ -89,9 +90,8 @@ consumer's, since the consumers call the hub at `develop`. It differs from the
 - Its lanes are `linux-x64.yml` (preflight, the nine mutation shards, `submodule-cycles`),
   `docs.yml` (the type check, the site and its publish) and `windows-x64.yml`. The Windows
   lane builds nothing: it runs the PowerShell lint, the Pester suites and the patch drift.
-- `linux-x64.yml` and `docs.yml` keep `pull_request` for their cheap jobs. Preflight, the
-  mutation shards and the site skip a pull request by a job-level `if:`, so the required
-  checks on `develop` name only the cheap jobs.
+- `linux-x64.yml` and `docs.yml` keep `pull_request`. The mutation shards and the site skip
+  it by a job-level `if:`; `PR verdict` judges the rest.
 
 Only `docs.yml` keeps a push to `main`, which publishes the release branch's site. The
 nightly run already graded the commit `main` moves to, so `linux-x64.yml` and

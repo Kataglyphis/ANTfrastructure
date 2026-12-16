@@ -5,17 +5,9 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 HUB="$(cd "${TESTS_DIR}/../../.." && pwd)"
 
-# Every tool the caller's PATH offers except uv and uvx, first entry winning, as a user unit without ~/.local/bin sees it.
-SHADOW="$(t_mktemp -d)"
-IFS=: read -r -a _dirs <<< "${PATH}"
-for _d in "${_dirs[@]}"; do
-  [ -d "${_d}" ] || continue
-  for _f in "${_d}"/*; do
-    _n="${_f##*/}"
-    case "${_n}" in uv|uvx) continue ;; esac
-    [ -x "${_f}" ] && [ ! -e "${SHADOW}/${_n}" ] && ln -s "${_f}" "${SHADOW}/${_n}"
-  done
-done
+# A user unit without ~/.local/bin sees no uv.
+t_skip_unless "POSIX symlinks for the shadow PATH" t_posix_symlinks
+SHADOW="$(t_shadow_path uv uvx)"
 
 pf() { (cd "${HUB}" && env PATH="${SHADOW}" PREFLIGHT_JOBS=1 "$@" bash linux/scripts/preflight.sh 2>&1); }
 

@@ -173,6 +173,13 @@ RECLAIM_ARGS="--windows-build-root=${drive}/co --windows-build-root=${drive}/co2
 t_assert_grep "${work}/calls" '-BuildTreeOlderThanDays 9 -BuildTreeRoot W:[^ ]*\\c\\co;W:[^ ]*\\c\\co2 -BuildTreeLeaf build-a-\*;out -Apply$'
 t_assert_eq 1 "$(find "${work}/mylogs" -name 'reclaim-windows-space-*.log' | wc -l)" "the transcript is where it was told"
 
+t_case "agent scratch roots travel ;-joined after the build roots"
+fixture 40
+mkdir -p "${drive}/scratch" "${drive}/scratch2"
+RECLAIM_ARGS="--windows-build-root=${drive}/co --windows-scratch-root=${drive}/scratch --windows-scratch-root=${drive}/scratch2" run_reclaim
+t_assert_grep "${work}/calls" '-BuildTreeRoot W:[^ ]*\\c\\co -ScratchRoot W:[^ ]*\\c\\scratch;W:[^ ]*\\c\\scratch2 -Apply$'
+t_assert_contains "${out}" "agent scratch in "
+
 t_case "a failing Clear-DiskSpace.ps1 is logged and the rest goes on"
 fixture 40 docker
 run_reclaim FAKE_PWSH_RC=2
@@ -193,7 +200,7 @@ t_assert_eq 0 "$(grep -c -e 'windows_space' <<< "${out}" || true)" "no Windows s
 
 t_case "a bad Windows argument is refused"
 fixture 40
-for bad in --windows-min-free-gb=0 --windows-drive= --windows-build-root=; do
+for bad in --windows-min-free-gb=0 --windows-drive= --windows-build-root= --windows-scratch-root=; do
   RECLAIM_ARGS="${bad}" run_reclaim
   t_assert_eq 2 "${rc}" "${bad} is refused"
 done

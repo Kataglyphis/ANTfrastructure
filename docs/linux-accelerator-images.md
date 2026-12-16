@@ -2,8 +2,8 @@
 
 ## Optional NVIDIA GPU image chain
 
-Optional NVIDIA GPU image chain, built as a **variant chain** since 2026-09-22:
-`CROSS_VARIANT=nvidia bash linux/scripts/build-cross-chain.sh --target-arches amd64`
+Optional NVIDIA GPU image chain, built as a **variant chain**:
+`CROSS_VARIANT=nvidia bash linux/scripts/build-cross-chain.sh --target-arches amd64 --push`
 (`ENABLE_NVIDIA=true` alone implies the variant). The chain inserts a `gpu`
 stage (`Dockerfile.nvidia`) between the SHARED sdk and media, and every tag it
 writes from there on carries `-nvidia` — `:cross-toolchain-nvidia-<arch>`,
@@ -581,7 +581,7 @@ without `--target-arches` builds `amd64,arm64`, and `CROSS_NVIDIA_SBSA=0` turns 
 The explicit forms still work:
 
 ```bash
-CROSS_VARIANT=nvidia CROSS_NVIDIA_SBSA=1 bash linux/scripts/build-cross-chain.sh --target-arches arm64 --only gpu
+CROSS_VARIANT=nvidia CROSS_NVIDIA_SBSA=1 bash linux/scripts/build-cross-chain.sh --target-arches arm64 --only gpu --push
 CROSS_VARIANT=nvidia CROSS_NVIDIA_SBSA=1 bash linux/scripts/build-cross-stage.sh --stage gpu --arch arm64
 ```
 

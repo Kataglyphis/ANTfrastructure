@@ -2664,6 +2664,38 @@
   "why": "the commit carries the index's bytes; a staged CR with LF on disk must stop the commit, which the w/ column never sees"
  },
  {
+  "id": "crlf-guard.shebang-attr-blind",
+  "target": "linux/scripts/verify-shell-eol.sh",
+  "find": "if ((a == \"text:\" && v == \"unset\") || (a == \"eol:\" && v == \"lf\")) pinned[p] = 1",
+  "replace": "pinned[p] = 1",
+  "test": "bash linux/scripts/tests/test-crlf-guard.sh",
+  "why": "a #! file with no eol=lf pin gains a CR shebang in a core.autocrlf clone, which is env: 'python3\\r' in the CI image; counting every file pinned hides it"
+ },
+ {
+  "id": "crlf-guard.shebang-attr-unset-only",
+  "target": "linux/scripts/verify-shell-eol.sh",
+  "find": "(a == \"text:\" && v == \"unset\") || ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-crlf-guard.sh",
+  "why": "-text keeps the stored LF bytes too, so a -text file is pinned; dropping that arm flags the Windows-image trees that rely on it"
+ },
+ {
+  "id": "crlf-guard.shebang-path-split",
+  "target": "linux/scripts/verify-shell-eol.sh",
+  "find": "length(a) - length(v) - 3)",
+  "replace": "length(a) - length(v) - 2)",
+  "test": "bash linux/scripts/tests/test-crlf-guard.sh",
+  "why": "the path is everything before ': <attr>: <value>'; a cut one short names 'tool:', a path no .gitattributes rule can be pasted from"
+ },
+ {
+  "id": "crlf-guard.shebang-attrs-not-asked",
+  "target": "linux/scripts/preflight.sh",
+  "find": "bash linux/scripts/verify-shell-eol.sh . --shebang-attrs",
+  "replace": "bash linux/scripts/verify-shell-eol.sh .",
+  "test": "bash linux/scripts/tests/test-crlf-guard.sh",
+  "why": "a Linux runner checks out LF whatever the attributes, so only the attribute check run by preflight can see an unpinned #! file before a Windows clone breaks"
+ },
+ {
   "id": "python-lint.embedded-extraction-off",
   "target": "linux/scripts/lint-python.sh",
   "find": "  ${_LINT_PY} linux/scripts/extract_embedded_python.py \"${_EMB_DIR}\" \"$@\" >> \"${_EMB_MAP}\"",
@@ -30659,8 +30691,8 @@
  {
   "id": "lib.sudo-policy-toolchain-llvm-companion",
   "target": "linux/Dockerfile.toolchain",
-  "find": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/opt/scripts/core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-clang.sh,target=/opt/scripts/toolchain/build-clang.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-cross.sh,target=/opt/scripts/toolchain/llvm-cross.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-validate.sh,target=/opt/scripts/toolchain/llvm-validate.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm.sh,target=/opt/scripts/toolchain/llvm.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=cache,target=/var/cache/llvm-src,id=llvm-src-${TARGETARCH} \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    set -euo pipefail; \\\n    source /opt/scripts/core/ubuntu-mirror.sh; \\\n    apt_update_retry apt-get update -qq && \\\n    apt-get install -y --no-install-recommends binutils-dev; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    LLVM_CROSS_SOURCE_ROOT=/var/cache/llvm-src \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-llvm; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
-  "replace": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-clang.sh,target=/opt/scripts/toolchain/build-clang.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-cross.sh,target=/opt/scripts/toolchain/llvm-cross.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-validate.sh,target=/opt/scripts/toolchain/llvm-validate.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm.sh,target=/opt/scripts/toolchain/llvm.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=cache,target=/var/cache/llvm-src,id=llvm-src-${TARGETARCH} \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    set -euo pipefail; \\\n    source /opt/scripts/core/ubuntu-mirror.sh; \\\n    apt_update_retry apt-get update -qq && \\\n    apt-get install -y --no-install-recommends binutils-dev; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    LLVM_CROSS_SOURCE_ROOT=/var/cache/llvm-src \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-llvm; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
+  "find": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sudo-policy.sh,target=/opt/scripts/core/sudo-policy.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-clang.sh,target=/opt/scripts/toolchain/build-clang.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-cross.sh,target=/opt/scripts/toolchain/llvm-cross.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-validate.sh,target=/opt/scripts/toolchain/llvm-validate.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm.sh,target=/opt/scripts/toolchain/llvm.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=cache,target=/var/cache/llvm-src,id=llvm-src-${TARGETARCH} \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    set -euo pipefail; \\\n    source /opt/scripts/core/ubuntu-mirror.sh; \\\n    apt_update_retry apt-get update -qq; \\\n    apt-get install -y --no-install-recommends binutils-dev; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    LLVM_CROSS_SOURCE_ROOT=/var/cache/llvm-src \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-llvm; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
+  "replace": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-server-address.sh,target=/opt/scripts/core/sccache-server-address.sh,ro \\\n    --mount=type=secret,id=sccache_s3,required=false \\\n    --mount=type=bind,source=linux/scripts/01-core/arch-mapping.sh,target=/opt/scripts/core/arch-mapping.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/build-helpers.sh,target=/opt/scripts/core/build-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/elf-strip.sh,target=/opt/scripts/core/elf-strip.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/image-ref-args.sh,target=/opt/scripts/core/image-ref-args.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/opt/scripts/core/common.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-active-fallback.sh,target=/opt/scripts/core/cross-active-fallback.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/opt/scripts/core/cross-apt.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-env.sh,target=/opt/scripts/core/cross-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-gcc.sh,target=/opt/scripts/core/cross-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-meson.sh,target=/opt/scripts/core/cross-meson.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/cross-python.sh,target=/opt/scripts/core/cross-python.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/core/path-helpers.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/downloads.sh,target=/opt/scripts/core/downloads.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/opt/scripts/core/load-versions-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/logging.sh,target=/opt/scripts/core/logging.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/meson-rust-wrapper.sh,target=/opt/scripts/core/meson-rust-wrapper.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/module-bootstrap.sh,target=/opt/scripts/core/module-bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/compiler-cache-utils.sh,target=/opt/scripts/core/compiler-cache-utils.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/modules.sh,target=/opt/scripts/core/modules.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/parallelism.sh,target=/opt/scripts/core/parallelism.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/opt/scripts/core/platform.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/repos.sh,target=/opt/scripts/core/repos.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-launcher.sh,target=/opt/scripts/core/sccache-launcher.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/verify.sh,target=/opt/scripts/core/verify.sh,ro \\\n    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap.sh,target=/opt/scripts/toolchain/bootstrap.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/bootstrap-import.sh,target=/opt/scripts/toolchain/bootstrap-import.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-clang.sh,target=/opt/scripts/toolchain/build-clang.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/build-gcc.sh,target=/opt/scripts/toolchain/build-gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/configure-gcc-env.sh,target=/opt/scripts/toolchain/configure-gcc-env.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/core.sh,target=/opt/scripts/toolchain/core.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/gcc.sh,target=/opt/scripts/toolchain/gcc.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-cross.sh,target=/opt/scripts/toolchain/llvm-cross.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm-validate.sh,target=/opt/scripts/toolchain/llvm-validate.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/llvm.sh,target=/opt/scripts/toolchain/llvm.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/setup-dependencies.sh,target=/opt/scripts/toolchain/setup-dependencies.sh,ro \\\n    --mount=type=bind,source=linux/scripts/02-toolchain/verify-gcc.sh,target=/opt/scripts/toolchain/verify-gcc.sh,ro \\\n    --mount=type=cache,target=/var/cache/llvm-src,id=llvm-src-${TARGETARCH} \\\n    --mount=type=tmpfs,target=/tmp \\\n    --mount=type=tmpfs,target=/var/tmp \\\n    --mount=type=bind,source=linux/scripts/01-core/ubuntu-mirror.sh,target=/opt/scripts/core/ubuntu-mirror.sh,ro \\\n    set -euo pipefail; \\\n    source /opt/scripts/core/ubuntu-mirror.sh; \\\n    apt_update_retry apt-get update -qq; \\\n    apt-get install -y --no-install-recommends binutils-dev; \\\n    SETUP_DEPENDENCIES_SKIP_CORE_TOOLS=true \\\n    LLVM_CROSS_SOURCE_ROOT=/var/cache/llvm-src \\\n    bash /opt/scripts/toolchain/setup-dependencies.sh dockerfile-llvm; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
   "test": "bash linux/scripts/tests/test-sudo-policy-closures.sh",
   "why": "Selected fallback APIs require a fresh readonly policy companion in this recipe, including when the parent image is older."
  },
@@ -34853,7 +34885,7 @@
   "target": "windows/scripts/build/Build-IreeFromSource.ps1",
   "find": " | Where-Object { $_.LinkType -ne 'Junction' }",
   "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeJunction.Tests.ps1 -ResultFile logs/code-quality/iree-junction-mutation.json",
   "why": "counting the junctions counts the mount's bulk twice and fails a healthy build"
  },
  {
@@ -35357,7 +35389,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "if uncertain:\n                raise ValueError(f\"unproven earlier ELF search path for {name}: {path}\")",
   "replace": "if False and uncertain:\n                raise ValueError(f\"unproven earlier ELF search path for {name}: {path}\")",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "an earlier host search path must not be hidden by a later bundled candidate"
  },
  {
@@ -35365,7 +35397,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "if environment_candidate and uncertain:",
   "replace": "if False and environment_candidate and uncertain:",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "legacy RPATH must not be treated as lower priority than a launcher library path"
  },
  {
@@ -35373,7 +35405,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "kind != 3 or not elf.dynamic_segments",
   "replace": "False or not elf.dynamic_segments",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "an executable named as a shared library aborts the loader rather than satisfying the dependency"
  },
  {
@@ -35381,7 +35413,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "value & 0x08000000",
   "replace": "value & 0",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "an ET_DYN position-independent executable cannot be loaded as a shared library"
  },
  {
@@ -35389,7 +35421,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "            host = host | {soname for soname in bundled if soname in startup and soname in cache and",
   "replace": "            host = host | {soname for soname in bundled if False and soname in startup and soname in cache and",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "a plugin's bundled copy must not hide the host zlib that the program mapped at startup"
  },
  {
@@ -35397,7 +35429,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
   "find": "    if unreachable:\n        raise ValueError",
   "replace": "    if False and unreachable:\n        raise ValueError",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a host export the loader's hash lookup cannot reach must not count as one"
  },
  {
@@ -35405,7 +35437,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
   "find": "    if len(chains) != count - symoffset:",
   "replace": "    if False and len(chains) != count - symoffset:",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a GNU hash chain that disagrees with the dynamic symbols must fail the scan"
  },
  {
@@ -38501,7 +38533,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if match is None or not current:\n            raise ValueError(f\"malformed symbols line in {origin}: {line!r}\")\n",
   "replace": "        if match is None or not current:\n            continue\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "a parse warning must not pass as a clean scan, the metadata-review finding"
  },
  {
@@ -38509,7 +38541,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "            if len(parts) != 2:\n                raise ValueError(f\"malformed symbols header in {origin}: {line!r}\")\n",
   "replace": "            if len(parts) != 2:\n                continue\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "a header with no template must not pass"
  },
  {
@@ -38517,7 +38549,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if not best or version_newer(version, best):\n",
   "replace": "        if not best or version > best:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "string order puts 9 above 13.1 and ignores epochs"
  },
  {
@@ -38525,7 +38557,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if not best or version_newer(best, version):\n",
   "replace": "        if not best or version_newer(version, best):\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "a node exists from its first version, not its newest symbol"
  },
  {
@@ -38533,7 +38565,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "    if result.returncode not in (0, 1):\n        raise ValueError(f\"dpkg cannot compare {left} and {right}\")\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "a dpkg failure must not read as an order"
  },
  {
@@ -38541,7 +38573,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "            raise ValueError(f\"{origin} lists no version node {node} for {soname}\")\n",
   "replace": "            continue\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "metadata missing a needed node cannot vouch for a minimum"
  },
  {
@@ -38549,7 +38581,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "    if entry is None or entry.template != f\"{owner} #MINVER#\":\n",
   "replace": "    if entry is None:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "a custom template means this minimum is not the whole dependency"
  },
  {
@@ -38557,7 +38589,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        print(f\"deb-depends: {owner} installs no symbols file; its Depends stays unversioned\", file=sys.stderr)\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "an unversioned result must say so in the build log"
  },
  {
@@ -38565,7 +38597,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "    return (minimums | symbols) - {\"0\"}\n",
   "replace": "    return minimums | symbols\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "version 0 is Debian's mark for no minimum"
  },
  {
@@ -38573,7 +38605,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if node and node != \"Base\":\n",
   "replace": "        if node:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "@Base is no version node"
  },
  {
@@ -38581,7 +38613,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "            if soname in host:\n                nodes.setdefault(soname, set()).update(wanted)\n",
   "replace": "            nodes.setdefault(soname, set()).update(wanted)\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
   "why": "an ELF that gets the soname from the bundle must not raise the host package's minimum"
  },
  {
@@ -38589,7 +38621,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "        packages.add(f\"{owner} (>= {bound})\" if bound else owner)\n",
   "replace": "        packages.add(owner)\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "an unversioned Depends is the CON188 failure: dpkg configures, then the loader fails"
  },
  {
@@ -71708,7 +71740,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "    stated = any(compatible_bundled_elf(directory / name, bundle, path) for directory in launcher_library_dirs(bundle))\n",
   "replace": "    stated = False\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "the unpatched module's core in capi is bundled, not a host package the DEB must depend on"
  },
  {
@@ -71716,7 +71748,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "    suffix = library_suffix + ('${external_library_path}' if external else '')\n",
   "replace": "    suffix = '${external_library_path}' if external else ''\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "a launcher with a stated library path must still parse, on both glibc paths"
  },
  {
@@ -75916,7 +75948,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "    owners.pop(\"libc6\", None)\n",
   "replace": "    owners.pop(\"libc6\", None)\n    owners.pop(\"libopengl0\", None)\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
   "why": "the GL dispatch libraries stay with the host, so the .deb must declare each of their packages"
  },
  {
@@ -75948,7 +75980,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "            minimums.add(version)\n",
   "replace": "            pass\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "an unversioned GLib symbol has no node; only its own line in the symbols file gives a minimum"
  },
  {
@@ -75956,7 +75988,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        elif not node:\n            raise ValueError(f\"{origin} lists no symbol {name} for {soname}, by name or pattern\")\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "an unversioned symbol the metadata lacks would leave the dependency unbounded without a word"
  },
  {
@@ -75964,7 +75996,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if PATTERN_TAGS & tags:\n",
   "replace": "        if False:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a c++ or regex name is a pattern; read as a literal it hides that the symbol has no line of its own"
  },
  {
@@ -75972,7 +76004,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if \"regex\" in tags and re.search(pattern, f\"{name}@Base\"):\n",
   "replace": "        if False:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a symbol the symbols file names only through a regex pattern still takes that pattern's version"
  },
  {
@@ -75980,7 +76012,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "        if \"c++\" in tags and name.startswith(\"_Z\") and pattern == f\"{demangled(name)}@Base\":\n",
   "replace": "        if \"c++\" in tags and pattern == f\"{name}@Base\":\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "dpkg matches a c++ pattern only against a mangled name, so a C symbol it seems to name has no line"
  },
  {
@@ -75988,7 +76020,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "    if entry is None:\n        unversioned_refs(soname, refs, origin)\n",
   "replace": "",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "an unversioned host symbol of a soname the symbols file does not list has no bound and must fail (CON188)"
  },
  {
@@ -75996,7 +76028,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "            unversioned_refs(soname, refs.get(soname, set()), f\"{owner}, which installs no symbols file,\")\n",
   "replace": "            pass\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a package without a symbols file cannot bound an unversioned symbol it exports, so the scan must fail (CON188)"
  },
  {
@@ -76004,7 +76036,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_symbols.py",
   "find": "    symbols = symbol_minimums(soname, refs, entry, origin) if entry is not None else set()\n",
   "replace": "    symbols = symbol_minimums(soname, refs, entry, origin) if entry is not None and entry.template == f\"{owner} #MINVER#\" else set()\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a template with alternatives still needs a line for every unversioned symbol, even though it sets no bound"
  },
  {
@@ -76012,7 +76044,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
   "find": "        if defined or binding != 1 or not name:\n",
   "replace": "        if defined or not name:\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "a weak undefined symbol may stay missing, so it must not raise the minimum"
  },
  {
@@ -76020,7 +76052,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
   "find": "                refs.setdefault(soname, set()).add((name, found))\n",
   "replace": "                refs.setdefault(soname, set()).add((name, \"\"))\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "an unversioned reference binds to the exporter's default version, whose node decides the minimum"
  },
  {
@@ -76028,7 +76060,7 @@
   "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
   "find": "        for soname in order:\n            found = exports(cache_paths[soname], open_elf).get(name)\n",
   "replace": "        for soname in []:\n            found = exports(cache_paths[soname], open_elf).get(name)\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "GLib exports carry no version, so only an export check ties a reference to its library"
  },
  {
@@ -76036,7 +76068,7 @@
   "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
   "find": "            refs.setdefault(soname, set()).update(pairs)\n",
   "replace": "            pass\n",
-  "test": "bash linux/scripts/tests/test-python-deb-depends.sh",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
   "why": "the scanner must hand each importer's symbol references to the bound"
  },
  {
@@ -80173,8 +80205,8 @@
  {
   "id": "release.nightly-verdict-cancelled-is-red",
   "target": "linux/scripts/nightly-verdict.sh",
-  "find": "select(.value.result != \"success\" and .value.result != \"skipped\")",
-  "replace": "select(.value.result == \"failure\")",
+  "find": "'.value.result != \"success\" and .value.result != \"skipped\"'",
+  "replace": "'.value.result == \"failure\"'",
   "test": "bash linux/scripts/tests/test-nightly-verdict.sh",
   "why": "a cancelled lane proves nothing about the commit"
  },
@@ -80947,20 +80979,12 @@
   "why": "the server address set inside the launcher's command substitution never reaches the compiles"
  },
  {
-  "id": "linux-lane.hub-preflight-not-on-pr",
-  "target": ".github/workflows/linux-x64.yml",
-  "find": "  preflight:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
-  "replace": "  preflight:\n",
-  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
-  "why": "preflight costs every pull request its full round again, which the nightly run already grades"
- },
- {
   "id": "linux-lane.hub-mutations-not-on-pr",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "  mutations:\n    # The nightly run grades it; a pull request keeps only the cheap gates.\n    if: github.event_name != 'pull_request'\n",
+  "find": "  mutations:\n    # A pull request proves only its own entries, in pr-mutations.\n    if: github.event_name != 'pull_request'\n",
   "replace": "  mutations:\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
-  "why": "nine mutation shards on every pull request are the cost the nightly model removes"
+  "why": "nine mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
  },
  {
   "id": "linux-lane.hub-callable",
@@ -81781,8 +81805,8 @@
  {
   "id": "windows-lane.cleanup-build-tree-root-not-protected",
   "target": "windows/scripts/host/Clear-DiskSpace.ps1",
-  "find": "if (Test-Protected $root) { throw",
-  "replace": "if ($false) { throw",
+  "find": "if (Test-Protected $root) { throw \"Build-tree root",
+  "replace": "if ($false) { throw \"Build-tree root",
   "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
   "why": "a protected root as build-tree root would offer its children for deletion"
  },
@@ -81907,6 +81931,86 @@
   "why": "a CPack package installing vcomp140.dll alone would ship it without its notice"
  },
  {
+  "id": "lib.binfmt-unit-path-line",
+  "target": "linux/scripts/setup-rootless-binfmt.sh",
+  "find": "Environment=\"PATH=${service_path}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-binfmt-service-path.sh",
+  "why": "the user unit carries the PATH that finds a $HOME/.local stack at boot"
+ },
+ {
+  "id": "lib.binfmt-unit-path-refuses",
+  "target": "linux/scripts/setup-rootless-binfmt.sh",
+  "find": "service_path=\"$(_binfmt_service_path)\" || exit 1",
+  "replace": "service_path=\"$(_binfmt_service_path)\" || true",
+  "test": "bash linux/scripts/tests/test-binfmt-service-path.sh",
+  "why": "a setup tool missing from PATH stops the install before a unit that fails at boot is written"
+ },
+ {
+  "id": "lib.binfmt-unit-path-dedup",
+  "target": "linux/scripts/setup-rootless-binfmt.sh",
+  "find": "    case \":${out}:\" in *\":${dir}:\"*) ;; *) out=",
+  "replace": "    case \":${out}:\" in *\":${dir}X:\"*) ;; *) out=",
+  "test": "bash linux/scripts/tests/test-binfmt-service-path.sh",
+  "why": "a nerdctl beside the setup tool adds its directory once"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-git-guard",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "    $reason = if ($linked) { 'junction/symlink or unreadable tree' } elseif ($Rule['GitGuard']) { Get-UnfinishedScratchReason -Path $Item.FullName } else { '' }",
+  "replace": "    $reason = if ($linked) { 'junction/symlink or unreadable tree' } else { '' }",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "agent scratch holding unfinished git work would be planned for deletion"
+ },
+ {
+  "id": "windows-lane.cleanup-delete-honors-keep",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "        if (-not $t.Eligible) { continue }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "a KEEP verdict would not stop the delete loop"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-stash",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "        @{ Args = @('stash', 'list'); Why = 'a stash' }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "a stash in agent scratch would be deleted with it"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-unpushed",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "'rev-list', '-n', '1', '--branches', 'HEAD', '--not', '--remotes'",
+  "replace": "'rev-list', '-n', '1', 'HEAD', '--not', 'HEAD'",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "commits no remote has would be deleted with the scratch"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-git-failure",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "        if ($null -eq $lines) { return \"git cannot read $Repo\" }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "a git tree git cannot read would count as finished"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-outside-worktree",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "        if (-not (Test-PathInFolder -Path $tree -Folder $Folder)) {",
+  "replace": "        if ($false) {",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "deleting a main repo would break its worktree outside the folder"
+ },
+ {
+  "id": "windows-lane.cleanup-scratch-root-checkout",
+  "target": "windows/scripts/host/Clear-DiskSpace.ps1",
+  "find": "        if (Test-Path -LiteralPath (Join-Path $root '.git')) { throw \"Scratch root is itself a git checkout: $root\" }\n",
+  "replace": "",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only DiskCleanup.UserScope.Tests.ps1 -ResultFile logs/code-quality/disk-cleanup-user-scope-mutation.json",
+  "why": "a checkout given as scratch root would offer its own source folders"
+ },
+ {
   "id": "lib.image-pull-retries-toomanyrequests",
   "target": "windows/scripts/modules/WindowsContainerImage.Common.psm1",
   "find": "'too many requests|toomanyrequests|",
@@ -82019,6 +82123,118 @@
   "why": "a stage whose measured peak does not fit must not start"
  },
  {
+  "id": "doc-numbers.merge-ours-section-first",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "\"\".join(blocks[0][1] + blocks[1][1])",
+  "replace": "\"\".join(blocks[1][1] + blocks[0][1])",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "the merge keeps ours' inserted block above theirs, as a reader of the merged branch expects"
+ },
+ {
+  "id": "doc-numbers.merge-insertion-hunks-only",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "        if old_count == \"0\":\n",
+  "replace": "        if True:\n",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a hunk that replaces lines is an edit, and an edit is never unioned"
+ },
+ {
+  "id": "doc-numbers.merge-edits-kept",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "*stripped, marker)",
+  "replace": "stripped[0], stripped[0], marker)",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "each side's other edits must survive the union, not only its inserted lines"
+ },
+ {
+  "id": "doc-numbers.merge-rest-merges-clean",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "    if rc or merged.count(SENTINEL) != 1:\n        return None\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "an edit both sides made to one line must stay a conflict, not ride along with the union"
+ },
+ {
+  "id": "doc-numbers.merge-entries-from-one-side",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "\n                and all(e in (by_id[0].get(e[\"id\"]), by_id[1].get(e[\"id\"])) for e in both))",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "keys added inside the last entry are line insertions but no side's version of that entry"
+ },
+ {
+  "id": "doc-numbers.merge-ids-unique",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "sorted(ids) == sorted(by_id[0].keys() | by_id[1].keys())",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "the same id appended on both sides would run one mutant twice and hide the other"
+ },
+ {
+  "id": "doc-numbers.merge-refusal-is-a-conflict",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "        return 1\n    write(ours_path, resolved)",
+  "replace": "        return 0\n    write(ours_path, resolved)",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a refused union must leave git's conflict, never a silent merge"
+ },
+ {
+  "id": "doc-numbers.merge-totals-masked",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "TOTALS.sub(MASK, t) for t in",
+  "replace": "t for t in",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "both sides re-deriving the totals line must not conflict the page"
+ },
+ {
+  "id": "doc-numbers.merge-totals-keep-ours",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "    kept = TOTALS.search(ours)\n",
+  "replace": "    kept = TOTALS.search(theirs)\n",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "the masked totals line comes back as ours', the side the merge commit is on"
+ },
+ {
+  "id": "doc-numbers.merge-missing-script-conflicts",
+  "target": "linux/host-config/merge-append-only.sh",
+  "find": "else git merge-file --marker-size=%L %A %O %B; fi",
+  "replace": "else true; fi",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a checkout without the driver must get git's conflict, not ours unmarked"
+ },
+ {
+  "id": "doc-numbers.merge-no-python-conflicts",
+  "target": "linux/host-config/merge-append-only.sh",
+  "find": "  exec git merge-file --marker-size=\"$5\" \"$2\" \"$1\" \"$3\"",
+  "replace": "  exit 0",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a host without Python must get git's conflict, not ours unmarked"
+ },
+ {
+  "id": "doc-numbers.merge-hook-checks-numbers",
+  "target": "linux/host-config/git-hooks/pre-merge-commit",
+  "find": "if ! bash linux/scripts/tests/test-doc-numbers.sh >\"${_log}\" 2>&1; then",
+  "replace": "if ! true; then",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a driver-resolved merge must not commit stale manifest totals"
+ },
+ {
+  "id": "doc-numbers.merge-hook-sees-manifest-change",
+  "target": "linux/host-config/git-hooks/pre-merge-commit",
+  "find": "if git diff --cached --quiet HEAD -- docs/scripts/mutations.json; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a merge that changes the manifest must be checked, not skipped"
+ },
+ {
+  "id": "doc-numbers.merge-manifest-attribute",
+  "target": ".gitattributes",
+  "find": "docs/scripts/mutations.json merge=append-only",
+  "replace": "docs/scripts/mutations.json -merge",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "without the attribute two appending branches conflict again"
+ },
+ {
   "id": "sccache.bypass-counts-only-built-objects",
   "target": "linux/scripts/01-core/sccache-launcher.sh",
   "find": "    if [ \"${_rc3}\" -eq 0 ] && _bypass_out=\"$(_object_built \"$@\")\"; then",
@@ -82067,6 +82283,502 @@
   "why": "cmake_build_main's job-end report must fail a green build that lost cache entries"
  },
  {
+  "id": "host.seed-sccache-s3-dry-run-in-build-puts-nothing",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  if [ \"${dry}\" = 1 ]; then\n    head -n 20",
+  "replace": "  if [ \"${dry}\" = 2 ]; then\n    head -n 20",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "a dry run must list and plan, never PUT"
+ },
+ {
+  "id": "host.seed-sccache-s3-dry-run-host-stops-before-upload",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  if [ \"${SEED_DRY}\" = 1 ]; then _seed_say \"dry run: nothing uploaded\"; return 0; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "a host dry run must not start the upload builds"
+ },
+ {
+  "id": "host.seed-sccache-s3-refuses-running-chain",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  if [ -n \"${busy}\" ]; then\n    _seed_say \"REFUSED",
+  "replace": "  if false; then\n    _seed_say \"REFUSED",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "the seed must not run beside a chain that writes its cachemounts"
+ },
+ {
+  "id": "host.seed-sccache-s3-excludes",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "$1 ~ /^(preseed|bazel)\\// || $1 ~ /(^|\\/)\\.sccache_check$/ { ex++; next }",
+  "replace": "$1 ~ /^bazel\\// { ex++; next }",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "preseed/, bazel/ and .sccache_check are no sccache objects and stay out of the bucket"
+ },
+ {
+  "id": "host.seed-sccache-s3-size-guard",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  if [ \"$1\" -le \"${SEED_LIMIT}\" ] || [ \"${SEED_ALLOW_LARGE}\" = 1 ]; then return 0; fi",
+  "replace": "  if true; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "a seed past half the cap must need --allow-large"
+ },
+ {
+  "id": "host.seed-sccache-s3-skips-present",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "!(($1 in have) && have[$1] == $2)",
+  "replace": "1",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "an object the bucket holds at the same size must not be uploaded again"
+ },
+ {
+  "id": "host.seed-sccache-s3-refuses-missing-cachemount",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "    if [ -z \"${bytes}\" ] || [ \"${bytes}\" -lt 1048576 ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "an arch with no sccache cachemount would have the seed create an empty one and report nothing to upload"
+ },
+ {
+  "id": "host.seed-sccache-s3-refuses-empty-cachemount",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "[ \"${bytes}\" -lt 1048576 ]",
+  "replace": "[ \"${bytes}\" -lt 0 ]",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "a fresh, empty record must not pass for a filled cache"
+ },
+ {
+  "id": "host.seed-sccache-s3-empty-mount-fails",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  if [ ! -s \"${work}/local\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "an empty mounted cache must fail the RUN, not read as a plan with nothing to seed"
+ },
+ {
+  "id": "host.seed-sccache-s3-never-no-cache",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  run_nerdctl_build \"${NERDCTL_BIN:-nerdctl}\" --progress=plain",
+  "replace": "  run_nerdctl_build \"${NERDCTL_BIN:-nerdctl}\" --no-cache --progress=plain",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "--no-cache resets the cachemount the seed reads, emptying the chain's compile cache"
+ },
+ {
+  "id": "host.seed-sccache-s3-run-id-busts-cache",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "ARG SEED_WORKERS=32\nARG SEED_RUN_ID\n",
+  "replace": "ARG SEED_WORKERS=32\n",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "without a per-run ARG the RUN replays a cached plan instead of reading the cache again"
+ },
+ {
+  "id": "host.buildkit-enable-call",
+  "target": "linux/host-config/install-nerdctl-full.sh",
+  "find": "    systemctl --user enable --now \"${_not_enabled[@]}\" \\\n",
+  "replace": "    true \"${_not_enabled[@]}\" \\\n",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "an installed but disabled unit must be enabled, or the next boot leaves no buildkit host"
+ },
+ {
+  "id": "host.buildkit-enable-confirm",
+  "target": "linux/host-config/install-nerdctl-full.sh",
+  "find": "  if [ \"${CONFIRM}\" != \"1\" ]; then\n    warn \"${_not_enabled[*]}",
+  "replace": "  if [ \"${CONFIRM}\" = \"1\" ]; then\n    warn \"${_not_enabled[*]}",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a dry run must not enable units, and a confirmed run must"
+ },
+ {
+  "id": "host.buildkit-enable-error",
+  "target": "linux/host-config/install-nerdctl-full.sh",
+  "find": "      || err \"could not enable",
+  "replace": "      || warn \"could not enable",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a failed enable must stop the installer, not pass with the unit still off"
+ },
+ {
+  "id": "host.buildkit-enable-test",
+  "target": "linux/host-config/install-nerdctl-full.sh",
+  "find": "= enabled ] || printf",
+  "replace": "!= enabled ] || printf",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "only a unit that is not enabled may be enabled"
+ },
+ {
+  "id": "host.buildkit-enable-installed-only",
+  "target": "linux/host-config/install-nerdctl-full.sh",
+  "find": "    [ -f \"${UNIT_DIR}/${u}\" ] || continue\n    [ \"$(systemctl --user is-enabled",
+  "replace": "    [ \"$(systemctl --user is-enabled",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a unit that is not installed must not be enabled"
+ },
+ {
+  "id": "host.verify-unit-enabled",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "!= enabled ]; then\n    fail \"${_u} is installed",
+  "replace": "= enabled ]; then\n    fail \"${_u} is installed",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "an installed but disabled unit must fail the check, and an enabled one must not"
+ },
+ {
+  "id": "host.verify-unit-fail-exit",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "if [ \"${FAIL}\" = \"1\" ] || {",
+  "replace": "if false || {",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a disabled or inactive unit must fail the check without --strict"
+ },
+ {
+  "id": "host.verify-unit-active",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "  systemctl --user is-active --quiet \"${_u}\" || fail",
+  "replace": "  true || fail",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "an enabled but stopped buildkit.service must fail the check"
+ },
+ {
+  "id": "host.verify-iptables",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "! command -v iptables >/dev/null",
+  "replace": "! command -v sh >/dev/null",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a rootless host without iptables must fail the check"
+ },
+ {
+  "id": "host.verify-iptables-rootless-only",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "if [ -f \"${UNITS}/containerd.service\" ] && ! command -v iptables",
+  "replace": "if ! command -v iptables",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a host without the rootless units, such as a CI runner, must not be failed for iptables"
+ },
+ {
+  "id": "host.shadow-path-excludes",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "      if _t_listed \"${name}\" \"$@\" || [ ! -x",
+  "replace": "      if [ ! -x",
+  "test": "bash linux/scripts/tests/test-preflight-host-tools.sh",
+  "why": "a shadow PATH must leave out the tools a case says are missing"
+ },
+ {
+  "id": "pre-commit.dockerfile-lint-verdict-kept",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "--staged \"${_staged_df}\" || _df_rc=$?",
+  "replace": "--staged \"${_staged_df}\" || true",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a hadolint finding the hook swallows reached develop once; the lint's status must stop the commit"
+ },
+ {
+  "id": "pre-commit.dockerfile-lint-stops",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "  if [ \"${_df_rc}\" -ne 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a failed lint that only prints lets the commit through"
+ },
+ {
+  "id": "dockerfile-lint.staged-selects",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  staged_dockerfiles \"${STAGED_LIST}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k select",
+  "why": "without the selection every commit lints the whole set, the cost the hook's budget refuses"
+ },
+ {
+  "id": "dockerfile-lint.staged-only-staged",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "    if [ -n \"${staged[${df}]:-}\" ]; then keep+=(\"${df}\"); fi",
+  "replace": "    keep+=(\"${df}\")",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k select",
+  "why": "a commit without a Dockerfile must pay nothing, and one with a Dockerfile only for it"
+ },
+ {
+  "id": "dockerfile-lint.staged-input-lints-all",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  for df in \"${GATE_INPUTS[@]}\"; do [ -z \"${staged[${df}]:-}\" ] || return 0; done",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k inputs",
+  "why": "a rule-policy or hadolint-pin change moves every Dockerfile's verdict"
+ },
+ {
+  "id": "dockerfile-lint.staged-pin-is-input",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "linux/scripts/verify_dockerfile_step_labels.py linux/scripts/01-core/tool-pins.env",
+  "replace": "linux/scripts/verify_dockerfile_step_labels.py",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k inputs",
+  "why": "a hadolint bump lives in tool-pins.env and can add findings to Dockerfiles nobody staged"
+ },
+ {
+  "id": "dockerfile-lint.staged-refuses-root",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  { [ \"$#\" -eq 2 ] && [ \"${LINT_ROOT_GIVEN}\" -eq 0 ]; } || err",
+  "replace": "  true || err",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k verdict",
+  "why": "the staged paths are the hub's; under a consumer root they would select nothing and pass"
+ },
+ {
+  "id": "dockerfile-lint.staged-unreadable-fails",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  [ -r \"$2\" ] || err \"--staged: cannot read $2\"",
+  "replace": "  true",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k verdict",
+  "why": "a list that cannot be read reads as a commit with no Dockerfile and passes"
+ },
+ {
+  "id": "lib.bump-coverage-quoted-literals-overlap",
+  "target": "docs/scripts/bump_coverage.py",
+  "find": "_QUOTED = re.compile(r\"(?=[\\\"']([A-Za-z0-9_]+)[\\\"'])\")",
+  "replace": "_QUOTED = re.compile(r\"[\\\"']([A-Za-z0-9_]+)[\\\"']\")",
+  "test": "bash linux/scripts/tests/test-bump-coverage.sh",
+  "why": "one findall without the lookahead consumes a closing quote and misses a key literal written right after another, a coverage a per-key search found"
+ },
+ {
+  "id": "lib.chain-push-choice-called",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  _chain_require_push_choice\n  cross_run_id_ensure",
+  "replace": "  cross_run_id_ensure",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "a chain run that names neither --push nor --no-push must stop before it builds or pushes anything"
+ },
+ {
+  "id": "lib.chain-push-contradiction-refused",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "    err \"--push and --no-push",
+  "replace": "    log \"--push and --no-push",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--push beside --no-push must stop, not let one of them win silently"
+ },
+ {
+  "id": "lib.chain-push-flag-reset",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  ONLY_STAGE=\"\"\n  _chain_push_enabled=0\n",
+  "replace": "  ONLY_STAGE=\"\"\n",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "only the --push flag opts in; a variable leaked from the caller's environment must not"
+ },
+ {
+  "id": "lib.chain-push-env-no-push-chooses",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  if [ \"${_chain_push_enabled}\" = 1 ] || [ \"${CROSS_NO_PUSH:-0}\" = 1 ]; then\n    return 0",
+  "replace": "  if [ \"${_chain_push_enabled}\" = 1 ]; then\n    return 0",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--no-push and CROSS_NO_PUSH=1 are the local choice; the autopilot and local proofs pass them"
+ },
+ {
+  "id": "lib.chain-push-read-only-free",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  if [ \"${DESCRIBE_CHAIN}\" -eq 1 ] || [ \"${VERIFY_CHAIN_ONLY}\" -eq 1 ]; then",
+  "replace": "  if [ \"${VERIFY_CHAIN_ONLY}\" -eq 1 ]; then",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--describe-chain builds and pushes nothing, so it needs no push choice"
+ },
+ {
+  "id": "lib.chain-push-flag-live",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  ONLY_STAGE=\"\"\n  _chain_push_enabled=0\n",
+  "replace": "  ONLY_STAGE=\"\"\n  _chain_push_enabled=0\n  ORCHESTRATOR_UNSUPPORTED_FLAGS=\"--push\"\n",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--push is the opt-in now; listing it as inert would warn that the flag that pushes does nothing"
+ },
+ {
+  "id": "lib.chain-latest-opts-in-push",
+  "target": "linux/scripts/chain-latest.sh",
+  "find": "--from-stage \"${CHAIN_FROM_STAGE}\" --push \\",
+  "replace": "--from-stage \"${CHAIN_FROM_STAGE}\" \\",
+  "test": "bash linux/scripts/tests/test-chain-latest.sh",
+  "why": "the :latest unit publishes, so it must pass --push or the chain refuses to start"
+ },
+ {
+  "id": "host.hooks-ci-exempt",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "  [ -z \"${CI:-}\" ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "CI runners have no hooks by design; the check must not fail them"
+ },
+ {
+  "id": "host.hooks-container-exempt",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "  [ \"${KATAGLYPHIS_IN_CONTAINER:-0}\" != 1 ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "inside the CI image the host-side run already checked, and an absolute hooks path does not exist there"
+ },
+ {
+  "id": "host.hooks-toplevel-only",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "  [ \"$(cd \"${top}\" && pwd -P)\" = \"$(cd \"${root}\" && pwd -P)\" ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "a fixture directory inside another checkout is not a clone of its own"
+ },
+ {
+  "id": "host.hooks-precommit-required",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "  [ ! -x \"$(_git_hooks_dir \"${root}\")/pre-commit\" ] || return 0",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "a clone without an executable pre-commit hook must be named, or its commits run no gate"
+ },
+ {
+  "id": "host.hooks-relative-from-root",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "*) printf '%s/%s\\n' \"$1\" \"$2\" ;;",
+  "replace": "*) printf '%s\\n' \"$2\" ;;",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "git resolves a relative core.hooksPath in the work tree, not in the caller's directory"
+ },
+ {
+  "id": "host.hooks-common-dir",
+  "target": "linux/scripts/lib/git-hooks-check.sh",
+  "find": "  [ -n \"${set_to}\" ] || set_to=\"$(git -C \"$1\" rev-parse --git-common-dir)/hooks\"",
+  "replace": "  [ -n \"${set_to}\" ] || set_to=\"hooks\"",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "without core.hooksPath git runs the hooks in the common git directory"
+ },
+ {
+  "id": "host.run-image-hooks-checked",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "HOOKS_FIX=\"$(git_hooks_fix \"${REPO_ROOT}\" \"${_SCRIPT_DIR}/../..\")\"",
+  "replace": "HOOKS_FIX=\"\"",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "the runner is where agents pass; a hub clone without hooks must stop there"
+ },
+ {
+  "id": "host.run-image-hooks-hub-refuses",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"$(cd \"${_SCRIPT_DIR}/../..\" && pwd -P)\" != \"$(cd \"${REPO_ROOT}\" && pwd -P)\" ] \\\n    || die",
+  "replace": "  true \\\n    || die",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "a warning in a long test log is read by no one; the hub clone refuses"
+ },
+ {
+  "id": "host.run-image-hooks-consumer-warns",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"$(cd \"${_SCRIPT_DIR}/../..\" && pwd -P)\" != \"$(cd \"${REPO_ROOT}\" && pwd -P)\" ] \\\n    || die",
+  "replace": "  false \\\n    || die",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "a consumer keeps the warning-only rule its own gates follow"
+ },
+ {
+  "id": "linux-lane.needs-verdict-bad-needs-exits-2",
+  "target": "linux/scripts/lib/needs-verdict.sh",
+  "find": "\"$3\"\n  return 2\n",
+  "replace": "\"$3\"\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a malformed needs object must stop both verdicts, never fall through to a judgement over nothing"
+ },
+ {
+  "id": "linux-lane.hub-preflight-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  preflight:\n    runs-on: ubuntu-26.04\n",
+  "replace": "  preflight:\n    if: github.event_name != 'pull_request'\n    runs-on: ubuntu-26.04\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a pull request without preflight merged a hadolint red that only the nightly run saw"
+ },
+ {
+  "id": "linux-lane.pr-mutations-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  pr-mutations:\n    if: github.event_name == 'pull_request'\n",
+  "replace": "  pr-mutations:\n    if: github.event_name != 'pull_request'\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a scoped gate that skips the pull request let six survivors merge unseen"
+ },
+ {
+  "id": "linux-lane.pr-mutations-range",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "--push-range \"origin/${BASE_REF}...HEAD\"",
+  "replace": "--push-range \"HEAD...HEAD\"",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "an empty range selects nothing and the gate passes green on any pull request"
+ },
+ {
+  "id": "linux-lane.pr-mutations-no-delegation",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "--push-range \"origin/${BASE_REF}...HEAD\"",
+  "replace": "--push-range \"origin/${BASE_REF}...HEAD\" --delegate-webgpu",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "CI is where delegated entries are proved; a CI job that delegates proves them nowhere"
+ },
+ {
+  "id": "linux-lane.pr-mutations-full-history",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0\n",
+  "replace": "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a shallow merge commit has no origin/<base>, so the range fails instead of selecting"
+ },
+ {
+  "id": "linux-lane.pr-mutations-same-setup",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n",
+  "replace": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "without pytest the baselines fail unmutated and every selected entry reads vacuous"
+ },
+ {
+  "id": "linux-lane.pr-verdict-always",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "    if: always() && github.event_name == 'pull_request'\n",
+  "replace": "    if: github.event_name == 'pull_request'\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict skipped behind a red job is a skipped required check, which GitHub counts as passed"
+ },
+ {
+  "id": "linux-lane.pr-verdict-needs-scoped-mutants",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "    needs: [preflight, pr-mutations, submodule-cycles]\n",
+  "replace": "    needs: [preflight, submodule-cycles]\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict that does not need the scoped gate is green while its survivors fail"
+ },
+ {
+  "id": "linux-lane.pr-verdict-name",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "    name: PR verdict\n",
+  "replace": "    name: Pull request verdict\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the develop protection requires the check by this name; a renamed job is a required check that never reports"
+ },
+ {
+  "id": "linux-lane.pr-verdict-skipped-is-red",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "'.value.result != \"success\"' || exit 1",
+  "replace": "'.value.result == \"failure\"' || exit 1",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a skipped or cancelled job proved nothing and must not read as a pass"
+ },
+ {
+  "id": "linux-lane.pr-verdict-red-exits",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "'.value.result != \"success\"' || exit 1\n",
+  "replace": "'.value.result != \"success\"' || true\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "an annotation without a failing exit leaves the required check green"
+ },
+ {
+  "id": "linux-lane.pr-verdict-empty-needs",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "type == \"object\" and length > 0",
+  "replace": "type == \"object\"",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a verdict that needs nothing passes on every pull request"
+ },
+ {
+  "id": "linux-lane.needs-verdict-red-returns-1",
+  "target": "linux/scripts/lib/needs-verdict.sh",
+  "find": "done <<<\"${red}\"\n  return 1\n",
+  "replace": "done <<<\"${red}\"\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "both verdicts exit on this status; a red job that returns 0 leaves the check green"
+ },
+ {
+  "id": "linux-lane.needs-verdict-names-every-job",
+  "target": "linux/scripts/lib/needs-verdict.sh",
+  "find": "while IFS= read -r line; do printf",
+  "replace": "while IFS= read -r line; do break; printf",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a red check that names no job sends the reader to the raw logs of every one"
+ },
+ {
   "id": "lib.ort-web-mandatory-docker-default",
   "target": "linux/Dockerfile.media",
   "find": "ARG ORT_WEB_REQUIRED=\n",
@@ -82113,6 +82825,206 @@
   "replace": "|| warn \"${label} failed; ORT Web is mandatory on amd64\"",
   "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
   "why": "A failed web step on amd64 fails the build."
+ },
+ {
+  "id": "run-and-lists.and-member-flagged",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "        if op == \"&&\" and after and not (lenient or is_test(pipe)):",
+  "replace": "        if op == \"&&\" and not after and not (lenient or is_test(pipe)):",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "a failed && member followed by another command must be a finding"
+ },
+ {
+  "id": "run-and-lists.later-or-handles",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "        if \"||\" in ops[j:]:",
+  "replace": "        if op == \"||\":",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "a later || handles every earlier member, so judging them is a false red"
+ },
+ {
+  "id": "run-and-lists.errexit-off-inside-member",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "(False, False) if op == \"&&\"",
+  "replace": "(False, errexit) if op == \"&&\"",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "bash ignores set -e inside a non-final && member"
+ },
+ {
+  "id": "run-and-lists.errexit-off-list",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "        if more and not errexit and not is_test(andor[-1][0]):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "with errexit off, any statement before the last is swallowed"
+ },
+ {
+  "id": "run-and-lists.loop-later-iteration",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "return check_list(cmd[1], True, errexit)",
+  "replace": "return check_list(cmd[1], after, errexit)",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "a loop body's failure is lost when a later iteration passes"
+ },
+ {
+  "id": "run-and-lists.unparseable-reported",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "            out.append((number, f\"unparseable RUN ({exc}); simplify it\"))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "a RUN the parser cannot read must fail, not be skipped"
+ },
+ {
+  "id": "run-and-lists.substitution-folded",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "FOLD_TAIL = (\"$\", \"=\", \"<\", \">\", \"@\")",
+  "replace": "FOLD_TAIL = (\"=\", \"<\", \">\", \"@\")",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "an && inside $( ) is not a list of the RUN"
+ },
+ {
+  "id": "run-and-lists.assignment-is-the-last-member",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "    pipe = parts[-1][0]\n",
+  "replace": "    pipe = parts[1][0]\n",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "only a list whose final action is an assignment chooses a value"
+ },
+ {
+  "id": "lib.armnn-run-fails-on-build",
+  "target": "linux/Dockerfile.media",
+  "find": "build-armnn.sh; \\\n",
+  "replace": "build-armnn.sh && \\\n",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "a failed Arm NN build must fail the RUN, not reach the drain and exit 0"
+ },
+ {
+  "id": "lib.armnn-patch-before-configure",
+  "target": "linux/scripts/03-media/build/armnn/build-armnn.sh",
+  "find": "  clone_armnn\n  patch_armnn_sources\n",
+  "replace": "  clone_armnn\n",
+  "test": "bash linux/scripts/tests/test-armnn-source-group-patch.sh",
+  "why": "CMake 4.5 rejects the unpatched source_group call"
+ },
+ {
+  "id": "lib.armnn-patch-quotes-name",
+  "target": "linux/scripts/patches/armnn/001-quote-source-group-name.patch",
+  "find": "+        source_group(\"${source_path_backslashes}\" FILES ${source})",
+  "replace": "+        source_group( ${source_path_backslashes} FILES ${source})",
+  "test": "bash linux/scripts/tests/test-armnn-source-group-patch.sh",
+  "why": "an unquoted empty name expands to nothing"
+ },
+ {
+  "id": "pester-lane.then-branch-flagged",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "            yield then[0], then[1], m.start()\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k if",
+  "why": "an It inside if ($IsWindows) is the shape that let six IREE mutants survive a Linux shard"
+ },
+ {
+  "id": "pester-lane.marker-exempts",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        if MARKER.search(text):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k if",
+  "why": "a marked suite is the Windows job's, and the fix the gate names must make it pass"
+ },
+ {
+  "id": "pester-lane.verdict-fails",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "    if problems:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k if",
+  "why": "a finding that prints nothing and exits 0 is a gate that cannot fail"
+ },
+ {
+  "id": "pester-lane.keyword-any-case",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "re.IGNORECASE | re.MULTILINE)",
+  "replace": "re.MULTILINE)",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k if",
+  "why": "PowerShell commands are case-insensitive, so a lowercase it is still a test"
+ },
+ {
+  "id": "pester-lane.else-branch-flagged",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        if other:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k negated",
+  "why": "the else of if (-not $IsWindows) runs only on Windows"
+ },
+ {
+  "id": "pester-lane.elseif-walked",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        end = branch[1]",
+  "replace": "        break",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k negated",
+  "why": "an elseif between the negated test and its else must not hide the else"
+ },
+ {
+  "id": "pester-lane.return-guard-flagged",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        if m.group(1).lower() == \"if\" and RETURN_ONLY.match(",
+  "replace": "        if False and RETURN_ONLY.match(",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k negated",
+  "why": "if (-not $IsWindows) { return } makes the rest of its block Windows-only"
+ },
+ {
+  "id": "pester-lane.linux-only-not-flagged",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        if not NEGATED.match(cond):",
+  "replace": "        if True:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k negated",
+  "why": "an It that runs off Windows only is proven on Linux; flagging it would demand a wrong marker"
+ },
+ {
+  "id": "pester-lane.skip-flagged",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "        if SKIP.search(head):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k skip",
+  "why": "-Skip:(-not $IsWindows) skips the It on a Linux shard as surely as an if"
+ },
+ {
+  "id": "pester-lane.strings-masked",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "    code = mask(text)",
+  "replace": "    code = text",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k masked",
+  "why": "a test block quoted in a string or a comment is not a test"
+ },
+ {
+  "id": "pester-lane.comment-masked",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "    if text[i] == \"#\" and (i == 0",
+  "replace": "    if False and (i == 0",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k masked",
+  "why": "a commented-out if ($IsWindows) block is not a test"
+ },
+ {
+  "id": "pester-lane.here-string-masked",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "    if text.startswith((\"@'\", '@\"'), i) and",
+  "replace": "    if False and",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k masked",
+  "why": "a here-string holds data, and its lone quotes would desynchronise the string scan"
+ },
+ {
+  "id": "pester-lane.no-suite-fails",
+  "target": "linux/scripts/verify_pester_lane.py",
+  "find": "    if count == 0:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k scope",
+  "why": "a moved suite folder must fail the gate, not pass it on nothing"
+ },
+ {
+  "id": "pester-lane.registered",
+  "target": "linux/scripts/preflight.sh",
+  "find": "run_check pester-lane \"pester windows-lane marker\"",
+  "replace": ": run_check pester-lane \"pester windows-lane marker\"",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k wiring",
+  "why": "a gate preflight never runs guards nothing"
  },
  {
   "id": "mutations.scratch-on-disk",

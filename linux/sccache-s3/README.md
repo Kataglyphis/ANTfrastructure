@@ -16,7 +16,7 @@ mount. This bucket is level 1, shared by all of them, so one host's compiles are
 | Bucket | `sccache`, no key prefix, path-style addressing; 754,214 objects (48.9 GiB) after the seed |
 | Keys | `sccache-client` (read and write on `sccache` only, for the clients) in `/root/sccache-s3-key.txt`; `sccache-evict` (the size cap's own) in `/etc/garage/evict-key.txt`; both 600 |
 | Firewall | ufw allows `3900/tcp` only on `wg0` from `<home-lan-cidr>`; the public IP has no listener on 3900 |
-| Size cap | every 10 minutes: over 300 GiB, delete least recently used first down to 90 % (270 GiB). Once a day, it also deletes what no build used for 60 days, using read times from Garage's request log ([§ 4](#4-the-size-cap)); under 25 GiB free on the disk, shrink further, down to 10 GiB. Back at 100 GiB since December 2026, once the Nextcloud backups left the disk. Hard bucket quotas: `sccache` 110 GiB, `release-assets` 20 GiB |
+| Size cap | every 10 minutes: over 300 GiB, delete least recently used first down to 90 % (270 GiB). Once a day, it also deletes what no build used for 60 days, using read times from Garage's request log ([§ 4](#4-the-size-cap)); under 25 GiB free on the disk, shrink further, down to 10 GiB. Hard bucket quotas: `sccache` 310 GiB, `release-assets` 20 GiB |
 | Disk reserve | 5 GiB of ext4 reserved blocks (`tune2fs -r 1310720`), so a non-root writer such as Garage stops before root runs out |
 | Removed | the dufs/WebDAV service that ran there first (its unit, the port 5000 rule, its data dir) |
 
@@ -109,7 +109,7 @@ Then the layout, the bucket and the two keys. Check each command against
 
 ```bash
 garage status                                         # note the node id
-garage layout assign -z vps -c 120G <node-id>         # a weight on one node; kept above the size cap
+garage layout assign -z vps -c <capacity>G <node-id>  # a weight on one node; kept above the size cap
 garage layout apply --version 1
 garage bucket create sccache
 (umask 077; garage key create sccache-client > /root/sccache-s3-key.txt)
@@ -233,10 +233,10 @@ Taken 2026-11-05 at 19 GB free, when the bucket was over its old cap and evictio
 
 | Decision | Why |
 |---|---|
-| Cap 60 GiB instead of 100 GiB | At most about 10 GiB arrived per day after the seed, and 48.9 of the 104 GiB were the seed of 2026-10-15. The cap costs misses, never data |
+| A cap, now 300 GiB | At most about 10 GiB arrived per day after a seed. The cap costs misses, never data |
 | Check every 10 minutes | The script asks the admin API first and lists the bucket only when it has to act, so a quiet check costs almost nothing |
 | Free-space rule at 25 GiB, floor 10 GiB | Only the cache can give way for Nextcloud. The floor stops it being emptied for a shortfall it cannot solve |
-| Quota 70 GiB above the cap | Eviction runs late under a burst, and the quota holds without it. Between 60 and 70 GiB nothing is refused |
+| Quota 10 GiB above the cap | Eviction runs late under a burst. The quota holds without it. Between the two, nothing is refused |
 | Reserve 5 GiB for root | The server stays reachable and can be cleaned up when everything else is out of space |
 | `release-assets` quota 20 GiB | Nothing evicts that bucket, so nothing else bounds it |
 | Least recently used first (2026-11-07) | Oldest upload first deleted the most used objects about every five days, each costing a recompile of the heaviest stages. Reads come from Garage's own request log, so no object is rewritten to refresh it |
@@ -246,7 +246,7 @@ and what a sccache client does when the quota refuses an upload was not tried.
 
 The Nextcloud backups left this disk in December 2026. They took 38 GB here. They would not
 have survived losing the disk. Nothing in this repo limited them. Now the NAS holds them.
-The cap went back to 100 GiB then. The quota went to 110 GiB. The layout capacity went to 150 GB.
+The cap went to 300 GiB then. The quota went to 310 GiB.
 To raise the cap again, read `df` first. Then raise the layout capacity and the quota with it.
 Keep the quota 10 GiB above the cap: `garage bucket set-quotas sccache --max-size <cap + 10>GiB`.
 The age rule needs no space of its own. It only deletes what no build used in two months.

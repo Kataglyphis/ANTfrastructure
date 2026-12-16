@@ -21,10 +21,11 @@ function Set-TestGitIdentity {
 
 function New-TestGitRepository {
     param([Parameter(Mandatory)][string]$Path, [AllowEmptyString()][string]$InitialBranch = 'main',
-        [string]$UserName = 'Fixture', [string]$UserEmail = 'fixture@example.invalid')
+        [string]$UserName = 'Fixture', [string]$UserEmail = 'fixture@example.invalid', [switch]$Bare, [string]$CloneFrom = '')
     $root = [IO.Directory]::CreateDirectory($Path).FullName
-    $arguments = @('init', '--quiet')
-    if ($InitialBranch) { $arguments += "--initial-branch=$InitialBranch" }
+    $arguments = if ($CloneFrom) { @('clone', '--quiet', $CloneFrom, '.') } else { @('init', '--quiet') }
+    if ($Bare) { $arguments += '--bare' }
+    if ($InitialBranch -and -not $CloneFrom) { $arguments += "--initial-branch=$InitialBranch" }
     $null = Invoke-TestGitCommand -Path $root -ArgumentList $arguments
     Set-TestGitIdentity -Path $root -UserName $UserName -UserEmail $UserEmail
     return $root
