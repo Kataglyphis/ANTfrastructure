@@ -707,10 +707,8 @@ the first run is still the real test. The likeliest first reds, all fail-closed:
 
 ## Source pins and fork fallback
 
-Since about 2026-11-17, `github.com/microsoft/onnxruntime`, `onnxruntime-genai` and
-`onnxruntime-extensions` answered 404 without an announcement. The latest check found them
-answering 200 again; the fallback stays. The Linux Media and Android
-builds therefore fetch every ORT-family source through
+Microsoft's ORT repositories once vanished, so the Linux Media and Android
+builds fetch every ORT-family source through
 `03-media/build/onnxruntime/build/lib/source-fetch.sh`, which reads one row per source from
 `source-pins.txt` beside it: name, tag, full commit and fallback repositories.
 
@@ -736,15 +734,13 @@ builds therefore fetch every ORT-family source through
   (`Build-OrtQnnEpFromSource.ps1`).
 - **Why not `versions.env`.** `Dockerfile.base` mounts `versions.env`, so a pin there re-keys
   the whole chain. The pins stay beside the Media scripts until the next full rebuild moves
-  them (owner decision 2026-11-23). The ORT and GenAI rows are derived: `sync_versions.py
+  them. The ORT and GenAI rows are derived: `sync_versions.py
   --write` copies their tag and commit from `versions.env` (`ONNXRUNTIME_VERSION`,
   `ONNXRUNTIME_WINDOWS_SOURCE_COMMIT` and the GenAI pair), and `--check` fails on a row that
   differs. A held commit therefore holds the Linux row too. The first fallback of each row is
   copied from `tool-pins.env` the same way.
 
-The 2026-11-23 pins were taken from Software Heritage's 2026-11-14 snapshot, before the
-outage: ORT `v1.31.1` = `6af1a932…`, GenAI `v0.19.0` = `d01b2441…`, and the extensions commit
-GenAI's `deps.txt` names. The Windows lane checks the same commits
+The Windows lane checks the same commits
 (`Invoke-OrtSourceClone`) and falls back in the same order: our mirror, then `ROCm/onnxruntime`
 or `CodeLinaro/onnxruntime-genai` and `-extensions`. The fixture suites prove selection and verification with
 local repositories, not that a remote keeps the commit.
@@ -756,7 +752,7 @@ local repositories, not that a remote keeps the commit.
 row's forks in `source-pins.txt`. The Windows driver passes them to the stages that clone, and
 `Test-PatchesApplyClean.ps1` reads the ORT one. A stage solved without its key fails.
 
-The owner creates three repositories. They are public (owner decision), so CI clones without a token:
+The owner creates three public repositories, so CI clones without a token:
 
 | Repository | Mirror of |
 |---|---|
@@ -771,8 +767,16 @@ synced the same way: a scheduled job that runs `git fetch --prune` in the mirror
 `git ls-remote <mirror> refs/tags/<tag>`. A mirror never decides the
 commit: the pin comes from upstream or Software Heritage.
 
-The ORT mirror did not carry tag `v1.29.0` at the latest check. While upstream is down, the QNN
-plugin's `ort_core` commit comes from ROCm or intel.
+### The emsdk pin
+
+ORT Web builds with the emsdk in ORT's `cmake/external/emsdk` submodule. Its `ORT_EMSDK_*` pins
+in `versions.env` hold the full commit, the version, its release and node, and a SHA256 per
+x86_64 archive.
+
+`20-fetch.sh` calls `lib/emsdk-pin.sh`. It checks the commit and both mappings, fetches each
+archive with `download_verified_file`, then has emsdk install offline from them.
+`40-build-wasm.sh` refuses to start without that SDK, so `build.py`'s own `emsdk install` fetches
+nothing. `bump_versions.py`'s `spec_ort_emsdk` moves the held pins with ORT.
 
 ## Failure messages
 

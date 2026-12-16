@@ -642,20 +642,28 @@ function Invoke-ReclaimDeletion {
     return $result
 }
 
-function Invoke-FreeDiskSpace {
-    Assert-StevedoreSelectors -Selected ([bool]$StevedoreOnly) -BoundParameters $script:cleanupBoundParameters
-    if ($StevedoreOnly) { return (Invoke-StevedoreOnlyMode) }
+# 2 when the switches or the build-tree and scratch roots refuse the run, $null when it may go on.
+function Get-ReclaimArgumentRefusal {
+    param([AllowEmptyCollection()][string[]]$BuildRoots, [AllowEmptyCollection()][string[]]$ScratchRoots)
     if ($HuskPath.Count -and -not $StoreHusksOnly) { throw 'HuskPath requires -StoreHusksOnly.' }
     if ($StoreHusksOnly -and $UserScopeOnly) {
         Write-HostMaintenanceMessage 'StoreHusksOnly and UserScopeOnly select different rules; pick one.' 'Red'
         return 2
     }
-    $buildRoots = @(Split-ReclaimList -Values $BuildTreeRoot)
-    $scratchRoots = @(Split-ReclaimList -Values $ScratchRoot)
-    try { Assert-BuildTreeRoots -Roots $buildRoots; Assert-ScratchRoots -Roots $scratchRoots } catch {
+    try { Assert-BuildTreeRoots -Roots $BuildRoots; Assert-ScratchRoots -Roots $ScratchRoots } catch {
         Write-HostMaintenanceMessage ('REFUSING THE WHOLE RUN: ' + $_.Exception.Message) 'Red'
         return 2
     }
+    return $null
+}
+
+function Invoke-FreeDiskSpace {
+    Assert-StevedoreSelectors -Selected ([bool]$StevedoreOnly) -BoundParameters $script:cleanupBoundParameters
+    if ($StevedoreOnly) { return (Invoke-StevedoreOnlyMode) }
+    $buildRoots = @(Split-ReclaimList -Values $BuildTreeRoot)
+    $scratchRoots = @(Split-ReclaimList -Values $ScratchRoot)
+    $refusal = Get-ReclaimArgumentRefusal -BuildRoots $buildRoots -ScratchRoots $scratchRoots
+    if ($null -ne $refusal) { return $refusal }
     Write-HostMaintenanceMessage '== resolving the allowlist ==' 'Cyan'
     $daemonPrune = -not ($NoDaemonPrune -or $StoreHusksOnly -or $UserScopeOnly)
     $resolved = @(Get-ReclaimPlan -Rules (Get-ReclaimRules -TempAgeDays $TempOlderThanDays -StoreHusksOnly:$StoreHusksOnly `

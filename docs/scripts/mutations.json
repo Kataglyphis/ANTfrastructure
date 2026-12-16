@@ -874,8 +874,8 @@
  {
   "id": "shellcheck.extensionless-arm",
   "target": "linux/scripts/lint-shell.sh",
-  "find": "    *)\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
-  "replace": "    *)\n      continue\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "find": "    *)\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "replace": "    *)\n      continue\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "without the extension-less arm the live commit hook is linted by nothing, and the scan reports 'no shell scripts to check' -- a miss that looks like a pass"
  },
@@ -1333,7 +1333,7 @@
   "find": "            if m.group(\"sec\") in have:\n                continue",
   "replace": "            if True:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "a bare (§ 1a) pointing at no section must be caught, not merely counted"
+  "why": "a bare (\u00a7 1a) pointing at no section must be caught, not merely counted"
  },
  {
   "id": "doc-links.git-free-floor",
@@ -3090,7 +3090,7 @@
  {
   "id": "pre-commit.fast-tier-aborts",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED — fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
+  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED \u2014 fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
   "replace": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || true",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "a failing fast gate must REFUSE the commit, not print and continue"
@@ -3706,7 +3706,7 @@
  {
   "id": "pre-commit.pinned-shellcheck-or-refuse",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck — see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
+  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck \u2014 see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
   "replace": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || _sc_bin=shellcheck",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "with no pinned binary the hook must REFUSE; falling back to whatever shellcheck PATH offers lints the commit against an unknown version and calls it green"
@@ -4594,8 +4594,8 @@
  {
   "id": "mutations.push-stale-check-aborts",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "  echo \"pre-push: a recorded mutation no longer applies — re-point or delete it\" >&2\n  exit 1",
-  "replace": "  echo \"pre-push: a recorded mutation no longer applies — re-point or delete it\" >&2\n  exit 0",
+  "find": "  echo \"pre-push: a recorded mutation no longer applies \u2014 re-point or delete it\" >&2\n  exit 1",
+  "replace": "  echo \"pre-push: a recorded mutation no longer applies \u2014 re-point or delete it\" >&2\n  exit 0",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a rotted manifest entry must STOP the push; printing and pushing anyway is the state this hook was written to end"
  },
@@ -5226,8 +5226,8 @@
  {
   "id": "arg-consistency.gcc-literal-drift-fatal",
   "target": "linux/scripts/01-core/verify-arg-consistency.sh",
-  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
-  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"",
+  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
+  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"",
   "test": "bash linux/scripts/tests/test-arg-consistency.sh",
   "why": "these ~25 sites all name the same /opt/gcc-<ver> toolchain, so unlike the generic scan there is no legitimate divergence to be advisory about"
  },
@@ -5549,7 +5549,7 @@
   "find": "            if SECTION_SIGN in line:\n                continue",
   "replace": "            if False:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "`page.md § Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
+  "why": "`page.md \u00a7 Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
  },
  {
   "id": "doc-links.header-stale-row",
@@ -12222,10 +12222,10 @@
  {
   "id": "mutations.ci-shards-cover-the-manifest",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8]",
-  "replace": "        shard: [0, 1, 2, 3, 4, 5, 6, 7]",
+  "find": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]",
+  "replace": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
-  "why": "a matrix that stops short of N-1 leaves a ninth of the manifest proven by nobody, green"
+  "why": "a matrix that stops short of N-1 leaves a twelfth of the manifest proven by nobody, green"
  },
  {
   "id": "mutations.ci-preflight-skips-the-slug",
@@ -16161,7 +16161,7 @@
   "find": "    return tail[:1].upper() + tail[1:] if PLATFORM.match(head) else head",
   "replace": "    return head",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
-  "why": "Linux x64 · mutation gates is labelled by what it does, not where"
+  "why": "Linux x64 \u00b7 mutation gates is labelled by what it does, not where"
  },
  {
   "id": "lint-gates.readme-badges-table-build-tail-dropped",
@@ -17158,8 +17158,8 @@
  {
   "id": "docs-site.publish-no-tolerance",
   "target": ".github/workflows/build-docs.yml",
-  "find": "      - name: 📂 Sync files to domain\n",
-  "replace": "      - name: 📂 Sync files to domain\n        continue-on-error: true\n",
+  "find": "      - name: \ud83d\udcc2 Sync files to domain\n",
+  "replace": "      - name: \ud83d\udcc2 Sync files to domain\n        continue-on-error: true\n",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "a publish that may fail is a site that stops updating while the lane stays green"
  },
@@ -35515,7 +35515,7 @@
  {
   "id": "packaging.gpu-receipt-windows-device-names",
   "target": "shared/python/gpu_artifact_receipt.py",
-  "find": "for digit in \"¹²³\"",
+  "find": "for digit in \"\u00b9\u00b2\u00b3\"",
   "replace": "for digit in \"\"",
   "test": "python3 shared/python/tests/test_gpu_artifact_receipt.py",
   "why": "Windows COM and LPT aliases with superscript digits must not be accepted as portable names"
@@ -49880,7 +49880,7 @@
  {
   "id": "onnx-ep-amdgpu.build-tree-rpath-options",
   "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
-  "find": "    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON\n",
+  "find": "    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF\n",
   "replace": "",
   "why": "without the build-tree options CMake pads the module's RUNPATH with an empty entry, which glibc reads as the current directory",
   "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
@@ -65261,7 +65261,7 @@
   "find": "assert invocation['GPU_layers_matched'] == parent['matched_GPU_layers_and_diffIDs'], 'NVIDIA Android GPU coverage differs'",
   "replace": "pass",
   "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
-  "why": "The Android profile retains the Media receipt’s matched GPU ancestry."
+  "why": "The Android profile retains the Media receipt\u2019s matched GPU ancestry."
  },
  {
   "id": "compiler-llvm-tools.nvidia-android-disk",
@@ -73568,6 +73568,46 @@
   "why": "an output tree with the DNNL EP must get the libdnnl.so.3 it links"
  },
  {
+  "id": "onnx-ep-amdgpu.link-path-run-path",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF",
+  "replace": "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "the link path puts /opt/rocm and the ORT lib dir on the module's RUNPATH, which a relocatable bundle refuses for the byte-graded plugin"
+ },
+ {
+  "id": "onnx-ep-amdgpu.closure-without-ort-dir",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "plugin_ep_verify_library \"$1\" mgxep_closure_with_ort; }",
+  "replace": "plugin_ep_verify_library \"$1\" mgxep_closure_ok; }",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "with no RUNPATH the closure check must search the chain ORT's lib dir, as the image's 000-onnxruntime.conf does"
+ },
+ {
+  "id": "ort-chain.dnnl-installed-run-path-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "  onnx_dnnl_origin_run_paths \"${prefix}\" \"$3/lib\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "an installed ORT library must not keep the build tree's oneDNN dir on its RUNPATH"
+ },
+ {
+  "id": "ort-chain.dnnl-wheel-run-path-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "  onnx_dnnl_origin_run_paths \"$1\" \"$2/onnxruntime/capi\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the DNNL wheel's libraries must search $ORIGIN, never the build tree a bundle refuses"
+ },
+ {
+  "id": "ort-chain.dnnl-run-path-not-origin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "entry=\"\\$ORIGIN\" hit=0",
+  "replace": "entry=\"$1/lib\" hit=0",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the build tree's oneDNN entry must become $ORIGIN, where libdnnl.so.3 is staged"
+ },
+ {
   "id": "ort-chain.dnnl-texts-dropped",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
   "find": "install -m 0644 \"${texts}/LICENSE\" \"${texts}/THIRD-PARTY-PROGRAMS\" \"$3/\" || return $?",
@@ -80984,7 +81024,7 @@
   "find": "  mutations:\n    # A pull request proves only its own entries, in pr-mutations.\n    if: github.event_name != 'pull_request'\n",
   "replace": "  mutations:\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
-  "why": "nine mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
+  "why": "twelve mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
  },
  {
   "id": "linux-lane.hub-callable",
@@ -81053,7 +81093,7 @@
  {
   "id": "release.hub-nightly-retried",
   "target": ".github/workflows/retry-disk-refusal.yml",
-  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly · develop when it moved\"\n",
+  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly \u00b7 develop when it moved\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "a disk refusal in the nightly docs lane would leave develop red until the next night"
@@ -83809,6 +83849,182 @@
   "replace": "; }",
   "test": "bash linux/scripts/tests/test-chain-latest.sh",
   "why": "a running family unit owns the worktree; a :latest start must not reset it"
+ },
+ {
+  "id": "lib.emsdk-pin-sha256-gate",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "download_verified_file \"${url}\" \"${sha}\" \"${dir}/downloads/${name}\" || return 1",
+  "replace": "download_file \"${url}\" \"${dir}/downloads/${name}\" || return 1",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "every emsdk archive is checked against its versions.env sha256 before emsdk sees it"
+ },
+ {
+  "id": "lib.emsdk-pin-offline-proxy",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "ORT_EMSDK_NO_NETWORK=\"http://127.0.0.1:9\"",
+  "replace": "ORT_EMSDK_NO_NETWORK=\"\"",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "emsdk runs behind a refused proxy, so a download of its own fails instead of fetching unverified"
+ },
+ {
+  "id": "lib.emsdk-pin-keep-downloads",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "export EMSDK_KEEP_DOWNLOADS=1 http_proxy",
+  "replace": "export EMSDK_KEEP_DOWNLOADS= http_proxy",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "without EMSDK_KEEP_DOWNLOADS emsdk re-downloads over the verified archives"
+ },
+ {
+  "id": "lib.emsdk-pin-commit",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if [ \"${head}\" != \"${ORT_EMSDK_COMMIT}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the emsdk submodule must sit at the pinned full commit"
+ },
+ {
+  "id": "lib.emsdk-pin-release",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if found != release:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the pinned version must map to the pinned release, whose archive the sha256 covers"
+ },
+ {
+  "id": "lib.emsdk-pin-node",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if f\"node-{node}-64bit\" not in uses:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the SDK must install the node whose archive the sha256 covers"
+ },
+ {
+  "id": "lib.emsdk-pin-arch",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if [ \"${machine}\" != x86_64 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "a host with no pinned archives refuses instead of letting emsdk pick unpinned ones"
+ },
+ {
+  "id": "lib.emsdk-pin-sha-format",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "    && pin_format_ok ORT_EMSDK_WASM_BINARIES_LINUX_X64_SHA256 '^[0-9a-f]{64}$' 'a sha256'",
+  "replace": "    && true",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "a malformed or empty checksum pin refuses before any fetch"
+ },
+ {
+  "id": "lib.emsdk-pin-ready-installed",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "ort_emsdk_load_pins && ort_emsdk_checkout_ok \"$1\" && ort_emsdk_installed_ok \"$1\" || return 1",
+  "replace": "ort_emsdk_load_pins && ort_emsdk_checkout_ok \"$1\" || return 1",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the WASM step needs the pinned SDK already installed, or build.py's emsdk install would fetch"
+ },
+ {
+  "id": "lib.emsdk-pin-archive-cleanup",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "while IFS=' ' read -r url sha name; do rm -f \"${dir}/downloads/${name}\"; done <<< \"${archives}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the kept archives must not stay in the media layer"
+ },
+ {
+  "id": "lib.onnx-wasm-emsdk-ready",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "ort_emsdk_ready \"${EMSDK_DIR}\" || err",
+  "replace": ": \"${EMSDK_DIR}\" || err",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "no WASM pass runs before the pinned, verified emsdk is confirmed installed"
+ },
+ {
+  "id": "lib.onnx-wasm-emsdk-version-arg",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "  \"--emsdk_version\" \"${ORT_EMSDK_VERSION}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "build.py installs the pinned emsdk version, not its own default"
+ },
+ {
+  "id": "lib.onnx-fetch-emsdk-verified-install",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "ort_emsdk_install \"${EMSDK_DIR}\" || err",
+  "replace": "(cd \"${EMSDK_DIR}\" && ./emsdk install latest) || err",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the fetch step installs emsdk only through the verified installer"
+ },
+ {
+  "id": "lib.emsdk-pin-node-sha256-pinned",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "ORT_EMSDK_NODE_LINUX_X64_SHA256=f4cb75bb036f0d0eddf6b79d9596df1aaab9ddccd6a20bf489be5abe9467e84e",
+  "replace": "ORT_EMSDK_NODE_LINUX_X64_SHA256=",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "each emsdk archive keeps a sha256 pin in versions.env"
+ },
+ {
+  "id": "lib.bump-ort-emsdk-submodule-is-tag",
+  "target": "docs/scripts/bump_images.py",
+  "find": "if commit != bv.ls_remote_tag_commit(\"emscripten-core/emsdk\", version):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "a bump takes ORT's submodule commit only when it is emsdk's tag"
+ },
+ {
+  "id": "lib.bump-ort-emsdk-wasm-md5",
+  "target": "docs/scripts/bump_images.py",
+  "find": "f\"{EMSDK_ARCHIVES}linux/{release}/wasm-binaries.tar.xz\", \"md5\", wasm_md5)",
+  "replace": "f\"{EMSDK_ARCHIVES}linux/{release}/wasm-binaries.tar.xz\", \"md5\", \"\")",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the release binaries' sha256 is taken only when GCS's published md5 matches"
+ },
+ {
+  "id": "lib.genai-android-ort-aar-lib-dir",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-genai-android.sh",
+  "find": "cp \"$2\" \"$3/jni/$4/libonnxruntime.so\"",
+  "replace": "mkdir -p \"$3/lib\" && cp \"$2\" \"$3/lib/libonnxruntime.so\"",
+  "test": "bash linux/scripts/tests/test-genai-android-ort-layout.sh",
+  "why": "GenAI's Android cmake reads ORT from jni/<ABI>/; a desktop lib/ fails its configure"
+ },
+ {
+  "id": "lib.genai-android-ort-aar-headers",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-genai-android.sh",
+  "find": "\"$3/headers/\" || err",
+  "replace": "\"$3/\" || err",
+  "test": "bash linux/scripts/tests/test-genai-android-ort-layout.sh",
+  "why": "GenAI's Android cmake reads the ORT headers from headers/"
+ },
+ {
+  "id": "consumer-inventory.issue-body-oversized-report-cut",
+  "target": "linux/scripts/issue_body.py",
+  "find": "    if units(body) <= limit:\n        return body",
+  "replace": "    if True:\n        return body",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "an uncut 90k-character report made GitHub refuse the issue, so the reporter crashed and nobody heard of the failure"
+ },
+ {
+  "id": "consumer-inventory.issue-body-counts-utf16-units",
+  "target": "linux/scripts/issue_body.py",
+  "find": "return len(text.encode(\"utf-16-le\")) // 2",
+  "replace": "return len(text)",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "GitHub counts UTF-16 units; counting code points lets astral characters push a body past the limit"
+ },
+ {
+  "id": "consumer-inventory.issue-body-findings-lead",
+  "target": "linux/scripts/issue_body.py",
+  "find": "if line.startswith((\"FAIL\", \"CONSUMER INVENTORY FAILED\"))]",
+  "replace": "if False]",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "the FAIL lines are not in the report; a cut report without them hides why the run is red"
+ },
+ {
+  "id": "doc-links.backlog-is-a-site-page",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "\"CHANGELOG.md\", \"BACKLOG.md\")",
+  "replace": "\"CHANGELOG.md\")",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "the docs site renders BACKLOG.md and refuses its dead anchors; a source gate that skips it let five moved-section links through to a failed publish"
  },
  {
   "id": "gate-fixture.harness-isolates-global-gitconfig",

@@ -1149,12 +1149,10 @@ cannot reopen the path where the guess pulled a distro
 
 **Symptom.** `internal compiler error: Segmentation fault` at the end of a constructor's mem-initializer list
 in a C++23 module implementation unit, on x64 and arm64 alike, while clang builds the same tree.
-BeschleunigerBallett runs 44628923878 and 44634321158 stopped in `GltfLoader.cpp`'s first constructor.
 
 **Cause.** The exported class held two `std::span<const unsigned int>` data members, and the unit imported
-modules whose functions take that span type too. Bisected in the image with the one object under a 4 GB
-cgroup: vector members compiled, a `std::span<const Vertex>` member compiled, and the two
-`std::span<const unsigned int>` members alone brought the crash back. The reduced and standalone cases are
+modules whose functions take that span type too. Vector members and a `std::span<const Vertex>` member compile;
+the two `std::span<const unsigned int>` members alone crash. The reduced and standalone cases are
 below.
 
 **Fix.** Hold such a view as a pointer and a count and build the `std::span` in the getter.
@@ -2073,6 +2071,15 @@ build the cache did not reach. `HAILO_NESTED_CACHE=off` is the pre-carry build. 
 
 **Fix.** `LITERT_SAMSUNG_DISPATCH=0` skips the fetch; at 1 the message names the download or the checksum ([the switch](qnn-linux.md#the-samsung-exynos-dispatch-is-off)).
 
+### android GenAI: `Expected the ONNX Runtime library to be found at …/jni/arm64-v8a/libonnxruntime.so`
+
+**Symptom.** GenAI's CMake configure stops there in the android-onnx stage.
+
+**Cause.** On Android, GenAI's `cmake/ortlib.cmake` reads `ORT_HOME` as an ORT AAR: `headers/` and
+`jni/<ANDROID_ABI>/`, not `include/` and `lib/`.
+
+**Fix.** `genai_android_stage_ort` (`build-genai-android.sh`) stages that layout.
+
 ### Cerbero: `Checksum for … spandsp-0.0.6.tar.gz is 'eed29aa6…'`
 
 **Symptom.** `android-gstreamer` stops at `Recipe 'spandsp' failed at the build step 'fetch'`, on
@@ -2089,10 +2096,8 @@ never edit the checksum to match what came back.
 
 ### Cerbero: a fetch hangs for hours on a stalled mirror
 
-The amd64 android stage of the nvidia chain sat at `[(55/88 @ 63%) mpg123 -> fetch]` for 80
-minutes while the arm64 lane finished the same step. Inside the container one
-`curl` to `download.sourceforge.net` held an open socket with 225 KB of a 1 MB tarball and no
-further byte. Cerbero's curl line has `--connect-timeout 20` and `--retry 2` but no stall
+An `android-gstreamer` fetch sits at one recipe while the other arches pass it, and its
+`curl` holds an open socket that sends no further byte. Cerbero's curl line has `--connect-timeout 20` and `--retry 2` but no stall
 timeout, so a mirror that stops sending never fails and nothing retries or falls over to the
 freedesktop mirror.
 
