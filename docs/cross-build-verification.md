@@ -402,7 +402,7 @@ script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
 `preflight.sh` keeps its check list in one place — the `KNOWN_SLUGS` array
-(`preflight.sh:37-63`, 52 slugs), which is also the vocabulary
+(`preflight.sh:37-63`, 53 slugs), which is also the vocabulary
 `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=` accept. **That array is the authority for
 membership and run order**; the table below groups slugs by kind.
 
@@ -463,7 +463,7 @@ membership and run order**; the table below groups slugs by kind.
 
 `crlf-guard` and `stage-graph` run inline in `preflight.sh`; every other check runs standalone.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
-whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 26 fast slugs in
+whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 27 fast slugs in
 `_FAST_SLUGS` (`:155-158`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
 plus the warning ratchet on staged `.sh` files (`:179-196`, the binary resolved

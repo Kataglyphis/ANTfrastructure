@@ -22,6 +22,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — An add-on runs this checkout's libraries, not `:latest`'s
+
+- `build-addon-image.sh --addon esp` died with `installer_pin_defaults: command not found`: `Dockerfile.esp` mounted the installer alone, so it sourced the libraries and `tool-pins.env` baked into `:latest`, three weeks older. The esp RUN and both `Dockerfile.android-addon` installer RUNs now mount the `esp-addon` and `android-addon` script-closure plans, which `build-addon-image.sh` stages as `hub-scripts` in the checkout's layout, so each installer finds this checkout's `01-core` beside it; the android add-on no longer copies `versions.env` over `:latest`'s ([failure](docs/addon-images.md#installer_pin_defaults-command-not-found)).
+- The new `addon-closure` gate (`verify_addon_script_closure.py`) fails an add-on RUN whose script reads a library or pin not mounted from the same checkout. `test-addon-script-closure.sh` and 15 `addon-closure.*` mutants prove it ([gate](docs/addon-images.md#the-addon-closure-gate)).
+
 ## 2026-12-16 — `registry_pin_ref` pins an index, not its first child
 
 - `registry-digest.py` took the first entry of `nerdctl manifest inspect --verbose`, which for an index is a child, so `build-addon-image.sh --addon esp --push` pinned `:latest`'s arm64 manifest and stopped with `has no linux/amd64 child`. An index's own digest now comes from the registry, checked against the bytes and the children nerdctl saw; a single manifest pins as before ([failure](docs/addon-images.md#has-no-linuxamd64-child)).
