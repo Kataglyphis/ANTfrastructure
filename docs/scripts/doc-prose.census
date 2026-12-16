@@ -80,10 +80,10 @@ docs/consumer-image-contract.md | long-share | 12.2
 docs/consumer-image-contract.md | ids-per-k | 5.5
 docs/consumer-image-contract.md | bold-per-k | 5.8
 docs/consumer-image-contract.md | words | 20712
-docs/consumer-inventory.md | avg-sentence | 16.8
-docs/consumer-inventory.md | long-share | 2.2
+docs/consumer-inventory.md | avg-sentence | 16.3
+docs/consumer-inventory.md | long-share | 1.1
 docs/consumer-inventory.md | ids-per-k | 0.0
-docs/consumer-inventory.md | bold-per-k | 7.3
+docs/consumer-inventory.md | bold-per-k | 7.1
 docs/cpp-and-python-tooling.md | words | 5565
 docs/cross-build-verification.md | avg-sentence | 20.9
 docs/cross-build-verification.md | long-share | 17.3
@@ -199,7 +199,7 @@ docs/mistral-vibe-glm-setup.md | avg-sentence | 12.9
 docs/mistral-vibe-glm-setup.md | long-share | 2.6
 docs/mistral-vibe-glm-setup.md | ids-per-k | 4.0
 docs/mistral-vibe-glm-setup.md | bold-per-k | 17.0
-docs/mutation-gate.md | words | 7285
+docs/mutation-gate.md | words | 7277
 docs/onnxruntime-single-source.md | avg-sentence | 16.8
 docs/onnxruntime-single-source.md | long-share | 7.8
 docs/onnxruntime-single-source.md | ids-per-k | 4.0
