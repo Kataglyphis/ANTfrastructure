@@ -50,8 +50,12 @@ def owner(dpkg_query: str, path: str) -> str | None:
     candidates = dict.fromkeys([path, real, *(p.removeprefix("/usr") for p in (path, real) if p.startswith("/usr/"))])
     for candidate in candidates:
         result = subprocess.run([dpkg_query, "-S", candidate], capture_output=True, text=True, check=False)
-        if result.returncode == 0 and result.stdout:
-            return result.stdout.split(":", 1)[0].split(",", 1)[0].strip()
+        if result.returncode != 0:
+            continue
+        # A diverted path (the loader under usrmerge) lists "diversion by <pkg> from|to: <path>" before its owner.
+        for line in result.stdout.splitlines():
+            if line and not line.startswith("diversion by "):
+                return line.split(":", 1)[0].split(",", 1)[0].strip()
     return None
 
 

@@ -9,7 +9,7 @@ source "${REPO_ROOT}/linux/scripts/01-core/artifact-common.sh"
 source "${REPO_ROOT}/linux/scripts/01-core/chain-lifecycle.sh"
 
 ADDON_NAME="slim"
-ADDON_SOURCE="${IMAGE_REGISTRY_PREFIX}:latest"
+ADDON_SOURCE=""
 ADDON_PUSH=0
 ADDON_ARCHES=""
 ADDON_ARCH_LIST=()
@@ -19,24 +19,32 @@ usage() {
 Usage: build-addon-image.sh [options]
 
 Builds the add-on's Dockerfile (linux/Dockerfile.<addon>, android: linux/Dockerfile.android-addon) for each arch from that arch's child of the published
-:latest index, pinned by digest, runs its <addon>-smoke gate, and tags :latest-<addon>-<arch>.
+:latest index (gates: :latest-slim), pinned by digest, runs its <addon>-smoke gate, and tags :latest-<addon>-<arch>.
 
 Options:
-  --addon NAME      slim (default), esp or android
-  --arches LIST     Comma-separated arches (default: CROSS_DEFAULT_ARCHES; amd64,arm64 for esp, amd64 for android)
-  --source REF      The index to derive from (default: IMAGE_REGISTRY_PREFIX:latest)
+  --addon NAME      slim (default), gates, esp or android
+  --arches LIST     Comma-separated arches (default: CROSS_DEFAULT_ARCHES; amd64,arm64 for gates and esp, amd64 for android)
+  --source REF      The index to derive from (default: IMAGE_REGISTRY_PREFIX:latest; :latest-slim for gates)
   --push            Push every arch, then the :latest-<addon> index
   --dry-run         Print the plan and the pinned index and children; build nothing
   -h, --help        Show this help text
 USAGE
 }
 
-# esp-rs publishes Linux builds for amd64 and arm64 only; the Android SDK and NDK run on linux-x86_64 only.
+# esp-rs, actionlint and gitleaks publish Linux builds for amd64 and arm64 only; the Android SDK and NDK run on linux-x86_64 only.
 addon_default_arches() {
   case "${ADDON_NAME}" in
-    esp) printf 'amd64,arm64' ;;
+    esp|gates) printf 'amd64,arm64' ;;
     android) printf 'amd64' ;;
     *) printf '%s' "${CROSS_DEFAULT_ARCHES}" ;;
+  esac
+}
+
+# The gates profile is slim plus the gate tools, so it derives from the published slim index.
+addon_default_source() {
+  case "${ADDON_NAME}" in
+    gates) addon_image_tag slim ;;
+    *) printf '%s:latest' "${IMAGE_REGISTRY_PREFIX}" ;;
   esac
 }
 
@@ -83,6 +91,8 @@ addon_build_arch() {
   run_nerdctl_build "${NERDCTL_BIN}" "${args[@]}" --target "${ADDON_NAME}-smoke" . || return 1
   ancestry_label_args args "${parent}" wrapper "${CROSS_RUN_ID}"
   run_nerdctl_build "${NERDCTL_BIN}" "${args[@]}" --target "${ADDON_NAME}" -t "$(addon_image_tag "${ADDON_NAME}" "${arch}")" . || return 1
+  # The smoke proves each tool's pin; this proves the gates run with nothing else, offline.
+  [ "${ADDON_NAME}" != gates ] || run bash "${REPO_ROOT}/linux/scripts/check-gates-image.sh" --platform "linux/${arch}" "$(addon_image_tag gates "${arch}")"
 }
 
 # A run never drops an arch the published index carries (AGENTS.md § Push and publish rules).
@@ -111,13 +121,14 @@ addon_publish() {
     run "${NERDCTL_BIN}" manifest push --purge "$(addon_image_tag "${ADDON_NAME}")"
 }
 
-# esp-rs builds for amd64 and arm64; another arch would fail inside the install step. The Android stack is amd64 alone.
+# esp-rs, actionlint and gitleaks build for amd64 and arm64; another arch would fail inside the install step. The Android stack is amd64 alone.
 addon_check_arches() {
   local arch
   for arch in "${ADDON_ARCH_LIST[@]}"; do
     case "${ADDON_NAME}:${arch}" in
-      esp:amd64|esp:arm64|android:amd64) ;;
+      esp:amd64|esp:arm64|gates:amd64|gates:arm64|android:amd64) ;;
       esp:*) err "[esp] esp-rs publishes no Linux build for ${arch}" ;;
+      gates:*) err "[gates] actionlint and gitleaks publish no Linux build for ${arch}" ;;
       android:*) err "[android] the Android SDK and NDK run on linux-x86_64 only, not ${arch}" ;;
     esac
   done
@@ -136,9 +147,10 @@ addon_parse_args() {
     esac
   done
   case "${ADDON_NAME}" in
-    slim|esp|android) ;;
-    *) err "unknown add-on: ${ADDON_NAME} (slim, esp or android)" ;;
+    slim|gates|esp|android) ;;
+    *) err "unknown add-on: ${ADDON_NAME} (slim, gates, esp or android)" ;;
   esac
+  ADDON_SOURCE="${ADDON_SOURCE:-$(addon_default_source)}"
   ADDON_ARCHES="$(normalize_target_arches "${ADDON_ARCHES:-$(addon_default_arches)}")"
   IFS=',' read -r -a ADDON_ARCH_LIST <<< "${ADDON_ARCHES}"
   addon_check_arches

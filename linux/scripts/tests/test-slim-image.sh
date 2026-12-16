@@ -16,8 +16,8 @@ t_fake_elf "${_work}/own/libown.so.1" 62
 
 # ldd answers FAKE_LDD's lines for every file.
 printf '#!/usr/bin/env bash\nprintf "%%b" "${FAKE_LDD:-}"\n' > "${_bin}/ldd"
-# dpkg-query owns only the /usr/lib/ libssl path.
-printf '#!/usr/bin/env bash\ncase "$2" in /usr/lib/*libssl*) printf "libssl3t64:amd64: %%s\\n" "$2" ;; *) exit 1 ;; esac\n' > "${_bin}/dpkg-query"
+# dpkg-query owns only the /usr/lib/ libssl path, and the loader as a diverted path.
+printf '#!/usr/bin/env bash\ncase "$2" in /usr/lib/*libssl*) printf "libssl3t64:amd64: %%s\\n" "$2" ;; /lib64/ld-linux*) printf "diversion by libc6 from: %%s\\ndiversion by libc6 to: %%s.usr-is-merged\\nlibc6:amd64: %%s\\n" "$2" "$2" "$2" ;; *) exit 1 ;; esac\n' > "${_bin}/dpkg-query"
 chmod +x "${_bin}/ldd" "${_bin}/dpkg-query"
 
 _closure() {
@@ -32,6 +32,11 @@ t_case "a packaged library lands in the list and our own library is copied besid
 t_assert_ok _closure "${_ssl}${_own}"
 t_assert_grep "${_work}/packages.txt" '^libssl3t64$'
 t_assert_ok test -f "${_work}/tree/lib/libown.so.1"
+
+t_case "a diverted path is owned by the package after dpkg-query's diversion lines"
+t_assert_ok _closure "${_ssl}\t/lib64/ld-linux-x86-64.so.2 (0x00007f0000004000)\n"
+t_assert_grep "${_work}/packages.txt" '^libc6$'
+t_assert_no_grep "${_work}/packages.txt" '^diversion'
 
 t_case "a library ldd cannot find fails the closure"
 t_assert_fails _closure "${_ssl}\tlibgone.so.2 => not found\n"

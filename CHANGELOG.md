@@ -22,6 +22,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — `:latest-gates`, the T0 and T1 gate image
+
+- New profile `:latest-gates` (decision D11 of the test-tiering plan): `:latest-slim` plus shellcheck, actionlint, hadolint, gitleaks, the locked `quality` venv (ruff, ty, pytest, PyYAML, markdown-it-py) and cmake-format, all at the hub's pins, and no pwsh. `linux/Dockerfile.gates` builds it from the published `:latest-slim` with `build-addon-image.sh --addon gates`, for amd64 and arm64; `CROSS_GATES_IMAGE=1` builds it in the chain after slim.
+- `install-gates-tools.sh` fills it through the gates' own bootstraps. `smoke-gates-image.sh` checks every tool against its pin; `check-gates-image.sh` then runs every T1 preflight slug inside the image with no network, so a tool the image lacks turns the build red.
+- The slim and gates smokes share their row helpers in the new `smoke-rows.sh`.
+- Fix: `slim-closure.py` read dpkg-query's diversion lines for the usrmerge loader as package names, so the first slim build failed its apt install.
+- `test-gates-image.sh`, a new `test-slim-image.sh` case, eleven `packaging.gates-*` mutants and `slim.closure-diversion` prove it; five slim and esp mutants follow the moved lines. Page: [`docs/gates-image.md`](docs/gates-image.md).
+
 ## 2026-12-16 — `registry_pin_ref` pins an index, not its first child
 
 - `registry-digest.py` took the first entry of `nerdctl manifest inspect --verbose`, which for an index is a child, so `build-addon-image.sh --addon esp --push` pinned `:latest`'s arm64 manifest and stopped with `has no linux/amd64 child`. An index's own digest now comes from the registry, checked against the bytes and the children nerdctl saw; a single manifest pins as before ([failure](docs/addon-images.md#has-no-linuxamd64-child)).

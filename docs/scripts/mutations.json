@@ -77498,31 +77498,31 @@
  {
   "id": "slim.smoke-ldd-closure",
   "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
-  "find": "  _is \"${missing}\" 0\n}\n_workspace_writable",
+  "find": "  smoke_is \"${missing}\" 0\n}\n_workspace_writable",
   "replace": "  return 0\n}\n_workspace_writable",
   "test": "bash linux/scripts/tests/test-slim-image.sh",
   "why": "The ldd-closure row must fail on a missing library."
  },
  {
   "id": "slim.smoke-no-toolchain",
-  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
-  "find": "  _is \"${found}\" 0\n}",
+  "target": "linux/scripts/06-packaging/smoke-rows.sh",
+  "find": "  smoke_is \"${found}\" 0\n}",
   "replace": "  return 0\n}",
   "test": "bash linux/scripts/tests/test-slim-image.sh",
   "why": "A compiler on PATH breaks the slim image's subset promise."
  },
  {
   "id": "slim.smoke-exit-status",
-  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
-  "find": "[ \"${_slim_bad}\" -eq 0 ]\n",
-  "replace": "true\n",
+  "target": "linux/scripts/06-packaging/smoke-rows.sh",
+  "find": "  if [ \"${SMOKE_ROWS_BAD}\" -ne 0 ]; then return 1; fi\n",
+  "replace": "",
   "test": "bash linux/scripts/tests/test-slim-image.sh",
   "why": "A failed row must fail the slim-smoke gate."
  },
  {
   "id": "slim.python-pin",
   "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
-  "find": "_python_pin() { _is \"$(python3 -c 'import platform; print(platform.python_version())')\" \"${PYTHON_VERSION}\"; }",
+  "find": "_python_pin() { smoke_is \"$(python3 -c 'import platform; print(platform.python_version())')\" \"${PYTHON_VERSION}\"; }",
   "replace": "_python_pin() { true; }",
   "test": "bash linux/scripts/tests/test-slim-image.sh",
   "why": "The slim Python must be the versions.env pin."
@@ -77538,7 +77538,7 @@
  {
   "id": "packaging.esp-addon-arch-refused",
   "target": "linux/scripts/build-addon-image.sh",
-  "find": "      esp:amd64|esp:arm64|android:amd64) ;;",
+  "find": "      esp:amd64|esp:arm64|gates:amd64|gates:arm64|android:amd64) ;;",
   "replace": "      *) ;;",
   "test": "bash linux/scripts/tests/test-addon-image.sh",
   "why": "esp-rs publishes Linux builds for amd64 and arm64 only; another arch fails inside the install step, after hours."
@@ -84185,5 +84185,101 @@
   "replace": "      :",
   "test": "bash linux/scripts/tests/test-registry-digest.sh",
   "why": "the dry run shows the pinned child each arch builds from, so a wrong pin shows before a build"
+ },
+ {
+  "id": "packaging.gates-smoke-pin-compare",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "  smoke_is \"${got}\" \"${pin}\"\n}",
+  "replace": "  return 0\n}",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "A gate tool off its tool-pins.env pin must fail its row, or the image grades with another version than the hosts."
+ },
+ {
+  "id": "packaging.gates-smoke-python-modules",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "_python_modules() { python3 -I -c 'import markdown_it, pytest, yaml'; }",
+  "replace": "_python_modules() { true; }",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "Without pytest, PyYAML or markdown-it-py in the image python, the suites and mutation baselines fail unmutated."
+ },
+ {
+  "id": "packaging.gates-smoke-uv-sync-status",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "--locked --no-install-project || rc=1",
+  "replace": "--locked --no-install-project || true",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "A locked sync that fails offline means lint-python-types.sh downloads on every run."
+ },
+ {
+  "id": "packaging.gates-smoke-uv-sync-tools",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "{ [ -x \"${dir}/venv/bin/ruff\" ] && [ -x \"${dir}/venv/bin/ty\" ]; }",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "The offline sync must produce the ruff and ty the type gate runs."
+ },
+ {
+  "id": "packaging.gates-smoke-no-pwsh",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "    printf '  pwsh is on PATH: %s\\n' \"$(command -v pwsh)\" >&2\n    return 1",
+  "replace": "    printf '  pwsh is on PATH: %s\\n' \"$(command -v pwsh)\" >&2\n    return 0",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "By owner decision the gates image carries no pwsh."
+ },
+ {
+  "id": "packaging.gates-verdict-asserted-nothing",
+  "target": "linux/scripts/06-packaging/smoke-rows.sh",
+  "find": "  [ \"${SMOKE_ROWS_OK}\" -gt 0 ] || { printf '%s: asserted nothing\\n' \"$1\" >&2; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "A row table where no row ran must not pass."
+ },
+ {
+  "id": "packaging.gates-addon-default-source",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "    gates) addon_image_tag slim ;;",
+  "replace": "    gates) printf '%s:latest' \"${IMAGE_REGISTRY_PREFIX}\" ;;",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "The gates profile is slim plus the tools, so it derives from the published :latest-slim."
+ },
+ {
+  "id": "packaging.gates-addon-arch-refused",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "      gates:*) err \"[gates] actionlint and gitleaks publish no Linux build for ${arch}\" ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "actionlint and gitleaks publish no riscv64 build; the install step would fail after the slim pull."
+ },
+ {
+  "id": "packaging.gates-addon-in-image-run",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "  [ \"${ADDON_NAME}\" != gates ] || run bash",
+  "replace": "  [ \"${ADDON_NAME}\" != gates ] || true",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "The smoke proves the tools; only the offline gate run proves the gates need nothing else."
+ },
+ {
+  "id": "packaging.gates-check-offline",
+  "target": "linux/scripts/check-gates-image.sh",
+  "find": "run --rm --network none --user",
+  "replace": "run --rm --user",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "With network, a gate would download a missing tool and the check would pass over an incomplete image."
+ },
+ {
+  "id": "packaging.gates-check-skip-list",
+  "target": "linux/scripts/check-gates-image.sh",
+  "find": "T1_SKIP=\"mutations,script-tests\"",
+  "replace": "T1_SKIP=\"mutations,script-tests,shellcheck\"",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "Only the T2 slugs may be skipped; every other gate must run in the image."
+ },
+ {
+  "id": "slim.closure-diversion",
+  "target": "linux/scripts/06-packaging/slim-closure.py",
+  "find": "            if line and not line.startswith(\"diversion by \"):",
+  "replace": "            if line:",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "dpkg-query lists a diverted path's diversion lines first; read as a package, they fail the slim apt install."
  }
 ]

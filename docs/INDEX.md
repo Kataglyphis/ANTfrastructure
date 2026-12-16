@@ -72,6 +72,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | CUDA, ROCm, SBSA, DeepStream, TensorRT, Intel GPU, Hailo and Jetson | [`linux-accelerator-images.md`](linux-accelerator-images.md) |
 | Hailo in the image chain | [`hailo-support.md`](hailo-support.md) |
 | `:latest-slim` | [`slim-image.md`](slim-image.md) |
+| `:latest-gates`, the T0 and T1 gate image | [`gates-image.md`](gates-image.md) |
 | `:latest-esp` and the other feature add-ons | [`addon-images.md`](addon-images.md) |
 | Why a built component can vanish before `:latest` | [`artifact-copy-completeness.md`](artifact-copy-completeness.md) |
 | The foreign-arch Vulkan SDK | [`vulkan-foreign-arch-sdk.md`](vulkan-foreign-arch-sdk.md) |
