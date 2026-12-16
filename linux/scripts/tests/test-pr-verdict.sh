@@ -5,8 +5,9 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 VERDICT="${TESTS_DIR}/../pr-verdict.sh"
 declare out rc
+# CI's pr-mutations step exports BASE_REF, which would turn on the risky rule and mask these plain cases.
 _verdict() {
-  out="$(NEEDS="$1" timeout 30 bash "${VERDICT}" 2>&1)"
+  out="$(env -u BASE_REF NEEDS="$1" timeout 30 bash "${VERDICT}" 2>&1)"
   rc=$?
 }
 # [<job>=<result>]...: a needs object.
