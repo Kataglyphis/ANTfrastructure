@@ -41,11 +41,9 @@ t_assert_contains "${_out}" "All linux script test suites passed (1 suites, 1 as
 _home_untouched
 
 t_case "verify_mutations.py runs a recipe's test with its own global config"
-_out="$(_as_host python3 - "${REPO_ROOT}/docs/scripts" "${_work}" <<'PY' 2>&1
-import sys
-sys.path.insert(0, sys.argv[1])
-import verify_mutations
-rc, timed_out, out = verify_mutations._run_test("git config --global --add safe.directory /fixture/mutant", sys.argv[2], 60)
+_out="$(unset GIT_CONFIG_GLOBAL; export HOME="${FAKE_HOME}" PYTHONPATH="${REPO_ROOT}/docs/scripts"
+  t_gate_probe "${REPO_ROOT}/docs/scripts/verify_mutations.py" <<PY 2>&1
+rc, timed_out, out = g._run_test("git config --global --add safe.directory /fixture/mutant", "${_work}", 60)
 print(f"rc={rc} timed_out={timed_out} {out.strip()}")
 PY
 )"
