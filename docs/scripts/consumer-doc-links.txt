@@ -9,7 +9,7 @@ docs/adopting-in-a-new-project.md#putting-every-checkout-on-its-branch | OmniAcc
 docs/adopting-in-a-new-project.md#reach-for-these-before-writing-a-helper | OxidANT
 docs/adopting-in-a-new-project.md#reuse-before-adding-functionality | Kataglyphis
 docs/adopting-in-a-new-project.md#submodule-maintenance | BeschleunigerBallett
-docs/adopting-in-a-new-project.md#submodule-urls-are-https-never-git | OmniAccelerANT, OxidANT
+docs/adopting-in-a-new-project.md#submodule-urls-are-https-never-git | OxidANT
 docs/adopting-in-a-new-project.md#the-git-hooks-by-reference | OmniAccelerANT
 docs/adopting-in-a-new-project.md#workflow-file-names-and-display-names | BeschleunigerBallett, OxidANT, WebDavClient
 docs/agentic-loop-build-matrix.md#windows-asan-note | BeschleunigerBallett
@@ -43,7 +43,7 @@ docs/data-repositories.md#the-hubs-fetcher | AccelerANTgine, OrchestrANT, OxidAN
 docs/data-repositories.md#the-lock | AssetANT, ModelANT
 docs/data-repositories.md#what-moved-and-why | OmniAccelerANT, OrchestrANT
 docs/dependency-updates.md | ANThology, AccelerANTgine, AssetANT, BeschleunigerBallett, DocumANTation, Kataglyphis, ModelANT, OmniAccelerANT, OrchestrANT, OxidANT, WebDavClient, jotrockenmitlocken
-docs/docs-site-structure.md | ANThology, DocumANTation, OxidANT, jotrockenmitlocken
+docs/docs-site-structure.md | ANThology, DocumANTation, OmniAccelerANT, OxidANT, jotrockenmitlocken
 docs/docs-site-structure.md#a-site-with-its-own-sphinx-sources | WebDavClient
 docs/docs-sites.md | ANThology, BeschleunigerBallett, DocumANTation, OmniAccelerANT, OxidANT, jotrockenmitlocken
 docs/docs-sites.md#an-isolated-apps-htaccess | OmniAccelerANT
@@ -110,13 +110,13 @@ docs/shared-script-libraries.md#the-third-bucket-a-gate-that-could-not-run | Acc
 docs/third-party-licenses.md#documentation-image-pandoc_all | DocumANTation
 docs/third-party-licenses.md#the-msvc-runtime-notice | BeschleunigerBallett
 docs/upstream-windows-patches.md | DocumANTation
-docs/versioning.md | ANThology, AccelerANTgine, AssetANT, BeschleunigerBallett, DocumANTation, ModelANT, OrchestrANT, OxidANT, WebDavClient, jotrockenmitlocken
+docs/versioning.md | ANThology, AccelerANTgine, AssetANT, BeschleunigerBallett, DocumANTation, ModelANT, OmniAccelerANT, OrchestrANT, OxidANT, WebDavClient, jotrockenmitlocken
 docs/windows-agentic-loop.md | ANThology, AssetANT, DocumANTation, ModelANT, OmniAccelerANT, WebDavClient, jotrockenmitlocken
 docs/windows-agentic-loop.md#opencode-v2 | OmniAccelerANT
 docs/windows-agentic-loop.md#prerequisites | AccelerANTgine
 docs/windows-build-lanes.md | OmniAccelerANT
 docs/windows-build-lanes.md#run-side-wcifs-symptoms-process-isolation | OmniAccelerANT
-docs/windows-build-resources.md | AccelerANTgine, OmniAccelerANT
+docs/windows-build-resources.md | AccelerANTgine
 docs/windows-builds.md | AccelerANTgine, BeschleunigerBallett, OmniAccelerANT, OrchestrANT, OxidANT, WebDavClient
 docs/windows-compile-failures.md#static_assert-failed-unexpected-size-from-stdfind-under-clang-cl | BeschleunigerBallett
 docs/windows-container-build-performance.md | AccelerANTgine, BeschleunigerBallett, OmniAccelerANT, OxidANT, WebDavClient
