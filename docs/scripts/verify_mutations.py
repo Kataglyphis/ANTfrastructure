@@ -39,7 +39,14 @@ from mutation_push import (
     touches,
 )
 from mutation_shards import describe, load_costs, plan
-from mutation_workspace import drop_bytecode, mutation_workspaces, relative_file_path
+from mutation_workspace import (
+    drop_bytecode,
+    mirror_cap,
+    mutation_workspaces,
+    relative_file_path,
+    room_for_mirror,
+    tree_bytes,
+)
 from strict_json import load_path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -502,23 +509,6 @@ def run_shard(
     return run_entries(local, entries, report, baselines, costs)
 
 
-def tree_bytes(root: str) -> int:
-    """Bytes under root, links not followed: what one more mirror of it costs."""
-    total = 0
-    for dirpath, _dirnames, filenames in os.walk(root):
-        for name in filenames:
-            try:
-                total += os.lstat(os.path.join(dirpath, name)).st_size
-            except OSError:
-                pass
-    return total
-
-
-def mirror_cap(mirror_bytes: int, free_bytes: int) -> int:
-    """Mirrors that fit a quarter of the temp filesystem's free space; on tmpfs that space is RAM a build may need."""
-    return max(1, free_bytes // 4 // max(mirror_bytes, 1))
-
-
 def setup_mirror(root: str, script: str | None) -> bool:
     """Install a consumer's test dependencies inside one disposable mirror before its baselines."""
     if not script:
@@ -576,7 +566,16 @@ def run_shards(
     try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
             done = [pool.submit(shard, n, root) for n, root in enumerate([args.root] + extra)]
-            return max(f.result() for f in done)
+            try:
+                return max(f.result() for f in done)
+            except BaseException:
+                # The pool's exit joins every shard; tests still running then outlast the stop timeout, whose SIGKILL skips cleanup.
+                for _left in _drain(todo):
+                    pass
+                while not all(f.done() for f in done):
+                    _kill_live_groups()
+                    time.sleep(0.1)
+                raise
     finally:
         if allocate is None:
             for root in extra:
@@ -692,6 +691,8 @@ def prove_in_mirrors(args: argparse.Namespace, runnable: list[MutationEntry], re
         src = os.path.abspath(args.root)
         with mutation_workspaces(src, getattr(args, "workspace_root", None)) as allocate:
             workspace = allocate()
+            if not room_for_mirror(src, workspace):
+                return 1
             mirror_tree(src, workspace)
             args.root = workspace
             rc = run_shards(args, runnable, src, report, costs, allocate=allocate) if setup_mirror(

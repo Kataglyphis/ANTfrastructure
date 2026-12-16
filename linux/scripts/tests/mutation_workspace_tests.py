@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "docs/scripts"))
 GATE = importlib.import_module("verify_mutations")
+WORKSPACE = importlib.import_module("mutation_workspace")
 
 
 class MutationWorkspaceTests(unittest.TestCase):
@@ -31,9 +33,11 @@ class MutationWorkspaceTests(unittest.TestCase):
         self.home = Path(temporary.name).resolve()
         scratch = self.home / "scratch"
         scratch.mkdir()
-        temporary_root = mock.patch.object(GATE.tempfile, "tempdir", str(scratch))
-        temporary_root.start()
-        self.addCleanup(temporary_root.stop)
+        self.scratch = scratch
+        for patch in (mock.patch.object(GATE.tempfile, "tempdir", str(scratch)),
+                      mock.patch.dict(os.environ, {"KATAGLYPHIS_SCRATCH_DIR": str(scratch)})):
+            patch.start()
+            self.addCleanup(patch.stop)
         self.source = self.home / "source"
         self.source.mkdir()
         self.workspace = self.home / "private-workspace"
@@ -73,8 +77,89 @@ class MutationWorkspaceTests(unittest.TestCase):
         with self.pool() as allocate:
             paths = [Path(allocate()) for _slot in range(3)]
             self.assertEqual(len(set(paths)), 3)
-            self.assertTrue(all(path.name.startswith("mutation-gate-") for path in paths))
-        self.assertTrue(all(not path.exists() for path in paths))
+            self.assertTrue(all(path.parent.name.startswith("mutation-gate-") for path in paths))
+            self.assertEqual({path.parent.parent for path in paths}, {self.scratch})
+        self.assertEqual(list(self.scratch.iterdir()), [], "the run's own dir must go with its mirrors")
+
+    def test_default_scratch_is_on_disk_not_the_temp_dir(self) -> None:
+        home, tmpfs = self.home / "home", self.home / "tmpfs"
+        with mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}), \
+             mock.patch.object(GATE.tempfile, "tempdir", str(tmpfs)):
+            os.environ.pop("KATAGLYPHIS_SCRATCH_DIR", None)
+            os.environ.pop("XDG_CACHE_HOME", None)
+            root = WORKSPACE.scratch_root()
+        self.assertEqual(root, home / ".cache" / "kataglyphis" / "scratch")
+        self.assertFalse(root.is_relative_to(tmpfs), "/tmp is RAM on the build host; 32 mirrors filled it")
+
+    def aged(self, name: str, hours: float, lock: bool = True) -> Path:
+        path = self.scratch / name
+        path.mkdir()
+        if lock:
+            (path / WORKSPACE.LOCK).touch()
+        stamp = time.time() - hours * 3600
+        os.utime(path, (stamp, stamp))
+        return path
+
+    def test_stale_dirs_are_reaped_and_live_or_young_ones_kept(self) -> None:
+        stale = self.aged("mutation-gate-stale", 7)
+        legacy = self.aged("mutation-gate-legacy", 7, lock=False)
+        young = self.aged("mutation-gate-young", 1)
+        live = self.aged("mutation-gate-live", 7)
+        other = self.aged("not-the-gate", 7)
+        with (live / WORKSPACE.LOCK).open("rb") as holder:
+            self.assertTrue(WORKSPACE.try_lock(holder))
+            with self.pool() as allocate:
+                allocate()
+            self.assertEqual(sorted(p.name for p in self.scratch.iterdir()),
+                             sorted(p.name for p in (young, live, other)))
+        self.assertFalse(stale.exists() or legacy.exists())
+
+    @unittest.skipUnless(Path("/proc/self/cwd").exists(), "a legacy dir's live user is read from /proc")
+    def test_a_legacy_dir_a_process_works_in_is_kept(self) -> None:
+        legacy = self.aged("mutation-gate-busy", 7, lock=False)
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], cwd=legacy)
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        stamp = time.time() - 7 * 3600
+        os.utime(legacy, (stamp, stamp))
+        self.assertEqual(WORKSPACE.reap_stale(self.scratch), [])
+        self.assertTrue(legacy.is_dir())
+
+    def test_a_scratch_without_room_for_one_mirror_refuses(self) -> None:
+        usage = GATE.shutil.disk_usage(self.scratch)._replace(free=1)
+        with mock.patch.object(GATE.shutil, "disk_usage", return_value=usage), \
+             mock.patch.object(GATE.sys, "stderr") as err:
+            self.assertFalse(GATE.room_for_mirror(str(self.source), str(self.scratch / "w")))
+        self.assertIn("KATAGLYPHIS_SCRATCH_DIR", "".join(c.args[0] for c in err.write.call_args_list))
+        self.assertTrue(GATE.room_for_mirror(str(self.source), str(self.scratch)))
+
+    def scratch_cli(self, *arguments: str) -> subprocess.Popen[str]:
+        return subprocess.Popen([sys.executable, str(ROOT / "docs/scripts/verify_mutations.py"),
+                                 "--root", str(self.source), "--manifest", str(self.source / "mutations.json"),
+                                 *arguments], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+    def test_a_failing_run_removes_its_own_scratch(self) -> None:
+        self.fixture(survives=True)
+        proc = self.scratch_cli("--jobs", "1")
+        out, _ = proc.communicate(timeout=45)
+        self.assertEqual(proc.returncode, 1, out)
+        self.assertEqual(list(self.scratch.iterdir()), [])
+
+    @unittest.skipUnless(hasattr(os, "killpg"), "SIGTERM delivery needs a POSIX host")
+    def test_a_terminated_parallel_run_stops_and_removes_its_own_scratch(self) -> None:
+        started = self.home / "started"
+        entries = [{"id": f"slow.{n}", "target": "subject.txt", "find": "on", "replace": "off",
+                    "test": f'"{sys.executable}" -c "import pathlib, time; pathlib.Path({str(started)!r}).touch(); time.sleep(30)" {n}',
+                    "why": "A fixture that outlives the signal."} for n in range(8)]
+        (self.source / "mutations.json").write_text(json.dumps(entries))
+        proc = self.scratch_cli("--jobs", "2")
+        deadline = time.monotonic() + 30
+        while not started.exists() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        proc.terminate()
+        out, _ = proc.communicate(timeout=25)
+        self.assertNotEqual(proc.returncode, 0, out)
+        self.assertEqual(list(self.scratch.iterdir()), [], "a killed run must not leave its mirrors behind")
 
     def test_copy_failure_aborts_before_returning_an_incomplete_mirror(self) -> None:
         destination = self.home / "failed-copy"
