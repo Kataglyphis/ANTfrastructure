@@ -93,9 +93,13 @@ consumer's, since the consumers call the hub at `develop`. It differs from the
 - `linux-x64.yml` and `docs.yml` keep `pull_request`. The mutation shards and the site skip
   it by a job-level `if:`; `PR verdict` judges the rest.
 
-Only `docs.yml` keeps a push to `main`, which publishes the release branch's site. The
-nightly run already graded the commit `main` moves to, so `linux-x64.yml` and
+The nightly run already graded the commit `main` moves to, so `linux-x64.yml` and
 `windows-x64.yml` have no push trigger. `windows-x64.yml` runs nightly and by hand only.
+
+### The hub's own release
+
+A push to `main` starts only `release.yml`: the version check, the site, then `v<VERSION.txt>`
+without files. It runs no lane again, since the ruleset lets in only a commit with a green verdict.
 
 ## The `main` ruleset
 
@@ -395,23 +399,20 @@ A calling job looks the same in both:
 
 - **The Linux x64 lane first, the rest on request.** Every push used to start every
   lane, the Windows ones near an hour each, and the newest push cancelled the round
-  in flight. On 2026-10-12 that cancelled 77 of OmniAccelerANT's 142 push runs. The
-  Linux x64 lane catches most breakage, and the platform lanes run when a change is
-  about them or a release is near.
-- **One `on-request.yml`, not an `if:` in every lane.** A lane triggered on every push
-  with its jobs skipped still enters its concurrency group, and its empty run cancels
-  the requested round in flight. A skipped calling job starts nothing. The token
-  parsing lives in one tested script instead of a copied expression in every lane.
-- **The release round runs again on `main`.** The packages are then built from the
-  tagged commit in the same run, and "all green" holds by construction (`needs:`).
-  The price is one more full round per release, on runners that are free for public
-  repositories.
+  in flight. The Linux x64 lane catches most breakage; the platform lanes run when a
+  change is about them or a release is near.
+- One `on-request.yml`, not an `if:` in every lane. A lane triggered on every push
+  with its jobs skipped still enters its concurrency group. Its empty run cancels
+  the requested round in flight; a skipped calling job starts nothing. The token
+  parsing lives in one tested script.
+- The release round runs again on `main`. The packages are then built from the
+  tagged commit in the same run. "All green" holds by construction (`needs:`).
+  The price is one more full round per release.
 - **One required check, `Nightly verdict`, and only on `main`.** GitHub counts a job
   skipped by its `if:` as passed for a required check, so a lane's own check could pass
   a commit nobody built. The verdict job always runs and copies a red earlier verdict.
 - **The full round runs nightly, not per merge.** A per-merge build costs a full Linux
-  round for every pull request and every merge. A nightly run costs one round a day,
-  and none on a day `develop` did not move. A break shows up to a day later, and the run
+  round for every merge, a nightly run at most one a day. A break shows up to a day later, and the run
   summary names the range of commits since the last nightly run.
 - **The release workflow does not move `main` itself.** `GITHUB_TOKEN` cannot be given
   the `workflows` permission, and GitHub refuses its pushes that bring in changes under

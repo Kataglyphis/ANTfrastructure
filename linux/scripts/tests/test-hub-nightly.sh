@@ -75,9 +75,16 @@ _verdict_job "${L}" pr-verdict "PR verdict" "always() && github.event_name == 'p
   "job(k, 'if') != \"github.event_name != 'pull_request'\"" run env NEEDS "bash linux/scripts/pr-verdict.sh"
 _base_diff_job pr-verdict
 
+t_case "release.yml: a push to main checks the version, then the site, then tags a release without files"
+t_assert_eq "['main']" "$(_w "${WF}/release.yml" "V.value(V.value(on, 'push'), 'branches')")"
+t_assert_eq "github.ref == 'refs/heads/main' || inputs.dry-run" "$(_w "${WF}/release.yml" "job('version', 'if')")"
+t_assert_eq "version docs" "$(_w "${WF}/release.yml" "job('docs', 'needs') + ' ' + job('release', 'needs')")"
+t_assert_eq "check publish true" \
+  "$(_w "${WF}/release.yml" "' '.join([V.value(job('version', 'with'), 'stage'), V.value(job('release', 'with'), 'stage'), V.value(job('release', 'with'), 'source-only')])")"
+
 t_case "docs.yml: the site builds nightly and publishes there, the type check stays on the pull request"
 t_assert_eq "True" "$(_w "${WF}/docs.yml" "'workflow_call' in on and 'workflow_dispatch' in on")"
-t_assert_eq "['main']" "$(_w "${WF}/docs.yml" "V.value(V.value(on, 'push'), 'branches')")"
+t_assert_eq "False" "$(_w "${WF}/docs.yml" "'push' in on")" "release.yml calls it on main; a second trigger would publish twice"
 t_assert_eq "github.event_name != 'pull_request'" "$(_w "${WF}/docs.yml" "job('docs', 'if')")"
 t_assert_eq "None" "$(_w "${WF}/docs.yml" "job('docs-types', 'if')")"
 t_assert_eq "true" "$(_w "${WF}/docs.yml" "V.value(job('docs', 'with'), 'publish-on-schedule')")" \
