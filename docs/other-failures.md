@@ -9,7 +9,7 @@ Part of [Failure modes](failure-modes.md): the GPU, toolchain, CI and cache note
 
 ## Forgejo mirror refuses a history: `gitmodulesUrl: disallowed submodule url`
 
-A migration or a fetch fails, and git reports `gitmodulesUrl: disallowed submodule url` for a `.gitmodules` URL. In BeschleunigerBallett the URL is `https://github.com:gabime/spdlog.git`, a colon where the slash belongs, in an old version of the file. GitHub accepts that history. A setting in the git configuration does not lift the check, because Forgejo passes its own options on each call. See [forgejo-local-mirror.md](forgejo-local-mirror.md#why-git-runs-through-a-shim).
+A migration or a fetch fails, and git reports `gitmodulesUrl: disallowed submodule url` for a `.gitmodules` URL. GitHub accepts a colon where the slash belongs. A setting in the git configuration does not lift the check, because Forgejo passes its own options on each call. See [forgejo-local-mirror.md](forgejo-local-mirror.md#why-git-runs-through-a-shim).
 
 ## Rootless container cannot write a bind mount: `Permission denied`
 
@@ -28,17 +28,14 @@ environment variable, as `opencv-cuda-cache.sh` does
 
 `Unable to download artifact(s): None of the provided artifact IDs were found`, after `Found N artifact(s)`, in the
 `actions/download-artifact` step that follows the `upload-artifact` which produced the ID, means the run's artifact
-listing had not caught up with the finalized upload. A ~320 MB AccelerANTgine GPU archive missed it in two of three
-runs, so a job rerun helps only sometimes. Wait before such a download in the same job (AccelerANTgine's
-`linux-gpu-candidate.yml` waits 90 s), or download in a later job; the check after it must still fail on a missing
+listing had not caught up with the finalized upload. A job rerun helps only sometimes. Wait before such a download in the same job, or download in a later job; the check after it must still fail on a missing
 archive, so never add `continue-on-error`.
 
 ## ONNX Runtime clone asks for a GitHub username
 
 `fatal: could not read Username for 'https://github.com': No such device or address` while
 cloning ONNX Runtime, GenAI or onnxruntime-extensions means GitHub answers 404 for the
-repository; an anonymous clone of a missing repository asks for credentials. Since about
-2026-11-17 Microsoft's three repositories are offline. Do not add credentials or retry. The
+repository; an anonymous clone of a missing repository asks for credentials. Microsoft's three repositories are offline. Do not add credentials or retry. The
 Media and Android fetch now verify the pinned commit and fall back to fork networks
 ([source pins](onnxruntime-single-source.md#source-pins-and-fork-fallback)); `[ort-source]`
 lines name the source that served each commit. A refusal naming a stale pin means a version
@@ -575,3 +572,8 @@ preflight result.
 **Cause.** clang-cl forwards the explicit baseline `-march` after interpreting its MSVC-style architecture option. Moving the arguments does not restore the missing AVX512 features.
 
 **Fix.** `Set-IreeX86KernelCmakeFlags` adds the five explicit clang-cl AVX512-base feature flags to upstream's dispatched target options before configuration. GNU/MSVC options and all other targets remain unchanged. Missing, changed or partially patched input fails; repeated patching is byte-identical. Keep the baseline and the kernels enabled. The small compiler reproduction does not prove the shipped Windows compiler, complete IREE, runtime dispatch or GPU execution; those still need their actual builds and acceptance checks.
+
+## `~/.gitconfig` holds thousands of `safe.directory` temp paths
+
+Thousands of `/tmp/tmp.XXXX` and `…/ws` paths: two suites ran the CI drivers' write on the host. A current hub isolates it
+([rule](cross-build-verification.md#the-linuxscriptstests-suites)); pruning old entries is the owner's call.
