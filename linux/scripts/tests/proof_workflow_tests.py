@@ -604,6 +604,30 @@ class RunnerTests(capture_checks.WorkerTranscriptChecks, ft_checks.FreeThreadedB
             (user(calls[-1]), pairs(calls[-1])), ([], ["KATAGLYPHIS_IN_CONTAINER=1"])
         )
 
+    def test_a_rootless_engine_runs_the_command_as_the_image_user_on_a_copy(
+        self,
+    ) -> None:
+        env = {"PROOF_ENGINE_INFO": "rootless", "PROOF_ENGINE_CREATED": "2026-10-01"}
+        result, calls = self.helper("--volume", "c:/c", PROOF_ENGINE_IMAGE_USER="ci", **env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run, script = calls[-1], calls[-1][-4]
+        mounts = [word.rsplit(":", 1)[1] for word in run if word.endswith("-checkout")]
+        self.assertEqual((run[run.index("--user") + 1], mounts), ("0:0", ["/host-checkout"]))
+        self.assertEqual(run[-3:-1], ["run-in-ci-image", "ci"])
+        self.assertNotIn("TAR_OPTIONS=--no-same-owner", run)
+        steps = ["cp -a /host-checkout/. /workspace/", 'chown -R "$u:$g" /workspace',
+                 'setpriv --reuid="$u" --regid="$g" --init-groups bash -lc "$2"',
+                 "find . -cnewer /tmp/run-in-ci-image.copied ! -type d -print0",
+                 "tar -C /host-checkout -xf - --no-same-owner"]
+        self.assertEqual(sorted(steps, key=script.find), steps)
+        self.assertNotIn(-1, [script.find(step) for step in steps])
+        self.assertIn(b"run-in-ci-image.sh: user ci, as in CI;", result.stderr)
+        self.assertIn(["ci", "/c"], [call[-2:] for call in calls if "chown" in call])
+        for root in ("", "0", "root"):
+            _, calls = self.helper(PROOF_ENGINE_IMAGE_USER=root, **env)
+            self.assertIn("TAR_OPTIONS=--no-same-owner", calls[-1], root)
+            self.assertTrue(any(w.endswith(":/workspace") for w in calls[-1]), root)
+
     def test_every_run_says_how_old_the_local_image_is(self) -> None:
         result, calls = self.helper(PROOF_ENGINE_CREATED="2026-10-01T08:00:00Z")
         self.assertIn(

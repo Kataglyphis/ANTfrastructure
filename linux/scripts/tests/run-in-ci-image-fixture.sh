@@ -20,10 +20,10 @@ EOF
   export KATAGLYPHIS_SCCACHE_S3_FILE="${w}/host-key/sccache-s3.env"
 }
 
-# ci_fake_run <dir> <repo> [runner options...]: one runner call over DIR's fake engine, its stderr in DIR/err; the host's opt-out stays out.
+# ci_fake_run <dir> <repo> [runner options...]: one runner call over DIR's fake engine, its stderr in DIR/err; the host's S3 choice stays out, CI_FAKE_S3 sets one.
 ci_fake_run() {
   local w="$1" repo="$2"
   shift 2
   rm -f "${w}/run.args"
-  env -u KATAGLYPHIS_SCCACHE_S3 bash "${_CI_FAKE_RUNNER}" "${repo}" --engine "${w}/bin/nerdctl" --image example/ci:latest "$@" -- true 2>"${w}/err"
+  env -u KATAGLYPHIS_SCCACHE_S3 KATAGLYPHIS_SCCACHE_S3="${CI_FAKE_S3:-}" bash "${_CI_FAKE_RUNNER}" "${repo}" --engine "${w}/bin/nerdctl" --image example/ci:latest "$@" -- true 2>"${w}/err"
 }

@@ -22,6 +22,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — `run-in-ci-image.sh` gives CI's verdicts
+
+- Under a rootless engine the command runs as the image's user, as CI does, on a copy of the checkout. Files the run writes go back by ctime ([how](docs/shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)). Running as root, the renovate refusal cases, `test-uv-lock-in-image` and `test-proof-workflows` passed CI and failed here, and the `lib.packaging-execution-*` mutants survived.
+- The S3 level is off unless `KATAGLYPHIS_SCCACHE_S3=on` or `--secret-file` asks for it. CI has none, and the server the runner started failed `test-cache-readiness`.
+- The runner pulls when the registry's manifest no longer names the local digest, and the start line names that digest.
+- Still red in the image, green on CI's bare runner: suites that see the image's environment, tools or `/opt/scripts` (`test-gpu-variant` through `TARGET_ARCH`, `test-sudo-policy`, `test-download-loader`, `test-uv-cache-seed`, `test-uv-chain-ort`, `test-security-audit`, `test-fixture-tool-portability`), and `test-appimage-inspect`, which needs squashfs-tools.
+
 ## 2026-12-16 — The hub's docs site publishes again
 
 - Five links in `BACKLOG.md` named sections that had moved to `linux-cross-failures.md` and `windows-build-matrix.md`. The built-site link gate refused the site, so nothing was published.
