@@ -8,11 +8,17 @@ RUST_DIR="$(cd "${TESTS_DIR}/../02-toolchain/rust" && pwd)"
 _WORK="$(mktemp -d)"
 trap 'rm -rf "${_WORK}"' EXIT
 
+# _home_env <home> [VAR=value...] <cmd...>: git prefers GIT_CONFIG_GLOBAL over HOME, so the throwaway HOME needs it dropped.
+_home_env() {
+  local home="$1"; shift
+  env -u GIT_CONFIG_GLOBAL HOME="${home}" XDG_CONFIG_HOME="${home}/xdg" GIT_CONFIG_NOSYSTEM=1 CARGO_HOME="${home}/cargo-home" "$@"
+}
+
 # _safe_dirs [VAR=value...]: sources the wrapper twice in a fresh HOME and prints the safe.directory entries git holds.
 _safe_dirs() {
   local home; home="$(mktemp -d "${_WORK}/home.XXXXXX")"
   # MSYS_NO_PATHCONV: Git Bash would rewrite /workspace into a Windows path on its way to git.exe.
-  env HOME="${home}" XDG_CONFIG_HOME="${home}/xdg" GIT_CONFIG_NOSYSTEM=1 CARGO_HOME="${home}/cargo-home" MSYS_NO_PATHCONV=1 "$@" bash -c '
+  _home_env "${home}" MSYS_NO_PATHCONV=1 "$@" bash -c '
     source "$1/_cargo_wrapper.sh" >/dev/null 2>&1
     source "$1/_cargo_wrapper.sh" >/dev/null 2>&1
     git config --global --get-all safe.directory | tr "\n" " "
@@ -41,7 +47,7 @@ _install_pinned() {
   chmod +x "${bin}"/*
   touch "${home}/cargo.log"
   # The fakes go first again after sourcing: in the image the toolchain guard hoists /usr/local/cargo/bin.
-  env HOME="${home}" XDG_CONFIG_HOME="${home}/xdg" GIT_CONFIG_NOSYSTEM=1 CARGO_HOME="${home}/cargo-home" CARGO_SAFE_DIRECTORY= \
+  _home_env "${home}" CARGO_SAFE_DIRECTORY= \
     PATH="${bin}:${PATH}" bash -c 'source "$1/_cargo_wrapper.sh" >/dev/null 2>&1; PATH="$2:${PATH}"
       cargo_install_pinned cargo-deny 0.20.2 >/dev/null 2>&1' _ "${RUST_DIR}" "${bin}"
   # The wrapper's toolchain guard asks cargo for its version while sourcing.
