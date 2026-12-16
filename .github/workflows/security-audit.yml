@@ -31,7 +31,10 @@ on:
 permissions:
   contents: read
 
-# No workflow-level concurrency: callers own their groups.
+# The hub- prefix keeps this group apart from a caller's: a called workflow sees the caller's github.workflow.
+concurrency:
+  group: hub-security-audit-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
 
 jobs:
   audit:
