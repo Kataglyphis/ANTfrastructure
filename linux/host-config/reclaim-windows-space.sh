@@ -7,6 +7,7 @@ WINDOWS_PROFILE=""
 WINDOWS_MIN_FREE_GB=100
 WINDOWS_BUILD_ROOTS=()
 WINDOWS_BUILD_LEAVES=()
+WINDOWS_SCRATCH_ROOTS=()
 WINDOWS_LOG_DIR=""
 WINDOWS_LOG=""
 WINDOWS_SHORT=0
@@ -21,6 +22,7 @@ windows_parse_arg() {
     --windows-drive=?*) WINDOWS_DRIVE="${1#*=}" ;;
     --windows-build-root=?*) WINDOWS_BUILD_ROOTS+=("${1#*=}") ;;
     --windows-build-leaf=?*) WINDOWS_BUILD_LEAVES+=("${1#*=}") ;;
+    --windows-scratch-root=?*) WINDOWS_SCRATCH_ROOTS+=("${1#*=}") ;;
     --windows-log-dir=?*) WINDOWS_LOG_DIR="${1#*=}" ;;
     *) return 1 ;;
   esac
@@ -114,10 +116,11 @@ windows_floor_reached() {
   drive_has_floor "${WINDOWS_DRIVE}" "${WINDOWS_MIN_FREE_GB}"
 }
 
-# The ;-joined Windows paths of the configured build roots; -File binds a list as one string.
-windows_build_roots() {
+# windows_paths <array name>: the ;-joined Windows paths of those WSL paths; -File binds a list as one string.
+windows_paths() {
+  local -n _wp_roots="$1"
   local root path joined=""
-  for root in "${WINDOWS_BUILD_ROOTS[@]}"; do
+  for root in "${_wp_roots[@]}"; do
     if path="$(wslpath -w "${root}" 2>/dev/null)" && [ -n "${path}" ]; then joined+="${joined:+;}${path}"
     else wsay "keeping ${root}: it has no Windows path" >&2; fi
   done
@@ -126,16 +129,18 @@ windows_build_roots() {
 
 # Temp files and stale build trees through Clear-DiskSpace.ps1's unelevated selection; it deletes only with -Apply.
 windows_clear_files() {
-  local pwsh script roots rc=0
+  local pwsh script roots scratch rc=0
   if ! pwsh="$(command -v pwsh.exe)"; then wsay "no pwsh.exe: temp files and Windows build trees are not checked"; return 0; fi
   if ! script="$(wslpath -w "${CLEAR_DISK_SPACE}" 2>/dev/null)"; then wsay "Clear-DiskSpace.ps1 has no Windows path: skipped"; return 0; fi
-  roots="$(windows_build_roots)"
+  roots="$(windows_paths WINDOWS_BUILD_ROOTS)"
+  scratch="$(windows_paths WINDOWS_SCRATCH_ROOTS)"
   local args=(-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${script}" -UserScopeOnly
               -BuildTreeOlderThanDays "${BUILD_TREE_AGE_DAYS}")
   [ -z "${roots}" ] || args+=(-BuildTreeRoot "${roots}")
+  [ -z "${scratch}" ] || args+=(-ScratchRoot "${scratch}")
   [ "${#WINDOWS_BUILD_LEAVES[@]}" -eq 0 ] || args+=(-BuildTreeLeaf "$(IFS=';'; printf '%s' "${WINDOWS_BUILD_LEAVES[*]}")")
   [ "${DRY}" = 1 ] || args+=(-Apply)
-  wsay "Clear-DiskSpace.ps1 $([ "${DRY}" = 1 ] && printf 'report' || printf 'apply'): user temp${roots:+, build trees in ${roots}}"
+  wsay "Clear-DiskSpace.ps1 $([ "${DRY}" = 1 ] && printf 'report' || printf 'apply'): user temp${roots:+, build trees in ${roots}}${scratch:+, agent scratch in ${scratch}}"
   win --log timeout 2h "${pwsh}" "${args[@]}" || rc=$?
   if [ "${rc}" != 0 ]; then wsay "Clear-DiskSpace.ps1 exited ${rc}; nothing more from it this run"; fi
   return 0

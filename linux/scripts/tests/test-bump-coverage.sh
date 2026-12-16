@@ -63,4 +63,12 @@ t_assert_contains "${_out}" "drift [('A_COMMIT', 'A_VERSION', 'renovate')]" "onl
 t_assert_contains "${_out}" "empty []" "an empty pin follows its tag"
 t_assert_contains "${_out}" "with A_VERSION (renovate), held" "a held drift pin says so (stubbed holds)"
 
+t_case "a spec's quoted keys: overlapping literals count, and a key in no quotes does not"
+_lit="$(_bv_offline <<'PY'
+import bump_coverage as cov
+print(sorted(cov.quoted_literals("w('A_PIN'B_PIN', C_PIN, 'D_PIN\")")))
+PY
+)"
+t_assert_contains "${_lit}" "['A_PIN', 'B_PIN', 'D_PIN']" "B_PIN shares its opening quote with A_PIN's closing one; C_PIN is unquoted"
+
 t_summary

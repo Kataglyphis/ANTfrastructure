@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10261 entries** over **1264 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10375 entries** over **1286 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
 entries. That was a one-off measurement that scales with the manifest, not a current
 figure.
@@ -274,19 +274,9 @@ wheel/cache measurements require their own results.
 
 ### The mutation gate in CI, sharded
 
-**What happened**. The `preflight` job of `linux-x64.yml` (then `ubuntu26.04.yml`) ran
-every slug in one job with a 45-minute timeout. On `fd3a8e1f` it was killed inside the
-mutation gate. Nothing it had found was in the log. The report was buffered to the end,
-and Python block-buffers a piped stdout, so not even the gate's header arrived. Behind the
-timeout sat four deterministic reds, each a suite that failed unmutated and turned its
-entries into vacuous bites (CHANGELOG, 2026-09-23).
-
-**Why the gate got slow — a regression from `021d5bdd`.** fix11 ran one awk pass per rule.
-`test-critical-fixes.sh` ran the whole gate once or twice per knocked-out row, and 68
-entries re-ran that suite. On the runner it went from 4.4 s to 45-59 s, and it became 43%
-of the gate's serial cost. It is fixed at the source
-([`onnxruntime-single-source.md` § How G4 runs](onnxruntime-single-source.md#how-g4-runs-one-judging-pass));
-the timeout was not raised and CI does not sample.
+A slow suite is fixed at its source
+([`onnxruntime-single-source.md` § How G4 runs](onnxruntime-single-source.md#how-g4-runs-one-judging-pass)
+is one). The timeout is not raised, and these nightly jobs do not sample.
 
 **The current layout.** `preflight.sh` stays the one source of the slug:
 
@@ -302,32 +292,26 @@ pytest, PyYAML). Without them the baselines fail unmutated, as they once did. Ea
 still shards its slice over `--jobs` mirrors, and each job runs the baseline of every
 distinct command it holds.
 
+### The pull request check
+
+A pull request runs `preflight` and `submodule-cycles` as the nightly run does, plus
+`pr-mutations`: `verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"`, the
+pre-push hook's selection over the base branch ([§ The pre-push hook](#the-pre-push-hook)).
+It is the one sampled CI run, by owner decision. The selection is deterministic, and the
+nightly shards still prove every entry.
+
+- The checkout fetches full history. A shallow merge commit has no merge base, and the
+  diff exits 2.
+- No `--delegate-webgpu`: CI has the adapter.
+- `PR verdict` (`linux/scripts/pr-verdict.sh`) runs with `if: always()` and needs every
+  pull request job. A skipped required check counts as passed, so only `success` is
+  green. Branch protection on `develop` requires it.
+
+`test-hub-nightly.sh` holds the wiring; `test-pr-verdict.sh` holds the script.
+
 ### The Windows lane
 
-Some suites only Windows can run: Pester-style suites, and suites that test Win32
-behaviour, Windows drives or Windows path semantics. On a Linux shard such a suite fails
-before any mutation, a vacuous bite. Such a suite carries this line, alone and unindented,
-right after `#requires`:
-
-```text
-# mutation-gate: runs on the Windows lane
-```
-
-Off Windows, `verify_mutations.py` hands every recipe whose `-Only` list names a marked
-suite to the Windows job. It prints `delegated N entr(ies) to the Windows job` and counts
-them as delegated in the coverage line. On Windows every recipe runs. `--windows-lane`
-selects only the marked recipes and is refused off Windows.
-
-The `mutations-windows` job in `windows-x64.yml` installs the pinned Python and Pester 6.2
-and runs `verify_mutations.py --windows-lane`. The workflow also triggers on changes to
-`mutations.json` and the runner scripts, so a recipe change reaches the job.
-
-Mark a suite only when porting it is not the fix. A suite that fails on Linux only because
-it calls `Join-Path` on a `C:` path, or names `$env:SystemDrive`, gets the portable form
-instead. Moving a suite moves every recipe that names it.
-
-`test-mutation-lane.sh` covers the selection and the delegation on Linux. Not covered: the
-Windows job itself, which runs only in CI.
+Moved to [The Windows lane](mutation-gate-windows-lane.md#the-windows-lane).
 
 ### One build cache per mirror
 
@@ -374,24 +358,24 @@ python3 docs/scripts/mutation_shards.py --from-log logs/code-quality/mutations-r
 recipe. The slowest job took 1,060-1,155 s. Every id bit exactly once, and the shards held
 491 or 492 distinct commands between them, one baseline each.
 
-A stale table still proves every entry exactly once; it only balances worse. Refresh it
-when a suite got markedly faster or slower, from runs after that change only. The table
+A stale table still proves every entry once; it only balances worse. Refresh it when a
+suite got markedly faster or slower, from runs after that change only. The table
 takes each command's median, so older runs keep the old weight. A table built across a
 speedup of `test-runtime-image-gates.sh` (25.6 s to 14.9 s per run) planned the shards
 26.6% apart. Rebuilt from the four runs after the speedup, they came out even. Without
-`--shard-costs` the gate keeps `entries[K::N]`, which is what consumers and
-`validate_consumer_mutations.py` use. `test-mutation-shards.sh` proves the partition, the
+`--shard-costs` the gate keeps `entries[K::N]`, as consumers and
+`validate_consumer_mutations.py` do. `test-mutation-shards.sh` proves the partition, the
 grouping, the split, the balance and the interleaving.
 
-Keep each job under about 24 minutes. When one gets close, make the costliest commands
-cheaper first. Give a suite `-k` sections and prove each recipe on the cheapest section
-that bites it.
+Keep each job under about 24 minutes. When one gets close, cheapen the costliest commands
+first. Give a suite `-k` sections and prove each recipe on the cheapest section
+that bites it. Two commands once overran shard 5: `test-bump-coverage.sh` built a regex
+per key and spec, and each `test-python-deb-depends.sh` recipe ran all three suites.
 
 The 30-minute budget includes job setup and cleanup. In one CI run,
 [shard 0](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/39793092934/job/119873728596)
-proved all 532 selected entries, printed a passed preflight summary, and was then canceled
-at the job boundary. Eight shards halve that 532-entry slice without sampling or raising
-the timeout. Baseline failures still fail.
+proved all 532 entries, passed, and was canceled at the job boundary. Baseline failures
+still fail.
 
 The shards install no Pester. So a recipe whose test is a Pester-style suite (`BeforeAll`,
 `Context` and the other Pester-only keywords) skips there. It then fails every run as a
@@ -516,11 +500,15 @@ to end against a real staged index, with the parts timed separately.
 | mutation step | 8.7 s — all 9 matched entries, no sampling | 13.4 s — 16 of 264, sampled |
 | **hook, end to end** | **15.0 s** | **33.0 s** |
 
-Both columns predate the changed-line selection: they timed the by-file sample. Neither
-column is a worst case. The sample is newest-first and NOT cost-aware. Its cost depends on
-which suite the newest matched entries belong to, not on how many files are staged. A
-one-file commit that happens to stage a *gate* script can cost more than a wide one. A
-commit that touches no mutation target at all skips the step entirely.
+Both columns predate the changed-line selection. Neither is a worst case: the newest-first
+sample is not cost-aware: one staged *gate* script can outcost a wide commit.
+
+**Dockerfile lint**. A hadolint finding reached `develop` because no hook tier ran
+`dockerfile-lint`. The hook hands its staged list to `lint-dockerfiles.sh --staged`, which
+lints only the staged Dockerfiles of its own set, or the whole set when a gate input such as
+`.hadolint.yaml` or `tool-pins.env` is staged. In the CI image a commit with no Dockerfile
+pays 0.7-1.2 s, one Dockerfile 3.9-5.9 s and a gate input 33-36 s (the full gate: 46 s).
+Suite `test-lint-dockerfiles-staged.sh`.
 
 **Derived doc numbers**. When `docs/scripts/mutations.json`, the hook itself or a page
 that quotes their numbers is staged, the hook also runs `test-doc-numbers.sh`. It costs

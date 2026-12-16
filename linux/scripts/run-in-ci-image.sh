@@ -8,6 +8,8 @@ _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${_SCRIPT_DIR}/lib/cli-value-options.sh"
 # shellcheck source=linux/scripts/01-core/sccache-s3-level.sh
 source "${_SCRIPT_DIR}/01-core/sccache-s3-level.sh"
+# shellcheck source=linux/scripts/lib/git-hooks-check.sh
+source "${_SCRIPT_DIR}/lib/git-hooks-check.sh"
 
 die() { printf 'run-in-ci-image.sh: %s\n' "$*" >&2; exit 2; }
 
@@ -80,6 +82,14 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ "${#CMD[@]}" -gt 0 ] || die "no command given; everything after -- is the command"
+HOOKS_FIX="$(git_hooks_fix "${REPO_ROOT}" "${_SCRIPT_DIR}/../..")"
+if [ -n "${HOOKS_FIX}" ]; then
+  # The hub's clone refuses, since agents commit from it; a consumer keeps the warning its own gates print.
+  [ "$(cd "${_SCRIPT_DIR}/../.." && pwd -P)" != "$(cd "${REPO_ROOT}" && pwd -P)" ] \
+    || die "no git hooks in ${REPO_ROOT}, so its commits and pushes run no gate; install them: ${HOOKS_FIX}"
+  printf 'run-in-ci-image.sh: WARNING: no git hooks in %s, so its commits and pushes run no gate; install them: %s\n' \
+    "${REPO_ROOT}" "${HOOKS_FIX}" >&2
+fi
 [ -z "${SECRET_FILE}" ] || [ "${NO_S3_LEVEL}" -eq 0 ] || die "--secret-file and --no-s3-level contradict each other; pass one"
 # has_env <NAME>: 0 when the caller passed NAME with --env, whose value then wins over a default; 1 is an answer, not a failure.
 has_env() { [[ " ${ENVS[*]%%=*} " == *" $1 "* ]] || return 1; }

@@ -189,7 +189,7 @@ _driver_dry() {
   [ -z "${W}" ] || rm -rf "${W}"
   W="$(mktemp -d)"
   ( cd "${W}" && env "$@" DISK_PREFLIGHT=0 CROSS_CHAIN_STATUS_FILE="${W}/status.json" \
-    bash "${_T_SCRIPTS}/build-cross-chain.sh" --dry-run --log-dir '' --from-stage sdk --to-stage android --target-arches amd64,arm64 ) > "${W}/out" 2>&1
+    bash "${_T_SCRIPTS}/build-cross-chain.sh" --push --dry-run --log-dir '' --from-stage sdk --to-stage android --target-arches amd64,arm64 ) > "${W}/out" 2>&1
   RC=$?
 }
 

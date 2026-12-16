@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # The Nightly verdict over a caller's toJSON(needs): red on any failed or cancelled lane; an unmoved develop copies its earlier verdict.
 set -euo pipefail
+# shellcheck source=linux/scripts/lib/needs-verdict.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/needs-verdict.sh"
 
 : "${NEEDS:?}"
 gate="${GATE:-changed}"
 
-if ! jq -e 'type == "object"' <<<"${NEEDS}" >/dev/null 2>&1; then
-  printf '::error title=nightly-verdict: bad needs::NEEDS is not the JSON object toJSON(needs) gives\n'
-  exit 2
-fi
+needs_require nightly-verdict 'type == "object"' 'the JSON object toJSON(needs) gives' || exit 2
 if ! jq -e --arg g "${gate}" 'has($g)' <<<"${NEEDS}" >/dev/null; then
   printf '::error title=nightly-verdict: no gate::the verdict job needs the %s job (nightly-gate.yml)\n' "${gate}"
   exit 2
@@ -44,12 +43,7 @@ case "${run}" in
 esac
 
 # A lane its own if: left out is skipped and passes; every other result but success is red.
-red="$(jq -r --arg g "${gate}" 'to_entries[] | select(.key != $g)
-  | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"${NEEDS}")"
-if [ -n "${red}" ]; then
-  while IFS= read -r line; do printf '::error title=nightly-verdict: red lane::%s\n' "${line}"; done <<<"${red}"
-  exit 1
-fi
+needs_report_red 'nightly-verdict: red lane' '.value.result != "success" and .value.result != "skipped"' "${gate}" || exit 1
 # A round in which every lane was skipped built nothing, so it proves nothing.
 passed="$(jq -r --arg g "${gate}" '[to_entries[] | select(.key != $g and .value.result == "success")] | length' <<<"${NEEDS}")"
 if [ "${passed}" -eq 0 ]; then

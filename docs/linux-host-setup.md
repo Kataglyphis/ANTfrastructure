@@ -198,6 +198,9 @@ Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for
   automatic. Without registration, foreign-arch execs fail with `exec format
   error` — including wrong-arch NATIVE tool sub-builds inside "no-emulation"
   cross stages (the IREE tblgen failure mode).
+  The unit writes the install shell's PATH for the setup tool and nerdctl into
+  `Environment=`, because a user unit starts with systemd's PATH, which misses a
+  `$HOME/.local` stack. The install refuses when either tool is not on PATH.
 - **Registry access** (GHCR) for pushing intermediate and final images
 - **Disk space**: far more than the ~50GB+ this line used to say. The chain's disk
   preflight (`_chain_disk_preflight` in `build-cross-chain.sh`) budgets 60 GB per
@@ -430,23 +433,15 @@ actually proven afterwards rather than assumed):
 | cache-mount records | 51 | **51** (unchanged) |
 | buildkitd workers | — | 1 |
 
-Run as `NERDCTL_INCLUDE_ROOTFUL=1 NERDCTL_INSTALL_CONFIRM=1`, so the rootful
-pair was stopped and restarted with the rootless one. Verified afterwards: the
-rootful daemons came back on NEW pids (1982/1983 → 30591/30592, i.e. they are
-not stranded on the deleted old inodes), no daemon's `/proc/<pid>/exe` reads
-`(deleted)`, and both root units report `NeedDaemonReload=no` — the system
-`daemon-reload` took, so nothing flips over unattended later.
+Run with `NERDCTL_INCLUDE_ROOTFUL=1`: the rootful daemons came back on new pids, none
+reads `(deleted)`, and both root units report `NeedDaemonReload=no`.
 
 Two gotchas worth repeating, both hit during that run:
 
-- The env vars must be on **one line** with the `bash` call. Split across two
-  lines they are set in the parent shell, never exported, and the script runs
-  as a plain dry run that changes nothing — which is exactly what happened on
-  the first attempt.
-- Installing into `/usr/local` needs `sudo` (that tree is root-owned), so that
-  mode cannot be driven from a non-interactive session. This used to read as an
-  unconditional rule — it is not. A `$HOME/.local` install needs no sudo at all
-  and is the way to update a host whose sudo prompts for a password; see
+- The env vars must be on **one line** with the `bash` call. On their own line
+  they are never exported, and the script runs as a dry run.
+- Installing into `/usr/local` needs `sudo`, so no non-interactive session can
+  do it. A `$HOME/.local` install needs no sudo; see
   [B3c](#b3c-install-rootless-into-homelocal-no-sudo).
 
 [bk6915]: https://github.com/moby/buildkit/issues/6915
@@ -501,11 +496,8 @@ script now counts them and fails the run at zero.
 | CNI plugins where nerdctl looks | **0** | **18** |
 | sudo needed | yes | **no** |
 
-The binaries were **byte-identical** — sha256 matched across `nerdctl`,
-`containerd`, `buildkitd`, `rootlesskit`, `runc` and `containerd-rootless.sh`,
-because `/usr/local` already held the same bundle. This was a relocation, not a
-version change, which is why the script proves the daemons now *execute* from
-`${PREFIX}/bin` instead of asserting that their reported version moved.
+A relocation moves no version, so the script proves the daemons now execute from
+`${PREFIX}/bin` instead.
 
 **A drop-in `ExecStart` beats the unit file's.**
 `linux/host-config/buildkit.service-override.conf` therefore carries
@@ -513,6 +505,23 @@ version change, which is why the script proves the daemons now *execute* from
 `verify-host-config.sh` substitute the live prefix before installing or
 diffing. Without that, applying host config after a rootless install silently
 reverted `buildkitd` to `/usr/local` — invisible until a build failed.
+
+On a new host, run `containerd-rootless-setuptool.sh install`, then its `install-buildkit`.
+The tool enables a unit only if it is healthy 3 s after its first start. So a slow first
+`buildkitd` stays disabled, and after a restart a chain fails with
+`no buildkit host is available`. The installer enables both units. `verify-host-config.sh`
+fails on a disabled or stopped unit, even without `--strict`, and prints the fix:
+
+```bash
+systemctl --user enable --now buildkit.service
+```
+
+`run-in-ci-image.sh` inside WSL needs the host's `iptables`, or a container start fails
+with `failed to locate iptables`. `verify-host-config.sh` fails on a rootless host without it:
+
+```bash
+sudo apt install -y iptables
+```
 
 `NERDCTL_INCLUDE_ROOTFUL` / `NERDCTL_IGNORE_ROOTFUL` are moot here: a
 `$HOME/.local` extraction cannot reach root daemons, so the script skips the
@@ -868,21 +877,20 @@ the server refuses (403) or that holds whitespace. It writes
 `~/.config/kataglyphis/sccache-s3.env`, mode 600. A server that does not answer only warns,
 and the key is stored unchecked. `--clear` removes the file.
 
-- **Piped input works too**, e.g. on the bucket's own server: `ssh root@<vps> "sed -n
+- **Piped input works too**, on the bucket's own server: `ssh root@<vps> "sed -n
   's/^Secret key: *//p' /root/sccache-s3-key.txt" | linux/host-config/set-sccache-s3-level.sh …`.
-  Then the secret never passes through a terminal or a clipboard.
 - **What the chain does with it:** the next `build-cross-chain.sh` stage prints
   `sccache levels: disk -> s3 <endpoint>`, and each sccache RUN ends with a `sccache-drain|`
   line.
+- Seeding, with no chain running: `linux/host-config/seed-sccache-s3.sh --dry-run`, then
+  for real ([how](build-cache-tiers.md#seeding-the-bucket-from-a-linux-host)).
 
 ### B10. Ghost-watch
 
-A build host runs for days, and an orphaned process runs with it. On 2026-10-21 this host
-had a test fixture spinning at 100 % for 2.8 days and 24 headless Chromes holding 22 GB,
-all left behind by interrupted test runs. What stops new ones is in the repo: `run-tests.sh`
-and the mutation gate kill each test's process group when it ends, times out or the run is
-interrupted, and agents start background jobs as systemd units
-([B11](#b11-background-jobs-and-test-processes)). Ghost-watch is the safety net for what still slips through.
+A build host runs for days, and an orphaned process runs with it
+([B11](#b11-background-jobs-and-test-processes) names the two that did). `run-tests.sh` and the
+mutation gate kill each test's process group when it ends, times out or the run is
+interrupted. Agents start background jobs as systemd units. Ghost-watch catches what still slips through.
 Non-root:
 
 ```bash
@@ -914,7 +922,7 @@ transcript. Each was a child that outlived whatever started it. So:
    your PATH. A bare unit starts without the user's tool directory, so preflight lost uv. Then `systemctl --user list-units
    '<prefix>*'` shows what runs, `systemctl --user stop <name>` ends it with every child, and
    nothing outlives its bound. A job meant to outlive the session (a chain, a watcher) says so in
-   its handoff, by unit name.
+   its handoff, by unit name. One meant to outlive a reboot is an enabled unit.
 2. A test fixture ends on its own. A spin or a sleep has a bound (`while [ "${SECONDS}" -lt 60 ]`,
    `sleep 60`). A fixture that only a kill can end outlives every interrupted run.
    `run-tests.sh` gives each suite its own `TMPDIR` and fails one that leaves an entry there. Use

@@ -545,6 +545,23 @@ t_summary() {
   exit 0
 }
 
+# t_shadow_path <name...>: a dir linking every tool the caller's PATH offers except those names, first entry winning.
+t_shadow_path() {
+  local shadow dir file name
+  local -a dirs
+  shadow="$(t_mktemp -d)" || return 1
+  IFS=: read -r -a dirs <<< "${PATH}"
+  for dir in "${dirs[@]}"; do
+    [ -d "${dir}" ] || continue
+    for file in "${dir}"/*; do
+      name="${file##*/}"
+      if _t_listed "${name}" "$@" || [ ! -x "${file}" ] || [ -e "${shadow}/${name}" ]; then continue; fi
+      ln -s "${file}" "${shadow}/${name}"
+    done
+  done
+  printf '%s\n' "${shadow}"
+}
+
 # _t_listed <word> <list...>: true when the word is one of the list's entries, under any IFS.
 _t_listed() {
   local want="$1" have
