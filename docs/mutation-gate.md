@@ -76,9 +76,8 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10375 entries** over **1286 distinct test commands**; both digits are derived, not typed
-(`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
-entries. That was a one-off measurement that scales with the manifest, not a current
+command, paid once per command, not once per entry. The manifest holds **10454 entries** over **1290 distinct test commands**; both digits are derived, not typed
+(`## Doc numbers are derived`). A full uncapped run took 5m58s at 180 entries, a one-off
 figure.
 
 If a baseline times out, its failure reports whether the test leader was still running or
@@ -538,7 +537,7 @@ actually run, and the abort on a surviving mutation. Their recipes are
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 142 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 147 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the
@@ -580,7 +579,7 @@ gate's fixtures otherwise act on this repository ([failure-modes.md](linux-cross
 
 The commit hook samples and CI runs everything. The push hook catches recipes that stopped
 applying. `--stale-check` runs `applicable()` over every entry without running any test.
-It costs one read per target, not a suite run. It reports a missing target, a symlink
+It reports a missing target, a symlink
 target, a `find` string that matches zero times or more than once, and a no-op `replace`.
 
 It does NOT ask whether a test can fail: the suite pins that a manifest whose mutation the
@@ -597,7 +596,7 @@ the first red:
    two-line comment each reached `develop` that way.
 3. **`--stale-check` over the WHOLE manifest**, the only thing in the repo, outside CI,
    that reads every entry: under a second.
-4. **The mutation gate with `--push-range <remote>...<local> --delegate-webgpu`**, one
+4. **The mutation gate with `--push-range <base>...<local> --delegate-webgpu`**, one
    range per pushed ref. If its only failures are baselines already red on this host, and
    the clone sets `kataglyphis.imageRunner`, the hook proves those ids again through that
    command. That run decides (`linux/scripts/lib/hook-host-red.sh`). The pre-commit sample
@@ -605,10 +604,10 @@ the first red:
    Linux interpreter (CON338), a clone sets
    `git config kataglyphis.imageRunner "bash linux/scripts/run-in-ci-image.sh . -- bash -c"`.
 
-A new ref counts from `origin/develop`, or `origin/main` where no develop exists.
-A push that only deletes refs ships no code and runs no check; a deletion beside an update
-runs them all. `PREPUSH_MUTATION_JOBS` caps the gate's own default, one
-job per CPU.
+A push to `develop` counts from its old tip, any other ref from its merge-base with
+`origin/develop`, as the PR check does. A missing `origin/develop` is fetched or the push
+stops. A deletion-only push runs no check; beside an update, all run.
+`PREPUSH_MUTATION_JOBS` caps the jobs, one per CPU by default.
 
 **What a push proves.** `--push-range` selects entries whose target or test file the
 committed range changes. It also selects recipes the range adds or edits, since a new

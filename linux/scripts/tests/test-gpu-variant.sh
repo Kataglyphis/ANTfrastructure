@@ -92,7 +92,7 @@ t_assert_contains "$(SNIPPET='echo reached' _graph CROSS_VARIANT=cuda)" "unknown
 t_case "the refusals, run through the REAL entry points (read-only modes)"
 CHAIN="${TESTS_DIR}/../build-cross-chain.sh"; STAGE_SH="${TESTS_DIR}/../build-cross-stage.sh"
 # BUILDARCH=amd64: the dry runs model the amd64 build host; an arm64 host would tag -hostarm64 (tag-naming.sh).
-_ENV_CLEAN=(env -u CROSS_VARIANT -u CROSS_NVIDIA_SBSA -u ENABLE_NVIDIA -u ENABLE_AMD -u ENABLE_DEEPSTREAM -u ENABLE_TENSORRT -u CROSS_NO_PUSH -u CROSS_BUILD_PLATFORM -u IMAGE_REPO BUILDARCH=amd64)
+_ENV_CLEAN=(env -u TARGET_ARCH -u TARGET_ARCHES -u ARCHITECTURES -u CROSS_VARIANT -u CROSS_NVIDIA_SBSA -u ENABLE_NVIDIA -u ENABLE_AMD -u ENABLE_DEEPSTREAM -u ENABLE_TENSORRT -u CROSS_NO_PUSH -u CROSS_BUILD_PLATFORM -u IMAGE_REPO BUILDARCH=amd64)
 # Leading VAR=value words are the environment; the rest runs time-boxed.
 _chain() {
   local -a _e=(); while [[ "${1:-}" == *=* ]]; do _e+=("$1"); shift; done
@@ -150,6 +150,7 @@ t_assert_contains "$(_helper_args)" "--push" "a pushing run"
 t_assert_eq "0" "$(_helper_args | grep -c -- --skip-manifest)" "builds the index by default"
 t_assert_eq "1" "$(_helper_args CROSS_RUNTIME_SKIP_MANIFEST=1 | grep -c -- --skip-manifest)" "the knob adds --skip-manifest beside --push (the completeness gate would refuse an arm64-only index against the published amd64 one)"
 t_assert_eq "1" "$(_helper_args CROSS_NO_PUSH=1 | grep -c -- --skip-manifest)" "--no-push skips it as before"
+t_assert_eq "0 1" "$(_helper_args CROSS_RUNTIME_DEFER_PUBLISH=1 | grep -cx -- --push) $(_helper_args CROSS_RUNTIME_DEFER_PUBLISH=1 | grep -c -- --skip-manifest)" "a deferred publish (family-run.sh) gates the wrappers and pushes neither them nor the index"
 
 t_case "an nvidia stage push names only the private package: tag, push, registry cache, parent pin (real entry points, dry runs)"
 # <stage>: that stage's pushing build command, one argument per line.

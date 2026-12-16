@@ -148,6 +148,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | The gate catalogue, one section per gate | [`code-quality-tooling.md`](code-quality-tooling.md) |
 | Where the gates run, the allowlist contract, proving a gate can go red | [`gate-operations.md`](gate-operations.md) |
 | Gate reports and the proof registry | [`gate-reports.md`](gate-reports.md) |
+| Line endings: the `crlf-blobs` commit gate, LF agent clones on Windows | [`line-endings.md`](line-endings.md) |
 | Which gate has a test, a mutation or neither | [`code-quality-gates.md`](code-quality-gates.md) |
 | The mutation gate | [`mutation-gate.md`](mutation-gate.md) |
 | Merging parallel branches: the append-only merge driver, the merge-commit totals check | [`parallel-branch-merges.md`](parallel-branch-merges.md) |

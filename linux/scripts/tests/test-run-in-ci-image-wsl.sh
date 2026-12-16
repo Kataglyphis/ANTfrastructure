@@ -52,7 +52,7 @@ export KATAGLYPHIS_SCCACHE_S3_FILE="${w}/host-key/sccache-s3.env"
 # _run [runner options...]: one runner call with the fakes first on PATH, its stderr in ${w}/err.
 _run() {
   rm -f "${w}/wslc.args" "${w}/host.args" "${w}/docker.args"
-  env -u KATAGLYPHIS_SCCACHE_S3 PATH="${w}/bin:${PATH}" FAKE_UNAME="${UNAME}" FAKE_UNAME_R="${UNAME_R}" FAKE_WSLC="${WSLC}" \
+  env -u KATAGLYPHIS_SCCACHE_S3 KATAGLYPHIS_SCCACHE_S3="${S3:-}" PATH="${w}/bin:${PATH}" FAKE_UNAME="${UNAME}" FAKE_UNAME_R="${UNAME_R}" FAKE_WSLC="${WSLC}" \
     FAKE_NERDCTL="${NERDCTL}" FAKE_DOCKER="${DOCKER}" FAKE_WIN_ROOT="${ROOT}" FAKE_IMAGE_JSON="${IMAGE_JSON}" \
     RUN_IN_CI_IMAGE_MAX_AGE_DAYS=0 bash "${RUNNER}" "${w}/repo" --image example/ci:latest "$@" -- true 2>"${w}/err"
 }
@@ -141,14 +141,14 @@ t_case "through wslc a host key file is left out with a notice, not a failure"
 mkdir -p "${w}/host-key"
 printf 'SCCACHE_BUCKET=test-bucket\n' > "${KATAGLYPHIS_SCCACHE_S3_FILE}"
 chmod 600 "${KATAGLYPHIS_SCCACHE_S3_FILE}"
-_run
+S3=on _run
 t_assert_eq 0 "$?" "the run passes without the S3 level"
 t_assert_no_grep "${w}/wslc.args" '/run/secrets'
 t_assert_no_grep "${w}/wslc.args" 'sccache-s3-level'
 t_assert_grep "${w}/err" "S3 level off [(]wslc cannot pass ${KATAGLYPHIS_SCCACHE_S3_FILE}; run from a Linux host for the S3 level[)], "
 
-t_case "a WSL distro's own nerdctl mounts the host key file, so the S3 level is on"
-UNAME=Linux UNAME_R="${WSL_KERNEL}" _run
+t_case "a WSL distro's own nerdctl mounts the host key file when asked, so the S3 level is on"
+S3=on UNAME=Linux UNAME_R="${WSL_KERNEL}" _run
 t_assert_eq 0 "$?" "the run passes"
 t_assert_grep "${w}/host.args" "^run .*source=${KATAGLYPHIS_SCCACHE_S3_FILE},target=/run/secrets/sccache_s3"
 t_assert_grep "${w}/err" "S3 level on [(]key file ${KATAGLYPHIS_SCCACHE_S3_FILE}[)]"
@@ -170,5 +170,20 @@ printf 'gitdir: ../.git/modules/sub\n' > "${w}/repo/.git"
 _run
 t_assert_eq 0 "$?" "a submodule checkout's relative gitdir still runs"
 rm -f "${w}/repo/.git"
+
+t_case "a Windows-drive checkout with CRLF over LF blobs is warned about, and still runs"
+git init -q "${w}/repo" && git -C "${w}/repo" config core.autocrlf false
+printf 'one\n' > "${w}/repo/a.json" && git -C "${w}/repo" add a.json
+_run
+t_assert_eq 0 "$?" "an LF checkout runs"
+t_assert_no_grep "${w}/err" 'CRLF on disk'
+printf 'one\r\n' > "${w}/repo/a.json"
+_run
+t_assert_eq 0 "$?" "a warning, not a refusal"
+t_assert_grep "${w}/err" 'WARNING: 1 tracked file.* are LF in git but CRLF on disk'
+t_assert_grep "${w}/err" 'git -c core.autocrlf=false clone'
+UNAME=Linux UNAME_R="${WSL_KERNEL}" ROOT="" _run
+t_assert_no_grep "${w}/err" 'CRLF on disk' "an ext4 checkout is not scanned"
+rm -rf "${w}/repo/.git" "${w}/repo/a.json"
 
 t_summary

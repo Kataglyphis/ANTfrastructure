@@ -2,6 +2,8 @@
 # Diagnostic only: the media builder's sccache env around one compile; mount ids must match the real build byte for byte.
 ARG BASE_IMAGE=local/kataglyphis:bk-windows-toolchain
 FROM ${BASE_IMAGE} AS probe
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 # The endpoint is a secret mount, as on the real stages; the probe's own chain stays an ARG.
 ARG SCCACHE_MULTILEVEL_CHAIN="disk,webdav"

@@ -3,6 +3,8 @@
 ARG UBUNTU_VERSION=26.04
 ARG UBUNTU_DIGEST=sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 FROM ubuntu:${UBUNTU_VERSION}@${UBUNTU_DIGEST}
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Per-arch cache ids, or the arches corrupt each other's apt cache.
