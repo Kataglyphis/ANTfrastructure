@@ -28,6 +28,11 @@
 - `lib/emsdk-pin.sh` checks the commit, version, release and node, fetches each archive through `download_verified_file`, and runs `emsdk install` with `EMSDK_KEEP_DOWNLOADS=1` behind a refused proxy. `20-fetch.sh` loses its unchecked `emsdk install latest || true` fallback; `40-build-wasm.sh` refuses to start without the pinned SDK and passes `--emsdk_version`.
 - `bump_versions.py` gains `spec_ort_emsdk`, held with `ONNXRUNTIME_VERSION`. New suite `test-emsdk-pin.sh`; 16 mutants bite.
 
+## 2026-12-16 — The consumer inventory files its issue again
+
+- The weekly inventory's report had grown to 90138 characters, past the 65536 an issue body holds, so filing the integrity issue crashed. `linux/scripts/issue_body.py` now writes the body: the checker's `FAIL` lines first, the report cut at a line, and the run that holds it whole.
+- The failure it tried to file: consumers had added links to six hub anchors that `consumer-doc-links.txt` did not record. The list is regenerated from every family consumer's `develop`.
+
 ## 2026-12-16 — The docs-links gate reads BACKLOG.md
 
 - The site renders `BACKLOG.md`, but the source gate `verify_doc_links.py` did not read it. Its moved-section links therefore failed only in the site build, after the merge. The gate now reads it, and two cross-repository section names in it are written out in words.
