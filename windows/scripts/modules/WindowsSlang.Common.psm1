@@ -255,52 +255,70 @@ function Write-SpirvWord {
     [IO.File]::WriteAllBytes($Path, $bytes)
 }
 
+# SPIR-V opcodes and enumerants the Invariant pass reads.
+$script:Spirv = @{ OpTypePointer = 32; OpVariable = 59; OpDecorate = 71; OpMemberDecorate = 72
+    BuiltIn = 11; Invariant = 18; Position = 0; Output = 3 }
+
+function Split-SpirvInstruction {
+    param([Parameter(Mandatory)][uint32[]]$Words, [Parameter(Mandatory)][string]$Path)
+    $instructions = [Collections.Generic.List[uint32[]]]::new()
+    $index = 5
+    while ($index -lt $Words.Length) {
+        $count = [int]($Words[$index] -shr 16)
+        if ($count -eq 0 -or $index + $count -gt $Words.Length) { throw "${Path}: truncated instruction at word $index" }
+        $instructions.Add([uint32[]]$Words[$index..($index + $count - 1)])
+        $index += $count
+    }
+    return , $instructions
+}
+
+# Output variables, the pointees of Output pointers, and the ids (or id:member) already Invariant.
+function Get-SpirvOutputFact {
+    param([Parameter(Mandatory)][AllowEmptyCollection()][Collections.Generic.List[uint32[]]]$Instructions)
+    $op = $script:Spirv
+    $facts = @{ Variables = [Collections.Generic.HashSet[uint32]]::new(); Pointees = [Collections.Generic.HashSet[uint32]]::new()
+        Invariant = [Collections.Generic.HashSet[string]]::new() }
+    foreach ($inst in $Instructions) {
+        $code = $inst[0] -band 0xFFFF
+        if ($code -eq $op.OpVariable -and $inst[3] -eq $op.Output) { [void]$facts.Variables.Add($inst[2]) }
+        if ($code -eq $op.OpTypePointer -and $inst[2] -eq $op.Output) { [void]$facts.Pointees.Add($inst[3]) }
+        if ($code -eq $op.OpDecorate -and $inst[2] -eq $op.Invariant) { [void]$facts.Invariant.Add("$($inst[1])") }
+        if ($code -eq $op.OpMemberDecorate -and $inst[3] -eq $op.Invariant) { [void]$facts.Invariant.Add("$($inst[1]):$($inst[2])") }
+    }
+    return $facts
+}
+
+# The Invariant decoration an Output BuiltIn Position decoration needs, as Key and Words; $null for any other instruction.
+function Get-SpirvInvariantFor {
+    param([Parameter(Mandatory)][uint32[]]$Inst, [Parameter(Mandatory)][hashtable]$Facts)
+    $op = $script:Spirv
+    $code = $Inst[0] -band 0xFFFF
+    if ($code -eq $op.OpDecorate -and $Inst.Length -ge 4 -and $Inst[2] -eq $op.BuiltIn -and $Inst[3] -eq $op.Position -and
+        $Facts.Variables.Contains($Inst[1])) {
+        return @{ Key = "$($Inst[1])"; Words = [uint32[]]@(((3 -shl 16) -bor $op.OpDecorate), $Inst[1], $op.Invariant) }
+    }
+    if ($code -eq $op.OpMemberDecorate -and $Inst.Length -ge 5 -and $Inst[3] -eq $op.BuiltIn -and $Inst[4] -eq $op.Position -and
+        $Facts.Pointees.Contains($Inst[1])) {
+        return @{ Key = "$($Inst[1]):$($Inst[2])"; Words = [uint32[]]@(((4 -shl 16) -bor $op.OpMemberDecorate), $Inst[1], $Inst[2], $op.Invariant) }
+    }
+    return $null
+}
+
 # Decorates every Output BuiltIn Position Invariant in place; returns how many it added. docs/slang-shader-compilation.md#invariant-position
 function Add-SpirvInvariantPosition {
     param([Parameter(Mandatory)][string]$Path)
     $words = Read-SpirvWord -Path $Path
-    $opTypePointer = 32; $opVariable = 59; $opDecorate = 71; $opMemberDecorate = 72
-    $builtIn = 11; $invariantDecoration = 18; $position = 0; $output = 3
-
-    $instructions = [Collections.Generic.List[uint32[]]]::new()
-    $index = 5
-    while ($index -lt $words.Length) {
-        $count = [int]($words[$index] -shr 16)
-        if ($count -eq 0 -or $index + $count -gt $words.Length) { throw "${Path}: truncated instruction at word $index" }
-        $instructions.Add([uint32[]]$words[$index..($index + $count - 1)])
-        $index += $count
-    }
-
-    $outputVariables = [Collections.Generic.HashSet[uint32]]::new()
-    $outputPointees = [Collections.Generic.HashSet[uint32]]::new()
-    $invariant = [Collections.Generic.HashSet[string]]::new()
-    foreach ($inst in $instructions) {
-        $op = $inst[0] -band 0xFFFF
-        if ($op -eq $opVariable -and $inst[3] -eq $output) { [void]$outputVariables.Add($inst[2]) }
-        if ($op -eq $opTypePointer -and $inst[2] -eq $output) { [void]$outputPointees.Add($inst[3]) }
-        if ($op -eq $opDecorate -and $inst[2] -eq $invariantDecoration) { [void]$invariant.Add("$($inst[1])") }
-        if ($op -eq $opMemberDecorate -and $inst[3] -eq $invariantDecoration) { [void]$invariant.Add("$($inst[1]):$($inst[2])") }
-    }
+    $instructions = Split-SpirvInstruction -Words $words -Path $Path
+    $facts = Get-SpirvOutputFact -Instructions $instructions
 
     $patched = [Collections.Generic.List[uint32]]::new()
     $patched.AddRange([uint32[]]$words[0..4])
     $added = 0
     foreach ($inst in $instructions) {
         $patched.AddRange($inst)
-        $op = $inst[0] -band 0xFFFF
-        if ($op -eq $opDecorate -and $inst.Length -ge 4 -and $inst[2] -eq $builtIn -and $inst[3] -eq $position -and
-            $outputVariables.Contains($inst[1])) {
-            $key = "$($inst[1])"
-            $extra = [uint32[]]@(((3 -shl 16) -bor $opDecorate), $inst[1], $invariantDecoration)
-        } elseif ($op -eq $opMemberDecorate -and $inst.Length -ge 5 -and $inst[3] -eq $builtIn -and $inst[4] -eq $position -and
-            $outputPointees.Contains($inst[1])) {
-            $key = "$($inst[1]):$($inst[2])"
-            $extra = [uint32[]]@(((4 -shl 16) -bor $opMemberDecorate), $inst[1], $inst[2], $invariantDecoration)
-        } else {
-            continue
-        }
-        if ($invariant.Add($key)) {
-            $patched.AddRange($extra)
+        $extra = Get-SpirvInvariantFor -Inst $inst -Facts $facts
+        if ($extra -and $facts.Invariant.Add($extra.Key)) {
+            $patched.AddRange($extra.Words)
             $added++
         }
     }
