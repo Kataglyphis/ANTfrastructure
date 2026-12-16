@@ -6,7 +6,7 @@ An add-on is an image built FROM the published `:latest` index, pinned by digest
 
 `linux/scripts/build-addon-image.sh --addon <name>`:
 
-1. pins the published `:latest` index by digest;
+1. pins the published `:latest` index by its own digest, which `--dry-run` prints with each arch's child;
 2. builds the add-on's Dockerfile once per arch, from that arch's child of the index: `linux/Dockerfile.<name>`, or `linux/Dockerfile.android-addon` for android, since `linux/Dockerfile.android` is the chain's Android stage;
 3. runs the `<name>-smoke` target, and tags the `<name>` target as `:latest-<name>-<arch>` only if it passes;
 4. with `--push`, publishes the per-arch images and the `:latest-<name>` index. A run never drops an arch the published index carries.
@@ -50,3 +50,11 @@ To check a consumer: search its lanes for the names above and for `/opt/android`
 
 - The chain proof of `:latest-esp`: the next chain's `OK esp32` on amd64 and arm64 (CON309).
 - The chain proof of `:latest-android` and of `:latest` without `/opt/android` (CON342): the next chain run with `CROSS_ANDROID_IMAGE=1` publishes the add-on. The chain's gates no longer read the Android stack from `:latest`: `smoke-runtime-image.sh` and `runtime-consumer-contract.sh` skip its rows, and `smoke-android-image.sh` judges the ABI and the flet prerequisites in the add-on.
+
+## `has no linux/amd64 child`
+
+**Symptom.** `build-addon-image.sh` stops with `[esp] ghcr.io/…@sha256:<digest> has no linux/amd64 child`, although `:latest` carries amd64.
+
+**Cause.** `registry_pin_ref` pinned the index's first child, not the index. `nerdctl manifest inspect --verbose` prints one entry per child and no index digest, and `registry-digest.py` took the first. That pin is a single manifest with no children, so every arch fails. Stage and wrapper tags are single manifests; this builder is the one caller that pins an index, and its dry run did not pin.
+
+**Fix.** For an index, `registry-digest.py` reads the tag from the registry: the sha256 of the bytes served, which must match `Docker-Content-Digest`, with the `~/.docker/config.json` login. The index must list every child nerdctl saw. A single manifest still pins its `.Descriptor.digest`. `--dry-run` prints the pin and each arch's child; `test-registry-digest.sh` keeps the first child from returning.

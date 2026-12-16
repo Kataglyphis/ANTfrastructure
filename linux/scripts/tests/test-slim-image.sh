@@ -93,6 +93,8 @@ t_assert_eq 0 "$(_smoke >/dev/null; echo $?)"
 
 t_case "the build script refuses a variant chain and prints a dry-run plan"
 t_assert_contains "$(CROSS_VARIANT=nvidia bash "${BUILD}" --dry-run 2>&1)" "derives from :latest only"
-t_assert_contains "$(bash "${BUILD}" --dry-run --arches arm64 2>&1)" "latest-slim for arm64"
+_fix="${TESTS_DIR}/fixtures/registry-digest"
+t_assert_contains "$(NERDCTL_BIN="${_fix}/nerdctl" STUB_VERBOSE="${_fix}/verbose-manifest.json" STUB_INDEX="${_fix}/index.json" \
+  bash "${BUILD}" --dry-run --arches arm64 2>&1)" "latest-slim for arm64"
 
 t_summary

@@ -83963,6 +83963,70 @@
   "why": "a running family unit owns the worktree; a :latest start must not reset it"
  },
  {
+  "id": "consumer-inventory.doc-link-stale-fails-without-refresh",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        return broken + stale\n",
+  "replace": "        return broken\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a run that is not refreshing the list has nowhere else to report a link it lacks"
+ },
+ {
+  "id": "consumer-inventory.doc-link-broken-fails-on-refresh",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    return broken\n\n\ndef main",
+  "replace": "    return []\n\n\ndef main",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a consumer link to a hub page that does not exist is a real defect; the refresh must not turn it green"
+ },
+ {
+  "id": "consumer-inventory.doc-link-broken-never-refreshed",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        scanned[spec[\"name\"]] = targets - bad\n",
+  "replace": "        scanned[spec[\"name\"]] = targets\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a refreshed list recording a broken link would turn the hub's doc-links gate red on the bot's pull request"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-token-required",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "    if not os.environ.get(\"GH_TOKEN\"):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a pull request the workflow token opens starts no checks, so it can never merge past the required PR verdict"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-current-list-pushes-nothing",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "    if Path(LIST).read_text(encoding=\"utf-8\") == fresh:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a current list must not open an empty pull request every week"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-current-list-closes-stale-pr",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "        if number:\n            run([\"gh\", \"pr\", \"close\"",
+  "replace": "        if False:\n            run([\"gh\", \"pr\", \"close\"",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "an open pull request holding an outdated list must not stay mergeable once develop is current"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-rerun-updates-one-pr",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "    if number:\n        run([\"gh\", \"pr\", \"edit\"",
+  "replace": "    if False:\n        run([\"gh\", \"pr\", \"edit\"",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a rerun updates the one open pull request instead of opening a second"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-pushes-only-the-fixed-branch",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "f\"HEAD:refs/heads/{args.branch}\"",
+  "replace": "f\"HEAD:refs/heads/{args.base}\"",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "develop changes only through the reviewed pull request, never by a bot push"
+ },
+ {
   "id": "lib.emsdk-pin-sha256-gate",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
   "find": "download_verified_file \"${url}\" \"${sha}\" \"${dir}/downloads/${name}\" || return 1",
@@ -84161,5 +84225,53 @@
   "replace": ")",
   "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
   "why": "a recipe's test command runs outside run-tests.sh, so the mutation runner isolates the global config itself"
+ },
+ {
+  "id": "lib.registry-digest-first-child",
+  "target": "linux/scripts/01-core/registry-digest.py",
+  "find": "    if len(entries) == 1 and not descriptors[0].get(\"platform\"):\n        print(children[0])",
+  "replace": "    if True:\n        print(children[0])",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "the shipped defect: an index pinned as its first child, a manifest with no children, so the add-on builder finds no linux/amd64 child"
+ },
+ {
+  "id": "lib.registry-digest-one-child-index",
+  "target": "linux/scripts/01-core/registry-digest.py",
+  "find": "    if len(entries) == 1 and not descriptors[0].get(\"platform\"):",
+  "replace": "    if len(entries) == 1:",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "nerdctl prints a one-child index as one descriptor, so only its platform tells it from a single manifest"
+ },
+ {
+  "id": "lib.registry-digest-announced-unchecked",
+  "target": "linux/scripts/01-core/registry-digest.py",
+  "find": "    if announced and announced != digest:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "the pin is the sha256 of the bytes the registry served; a header that disagrees is refused, not trusted"
+ },
+ {
+  "id": "lib.registry-digest-moved-unchecked",
+  "target": "linux/scripts/01-core/registry-digest.py",
+  "find": "        if missing:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "a tag re-pushed between the nerdctl read and the registry read would pin an index the children check never saw"
+ },
+ {
+  "id": "lib.registry-pin-ref-passes-reference",
+  "target": "linux/scripts/01-core/digest-pinning.sh",
+  "find": "python3 \"${digest_script}\" \"${image_ref}\"",
+  "replace": "python3 \"${digest_script}\"",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "without the reference the helper cannot ask the registry for an index's digest"
+ },
+ {
+  "id": "lib.registry-digest-addon-dry-run",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "      log \"[DRY RUN] ${arch}: from ${parent}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "the dry run shows the pinned child each arch builds from, so a wrong pin shows before a build"
  }
 ]
