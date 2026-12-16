@@ -70,6 +70,14 @@ printf '# Guide\n\n## Real Heading\n\n[x](guide.md#old-heading)\n' > "${fix}/doc
 t_assert_contains "$(_run "${fix}")" "[anchor]  ${D}guide.md -> guide.md#old-heading  (no such heading)"
 rm -rf "${fix}"
 
+t_case "BACKLOG.md is on the site, so its deep link to a moved heading fails here, not only in the site build"
+fix="$(_fixture ':')"
+printf '# Backlog\n\n[x](%sguide.md#moved-away) [y](%sguide.md#real-heading)\n' "${D}" "${D}" > "${fix}/BACKLOG.md"
+out="$(_run "${fix}")"
+t_assert_contains "${out}" "[anchor]  BACKLOG.md -> ${D}guide.md#moved-away  (no such heading)"
+t_assert_eq "1" "$(_rc "${fix}")"
+rm -rf "${fix}"
+
 t_case "a page INDEX.md does not list fails"
 fix="$(_fixture ':')"
 printf '# Orphan\n' > "${fix}/docs/orphan.md"
