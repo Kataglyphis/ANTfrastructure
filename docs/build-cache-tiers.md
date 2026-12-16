@@ -2141,8 +2141,8 @@ ORT Web reaches the cache two ways, and each covers compiles the other cannot:
 - **`EM_COMPILER_WRAPPER` under emcc.** It alone caches the system libraries emcc builds when it
   links, on the fresh emscripten cache each media build starts with.
 
-`sccache-launcher.sh` clears `EM_COMPILER_WRAPPER` for an emcc or em++ it wraps. Otherwise a cold
-compile stores its object twice, and a warm one runs the inner sccache for the outer key's `-E`.
+`sccache-launcher.sh` clears `EM_COMPILER_WRAPPER` for an emcc or em++ it wraps. Otherwise a parallel
+build hangs: the em++ compiles hold every server job token while emcc's inner calls wait for one.
 
 emcc batches a system library's files into one clang call, which sccache does not cache. Unbatched
 (`EMCC_BATCH_BUILD=0`) they all hit, yet run slower, so batching stays on. Neither is a
