@@ -567,19 +567,27 @@ function Invoke-ReclaimDeletion {
     return $result
 }
 
-function Invoke-FreeDiskSpace {
-    Assert-StevedoreSelectors -Selected ([bool]$StevedoreOnly) -BoundParameters $script:cleanupBoundParameters
-    if ($StevedoreOnly) { return (Invoke-StevedoreOnlyMode) }
+# 2 when the switches or the build-tree roots refuse the run, $null when it may go on.
+function Get-ReclaimArgumentRefusal {
+    param([AllowEmptyCollection()][string[]]$BuildRoots)
     if ($HuskPath.Count -and -not $StoreHusksOnly) { throw 'HuskPath requires -StoreHusksOnly.' }
     if ($StoreHusksOnly -and $UserScopeOnly) {
         Write-HostMaintenanceMessage 'StoreHusksOnly and UserScopeOnly select different rules; pick one.' 'Red'
         return 2
     }
-    $buildRoots = @(Split-ReclaimList -Values $BuildTreeRoot)
-    try { Assert-BuildTreeRoots -Roots $buildRoots } catch {
+    try { Assert-BuildTreeRoots -Roots $BuildRoots } catch {
         Write-HostMaintenanceMessage ('REFUSING THE WHOLE RUN: ' + $_.Exception.Message) 'Red'
         return 2
     }
+    return $null
+}
+
+function Invoke-FreeDiskSpace {
+    Assert-StevedoreSelectors -Selected ([bool]$StevedoreOnly) -BoundParameters $script:cleanupBoundParameters
+    if ($StevedoreOnly) { return (Invoke-StevedoreOnlyMode) }
+    $buildRoots = @(Split-ReclaimList -Values $BuildTreeRoot)
+    $refusal = Get-ReclaimArgumentRefusal -BuildRoots $buildRoots
+    if ($null -ne $refusal) { return $refusal }
     Write-HostMaintenanceMessage '== resolving the allowlist ==' 'Cyan'
     $daemonPrune = -not ($NoDaemonPrune -or $StoreHusksOnly -or $UserScopeOnly)
     $resolved = @(Get-ReclaimPlan -Rules (Get-ReclaimRules -TempAgeDays $TempOlderThanDays -StoreHusksOnly:$StoreHusksOnly `
