@@ -195,10 +195,14 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Trees only: pr_risk.py diffs the base branch by name, so the job needs history but no blobs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          filter: blob:none
+          fetch-depth: 0
           sparse-checkout: |
             linux/scripts/pr-verdict.sh
+            linux/scripts/pr_risk.py
             linux/scripts/lib/needs-verdict.sh
             linux/scripts/lib/log-bootstrap.sh
           sparse-checkout-cone-mode: false
@@ -206,4 +210,5 @@ jobs:
       - name: Every needed job succeeded
         env:
           NEEDS: ${{ toJSON(needs) }}
+          BASE_REF: ${{ github.base_ref }}
         run: bash linux/scripts/pr-verdict.sh
