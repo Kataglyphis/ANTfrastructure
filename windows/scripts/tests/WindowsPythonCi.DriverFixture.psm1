@@ -8,8 +8,9 @@ function New-PythonCiFixtureTools {
         [string[]]$PythonBody = @())
     $fake = Join-Path $Dir 'fake'
     $null = New-Item -ItemType Directory -Force -Path $fake
-    New-FakeToolShim -Dir $fake -Tool uv, python
-    Set-Content -LiteralPath (Join-Path $fake 'fake-uv.ps1') -Encoding utf8 -Value $UvBody
+    $null, $python = New-FakeToolShim -Dir $fake -Tool uv, python -PassThru
+    # $FakePython names the python shim for a uv body, whatever its form on this system.
+    Set-Content -LiteralPath (Join-Path $fake 'fake-uv.ps1') -Encoding utf8 -Value (@("`$FakePython = '$python'") + $UvBody)
     Set-Content -LiteralPath (Join-Path $fake 'fake-python.ps1') -Encoding utf8 -Value (@(
         'if ($args[2] -eq "declares") { if ($env:FAKE_DECLARES) { "Free Threading"; exit 0 }; "no classifier"; exit 1 }'
     ) + $PythonBody)

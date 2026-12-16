@@ -22,6 +22,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — The PythonCiBuild and PythonWheel.Suite suites pass on Linux too
+
+- `PythonCiBuild` passed 1 of 5 cases on Linux and `PythonWheel.Suite` 2 of 6: the fake uv printed a `python.cmd`, `PATH` was joined with `;`, and expected paths were `\`-joined.
+- `New-PythonCiFixtureTools` hands each uv body `$FakePython`, the python shim `New-FakeToolShim -PassThru` wrote. The suites join `PATH` with `[IO.Path]::PathSeparator` and build expected paths with `Join-Path`.
+- Off Windows the wheel suite's fake `uv venv` links the `Scripts\python.exe` a Windows venv has to the venv's `bin/python`, so the driver's GIL refusal still runs end to end.
+- `Sync-UvChainOpenCv` (`WindowsUv.Common`) probes its `C:\temp\cpython` default with `[IO.Path]::Join`: `Join-Path` threw on a missing `C:` drive off Windows. On Windows the probed path is the same.
+- `code-dupes.allow` drops the `PythonWheel.Suite` / `Rocm.LlamaCpp` row: the pair now shares 7 shingles, under the threshold of 10.
+- `cross-build-verification.md` quotes 48 preflight slugs, `doc-moves` included; the doc-moves merge had kept 47.
+
 ## 2026-12-16 — The mutation gate's mirrors move off the RAM-backed /tmp
 
 - Three pushes failed with `No space left on device`: the pre-push gate copied about 32 mirrors of the tree into `/tmp`, tmpfs on the build host, and 116 abandoned `mutation-gate-*` dirs (4.6 GB) sat beside them. They came in whole runs: on SIGTERM the gate's thread pool joined shards that kept draining the queue, so the stop timeout's SIGKILL skipped the `finally` that removes the mirrors.
