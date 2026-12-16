@@ -22,6 +22,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — A stale consumer doc-links list becomes a pull request
+
+- The weekly consumer inventory no longer fails when a consumer links a hub page that `consumer-doc-links.txt` does not record. `verify_consumer_inventory.py --doc-links-refresh` writes the list regenerated from every clone, and `linux/scripts/consumer_doc_links_pr.py` opens or updates one pull request from `bot/consumer-doc-links`, or closes it once `develop` is current ([hub pages consumers link](docs/consumer-inventory.md#hub-pages-consumers-link)).
+- A consumer link to a page or heading the hub does not have now fails the run and files the integrity issue; it was a warning.
+- The pull request job needs the `CONSUMER_INVENTORY_TOKEN` secret: a pull request the workflow token opens starts no checks. Without it the job fails before it pushes.
+- `test-consumer-doc-links.sh`, `test-consumer-inventory.sh` and eight new `consumer-inventory.doc-link*` mutants prove it.
+
 ## 2026-12-16 — A risky pull request merges only after its preflight ran
 
 - Three pull requests merged red the night before: their base predated the commit that runs `preflight` on a pull request, so it showed as skipped. `linux/scripts/pr_risk.py` now holds the risky path set: Dockerfiles, hooks, gates, script tests, quality lists and workflows.

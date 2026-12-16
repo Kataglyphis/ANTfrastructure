@@ -83809,5 +83809,69 @@
   "replace": "; }",
   "test": "bash linux/scripts/tests/test-chain-latest.sh",
   "why": "a running family unit owns the worktree; a :latest start must not reset it"
+ },
+ {
+  "id": "consumer-inventory.doc-link-stale-fails-without-refresh",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        return broken + stale\n",
+  "replace": "        return broken\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a run that is not refreshing the list has nowhere else to report a link it lacks"
+ },
+ {
+  "id": "consumer-inventory.doc-link-broken-fails-on-refresh",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    return broken\n\n\ndef main",
+  "replace": "    return []\n\n\ndef main",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a consumer link to a hub page that does not exist is a real defect; the refresh must not turn it green"
+ },
+ {
+  "id": "consumer-inventory.doc-link-broken-never-refreshed",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        scanned[spec[\"name\"]] = targets - bad\n",
+  "replace": "        scanned[spec[\"name\"]] = targets\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a refreshed list recording a broken link would turn the hub's doc-links gate red on the bot's pull request"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-token-required",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "    if not os.environ.get(\"GH_TOKEN\"):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a pull request the workflow token opens starts no checks, so it can never merge past the required PR verdict"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-current-list-pushes-nothing",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "    if Path(LIST).read_text(encoding=\"utf-8\") == fresh:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a current list must not open an empty pull request every week"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-current-list-closes-stale-pr",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "        if number:\n            run([\"gh\", \"pr\", \"close\"",
+  "replace": "        if False:\n            run([\"gh\", \"pr\", \"close\"",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "an open pull request holding an outdated list must not stay mergeable once develop is current"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-rerun-updates-one-pr",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "    if number:\n        run([\"gh\", \"pr\", \"edit\"",
+  "replace": "    if False:\n        run([\"gh\", \"pr\", \"edit\"",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a rerun updates the one open pull request instead of opening a second"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-pushes-only-the-fixed-branch",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "f\"HEAD:refs/heads/{args.branch}\"",
+  "replace": "f\"HEAD:refs/heads/{args.base}\"",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "develop changes only through the reviewed pull request, never by a bot push"
  }
 ]

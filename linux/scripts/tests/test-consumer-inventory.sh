@@ -314,10 +314,22 @@ _section_doc_links() {
   _run "${h2}" "${c}" "${_inv}"
   t_assert_eq "0" "${rc}" "a recorded link is kept by the doc-links gate; output was: ${OUT}"
 
-  t_case "a link to a page the hub already lacks is the consumer's defect: a warning, not a failure"
+  t_case "--doc-links-refresh writes the list a link was missing from and passes"
+  local fresh="${_work}/fresh-doc-links.txt"
+  printf '' > "${h2}/docs/scripts/consumer-doc-links.txt"
+  _run "${h2}" "${c}" "${_inv}" --doc-links-refresh "${fresh}"
+  t_assert_eq "0" "${rc}" "a stale list becomes a pull request, not a red run; output was: ${OUT}"
+  t_assert_contains "$(cat "${fresh}")" "${D}guide.md | consumer-a"
+  t_assert_eq "" "$(cat "${h2}/docs/scripts/consumer-doc-links.txt")" "the hub's own list is the pull request's to change"
+
+  t_case "a link to a page the hub already lacks FAILS the run, refresh or not, and is never recorded"
+  rm -f "${fresh}"
+  _run "${_h}" "${c}" "${_inv}" --doc-links-refresh "${fresh}"
+  t_assert_eq "1" "${rc}" "a broken consumer link is a real defect; output was: ${OUT}"
+  t_assert_contains "${OUT}" "FAIL: consumer-a links ${D}guide.md, which the hub does not have: fix it in consumer-a"
+  t_assert_no_grep "${fresh}" "guide\.md"
   _run "${_h}" "${c}" "${_inv}"
-  t_assert_eq "0" "${rc}" "the consumer's own lint owns it; output was: ${OUT}"
-  t_assert_contains "${OUT}" "WARN: consumer-a links ${D}guide.md, which the hub does not have"
+  t_assert_eq "1" "${rc}" "without the refresh too; output was: ${OUT}"
   rm -rf "${c}" "${h2}"
 }
 
