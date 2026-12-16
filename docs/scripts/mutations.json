@@ -40315,7 +40315,7 @@
  {
   "id": "host.run-image-user-from-local-copy",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "  RUN_USER=\"$(image_field Config.User)\"",
+  "find": "  RUN_USER=\"$(image_user)\"",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-proof-workflows.sh",
   "why": "Without --user the image's own user runs, and a volume must be handed to that user."
@@ -40683,8 +40683,8 @@
  {
   "id": "host.run-image-empty-workspace",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "bash -lc \"${EMPTY_CHECK}; git config",
-  "replace": "bash -lc \"git config",
+  "find": "bash -lc \"${EMPTY_CHECK}; ${INNER}\"",
+  "replace": "bash -lc \"${INNER}\"",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "An engine that cannot see the checkout binds an empty /workspace without an error, and the run tests nothing."
  },
@@ -40710,7 +40710,7 @@
   "find": "  SECRET_FILE=\"${S3_KEY_FILE}\"\n",
   "replace": "  :\n",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
-  "why": "A host with the S3 key file must get the level in every local run without a consumer passing --secret-file."
+  "why": "KATAGLYPHIS_SCCACHE_S3=on must mount the host key file without a consumer passing --secret-file."
  },
  {
   "id": "host.run-image-s3-opt-out",
@@ -40723,7 +40723,7 @@
  {
   "id": "host.run-image-s3-env-opt-out",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "elif [[ \"${KATAGLYPHIS_SCCACHE_S3:-on}\" =~ ^(0|off|false|no)$ ]]; then",
+  "find": "elif [[ \"${KATAGLYPHIS_SCCACHE_S3}\" =~ ^(0|off|false|no)$ ]]; then",
   "replace": "elif false; then",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
   "why": "KATAGLYPHIS_SCCACHE_S3=off is the hub's one host opt-out, so the runner must honour it too."
@@ -40766,7 +40766,7 @@
   "find": "elif [ \"${WSLC}\" -eq 1 ]; then",
   "replace": "elif false; then",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
-  "why": "wslc cannot pass the host key file; the auto default must skip it there instead of failing every run."
+  "why": "wslc cannot pass the host key file; an asked-for level must be skipped there instead of failing every run."
  },
  {
   "id": "host.run-image-sccache-status-line",
@@ -83105,5 +83105,69 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a refused push exits before any later rm; only the EXIT trap removes its logs"
+ },
+ {
+  "id": "host.run-image-rootless-runs-image-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  CI_USER=\"$(image_user)\"\n",
+  "replace": "  CI_USER=\"\"\n",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "CI runs as the image's user, and a test of a refusal never refuses for root."
+ },
+ {
+  "id": "host.run-image-root-image-keeps-bind",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  case \"${CI_USER}\" in ''|0|0:*|root|root:*) CI_USER=\"\" ;; esac\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "An image whose user is root needs no copy; it runs on the bind mount as before."
+ },
+ {
+  "id": "host.run-image-copy-drops-to-image-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "HOME=\"$h\" setpriv --reuid=\"$u\" --regid=\"$g\" --init-groups bash -lc \"$2\"",
+  "replace": "HOME=\"$h\" bash -lc \"$2\"",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "The copy exists so the command runs as the image's user; without setpriv it runs as root."
+ },
+ {
+  "id": "host.run-image-copy-writes-back-by-ctime",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "find . -cnewer /tmp/run-in-ci-image.copied",
+  "replace": "find . -newer /tmp/run-in-ci-image.copied",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A tool that restores old mtimes still changes ctime, so only ctime finds every file the run wrote."
+ },
+ {
+  "id": "host.run-image-registry-digest-pull",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "grep -qxF \"${LOCAL_DIGEST}\" <<<\"${REGISTRY_DIGESTS}\" \\\n",
+  "replace": "true \\\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "CI pulls the tag on every run, so a local copy the registry no longer names must be pulled however new it is."
+ },
+ {
+  "id": "host.run-image-registry-not-asked-at-zero",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\" -eq 0 ] || REGISTRY_DIGESTS=",
+  "replace": "REGISTRY_DIGESTS=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "A limit of 0 keeps any local copy, so an offline host asks no registry."
+ },
+ {
+  "id": "host.run-image-digest-on-status-line",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${LOCAL_DIGEST}\" ] || AGE+=\", digest ${LOCAL_DIGEST}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "Every run names the digest it ran, so a local verdict can be matched to CI's image."
+ },
+ {
+  "id": "host.run-image-s3-off-as-in-ci",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [ -z \"${KATAGLYPHIS_SCCACHE_S3:-}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "CI has no S3 level, and a server the runner starts changes what a cache test sees."
  }
 ]
