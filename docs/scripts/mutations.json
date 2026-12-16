@@ -84245,8 +84245,8 @@
  {
   "id": "mutations.scope-unknown-fails-open",
   "target": "docs/scripts/mutation_scope.py",
-  "find": "        elif not is_inert(path) and not any(touches(e, (path,)) for e in entries):\n",
-  "replace": "        elif False:\n",
+  "find": "        reasons.append(f\"unknown path {path}: no entry's target or test command names it\")",
+  "replace": "        pass",
   "test": "bash linux/scripts/tests/test-mutation-scope.sh",
   "why": "a path no entry names is a selection the diff cannot map, so CI must prove every entry"
  },
@@ -84353,5 +84353,45 @@
   "replace": "        id: scope\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "without pipefail a crashed scope step reads green through tee"
+ },
+ {
+  "id": "mutations.scope-unread-category-inert",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        if category:\n            words =",
+  "replace": "        if False:\n            words =",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "an unread workflow, fixture, Pester suite or compose file would send every such pull request to the twelve shards"
+ },
+ {
+  "id": "mutations.scope-read-member-unknown",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "            if not read_by_recipes(path, words):\n",
+  "replace": "            if True:\n",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a member a recipe reads can move its verdict, so it must fail open again"
+ },
+ {
+  "id": "mutations.scope-reads-lane-suites",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        named += [f\"{LANE_SUITES}/{n}\".replace(os.sep, \"/\") for n in lane_suites(test)]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a Pester suite another suite dot-sources is read, though only -Only names that other suite"
+ },
+ {
+  "id": "mutations.scope-fixture-category",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "    \"test fixture\": (\"*/fixtures/*\", \"*/testdata/*\"),\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "an unread fixture is a category the owner made inert; dropping it fails open on every fixture edit"
+ },
+ {
+  "id": "mutations.scope-read-by-file-name",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "    return path.rsplit(\"/\", 1)[-1] in words",
+  "replace": "    return path in words",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a suite names a fixture by its trailing parts, not by its repository path"
  }
 ]

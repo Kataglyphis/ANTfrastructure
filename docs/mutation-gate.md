@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10531 entries** over **1298 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10536 entries** over **1298 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s at 180 entries, a one-off
 figure.
 
@@ -300,18 +300,16 @@ A pull request runs `preflight` and `submodule-cycles` as the nightly run does, 
 changes its target, a file its test command names (a suite passed to `-Only` included), or
 its recipe ([decisions.md](decisions.md)).
 
-Its first step, `--print-scope`, writes `scope` to the job outputs. It is `full` on a core
-file (the runner, `mutation_*.py`, `strict_json.py`, either `test-harness.sh`), on an unknown
-path (one no entry names that is not prose: `*.md`, `docs/` outside `docs/scripts/`,
-`logs/`, `*.census`, pictures) or on a failed selection. Then the twelve shards run on the
-pull request instead. The hook refuses a failed selection and names any other reason.
+Its first step, `--print-scope`, writes `scope` to the job outputs: `full` on a core file
+(`CORE`), a failed selection, or an unknown path. A path is unknown when no entry names it,
+it is not prose (`INERT`), and it is not an unread member of `UNREAD` (workflows, test
+fixtures, Pester suites, compose files). A member is unread while no test command or suite it
+names spells its file name. Then the twelve shards run instead. The hook refuses a failed selection and names any other reason.
 
-- Full history: a shallow merge commit has no merge base.
 - `shell: bash` sets pipefail, so a crashed scope step is red, not `selected`.
 - No `--delegate-webgpu`: CI has the adapter.
-- `PR verdict` (`linux/scripts/pr-verdict.sh`, `if: always()`) needs every pull request job.
-  Only `success` is green, except the shards: `skipped` on `selected`, `success` on `full`.
-  Branch protection on `develop` requires it.
+- `PR verdict` (`if: always()`), which `develop` requires, needs every pull request job
+  green, except the shards: `skipped` on `selected`, `success` on `full`.
 
 **Does NOT cover** a suite that reads a changed file its command does not name when another
 entry names it; the nightly run catches that.
@@ -529,7 +527,7 @@ actually run, and the abort on a surviving mutation. Their recipes are
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 157 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 162 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the

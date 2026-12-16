@@ -55,12 +55,32 @@ _out="$(_scope HEAD~2...HEAD)"
 t_assert_contains "${_out}" "scope=selected"
 t_assert_contains "${_out}" "selected=0"
 
+_members=(.github/workflows/ci.yml linux/scripts/tests/fixtures/case/data.json windows/scripts/tests/Other.Tests.ps1 deploy/compose.yaml)
+t_case "a workflow, fixture, Pester suite or compose file no recipe reads selects nothing"
+for _m in "${_members[@]}"; do _change "${_m}" 'v1'; done
+_out="$(_scope HEAD~4...HEAD)"
+t_assert_contains "${_out}" "scope=selected" "${_out}"
+t_assert_contains "${_out}" "selected=0"
+
+t_case "once a recipe reads a member, by file name or a longer path, it is an unknown path again"
+_put plain-test.sh 'grep -q v1 fixtures/case/data.json .github/workflows/ci.yml compose.yaml'
+_put windows/scripts/tests/Lane.Tests.ps1 '. "$PSScriptRoot/Other.Tests.ps1"'
+git -C "${_r}" add -A
+git -C "${_r}" commit -qm readers
+for _m in "${_members[@]}"; do _change "${_m}" 'v2'; done
+_out="$(_scope HEAD~4...HEAD)"
+t_assert_contains "${_out}" "scope=full"
+t_assert_contains "${_out}" "unknown path .github/workflows/ci.yml: a recipe reads this workflow" "named whole by a suite a command names"
+t_assert_contains "${_out}" "unknown path linux/scripts/tests/fixtures/case/data.json: a recipe reads this test fixture" "named by its trailing parts"
+t_assert_contains "${_out}" "unknown path windows/scripts/tests/Other.Tests.ps1: a recipe reads this Pester suite" "read by a suite passed to -Only"
+t_assert_contains "${_out}" "unknown path deploy/compose.yaml: a recipe reads this compose file"
+
 t_case "a path no entry names fails open to the whole manifest, and says which"
-_change linux/scripts/tests/fixtures/data.json '{}'
+_change config/settings.toml 'x'
 _out="$(_scope)"
 t_assert_contains "${_out}" "scope=full"
 t_assert_contains "${_out}" "selected=2" "full means every entry"
-t_assert_contains "${_out}" "reason=unknown path linux/scripts/tests/fixtures/data.json"
+t_assert_contains "${_out}" "reason=unknown path config/settings.toml: no entry's target or test command names it"
 
 t_case "docs/scripts holds code and data, so a file there is not prose"
 _change docs/scripts/table.json '{}'
