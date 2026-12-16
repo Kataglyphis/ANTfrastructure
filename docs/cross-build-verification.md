@@ -174,17 +174,12 @@ fast (no-build) check in seconds/minutes so whole failure classes are caught
 before a multi-hour QEMU rebuild. All checks run even if one fails; the script
 exits non-zero if any did.
 
-Since 2026-08-08 preflight also validates the stage graph itself (slug
-`stage-graph` — parent refs, dockerfile existence, tag resolution, cycles);
-previously that ran only at build kickoff. The script-tests slug now prints an
+Preflight also validates the stage graph (slug `stage-graph`). The script-tests slug now prints an
 assertion aggregate (`<N> suites, <M> assertions`, `run-tests.sh:31`) — a
 sudden drop in those numbers is the alarm it looks like: the harness fails
 suites that run zero assertions, and the aggregate makes shrinking coverage
-visible. The current figures are deliberately not restated here — they grow
-with every suite that lands, so a stale baseline in this doc would make a real
-collapse read as growth (`run-tests.sh:30` picks a deliberately absurd
-"24 suites, 3 assertions" as its own example for that reason). Read them with
-`bash linux/scripts/tests/run-tests.sh`.
+visible. The figures are not restated here: a stale baseline would make a
+collapse read as growth.
 
 ### The `linux/scripts/tests` suites
 
@@ -211,8 +206,13 @@ pick naming no section fails. A consumer's suite
 sources the same harness through `lib/test-harness.sh`
 ([`shared-script-libraries.md`](shared-script-libraries.md#libtest-harnesssh)).
 
-**A Git Bash host may skip what it cannot host; Linux may not** (CON61,
-2026-10-05). Some suites need what Git Bash lacks: real symlinks, mode bits, a
+No suite may write the host's global git config, where the CI drivers' `safe.directory`
+write lands. The harness, `run-tests.sh` and `verify_mutations.py` each set a private
+`GIT_CONFIG_GLOBAL`; a suite isolating through `HOME` must `env -u` it.
+`test-gitconfig-isolation.sh` proves the three under a fake `HOME`; it misses `--system` and
+a write to `~/.gitconfig` by path.
+
+**A Git Bash host may skip what it cannot host; Linux may not.** Some suites need what Git Bash lacks: real symlinks, mode bits, a
 POSIX `python3`, `jq`. Such a suite says so with `t_skip_unless <what> <cmd…>`
 after sourcing the harness. On Git Bash that prints `SKIP [suite] this host
 lacks <what>` and exits 77, and `run-tests.sh` lists the suite as skipped. On

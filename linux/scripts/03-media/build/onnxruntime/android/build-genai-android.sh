@@ -1,5 +1,18 @@
 #!/usr/bin/env bash
 # build-genai-android.sh <ORT source dir> <install dir> <source-fetch.sh>: GenAI with llguidance against the Android ORT just built (LAI-H6).
+
+say() { printf '[genai-android] %s\n' "$*" >&2; }
+err() { say "ERROR: $*"; exit 1; }
+
+# <ORT source dir> <libonnxruntime.so> <ORT home> <Android ABI>: on Android GenAI's ortlib.cmake reads the ORT AAR layout, not include/ and lib/.
+genai_android_stage_ort() {
+  rm -rf "$3" || err "cannot clear the ORT home $3"
+  mkdir -p "$3/headers" "$3/jni/$4" || err "cannot create the ORT home $3"
+  cp "$1/include/onnxruntime/core/session/"*.h "$3/headers/" || err "no ORT session headers under $1"
+  cp "$2" "$3/jni/$4/libonnxruntime.so" || err "cannot stage $2 for $4"
+}
+
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
 set -euo pipefail
 
 _usage="usage: build-genai-android.sh <ORT source dir> <install dir> <source-fetch.sh>"
@@ -14,9 +27,6 @@ UPSTREAM="${GENAI_INPUTS}/llguidance"
 # The desktop chain's build path: OxidANT's verify_chain_build wants it embedded, as on Linux.
 GENAI_SRC=/opt/onnxruntime-genai
 ORT_HOME=/opt/onnxruntime-genai-android-ort
-
-say() { printf '[genai-android] %s\n' "$*" >&2; }
-err() { say "ERROR: $*"; exit 1; }
 
 case "${ANDROID_ABI}" in
   arm64-v8a) rust_target=aarch64-linux-android clang_target=aarch64-linux-android ;;
@@ -46,10 +56,7 @@ guidance_src="${GENAI_SRC}/.pinned-deps/llguidance"
 ort_source_fetch llguidance - "${guidance_url}" "${guidance_src}" || err "cannot fetch llguidance"
 genai_patch_llguidance_lock "${guidance_src}" "${UPSTREAM}"
 
-# GenAI reads ORT_HOME/include flat; the Android install keeps ORT's source layout.
-rm -rf "${ORT_HOME}" && mkdir -p "${ORT_HOME}/include" "${ORT_HOME}/lib"
-cp "${ORT_SRC}/include/onnxruntime/core/session/"*.h "${ORT_HOME}/include/"
-cp "${INSTALL_DIR}/lib/libonnxruntime.so" "${ORT_HOME}/lib/"
+genai_android_stage_ort "${ORT_SRC}" "${INSTALL_DIR}/lib/libonnxruntime.so" "${ORT_HOME}" "${ANDROID_ABI}"
 
 grep -qx "${rust_target}" < <(rustup target list --installed) || rustup target add "${rust_target}" \
   || err "no Rust std for ${rust_target}, so llguidance cannot build"

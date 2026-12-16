@@ -29,6 +29,83 @@
 - `develop_red.py` reads an issue's mark through one `issue_mark()`, which the guard shares.
 - Six mutants: the repository filter, the full acknowledgement, numbers-only acknowledgement, main guarded, unreadable refuses, and the hook honouring the refusal.
 
+## 2026-12-16 — A repository's submodule digests move in one daily pull request
+
+- The shared preset groups every `third_party/*` submodule digest except the hub pin into one `submodule digests` pull request per repository, opened before 6 am ([dependency-updates.md](docs/dependency-updates.md#submodule-digests-move-in-one-daily-pull-request)). The hub pin keeps its own self-merging pull request, and every repository still clones its submodules.
+- `test-renovate-submodule-group.sh` applies the preset's rules to sample digests; four `renovate.submodule-group-*` mutants prove it.
+
+## 2026-12-16 — CI in three tiers: pull request, nightly, release
+
+- Owner decision 2026-12-16: about 180 queued runs waited on the account's concurrent-job cap, and gates that compute in under a minute waited 80 to 155 minutes for a runner. Tier 1 (a pull request, a push to `develop` or `main`) runs the cheap gates and one fast build; tier 2 (nightly, when `develop` moved) runs every heavy lane; tier 3 (a push to `main`) runs every lane and releases. This replaces the rule that tier 1 has no build ([the rule](docs/branch-and-release-strategy.md#the-rule)).
+- `verify_workflow_conventions.py` gains, through the new `workflow_trigger_checks.py`, `push-scope` (an `on: push` without a branch or tag filter) and `concurrency` (a push or pull request workflow without a group); both armed in every repository, with no census row. `test-workflow-tier-triggers.sh` and seven `workflow-lint.*` mutants prove them.
+- `verify_gate_registry.py` credits a shell gate with the modules its Python helper imports, so `workflow-lint` owns `workflow_trigger_checks.py` (`gate-registry.helper-imports-owned`).
+- `renovate-entrypoint.yml`, `security-audit.yml` and `submodule-pins.yml` get a `hub-` prefixed group: a called workflow sees its caller's `github.workflow`, and every consumer's caller has the same file name.
+- New reusable `codeql.yml` (`languages` and an optional `config-file` input, `build-mode: none`, `codeql-action` v4.39.7 by SHA). The hub runs it Sundays at 03:07 UTC and on a push to `main`; each consumer calls it on its own minute and replaces GitHub's default setup.
+- `default.json`: the ANTfrastructure gitlink PRs come daily before 6am and merge themselves on a green tier 1.
+- `verify_consumer_lanes.py` counts `mutation-gates` and `code-quality-report` as called when a scheduled `nightly.yml` reaches them; three `consumer-lanes.nightly-*` mutants.
+- `mutation-gates.yml` names its upload `mutation-gates-<run id>-<manifest>[-<shard>]`, so a nightly run can call it once per manifest; `test-mutation-workflow.sh` proves two calls get two names.
+
+## [1.0.0] - 2026-12-17
+
+The first release of the hub itself. From here on a tag names a state of the hub that passed every gate; `develop` stays what the family's repositories pin.
+
+- **CI images** for Linux (amd64, arm64, riscv64) and Windows, with the toolchains, SDKs and inference runtimes the family builds on.
+- **Reusable workflows** for builds, tests, security audits, docs and releases ([how to adopt them](docs/adopting-in-a-new-project.md)).
+- **Shared gates**: lint, types, licences, docs prose and a mutation gate that proves the tests can fail.
+- **One docs structure and look** for every repository ([docs site structure](docs/docs-site-structure.md)).
+- **One versioning rule** with a release badge in every README ([versioning](docs/versioning.md)).
+- `release.yml` publishes this and every later version. The sections below are the changes by date.
+
+## 2026-12-16 — `registry_pin_ref` pins an index, not its first child
+
+- `registry-digest.py` took the first entry of `nerdctl manifest inspect --verbose`, which for an index is a child, so `build-addon-image.sh --addon esp --push` pinned `:latest`'s arm64 manifest and stopped with `has no linux/amd64 child`. An index's own digest now comes from the registry, checked against the bytes and the children nerdctl saw; a single manifest pins as before ([failure](docs/addon-images.md#has-no-linuxamd64-child)).
+- The add-on dry run prints the pinned index and each arch's child. `test-registry-digest.sh` drives a loopback registry; six `lib.registry-*` mutants prove it.
+
+## 2026-12-16 — A stale consumer doc-links list becomes a pull request
+
+- The weekly consumer inventory no longer fails when a consumer links a hub page that `consumer-doc-links.txt` does not record. `verify_consumer_inventory.py --doc-links-refresh` writes the list regenerated from every clone, and `linux/scripts/consumer_doc_links_pr.py` opens or updates one pull request from `bot/consumer-doc-links`, or closes it once `develop` is current ([hub pages consumers link](docs/consumer-inventory.md#hub-pages-consumers-link)).
+- A consumer link to a page or heading the hub does not have now fails the run and files the integrity issue; it was a warning.
+- The pull request job needs the `CONSUMER_INVENTORY_TOKEN` secret: a pull request the workflow token opens starts no checks. Without it the job fails before it pushes.
+- `test-consumer-doc-links.sh`, `test-consumer-inventory.sh` and eight new `consumer-inventory.doc-link*` mutants prove it.
+
+## 2026-12-16 — A risky pull request is one that touches a gate, a hook, a workflow or a Dockerfile
+
+- `pr_risk.py` follows the owner's list (decision D1 of the test-tiering plan): a suite or fixture under `linux/scripts/tests/`, `mutations.json`, a `*.census` or an `*.allow` no longer makes a pull request risky. The gate scripts (`linux/scripts/verify*`, `lint-*.sh`, `lib/code-quality.sh`, `docs/scripts/mutation_*.py`) and the harness (`run-tests.sh`, `test-harness.sh`) are named instead, since the old `tests/*` pattern had covered them only by accident. `test-pr-risk.sh` checks both sides, with three new mutants.
+
+## 2026-12-16 — ORT Web's emsdk is pinned and its archives sha256-checked
+
+- `versions.env` pins emsdk for the Media stage's ORT Web build: `ORT_EMSDK_VERSION=4.0.23`, the submodule commit `c0bb220c…`, release `aaa43392…`, node `22.16.0`, and SHA256s of the two linux-x64 archives emsdk installs (owner decision 2026-12-16). Both hashes match an upstream digest: node's `SHASUMS256.txt`, and Google Cloud Storage's MD5 for the release binaries.
+- `lib/emsdk-pin.sh` checks the commit, version, release and node, fetches each archive through `download_verified_file`, and runs `emsdk install` with `EMSDK_KEEP_DOWNLOADS=1` behind a refused proxy. `20-fetch.sh` loses its unchecked `emsdk install latest || true` fallback; `40-build-wasm.sh` refuses to start without the pinned SDK and passes `--emsdk_version`.
+- `bump_versions.py` gains `spec_ort_emsdk`, held with `ONNXRUNTIME_VERSION`. New suite `test-emsdk-pin.sh`; 16 mutants bite.
+
+## 2026-12-16 — Android GenAI reads its ORT from the AAR layout
+
+- The first chain to reach `build-genai-android.sh` (riscv64 autopilot at `d1408c6`) stopped in GenAI's configure: on Android GenAI's `ortlib.cmake` reads `ORT_HOME/headers` and `ORT_HOME/jni/<ABI>`, and the script staged `include/` and `lib/`. `genai_android_stage_ort` now stages the AAR layout for `ANDROID_ABI`; `test-genai-android-ort-layout.sh` checks it, with two mutation entries.
+
+## 2026-12-16 — The Windows complexity gate is green again
+
+- `Invoke-FreeDiskSpace` in `Clear-DiskSpace.ps1` (17) and `Add-SpirvInvariantPosition` in `WindowsSlang.Common.psm1` (26) had grown past the cyclomatic limit of 15, so the nightly's `windows-x64 / lint-and-test` failed. The argument refusals and the SPIR-V instruction split, fact scan and decoration choice are now functions of their own; no limit moved.
+- `DiskCleanup.UserScope.Tests.ps1` no longer fails on a host with a live `buildctl` or a long `TEMP`: every run passes `-AllowDuringBuild`, and the report case reads full paths from `-PlanJson` instead of the cut table.
+
+## 2026-12-16 — The consumer inventory files its issue again
+
+- The weekly inventory's report had grown to 90138 characters, past the 65536 an issue body holds, so filing the integrity issue crashed. `linux/scripts/issue_body.py` now writes the body: the checker's `FAIL` lines first, the report cut at a line, and the run that holds it whole.
+- The failure it tried to file: consumers had added links to six hub anchors that `consumer-doc-links.txt` did not record. The list is regenerated from every family consumer's `develop`.
+
+## 2026-12-16 — The docs-links gate reads BACKLOG.md
+
+- The site renders `BACKLOG.md`, but the source gate `verify_doc_links.py` did not read it. Its moved-section links therefore failed only in the site build, after the merge. The gate now reads it, and two cross-repository section names in it are written out in words.
+
+## 2026-12-16 — `:latest-esp` installs Xtensa Rust 1.100.0.0
+
+- `ESP_RUST_TOOLCHAIN_VERSION` goes from 1.97.0.0 to 1.100.0.0, by owner decision: the esp-hal crates a firmware
+  lock now resolves (esp-sync 0.4, xtensa-lx-rt 0.24) need Rust 1.100. The SBOM and both licence pages follow.
+
+## 2026-12-16 — the rocm image's ORT and MIGraphX plugin name no image path on their run path
+
+- OrchestrANT's AMD bundle failed: the byte-graded chain ORT searched ORT's build tree for `libdnnl.so.3`, and the
+  plugin searched `/opt/rocm`. The DNNL staging now points those entries at `$ORIGIN`; the plugin links no RUNPATH.
+
 ## 2026-12-16 — Renovate clones submodules for every repository
 
 - The shared preset (`default.json`) sets `cloneSubmodules`, by owner decision: a consumer lock that reads a package by path from a submodule (OmniAccelerANT's `pubspec.lock` from ANThology, its firmware `Cargo.lock` files from OxidANT) failed Renovate's artifact update without it. The hub's own `.github/renovate.json` drops its copy and takes the preset's.
@@ -40,6 +117,15 @@
 - `PR verdict` diffs the base. On a risky pull request it requires `preflight` and `pr-mutations` to succeed, and a diff it cannot take counts as risky ([risky pull requests](docs/ci-build-triggers.md#risky-pull-requests)).
 - `test-pr-risk.sh` and nine `linux-lane.pr-risk-*`/`pr-verdict-*` mutants prove it.
 - Develop's red gates on the way: `lib/clone-eol.sh` sources `log-bootstrap.sh`, two Python scripts get the executable bit their shebang needs, and the cmake-format uv export follows the PyYAML 6.0.5 lock.
+
+## 2026-12-16 — The hub's sccache caches em++ behind the launcher
+
+- `shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch`: with the launcher in front of em++, sccache probed it with `em++ -E`, whose `EM_COMPILER_WRAPPER` sccache inherited the server's `SCCACHE_START_SERVER=1` and exited, so every ORT Web compile failed with `Compiler not supported: ""` and the bypass gate failed media. The detection probes now drop the server's two start-up variables. emcc and em++ key as clang with a version naming clang and Emscripten, `-s NAME=VALUE` is an argument rather than a second input, and `EMCC_CFLAGS` and `EMCC_STRICT` are hashed. No upstream change covered either part; the upstream text is drafted, not filed.
+- The CMake launcher stays in front of em++; PR #837's unset is not taken. `sccache-launcher.sh` clears `EM_COMPILER_WRAPPER` for an emcc or em++ it wraps; emcc's link-time system-library builds keep the wrapper. With both layers on one server, ORT Web's `-j32` build deadlocked at 676 executed requests: the em++ compiles held all 32 server job tokens while their inner clang calls waited for one. On a small project the nested layer only stored each object twice. Measured on the small project below, with a fresh emscripten cache and a warm sccache: 21.8 s without the wrapper, 17.6 s with it (122 system-library hits), 32.2 s with `EMCC_BATCH_BUILD=0` (1347 hits), so batching stays on.
+- `SCCACHE_BUILD_ID` and `SCCACHE_LINUX_VERSION` move to `0.21.0-3d067ce-iwithsysroot-plainasm-emcc`.
+- `sccache-release.yml` (run 49811918270) published `sccache-v0.21.0-3d067ce-iwithsysroot-plainasm-emcc` with `--latest=false`, and the three Linux sha256 pins move to its archives, each checked against `SHA256SUMS` and fetched again by the installer's URL; the x86_64 binary prints `sccache 0.21.0+3d067ce.iwithsysroot.plainasm.emcc` and passes the small emcmake project (3 hits warm, no unsupported compiler).
+- Tests: seven sccache library tests in the patch (757 pass), `test-sccache-hub-build.sh` checks the fix is in `0003`, `test-sccache-launcher.sh` the cleared wrapper, `test-onnx-wasm-passes.sh` that every pass keeps the CMake launcher. Four new mutants, four re-pointed.
+- Proven here with emsdk 4.0.23: a CMake project of two library sources, one with `-s DISABLE_EXCEPTION_CATCHING=0`, and an executable failed every em++ compile behind the launcher on the two-patch build; with `0003` its 3 compiles miss, then hit. ORT Web 1.31.1's pass-1 configure plus `onnxruntime_common` and `onnxruntime_mlas`, each pass on a fresh build tree and emscripten cache, through the hub launcher: the two-patch build bypassed the cache on all 290 em++ compiles of each pass; with `0003`, 410 misses cold and 410 hits warm, no bypass, and the warm pass took 164 s instead of 268 s. 158 batched system-library calls stay not cacheable either way.
 
 ## 2026-12-16 — Batch 2: five branches merged onto develop
 
@@ -85,6 +171,10 @@
 ## 2026-12-16 — Two image steps mount what their apt retry needs
 
 - `Dockerfile.slim` and `Dockerfile.nvidia` mounted `ubuntu-mirror.sh` without `platform.sh`, so `is_truthy` was undefined there and the fast-mirror switch did nothing. `test-layer-order.sh` is green again, and with it four mutation entries of the nightly.
+
+## 2026-12-16 — The mutation gate runs in twelve shards
+
+- Shards 4 and 5 of nine hit their 30-minute limit in nightly run 49778992787; shard 5 had proved 1,119 of its 1,124 entries. Five others took 27 to 29 minutes. `linux-x64.yml` now splits the same plan twelve ways, which brings a job back under the 24 minutes [the gate's page](docs/mutation-gate.md#the-shard-plan) asks for.
 
 ## 2026-12-16 — The launcher drops its plain-assembler waiver
 

@@ -874,8 +874,8 @@
  {
   "id": "shellcheck.extensionless-arm",
   "target": "linux/scripts/lint-shell.sh",
-  "find": "    *)\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
-  "replace": "    *)\n      continue\n      # No extension at all — admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "find": "    *)\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "replace": "    *)\n      continue\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "without the extension-less arm the live commit hook is linted by nothing, and the scan reports 'no shell scripts to check' -- a miss that looks like a pass"
  },
@@ -1333,7 +1333,7 @@
   "find": "            if m.group(\"sec\") in have:\n                continue",
   "replace": "            if True:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "a bare (§ 1a) pointing at no section must be caught, not merely counted"
+  "why": "a bare (\u00a7 1a) pointing at no section must be caught, not merely counted"
  },
  {
   "id": "doc-links.git-free-floor",
@@ -1350,6 +1350,14 @@
   "replace": "    return asked",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
   "why": "git check-ignore never reports a TRACKED file and .gitignore re-admits dated run dirs, so trusting git alone puts 66 model-output files back in the scan -- which is how 28280c43 turned the gate red"
+ },
+ {
+  "id": "gate-registry.helper-imports-owned",
+  "target": "linux/scripts/verify_gate_registry.py",
+  "find": "    return files + [m for m in dict.fromkeys(nested) if m not in files]",
+  "replace": "    return files",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "a shell gate's Python helper splits into modules, and their mutants must still credit the gate"
  },
  {
   "id": "gate-registry.new-unproven",
@@ -1410,8 +1418,8 @@
  {
   "id": "gate-registry.imported-module-mutations",
   "target": "linux/scripts/verify_gate_registry.py",
-  "find": "    return [rel] + imported_modules(rel, text)",
-  "replace": "    return [rel]",
+  "find": "    files = [rel] + imported_modules(rel, text) + helpers",
+  "replace": "    files = [rel] + helpers",
   "test": "bash linux/scripts/tests/test-gate-registry.sh",
   "why": "a mutation on an imported sibling module can prove the importer, so the import scan must feed the attribution"
  },
@@ -3090,7 +3098,7 @@
  {
   "id": "pre-commit.fast-tier-aborts",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED — fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
+  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED \u2014 fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
   "replace": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || true",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "a failing fast gate must REFUSE the commit, not print and continue"
@@ -3706,7 +3714,7 @@
  {
   "id": "pre-commit.pinned-shellcheck-or-refuse",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck — see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
+  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck \u2014 see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
   "replace": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || _sc_bin=shellcheck",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
   "why": "with no pinned binary the hook must REFUSE; falling back to whatever shellcheck PATH offers lints the commit against an unknown version and calls it green"
@@ -3730,8 +3738,8 @@
  {
   "id": "gate-registry.shell-out-ownership",
   "target": "linux/scripts/verify_gate_registry.py",
-  "find": "    return [rel] + imported_modules(rel, text) + shelled_out(rel, text)",
-  "replace": "    return [rel] + imported_modules(rel, text)",
+  "find": "imported_modules(rel, text) + helpers + loaded(rel, text)",
+  "replace": "imported_modules(rel, text) + loaded(rel, text)",
   "test": "bash linux/scripts/tests/test-gate-registry.sh",
   "why": "a .sh gate imports nothing, so without the shell-out its helper -- extract_embedded_python.py under python-lint -- belongs to no row and its mutation is credited to nobody"
  },
@@ -4594,8 +4602,8 @@
  {
   "id": "mutations.push-stale-check-aborts",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "  echo \"pre-push: a recorded mutation no longer applies — re-point or delete it\" >&2\n  exit 1",
-  "replace": "  echo \"pre-push: a recorded mutation no longer applies — re-point or delete it\" >&2\n  exit 0",
+  "find": "  echo \"pre-push: a recorded mutation no longer applies \u2014 re-point or delete it\" >&2\n  exit 1",
+  "replace": "  echo \"pre-push: a recorded mutation no longer applies \u2014 re-point or delete it\" >&2\n  exit 0",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a rotted manifest entry must STOP the push; printing and pushing anyway is the state this hook was written to end"
  },
@@ -4650,8 +4658,8 @@
  {
   "id": "gate-registry.loaded-files-owned",
   "target": "linux/scripts/verify_gate_registry.py",
-  "find": "shelled_out(rel, text) + loaded(rel, text)",
-  "replace": "shelled_out(rel, text)",
+  "find": "+ helpers + loaded(rel, text)",
+  "replace": "+ helpers",
   "test": "bash linux/scripts/tests/test-gate-registry.sh",
   "why": "a gate whose subject is a PowerShell module or a .json would own nothing it reads, so its recipes would credit no gate"
  },
@@ -5226,8 +5234,8 @@
  {
   "id": "arg-consistency.gcc-literal-drift-fatal",
   "target": "linux/scripts/01-core/verify-arg-consistency.sh",
-  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
-  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  ≠  expected ${_var} default ${_want}\"",
+  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
+  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"",
   "test": "bash linux/scripts/tests/test-arg-consistency.sh",
   "why": "these ~25 sites all name the same /opt/gcc-<ver> toolchain, so unlike the generic scan there is no legitimate divergence to be advisory about"
  },
@@ -5549,7 +5557,7 @@
   "find": "            if SECTION_SIGN in line:\n                continue",
   "replace": "            if False:\n                continue",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
-  "why": "`page.md § Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
+  "why": "`page.md \u00a7 Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
  },
  {
   "id": "doc-links.header-stale-row",
@@ -12222,10 +12230,10 @@
  {
   "id": "mutations.ci-shards-cover-the-manifest",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8]",
-  "replace": "        shard: [0, 1, 2, 3, 4, 5, 6, 7]",
+  "find": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]",
+  "replace": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
-  "why": "a matrix that stops short of N-1 leaves a ninth of the manifest proven by nobody, green"
+  "why": "a matrix that stops short of N-1 leaves a twelfth of the manifest proven by nobody, green"
  },
  {
   "id": "mutations.ci-preflight-skips-the-slug",
@@ -16161,7 +16169,7 @@
   "find": "    return tail[:1].upper() + tail[1:] if PLATFORM.match(head) else head",
   "replace": "    return head",
   "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
-  "why": "Linux x64 · mutation gates is labelled by what it does, not where"
+  "why": "Linux x64 \u00b7 mutation gates is labelled by what it does, not where"
  },
  {
   "id": "lint-gates.readme-badges-table-build-tail-dropped",
@@ -17158,8 +17166,8 @@
  {
   "id": "docs-site.publish-no-tolerance",
   "target": ".github/workflows/build-docs.yml",
-  "find": "      - name: 📂 Sync files to domain\n",
-  "replace": "      - name: 📂 Sync files to domain\n        continue-on-error: true\n",
+  "find": "      - name: \ud83d\udcc2 Sync files to domain\n",
+  "replace": "      - name: \ud83d\udcc2 Sync files to domain\n        continue-on-error: true\n",
   "test": "bash linux/scripts/tests/test-docs-site.sh",
   "why": "a publish that may fail is a site that stops updating while the lane stays green"
  },
@@ -35563,7 +35571,7 @@
  {
   "id": "packaging.gpu-receipt-windows-device-names",
   "target": "shared/python/gpu_artifact_receipt.py",
-  "find": "for digit in \"¹²³\"",
+  "find": "for digit in \"\u00b9\u00b2\u00b3\"",
   "replace": "for digit in \"\"",
   "test": "python3 shared/python/tests/test_gpu_artifact_receipt.py",
   "why": "Windows COM and LPT aliases with superscript digits must not be accepted as portable names"
@@ -36539,8 +36547,8 @@
  {
   "id": "workflow-lint.sha-pin-composite",
   "target": "linux/scripts/verify_workflow_conventions.py",
-  "find": "if is_action and name in (\"job-timeout\", \"permissions\", \"run-filter\"):",
-  "replace": "if is_action and name in (\"job-timeout\", \"permissions\", \"run-filter\", \"sha-pin\"):",
+  "find": "WORKFLOW_ONLY = frozenset({\"job-timeout\", \"permissions\", \"run-filter\", \"push-scope\", \"concurrency\"})",
+  "replace": "WORKFLOW_ONLY = frozenset({\"job-timeout\", \"permissions\", \"run-filter\", \"push-scope\", \"concurrency\", \"sha-pin\"})",
   "test": "bash linux/scripts/tests/test-workflow-sha-pin.sh",
   "why": "the hub's composite actions run inside every consumer job, so their uses: lines need the same pin"
  },
@@ -38763,8 +38771,8 @@
  {
   "id": "script-tests.private-tmpdir",
   "target": "linux/scripts/tests/run-tests.sh",
-  "find": "  oj_add env \"TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}\" bash \"${suite}\"\n",
-  "replace": "  oj_add bash \"${suite}\"\n",
+  "find": " \"TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}\" \"GIT_CONFIG_GLOBAL=",
+  "replace": " \"GIT_CONFIG_GLOBAL=",
   "test": "bash linux/scripts/tests/test-run-tests.sh",
   "why": "without a TMPDIR of its own a suite's leak lands where nothing can attribute it"
  },
@@ -40139,8 +40147,8 @@
  {
   "id": "mutations.private-test-cache",
   "target": "docs/scripts/verify_mutations.py",
-  "find": "        env[\"XDG_CACHE_HOME\"] = cache\n",
-  "replace": "        pass\n",
+  "find": "env.update(XDG_CACHE_HOME=cache, ",
+  "replace": "env.update(",
   "test": "bash linux/scripts/tests/test-mutation-cache.sh",
   "why": "concurrent Unix test commands must not write the same PowerShell startup cache"
  },
@@ -49928,7 +49936,7 @@
  {
   "id": "onnx-ep-amdgpu.build-tree-rpath-options",
   "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
-  "find": "    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON\n",
+  "find": "    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF\n",
   "replace": "",
   "why": "without the build-tree options CMake pads the module's RUNPATH with an empty entry, which glibc reads as the current directory",
   "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
@@ -65309,7 +65317,7 @@
   "find": "assert invocation['GPU_layers_matched'] == parent['matched_GPU_layers_and_diffIDs'], 'NVIDIA Android GPU coverage differs'",
   "replace": "pass",
   "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
-  "why": "The Android profile retains the Media receipt’s matched GPU ancestry."
+  "why": "The Android profile retains the Media receipt\u2019s matched GPU ancestry."
  },
  {
   "id": "compiler-llvm-tools.nvidia-android-disk",
@@ -65742,6 +65750,62 @@
   "replace": "        if False:",
   "test": "bash linux/scripts/tests/test-workflow-run-filters.sh",
   "why": "a filter that matches no workflow name never triggers, and the retry it guards silently never ran"
+ },
+ {
+  "id": "workflow-lint.push-scope-checker",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "    \"push-scope\": check_push_scope,\n",
+  "replace": "    \"push-scope\": lambda rel, doc: [],\n",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "an unfiltered push runs every feature-branch commit twice beside its pull request"
+ },
+ {
+  "id": "workflow-lint.push-scope-paths-no-filter",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "PUSH_SCOPE_KEYS = (\"branches\", \"branches-ignore\", \"tags\", \"tags-ignore\")",
+  "replace": "PUSH_SCOPE_KEYS = (\"branches\", \"branches-ignore\", \"tags\", \"tags-ignore\", \"paths\")",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a paths filter still runs on every branch, so it does not scope the push"
+ },
+ {
+  "id": "workflow-lint.push-scope-scalar-trigger",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "        return {on: (None, num)}",
+  "replace": "        return {}",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "`on: push` is the commonest unfiltered spelling, so the scalar form must be read"
+ },
+ {
+  "id": "workflow-lint.concurrency-checker",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "    \"concurrency\": check_concurrency,\n",
+  "replace": "    \"concurrency\": lambda rel, doc: [],\n",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a superseded run without a group keeps a runner the saturated account queue needs"
+ },
+ {
+  "id": "workflow-lint.concurrency-every-job",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "    if jobs and all(isinstance(job, dict) and \"concurrency\" in job",
+  "replace": "    if jobs and any(isinstance(job, dict) and \"concurrency\" in job",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "one job without a group still queues every superseded run"
+ },
+ {
+  "id": "workflow-lint.concurrency-exempt-triggers",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "QUEUEING_EVENTS = (\"push\", \"pull_request\")",
+  "replace": "QUEUEING_EVENTS = (\"push\", \"pull_request\", \"workflow_call\", \"schedule\", \"workflow_dispatch\")",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a top-level group on a workflow_call-only workflow deadlocks with its caller"
+ },
+ {
+  "id": "workflow-lint.tier-checks-always-armed",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\"})",
+  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\"})",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "the two checks have no census, so unarmed they would report and pass for ever"
  },
  {
   "id": "lib.iwyu-skips-module-units",
@@ -73392,6 +73456,30 @@
   "why": "every repository runs the lint gates; a tree with no lint-gates call must fail"
  },
  {
+  "id": "consumer-lanes.nightly-wires-tier-two",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    return set(EVENTS) <= got or (lane in NIGHTLY_LANES and name in nightly)",
+  "replace": "    return set(EVENTS) <= got",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
+  "why": "tier 2 runs mutation-gates and code-quality-report from the nightly run, not on push and pull_request"
+ },
+ {
+  "id": "consumer-lanes.nightly-tier-two-only",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    return set(EVENTS) <= got or (lane in NIGHTLY_LANES and name in nightly)",
+  "replace": "    return set(EVENTS) <= got or name in nightly",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
+  "why": "a tier-1 lane moved to the nightly run leaves pull requests ungated"
+ },
+ {
+  "id": "consumer-lanes.nightly-needs-schedule",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    if \"schedule\" not in flows.get(NIGHTLY, (set(), []))[0]:",
+  "replace": "    if NIGHTLY not in flows:",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
+  "why": "a nightly.yml with no schedule never runs, so it wires nothing"
+ },
+ {
   "id": "consumer-lanes.code-quality-report-always",
   "target": "linux/scripts/verify_consumer_lanes.py",
   "find": "need = {\"lint-gates\": \"every repository\", \"code-quality-report\": \"every repository\"}",
@@ -73514,8 +73602,8 @@
  {
   "id": "consumer-lanes.needs-push-and-pull-request",
   "target": "linux/scripts/verify_consumer_lanes.py",
-  "find": "good = sorted(name for name, got in found[lane].items() if set(EVENTS) <= got)",
-  "replace": "good = sorted(name for name, got in found[lane].items() if got & set(EVENTS))",
+  "find": "    return set(EVENTS) <= got or",
+  "replace": "    return bool(got & set(EVENTS)) or",
   "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
   "why": "a lane on push alone leaves every pull request ungated"
  },
@@ -73538,7 +73626,7 @@
  {
   "id": "consumer-lanes.allow-called-now-stale",
   "target": "linux/scripts/verify_consumer_lanes.py",
-  "find": "        elif any(set(EVENTS) <= got for got in found[lane].values()):\n",
+  "find": "        elif any(wired(lane, name, got, nightly) for name, got in found[lane].items()):\n",
   "replace": "        elif False:\n",
   "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k allow",
   "why": "a row whose lane is called now would hide that lane's removal later"
@@ -73614,6 +73702,46 @@
   "replace": "return 0",
   "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
   "why": "an output tree with the DNNL EP must get the libdnnl.so.3 it links"
+ },
+ {
+  "id": "onnx-ep-amdgpu.link-path-run-path",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF",
+  "replace": "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "the link path puts /opt/rocm and the ORT lib dir on the module's RUNPATH, which a relocatable bundle refuses for the byte-graded plugin"
+ },
+ {
+  "id": "onnx-ep-amdgpu.closure-without-ort-dir",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "plugin_ep_verify_library \"$1\" mgxep_closure_with_ort; }",
+  "replace": "plugin_ep_verify_library \"$1\" mgxep_closure_ok; }",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "with no RUNPATH the closure check must search the chain ORT's lib dir, as the image's 000-onnxruntime.conf does"
+ },
+ {
+  "id": "ort-chain.dnnl-installed-run-path-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "  onnx_dnnl_origin_run_paths \"${prefix}\" \"$3/lib\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "an installed ORT library must not keep the build tree's oneDNN dir on its RUNPATH"
+ },
+ {
+  "id": "ort-chain.dnnl-wheel-run-path-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "  onnx_dnnl_origin_run_paths \"$1\" \"$2/onnxruntime/capi\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the DNNL wheel's libraries must search $ORIGIN, never the build tree a bundle refuses"
+ },
+ {
+  "id": "ort-chain.dnnl-run-path-not-origin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "entry=\"\\$ORIGIN\" hit=0",
+  "replace": "entry=\"$1/lib\" hit=0",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the build tree's oneDNN entry must become $ORIGIN, where libdnnl.so.3 is staged"
  },
  {
   "id": "ort-chain.dnnl-texts-dropped",
@@ -80917,8 +81045,8 @@
  {
   "id": "sccache.hub-build-id-names-the-rev",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm",
-  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot-plainasm",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot-plainasm-emcc",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "a release named for one rev but built from another hides which sccache the images run"
  },
@@ -80941,7 +81069,7 @@
  {
   "id": "sccache.linux-installs-the-hub-build",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
+  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
   "replace": "SCCACHE_LINUX_VERSION=0.21.0",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "mozilla's 0.21.0 refuses every emcc compile, so the wasm build would run uncached"
@@ -80949,16 +81077,16 @@
  {
   "id": "sccache.hub-build-id-names-each-patch",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
-  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm-emcc\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "a release whose id leaves out a patch hides that the images run it"
  },
  {
   "id": "sccache.hub-build-id-patch-order",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
-  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-plainasm-iwithsysroot\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-plainasm-iwithsysroot",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm-emcc\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-emcc-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-emcc-plainasm",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "the label words follow git am's patch order, so one id names one patch series"
  },
@@ -80969,6 +81097,38 @@
   "replace": "ColorMode::Auto => true,",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "clang leaves the colour flag unused on a plain .s, and emcc's -Werror system libraries then fail"
+ },
+ {
+  "id": "sccache.hub-emcc-detection-drops-start-server",
+  "target": "shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch",
+  "find": "+    &[\"SCCACHE_START_SERVER\", \"SCCACHE_STARTUP_NOTIFY\"];",
+  "replace": "+    &[\"SCCACHE_STARTUP_NOTIFY\"];",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "a nested sccache under emcc's EM_COMPILER_WRAPPER takes SCCACHE_START_SERVER=1 as a command, and every em++ compile behind the launcher bypasses the cache"
+ },
+ {
+  "id": "sccache.hub-emcc-setting-takes-its-value",
+  "target": "shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch",
+  "find": "take_arg!(\"-s\", OsString, CanBeSeparated, PassThrough),",
+  "replace": "flag!(\"-s\", PassThroughFlag),",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "ORT Web's `-s WASM_LEGACY_EXCEPTIONS=0` would read as a second input, and its compiles go uncached"
+ },
+ {
+  "id": "sccache.launcher-clears-emcc-wrapper",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  emcc | em++ | emcc.py | em++.py) export EM_COMPILER_WRAPPER= ;;",
+  "replace": "  emcc-never) export EM_COMPILER_WRAPPER= ;;",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "an em++ compile behind the launcher would cache its object twice, once more through emcc's own wrapper"
+ },
+ {
+  "id": "sccache.wasm-keeps-the-cmake-launcher",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "export EM_COMPILER_WRAPPER\n",
+  "replace": "export EM_COMPILER_WRAPPER\nunset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER\n",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "ORT Web's em++ compiles would leave the compiler cache's one path, and the build would stop proving the hub sccache's emcc patch"
  },
  {
   "id": "sccache.install-id-takes-a-label-per-patch",
@@ -81032,7 +81192,7 @@
   "find": "  mutations:\n    # A pull request proves only its own entries, in pr-mutations.\n    if: github.event_name != 'pull_request'\n",
   "replace": "  mutations:\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
-  "why": "nine mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
+  "why": "twelve mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
  },
  {
   "id": "linux-lane.hub-callable",
@@ -81065,6 +81225,22 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "without develop pushes the hub's develop site would never be published again"
+ },
+ {
+  "id": "release.hub-docs-after-version",
+  "target": ".github/workflows/release.yml",
+  "find": "    needs: version\n",
+  "replace": "    needs: []\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to main without a new version would still publish the site before the check stops it"
+ },
+ {
+  "id": "release.hub-source-only",
+  "target": ".github/workflows/release.yml",
+  "find": "      source-only: true\n",
+  "replace": "      source-only: false\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the hub uploads no files, so the publish job would fail on an empty release"
  },
  {
   "id": "release.hub-nightly-local-gate",
@@ -81101,7 +81277,7 @@
  {
   "id": "release.hub-nightly-retried",
   "target": ".github/workflows/retry-disk-refusal.yml",
-  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly · develop when it moved\"\n",
+  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly \u00b7 develop when it moved\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "a disk refusal in the nightly docs lane would leave develop red until the next night"
@@ -82867,6 +83043,30 @@
   "why": "a required check that never reported proved nothing"
  },
  {
+  "id": "linux-lane.pr-risk-gate-scripts",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \"linux/scripts/verify[-_]*.py\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a gate edit read as safe skips the full preflight that would show it vacuous"
+ },
+ {
+  "id": "linux-lane.pr-risk-test-harness",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \"linux/scripts/tests/test-harness.sh\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a broken harness can turn every suite green, so it needs the full preflight"
+ },
+ {
+  "id": "linux-lane.pr-risk-suites-not-risky",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \"linux/scripts/tests/run-tests.sh\",\n",
+  "replace": "    \"linux/scripts/tests/*\",\n",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "the owner narrowed risky to gates, hooks, workflows and Dockerfiles; a plain suite change takes the fast tier"
+ },
+ {
   "id": "linux-lane.pr-verdict-risky-needs-preflight",
   "target": "linux/scripts/pr-verdict.sh",
   "find": "'.preflight.result == \"success\" and .[\"pr-mutations\"]",
@@ -83857,5 +84057,349 @@
   "replace": "; }",
   "test": "bash linux/scripts/tests/test-chain-latest.sh",
   "why": "a running family unit owns the worktree; a :latest start must not reset it"
+ },
+ {
+  "id": "consumer-inventory.doc-link-stale-fails-without-refresh",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        return broken + stale\n",
+  "replace": "        return broken\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a run that is not refreshing the list has nowhere else to report a link it lacks"
+ },
+ {
+  "id": "consumer-inventory.doc-link-broken-fails-on-refresh",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    return broken\n\n\ndef main",
+  "replace": "    return []\n\n\ndef main",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a consumer link to a hub page that does not exist is a real defect; the refresh must not turn it green"
+ },
+ {
+  "id": "consumer-inventory.doc-link-broken-never-refreshed",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        scanned[spec[\"name\"]] = targets - bad\n",
+  "replace": "        scanned[spec[\"name\"]] = targets\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a refreshed list recording a broken link would turn the hub's doc-links gate red on the bot's pull request"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-token-required",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "    if not os.environ.get(\"GH_TOKEN\"):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a pull request the workflow token opens starts no checks, so it can never merge past the required PR verdict"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-current-list-pushes-nothing",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "    if Path(LIST).read_text(encoding=\"utf-8\") == fresh:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a current list must not open an empty pull request every week"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-current-list-closes-stale-pr",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "        if number:\n            run([\"gh\", \"pr\", \"close\"",
+  "replace": "        if False:\n            run([\"gh\", \"pr\", \"close\"",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "an open pull request holding an outdated list must not stay mergeable once develop is current"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-rerun-updates-one-pr",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "    if number:\n        run([\"gh\", \"pr\", \"edit\"",
+  "replace": "    if False:\n        run([\"gh\", \"pr\", \"edit\"",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a rerun updates the one open pull request instead of opening a second"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-pushes-only-the-fixed-branch",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "f\"HEAD:refs/heads/{args.branch}\"",
+  "replace": "f\"HEAD:refs/heads/{args.base}\"",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "develop changes only through the reviewed pull request, never by a bot push"
+ },
+ {
+  "id": "lib.emsdk-pin-sha256-gate",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "download_verified_file \"${url}\" \"${sha}\" \"${dir}/downloads/${name}\" || return 1",
+  "replace": "download_file \"${url}\" \"${dir}/downloads/${name}\" || return 1",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "every emsdk archive is checked against its versions.env sha256 before emsdk sees it"
+ },
+ {
+  "id": "lib.emsdk-pin-offline-proxy",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "ORT_EMSDK_NO_NETWORK=\"http://127.0.0.1:9\"",
+  "replace": "ORT_EMSDK_NO_NETWORK=\"\"",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "emsdk runs behind a refused proxy, so a download of its own fails instead of fetching unverified"
+ },
+ {
+  "id": "lib.emsdk-pin-keep-downloads",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "export EMSDK_KEEP_DOWNLOADS=1 http_proxy",
+  "replace": "export EMSDK_KEEP_DOWNLOADS= http_proxy",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "without EMSDK_KEEP_DOWNLOADS emsdk re-downloads over the verified archives"
+ },
+ {
+  "id": "lib.emsdk-pin-commit",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if [ \"${head}\" != \"${ORT_EMSDK_COMMIT}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the emsdk submodule must sit at the pinned full commit"
+ },
+ {
+  "id": "lib.emsdk-pin-release",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if found != release:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the pinned version must map to the pinned release, whose archive the sha256 covers"
+ },
+ {
+  "id": "lib.emsdk-pin-node",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if f\"node-{node}-64bit\" not in uses:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the SDK must install the node whose archive the sha256 covers"
+ },
+ {
+  "id": "lib.emsdk-pin-arch",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if [ \"${machine}\" != x86_64 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "a host with no pinned archives refuses instead of letting emsdk pick unpinned ones"
+ },
+ {
+  "id": "lib.emsdk-pin-sha-format",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "    && pin_format_ok ORT_EMSDK_WASM_BINARIES_LINUX_X64_SHA256 '^[0-9a-f]{64}$' 'a sha256'",
+  "replace": "    && true",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "a malformed or empty checksum pin refuses before any fetch"
+ },
+ {
+  "id": "lib.emsdk-pin-ready-installed",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "ort_emsdk_load_pins && ort_emsdk_checkout_ok \"$1\" && ort_emsdk_installed_ok \"$1\" || return 1",
+  "replace": "ort_emsdk_load_pins && ort_emsdk_checkout_ok \"$1\" || return 1",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the WASM step needs the pinned SDK already installed, or build.py's emsdk install would fetch"
+ },
+ {
+  "id": "lib.emsdk-pin-archive-cleanup",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "while IFS=' ' read -r url sha name; do rm -f \"${dir}/downloads/${name}\"; done <<< \"${archives}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the kept archives must not stay in the media layer"
+ },
+ {
+  "id": "lib.onnx-wasm-emsdk-ready",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "ort_emsdk_ready \"${EMSDK_DIR}\" || err",
+  "replace": ": \"${EMSDK_DIR}\" || err",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "no WASM pass runs before the pinned, verified emsdk is confirmed installed"
+ },
+ {
+  "id": "lib.onnx-wasm-emsdk-version-arg",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "  \"--emsdk_version\" \"${ORT_EMSDK_VERSION}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "build.py installs the pinned emsdk version, not its own default"
+ },
+ {
+  "id": "lib.onnx-fetch-emsdk-verified-install",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "ort_emsdk_install \"${EMSDK_DIR}\" || err",
+  "replace": "(cd \"${EMSDK_DIR}\" && ./emsdk install latest) || err",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the fetch step installs emsdk only through the verified installer"
+ },
+ {
+  "id": "lib.emsdk-pin-node-sha256-pinned",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "ORT_EMSDK_NODE_LINUX_X64_SHA256=f4cb75bb036f0d0eddf6b79d9596df1aaab9ddccd6a20bf489be5abe9467e84e",
+  "replace": "ORT_EMSDK_NODE_LINUX_X64_SHA256=",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "each emsdk archive keeps a sha256 pin in versions.env"
+ },
+ {
+  "id": "lib.bump-ort-emsdk-submodule-is-tag",
+  "target": "docs/scripts/bump_images.py",
+  "find": "if commit != bv.ls_remote_tag_commit(\"emscripten-core/emsdk\", version):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "a bump takes ORT's submodule commit only when it is emsdk's tag"
+ },
+ {
+  "id": "lib.bump-ort-emsdk-wasm-md5",
+  "target": "docs/scripts/bump_images.py",
+  "find": "f\"{EMSDK_ARCHIVES}linux/{release}/wasm-binaries.tar.xz\", \"md5\", wasm_md5)",
+  "replace": "f\"{EMSDK_ARCHIVES}linux/{release}/wasm-binaries.tar.xz\", \"md5\", \"\")",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the release binaries' sha256 is taken only when GCS's published md5 matches"
+ },
+ {
+  "id": "lib.genai-android-ort-aar-lib-dir",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-genai-android.sh",
+  "find": "cp \"$2\" \"$3/jni/$4/libonnxruntime.so\"",
+  "replace": "mkdir -p \"$3/lib\" && cp \"$2\" \"$3/lib/libonnxruntime.so\"",
+  "test": "bash linux/scripts/tests/test-genai-android-ort-layout.sh",
+  "why": "GenAI's Android cmake reads ORT from jni/<ABI>/; a desktop lib/ fails its configure"
+ },
+ {
+  "id": "lib.genai-android-ort-aar-headers",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-genai-android.sh",
+  "find": "\"$3/headers/\" || err",
+  "replace": "\"$3/\" || err",
+  "test": "bash linux/scripts/tests/test-genai-android-ort-layout.sh",
+  "why": "GenAI's Android cmake reads the ORT headers from headers/"
+ },
+ {
+  "id": "consumer-inventory.issue-body-oversized-report-cut",
+  "target": "linux/scripts/issue_body.py",
+  "find": "    if units(body) <= limit:\n        return body",
+  "replace": "    if True:\n        return body",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "an uncut 90k-character report made GitHub refuse the issue, so the reporter crashed and nobody heard of the failure"
+ },
+ {
+  "id": "consumer-inventory.issue-body-counts-utf16-units",
+  "target": "linux/scripts/issue_body.py",
+  "find": "return len(text.encode(\"utf-16-le\")) // 2",
+  "replace": "return len(text)",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "GitHub counts UTF-16 units; counting code points lets astral characters push a body past the limit"
+ },
+ {
+  "id": "consumer-inventory.issue-body-findings-lead",
+  "target": "linux/scripts/issue_body.py",
+  "find": "if line.startswith((\"FAIL\", \"CONSUMER INVENTORY FAILED\"))]",
+  "replace": "if False]",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "the FAIL lines are not in the report; a cut report without them hides why the run is red"
+ },
+ {
+  "id": "doc-links.backlog-is-a-site-page",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "\"CHANGELOG.md\", \"BACKLOG.md\")",
+  "replace": "\"CHANGELOG.md\")",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "the docs site renders BACKLOG.md and refuses its dead anchors; a source gate that skips it let five moved-section links through to a failed publish"
+ },
+ {
+  "id": "gate-fixture.harness-isolates-global-gitconfig",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  GIT_CONFIG_GLOBAL=\"$(t_mktemp)\" && export GIT_CONFIG_GLOBAL",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "without the harness's private global config every suite that reaches a safe.directory write grows the host's ~/.gitconfig"
+ },
+ {
+  "id": "script-tests.run-tests-isolates-global-gitconfig",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": " \"GIT_CONFIG_GLOBAL=${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig\" bash \"${suite}\"",
+  "replace": " bash \"${suite}\"",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "a suite that does not source the harness gets its private global config only from run-tests.sh"
+ },
+ {
+  "id": "mutations.runner-isolates-global-gitconfig",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "GIT_CONFIG_GLOBAL=env.get(\"GIT_CONFIG_GLOBAL\") or os.path.join(cache, \"gitconfig\"))",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "a recipe's test command runs outside run-tests.sh, so the mutation runner isolates the global config itself"
+ },
+ {
+  "id": "lib.registry-digest-first-child",
+  "target": "linux/scripts/01-core/registry-digest.py",
+  "find": "    if len(entries) == 1 and not descriptors[0].get(\"platform\"):\n        print(children[0])",
+  "replace": "    if True:\n        print(children[0])",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "the shipped defect: an index pinned as its first child, a manifest with no children, so the add-on builder finds no linux/amd64 child"
+ },
+ {
+  "id": "lib.registry-digest-one-child-index",
+  "target": "linux/scripts/01-core/registry-digest.py",
+  "find": "    if len(entries) == 1 and not descriptors[0].get(\"platform\"):",
+  "replace": "    if len(entries) == 1:",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "nerdctl prints a one-child index as one descriptor, so only its platform tells it from a single manifest"
+ },
+ {
+  "id": "lib.registry-digest-announced-unchecked",
+  "target": "linux/scripts/01-core/registry-digest.py",
+  "find": "    if announced and announced != digest:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "the pin is the sha256 of the bytes the registry served; a header that disagrees is refused, not trusted"
+ },
+ {
+  "id": "lib.registry-digest-moved-unchecked",
+  "target": "linux/scripts/01-core/registry-digest.py",
+  "find": "        if missing:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "a tag re-pushed between the nerdctl read and the registry read would pin an index the children check never saw"
+ },
+ {
+  "id": "lib.registry-pin-ref-passes-reference",
+  "target": "linux/scripts/01-core/digest-pinning.sh",
+  "find": "python3 \"${digest_script}\" \"${image_ref}\"",
+  "replace": "python3 \"${digest_script}\"",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "without the reference the helper cannot ask the registry for an index's digest"
+ },
+ {
+  "id": "lib.registry-digest-addon-dry-run",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "      log \"[DRY RUN] ${arch}: from ${parent}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "the dry run shows the pinned child each arch builds from, so a wrong pin shows before a build"
+ },
+ {
+  "id": "renovate.submodule-group-excludes-hub",
+  "target": "default.json",
+  "find": "\"matchPackageNames\": [\"!/github",
+  "replace": "\"matchPackageNames\": [\"/github",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "a group with other pins holds the hub pin back from the tier-1 automerge it has alone"
+ },
+ {
+  "id": "renovate.submodule-group-name",
+  "target": "default.json",
+  "find": "      \"groupName\": \"submodule digests\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "without a group every third_party digest opens its own pull request"
+ },
+ {
+  "id": "renovate.submodule-group-daily",
+  "target": "default.json",
+  "find": "      \"groupName\": \"submodule digests\",\n      \"schedule\": [\"before 6am\"]",
+  "replace": "      \"groupName\": \"submodule digests\"",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "the grouped digests then wait on the three-day schedule instead of moving daily"
+ },
+ {
+  "id": "renovate.submodule-group-third-party-only",
+  "target": "default.json",
+  "find": "      \"matchDepNames\": [\"third_party/**\"],\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "a submodule outside third_party was never asked to join the group"
  }
 ]

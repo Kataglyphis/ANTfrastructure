@@ -1,40 +1,35 @@
 # Branches, CI rounds and releases
 
-**Owner rule for every repository of the family (2026-10-15).** It replaces the
-2026-09-24 rule that every platform lane runs on every push. Which repository follows it
-today: [`ci-build-triggers.md`](ci-build-triggers.md). A repository moves to the nightly
-model below in its own change; until then its Linux x64 lane runs on every push and PR. This
-hub moved first ([the hub's own nightly run](#the-hubs-own-nightly-run)).
+This is an owner rule for every repository of the family. It replaces the rule that every
+platform lane runs on every push. What each repository runs today is in
+[`ci-build-triggers.md`](ci-build-triggers.md). This hub moved first
+([the hub's own nightly run](#the-hubs-own-nightly-run)).
 
 ## The rule
 
-1. **`develop` is the default branch.** All work is committed there.
-2. **A pull request into `develop`, and the push that merges it, run the cheap gates
-   only.** These are the lint gates, the PowerShell and Python static checks, the security
-   audit, the Renovate entry point and the path-filtered `submodule-pins.yml`. No build and
-   no test suite starts. Verify the change locally before the merge
-   ([below](#before-merging-into-develop-verify-locally)). The hub adds preflight and its own
-   mutants ([PR check](mutation-gate.md#the-pull-request-check)).
-3. **`develop` gets its full Linux round nightly, and only when it moved.** `nightly.yml`
-   runs the Linux x64 lane, the mutation gates and the docs, and the Windows x64 lane in the
-   C++ consumers. It ends in the `Nightly verdict` check ([Nightly](#nightly)).
-4. **Every other lane runs on request.** Linux arm64, Windows x64 and arm64,
-   Android, web and whatever else a repository builds run when a commit message
-   asks for them with `[ci <lane>]`, or when someone starts them by hand.
-5. **`main` is the release branch.** It moves only by a fast-forward to a `develop`
-   commit with a green `Nightly verdict`. A ruleset on `main` requires that check, with no
-   bypass ([The `main` ruleset](#the-main-ruleset)).
-6. **Every push to `main` makes a release, if every lane is green.** `release.yml`
-   runs all lanes once more on that commit and publishes `v<version>` only if all pass.
+CI runs in three tiers, since runner slots are scarce.
 
-Every lane workflow has `workflow_dispatch`, and the hub's Linux x64 and Windows x64 quality
-workflows expose manual dispatch. Every push to `main` runs every lane again and releases
-`v<version>` only when all are green.
+1. `develop` is the default branch.
+2. **Tier 1: a pull request or a push to `develop` or `main`.** The cheap gates (lint,
+   static checks, security audit, Renovate entry point, `submodule-pins.yml`, docs type
+   check), one fast build-and-test configuration and a mutation run over the change.
+3. **Tier 2: nightly, when `develop` moved.** Every heavy lane: other build configurations,
+   sanitizers, coverage, all mutation shards, license mutations, `code-quality-report`, the
+   docs site, Windows x64. It ends in `Nightly verdict` ([Nightly](#nightly)).
+4. Other lanes run on request, by `[ci <lane>]` or by hand.
+5. **`main` moves only to a `develop` commit with a green `Nightly verdict`**
+   ([The `main` ruleset](#the-main-ruleset)).
+6. **Tier 3: a push to `main` runs every lane** in `release.yml` and releases if all pass.
+7. CodeQL runs weekly and on a push to `main`.
+8. Renovate's hub-pin pull requests come daily, run tier 1 and merge themselves.
+
+Triggers, concurrency groups and the CodeQL caller:
+[ci-build-triggers.md § The tiers](ci-build-triggers.md#the-tiers).
 
 ## Before merging into `develop`: verify locally
 
-A merge into `develop` no longer starts a build, so the pull request's author runs the lane
-before the merge. Run it in the family's CI image, the way the lane does:
+A merge into `develop` builds one configuration only, so the pull request's author runs the
+lane before the merge. Run it in the family's CI image, the way the lane does:
 
 - The Linux lane: the repository's container build and test script through
   `linux/scripts/run-in-ci-image.sh`, or the consumer's `run-in-container.sh`.
@@ -87,15 +82,19 @@ consumer's, since the consumers call the hub at `develop`. It differs from the
 
 - It calls `./.github/workflows/nightly-gate.yml` and `./.github/actions/nightly-verdict`
   from its own commit, not from `develop`.
-- Its lanes are `linux-x64.yml` (preflight, the nine mutation shards, `submodule-cycles`),
+- Its lanes are `linux-x64.yml` (preflight, the twelve mutation shards, `submodule-cycles`),
   `docs.yml` (the type check, the site and its publish) and `windows-x64.yml`. The Windows
   lane builds nothing: it runs the PowerShell lint, the Pester suites and the patch drift.
 - `linux-x64.yml` and `docs.yml` keep `pull_request`. The mutation shards and the site skip
   it by a job-level `if:`; `PR verdict` judges the rest.
 
-Only `docs.yml` keeps a push to `main`, which publishes the release branch's site. The
-nightly run already graded the commit `main` moves to, so `linux-x64.yml` and
+The nightly run already graded the commit `main` moves to, so `linux-x64.yml` and
 `windows-x64.yml` have no push trigger. `windows-x64.yml` runs nightly and by hand only.
+
+### The hub's own release
+
+A push to `main` starts only `release.yml`: the version check, the site, then `v<VERSION.txt>`
+without files. It runs no lane again, since the ruleset lets in only a commit with a green verdict.
 
 ## The `main` ruleset
 
@@ -395,23 +394,20 @@ A calling job looks the same in both:
 
 - **The Linux x64 lane first, the rest on request.** Every push used to start every
   lane, the Windows ones near an hour each, and the newest push cancelled the round
-  in flight. On 2026-10-12 that cancelled 77 of OmniAccelerANT's 142 push runs. The
-  Linux x64 lane catches most breakage, and the platform lanes run when a change is
-  about them or a release is near.
-- **One `on-request.yml`, not an `if:` in every lane.** A lane triggered on every push
-  with its jobs skipped still enters its concurrency group, and its empty run cancels
-  the requested round in flight. A skipped calling job starts nothing. The token
-  parsing lives in one tested script instead of a copied expression in every lane.
-- **The release round runs again on `main`.** The packages are then built from the
-  tagged commit in the same run, and "all green" holds by construction (`needs:`).
-  The price is one more full round per release, on runners that are free for public
-  repositories.
+  in flight. The Linux x64 lane catches most breakage; the platform lanes run when a
+  change is about them or a release is near.
+- One `on-request.yml`, not an `if:` in every lane. A lane triggered on every push
+  with its jobs skipped still enters its concurrency group. Its empty run cancels
+  the requested round in flight; a skipped calling job starts nothing. The token
+  parsing lives in one tested script.
+- The release round runs again on `main`. The packages are then built from the
+  tagged commit in the same run. "All green" holds by construction (`needs:`).
+  The price is one more full round per release.
 - **One required check, `Nightly verdict`, and only on `main`.** GitHub counts a job
   skipped by its `if:` as passed for a required check, so a lane's own check could pass
   a commit nobody built. The verdict job always runs and copies a red earlier verdict.
 - **The full round runs nightly, not per merge.** A per-merge build costs a full Linux
-  round for every pull request and every merge. A nightly run costs one round a day,
-  and none on a day `develop` did not move. A break shows up to a day later, and the run
+  round for every merge, a nightly run at most one a day. A break shows up to a day later, and the run
   summary names the range of commits since the last nightly run.
 - **The release workflow does not move `main` itself.** `GITHUB_TOKEN` cannot be given
   the `workflows` permission, and GitHub refuses its pushes that bring in changes under

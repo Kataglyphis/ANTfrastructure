@@ -3,6 +3,7 @@
   "actions-selftest.yml": {"label": "Actions self-test", "group": "Tools"},
   "ci-host-speed-probe.yml": {"label": "Speed probe"},
   "code-quality-report.yml": {"label": "Code quality"},
+  "codeql.yml": {"label": "CodeQL"},
   "consumer-inventory.yml": {"label": "Consumer inventory"},
   "develop-red-selftest.yml": {"label": "Develop red self-test", "group": "Tools"},
   "disk-refusal-selftest.yml": {"label": "Disk retry self-test", "group": "Tools"},

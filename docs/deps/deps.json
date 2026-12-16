@@ -1026,8 +1026,7 @@
             },
             {
               "name": "Emscripten / emsdk (ONNX Runtime WASM build)",
-              "var": null,
-              "version_fixed": "pinned by ONNX Runtime",
+              "var": "ORT_EMSDK_VERSION",
               "url": "https://emscripten.org/",
               "license": "MIT / NCSA",
               "spdx": "MIT AND NCSA"

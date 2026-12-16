@@ -2,11 +2,13 @@
 """Spec lookups for bump_versions.py: the GPU-stack, media, NPU and QA-tool pins in versions.env."""
 from __future__ import annotations
 
+import base64
 import gzip
 import hashlib
 import re
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
+from typing import Any
 
 import bump_versions as bv  # tests patch names on bump_versions; every call reads them through it
 
@@ -179,6 +181,49 @@ def spec_ort_dnnl(cur: str) -> SpecResult:
     if tag.group(1) != cur and bv.WRITE_MODE:
         extras["ORT_DNNL_WINDOWS_COMMIT"] = bv.ls_remote_tag_commit("oneapi-src/onednn", tag.group(1))
     return tag.group(1), extras
+
+
+EMSDK_ARCHIVES = "https://storage.googleapis.com/webassembly/emscripten-releases-builds/"
+EMSDK_GCS_OBJECT = "https://storage.googleapis.com/storage/v1/b/webassembly/o/emscripten-releases-builds%2F"
+
+
+def ort_emsdk_node(manifest: dict[str, Any]) -> str:
+    """The node release emsdk's linux SDK entry installs beside the release binaries."""
+    uses = [u for s in manifest["sdks"] if s.get("version") == "releases-%releases-tag%" and s.get("os") == "linux"
+            for u in s["uses"]]
+    nodes = [m.group(1) for u in uses if (m := re.fullmatch(r"node-([0-9.]+)-64bit", u))]
+    if len(nodes) != 1:
+        raise RuntimeError(f"emsdk's linux SDK uses {uses}, not exactly one node-<version>-64bit")
+    return nodes[0]
+
+
+def spec_ort_emsdk(cur: str) -> SpecResult:
+    """The --emsdk_version ORT's build.py installs at ONNXRUNTIME_VERSION; the emsdk commit, release, node and both archive SHA256s move with it."""
+    ort = bv.read_env()["ONNXRUNTIME_VERSION"]
+    args = bv.http_text(ORT_RAW.format(tag=ort) + "tools/ci_build/build_args.py")
+    m = re.search(r'"--emsdk_version",\s*default="([0-9]+\.[0-9]+\.[0-9]+)"', args)
+    if not m:
+        raise RuntimeError("ORT's tools/ci_build/build_args.py names no --emsdk_version default")
+    version, extras = m.group(1), {}
+    if version == cur or not bv.WRITE_MODE:
+        return version, extras
+    commit = bv.http_json(f"https://api.github.com/repos/microsoft/onnxruntime/contents/cmake/external/emsdk?ref={ort}")["sha"]
+    if commit != bv.ls_remote_tag_commit("emscripten-core/emsdk", version):
+        raise RuntimeError(f"ORT {ort}'s emsdk submodule {commit} is not emsdk's tag {version}")
+    raw = f"https://raw.githubusercontent.com/emscripten-core/emsdk/{commit}/"
+    release = bv.http_json(raw + "emscripten-releases-tags.json")["releases"][version]
+    node = ort_emsdk_node(bv.http_json(raw + "emsdk_manifest.json"))
+    node_tar = f"node-v{node}-linux-x64.tar.xz"
+    node_sums = bv.http_text(f"https://nodejs.org/dist/v{node}/SHASUMS256.txt")
+    node_sha = next((ln.split()[0] for ln in node_sums.splitlines() if ln.endswith(f"  {node_tar}")), "")
+    wasm_md5 = base64.b64decode(bv.http_json(f"{EMSDK_GCS_OBJECT}linux%2F{release}%2Fwasm-binaries.tar.xz")["md5Hash"]).hex()
+    extras["ORT_EMSDK_COMMIT"] = commit
+    extras["ORT_EMSDK_RELEASE"] = release
+    extras["ORT_EMSDK_NODE_VERSION"] = node
+    extras["ORT_EMSDK_NODE_LINUX_X64_SHA256"] = bv.sha256_of_url_checked(f"{EMSDK_ARCHIVES}deps/{node_tar}", "sha256", node_sha)
+    extras["ORT_EMSDK_WASM_BINARIES_LINUX_X64_SHA256"] = bv.sha256_of_url_checked(
+        f"{EMSDK_ARCHIVES}linux/{release}/wasm-binaries.tar.xz", "md5", wasm_md5)
+    return version, extras
 
 
 def _asset_pins(repo: str, tag: str, pairs: Sequence[tuple[str, str]],

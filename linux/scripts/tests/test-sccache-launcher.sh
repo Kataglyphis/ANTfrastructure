@@ -14,6 +14,7 @@ trap 'rm -rf "${_SLC_DIR}"' EXIT
 cat > "${_SLC_DIR}/sccache" <<'EOF'
 #!/bin/sh
 printf '%s\n' "${SCCACHE_ERROR_LOG-UNSET}" >> "${_SLC_DIR}/sccache.calls"
+printf '%s\n' "${EM_COMPILER_WRAPPER-UNSET}" >> "${_SLC_DIR}/sccache.wrapper"
 case "${SCC_MODE:-ok}" in
   logcheck) if [ -n "${SCCACHE_ERROR_LOG+set}" ] && ! ( : >> "${SCCACHE_ERROR_LOG}" ) 2>/dev/null; then
               echo "sccache: error: Server startup failed: Cannot open/write log file '${SCCACHE_ERROR_LOG}'" >&2
@@ -271,6 +272,24 @@ t_assert_eq "0" "$(_launch_env TMPDIR="${_SLC_DIR}/tmp" SCCACHE_ERROR_LOG="${_SL
 t_assert_eq "${_uid_log}" "$(_seen_log)" "bash takes the per-user log too"
 t_assert_eq "" "$(_calls compiler.calls)"
 LAUNCH_SH='sh'
+
+# <compiler name> <shell>: the EM_COMPILER_WRAPPER sccache saw when the launcher wrapped that compiler.
+_wrapper_seen() {
+  rm -f "${_SLC_DIR}/sccache.wrapper"
+  cp "${_SLC_DIR}/compiler" "${_SLC_DIR}/$1"
+  KATAGLYPHIS_COMPILE_GOVERNOR=off EM_COMPILER_WRAPPER=/opt/scripts/core/sccache-launcher.sh PATH="${_SLC_DIR}:${PATH}" \
+    "$2" "${LAUNCH}" "${_SLC_DIR}/$1" -c foo.cc >/dev/null 2>&1 9>&-
+  tail -n 1 "${_SLC_DIR}/sccache.wrapper"
+}
+
+t_case "in front of emcc or em++ the launcher clears EM_COMPILER_WRAPPER, so one object is cached once"
+for _shell in sh bash; do
+  for _em in em++ emcc em++.py; do
+    t_assert_eq "" "$(_wrapper_seen "${_em}" "${_shell}")" "${_em} under ${_shell}: emcc's clang call does not reach sccache a second time"
+  done
+  t_assert_eq "/opt/scripts/core/sccache-launcher.sh" "$(_wrapper_seen clang++ "${_shell}")" "emcc's own clang call keeps the wrapper for the system libraries"
+  t_assert_eq "/opt/scripts/core/sccache-launcher.sh" "$(_wrapper_seen em++-wrapper "${_shell}")" "only emcc's own entry points match"
+done
 
 t_case "no writable log anywhere: sccache runs without one instead of failing"
 t_assert_eq "0" "$(_launch_env TMPDIR="${_SLC_DIR}/no-such-dir" SCCACHE_ERROR_LOG="${_SLC_DIR}/log-is-a-dir" SCC_MODE=logcheck)"

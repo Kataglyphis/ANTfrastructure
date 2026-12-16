@@ -57,6 +57,11 @@ _error_log_resolve() {
 }
 _error_log_resolve
 
+# sccache caches an emcc compile itself, so emcc's own clang call must not reach it again: docs/build-cache-tiers.md#emcc-and-em-behind-the-launcher
+case "${1##*/}" in
+  emcc | em++ | emcc.py | em++.py) export EM_COMPILER_WRAPPER= ;;
+esac
+
 _err="$(mktemp /tmp/sccache-launcher.XXXXXX 2>/dev/null)" || _err=""
 
 if [ -z "${_err}" ]; then

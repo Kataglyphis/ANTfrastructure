@@ -39,9 +39,11 @@ checks; a file that exists can still reject arguments or produce the wrong resul
 | The weekly run that produces the report | `.github/workflows/consumer-inventory.yml` |
 
 A failed weekly run **files or updates a GitHub issue** titled
-`consumer-inventory: integrity failure`, labelled `documentation`, with
-`logs/reports/consumer-inventory.md` as the body (the issue-filing step in that workflow,
-`if: failure()`, job-scoped `issues: write`). It updates the open issue instead
+`consumer-inventory: integrity failure`, labelled `documentation` (the issue-filing step in that workflow,
+`if: failure()`, job-scoped `issues: write`). `linux/scripts/issue_body.py` writes the body. The
+checker's `FAIL` lines come first, then `logs/reports/consumer-inventory.md`. A report past GitHub's
+65536-character limit is cut at a line. A note names the run; its `consumer-inventory` artifact holds the
+whole report. An uncut report once made GitHub refuse the issue. It updates the open issue instead
 of opening a second one, and it does not suppress the failure: the run is still
 red. This exists because the answer changes when a *consumer* changes, which this
 repository never sees — so the only reader of a Monday-morning red run would
@@ -182,8 +184,9 @@ disabled ratchets or suppressed failure:
    cannot safely grade that call from partial YAML. A detected lint call with
    inactive or nonfatal settings also fails. Malformed workflows with no lint
    reference remain advisory here; their syntax is owned by the workflow lint.
-6. **A consumer links a hub page the list does not record.** The run below
-   is stale, or the consumer links a page or heading the hub no longer has.
+6. **A consumer links a hub page or heading the hub does not have.** Fix the
+   link in the consumer. A link the list lacks is no failure; the weekly run
+   opens a pull request for it ([below](#hub-pages-consumers-link)).
 
 ## Hub pages consumers link
 
@@ -203,8 +206,23 @@ python3 docs/scripts/consumer_doc_links.py --local-root ~/GitHub --write
 
 Rows of consumers not checked out stay as recorded. A link that is already
 broken is never recorded; the refresh prints it as the consumer's defect and
-exits 1. The weekly inventory run scans every clone the same way. It fails on a
-link the list lacks and warns on a link the hub already lacks.
+exits 1.
+
+The weekly inventory run scans fresh clones of every declared consumer, through
+`--doc-links-refresh`. A link the hub already lacks fails the run and files the
+integrity issue. A stale list does not fail it. The run writes the regenerated
+list, and its second job runs `linux/scripts/consumer_doc_links_pr.py`. That
+job force-pushes the list to the fixed branch `bot/consumer-doc-links`. It opens
+one pull request against `develop`, or updates the open one. When `develop`
+already holds the same list, it closes that pull request. The list reaches the
+job only when every consumer was scanned. A failed clone never closes or
+rewrites the pull request. Only a run on `develop` opens one.
+
+The job uses `CONSUMER_INVENTORY_TOKEN`, the owner's token the inventory clones
+with. A pull request that the workflow token opens starts no workflow. The
+required `PR verdict` would never report. Without the secret the job fails
+before it pushes. The token needs write access to contents and pull requests
+here.
 
 The scan reads tracked text outside `third_party/`. It does not see a page named
 without its `ANTfrastructure/` prefix, or a heading cited only in prose with `§`.
