@@ -12222,10 +12222,10 @@
  {
   "id": "mutations.ci-shards-cover-the-manifest",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8]",
-  "replace": "        shard: [0, 1, 2, 3, 4, 5, 6, 7]",
+  "find": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]",
+  "replace": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
-  "why": "a matrix that stops short of N-1 leaves a ninth of the manifest proven by nobody, green"
+  "why": "a matrix that stops short of N-1 leaves a twelfth of the manifest proven by nobody, green"
  },
  {
   "id": "mutations.ci-preflight-skips-the-slug",
@@ -80984,7 +80984,7 @@
   "find": "  mutations:\n    # A pull request proves only its own entries, in pr-mutations.\n    if: github.event_name != 'pull_request'\n",
   "replace": "  mutations:\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
-  "why": "nine mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
+  "why": "twelve mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
  },
  {
   "id": "linux-lane.hub-callable",
@@ -83833,6 +83833,14 @@
   "replace": "if False]",
   "test": "bash linux/scripts/tests/test-issue-body.sh",
   "why": "the FAIL lines are not in the report; a cut report without them hides why the run is red"
+ },
+ {
+  "id": "doc-links.backlog-is-a-site-page",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "\"CHANGELOG.md\", \"BACKLOG.md\")",
+  "replace": "\"CHANGELOG.md\")",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "the docs site renders BACKLOG.md and refuses its dead anchors; a source gate that skips it let five moved-section links through to a failed publish"
  },
  {
   "id": "gate-fixture.harness-isolates-global-gitconfig",
