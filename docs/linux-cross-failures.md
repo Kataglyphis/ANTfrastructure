@@ -32,11 +32,9 @@ remaining members have state `Z` and PPID1. The complete source check cannot pas
 grandchildren become adopted zombies; signals cannot remove them, so `kill -0` still sees the
 group. In the observed local run, 1,482 adopted zombies kept 250 failed-cleanup groups visible.
 
-**Fix.** Preserve raw logs and process evidence, stop only the owned unit, and verify its
-container is absent. Replay the complete frozen source using the engine's `--init`; nerdctl
-needs host `tini` on PATH. Keep the named-unit deadline, ownership label, CID and cleanup hook.
-Do not weaken group-disappearance checks or count partial results as complete acceptance.
-The transport regression checks the init argument; it does not prove the engine's actual reaper.
+**Fix.** Keep the logs, stop only the owned unit, and replay the frozen source with the
+engine's `--init`; nerdctl needs host `tini` on PATH. Never weaken the group-disappearance
+check. The transport regression checks the init argument, not the engine's reaper.
 
 ### Isolated preflight cannot write its report bind
 
@@ -130,7 +128,7 @@ until its 90- or 300-second limit.
 
 **Cause.** QEMU/binfmt not registered after host reboot
 
-**Fix.** `linux/scripts/setup-rootless-binfmt.sh` — NOT the tonistiigi container: that installs into the wrong namespace under rootless nerdctl (see *Host prerequisite: QEMU/binfmt* in `docs/linux-cross-builds.md`; this row once prescribed exactly that dead-end)
+**Fix.** `linux/scripts/setup-rootless-binfmt.sh` — NOT the tonistiigi container: that installs into the wrong namespace under rootless nerdctl (see *Host prerequisite: QEMU/binfmt* in `docs/linux-cross-builds.md`)
 
 ### `no space left on device`
 
@@ -167,6 +165,28 @@ tens of GB free on the build drive.
 
 **Fix.** Let the worker retries absorb one-offs; on a repeat: stop chain → `systemctl --user restart buildkit.service` → relaunch (cache mounts provably survive; builds fast-forward)
 
+### `no buildkit host is available` after a WSL distro restart
+
+**Symptom.** After a WSL distro restart, a chain stops with `no buildkit host is available`.
+
+**Cause.** `buildkit.service` is installed but not enabled, so it does not start at boot. The
+setup tool enables a unit only if it is healthy 3 s after its first start.
+
+**Fix.** `systemctl --user enable --now buildkit.service`. `install-nerdctl-full.sh` enables it,
+and `verify-host-config.sh` fails while it is off
+([B3c](linux-host-setup.md#b3c-install-rootless-into-homelocal-no-sudo)).
+
+### A chain in WSL dies at `The system will power off now!`
+
+**Symptom.** A chain started with `run-user-unit.sh` stops mid-stage. The journal shows
+`The system will power off now!` soon after the last `wsl.exe` session closed.
+
+**Cause.** WSL's `instanceIdleTimeout` stops an idle distro. Running user units do not count.
+
+**Fix.** Set `instanceIdleTimeout=-1` under `[general]` in `%USERPROFILE%\.wslconfig`. It takes
+effect after `wsl --shutdown` or a reboot; until then, keep a `wsl.exe` session open. The
+autostart task checks it.
+
 ### `registry_pin_ref` fails on a fresh push
 
 **Symptom.** `registry_pin_ref` fails on fresh push
@@ -181,7 +201,19 @@ tens of GB free on the build drive.
 
 **Cause.** Build output overwhelms terminal
 
-**Fix.** Use `setsid` / `disown` for very long builds
+**Fix.** Start it with `linux/scripts/run-user-unit.sh`
+
+### A RUN logs a failure, ends `DONE`, and a later `COPY` reports `"/opt/armnn": not found`
+
+**Cause.** Bash ignores `set -e` in an `&&` member that is not last, so the sccache drain's 0 became the armnn RUN's status.
+
+**Fix.** `;` between the steps; the `run-and-lists` gate holds it ([gate-history.md](gate-history.md#run-and-list-errexit-run-and-lists)).
+
+### Arm NN configure: `source_group missing source group name`
+
+**Cause.** `cmake/Utils.cmake` passes an unquoted group name, empty for `profiling/common/src`; CMake 4.5 rejects it, and no policy restores 4.4's reading.
+
+**Fix.** `patches/armnn/001-quote-source-group-name.patch`, applied by `build-armnn.sh`, quotes it.
 
 ### LiteRT configure: `fatal: expected flush after ref listing`
 
@@ -194,7 +226,7 @@ tens of GB free on the build drive.
 - `GIT_REPOSITORY_AND_TAG_TO_URL_eigen=ON` turns the clone into an archive download of the *same* pinned commit — how the C-API/wheel configure paths already fetch it;
 - `<content>_MATCH`/`_REPLACE` rewrite that archive URL. A `;` in the replacement makes it a cmake **list**, which `ExternalProject` downloads "in turn until one succeeds".
 
-The second URL is TensorFlow's own mirror of the same gitlab path (the `tf_mirror_urls()` rule in `third_party/eigen3/workspace.bzl`), verified byte-identical: both URLs for commit `ea13a98d…` returned sha256 `35c6126e…`, 2870994 bytes. It degrades safely — if the regex ever stops matching, the URL is left untouched and the fetch behaves as it does today.
+The second URL is TensorFlow's byte-identical mirror (`tf_mirror_urls()` in `third_party/eigen3/workspace.bzl`). If the regex stops matching, the URL is left as it is.
 
 ### `logging.sh: line NNN: action: unbound variable` instead of the real error
 
@@ -203,33 +235,24 @@ The second URL is TensorFlow's own mirror of the same gitlab path (the `tf_mirro
 actually failed is nowhere. Hit where it stood in for a
 parallel-GCC apt-lock failure.
 
-**Cause.** `_install_trap` defined `on_err` as a NESTED function that read its
-reporting action (`err` or `warn`) out of the installer's own `local action` —
-i.e. through **dynamic scope**, which only resolves while `_install_trap` is
-still on the call stack. An ERR trap fires long after the installer has
-returned, so under `set -u` the handler aborted on its first line. Two things
-were lost, not one: that abort **replaced** the real error text, and the action
-it existed to run never ran — `install_err_trap` never exited 1 and
-`install_warn_trap` never printed. Every script that sources `logging.sh`
-inherited it.
+**Cause.** `_install_trap` defined `on_err` as a nested function that read its
+action (`err` or `warn`) from the installer's `local action`, through **dynamic
+scope**. An ERR trap fires after the installer returned, so under `set -u` the
+handler aborted on its first line. The abort **replaced** the real error, and
+the action never ran: `install_err_trap` never exited 1, `install_warn_trap`
+never printed.
 
-**Fix.** Fixed. `on_err` is a top-level function, and `_install_trap`
-bakes the resolved action into the trap string with `printf -v '%q'` so it is
-expanded AT INSTALL TIME, while `LINENO` and `BASH_COMMAND` stay escaped and
-expand AT FIRE TIME (reverse that escaping and every failure is reported at the
-install site's line number, forever). `_LOG_TRAP_ACTION` keeps the two-argument
-call working for `build-gcc.sh`, which tears the trap down and re-arms the bare
-string by hand around its configure step. Regression cover:
-`linux/scripts/tests/test-logging-err-trap.sh`. **Behaviour note:** inside a
-`set +e` window `install_err_trap` now exits 1 where it used to print noise and
-carry on. No caller has such a window today; a new one would feel it.
+**Fix.** `on_err` is a top-level function. `_install_trap` bakes the action into
+the trap string with `printf -v '%q'` at install time, while `LINENO` and
+`BASH_COMMAND` stay escaped and expand when the trap fires. Regression cover:
+`linux/scripts/tests/test-logging-err-trap.sh`. Inside a `set +e` window
+`install_err_trap` now exits 1.
 
 ### A fault-injection test passes and proves nothing (`grep` is ugrep)
 
-**Symptom.** A regression suite is green — and stays green when you break the
-very thing it guards. Its fault-injection arm (a stub that fails when its argv
-matches a pattern) never fires, and nothing reports that: a pattern matching
-nothing looks exactly like a run with no fault injected.
+**Symptom.** A regression suite stays green when you break what it guards. Its
+fault-injection stub never fires, and a pattern matching nothing looks like a
+run with no fault injected.
 
 **Cause.** The pattern began with `--` and was handed to `grep` positionally.
 `grep` on this host is **ugrep**, which parses a leading-`--` pattern as a
@@ -237,12 +260,9 @@ command-line option instead of as the pattern. Found in
 `linux/scripts/tests/test-iree-wheelhouse-stages.sh`, whose header claimed five
 `|| return 1` call sites were covered when two were.
 
-**Fix.** Pass the pattern behind `-e`: `grep -qE -e "$pat"`. The general rule —
-a regression test has to be SHOWN to go red before it counts, and its header
-must say what it does not cover — is in
-[`cross-build-verification.md`](cross-build-verification.md#the-linuxscriptstests-suites),
-along with the second half of this same incident: with injection finally
-working, the obvious `rc == 1` assertion still passed on every mutation.
+**Fix.** Pass the pattern behind `-e`: `grep -qE -e "$pat"`. A test counts only once
+it is shown to go red
+([`cross-build-verification.md`](cross-build-verification.md#the-linuxscriptstests-suites)).
 
 ### Shared harness mutations fail with `xdg-open` on batch fixtures
 

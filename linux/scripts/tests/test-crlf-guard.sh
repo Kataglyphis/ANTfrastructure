@@ -138,6 +138,45 @@ _guard "${REPO}" --staged
 t_assert_eq "0" "${rc}" "a CR on disk that is not staged is not this commit's"
 t_assert_contains "${OUT}" "no i/crlf, i/mixed or i/-text shell scripts staged"
 
+_shebang_repo() {
+  _repo "$1"
+  printf '#!/usr/bin/env python3\nprint(1)\n' > "${REPO}/tool"
+  printf '#!/usr/bin/env python3\nprint(2)\n' > "${REPO}/my tool"
+  printf '#!/usr/bin/env node\n' > "${REPO}/pinned"
+  printf 'plain\n' > "${REPO}/NOTES"
+  printf 'pinned text eol=lf\n' > "${REPO}/.gitattributes"
+  git -C "${REPO}" add tool "my tool" pinned NOTES .gitattributes
+  git -C "${REPO}" commit -qm shebangs
+}
+
+t_case "--shebang-attrs names every #! file core.autocrlf may rewrite, and fails"
+_shebang_repo shebang; _guard "${REPO}" --shebang-attrs
+t_assert_eq "1" "${rc}" "an unpinned python3 shebang is the env: 'python3\\r' failure of a Windows clone"
+t_assert_eq "1" "$(printf '%s\n' "${OUT}" | grep -cxF '  tool')" "the offender line is the bare path, so it can be pasted into .gitattributes"
+t_assert_eq "1" "$(printf '%s\n' "${OUT}" | grep -cxF '  my tool')" "a path with a space is named whole"
+t_assert_eq "0" "$(_named pinned)" "an eol=lf pin clears the file"
+t_assert_eq "0" "$(_named NOTES)" "a file with no shebang is not in scope"
+
+t_case "an eol=lf or a -text attribute clears every #! file"
+_shebang_repo cleared
+printf 'pinned text eol=lf\ntool -text\nmy[[:space:]]tool text eol=lf\n' > "${REPO}/.gitattributes"
+_guard "${REPO}" --shebang-attrs
+t_assert_eq "0" "${rc}" "both attributes keep the stored LF bytes on a core.autocrlf checkout"
+t_assert_contains "${OUT}" "every tracked #! file resolves eol=lf or -text"
+
+t_case "without --shebang-attrs a consumer's call grades bytes only, as before"
+_shebang_repo consumer; _guard "${REPO}"
+t_assert_eq "0" "${rc}" "run-lint-gates.sh passes no flag, so a consumer's unpinned #! file stays its own call"
+
+t_case "the attribute is what keeps the shebang runnable in a core.autocrlf clone"
+_shebang_repo autocrlf
+git clone -q -c core.autocrlf=true "${REPO}" "${WORK}/autocrlf-clone"
+t_assert_eq "1" "$(head -n 1 "${WORK}/autocrlf-clone/tool" | grep -c $'\r')" "the unpinned shebang line gains a CR"
+t_assert_eq "0" "$(head -n 1 "${WORK}/autocrlf-clone/pinned" | grep -c $'\r')" "the pinned one keeps the stored LF"
+
+t_case "preflight's crlf-guard asks for the shebang check on the hub"
+t_assert_contains "$(grep -A2 -e '^check_crlf_guard()' "${REPO_ROOT}/linux/scripts/preflight.sh")" "verify-shell-eol.sh . --shebang-attrs"
+
 t_case "the pipefail this guard needs is pinned in its own set line, not hard-coded here"
 t_assert_contains "${SET_LINE}" "pipefail" \
   "the loud-failure cases run under preflight.sh's own set line; dropping pipefail there must break them"

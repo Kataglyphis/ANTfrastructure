@@ -9,6 +9,13 @@ GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[0;33m'; BOLD='\033[1m'; NC='\
 FAILED=()
 RAN_CHECKS=0
 
+. linux/scripts/lib/git-hooks-check.sh
+_HOOKS_FIX="$(git_hooks_fix "${REPO_ROOT}" "${REPO_ROOT}")"
+if [ -n "${_HOOKS_FIX}" ]; then
+  printf "${RED}✗${NC} no git hooks in %s, so its commits and pushes run no gate; install them: %s\n" "${REPO_ROOT}" "${_HOOKS_FIX}" >&2
+  exit 1
+fi
+
 . linux/scripts/01-core/pinned-python.sh
 if [ -z "${PREFLIGHT_PYTHON:-}" ]; then
   PREFLIGHT_PYTHON="$(resolve_pinned_python linux/scripts/01-core/versions.env || true)"
@@ -34,7 +41,9 @@ KNOWN_SLUGS=(crlf-guard shellcheck stdout-returns copy-coverage context-paths cr
              advert-keys \
              masked-decls \
              trailing-conditional \
+             run-and-lists \
              knob-order \
+             pester-lane \
              apt-update-retry \
              comment-size \
              code-size \
@@ -144,7 +153,7 @@ run_check() {
 
 # 0. Only git's w/ column counts: buildkit snapshots the worktree. See docs/gate-reports.md#crlf-guard-the-worked-example
 check_crlf_guard() {
-  bash linux/scripts/verify-shell-eol.sh .
+  bash linux/scripts/verify-shell-eol.sh . --shebang-attrs
 }
 run_check crlf-guard "working-tree CRLF guard"    check_crlf_guard
 
@@ -226,8 +235,12 @@ run_check advert-keys "advertised version keys" ${PREFLIGHT_PYTHON} linux/script
 run_check masked-decls "masked declarations" ${PREFLIGHT_PYTHON} linux/scripts/verify_masked_assignments.py
 # A trailing bare test or `&&` list returns its status and kills set -e callers.
 run_check trailing-conditional "trailing-conditional returns" ${PREFLIGHT_PYTHON} linux/scripts/verify_trailing_conditional.py
+# A failed && member under set -e only ends its list, so a later command in the RUN decides its exit.
+run_check run-and-lists "RUN && errexit" ${PREFLIGHT_PYTHON} linux/scripts/verify_run_and_lists.py
 # A knob defaulted inside one function and read before it runs stops a chain hours in under set -u.
 run_check knob-order "knob default order" ${PREFLIGHT_PYTHON} linux/scripts/verify_knob_order.py
+# A Windows-only It in an unmarked suite lets a Linux mutation shard pass a mutant only that It kills.
+run_check pester-lane "pester windows-lane marker" ${PREFLIGHT_PYTHON} linux/scripts/verify_pester_lane.py
 # One bare apt-get update against a syncing mirror fails a chain hours in.
 run_check apt-update-retry "apt update routing" ${PREFLIGHT_PYTHON} linux/scripts/verify_apt_update_routing.py
 run_check comment-size "comment block size" ${PREFLIGHT_PYTHON} linux/scripts/verify_comment_size.py

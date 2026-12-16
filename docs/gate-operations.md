@@ -247,14 +247,16 @@ Four places run the gates, deliberately not the same set.
 
 | when | what runs | cost |
 | --- | --- | --- |
-| every `git commit` | `linux/host-config/git-hooks/pre-commit` — the 24 cheap whole-tree slugs, `shellcheck` + the warning ratchet on STAGED shell, the doc gates only when `docs/` is staged, the derived doc numbers when a page that quotes them is staged, and the mutation gate on at most `PRECOMMIT_MUTATION_CAP` (default 16) entries whose find sits on a changed staged line, newest first | 8.0 s one-file, 27.2 s for a 43-file commit (measured 2026-09-04) |
+| every `git commit` | `linux/host-config/git-hooks/pre-commit` — the 25 cheap whole-tree slugs, `shellcheck` + the warning ratchet on STAGED shell, the doc gates only when `docs/` is staged, the derived doc numbers when a page that quotes them is staged, and the mutation gate on at most `PRECOMMIT_MUTATION_CAP` (default 16) entries whose find sits on a changed staged line, newest first | 8.0 s one-file, 27.2 s for a 43-file commit (measured 2026-09-04) |
 | every `git push` | `linux/host-config/git-hooks/pre-push` — refuses an unfetched remote tip, then doc numbers and comment size, `--stale-check` over the whole manifest, and the mutation gate over `--push-range`, with Chrome suites proved here and only WebGPU-adapter suites delegated to CI and counted. `--no-verify` only with a by-hand `--changed` proof named in the report ([§ The pre-push hook](mutation-gate.md#the-pre-push-hook)) | 16 to 339 s over four replayed commits with 10 to 481 entries (measured 2026-11-04) |
 | before a rebuild, by hand | `make preflight` — all slugs | minutes (the secret scan alone is ~170 s) |
 | nightly on a moved `develop` | `.github/workflows/linux-x64.yml`, called by `nightly.yml` — `preflight.sh` with `PREFLIGHT_SKIP=mutations`, a pinned WebDAV source type gate, plus the `mutations` slug as nine `PREFLIGHT_MUTATION_SHARD=K/9` jobs that together prove every entry, planned from `docs/scripts/mutation-costs.json` | CI |
 
-Install the hooks once with `make hooks`: it sets `core.hooksPath` rather than copying into
-`.git/hooks`, so both hooks are version-controlled and arrive with a clone. `git commit
---no-verify` bypasses the commit hook; then run `make preflight` before pushing.
+Install the hooks once per clone with `make hooks`: it sets `core.hooksPath` rather than copying
+into `.git/hooks`, so both hooks are version-controlled. A clone does not inherit the setting, so
+`run-in-ci-image.sh` and `preflight.sh` refuse a hub clone without a `pre-commit` hook and print the
+`git config` line; a consumer root gets one warning. CI and the CI image container skip the check.
+`git commit --no-verify` bypasses the commit hook; then run `make preflight` before pushing.
 
 The hook is a subset and its mutation step a sample on purpose: a pre-commit gate that takes
 minutes teaches everyone to type `--no-verify`. A sample never reports as full coverage; it prints
@@ -299,23 +301,7 @@ numbers measured when it was added), what it checks, how to fix a finding, and
 which suite and mutation guard it. Slugs in parentheses are the `preflight.sh`
 names; `PREFLIGHT_ONLY=<slug> bash linux/scripts/preflight.sh` runs one gate alone.
 
-Four slugs joined on 2026-09-03, in the order their sections appear below:
-`gate-registry` (the meta-gate — is every other slug provable at all? — plus the
-derived table), `code-complexity` (decision paths and nesting depth, beside
-`code-size`), `dead-functions` (a shell function nothing anywhere names), and
-`shellcheck-warnings` (a per-file, per-code ratchet over the advisory tier
-`lint-shell.sh` prints but never gated). The same day `code-dupes` and
-`env-knobs` gained the missing bookkeeping halves of their contracts — an
-unrecorded shrink and a knob nobody reads any more now fail — and `mutations`
-learned to refuse a bite recorded while that suite was already red. Before them
-(2026-09-01), **`pkg-names`** resolves every package name the tree asks apt for
-against the live Ubuntu indices, and **`advert-keys`** fails when a
-version-shaped `ENV`/`ARG` is neither checked by the runtime smoke nor excused
-with a reason. Before those (2026-08-31), **`code-dupes`** — token-normalised
-duplication over shell, Dockerfiles and the Markdown outside `docs/`, so it
-catches *renamed* clones the prose gate cannot see; deliberate twins are
-budgeted in `docs/scripts/code-dupes.allow`. The checks
-`preflight.sh` runs are its `KNOWN_SLUGS` array; which of them a suite or a
+The checks `preflight.sh` runs are its `KNOWN_SLUGS` array; which of them a suite or a
 mutation actually proves is generated into `docs/code-quality-gates.md`, never
 hand-maintained here.
 

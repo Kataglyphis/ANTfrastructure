@@ -15,6 +15,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.join(sys.argv[2], "docs", "scripts"))
+from merge_append_only import TOTALS
+
 MANIFEST = "docs/scripts/mutations.json"
 HOOK = "linux/host-config/git-hooks/pre-commit"
 OWNER = "docs/code-quality-tooling.md"
@@ -24,7 +27,6 @@ FAST_OWNER = "docs/gate-operations.md"
 MIRRORS = ("AGENTS.md", "docs/cross-build-verification.md")
 # The gate table moved from AGENTS.md to the owner page, so these two must state the count.
 FAST_PAGES = (FAST_OWNER, "docs/cross-build-verification.md")
-TOTALS = re.compile(r"\*\*(\d+) entries\*\* over \*\*(\d+) distinct test commands\*\*")
 FAMILY = re.compile(r"(\d+)([^()\n\d]{0,60}?)\(`([a-z0-9][a-z0-9-]*)\.\*`\)")
 BARE = re.compile(r"all \d+ entries|still run all \d+")
 FAST = re.compile(r"the (\d+) (?:fast|cheap whole-tree) slugs")

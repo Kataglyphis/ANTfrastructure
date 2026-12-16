@@ -2043,7 +2043,7 @@ Tests: `linux/scripts/tests/test-image-env.sh`; mutations `dockerfile-lint.image
 
 ## The shared S3 level
 
-**Since 2026-10-17 the Linux chain's sccache RUNs can use the shared S3 bucket as a second
+**The Linux chain's sccache RUNs can use the shared S3 bucket as a second
 level behind their disk cache mount** (`SCCACHE_MULTILEVEL_CHAIN=disk,s3`). It is the
 bucket the Windows chain uses: Garage on the VPS, reached over WireGuard
 ([`linux/sccache-s3/README.md`](../linux/sccache-s3/README.md)). One host's compiles are then
@@ -2059,17 +2059,14 @@ layer:
 - `_cross_build_append_sccache_s3_secret` (`cross-stage-build.sh`) passes the host's
   `~/.config/kataglyphis/sccache-s3.env` as `--secret id=sccache_s3,src=…` when it is mode 600,
   names the bucket, the endpoint and both key halves, and the endpoint takes a TCP connection
-  within 2 s on one of `SCCACHE_S3_PROBE_TRIES` (3) tries, a second apart; one try lost a whole
-  stage's level to a WireGuard re-handshake on 2026-10-28. An endpoint that still takes no
+  within 2 s on one of `SCCACHE_S3_PROBE_TRIES` (3) tries, a second apart. An endpoint that still takes no
   connection is polled every 5 s for `KATAGLYPHIS_SCCACHE_S3_HOST_WAIT` seconds (120 by default). Then the
   build stops and names the endpoint's host:port, the wait and the opt-out. A file that is
   readable by others or lacks a name stops the build too, and names the fix. With no host file
   (CI, other hosts) the stage builds on disk alone. Each stage's log says
   `sccache levels: disk -> s3 <host:port>`. `KATAGLYPHIS_SCCACHE_S3=off` is the only opt-out, for
   a run, and `KATAGLYPHIS_SCCACHE_S3_FILE` names another file. The runtime lane's wrapper
-  build (`_runtime_build_wrapper`, `runtime-build-fns.sh`) calls it too, since 2026-10-21: before,
-  `Dockerfile.torch`'s HailoRT RUN had only its cachemount, which a `buildctl prune` between runs
-  empties, and arm64 recompiled HailoRT under QEMU with 0 hits, about 32 minutes a run.
+  build (`_runtime_build_wrapper`, `runtime-build-fns.sh`) calls it too.
 - A secret is not part of any cache key, while an ARG in scope re-keys every RUN after it.
   On this lane the T2/T3 caches (§ 1) cross hosts and runs, so an endpoint ARG would split
   them by network. The secret also keeps the endpoint out of the image history.
@@ -2091,9 +2088,7 @@ layer:
 - **The same file works outside BuildKit.** Any container whose compiles start the server
   through `ensure_sccache_env` or `setup_sccache` joins the level when the file sits at
   `/run/secrets/sccache_s3` (`SCCACHE_S3_SECRET_FILE` names another path). A host with no mount reads `~/.config/kataglyphis/sccache-s3.env` instead (`KATAGLYPHIS_SCCACHE_S3_FILE` names another). Call
-  `sccache_s3_drain` before the container exits. OmniAccelerANT's local Linux lanes bind it
-  there, and a native lane with both local caches deleted hit 99.76 % from the bucket
-  (2026-10-17).
+  `sccache_s3_drain` before the container exits.
 
 **Every such RUN ends with `bash /opt/scripts/core/sccache-s3-level.sh drain`.** sccache
 writes level 0 inside the compile and level 1 in a background task (`multilevel.rs`,
@@ -2103,13 +2098,13 @@ writes, as `Wait-SccacheUploadDrain` does on Windows, and gives up after 600 s
 (`SCCACHE_S3_DRAIN_TIMEOUT`) with a warning; a later build uploads the rest. Without a socket it
 asks nothing, since asking would start a server. It exits 1 only when the S3 check below fails.
 
-**The drain is also each RUN's measurement** (2026-10-26). It first prints the server's totals,
+**The drain is also each RUN's measurement.** It first prints the server's totals,
 `sccache-stats| <n> requests, <n> hits, <n> misses, <n> errors, <n> not cacheable`, so a step
 whose compiles never reached sccache shows a request count far below its compile lines. When a
 level-1 write failed, it prints the last level, S3 or write lines of `SCCACHE_ERROR_LOG`, or says
-the log names no reason; the 2026-10-26 chain logged `3 written, 9 failed of 12` and nothing else.
+the log names no reason.
 
-**emcc goes through sccache like every other compiler.** emcc passes
+emcc goes through sccache like every other compiler. It passes
 `-Xclang -iwithsysroot/include/fakesdl` on every compile, which only the hub's sccache build parses
 ([`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)). `40-build-wasm.sh` sets
 `EM_COMPILER_WRAPPER` to `compiler_cache_launcher`'s answer. It unsets the CMake launcher
@@ -2117,10 +2112,8 @@ variables, since sccache cannot detect emcc itself
 ([failure](linux-cross-failures.md#em-fails-with-compiler-not-supported-and-an-empty-name)). The cache sits at emcc's
 clang calls. The drain's `sccache-stats|` line measures the RUN.
 
-**A failed write is re-put from the disk level** (2026-10-29). sccache does not retry a level-1
-write: the 2026-10-29 arm64 GStreamer RUN lost 3 of 232 objects to `write close failed Unexpected
-(temporary) at write => send http request`, and each stayed on the disk mount alone, where the next
-`nerdctl system prune` drops it. The drain now reads the paths the server log names
+**A failed write is re-put from the disk level.** sccache does not retry a level-1 write, so a
+failed one stays on the disk mount alone, where the next `nerdctl system prune` drops it. The drain reads the paths the server log names
 (`service=s3 name=sccache path=a/3/3/<key>`), finds each on the disk level (a compile object sits at
 `<k0>/<k1>/<key>` there, one directory less than in S3; the preprocessor cache keeps its full
 `preprocessor/<k0>/<k1>/<k2>/<key>` on both), and PUTs it with a SigV4 request from the standard library
@@ -2141,6 +2134,20 @@ objects never failed. When the log names fewer writes than the stats' `write_fai
 prints `the server log names <n> of <m> failed write(s)` and the S3 check fails, even if every
 named one went up. sccache 0.21's S3 operator has no retry layer, so one transient error (a 503,
 a timeout, a reset connection) under a compile burst loses the write for good.
+
+### Seeding the bucket from a Linux host
+
+The disk level is the cachemount `sccache-<arch>`, so
+`linux/host-config/seed-sccache-s3.sh` runs one build per arch, with it read-only.
+
+- `<k0>/<k1>/<key>` on disk is `<k0>/<k1>/<k2>/<key>` in S3; the preprocessor cache keeps its
+  path. `preseed/`, `bazel/` and `.sccache_check` stay out.
+- What the bucket holds at that size is skipped.
+- curl's `--aws-sigv4` PUTs 1000 objects per process.
+- A fresh `SEED_RUN_ID` re-runs the RUN. `--no-cache` would empty the cachemount.
+
+Past half the evictor's `CAP_GB` it needs `--allow-large`: eviction would push out
+other hosts' objects. It refuses beside a build, or without a filled cachemount.
 
 ### The S3 level check
 

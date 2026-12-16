@@ -36,7 +36,7 @@ print_plan() {
   echo "  arches:    ${CHAIN_ARCHES}, stages from ${CHAIN_FROM_STAGE}"
   echo "  parallel:  MAX_PARALLEL_ARCHS=${MAX_PARALLEL_ARCHS} PAR_INTRA_STEP_BUDGET=${PAR_INTRA_STEP_BUDGET} PUSH_MAX_ATTEMPTS=${PUSH_MAX_ATTEMPTS} RUNTIME_GATE_JOBS=${RUNTIME_GATE_JOBS}"
   echo "  divisor:   BUILD_MEM_DIVISOR=$(mem_divisor) (min(arches, ${MAX_PARALLEL_ARCHS}) x PAR_INTRA_STEP_BUDGET, docs/build-parallelism-memory-tuning.md)"
-  echo "  command:   bash linux/scripts/build-cross-chain.sh --target-arches ${CHAIN_ARCHES} --parallel-archs --from-stage ${CHAIN_FROM_STAGE}"
+  echo "  command:   bash linux/scripts/build-cross-chain.sh --target-arches ${CHAIN_ARCHES} --parallel-archs --from-stage ${CHAIN_FROM_STAGE} --push"
   echo "  disk:      $(free_gb "${HOME}")G free on ${HOME} (gate ${CHAIN_MIN_FREE_GB}G)"
   echo "  memory:    $(mem_gb)G available (gate ${CHAIN_MIN_MEM_GB}G)"
   if unit_active; then echo "  unit:      ACTIVE, a start would refuse"; else echo "  unit:      inactive"; fi
@@ -74,7 +74,7 @@ run_body() {
   mkdir -p "$(dirname "${log}")"
   ( while sleep 60; do printf '%s %s\n' "$(date +%s)" "$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo)"; done >> "${log%.log}.mem.tsv" ) &
   sampler=$!
-  bash linux/scripts/build-cross-chain.sh --target-arches "${CHAIN_ARCHES}" --parallel-archs --from-stage "${CHAIN_FROM_STAGE}" \
+  bash linux/scripts/build-cross-chain.sh --target-arches "${CHAIN_ARCHES}" --parallel-archs --from-stage "${CHAIN_FROM_STAGE}" --push \
     > "${log}" 2>&1 < /dev/null || rc=$?
   kill "${sampler}" 2>/dev/null
   wait "${sampler}" 2>/dev/null

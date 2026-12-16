@@ -4,7 +4,7 @@
 Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.GitFixtures.psm1') -DisableNameChecking
 
 Describe 'Harness Git fixture operations' {
-    It 'creates a literal repository, commits exact file bytes and confines identity to its local config' {
+    It 'creates a literal repository, commits exact file bytes, confines identity to its local config and clones a bare origin' {
         Invoke-InTestDir { param($dir)
             $path = Join-Path $dir 'repo [fixture] space'
             $result = @(New-TestGitRepository -Path $path -InitialBranch 'fixture-main' -UserName 'Fixture Author' -UserEmail 'author@example.invalid')
@@ -23,6 +23,10 @@ Describe 'Harness Git fixture operations' {
             Assert-Equal 1 $commitResult.Count 'one optional commit result'
             Assert-Match '^[0-9a-f]{40}$' $commitResult[0] 'full immutable identity'
             Assert-Equal (& git -C $path rev-parse HEAD) $commitResult[0] 'new commit, not its parent'
+            $bare = New-TestGitRepository -Path (Join-Path $dir 'bare.git') -Bare
+            Assert-Equal 'true' (& git -C $bare rev-parse --is-bare-repository)
+            $clone = New-TestGitRepository -Path (Join-Path $dir 'clone') -CloneFrom $bare -UserName 'Clone Author'
+            Assert-Equal "$bare|Clone Author|false" ((& git -C $clone config --local remote.origin.url), (& git -C $clone config --local user.name), (& git -C $clone rev-parse --is-bare-repository) -join '|')
         }
     }
 

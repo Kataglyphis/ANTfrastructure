@@ -11,7 +11,8 @@ t_case "the plan names the profile's arches, stages and parallelism, and the com
 bash "${CHAIN}" --plan > "${_out}" 2>&1
 t_assert_contains "$(cat "${_out}")" "MAX_PARALLEL_ARCHS=3"
 t_assert_contains "$(cat "${_out}")" "BUILD_MEM_DIVISOR=6 (min(arches, 3) x PAR_INTRA_STEP_BUDGET"
-t_assert_contains "$(cat "${_out}")" "bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --parallel-archs --from-stage base"
+t_assert_contains "$(cat "${_out}")" "bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --parallel-archs --from-stage base --push"
+t_assert_contains "$(t_fn_src "${CHAIN}" run_body)" '--from-stage "${CHAIN_FROM_STAGE}" --push' "the unit publishes :latest, so it opts in to the push"
 
 # A start refused by a gate: exit 4 and the gate's message, before any unit is touched.
 t_refusal() {

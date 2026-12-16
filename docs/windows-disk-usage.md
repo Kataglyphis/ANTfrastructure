@@ -56,13 +56,31 @@ is for what it leaves.
    what needs no elevation: user temp, this checkout's scratch, and the stale build trees of each
    `-BuildTreeRoot` checkout (`-BuildTreeLeaf`, default `build-clangcl-*`; aged by the newest file,
    `-BuildTreeOlderThanDays`, default 3). `-File` binds a list as one string, so several roots or
-   leaves are joined with `;`.
+   leaves are joined with `;`. Each child of a `-ScratchRoot` folder, such as `C:\GitHub\_agents`,
+   is agent scratch. It goes when nothing in it was written for `-ScratchOlderThanDays` (7), no
+   running program starts from it, and every git tree in it is finished. Finished means no
+   uncommitted or untracked file, no stash, no commit that no remote has, and no worktree
+   outside the folder. A git call that fails keeps the folder. The check runs again just before
+   the delete.
 
 6. **Compact virtual disks after freeing space.** A VHDX keeps the space it once used. Shrink it
    with `windows/scripts/host/Optimize-HostVhdx.ps1` (Administrator, WSL and Docker stopped).
    A WSL distro's disk takes `Compact-WslDisk.ps1` once, and stays sparse from then on
    ([§ Getting disk space back from WSL](linux-containers-on-windows.md#getting-disk-space-back-from-wsl)).
    Deleting files inside a running distro does not give the bytes back to C:.
+
+## When the agent reclaims on its own
+
+The owner lets an agent free periodic build output without asking. Before a long build, or when
+C: runs low, the agent runs these two in order and measures C: after each:
+
+```powershell
+pwsh -NoProfile -File .\windows\scripts\host\Clear-DiskSpace.ps1 -UserScopeOnly -ScratchRoot C:\GitHub\_agents -Apply
+pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply
+```
+
+The first takes old temp files and finished agent scratch. The second takes unused BuildKit cache
+through the delegated tasks. Both refuse while a build runs. Anything else still needs the owner.
 
 ## Not reclaimable by the agent
 

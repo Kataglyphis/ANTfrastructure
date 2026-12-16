@@ -60,6 +60,31 @@ err() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 HADOLINT_CONFIG="${REPO_ROOT}/.hadolint.yaml"
 [ -f "${SCAN_ROOT}/.hadolint.yaml" ] && HADOLINT_CONFIG="${SCAN_ROOT}/.hadolint.yaml"
 
+# --staged <list-file>: the pre-commit hook's call. See docs/mutation-gate.md#the-pre-commit-hooks-cost-budget
+STAGED_LIST=""
+if [ "${1:-}" = "--staged" ]; then
+  { [ "$#" -eq 2 ] && [ "${LINT_ROOT_GIVEN}" -eq 0 ]; } || err "--staged takes one list file and no --root"
+  [ -r "$2" ] || err "--staged: cannot read $2"
+  STAGED_LIST="$2"
+  shift 2
+fi
+# What else decides this gate's verdict: staging one of these lints the whole set.
+GATE_INPUTS=(.hadolint.yaml linux/scripts/lint-dockerfiles.sh linux/scripts/verify_dockerfile_env_order.py
+  linux/scripts/verify_image_env.py linux/scripts/verify_dockerfile_step_labels.py linux/scripts/01-core/tool-pins.env
+  linux/scripts/01-core/lint-tool-release.sh)
+
+# <list-file>: keep the staged members of DOCKERFILES, or all of them when a gate input is staged.
+staged_dockerfiles() {
+  local path df keep=()
+  local -A staged=()
+  while IFS= read -r path; do staged["${path}"]=1; done < "$1"
+  for df in "${GATE_INPUTS[@]}"; do [ -z "${staged[${df}]:-}" ] || return 0; done
+  for df in "${DOCKERFILES[@]}"; do
+    if [ -n "${staged[${df}]:-}" ]; then keep+=("${df}"); fi
+  done
+  DOCKERFILES=(${keep[@]+"${keep[@]}"})
+}
+
 # ---------------------------------------------------------------------------
 # Target set
 # ---------------------------------------------------------------------------
@@ -79,6 +104,13 @@ else
   done
 fi
 [ "${#DOCKERFILES[@]}" -gt 0 ] || err "No Dockerfiles found to lint under ${SCAN_ROOT}."
+if [ -n "${STAGED_LIST}" ]; then
+  staged_dockerfiles "${STAGED_LIST}"
+  if [ "${#DOCKERFILES[@]}" -eq 0 ]; then
+    printf 'dockerfile lint: no staged Dockerfile and no staged gate input\n'
+    exit 0
+  fi
+fi
 printf '== dockerfile lint under %s ==\n' "${SCAN_ROOT}"
 
 FAILED=0

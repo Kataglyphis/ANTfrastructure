@@ -30,6 +30,14 @@ printf 'a/hot.conf\n' > "${_work}/hot.txt"
 printf 'a/hot.conf\na/cold.conf\n' > "${_work}/both.txt"
 printf 'a/untracked-by-any-entry.conf\n' > "${_work}/none.txt"
 
+# <root>: a lint-dockerfiles.sh that records its argv and the staged list it is handed, and exits HOOK_TEST_DF_RC.
+_df_stub() {
+  mkdir -p "$1/linux/scripts"
+  printf '#!/usr/bin/env bash\n{ printf "argv %%s\\n" "$*"; cat "$2"; } >> "${HOOK_TEST_DF_LOG:-/dev/null}"\nexit "${HOOK_TEST_DF_RC:-0}"\n' \
+    > "$1/linux/scripts/lint-dockerfiles.sh"
+}
+_DF_LOG="${_work}/dockerfile-lint.txt"
+
 # The plan reads staged lines from a real repository, so the selection is tested on git's own diff.
 _prepo="${_work}/plan"
 _pgit() {
@@ -148,6 +156,7 @@ _root="${_work}/root"
 _ARGV="${_work}/argv.txt"
 mkdir -p "${_root}/linux/scripts" "${_root}/docs/scripts" "${_work}/bin"
 printf '#!/usr/bin/env bash\nexit 0\n' > "${_root}/linux/scripts/preflight.sh"
+_df_stub "${_root}"
 cat > "${_work}/bin/git" <<'STUB'
 #!/usr/bin/env bash
 case "$*" in
@@ -208,7 +217,9 @@ _abort_rig() {  # $1 = which gate fails, $2 = staged list; prints the output, th
   printf 'import sys; sys.exit(%s)\n' "$([ "$1" = docdupes ] && echo 1 || echo 0)" \
     > "${_root}/docs/scripts/verify_doc_dupes.py"
   local _o _rc
-  _o="$(_run_hook 0 "${2:-${_work}/abort-staged.txt}" 0)"; _rc=$?
+  rm -f "${_DF_LOG}"
+  _o="$(HOOK_TEST_DF_LOG="${_DF_LOG}" HOOK_TEST_DF_RC="$([ "$1" = dockerfile ] && echo 1 || echo 0)" \
+    _run_hook 0 "${2:-${_work}/abort-staged.txt}" 0)"; _rc=$?
   printf '%s\nrc=%s\n' "${_o}" "${_rc}"
 }
 printf 'linux/scripts/subject.sh\ndocs/page.md\ndocs/scripts/mutations.json\n' > "${_work}/abort-staged.txt"
@@ -250,6 +261,15 @@ t_case "the doc-numbers suite is not run when none of its inputs is staged"
 _out="$(_abort_rig docnumbers "${_work}/no-doc-number-input.txt")"
 t_assert_fails grep -q -e 'derived doc numbers' <<<"${_out}"
 t_assert_contains "${_out}" "rc=0" "a commit that moves no input must not pay for the suite"
+
+t_case "a dockerfile lint failure aborts the commit"
+_out="$(_abort_rig dockerfile)"
+t_assert_contains "${_out}" "dockerfile lint FAILED on staged files"
+t_assert_contains "${_out}" "rc=1"
+
+t_case "the dockerfile lint is handed the commit's staged list, and decides itself what to lint"
+t_assert_eq "argv --staged" "$(sed -n '1s/^\(argv --staged\) .*/\1/p' "${_DF_LOG}")" "one --staged call with the list file"
+t_assert_eq "$(cat "${_work}/abort-staged.txt")" "$(tail -n +2 "${_DF_LOG}")" "the list is the staged paths, in order"
 
 t_case "every gate green: the hook lets the commit through"
 _out="$(_abort_rig none)"
@@ -338,6 +358,7 @@ _SC_LOG="${_work}/shellcheck-argv.txt"
 : > "${_work}/gitconfig"
 mkdir -p "${_repo}/linux/scripts" "${_repo}/docs/scripts" "${_repo}/a"
 printf '#!/usr/bin/env bash\nexit 0\n' > "${_repo}/linux/scripts/preflight.sh"
+_df_stub "${_repo}"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "%s/bin/shellcheck-recorder"\n' "${_work}" > "${_repo}/linux/scripts/lint-shell.sh"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "${HOOK_TEST_SC_LOG}"\nexit "${HOOK_TEST_SC_RC:-0}"\n' \
   > "${_work}/bin/shellcheck-recorder"

@@ -24,7 +24,21 @@
 
 ## 2026-12-16 — emcc reaches sccache only under itself
 
-- The amd64 media stage failed because every ORT Web compile logged `Compiler not supported: ""`. CMake's launcher variables put sccache in front of em++, which sccache cannot detect, and the bypass gate counted each object. `40-build-wasm.sh` now unsets them, so only emcc's clang calls reach the cache. `test-onnx-wasm-passes.sh` checks each pass, with a mutant.
+- The amd64 media stage failed because every ORT Web compile logged `Compiler not supported: ""`. CMake's launcher variables put sccache in front of em++, which sccache cannot detect, and the bypass gate counted each object. `40-build-wasm.sh` now unsets them, so only emcc's clang calls reach the cache. `test-onnx-wasm-passes.sh` checks each pass, with two mutants.
+
+## 2026-12-16 — The 2026-12-15 batch passes the gates develop's merge broke
+
+- `lib/git-hooks-check.sh` and `lib/needs-verdict.sh` source `log-bootstrap.sh`, as every `lib/` module must; the verdict jobs' sparse checkouts carry it.
+- `pester-lane` gets its row in the slug table of `cross-build-verification.md`.
+- `merge_append_only.py` and `test-merge-append-only.sh` pass the full ruff ruleset and the type check.
+- Two develop gaps: the nvidia `cuda-repo-cleanup` RUN and the slim package RUN mount `platform.sh` beside `ubuntu-mirror.sh`, and the slim RUN mounts the `asset_mirror` secret (`test-layer-order`, `test-asset-mirror`); the `Dockerfile.package` pin in `gpu_source_profile.py` follows the 48G cache cap.
+
+## 2026-12-15 — The cross chain pushes only with `--push`
+
+- A dev host started `build-cross-chain.sh --target-arches arm64 --to-stage runtime` without `--no-push`; it would have pushed stage tags to ghcr and was stopped in time. Pushing was the default.
+- A build run now names `--push` or `--no-push` (or `CROSS_NO_PUSH=1`), or stops before it builds; both together stop too. `--describe-chain` and `--verify-chain` need neither. `--push` keeps the old default byte for byte. No CI workflow runs the chain, so CI is unchanged.
+- Callers: `chain-latest.sh` passes `--push`, the autopilot already passes `--no-push`, `make cross-build`/`cross-stage` take `CHAIN_PUSH`. No consumer calls the chain.
+- `test-chain-push-optin.sh` (real entry point, dry runs), seven mutants (`lib.chain-push-*`, `lib.chain-latest-opts-in-push`); [`linux-cross-builds.md` § Push and publish rules](docs/linux-cross-builds.md#push-and-publish-rules).
 
 ## 2026-12-16 — The hub's docs site publishes again
 
@@ -177,6 +191,12 @@ Process lessons for the repo: a step that warns and stays green hid ORT Web's ab
 - The consumers' copies follow in their own repos, or the consumer-pins gate fails there: OrchestrANT's
   `pyproject.toml` and ruff-pre-commit `rev:`, DocumANTation's `pyproject.toml`.
 
+## 2026-12-15 — A clone without git hooks is named before it commits
+
+- Subagent clones had no `core.hooksPath`, so their commits and pushes ran no gate, and nothing said so. A clone does not inherit the setting `make hooks` writes.
+- `lib/git-hooks-check.sh` finds the hooks git would run (`core.hooksPath`, else the common `.git/hooks`) and looks for an executable `pre-commit`. `run-in-ci-image.sh` and `preflight.sh` refuse a hub clone without one and print the `git config` line; `run-in-ci-image.sh` on a consumer root warns once, as `run-lint-gates.sh` does. CI (`CI` set), the CI image container and a root that is no clone skip the check.
+- `test-git-hooks-check.sh` (a copied hub over a fake engine, a consumer clone, the helper), nine mutants (`host.hooks-*`, `host.run-image-hooks-*`); [`gate-operations.md` § Where the gates run](docs/gate-operations.md#where-the-gates-run).
+
 ## 2026-12-15 — The riscv64 libcamera binding takes the target python .pc from PKG_CONFIG_PATH
 
 - The riscv64 media stage of the develop chain failed again in libcamera: `ld.lld: error: /usr/local/lib/libpython3.15.so is incompatible with elf64-littleriscv`. The red build log was gone; `buildctl debug logs` recovered the step from BuildKit's build history.
@@ -184,17 +204,111 @@ Process lessons for the repo: a step that warns and stays green hid ORT Web's ab
 - `cross_prepend_target_python_pkg_config_path` (`01-core/cross-python.sh`) puts the target Python's pkg-config dir first in `PKG_CONFIG_PATH`. libcamera calls it; the GStreamer monorepo's inline copy now calls it too. `cross_meson_pkg_config_libdir_python_first` and the `_meson_cross_pkg_config_libdir` hook are gone.
 - Proven here: a Meson 1.12.1 cross setup in the `:latest` image with a staged target tree. Before the fix the python dependency took `-I/usr/local/lib/pkgconfig/../../include/python3.15`; after it, the target tree's. `test-cross-python-library-arch.sh` (12 assertions) runs a real pkg-config against both orders; the call-removal and append-instead-of-prepend mutants went red. Not proven: the riscv64 `_libcamera.so` link, which the next riscv64 chain run reaches.
 
+## 2026-12-15 — Parallel branches merge CHANGELOG.md and mutations.json without a conflict
+
+- Every pair of parallel pull requests conflicted in `CHANGELOG.md`, `docs/scripts/mutations.json` and the totals line of `docs/mutation-gate.md`, and a hand resolution left the totals stale until CI failed the `doc-numbers.*` mutants as vacuous bites.
+- `merge=append-only` (`docs/scripts/merge_append_only.py`, registered by `make hooks`) keeps both sides' lines, ours first, when both insert after the same base line, and merges the rest of the file as git would. The manifest must still parse strictly, each entry one side's version of its id, every id once. Anything else stays a normal conflict.
+- The new `pre-merge-commit` hook runs `test-doc-numbers.sh` when a merge changes the manifest, and stops a merge whose totals went stale.
+- `test-merge-append-only.sh`, 14 mutants (`doc-numbers.merge-*`); [`parallel-branch-merges.md`](docs/parallel-branch-merges.md).
+
+## 2026-12-15 — Every shebang file is pinned LF
+
+- On a Windows clone (`core.autocrlf=true`) at develop `4601580fe`, run in the CI image, `test-onnx-wasm-passes.sh` failed 5/58 and `test-onnx-web-cache.sh` 25/79 with `env: $'python3\r': No such file or directory`. The extension-less python3 fixture `tests/fixtures/webgpu-native/node` had no LF attribute, so it was checked out CRLF. The same image ran both suites green from a WSL clone. That blocked the pre-push mutants `lib.onnx-webgpu-wasm-*` and `lib.onnx-wasm-proof-docker-*` on that host.
+- `.gitattributes` pins the 43 unpinned `#!` files LF (`shared/python/**/*.py`, `linux/**/*.js`, `linux/**/*.sh.tpl`, the fixture). Preflight's `crlf-guard` now runs `verify-shell-eol.sh --shebang-attrs`, which fails on any tracked `#!` file that resolves neither `eol=lf` nor `-text`. It fails on the Linux runner too; consumers' calls are unchanged.
+- Five `test-crlf-guard.sh` cases, one of them a `core.autocrlf=true` clone; four mutants (`crlf-guard.shebang-*`); [`gate-reports.md` § Every shebang file is pinned LF](docs/gate-reports.md#every-shebang-file-is-pinned-lf).
+
+## 2026-12-15 — A hub pull request runs preflight and its own mutants, judged by `PR verdict`
+
+- PR #755 (437bf875e) left a pull request only the cheap jobs, and PR #745 then merged a hadolint SC2283 red and six `lib.iree-*` survivors unseen.
+- `linux-x64.yml` runs `preflight` on a pull request again, adds `pr-mutations` (`verify_mutations.py --push-range "origin/<base>...HEAD"`, the pre-push hook's selection) and an always-run `PR verdict` job over both and `submodule-cycles`, through `linux/scripts/pr-verdict.sh`. The nine shards stay nightly and unsampled. Owner decision: the one sampled CI run, scoped to the changed files ([the pull request check](docs/mutation-gate.md#the-pull-request-check)).
+- `pr-verdict.sh` and `nightly-verdict.sh` share `lib/needs-verdict.sh`. `test-pr-verdict.sh`, the PR cases of `test-hub-nightly.sh`, fifteen new mutants (`linux-lane.pr-*`, `linux-lane.needs-verdict-*`, `linux-lane.hub-preflight-on-pr`); `linux-lane.hub-preflight-not-on-pr` is gone with the behaviour it pinned. The sharded section of `mutation-gate.md` drops its incident history, which this file keeps.
+
 ## 2026-12-15 — An object built without sccache fails the step
 
 - The amd64 media log at develop `5a479554e` printed `Cache errors` 33, 6 and 25 and 16 "ran without the cache" compiles in green steps. On the host, with the pinned sccache 0.21.0, CMake and meson configure probes reproduce both: a probe for a missing header or a flag GCC lacks counts a cache error, and meson's `find_library` query (`-c --print-search-dirs`, no object) or a failing input counted a bypass. None of them lost a cache entry.
 - `sccache-launcher.sh` now counts a bypass only when the direct run wrote its `-o` object, and logs the object with sccache's reason. `dump_compiler_cache_stats` names each one and returns 1, also on a cache read error; the media EXIT trap and `cmake_build_main` turn that into a red step. No budget, no allowlist.
 - Proven on the host only; the next chain run proves the media steps. Three launcher cases, four report cases, one `cmake-build` case; six mutants (`sccache.bypass-*`, `sccache.report-fails-*`, `sccache.media-exit-report-fails-green-step`, `sccache.cmake-build-report-propagates`); [`build-cache-tiers.md` § What counts as a bypass](docs/build-cache-tiers.md#what-counts-as-a-bypass).
 
+## 2026-12-15 — A Windows-only Pester test needs the Windows-lane marker
+
+- Six `lib.iree-*` mutants survived on Linux shards: their killing assertions sat in an `if ($IsWindows)` block of a suite without the marker, so Linux skipped them.
+- New preflight slug `pester-lane` (`verify_pester_lane.py`) fails on an `It`, `Describe` or `Context` only Windows runs in an unmarked suite, with file, line and the fix. It runs in the pre-commit hook's fast tier.
+- It found six more suites. `Build.CargoRetry`, `CrashDump.Native`, `PythonApp.Msi`, `Msi.InstalledPath` and `WindowsGoogletest.Common` test Windows-only behaviour and no recipe names them, so they carry the marker. `Msi.LicenseMapping`'s two real-MSI tests move to the marked `Msi.LicenseTable.Tests.ps1`, so its 12 recipes stay on the Linux shards. `SourceBuild.IreeScratch` is fixed in #804, which this change builds on.
+- `test-pester-lane.sh`, 14 recipes `pester-lane.*`; [`mutation-gate-windows-lane.md` § The lane-marker gate](docs/mutation-gate-windows-lane.md#the-lane-marker-gate-pester-lane).
+
+## 2026-12-15 — Six IREE scratch mutants bite on Linux again
+
+- The linux-x64 mutation shard 2 failed six `lib.iree-scratch-*` and `lib.iree-bulk-*` entries as survivors. Their cases in `SourceBuild.IreeScratch.Tests.ps1` sat behind `if ($IsWindows)` since the bulk dirs became junctions, so on Linux the suite passed with each guarantee removed.
+- A portable case now drives `Resolve-IreeBuildDir` and `Clear-IreeBuildTree` against a stale mount and root. A `New-Item` stub records each junction, since off Windows `New-Item -ItemType Junction` makes nothing and reports no error. Five entries bite there.
+- The real-junction cases moved to `SourceBuild.IreeJunction.Tests.ps1`, marked for [the Windows lane](docs/mutation-gate.md#the-windows-lane): `LinkType` reads `Junction` only on Windows. `lib.iree-bulk-check-counts-junctions` names that suite. All six bite in the CI image and on the Windows host.
+
+## 2026-12-15 — The sccache seed no longer empties the cache it reads
+
+- The first dry run of `seed-sccache-s3.sh` on the build host found 0 objects and left the chain's
+  `sccache-amd64` and `sccache-arm64` cachemounts empty. Its builds passed `--no-cache`, and BuildKit
+  0.35 resets every cache mount such a build touches. A probe on the host showed it: each `--no-cache`
+  build got a new, empty record for the same id, with or without `ro`.
+- The seed now forces its RUN with a per-run `SEED_RUN_ID` ARG instead, the nonce the Windows probes
+  use. It refuses an arch whose `sccache-<arch>` record is missing or under 1 MiB, and an empty mounted
+  cache fails the RUN. Five new mutants.
+- `linux/sccache-s3/README.md` states the 300 GiB cap and 310 GiB quota the eviction unit sets.
+
+## 2026-12-15 — A Linux host can seed the shared sccache bucket
+
+- `linux/host-config/seed-sccache-s3.sh` is the Linux counterpart of `Copy-SccacheCacheToS3.ps1`.
+  It reads the `sccache-<arch>` cachemounts in a read-only build, maps the disk layout to the S3
+  keys, skips what the bucket holds, and has `--dry-run`. It refuses beside a running chain, and
+  past half the bucket cap without `--allow-large`.
+- `test-seed-sccache-s3.sh` covers the key map, the excludes, the skip, dry run, the refusal and
+  the size guard; six new mutants.
+
+## 2026-12-15 — The rootless units start at boot, and the host check fails when they would not
+
+- A WSL host's cross chain failed after a distro restart with `no buildkit host is available`: `buildkit.service` was installed but never enabled. `containerd-rootless-setuptool.sh` enables a unit only if it is still healthy 3 s after its first start, and nothing in the hub enabled it later.
+- `install-nerdctl-full.sh` now runs `systemctl --user enable --now` on an installed unit that is not enabled (a dry run names it and the fix). `verify-host-config.sh` fails, without `--strict`, on an installed unit that is disabled or stopped, and on a rootless host without `iptables`, which `run-in-ci-image.sh` needs inside WSL. The standalone installer receipts in `binfmt-probe-receipts.json` gain the `is-enabled` probe and its dry-run warning.
+- `test-host-buildkit-enable.sh` (stubbed `systemctl`, ten cases), eleven mutants (`host.buildkit-enable-*`, `host.verify-*`, `host.shadow-path-excludes`); the shadow-`PATH` builder moved into the harness as `t_shadow_path`; [`linux-host-setup.md` § B3c](docs/linux-host-setup.md#b3c-install-rootless-into-homelocal-no-sudo).
+- Two entries in [`linux-cross-failures.md`](docs/linux-cross-failures.md): the unit that was never enabled, and a WSL chain stopped by `instanceIdleTimeout` (`[general] instanceIdleTimeout=-1` in `.wslconfig`). The Linux check does not read `.wslconfig`: finding the Windows profile from WSL needs interop, which a test cannot stub without a new knob. The entry for `Terminal freeze` now names `run-user-unit.sh`, not `setsid`.
+
+## 2026-12-15 — The pre-commit hook lints a staged Dockerfile
+
+- hadolint SC2283 in `windows/Dockerfile.toolchain-builder` reached `develop` (fixed in #796, which this change builds on): no hook tier ran `dockerfile-lint`, so only CI saw it.
+- `lint-dockerfiles.sh --staged <list>` lints the staged Dockerfiles of its own set, or the whole set when a gate input (`.hadolint.yaml`, `tool-pins.env`, the lint scripts) is staged; nothing staged, nothing linted. The hook calls it with its staged list and stops the commit on a finding.
+- Cost in the CI image: 0.7-1.2 s for a commit without a Dockerfile, 3.9-5.9 s for one Dockerfile, 33-36 s for a staged gate input. `test-lint-dockerfiles-staged.sh`, two `test-precommit-hook.sh` cases, 8 recipes; [`mutation-gate.md` § The pre-commit hook's cost budget](docs/mutation-gate.md#the-pre-commit-hooks-cost-budget).
+
+## 2026-12-15 — Mutation shard 5 fits its budget again
+
+- Shard 5 of run 49589293112 was canceled at its 30-minute timeout. The cost table was stale, and two suites had slowed: `test-python-deb-depends.sh` (1,297 s per round, 34 recipes) and `test-bump-coverage.sh` (705 s, up from 173 s).
+- `bump_coverage.spec_extras` built one regex per key and spec, 678 keys deep, and thrashed `re`'s cache. One overlapping lookahead now finds every quoted literal: `classify()` takes 0.24 s, down from 3.28 s, with identical output. In the CI image the suite fell from 1,012 s to 389 s on the same loaded host. Mutant `lib.bump-coverage-quoted-literals-overlap`.
+- `test-python-deb-depends.sh` has `-k elf|minimums|symbols` sections, and each of its 34 recipes names the cheapest section that bites it (16 symbols, 10 minimums, 8 elf). All 40 deb and bump recipes bite in the CI image; the deb command's round fell from 1,297 s to 763 s by the per-recipe costs measured there.
+- `mutation-costs.json` was refreshed with `mutation_shards.py --from-log` from 45 job logs of five recent runs plus the CI-image proof of the new sections, and the tool now writes LF on Windows too. No timeout or entry changed; the plan estimates 5,155 s per shard. [`mutation-gate.md` § The shard plan](docs/mutation-gate.md#the-shard-plan).
+
+## 2026-12-15 — A failed Arm NN build fails its RUN, and Arm NN configures under CMake 4.5
+
+- The arm64 media armnn step ended `DONE` after a failed configure (chain at `5a479554e`). Its RUN chained the ACL, Arm NN and verify scripts with `&&` and ran the sccache drain after them. Bash ignores `set -e` for a non-final `&&` member, so the drain's 0 became the step's status. The scripts' EXIT traps were not involved.
+- The armnn RUN and the LLVM RUN's `apt-get update && apt-get install` now use `;`. The new `run-and-lists` preflight gate fails any `set -e` RUN where a later command would hide a failed `&&` member. It found those two and nothing else in the Linux Dockerfiles.
+- CMake 4.5 rejects Arm NN v26.12's unquoted, empty `source_group` name (`profiling/common/src`). `patches/armnn/001-quote-source-group-name.patch` quotes it; the real v26.12 source fails to configure under 4.5.1 without it and passes with it.
+- `test-run-and-lists.sh` (35 assertions, the real armnn RUN with a failing stub build among them) and `test-armnn-source-group-patch.sh`; 11 mutants (`run-and-lists.*`, `lib.armnn-*`). [linux-cross-failures.md](docs/linux-cross-failures.md#a-run-logs-a-failure-ends-done-and-a-later-copy-reports-optarmnn-not-found).
+
 ## 2026-12-15 — The Slang drivers can decorate the SPIR-V Position output Invariant
 
 - A C++ consumer's forward pass tests the depth its prepass wrote, with a second pipeline over the same vertex shader. lavapipe compiles each vertex stage with its fragment stage, so the two depths could differ by an ulp; `Invariant` on `Position` forbids that, and `slangc` cannot emit it (shader-slang/slang#14772).
 - A manifest's `spirvInvariantPosition: true` makes `slang-compile.sh` and `WindowsSlang.Common` patch each SPIR-V module after `slangc`: every Output `BuiltIn Position` gains `Invariant`, then `spirv-val` checks the module. A rejected module fails the run and is deleted.
 - Four `test-slang-compile.sh` cases, four Pester cases, two mutants (`lib.slang-invariant-*`); [`slang-shader-compilation.md` § Invariant Position](docs/slang-shader-compilation.md#invariant-position).
+
+## 2026-12-15 — The rootless binfmt unit finds a `$HOME/.local` stack
+
+- On a WSL host with nerdctl-full in `~/.local`, `rootless-binfmt.service` failed at every start with `containerd-rootless-setuptool.sh not found`: a user unit starts with systemd's PATH, which has no `~/.local/bin`.
+- `setup-rootless-binfmt.sh --install-service` writes `Environment="PATH=…"` into the unit: the directories of the setup tool and nerdctl, then the system directories. It refuses to install when either tool is not on PATH.
+- Tests in `test-binfmt-service-path.sh`; three mutants (`lib.binfmt-unit-path-*`).
+
+## 2026-12-15 — An agent frees finished agent scratch on its own
+
+- The owner wants periodic build output reclaimed without stepping in. Old clones, worktrees and build trees under `C:\GitHub\_agents` had grown to about 78 GB, and no rule covered them.
+- `Clear-DiskSpace.ps1 -ScratchRoot DIR` (repeatable, `;`-joined) treats each child of DIR as agent scratch. A child goes once it is idle for `-ScratchOlderThanDays` (7), no running program starts from it, and every git tree in it is finished: no changes, no stash, no commit that no remote has, and no worktree outside it. A failing git call keeps it. The check runs again just before the delete. A scratch root that is a checkout or a protected root refuses the run.
+- The delete loop now skips every entry the plan marked KEEP. Before, it relied on the link check alone.
+- `reclaim-build-space.sh --windows-scratch-root=DIR` passes the root through from the WSL timer.
+- `windows-disk-usage.md` § When the agent reclaims on its own names the two commands an agent runs without asking.
+- Tests in `DiskCleanup.UserScope.Tests.ps1` and `test-reclaim-windows-space.sh`; seven mutants (`windows-lane.cleanup-scratch-*`, `windows-lane.cleanup-delete-honors-keep`).
 
 ## 2026-12-15 — The image pull outlasts an account rate limit
 
