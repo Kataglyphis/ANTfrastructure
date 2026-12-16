@@ -25,6 +25,7 @@
 ## 2026-12-16 — The sdist compiler check accepts empty lines
 
 - `Assert-ClangClSdistBuild` refused uv's output once it held an empty line, so WebDavClient's Windows x64 lane failed after its packages were installed. The suite and the mutant `sdist-compiler.empty-line-refused` cover it.
+- Two suites no longer warn in PSScriptAnalyzer, which fails the Windows lint: the `New-Item` stub says why it exists, and `Driver.FreshRun` sets the variables its functions read with `Set-Variable`.
 
 ## 2026-12-16 — `registry_pin_ref` pins an index, not its first child
 
