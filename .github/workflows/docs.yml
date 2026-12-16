@@ -5,10 +5,8 @@ name: Docs · build + publish
 permissions:
   contents: read
 
-# develop builds and publishes the site in nightly.yml: docs/branch-and-release-strategy.md#nightly
+# nightly.yml builds and publishes develop's site, release.yml main's: docs/branch-and-release-strategy.md#nightly
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
