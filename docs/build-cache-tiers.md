@@ -2110,12 +2110,12 @@ level-1 write failed, it prints the last level, S3 or write lines of `SCCACHE_ER
 the log names no reason; the 2026-10-26 chain logged `3 written, 9 failed of 12` and nothing else.
 
 **emcc goes through sccache like every other compiler.** emcc passes
-`-Xclang -iwithsysroot/include/fakesdl` on every compile, and mozilla's sccache refuses that
-argument, so each call was non-cacheable. The images install the hub's build, which parses it
+`-Xclang -iwithsysroot/include/fakesdl` on every compile, which only the hub's sccache build parses
 ([`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)). `40-build-wasm.sh` sets
-`EM_COMPILER_WRAPPER` to `compiler_cache_launcher`'s answer, so the objects go to the disk level and
-the shared S3 level, and the drain's `sccache-stats|` line measures the RUN. The earlier ccache
-archive in the bucket (`ccache/onnxruntime-web-<ORT_VERSION>.tar.gz`) is no longer read.
+`EM_COMPILER_WRAPPER` to `compiler_cache_launcher`'s answer. It unsets the CMake launcher
+variables, since sccache cannot detect emcc itself
+([failure](linux-cross-failures.md#em-fails-with-compiler-not-supported-and-an-empty-name)). The cache sits at emcc's
+clang calls. The drain's `sccache-stats|` line measures the RUN.
 
 **A failed write is re-put from the disk level** (2026-10-29). sccache does not retry a level-1
 write: the 2026-10-29 arm64 GStreamer RUN lost 3 of 232 objects to `write close failed Unexpected

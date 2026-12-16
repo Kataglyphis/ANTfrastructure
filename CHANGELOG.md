@@ -22,6 +22,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — emcc reaches sccache only under itself
+
+- The amd64 media stage failed because every ORT Web compile logged `Compiler not supported: ""`. CMake's launcher variables put sccache in front of em++, which sccache cannot detect, and the bypass gate counted each object. `40-build-wasm.sh` now unsets them, so only emcc's clang calls reach the cache. `test-onnx-wasm-passes.sh` checks each pass, with a mutant.
+
 ## 2026-12-16 — The hub's docs site publishes again
 
 - Five links in `BACKLOG.md` named sections that had moved to `linux-cross-failures.md` and `windows-build-matrix.md`. The built-site link gate refused the site, so nothing was published.

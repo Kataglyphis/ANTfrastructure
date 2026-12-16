@@ -80939,6 +80939,22 @@
   "why": "sccache is mandatory, so a wasm build without it must fail rather than compile thousands of objects uncached"
  },
  {
+  "id": "lib.onnx-wasm-no-launcher-before-emcc",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "unset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER CMAKE_ASM_COMPILER_LAUNCHER\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "an inherited CMake launcher puts sccache in front of em++, which it cannot detect, so every wasm object bypasses the cache"
+ },
+ {
+  "id": "lib.onnx-wasm-no-asm-launcher-before-emcc",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": " CMAKE_ASM_COMPILER_LAUNCHER\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "an inherited ASM launcher puts sccache in front of emcc's assembler calls, which bypass the cache the same way"
+ },
+ {
   "id": "lib.onnx-wasm-launcher-env-in-this-shell",
   "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
   "find": "compiler_cache_launcher_env || exit $?\nEM_COMPILER_WRAPPER=",

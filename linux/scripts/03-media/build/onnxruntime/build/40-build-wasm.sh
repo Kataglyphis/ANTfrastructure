@@ -14,6 +14,8 @@ compiler_cache_launcher_env || exit $?
 EM_COMPILER_WRAPPER="$(compiler_cache_launcher)" || exit $?
 export EM_COMPILER_WRAPPER
 info "EM_COMPILER_WRAPPER=${EM_COMPILER_WRAPPER} (emcc's clang calls go through the compiler cache)"
+# The cache sits under emcc, never in front of it: docs/linux-cross-failures.md#em-fails-with-compiler-not-supported-and-an-empty-name
+unset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER CMAKE_ASM_COMPILER_LAUNCHER
 
 # wasm32 output ignores the target arch, so whichever arch finds the shared cache empty builds it for all.
 
