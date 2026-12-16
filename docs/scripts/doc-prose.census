@@ -86,10 +86,10 @@ docs/consumer-inventory.md | ids-per-k | 0.0
 docs/consumer-inventory.md | bold-per-k | 7.1
 docs/cpp-and-python-tooling.md | words | 5565
 docs/cross-build-verification.md | avg-sentence | 20.9
-docs/cross-build-verification.md | long-share | 17.4
-docs/cross-build-verification.md | ids-per-k | 2.7
+docs/cross-build-verification.md | long-share | 17.3
+docs/cross-build-verification.md | ids-per-k | 2.5
 docs/cross-build-verification.md | bold-per-k | 7.6
-docs/cross-build-verification.md | words | 23142
+docs/cross-build-verification.md | words | 23139
 docs/data-repositories.md | avg-sentence | 18.9
 docs/data-repositories.md | long-share | 10.5
 docs/data-repositories.md | ids-per-k | 7.4
@@ -109,8 +109,8 @@ docs/docs-sites.md | words | 9209
 docs/duplication-and-knob-contracts.md | words | 3670
 docs/failure-modes.md | avg-sentence | 8.5
 docs/failure-modes.md | long-share | 0.9
-docs/failure-modes.md | ids-per-k | 1.7
-docs/failure-modes.md | bold-per-k | 6.1
+docs/failure-modes.md | ids-per-k | 1.6
+docs/failure-modes.md | bold-per-k | 6.0
 docs/fleet-health.md | avg-sentence | 17.5
 docs/fleet-health.md | long-share | 10.8
 docs/fleet-health.md | ids-per-k | 0.8

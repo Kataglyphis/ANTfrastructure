@@ -29,7 +29,8 @@ for suite in "${TESTS_DIR}"/test-*.sh; do
   [ -f "${suite}" ] || continue
   [ "$(basename "${suite}")" = "test-harness.sh" ] && continue   # the harness, not a suite
   mkdir "${_RUN_TMP}/${#SUITE_NAMES[@]}" || exit 2
-  oj_add env "TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}" bash "${suite}"
+  # A suite that skips the harness still runs subjects that write `git config --global`.
+  oj_add env "TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}" "GIT_CONFIG_GLOBAL=${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig" bash "${suite}"
   SUITE_NAMES+=("$(basename "${suite}")")
 done
 
@@ -55,7 +56,7 @@ _report() {
       FAILED+=("${name}")
     fi
   fi
-  rm -rf "${_RUN_TMP:?}/$1"
+  rm -rf "${_RUN_TMP:?}/$1" "${_RUN_TMP:?}/$1.gitconfig"
 }
 oj_run "${JOBS}" _report
 
