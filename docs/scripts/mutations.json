@@ -83851,6 +83851,22 @@
   "why": "a running family unit owns the worktree; a :latest start must not reset it"
  },
  {
+  "id": "lib.genai-android-ort-aar-lib-dir",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-genai-android.sh",
+  "find": "cp \"$2\" \"$3/jni/$4/libonnxruntime.so\"",
+  "replace": "mkdir -p \"$3/lib\" && cp \"$2\" \"$3/lib/libonnxruntime.so\"",
+  "test": "bash linux/scripts/tests/test-genai-android-ort-layout.sh",
+  "why": "GenAI's Android cmake reads ORT from jni/<ABI>/; a desktop lib/ fails its configure"
+ },
+ {
+  "id": "lib.genai-android-ort-aar-headers",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-genai-android.sh",
+  "find": "\"$3/headers/\" || err",
+  "replace": "\"$3/\" || err",
+  "test": "bash linux/scripts/tests/test-genai-android-ort-layout.sh",
+  "why": "GenAI's Android cmake reads the ORT headers from headers/"
+ },
+ {
   "id": "consumer-inventory.issue-body-oversized-report-cut",
   "target": "linux/scripts/issue_body.py",
   "find": "    if units(body) <= limit:\n        return body",
