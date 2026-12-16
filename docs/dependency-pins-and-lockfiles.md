@@ -125,7 +125,7 @@ and OmniAccelerANT's `pubspec.lock` 17, while every manager called those repos u
 to date. Each of those releases fell inside the manifest's range, so no manifest
 line was behind.
 
-A lock that takes a package by path from a submodule needs that submodule in Renovate's clone. The hub's `docs/uv.lock` reads the Sphinx theme from `third_party/DocumANTation`, so `.github/renovate.json` sets `cloneSubmodules`; without it the lock maintenance PR fails its artifact update. `test-renovate-submodule-locks.sh` holds the pair together.
+A lock that reads a package by path from a submodule, like the hub's `docs/uv.lock`, needs that submodule in Renovate's clone, so the shared preset sets `cloneSubmodules`; without it the update fails its artifact step. `test-renovate-submodule-locks.sh` holds the pair together.
 
 ### Generated uv compatibility exports
 
