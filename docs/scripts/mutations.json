@@ -80292,11 +80292,11 @@
  },
  {
   "id": "renovate.hub-clones-the-docs-submodule",
-  "target": ".github/renovate.json",
+  "target": "default.json",
   "find": "  \"cloneSubmodules\": true,\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-renovate-submodule-locks.sh",
-  "why": "lock maintenance cannot lock docs/uv.lock without the DocumANTation theme it reads by path"
+  "why": "lock maintenance cannot lock docs/uv.lock, or a consumer lock that reads a submodule by path, without that submodule in the clone"
  },
  {
   "id": "renovate.submodule-lock-detector-matches-inside-only",
