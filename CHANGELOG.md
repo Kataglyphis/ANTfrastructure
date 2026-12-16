@@ -22,6 +22,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — Two image steps mount what their apt retry needs
+
+- `Dockerfile.slim` and `Dockerfile.nvidia` mounted `ubuntu-mirror.sh` without `platform.sh`, so `is_truthy` was undefined there and the fast-mirror switch did nothing. `test-layer-order.sh` is green again, and with it four mutation entries of the nightly.
+
 ## 2026-12-16 — The launcher drops its plain-assembler waiver
 
 - The hub's sccache no longer adds the colour flag to a plain `.s` compile (patch `0002`), so `sccache-launcher.sh` loses `_plain_asm_clang` and its `-Wno-unused-command-line-argument`. Its four launcher cases and three mutants go with it. ORT Web stays mandatory on amd64.
