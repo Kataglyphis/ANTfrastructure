@@ -629,6 +629,9 @@ cross_stage_assemble_runtime_helper_args() {
   # `nerdctl manifest create` resolves members from the registry, which --no-push never fills; CROSS_RUNTIME_SKIP_MANIFEST=1 pushes the children and leaves the index alone (a new arch joins the published set in a later merge).
   if [ "${CROSS_NO_PUSH:-0}" = "1" ]; then
     _arha_out+=(--skip-manifest)
+  elif [ "${CROSS_RUNTIME_DEFER_PUBLISH:-0}" = "1" ]; then
+    # The stages are pushed and pinned; the gated wrappers wait for family-run.sh's upload.
+    _arha_out+=(--skip-manifest)
   else
     _arha_out+=(--push)
     [ "${CROSS_RUNTIME_SKIP_MANIFEST:-0}" != "1" ] || _arha_out+=(--skip-manifest)

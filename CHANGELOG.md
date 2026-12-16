@@ -29,6 +29,13 @@
 - `merge_append_only.py` and `test-merge-append-only.sh` pass the full ruff ruleset and the type check.
 - Two develop gaps: the nvidia `cuda-repo-cleanup` RUN and the slim package RUN mount `platform.sh` beside `ubuntu-mirror.sh`, and the slim RUN mounts the `asset_mirror` secret (`test-layer-order`, `test-asset-mirror`); the `Dockerfile.package` pin in `gpu_source_profile.py` follows the 48G cache cap.
 
+## 2026-12-16 — The Linux family run: :latest, nvidia, rocm in a row
+
+- Owner decision 2026-12-16: one command builds the Linux image family, and each variant uploads while the next builds, as `Invoke-BkVariantChain.ps1` does on Windows. No commit-watching loop.
+- `family-run.sh` drives `chain-latest.sh --run` once per variant in one user unit. `CROSS_RUNTIME_DEFER_PUBLISH=1` keeps the gated wrappers local; the upload pins their digests, runs the image-env gate, pushes them and publishes the index. A build starts beside an upload only when the new `build-cross-chain.sh --disk-check` passes; the index step shares a lock with the builds. `--from-variant`, `--no-push`, `--dry-run`, `make family-run`.
+- `chain-latest.sh` gains `CHAIN_PUSH` and `--prepare`; the autopilot's image-env gate moves to `runtime_image_env_gate`.
+- `test-family-run.sh` (stub builds, pushes and index; the real `--disk-check`), new cases in `test-chain-latest.sh` and `test-gpu-variant.sh`, `lib.family-run-*` mutants; [`linux-cross-builds.md` § The family run](docs/linux-cross-builds.md#the-family-run).
+
 ## 2026-12-15 — The cross chain pushes only with `--push`
 
 - A dev host started `build-cross-chain.sh --target-arches arm64 --to-stage runtime` without `--no-push`; it would have pushed stage tags to ghcr and was stopped in time. Pushing was the default.

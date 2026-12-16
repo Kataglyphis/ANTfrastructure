@@ -21,6 +21,17 @@ _runtime_local_digest() {
     | python3 -c 'import json,sys; d=json.load(sys.stdin); d=d[0] if isinstance(d,list) else d; print((d.get("ManifestDesc") or {}).get("digest",""))' 2>/dev/null
 }
 
+# <tag> <arch>: the manifest lane's ENV gate, for a wrapper pushed outside it (a deferred upload).
+runtime_image_env_gate() {
+  local tag="$1" arch="$2" env_lines rc=0
+  env_lines="$(mktemp)" || return 1
+  "${NERDCTL_BIN:-nerdctl}" image inspect --platform "linux/${arch}" \
+    --format '{{range .Config.Env}}{{println .}}{{end}}' "${tag}" > "${env_lines}" 2>/dev/null || rc=$?
+  [ "${rc}" -ne 0 ] || python3 "$(dirname "${BASH_SOURCE[0]}")/../verify_image_env.py" --env-file "${env_lines}" --label "${tag}" || rc=$?
+  rm -f "${env_lines}"
+  return "${rc}"
+}
+
 # Headers of ghcr.io's manifest <reference> (tag or digest) in <repo>, read anonymously; empty when it is absent or unreachable.
 _runtime_registry_head() {
   local repo="$1" reference="$2" tok

@@ -82581,7 +82581,7 @@
  {
   "id": "lib.chain-latest-opts-in-push",
   "target": "linux/scripts/chain-latest.sh",
-  "find": "--from-stage \"${CHAIN_FROM_STAGE}\" --push \\",
+  "find": "--from-stage \"${CHAIN_FROM_STAGE}\" \"${CHAIN_PUSH}\" \\",
   "replace": "--from-stage \"${CHAIN_FROM_STAGE}\" \\",
   "test": "bash linux/scripts/tests/test-chain-latest.sh",
   "why": "the :latest unit publishes, so it must pass --push or the chain refuses to start"
@@ -83609,5 +83609,141 @@
   "replace": "  _ranges=(\"--push-range\" \"${_base}...$1\")",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "A push of several branches must grade each of them."
+ },
+ {
+  "id": "lib.family-run-build-holds-lock",
+  "target": "linux/scripts/family-run.sh",
+  "find": "CHAIN_LOG=\"${FR_STATE}/build-${v}.log\" flock \"${FR_STATE}/heavy.lock\" bash",
+  "replace": "CHAIN_LOG=\"${FR_STATE}/build-${v}.log\" bash",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the index step runs consumer builds; without the build's lock it runs beside a build the memory divisor never counted"
+ },
+ {
+  "id": "lib.family-run-upload-failure-red",
+  "target": "linux/scripts/family-run.sh",
+  "find": "      fr_fail \"upload ${v} rc=${rc} (log ${FR_STATE}/upload-${v}.log)\"",
+  "replace": "      fr_note upload-red \"${v}\" \"rc=${rc}\"",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a failed upload must make the verdict red, even after later green builds"
+ },
+ {
+  "id": "lib.family-run-failure-stops",
+  "target": "linux/scripts/family-run.sh",
+  "find": "    if [ -n \"${FR_FAILED}\" ]; then\n      fr_note stop",
+  "replace": "    if false; then\n      fr_note stop",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "after a red build or upload no further variant starts; its upload would publish beside a red family"
+ },
+ {
+  "id": "lib.family-run-waits-for-uploads",
+  "target": "linux/scripts/family-run.sh",
+  "find": "  done\n  fr_wait_uploads\n  fr_verdict",
+  "replace": "  done\n  fr_verdict",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the verdict must wait for every upload, or a late failure is never seen"
+ },
+ {
+  "id": "lib.family-run-disk-gate",
+  "target": "linux/scripts/family-run.sh",
+  "find": "  if fr_upload_pending && ! fr_overlap_fits \"${v}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a build the disk check cannot prove must wait for the upload, not overlap it"
+ },
+ {
+  "id": "lib.family-run-pins-digest",
+  "target": "linux/scripts/family-run.sh",
+  "find": "      [ \"${now}\" = \"${want}\" ] || {",
+  "replace": "      true || {",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a retried upload ships only the wrapper the chain gated"
+ },
+ {
+  "id": "lib.family-run-env-gate",
+  "target": "linux/scripts/family-run.sh",
+  "find": "    runtime_image_env_gate \"${image}-${arch}\" \"${arch}\" || {",
+  "replace": "    true || {",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a wrapper whose ENV carries a build-host setting must not be pushed"
+ },
+ {
+  "id": "lib.family-run-defers-publish",
+  "target": "linux/scripts/family-run.sh",
+  "find": "CROSS_RUNTIME_DEFER_PUBLISH=\"${FR_PUSH}\" CROSS_RUN_ID",
+  "replace": "CROSS_RUNTIME_DEFER_PUBLISH=0 CROSS_RUN_ID",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "without the deferral each chain pushes inside its own build, and nothing overlaps"
+ },
+ {
+  "id": "lib.family-run-no-push-needs-force",
+  "target": "linux/scripts/family-run.sh",
+  "find": "    [ \"${v}\" = latest ] || err \"--no-push:",
+  "replace": "    [ \"${v}\" = latest ] || : \"--no-push:",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a --no-push variant builds on the registry's sdk; only CROSS_NO_PUSH_FORCE=1 accepts that"
+ },
+ {
+  "id": "lib.family-run-resume",
+  "target": "linux/scripts/family-run.sh",
+  "find": "fr_selected() { printf '%s\\n' \"${FR_ORDER[@]:$(fr_index \"${FR_FROM}\")}\"; }",
+  "replace": "fr_selected() { printf '%s\\n' \"${FR_ORDER[@]}\"; }",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "--from-variant must skip the variants already built"
+ },
+ {
+  "id": "lib.family-run-keeps-ancestry",
+  "target": "linux/scripts/family-run.sh",
+  "find": "[ \"${CROSS_VERIFY_ANCESTRY:-1}\" = 1 ] || err \"family-run.sh keeps",
+  "replace": "[ \"${CROSS_VERIFY_ANCESTRY:-1}\" = 1 ] || : \"family-run.sh keeps",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a resume must keep the chain's stale-ancestor refusal"
+ },
+ {
+  "id": "lib.family-run-index-locked",
+  "target": "linux/scripts/family-run.sh",
+  "find": "  flock \"${FR_STATE}/heavy.lock\" bash \"${FR_MANIFEST}\"",
+  "replace": "  bash \"${FR_MANIFEST}\"",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the index step waits for the lock a build holds"
+ },
+ {
+  "id": "lib.chain-runtime-defer-publish",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "  elif [ \"${CROSS_RUNTIME_DEFER_PUBLISH:-0}\" = \"1\" ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "a deferred run must not push the wrappers or the index from inside the chain"
+ },
+ {
+  "id": "lib.chain-disk-check-verdict",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  [ \"${free:-0}\" -ge \"${need}\" ] || return 3",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a disk check that cannot say no lets an upload hold the disk the next build needs"
+ },
+ {
+  "id": "lib.chain-disk-check-no-push-choice",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  [ \"${DISK_CHECK_ONLY}\" -eq 0 ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the read-only disk check builds nothing, so it needs no push choice"
+ },
+ {
+  "id": "lib.chain-latest-profile-pushes",
+  "target": "linux/scripts/chain-latest.env",
+  "find": ": \"${CHAIN_PUSH:=--push}\"",
+  "replace": ": \"${CHAIN_PUSH:=--no-push}\"",
+  "test": "bash linux/scripts/tests/test-chain-latest.sh",
+  "why": "the :latest unit publishes, so its profile opts in to the push"
+ },
+ {
+  "id": "lib.chain-latest-family-unit-guard",
+  "target": "linux/scripts/chain-latest.sh",
+  "find": " || systemctl --user is-active --quiet \"${CHAIN_FAMILY_UNIT}\"; }",
+  "replace": "; }",
+  "test": "bash linux/scripts/tests/test-chain-latest.sh",
+  "why": "a running family unit owns the worktree; a :latest start must not reset it"
  }
 ]
