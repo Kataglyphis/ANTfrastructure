@@ -90,6 +90,11 @@ _t_tmp_cleanup() {
 }
 trap _t_tmp_cleanup EXIT
 
+# Subjects run `git config --global --add safe.directory`, which must never reach the host's ~/.gitconfig.
+if [ -z "${GIT_CONFIG_GLOBAL:-}" ]; then
+  GIT_CONFIG_GLOBAL="$(t_mktemp)" && export GIT_CONFIG_GLOBAL
+fi
+
 _t_fail() {
   if [ -n "${_T_WAIVED_CASE}" ]; then
     _T_RUN=$((_T_RUN - 1))
