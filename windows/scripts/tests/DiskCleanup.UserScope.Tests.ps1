@@ -23,6 +23,14 @@ function Invoke-UserScopeRun {
     [pscustomobject]@{ Exit = $LASTEXITCODE; Out = $out; Daemons = @(Get-Content -LiteralPath $calls -ErrorAction SilentlyContinue) }
 }
 
+# A run that grades the sandbox's checkout as the build-tree root and must exit 0.
+function Invoke-CheckoutRun {
+    param([string]$Sandbox, [string[]]$Switches)
+    $run = Invoke-UserScopeRun $Sandbox (@('-BuildTreeRoot', "$Sandbox/co") + $Switches)
+    Assert-Equal 0 $run.Exit $run.Out
+    $run
+}
+
 # Creates the folders under Root, then dates the Aged ones nine days back, older than every age limit here.
 function New-AgedDirs {
     param([string]$Root, [string[]]$Dirs, [string[]]$Aged)
@@ -94,8 +102,8 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
             $run = Invoke-UserScopeRun $d @('-BuildTreeRoot', "$d/co;$d/missing.invalid", '-Apply')
             Assert-Equal 2 $run.Exit 'a root that is no checkout refuses the whole run'
             Assert-True (Test-Path -LiteralPath "$d/temp/stale") 'the refused run deleted something'
-            $run = Invoke-UserScopeRun $d @('-BuildTreeRoot', "$d/co", '-Apply')
-            Assert-Equal 0 $run.Exit $run.Out
+            # The host's own buildctl must not decide this case; the live-build refusal is not what it tests.
+            $run = Invoke-CheckoutRun $d @('-Apply', '-AllowDuringBuild')
             Assert-False (Test-Path -LiteralPath "$d/co/build-clangcl-old") 'the stale build tree stayed'
             Assert-False (Test-Path -LiteralPath "$d/temp/stale") 'the stale temp entry stayed'
             Assert-True (Test-Path -LiteralPath "$d/temp/fresh") 'a fresh temp entry went'
@@ -108,10 +116,9 @@ Describe 'Clear-DiskSpace.ps1 -UserScopeOnly: the part the WSL reclaim runs unel
         Invoke-InTestDir {
             param($d)
             New-UserScopeSandbox $d
-            $run = Invoke-UserScopeRun $d @('-BuildTreeRoot', "$d/co")
-            Assert-Equal 0 $run.Exit $run.Out
-            # The plan table may cut a long path, so the match stops at the leaf's stem.
-            Assert-Match 'co[\\/]build-clangcl' $run.Out
+            $null = Invoke-CheckoutRun $d @('-PlanJson', "$d/plan.json")
+            # The plan table cuts a long TEMP path; the JSON keeps it whole, with Windows separators escaped.
+            Assert-Match 'co[\\/]+build-clangcl-old' (Get-Content -Raw -LiteralPath "$d/plan.json")
             Assert-True (Test-Path -LiteralPath "$d/co/build-clangcl-old") 'a report deleted the build tree'
             Assert-True (Test-Path -LiteralPath "$d/temp/stale") 'a report deleted temp'
         }
