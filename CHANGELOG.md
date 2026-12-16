@@ -26,6 +26,13 @@
 
 - The first chain to reach `build-genai-android.sh` (riscv64 autopilot at `d1408c6`) stopped in GenAI's configure: on Android GenAI's `ortlib.cmake` reads `ORT_HOME/headers` and `ORT_HOME/jni/<ABI>`, and the script staged `include/` and `lib/`. `genai_android_stage_ort` now stages the AAR layout for `ANDROID_ABI`; `test-genai-android-ort-layout.sh` checks it, with two mutation entries.
 
+## 2026-12-16 — A risky pull request merges only after its preflight ran
+
+- Three pull requests merged red the night before: their base predated the commit that runs `preflight` on a pull request, so it showed as skipped. `linux/scripts/pr_risk.py` now holds the risky path set: Dockerfiles, hooks, gates, script tests, quality lists and workflows.
+- `PR verdict` diffs the base. On a risky pull request it requires `preflight` and `pr-mutations` to succeed, and a diff it cannot take counts as risky ([risky pull requests](docs/ci-build-triggers.md#risky-pull-requests)).
+- `test-pr-risk.sh` and nine `linux-lane.pr-risk-*`/`pr-verdict-*` mutants prove it.
+- Develop's red gates on the way: `lib/clone-eol.sh` sources `log-bootstrap.sh`, two Python scripts get the executable bit their shebang needs, and the cmake-format uv export follows the PyYAML 6.0.5 lock.
+
 ## 2026-12-16 — Batch 2: five branches merged onto develop
 
 - Merged: `run-in-ci-image.sh` runs as the image user, `FRESH_RUN_ID` replaces `--no-cache` over cache mounts (`no-cache-guard`), the `crlf-blobs` commit gate, the pre-push range from develop's merge-base, and `family-run.sh`.

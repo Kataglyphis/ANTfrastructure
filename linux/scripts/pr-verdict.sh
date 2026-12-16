@@ -1,11 +1,29 @@
 #!/usr/bin/env bash
 # The PR verdict over a caller's toJSON(needs): green only when every needed job succeeded, since a skipped one proved nothing.
 set -euo pipefail
+_DIR="$(dirname "${BASH_SOURCE[0]}")"
 # shellcheck source=linux/scripts/lib/needs-verdict.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/needs-verdict.sh"
+source "${_DIR}/lib/needs-verdict.sh"
 
 : "${NEEDS:?}"
 
+# pr_risky: true when BASE_REF names the base and pr_risk.py calls the change risky or cannot tell.
+pr_risky() {
+  local rc=0
+  [ -n "${BASE_REF:-}" ] || return 1
+  python3 -I "${_DIR}/pr_risk.py" classify --range "origin/${BASE_REF}...HEAD" >&2 || rc=$?
+  [ "${rc}" = 1 ] && return 1
+  return 0
+}
+
 needs_require pr-verdict 'type == "object" and length > 0' 'the non-empty JSON object toJSON(needs) gives' || exit 2
+risky_red=0
+# A job dropped from needs has no entry to be red, so a risky pull request names the two it must have.
+if pr_risky && ! jq -e '.preflight.result == "success" and .["pr-mutations"].result == "success"' <<<"${NEEDS}" >/dev/null; then
+  printf '::error title=pr-verdict: risky pull request::preflight and pr-mutations must run and succeed, got %s\n' \
+    "$(jq -c '{preflight: .preflight.result, "pr-mutations": .["pr-mutations"].result}' <<<"${NEEDS}")"
+  risky_red=1
+fi
 needs_report_red 'pr-verdict: not green' '.value.result != "success"' || exit 1
+[ "${risky_red}" = 0 ] || exit 1
 printf 'every needed job succeeded: %s\n' "$(jq -r 'keys | join(", ")' <<<"${NEEDS}")"

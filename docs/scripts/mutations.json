@@ -82771,6 +82771,78 @@
   "why": "both verdicts exit on this status; a red job that returns 0 leaves the check green"
  },
  {
+  "id": "linux-lane.pr-risk-dockerfile",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \"*/Dockerfile.*\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a Dockerfile.package change read as safe merged with its hash pin stale"
+ },
+ {
+  "id": "linux-lane.pr-risk-workflows",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \".github/workflows/*\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a workflow change can drop preflight from the pull request it is part of"
+ },
+ {
+  "id": "linux-lane.pr-risk-empty-is-unknown",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "no changed paths; treat the pull request as risky\", file=sys.stderr)\n        return 2\n",
+  "replace": "no changed paths; treat the pull request as risky\", file=sys.stderr)\n        return 1\n",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "an empty diff means the scope broke, and reading it as safe waives the full preflight"
+ },
+ {
+  "id": "linux-lane.pr-risk-diff-failure-is-unknown",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "        raise SystemExit(2)\n",
+  "replace": "        raise SystemExit(1)\n",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a diff git cannot take must not read as a safe pull request"
+ },
+ {
+  "id": "linux-lane.pr-risk-skipped-check-not-green",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "any(state != \"pass\" for state",
+  "replace": "any(state not in (\"pass\", \"skipping\") for state",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a skipped preflight read as green merged three develop reds in one night"
+ },
+ {
+  "id": "linux-lane.pr-risk-check-absent",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "if not seen.get(name) or any(",
+  "replace": "if any(",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a required check that never reported proved nothing"
+ },
+ {
+  "id": "linux-lane.pr-verdict-risky-needs-preflight",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "'.preflight.result == \"success\" and .[\"pr-mutations\"]",
+  "replace": "'.[\"pr-mutations\"]",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a preflight dropped from needs has no entry to be red, so a risky pull request passes without it"
+ },
+ {
+  "id": "linux-lane.pr-verdict-unknown-scope-risky",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "  [ \"${rc}\" = 1 ] && return 1\n",
+  "replace": "  [ \"${rc}\" != 0 ] && return 1\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a verdict that cannot diff the base must hold the risky rule, not waive it"
+ },
+ {
+  "id": "linux-lane.pr-verdict-base-ref",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "          BASE_REF: ${{ github.base_ref }}\n        run: bash linux/scripts/pr-verdict.sh\n",
+  "replace": "        run: bash linux/scripts/pr-verdict.sh\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "without the base the verdict cannot classify the pull request"
+ },
+ {
   "id": "linux-lane.needs-verdict-names-every-job",
   "target": "linux/scripts/lib/needs-verdict.sh",
   "find": "while IFS= read -r line; do printf",

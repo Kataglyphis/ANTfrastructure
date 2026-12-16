@@ -38,6 +38,14 @@ _verdict_job() {
     "$(_w "$1" "' '.join(str(V.value(s, '$6')) + ' ' + str(V.value(V.value(s, '$7'), '$8')) for s in job('$2', 'steps') if '$9' == str(V.value(s, '$6')))")"
 }
 
+# _base_diff_job <job>: the job diffs origin/<base>...HEAD, so it needs the base branch's name and full history.
+_base_diff_job() {
+  t_assert_eq "\${{ github.base_ref }}" "$(_w "${WF}/linux-x64.yml" "V.value(V.value(job('$1', 'steps')[-1], 'env'), 'BASE_REF')")" \
+    "$1: the range starts at the branch the pull request merges into"
+  t_assert_eq "0" "$(_w "${WF}/linux-x64.yml" "V.value(V.value(job('$1', 'steps')[0], 'with'), 'fetch-depth')")" \
+    "$1: a shallow merge commit has no merge base with the base branch, and the diff fails"
+}
+
 t_case "linux-x64.yml: develop runs it nightly; a pull request runs preflight and its own mutants"
 t_assert_eq "True" "$(_w "${WF}/linux-x64.yml" "'workflow_call' in on and 'workflow_dispatch' in on")" \
   "nightly.yml calls the lane, so it needs workflow_call"
@@ -57,10 +65,7 @@ t_case "pr-mutations: the pre-push hook's selection over the base branch, nothin
 L="${WF}/linux-x64.yml"
 t_assert_eq "python3 docs/scripts/verify_mutations.py --push-range \"origin/\${BASE_REF}...HEAD\"" \
   "$(_w "${L}" "V.value(job('pr-mutations', 'steps')[-1], 'run')")" "a range the hook already selects with, and no --delegate-webgpu: CI has the adapter"
-t_assert_eq "\${{ github.base_ref }}" "$(_w "${L}" "V.value(V.value(job('pr-mutations', 'steps')[-1], 'env'), 'BASE_REF')")" \
-  "the range starts at the branch the pull request merges into"
-t_assert_eq "0" "$(_w "${L}" "V.value(V.value(job('pr-mutations', 'steps')[0], 'with'), 'fetch-depth')")" \
-  "a shallow merge commit has no merge base with the base branch, and the diff fails"
+_base_diff_job pr-mutations
 t_assert_eq "True" "$(_w "${L}" "plain(job('pr-mutations', 'steps'))[1:-1] == plain(job('mutations', 'steps'))[1:-1]")" \
   "without the shards' setup the baselines fail unmutated and every entry reads vacuous"
 t_assert_eq "30" "$(_w "${L}" "job('pr-mutations', 'timeout-minutes')")"
@@ -68,6 +73,7 @@ t_assert_eq "30" "$(_w "${L}" "job('pr-mutations', 'timeout-minutes')")"
 t_case "PR verdict: never skipped on a pull request, needs every job a pull request runs"
 _verdict_job "${L}" pr-verdict "PR verdict" "always() && github.event_name == 'pull_request'" \
   "job(k, 'if') != \"github.event_name != 'pull_request'\"" run env NEEDS "bash linux/scripts/pr-verdict.sh"
+_base_diff_job pr-verdict
 
 t_case "docs.yml: the site builds nightly and publishes there, the type check stays on the pull request"
 t_assert_eq "True" "$(_w "${WF}/docs.yml" "'workflow_call' in on and 'workflow_dispatch' in on")"
