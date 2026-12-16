@@ -38715,8 +38715,8 @@
  {
   "id": "script-tests.private-tmpdir",
   "target": "linux/scripts/tests/run-tests.sh",
-  "find": "  oj_add env \"TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}\" bash \"${suite}\"\n",
-  "replace": "  oj_add bash \"${suite}\"\n",
+  "find": " \"TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}\" \"GIT_CONFIG_GLOBAL=",
+  "replace": " \"GIT_CONFIG_GLOBAL=",
   "test": "bash linux/scripts/tests/test-run-tests.sh",
   "why": "without a TMPDIR of its own a suite's leak lands where nothing can attribute it"
  },
@@ -40091,8 +40091,8 @@
  {
   "id": "mutations.private-test-cache",
   "target": "docs/scripts/verify_mutations.py",
-  "find": "        env[\"XDG_CACHE_HOME\"] = cache\n",
-  "replace": "        pass\n",
+  "find": "env.update(XDG_CACHE_HOME=cache, ",
+  "replace": "env.update(",
   "test": "bash linux/scripts/tests/test-mutation-cache.sh",
   "why": "concurrent Unix test commands must not write the same PowerShell startup cache"
  },
@@ -83817,5 +83817,29 @@
   "replace": "\"CHANGELOG.md\")",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
   "why": "the docs site renders BACKLOG.md and refuses its dead anchors; a source gate that skips it let five moved-section links through to a failed publish"
+ },
+ {
+  "id": "gate-fixture.harness-isolates-global-gitconfig",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  GIT_CONFIG_GLOBAL=\"$(t_mktemp)\" && export GIT_CONFIG_GLOBAL",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "without the harness's private global config every suite that reaches a safe.directory write grows the host's ~/.gitconfig"
+ },
+ {
+  "id": "script-tests.run-tests-isolates-global-gitconfig",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": " \"GIT_CONFIG_GLOBAL=${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig\" bash \"${suite}\"",
+  "replace": " bash \"${suite}\"",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "a suite that does not source the harness gets its private global config only from run-tests.sh"
+ },
+ {
+  "id": "mutations.runner-isolates-global-gitconfig",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "GIT_CONFIG_GLOBAL=env.get(\"GIT_CONFIG_GLOBAL\") or os.path.join(cache, \"gitconfig\"))",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "a recipe's test command runs outside run-tests.sh, so the mutation runner isolates the global config itself"
  }
 ]
