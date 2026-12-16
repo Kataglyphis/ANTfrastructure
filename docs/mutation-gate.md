@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10510 entries** over **1297 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10525 entries** over **1298 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s at 180 entries, a one-off
 figure.
 
@@ -275,7 +275,8 @@ wheel/cache measurements require their own results.
 
 A slow suite is fixed at its source
 ([`onnxruntime-single-source.md` § How G4 runs](onnxruntime-single-source.md#how-g4-runs-one-judging-pass)
-is one). The timeout is not raised, and these nightly jobs do not sample.
+is one). The timeout is not raised, and no CI run samples: the nightly run, which `main`
+needs green, proves every entry.
 
 **The current layout.** `preflight.sh` stays the one source of the slug:
 
@@ -294,17 +295,26 @@ distinct command it holds.
 ### The pull request check
 
 A pull request runs `preflight` and `submodule-cycles` as the nightly run does, plus
-`pr-mutations`: `verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"`, the
-pre-push hook's selection over the base branch ([§ The pre-push hook](#the-pre-push-hook)).
-It is the one sampled CI run, by owner decision. The selection is deterministic, and the
-nightly shards still prove every entry.
+`pr-mutations`: the pre-push hook's selection over the base branch, from the same
+`mutation_scope.py`. Selection is not sampling: an entry is in scope exactly when the diff
+changes its target, a file its test command names (a suite passed to `-Only` included), or
+its recipe ([decisions.md](decisions.md)).
 
-- The checkout fetches full history. A shallow merge commit has no merge base, and the
-  diff exits 2.
+Its first step, `--print-scope`, writes `scope` to the job outputs. It is `full` on a core
+file (the runner, `mutation_*.py`, `strict_json.py`, either `test-harness.sh`), on an unknown
+path (one no entry names that is not prose: `*.md`, `docs/` outside `docs/scripts/`,
+`logs/`, `*.census`, pictures) or on a failed selection. Then the twelve shards run on the
+pull request instead. The hook refuses a failed selection and names any other reason.
+
+- Full history: a shallow merge commit has no merge base.
+- `shell: bash` sets pipefail, so a crashed scope step is red, not `selected`.
 - No `--delegate-webgpu`: CI has the adapter.
-- `PR verdict` (`linux/scripts/pr-verdict.sh`) runs with `if: always()` and needs every
-  pull request job. A skipped required check counts as passed, so only `success` is
-  green. Branch protection on `develop` requires it.
+- `PR verdict` (`linux/scripts/pr-verdict.sh`, `if: always()`) needs every pull request job.
+  Only `success` is green, except the shards: `skipped` on `selected`, `success` on `full`.
+  Branch protection on `develop` requires it.
+
+**Does NOT cover** a suite that reads a changed file its command does not name when another
+entry names it; the nightly run catches that.
 
 `test-hub-nightly.sh` holds the wiring; `test-pr-verdict.sh` holds the script.
 
@@ -438,11 +448,7 @@ run is the proof.
 
 ### The pre-commit hook's cost budget
 
-The hook advertised ~11 s. Measured on this tree, the batch commit `06e1e24e` (43 files)
-took it **5m26s**. The mutation step was all of it: a full uncapped run of the 132 entries
-those files own measures **322 s**. A hook that slow teaches `--no-verify`.
-
-Two things were wrong, and both are fixed in the hook, not in the gate:
+A hook that takes minutes teaches `--no-verify`, so the mutation step is bounded.
 
 **Scope.** `--changed` unions three sets, one of which is *everything committed since
 `origin/main`*. Those are PUSH semantics. In a pre-commit hook they mean every commit of a
@@ -488,20 +494,6 @@ says so:
   this repo enough already (`## Proving a gate can go red`). `make preflight`
   and CI still run every entry.
 
-Measured against the merged 309-entry manifest on a 32-core host. The whole hook ran end
-to end against a real staged index, with the parts timed separately.
-
-| step | one-file commit (`linux/scripts/preflight.sh`) | this wave's own 77-file diff |
-| --- | --- | --- |
-| 18 fast whole-tree slugs | 6.4 s | 6.4 s |
-| `shellcheck -S error` + warning ratchet, staged only | 0.3 s (1 file) | 14.1 s (45 files) |
-| doc-duplication gate, only when `docs/*.md` moves | — | 0.2 s (8 files) |
-| mutation step | 8.7 s — all 9 matched entries, no sampling | 13.4 s — 16 of 264, sampled |
-| **hook, end to end** | **15.0 s** | **33.0 s** |
-
-Both columns predate the changed-line selection. Neither is a worst case: the newest-first
-sample is not cost-aware: one staged *gate* script can outcost a wide commit.
-
 **Dockerfile lint**. A hadolint finding reached `develop` because no hook tier ran
 `dockerfile-lint`. The hook hands its staged list to `lint-dockerfiles.sh --staged`, which
 lints only the staged Dockerfiles of its own set, or the whole set when a gate input such as
@@ -537,7 +529,7 @@ actually run, and the abort on a surviving mutation. Their recipes are
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 148 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 157 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the
@@ -610,7 +602,7 @@ stops. A deletion-only push runs no check; beside an update, all run.
 `PREPUSH_MUTATION_JOBS` caps the jobs, one per CPU by default.
 
 **What a push proves.** `--push-range` selects entries whose target or test file the
-committed range changes. It also selects recipes the range adds or edits, since a new
+committed range changes, a Windows suite passed to `-Only` included. It also selects recipes the range adds or edits, since a new
 recipe on old code touches neither file. Unlike `--changed`, it ignores staged and edited
 files, which the push does not carry. A failed `git diff` exits 2 instead of reading as an
 empty push. The gate's `coverage:` line states the result: proved, selected, delegated and

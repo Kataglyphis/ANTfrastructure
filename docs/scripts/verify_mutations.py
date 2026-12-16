@@ -29,15 +29,13 @@ from typing import Never, TextIO
 from mutation_parse import Edit, MissingParser, MutationEntry, refusals
 from mutation_push import (
     ON_WINDOWS,
-    changed_files,
     coverage_line,
     flag_clash,
     lane_selection,
     refuse_without_pwsh,
-    select_push,
     set_aside,
-    touches,
 )
+from mutation_scope import changed_entries, print_scope, push_entries
 from mutation_shards import describe, load_costs, plan
 from mutation_workspace import (
     drop_bytecode,
@@ -655,10 +653,9 @@ def select(args: argparse.Namespace) -> list[MutationEntry]:
     """The entries this invocation proves: --only, then --changed, then --shard."""
     entries = select_only(load(args.manifest), args.only, args.manifest)
     if args.push_range:
-        entries = select_push(entries, args.push_range, args.root, os.path.abspath(args.manifest))
+        entries = push_entries(entries, args.push_range, args.root, os.path.abspath(args.manifest), say)
     elif args.changed:
-        touched = changed_files(args.root, args.base)
-        entries = [e for e in entries if touches(e, touched)]
+        entries = changed_entries(entries, args.root, args.base)
     return select_shard(entries, args.shard, args.shard_costs)
 
 
@@ -743,6 +740,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--push-range", action="append", metavar="REMOTE...LOCAL",
                     help="only entries these committed ranges change, or recipes they add or edit (repeatable);"
                          " staged and edited files are not pushed, and a failed diff exits 2")
+    ap.add_argument("--print-scope", action="store_true", help="with --push-range: print CI's scope and why, run nothing")
     ap.add_argument("--delegate-webgpu", action="store_true",
                     help="count entries whose suite needs a real WebGPU adapter, or pwsh on a host without it,"
                          " as CI's to prove, instead of running them here; refused with --shard, which is CI")
@@ -769,6 +767,8 @@ def parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = parser().parse_args()
+    if args.print_scope:
+        return print_scope(load(args.manifest) if args.push_range else [], args.push_range, args.root, os.path.abspath(args.manifest))
 
     try:
         entries = select(args)

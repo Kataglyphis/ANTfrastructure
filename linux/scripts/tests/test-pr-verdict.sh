@@ -54,6 +54,35 @@ t_assert_contains "${out}" "pr-verdict: bad needs"
 _verdict '[]'
 t_assert_eq 2 "${rc}"
 
+# _scoped <scope> <shards result>: green preflight and pr-mutations at that scope, and the shards' result.
+_scoped() {
+  printf '{"preflight":{"result":"success","outputs":{}},"pr-mutations":{"result":"success","outputs":{"scope":"%s"}},"mutations":{"result":"%s","outputs":{}},"submodule-cycles":{"result":"success","outputs":{}}}' "$1" "$2"
+}
+
+t_case "a selected scope skips the twelve shards and passes"
+_verdict "$(_scoped selected skipped)"
+t_assert_eq 0 "${rc}" "${out}"
+t_assert_contains "${out}" "every needed job succeeded: pr-mutations, preflight, submodule-cycles"
+
+t_case "a scope that failed open passes only on green shards"
+_verdict "$(_scoped full success)"
+t_assert_eq 0 "${rc}" "${out}"
+t_assert_contains "${out}" "mutations, pr-mutations, preflight, submodule-cycles"
+_verdict "$(_scoped full failure)"
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" "::error title=pr-verdict: mutation scope::scope:shards is full:failure"
+_verdict "$(_scoped full skipped)"
+t_assert_eq 1 "${rc}" "a full scope whose shards never ran proved nothing"
+t_assert_contains "${out}" "full:skipped"
+
+t_case "shards on a selected scope, or no scope at all, are a wiring fault"
+_verdict "$(_scoped selected success)"
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" "selected:success"
+_verdict '{"preflight":{"result":"success"},"pr-mutations":{"result":"failure","outputs":{}},"mutations":{"result":"skipped"}}'
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" "none:skipped"
+t_assert_contains "${out}" "pr-mutations: failure"
 
 # _verdict_in <dir> <needs>: the verdict over a pull request into develop, run in that checkout.
 _verdict_in() {

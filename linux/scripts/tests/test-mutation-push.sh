@@ -32,7 +32,7 @@ _rig() {
   _g remote add origin "${_work}/remote.git"
   local r="${_work}/repo"
   mkdir -p "${r}/docs/scripts" "${r}/linux/scripts/tests"
-  cp "${REPO}/docs/scripts/"{verify_mutations,mutation_parse,mutation_shards,mutation_push,mutation_workspace,strict_json}.py "${r}/docs/scripts/"
+  cp "${REPO}/docs/scripts/"{verify_mutations,mutation_parse,mutation_scope,mutation_shards,mutation_push,mutation_workspace,strict_json}.py "${r}/docs/scripts/"
   cp "${REPO}/linux/scripts/"{verify_comment_size,gate_scope,quality_allow}.py "${REPO}/linux/scripts/comment-size.allow" "${r}/linux/scripts/"
   echo 'exit 0' > "${r}/linux/scripts/tests/test-doc-numbers.sh"
   echo 'GUARD=on' > "${r}/plain.sh"
@@ -82,6 +82,7 @@ _g commit -qm notes
 _out="$(_push)"; _rc=$?
 t_assert_eq "0" "${_rc}" "${_out}"
 t_assert_contains "${_out}" "nothing selected"
+t_assert_contains "${_out}" "CI proves the whole manifest for this range: unknown path notes.txt" "the hook names the path that sends CI to the shards"
 
 t_case "uncommitted edits are not push scope"
 _rig
@@ -255,7 +256,7 @@ for _f in linux/scripts/preflight.sh .github/workflows/mutation-gates.yml; do
   t_assert_eq "0" "$(grep -c -e '--delegate-webgpu' -e '--push-range' "${REPO}/${_f}")" "${_f} proves every entry"
 done
 t_assert_eq "0" "$(grep -c -e '--delegate-webgpu' "${REPO}/.github/workflows/linux-x64.yml")" "CI has the adapter, so no CI job delegates"
-t_assert_eq "1" "$(grep -c -e '--push-range' "${REPO}/.github/workflows/linux-x64.yml")" "only the pull request job scopes; the shards prove every entry"
+t_assert_eq "2" "$(grep -c -e '--push-range' "${REPO}/.github/workflows/linux-x64.yml")" "only the pull request job scopes, in its scope step and its run; the shards prove every entry"
 
 _external_gate() {
   python3 "${REPO}/${GATE}" --root "${_work}/repo" --manifest "${_work}/repo/docs/scripts/mutations.json" "$@" 2>&1

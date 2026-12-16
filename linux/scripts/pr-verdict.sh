@@ -24,6 +24,20 @@ if pr_risky && ! jq -e '.preflight.result == "success" and .["pr-mutations"].res
     "$(jq -c '{preflight: .preflight.result, "pr-mutations": .["pr-mutations"].result}' <<<"${NEEDS}")"
   risky_red=1
 fi
-needs_report_red 'pr-verdict: not green' '.value.result != "success"' || exit 1
-[ "${risky_red}" = 0 ] || exit 1
-printf 'every needed job succeeded: %s\n' "$(jq -r 'keys | join(", ")' <<<"${NEEDS}")"
+# pr_shards_red: 1 unless the shards ran green on a scope that failed open, or were skipped on a selected one.
+pr_shards_red() {
+  local seen
+  jq -e 'has("mutations")' <<<"${NEEDS}" >/dev/null || return 1
+  seen="$(jq -r '"\(.["pr-mutations"].outputs.scope // "none"):\(.mutations.result // "none")"' <<<"${NEEDS}")"
+  case "${seen}" in
+    full:success | selected:skipped) return 1 ;;
+  esac
+  printf '::error title=pr-verdict: mutation scope::scope:shards is %s; full needs green shards, selected skips them\n' "${seen}"
+  return 0
+}
+
+shards_red=0
+pr_shards_red && shards_red=1
+needs_report_red 'pr-verdict: not green' '.value.result != "success"' mutations || exit 1
+[ "${risky_red}" = 0 ] && [ "${shards_red}" = 0 ] || exit 1
+printf 'every needed job succeeded: %s\n' "$(jq -r '[to_entries[] | select(.value.result == "success") | .key] | sort | join(", ")' <<<"${NEEDS}")"

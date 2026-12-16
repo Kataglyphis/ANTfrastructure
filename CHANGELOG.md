@@ -22,6 +22,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — A pull request's mutation scope fails open to the twelve shards
+
+- `docs/scripts/mutation_scope.py` is the one selection behind the pre-push hook and `pr-mutations`. An entry is in scope when the diff changes its target, a file its test command names, or its recipe. A Windows suite passed to `-Only` now counts as named, which the old substring match missed. Selection is deterministic from the diff, so CI still never samples ([the pull request check](docs/mutation-gate.md#the-pull-request-check)).
+- `pr-mutations` prints its scope first (`verify_mutations.py --push-range … --print-scope`). A core file, an unknown path or a failed selection sets `scope=full`; the `mutations` shards then run on the pull request, and `PR verdict` needs them green. On a `selected` scope it needs them skipped. The hook prints why CI goes full and still proves only the selection.
+- `test-mutation-scope.sh` drives each class over real git ranges; `test-pr-verdict.sh` and `test-hub-nightly.sh` hold the verdict and the wiring.
+
 ## 2026-12-16 — `registry_pin_ref` pins an index, not its first child
 
 - `registry-digest.py` took the first entry of `nerdctl manifest inspect --verbose`, which for an index is a child, so `build-addon-image.sh --addon esp --push` pinned `:latest`'s arm64 manifest and stopped with `has no linux/amd64 child`. An index's own digest now comes from the registry, checked against the bytes and the children nerdctl saw; a single manifest pins as before ([failure](docs/addon-images.md#has-no-linuxamd64-child)).

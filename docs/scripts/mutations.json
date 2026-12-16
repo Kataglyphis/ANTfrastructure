@@ -7410,8 +7410,8 @@
  {
   "id": "mutations.changed-by-test-path",
   "target": "docs/scripts/mutation_push.py",
-  "find": "path == entry[\"target\"] or path in str(entry[\"test\"])",
-  "replace": "path == entry[\"target\"]",
+  "find": "path == entry[\"target\"] or path in test or path in suites",
+  "replace": "path == entry[\"target\"] or path in suites",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k changed",
   "why": "a commit that only weakened a test selected no mutation"
  },
@@ -45928,16 +45928,16 @@
  {
   "id": "mutations.external-changed-root",
   "target": "docs/scripts/verify_mutations.py",
-  "find": "touched = changed_files(args.root, args.base)",
-  "replace": "touched = changed_files(ROOT, args.base)",
+  "find": "entries = changed_entries(entries, args.root, args.base)",
+  "replace": "entries = changed_entries(entries, ROOT, args.base)",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
   "why": "A Hub-installed runner must select staged/edited consumer work from its explicit root rather than silently proving nothing."
  },
  {
   "id": "mutations.external-push-root",
   "target": "docs/scripts/verify_mutations.py",
-  "find": "entries = select_push(entries, args.push_range, args.root, os.path.abspath(args.manifest))",
-  "replace": "entries = select_push(entries, args.push_range, ROOT, os.path.abspath(args.manifest))",
+  "find": "entries = push_entries(entries, args.push_range, args.root, os.path.abspath(args.manifest), say)",
+  "replace": "entries = push_entries(entries, args.push_range, ROOT, os.path.abspath(args.manifest), say)",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
   "why": "Push-range history must come from the requested consumer root rather than the Hub history."
  },
@@ -62424,8 +62424,8 @@
  {
   "id": "lint-gates.hook-fixture-mutation-workspace",
   "target": "linux/scripts/tests/test-consumer-hooks.sh",
-  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
-  "replace": "docs/scripts/mutation_push.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
+  "find": "docs/scripts/mutation_scope.py docs/scripts/mutation_workspace.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
+  "replace": "docs/scripts/mutation_scope.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
   "test": "bash linux/scripts/tests/test-consumer-hooks.sh",
   "why": "The real local consumer hook pair must retain every required mutation-runner companion. Removing its copied workspace module must fail clean-push and stale-recipe assertions; this does not qualify downloaded linters or public remotes."
  },
@@ -81021,8 +81021,8 @@
  {
   "id": "linux-lane.hub-mutations-not-on-pr",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "  mutations:\n    # A pull request proves only its own entries, in pr-mutations.\n    if: github.event_name != 'pull_request'\n",
-  "replace": "  mutations:\n",
+  "find": "    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-mutations.outputs.scope == 'full') }}\n",
+  "replace": "    if: ${{ !cancelled() }}\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "twelve mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
  },
@@ -82725,16 +82725,16 @@
  {
   "id": "linux-lane.pr-mutations-range",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "--push-range \"origin/${BASE_REF}...HEAD\"",
-  "replace": "--push-range \"HEAD...HEAD\"",
+  "find": "--push-range \"origin/${BASE_REF}...HEAD\"\n",
+  "replace": "--push-range \"HEAD...HEAD\"\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "an empty range selects nothing and the gate passes green on any pull request"
  },
  {
   "id": "linux-lane.pr-mutations-no-delegation",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "--push-range \"origin/${BASE_REF}...HEAD\"",
-  "replace": "--push-range \"origin/${BASE_REF}...HEAD\" --delegate-webgpu",
+  "find": "--push-range \"origin/${BASE_REF}...HEAD\"\n",
+  "replace": "--push-range \"origin/${BASE_REF}...HEAD\" --delegate-webgpu\n",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
   "why": "CI is where delegated entries are proved; a CI job that delegates proves them nowhere"
  },
@@ -82765,8 +82765,8 @@
  {
   "id": "linux-lane.pr-verdict-needs-scoped-mutants",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "    needs: [preflight, pr-mutations, submodule-cycles]\n",
-  "replace": "    needs: [preflight, submodule-cycles]\n",
+  "find": "    needs: [preflight, pr-mutations, mutations, submodule-cycles]\n",
+  "replace": "    needs: [preflight, mutations, submodule-cycles]\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "a verdict that does not need the scoped gate is green while its survivors fail"
  },
@@ -82781,16 +82781,16 @@
  {
   "id": "linux-lane.pr-verdict-skipped-is-red",
   "target": "linux/scripts/pr-verdict.sh",
-  "find": "'.value.result != \"success\"' || exit 1",
-  "replace": "'.value.result == \"failure\"' || exit 1",
+  "find": "'.value.result != \"success\"' mutations || exit 1",
+  "replace": "'.value.result == \"failure\"' mutations || exit 1",
   "test": "bash linux/scripts/tests/test-pr-verdict.sh",
   "why": "a skipped or cancelled job proved nothing and must not read as a pass"
  },
  {
   "id": "linux-lane.pr-verdict-red-exits",
   "target": "linux/scripts/pr-verdict.sh",
-  "find": "'.value.result != \"success\"' || exit 1\n",
-  "replace": "'.value.result != \"success\"' || true\n",
+  "find": "'.value.result != \"success\"' mutations || exit 1\n",
+  "replace": "'.value.result != \"success\"' mutations || true\n",
   "test": "bash linux/scripts/tests/test-pr-verdict.sh",
   "why": "an annotation without a failing exit leaves the required check green"
  },
@@ -84185,5 +84185,125 @@
   "replace": "      :",
   "test": "bash linux/scripts/tests/test-registry-digest.sh",
   "why": "the dry run shows the pinned child each arch builds from, so a wrong pin shows before a build"
+ },
+ {
+  "id": "mutations.scope-core-fails-open",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        if any(fnmatch.fnmatchcase(path, p) for p in CORE):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a runner or harness change can move every verdict, yet it names no entry"
+ },
+ {
+  "id": "mutations.scope-unknown-fails-open",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        elif not is_inert(path) and not any(touches(e, (path,)) for e in entries):\n",
+  "replace": "        elif False:\n",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a path no entry names is a selection the diff cannot map, so CI must prove every entry"
+ },
+ {
+  "id": "mutations.scope-failure-fails-open",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        return Scope(list(entries), f\"selection failed: {exc}\")",
+  "replace": "        return Scope([], \"\")",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a diff CI cannot take would read as nothing to prove"
+ },
+ {
+  "id": "mutations.scope-docs-scripts-not-prose",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        return path == \"docs/scripts/mutation-costs.json\"",
+  "replace": "        return True",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "docs/scripts holds code and data that suites read, not prose"
+ },
+ {
+  "id": "mutations.scope-prose-inert",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "INERT = (\"*.md\", ",
+  "replace": "INERT = (",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "without the prose list every docs-only pull request would run all twelve shards"
+ },
+ {
+  "id": "mutations.touches-only-suite",
+  "target": "docs/scripts/mutation_push.py",
+  "find": " or path in suites for path in touched)",
+  "replace": " for path in touched)",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a Windows suite reached through -Only is the test command, and its edit must select its entries"
+ },
+ {
+  "id": "mutations.print-scope-full",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "    print(f\"scope={'full' if scope.full else 'selected'}\")",
+  "replace": "    print(\"scope=selected\")",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "CI reads this line to start the shards; a fixed selected would skip them"
+ },
+ {
+  "id": "mutations.print-scope-needs-range",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "    if not ranges:\n        sys.stderr.write(\"ERROR: --print-scope needs --push-range\\n\")\n        return 2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "without a range there is no diff to scope, and a silent full would hide the wiring fault"
+ },
+ {
+  "id": "mutations.hook-names-full-reason",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "    if scope.full:\n        say(",
+  "replace": "    if False:\n        say(",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "the hook says why CI will run every entry, so the author is not surprised by the shards"
+ },
+ {
+  "id": "linux-lane.pr-verdict-scope-pairs",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "    full:success | selected:skipped) return 1 ;;",
+  "replace": "    full:* | selected:*) return 1 ;;",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a full scope with red or skipped shards proved nothing"
+ },
+ {
+  "id": "linux-lane.pr-verdict-shards-red-exits",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "pr_shards_red && shards_red=1\n",
+  "replace": "pr_shards_red || true\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a red scope pair must fail the verdict, not only print"
+ },
+ {
+  "id": "linux-lane.shards-on-full-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "needs.pr-mutations.outputs.scope == 'full') }}",
+  "replace": "needs.pr-mutations.outputs.scope == 'never') }}",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a scope that failed open must start the shards"
+ },
+ {
+  "id": "linux-lane.pr-mutations-selected-only",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        if: steps.scope.outputs.scope == 'selected'\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a full scope would try every entry in one 30-minute job"
+ },
+ {
+  "id": "linux-lane.pr-mutations-scope-output",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "      scope: ${{ steps.scope.outputs.scope }}\n",
+  "replace": "      scope: selected\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the shards and the verdict read the scope from the job outputs"
+ },
+ {
+  "id": "linux-lane.pr-mutations-scope-pipefail",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        id: scope\n        shell: bash\n",
+  "replace": "        id: scope\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "without pipefail a crashed scope step reads green through tee"
  }
 ]
