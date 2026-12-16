@@ -7,6 +7,8 @@ t_private_tmpdir
 t_skip_unless "setsid (process groups)" command -v setsid
 
 _WORK="$(mktemp -d)"
+# Every setsid'd runner's session, in memory: t_summary removes the TMPDIR, and with it the *.pid and *.group records, before this trap runs.
+_SESSIONS=()
 trap '_kill_recorded; rm -rf "${_WORK}"' EXIT
 mkdir -p "${_WORK}/tests"
 cp "${TESTS_DIR}/test-harness.sh" "${TESTS_DIR}/run-tests.sh" "${_WORK}/tests/"
@@ -24,16 +26,22 @@ _alive() {
 }
 _kill_recorded() {
   local f
+  t_kill_sessions "${_SESSIONS[@]}"
   t_kill_recorded_groups "${_WORK}"/*.group
   for f in "${_WORK}"/*.pid; do [ ! -s "${f}" ] || kill -KILL "$(cat "${f}")" 2>/dev/null; done
 }
 _clear() { _kill_recorded; rm -f "${_WORK}"/tests/test-[a-z]*-*.sh "${_WORK}"/*.pid "${_WORK}"/*.group; }
 
+# _record_runner <pid>: a setsid'd runner, killed by group now and by session at exit.
+_record_runner() {
+  runner="$1"
+  _SESSIONS+=("$runner")
+  printf '%s\n' "$runner" > "${_WORK}/runner.group"
+}
 _launch_runner() {
   local output="$1"; shift
-  setsid env "$@" bash "${_WORK}/tests/run-tests.sh" </dev/null >"$output" 2>&1 &
-  runner=$!
-  printf '%s\n' "$runner" > "${_WORK}/runner.group"
+  setsid env "$@" bash "${RUNNER:-${_WORK}/tests/run-tests.sh}" </dev/null >"$output" 2>&1 &
+  _record_runner "$!"
 }
 _wait_runner() {
   local label="$1" output="$2" limit="${3:-20}" state deadline
@@ -71,8 +79,7 @@ _require_file() {
 t_case "a stuck runner has a bounded join and its process group is killed"
 printf 'reaping case: %s\n' "$_T_CASE" >&2
 setsid sleep 300 </dev/null >"${_WORK}/join.out" 2>&1 &
-runner=$!
-printf '%s\n' "$runner" > "${_WORK}/runner.group"
+_record_runner "$!"
 join_rc=0
 _wait_runner forced-timeout "${_WORK}/join.out" 0 2>"${_WORK}/join.diagnostic" || join_rc=$?
 t_assert_eq 1 "$join_rc" "a stuck runner was reported as joined"
@@ -166,5 +173,25 @@ for mode in interrupt timeout; do
   t_assert_eq dead "$(_alive nested-owner)" "a nested runner outlived cancellation"
   t_assert_eq dead "$(_alive nested-child)" "a nested runner's separate child group survived cancellation"
 done
+
+_clear
+t_case "a runner that never reaps its suite's group still leaves no process once the suite cleans up"
+printf 'reaping case: %s\n' "$_T_CASE" >&2
+mkdir -p "${_WORK}/broken/tests"
+cp "${_WORK}/tests/run-tests.sh" "${_WORK}/tests/test-harness.sh" "${_WORK}/broken/tests/"
+reap_call='if _oj_stop_owned "${_OJ_COMMAND_PID:-}"; then'
+library="$(cat "${_WORK}/lib-ordered-jobs.sh")"
+printf '%s\n' "${library//"${reap_call}"/if true; then}" > "${_WORK}/broken/lib-ordered-jobs.sh"
+t_assert_no_grep "${_WORK}/broken/lib-ordered-jobs.sh" 'if _oj_stop_owned "[$][{]_OJ_COMMAND_PID'
+_suite test-f-orphan.sh "sleep 300 & echo \$! > '${_WORK}/orphan.txt'; ps -o pgid= -p \$BASHPID | tr -d ' ' > '${_WORK}/orphan.pgid'; wait" "${_WORK}/broken/tests"
+RUNNER="${_WORK}/broken/tests/run-tests.sh" _launch_runner "${_WORK}/orphan.out" RUN_TESTS_SUITE_TIMEOUT=1
+_require_join orphan "${_WORK}/orphan.out"
+orphan_session="$runner"
+t_assert_eq alive "$(t_pid_state "$(cat "${_WORK}/orphan.txt" 2>/dev/null)")" "the broken runner reaped its suite, so this case proves nothing"
+_kill_recorded
+t_assert_eq dead "$(t_pid_state "$(cat "${_WORK}/orphan.txt" 2>/dev/null)")" "the suite's cleanup left an unreaped runner's child running"
+t_assert_eq "" "$(ps -eo sid=,pid= | awk -v s="${orphan_session}" '$1 == s {print $2}')" "the suite's cleanup left a process in the runner's session"
+# Outside _kill_recorded, so a mutant of the cleanup under test still leaves nothing behind.
+t_kill_recorded_groups "${_WORK}/orphan.pgid"
 
 t_summary
