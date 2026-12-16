@@ -28,6 +28,10 @@
 - `lib/emsdk-pin.sh` checks the commit, version, release and node, fetches each archive through `download_verified_file`, and runs `emsdk install` with `EMSDK_KEEP_DOWNLOADS=1` behind a refused proxy. `20-fetch.sh` loses its unchecked `emsdk install latest || true` fallback; `40-build-wasm.sh` refuses to start without the pinned SDK and passes `--emsdk_version`.
 - `bump_versions.py` gains `spec_ort_emsdk`, held with `ONNXRUNTIME_VERSION`. New suite `test-emsdk-pin.sh`; 16 mutants bite.
 
+## 2026-12-16 — Android GenAI reads its ORT from the AAR layout
+
+- The first chain to reach `build-genai-android.sh` (riscv64 autopilot at `d1408c6`) stopped in GenAI's configure: on Android GenAI's `ortlib.cmake` reads `ORT_HOME/headers` and `ORT_HOME/jni/<ABI>`, and the script staged `include/` and `lib/`. `genai_android_stage_ort` now stages the AAR layout for `ANDROID_ABI`; `test-genai-android-ort-layout.sh` checks it, with two mutation entries.
+
 ## 2026-12-16 — The Windows complexity gate is green again
 
 - `Invoke-FreeDiskSpace` in `Clear-DiskSpace.ps1` (17) and `Add-SpirvInvariantPosition` in `WindowsSlang.Common.psm1` (26) had grown past the cyclomatic limit of 15, so the nightly's `windows-x64 / lint-and-test` failed. The argument refusals and the SPIR-V instruction split, fact scan and decoration choice are now functions of their own; no limit moved.
