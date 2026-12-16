@@ -32,6 +32,22 @@ _py="${PREFLIGHT_PYTHON:-python3}"
 # Probed once for the gate half below too; python3 may be the Microsoft Store stub.
 _have_py=0
 command -v "${_py}" >/dev/null 2>&1 && "${_py}" -c pass >/dev/null 2>&1 && _have_py=1
+# _linux_call <input: value>: the Linux tree with its canonical default and one call site passing that input.
+_linux_call() {
+  _gh_tree "${_linux_ref}" "${_WF_CLEAN}
+      - uses: ./.github/actions/run-in-linux-container
+        with:
+          $1"
+}
+
+# _win_call <input: value>: the Windows twin with both canonical defaults and one call site passing that input.
+_win_call() {
+  _gh_win_tree "${_win_ref}" "${_arm_ref}" "${_WF_CLEAN}
+      - uses: ./.github/actions/run-in-windows-container
+        with:
+          $1"
+}
+
 if [ "${_have_py}" -eq 1 ]; then
   _gate_out="$("${_py}" "${SCRIPTS}/verify_ci_image_refs.py" "${SCRIPTS}/../.." 2>&1)"
   t_assert_contains "${_gate_out}" "$(printf '%-13s %s' linux "$(bash "${REF}")")"
@@ -160,13 +176,19 @@ if [ "${_have_py}" -eq 1 ]; then
   t_assert_contains "$(t_out _gate "${_d}")" "non-canonical image tag ':latest-cross'"
 
   t_case "a CANONICAL tag for the wrong platform at a call site FAILS"
-  _d="$(_gh_tree "${_linux_ref}" "${_WF_CLEAN}
-      - uses: ./.github/actions/run-in-linux-container
-        with:
-          image: ${_win_ref}")"
+  _d="$(_linux_call "image: ${_win_ref}")"
   t_assert_eq "1" "$(t_rc _gate "${_d}")" \
     "both tags are canonical, so the literal check cannot see this: a Linux action handed the Windows image"
   t_assert_contains "$(t_out _gate "${_d}")" "it must run ${_linux_ref}"
+
+  t_case "a Linux action takes a Linux profile by digest; a Windows action never does"
+  _gates_tag="$(sed -n 's/^CI_IMAGE_LINUX_GATES_TAG=//p' "${SCRIPTS}/01-core/tool-pins.env")"
+  t_assert_eq "latest-gates" "${_gates_tag}"
+  _d="$(_linux_call "image: ${_prefix}:${_gates_tag}@sha256:0000000000000000000000000000000000000000000000000000000000000000")"
+  t_assert_eq "0" "$(t_rc _gate "${_d}")" "the T1 lanes hand the gates profile to the Linux actions explicitly"
+  _d="$(_win_call "image: ${_prefix}:${_gates_tag}")"
+  t_assert_eq "1" "$(t_rc _gate "${_d}")" "a Linux profile on a Windows action runs the wrong operating system"
+  t_assert_contains "$(t_out _gate "${_d}")" "it must run ${_win_ref}"
 
   # --- the arm64 cross bundle: a SECOND image input on the Windows actions ----
   t_case "a Windows action with both canonical defaults passes"
@@ -185,27 +207,15 @@ if [ "${_have_py}" -eq 1 ]; then
   t_assert_contains "$(t_out _gate "${_d}")" "the \`image-arm64\` input has no \`default:\`"
 
   t_case "each image input takes ITS ref at a call site"
-  _d="$(_gh_win_tree "${_win_ref}" "${_arm_ref}" "${_WF_CLEAN}
-      - uses: ./.github/actions/run-in-windows-container
-        with:
-          image: ${_arm_ref}")"
+  _d="$(_win_call "image: ${_arm_ref}")"
   t_assert_eq "1" "$(t_rc _gate "${_d}")"     "the bundle handed to \`image:\` runs an x64 lane against an aarch64 payload"
   t_assert_contains "$(t_out _gate "${_d}")" "it must run ${_win_ref}"
-  _d="$(_gh_win_tree "${_win_ref}" "${_arm_ref}" "${_WF_CLEAN}
-      - uses: ./.github/actions/run-in-windows-container
-        with:
-          image-arm64: ${_win_ref}")"
+  _d="$(_win_call "image-arm64: ${_win_ref}")"
   t_assert_eq "1" "$(t_rc _gate "${_d}")" "and the plain Windows image handed to image-arm64 is the mirror image"
   t_assert_contains "$(t_out _gate "${_d}")" "it must run ${_arm_ref}"
-  _d="$(_gh_win_tree "${_win_ref}" "${_arm_ref}" "${_WF_CLEAN}
-      - uses: ./.github/actions/run-in-windows-container
-        with:
-          target-arch: arm64")"
+  _d="$(_win_call "target-arch: arm64")"
   t_assert_eq "0" "$(t_rc _gate "${_d}")" "target-arch: arm64 and no image at all is how a cross lane asks"
-  _d="$(_gh_win_tree "${_win_ref}" "${_arm_ref}" "${_WF_CLEAN}
-      - uses: ./.github/actions/run-in-windows-container
-        with:
-          image-arm64: ${_arm_ref}")"
+  _d="$(_win_call "image-arm64: ${_arm_ref}")"
   t_assert_eq "1" "$(t_rc _gate "${_d}")" "even the RIGHT bundle spelled out is a copy (check D), frozen at today's tag"
   t_assert_contains "$(t_out _gate "${_d}")" "omit the input"
 

@@ -8214,7 +8214,7 @@
  {
   "id": "workflow-lint.call-site-platform-checked",
   "target": "linux/scripts/verify_ci_image_refs.py",
-  "find": "            if found and found.group(1) != refs[platform].rsplit(\":\", 1)[1]:",
+  "find": "            if found and found.group(1) not in allowed:",
   "replace": "            if False:",
   "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
   "why": "check C is the half check B cannot do: every tag is canonical, so a Linux action handed ':winamd64' passes B and runs the wrong operating system"
@@ -84505,5 +84505,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
   "why": "a submodule outside third_party was never asked to join the group"
+ },
+ {
+  "id": "workflow-lint.profile-linux-only",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "            if platform == \"linux\":\n                allowed |=",
+  "replace": "            if True:\n                allowed |=",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "A Linux profile handed to a Windows action runs the wrong operating system."
  }
 ]

@@ -14,6 +14,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 HUB_ROOT = HERE.parent.parent
 VERSIONS_ENV = HERE / "01-core" / "versions.env"
+# No image stage reads the profile tags, so they live beside the host-tool pins.
+TOOL_PINS_ENV = HERE / "01-core" / "tool-pins.env"
 
 import gate_scope
 
@@ -62,6 +64,11 @@ TAG_KEYS = {
     "windows": "CI_IMAGE_WINDOWS_TAG",
     "windows-arm64": "CI_IMAGE_WINDOWS_ARM64_TAG",
 }
+# The Linux profiles a lane hands a Linux action explicitly, and their tool-pins.env keys.
+PROFILE_KEYS = {
+    "linux-slim": "CI_IMAGE_LINUX_SLIM_TAG",
+    "linux-gates": "CI_IMAGE_LINUX_GATES_TAG",
+}
 
 
 def canonical_refs() -> dict[str, str]:
@@ -71,6 +78,15 @@ def canonical_refs() -> dict[str, str]:
         raise SystemExit(f"FAIL: {VERSIONS_ENV}: missing {', '.join(missing)}")
     prefix = versions["IMAGE_REGISTRY_PREFIX"]
     return {name: f"{prefix}:{versions[key]}" for name, key in TAG_KEYS.items()}
+
+
+def profile_refs(prefix: str) -> dict[str, str]:
+    """The Linux profile refs; a profile is never an action default, only an explicit `image:`."""
+    pins = load_versions(TOOL_PINS_ENV) if TOOL_PINS_ENV.is_file() else {}
+    missing = [k for k in PROFILE_KEYS.values() if not pins.get(k)]
+    if missing:
+        raise SystemExit(f"FAIL: {TOOL_PINS_ENV}: missing {', '.join(missing)}")
+    return {name: f"{prefix}:{pins[key]}" for name, key in PROFILE_KEYS.items()}
 
 
 def yaml_files(root: Path) -> list[Path]:
@@ -189,9 +205,9 @@ def literal_refs(text: str) -> list[tuple[int, str, str]]:
     return out
 
 
-def check_literals(root: Path, files: list[Path], refs: dict[str, str]) -> tuple[int, set]:
-    """B: every literal tag under .github/ is one of the canonical ones."""
-    canonical_tags = {ref.rsplit(":", 1)[1] for ref in refs.values()}
+def check_literals(root: Path, files: list[Path], refs: dict[str, str], profiles: dict[str, str]) -> tuple[int, set]:
+    """B: every literal tag under .github/ is one of the canonical ones or a Linux profile."""
+    canonical_tags = {ref.rsplit(":", 1)[1] for ref in (*refs.values(), *profiles.values())}
     bad = 0
     used_excuses = set()
     for path in files:
@@ -220,7 +236,7 @@ def action_inputs(uses: str) -> dict[str, str] | None:
     return None
 
 
-def check_call_sites(root: Path, files: list[Path], refs: dict[str, str]) -> int:
+def check_call_sites(root: Path, files: list[Path], refs: dict[str, str], profiles: dict[str, str]) -> int:
     """C: a literal handed to one of the four actions matches that input's ref, a canonical-but-wrong tag B cannot see."""
     bad = 0
     for path in files:
@@ -246,7 +262,10 @@ def check_call_sites(root: Path, files: list[Path], refs: dict[str, str]) -> int
             platform = pending[0][image.group(1)]
             found = REF_RE.search(image.group(2))
             # No literal resolves through the action default; literals in expressions were check_literals'.
-            if found and found.group(1) != refs[platform].rsplit(":", 1)[1]:
+            allowed = {refs[platform].rsplit(":", 1)[1]}
+            if platform == "linux":
+                allowed |= {ref.rsplit(":", 1)[1] for ref in profiles.values()}
+            if found and found.group(1) not in allowed:
                 fail(
                     f"{rel}:{lineno}: `{image.group(1)}:` of a {platform.split('-')[0]} action "
                     f"is handed ':{found.group(1)}'; it must run {refs[platform]}"
@@ -258,8 +277,9 @@ def check_call_sites(root: Path, files: list[Path], refs: dict[str, str]) -> int
 def main() -> int:
     root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HUB_ROOT
     refs = canonical_refs()
+    profiles = profile_refs(refs["linux"].rsplit(":", 1)[0])
     print(f"== CI image refs under {root} ==")
-    for name, ref in refs.items():
+    for name, ref in (*refs.items(), *profiles.items()):
         print(f"   {name:<13} {ref}")
 
     files = yaml_files(root)
@@ -277,9 +297,9 @@ def main() -> int:
     gate_scope.assert_non_empty(scripts, root, SCRIPT_PATTERNS, "allow", "ci-image-refs")
 
     bad, checked = check_action_defaults(root, refs)
-    lit_bad, used_excuses = check_literals(root, files, refs)
+    lit_bad, used_excuses = check_literals(root, files, refs, profiles)
     bad += lit_bad
-    bad += check_call_sites(root, files, refs)
+    bad += check_call_sites(root, files, refs, profiles)
     frozen = frozen_ref_re(refs)
     bad += check_yaml_copies(root, files, frozen)
     bad += check_script_copies(root, scripts, frozen)
