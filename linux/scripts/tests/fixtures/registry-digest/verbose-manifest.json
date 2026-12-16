@@ -1,0 +1,8 @@
+{
+    "Ref": "ghcr.io/kataglyphis/kataglyphis_beschleuniger:cross-sdk-amd64@sha256:3f210364d2876a1db7cc59984678924453609d53d8af151612f795d534ff9fd5",
+    "Descriptor": {
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "digest": "sha256:3f210364d2876a1db7cc59984678924453609d53d8af151612f795d534ff9fd5",
+        "size": 5000
+    }
+}

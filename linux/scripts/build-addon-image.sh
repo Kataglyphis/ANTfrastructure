@@ -26,7 +26,7 @@ Options:
   --arches LIST     Comma-separated arches (default: CROSS_DEFAULT_ARCHES; amd64,arm64 for esp, amd64 for android)
   --source REF      The index to derive from (default: IMAGE_REGISTRY_PREFIX:latest)
   --push            Push every arch, then the :latest-<addon> index
-  --dry-run         Print the plan only
+  --dry-run         Print the plan and the pinned index and children; build nothing
   -h, --help        Show this help text
 USAGE
 }
@@ -59,12 +59,18 @@ for m in json.load(sys.stdin).get("manifests", []):
         print(m["digest"]); break' "${arch}"
 }
 
+# <index pin> <arch>: prints the arch's child, pinned; rc 1 when the index lacks it.
+addon_parent_ref() {
+  local child
+  child="$(addon_child_ref "$1" "$2")"
+  [ -n "${child}" ] || { warn "[${ADDON_NAME}] $1 has no linux/$2 child"; return 1; }
+  printf '%s@%s' "${1%@*}" "${child}"
+}
+
 addon_build_arch() {
-  local index_pin="$1" arch="$2" child parent artifact
+  local index_pin="$1" arch="$2" parent artifact
   local -a args=()
-  child="$(addon_child_ref "${index_pin}" "${arch}")"
-  [ -n "${child}" ] || { warn "[${ADDON_NAME}] ${index_pin} has no linux/${arch} child"; return 1; }
-  parent="${index_pin%@*}@${child}"
+  parent="$(addon_parent_ref "${index_pin}" "${arch}")" || return 1
   append_common_build_args args "${arch}"
   args+=(--platform "linux/${arch}" -f "$(addon_dockerfile)" --build-arg "SOURCE_IMAGE=${parent}")
   if [ "${ADDON_NAME}" = android ]; then
@@ -139,16 +145,20 @@ addon_parse_args() {
 }
 
 addon_main() {
-  local index_pin arch
+  local index_pin arch parent
   addon_parse_args "$@"
   [ -z "$(cross_variant)" ] || err "[${ADDON_NAME}] derives from :latest only; unset CROSS_VARIANT"
   cross_run_id_ensure
-  if is_dry_run; then
-    log "[DRY RUN] would build $(addon_image_tag "${ADDON_NAME}") for ${ADDON_ARCHES} from ${ADDON_SOURCE}, push=${ADDON_PUSH}"
-    return 0
-  fi
   cd "${REPO_ROOT}"
   index_pin="$(registry_pin_ref "${NERDCTL_BIN}" "${ADDON_SOURCE}")" || err "cannot pin ${ADDON_SOURCE}"
+  if is_dry_run; then
+    log "[DRY RUN] would build $(addon_image_tag "${ADDON_NAME}") for ${ADDON_ARCHES} from ${index_pin}, push=${ADDON_PUSH}"
+    for arch in "${ADDON_ARCH_LIST[@]}"; do
+      parent="$(addon_parent_ref "${index_pin}" "${arch}")" || err "[${ADDON_NAME}] cannot plan ${arch}"
+      log "[DRY RUN] ${arch}: from ${parent}"
+    done
+    return 0
+  fi
   for arch in "${ADDON_ARCH_LIST[@]}"; do
     addon_build_arch "${index_pin}" "${arch}" || err "[${ADDON_NAME}] ${arch} failed its build or its ${ADDON_NAME}-smoke gate"
   done

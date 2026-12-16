@@ -51,6 +51,7 @@ shared/python/**/*.py text eol=lf
 linux/**/*.js text eol=lf
 linux/**/*.sh.tpl text eol=lf
 linux/scripts/tests/fixtures/webgpu-native/node text eol=lf
+linux/scripts/tests/fixtures/registry-digest/nerdctl text eol=lf
 # /gateway/info reports the sha256 of these files, so every checkout must mount the same bytes.
 linux/llm-stack/gateway/** text eol=lf
 # Parallel branches only append here; a JSON-aware driver, since merge=union drops the "},". Registered by make hooks.
