@@ -22,6 +22,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — The launcher drops its plain-assembler waiver
+
+- The hub's sccache no longer adds the colour flag to a plain `.s` compile (patch `0002`), so `sccache-launcher.sh` loses `_plain_asm_clang` and its `-Wno-unused-command-line-argument`. Its four launcher cases and three mutants go with it. ORT Web stays mandatory on amd64.
+
 ## 2026-12-16 — One docs structure, one versioning rule, a release badge
 
 - **One versioning rule, and the newest release in every README** ([versioning](docs/versioning.md)): tag `v<version>`,

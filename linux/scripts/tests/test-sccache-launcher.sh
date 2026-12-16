@@ -14,7 +14,6 @@ trap 'rm -rf "${_SLC_DIR}"' EXIT
 cat > "${_SLC_DIR}/sccache" <<'EOF'
 #!/bin/sh
 printf '%s\n' "${SCCACHE_ERROR_LOG-UNSET}" >> "${_SLC_DIR}/sccache.calls"
-printf '%s\n' "$*" >> "${_SLC_DIR}/sccache.args"
 case "${SCC_MODE:-ok}" in
   logcheck) if [ -n "${SCCACHE_ERROR_LOG+set}" ] && ! ( : >> "${SCCACHE_ERROR_LOG}" ) 2>/dev/null; then
               echo "sccache: error: Server startup failed: Cannot open/write log file '${SCCACHE_ERROR_LOG}'" >&2
@@ -87,18 +86,6 @@ t_case "clean compile: passes through with rc 0, no bypass"
 rm -f "${_SLC_DIR}/compiler.calls"
 _rc="$(_launcher_run ok)"
 t_assert_eq "0" "${_rc}"
-# sccache's -fdiagnostics-color=always is unused on a plain .s input, which emcc's -Werror system libraries reject.
-_asm_args() {
-  rm -f "${_SLC_DIR}/sccache.args"
-  SCC_MODE=ok PATH="${_SLC_DIR}:${PATH}" sh "${LAUNCH}" "$1" -c "$2" -o out.o >/dev/null 2>&1
-  cat "${_SLC_DIR}/sccache.args"
-}
-t_case "a plain .s input under clang gets the unused-argument waiver"
-t_assert_eq "/emsdk/upstream/bin/clang -c tempret.s -o out.o -Wno-unused-command-line-argument" "$(_asm_args /emsdk/upstream/bin/clang tempret.s)"
-t_case "a preprocessed .S, a C source or gcc keeps its arguments untouched"
-t_assert_eq "/emsdk/upstream/bin/clang -c tempret.S -o out.o" "$(_asm_args /emsdk/upstream/bin/clang tempret.S)"
-t_assert_eq "/usr/bin/clang++ -c foo.c -o out.o" "$(_asm_args /usr/bin/clang++ foo.c)"
-t_assert_eq "/usr/bin/gcc -c tempret.s -o out.o" "$(_asm_args /usr/bin/gcc tempret.s)"
 
 t_case "MUTATION: a launcher that only matches 'encountered fatal error' fails the server-death case"
 rm -f "${_SLC_DIR}/compiler.calls"
