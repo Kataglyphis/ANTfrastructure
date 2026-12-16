@@ -29,6 +29,18 @@
 - Unread workflows, test fixtures, Pester suites and compose files select nothing instead of failing open. Unread is proved per path on every run: no test command, nor a suite one names (`-Only` included), spells the file name. A member a recipe reads is an unknown path again. Over the plan's 40 merged pull requests, full runs fall from 24 to 21; the remaining unknown paths are Dockerfiles, `quality/` locks, `.allow` lists, `Makefile`, the docs submodule and code no recipe names.
 - `test-mutation-scope.sh` drives each class over real git ranges; `test-pr-verdict.sh` and `test-hub-nightly.sh` hold the verdict and the wiring.
 
+## 2026-12-16 — The pre-push hook refuses a push onto a red develop
+
+- Batch 2 was pushed to develop while #797, #815 and #831 were open: the WSL shell had no `gh` to ask with, so the AGENTS.md rule was skipped, not checked.
+- `develop_red_guard.py` asks the hub before any other pre-push check. A push to develop or main of a repository with an open develop-red issue is refused unless `KATAGLYPHIS_DEVELOP_RED_ACK` names every one; no answer from GitHub refuses too. Other branches are told and go on.
+- `develop_red.py` reads an issue's mark through one `issue_mark()`, which the guard shares.
+- Six mutants: the repository filter, the full acknowledgement, numbers-only acknowledgement, main guarded, unreadable refuses, and the hook honouring the refusal.
+
+## 2026-12-16 — The sdist compiler check accepts empty lines
+
+- `Assert-ClangClSdistBuild` refused uv's output once it held an empty line, so WebDavClient's Windows x64 lane failed after its packages were installed. The suite and the mutant `sdist-compiler.empty-line-refused` cover it.
+- Two suites no longer warn in PSScriptAnalyzer, which fails the Windows lint: the `New-Item` stub says why it exists, and `Driver.FreshRun` sets the variables its functions read with `Set-Variable`.
+
 ## 2026-12-16 — A repository's submodule digests move in one daily pull request
 
 - The shared preset groups every `third_party/*` submodule digest except the hub pin into one `submodule digests` pull request per repository, opened before 6 am ([dependency-updates.md](docs/dependency-updates.md#submodule-digests-move-in-one-daily-pull-request)). The hub pin keeps its own self-merging pull request, and every repository still clones its submodules.

@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10551 entries** over **1300 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10558 entries** over **1301 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`).
 
 If a baseline times out, its failure reports whether the test leader was still running or
@@ -526,7 +526,7 @@ actually run, and the abort on a surviving mutation. Their recipes are
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 162 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 163 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the
