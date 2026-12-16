@@ -22,6 +22,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — The mutation gate's mirrors move off the RAM-backed /tmp
+
+- Three pushes failed with `No space left on device`: the pre-push gate copied about 32 mirrors of the tree into `/tmp`, tmpfs on the build host, and 116 abandoned `mutation-gate-*` dirs (4.6 GB) sat beside them. They came in whole runs: on SIGTERM the gate's thread pool joined shards that kept draining the queue, so the stop timeout's SIGKILL skipped the `finally` that removes the mirrors.
+- `mutation_workspace.py` puts each run's dir under `KATAGLYPHIS_SCRATCH_DIR`, by default `~/.cache/kataglyphis/scratch`, holds a `.lock` in it for the run's lifetime, and first reaps this user's `mutation-gate-*` dirs older than 6 h that no live run holds, in the scratch and in the temp dir. `verify_mutations.py` empties the queue and kills running tests before the pool joins, and refuses before copying when one mirror does not fit a quarter of the scratch's free space.
+- The pre-push hook runs no check for a push that only deletes refs, and removes its logs in an `EXIT` trap.
+- `test-mutation-workspaces.sh` and `test-prepush-hook.sh` cover each part; ten new mutants (`mutations.scratch-*`, `mutations.push-delete-only-skips-gates`, `mutations.push-mixed-runs-gates`, `mutations.push-logs-removed-on-exit`), and `mutations.workspace-cleanup` and `mutations.push-stale-check-aborts` re-anchored. [`mutation-gate.md` § The mirrors live on disk](docs/mutation-gate.md#the-mirrors-live-on-disk).
+
 ## 2026-12-15 — A moved docs page that consumers link leaves a stub for 90 days
 
 - A page that `consumer-doc-links.txt` names keeps a stub at its old path when it is renamed or deleted. The first line is `<!-- moved-to: <page>.md; until: <date> -->`, the body links the new page, and every anchor the list records stays as an `<a id>`. A page the list does not name may go without one.
@@ -52,7 +59,7 @@ Every problem of the 2026-12-15 build day, as symptom → cause → fix. This se
 9. Consumer lint red after hub page renames: #745 renamed `rancher-desktop-linux-containers.md`, and consumers linked the old name. Fix: OxidANT #111, BeschleunigerBallett #87 and a consumer sweep; the guard #799 keeps every hub page and heading a consumer links ([the list](docs/consumer-inventory.md#hub-pages-consumers-link)). Five consumers had their dead anchors fixed on 2026-12-16; stubs for moved pages are in review.
 10. android LiteRT red: Samsung AI LiteCore v1.2.0 answers HTTP 403, even logged in, and the stage called it a checksum mismatch. Fix: #814, the `LITERT_SAMSUNG_DISPATCH` switch, off by owner exception, and a message that names the download or the checksum (entry "LiteRT's Samsung Exynos dispatch is off"; [failure entry](docs/linux-cross-failures.md#android-litert-headers-do-not-match-litecore_sha256-after-an-http-403)).
 11. A red chain's stage logs were lost when the autopilot reaped its worktree. Fix: #777 archives them first ([the autopilot](docs/linux-cross-builds.md#the-chain-autopilot)); the runner was refreshed late, so one more red run lost its logs.
-12. The hub pre-push hook ran the full gates on a branch deletion and blocked it. Workaround: delete through `gh api -X DELETE`. Fix: in progress.
+12. The hub pre-push hook ran the full gates on a branch deletion and blocked it. Workaround: delete through `gh api -X DELETE`. Fix: entry "The mutation gate's mirrors move off the RAM-backed /tmp".
 13. The pre-push mutation gate filled the RAM-backed `/tmp` (`No space left on device`) and left 116 scratch dirs. Fix: in progress.
 14. Develop's commit hooks red after #811: `comment-size` in `TestHarness.psm1` and a `code-dupes` pair. Fix: e3186f0e7 on develop (entry "The comment-size and code-dupes gates pass again after #811").
 15. hadolint SC2283 in `windows/Dockerfile.toolchain-builder`. Fix: #796.
