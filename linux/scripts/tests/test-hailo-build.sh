@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/03-media/core/arch-flags-amd64.env
 source "${TESTS_DIR}/runtime-flow-fixtures.sh"
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
 HAILO_DIR="${SCRIPTS}/03-media/build/hailo"

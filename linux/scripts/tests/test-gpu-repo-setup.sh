@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Offline driver receipts cover repository bytes and exact fetch/install policy, not apt signatures, package availability or live networking.
 set -euo pipefail
+# test-deps: linux/scripts/01-core/setup-cuda-repo.sh linux/scripts/01-core/setup-rocm-repo.sh
 # shellcheck source=linux/scripts/tests/gpu-repo-fixture.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gpu-repo-fixture.sh"
 for component in cuda rocm; do

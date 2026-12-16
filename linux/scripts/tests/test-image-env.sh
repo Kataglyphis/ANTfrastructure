@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # No build-host setting may reach a published image's env; see docs/build-cache-tiers.md#the-shipped-image-carries-no-build-host-setting
 set -u
+# test-deps: linux/Dockerfile* windows/Dockerfile*
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"

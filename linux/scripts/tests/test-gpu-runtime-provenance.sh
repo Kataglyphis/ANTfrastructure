@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/Dockerfile.amd linux/Dockerfile.nvidia
 source "${TESTS_DIR}/../06-packaging/check-gpu-runtime.sh"
 GEN="${TESTS_DIR}/../06-packaging/gpu-runtime-provenance.py"
 DEBS="${TESTS_DIR}/../06-packaging/gpu_vendor_debs.py"

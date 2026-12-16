@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # shared/native/usable_cpus.hpp against every case of shared/contracts/usable-cpus.json and fake cgroup trees.
 set -u
+# test-deps: shared/native/usable_cpus.hpp
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"

@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/01-core/*.sh linux/scripts/06-packaging/python-app-bundle.sh linux/scripts/06-packaging/python-app-package.sh
 LIB="${TESTS_DIR}/../06-packaging/python-app-cli.sh"
 _parse() {
   bash -c '

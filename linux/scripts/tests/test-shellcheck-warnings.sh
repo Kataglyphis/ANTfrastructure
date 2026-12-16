@@ -7,6 +7,7 @@ LINT="${TESTS_DIR}/../lint-shell.sh"
 PY="$(command -v "${PREFLIGHT_PYTHON:-python3}")"
 PIN="$(sed -n 's/^SHELLCHECK_VERSION=//p' "${TESTS_DIR}/../01-core/tool-pins.env")"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/host-config/* shared/linux/templates/git-hooks/pre-commit shared/linux/templates/git-hooks/pre-push
 source "${TESTS_DIR}/gate-tree.sh"
 : "${SKIP_REAL_TREE:=}"
 

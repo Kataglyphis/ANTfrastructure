@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 EXTRACT="${TESTS_DIR}/../extract_embedded_python.py"
 PY="${PREFLIGHT_PYTHON:-python3}"
 

@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/06-packaging/*.py linux/scripts/06-packaging/*.sh
 WORK="$(t_rt_sandbox)"
 trap 'rm -rf "${WORK}"' EXIT
 : "${RUNTIME_SMOKE_SOURCE:=}"

@@ -4,6 +4,7 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-harness.sh
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: docs/scripts/flet_lock.py
 
 _repo="$(cd "${TESTS_DIR}/../../.." && pwd)"
 _w="$(mktemp -d)"

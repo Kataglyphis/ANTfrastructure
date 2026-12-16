@@ -4,6 +4,7 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS_DIR="$(cd "${TESTS_DIR}/.." && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 
 # ---------------------------------------------------------------------------
 t_case "documented failure mode: \${list//,/ } does not split under IFS=\$'\\n\\t'"

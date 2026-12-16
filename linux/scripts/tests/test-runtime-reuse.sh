@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/hailo-sdk/README.md linux/jetson-webcam/app.py linux/scripts/* linux/vulkan/nvidia_icd.json.in linux/vulkan/nvidia_layers.json.in linux/vulkan/10_nvidia.json
 SCRIPTS="${TESTS_DIR}/.."
 LIB="${SCRIPTS}/lib-runtime-reuse.sh"
 KEY_PY="${SCRIPTS}/runtime-build-key.py"

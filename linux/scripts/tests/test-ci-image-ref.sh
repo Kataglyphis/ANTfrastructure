@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 SCRIPTS="${TESTS_DIR}/.."
 REF="${SCRIPTS}/ci-image-ref.sh"
 VERSIONS="${SCRIPTS}/01-core/versions.env"

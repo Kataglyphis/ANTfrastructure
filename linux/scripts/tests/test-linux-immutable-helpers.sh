@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Real ELF, CMake, TGZ and DEB fixtures prove helper transport; no finished consumer, AppRun, GPU or complete licence closure.
 set -u
+# test-deps: cmake/CPackCommon.cmake linux/scripts/06-packaging/*.sh linux/scripts/tests/fixtures/immutable-helper/corrupt-closure.sh
 # shellcheck source=test-harness.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-harness.sh"
 # A bypassed compile logs to TMPDIR; a private tree keeps that log from leaking into the run.

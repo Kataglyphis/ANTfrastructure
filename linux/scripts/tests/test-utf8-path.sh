@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # shared/native/utf8_path.hpp as C++17 and C++23 with fatal warnings; the Windows code-page branch is not run here.
 set -u
+# test-deps: shared/native/utf8_path.hpp
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"

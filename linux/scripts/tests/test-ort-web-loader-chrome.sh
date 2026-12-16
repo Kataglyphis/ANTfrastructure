@@ -2,7 +2,9 @@
 # The ORT Web loader in the image's Chrome under each condition of ort-web-loader-check.js, in the page and in a worker, against the stand-in ORT. See docs/docs-sites.md#loading-ort-web-in-an-app
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# test-deps: linux/scripts/*.js shared/web/javascript/ort-web-loader.mjs
 source "${TESTS_DIR}/test-harness.sh"
+# test-tier: integration
 CHECK="${TESTS_DIR}/../ort-web-loader-check.js"
 t_private_tmpdir
 w="$(t_mktemp -d)"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests for check_cmake_format, the inline preflight gate over the repo's own CMake files.
 set -u
+# test-deps: .cmake-format.yaml
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/preflight-gate-fixture.sh
 source "${TESTS_DIR}/preflight-gate-fixture.sh"

@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 GATE_DIR="${TESTS_DIR%/tests}"
 REG="docs/code-quality-gates.md"
 PY="${PREFLIGHT_PYTHON:-python3}"

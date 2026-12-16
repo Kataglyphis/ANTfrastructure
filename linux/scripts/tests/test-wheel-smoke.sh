@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: fixtures
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
 PY_DIR="${SCRIPTS}/02-toolchain/python"
 SMOKE_PY="${PY_DIR}/wheel-smoke.py"

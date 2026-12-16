@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: .github/*.json .github/FUNDING.yml .github/actions/README.md .github/actions/*.ps1 .github/actions/*.sh .github/actions/*.yml .github/workflows/*.yml
 SCRIPTS="${TESTS_DIR}/.."
 GATE="${SCRIPTS}/lint-workflows.sh"
 PIN="$(sed -n 's/^ACTIONLINT_VERSION=//p' "${SCRIPTS}/01-core/tool-pins.env")"

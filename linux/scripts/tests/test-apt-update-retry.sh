@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 RETRY_SH="${TESTS_DIR}/../01-core/ubuntu-mirror.sh"
 
 _work="$(mktemp -d)"; trap 'rm -rf "${_work}"' EXIT

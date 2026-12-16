@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # kataglyphis_add_fuzztest's Abseil floor and Windows NOMINMAX over fake FuzzTest and Abseil trees; no FuzzTest build, compiler or network.
 set -u
+# test-deps: cmake/*.cmake
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/cmake-project-fixture.sh
 source "${TESTS_DIR}/cmake-project-fixture.sh"

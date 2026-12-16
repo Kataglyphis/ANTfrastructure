@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/01-core/*.sh
 source "${TESTS_DIR}/python-app-license-fixture.sh"
 SCRIPT_DIR="$(cd "${TESTS_DIR}/../06-packaging" && pwd)"
 SUBJECT="${SCRIPT_DIR}/python-app-package.sh"

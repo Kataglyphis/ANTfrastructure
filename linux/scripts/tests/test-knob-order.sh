@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # verify_knob_order.py against planted shapes and the two GStreamer incidents; not covered: sourced definitions, cross-file callers; arguments select sections (-k shapes).
 set -u
+# test-scope: tree
 source "${BASH_SOURCE[0]%/*}/test-harness.sh"
 source "${BASH_SOURCE[0]%/*}/gate-tree.sh"
 SCRIPTS_DIR="${_T_SCRIPTS}"

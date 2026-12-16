@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ENV ordering gate, its lint wiring and the runtime image's Android env; see docs/shell-and-container-gates.md#env-instruction-ordering-dockerfile-lint
 set -u
+# test-deps: linux/Dockerfile* windows/Dockerfile*
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"

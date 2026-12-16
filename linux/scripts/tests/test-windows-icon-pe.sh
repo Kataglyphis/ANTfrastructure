@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds real x64/arm64 PE fixtures with icons; does not run either Windows executable.
 set -u
+# test-deps: shared/rust/windows_icon.rs windows/scripts/modules/WindowsMsix.Common.psm1 windows/scripts/modules/WindowsScripts.Shared.psm1
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/cmake-project-fixture.sh
 source "${TESTS_DIR}/cmake-project-fixture.sh"

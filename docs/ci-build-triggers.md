@@ -86,7 +86,8 @@ They run in `nightly.yml` with the Windows script tests. Its `Nightly verdict` g
 A pull request that changes a Dockerfile, a git hook, a workflow, a gate or the test
 harness is risky. The gates are the top-level `linux/scripts/verify*` and `lint-*.sh`
 scripts, `docs/scripts/verify_*.py` and `mutation_*.py`, `preflight.sh` and the
-verdict scripts. The harness is `run-tests.sh` and `test-harness.sh`. A suite, a
+verdict scripts. The harness is `run-tests.sh`, `test-harness.sh` and
+[`test_impact.py`](test-tiers.md). A suite, a
 fixture, a mutation recipe, a census or an `.allow` list is not risky. That is the
 owner's choice: the nightly full run catches a broken one.
 [`pr_risk.py`](../linux/scripts/pr_risk.py) holds the one path list, and both the `PR verdict` job and a local merge script read it. The verdict

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # bump_tools.py's spec_garage: the newest stable Forgejo release, and the digest hashed only when a write moves it. Does not cover the live API or the live download.
 set -u
+# test-deps: windows/scripts/host/scoop-pins.json
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/bump-versions-fixture.sh
 source "${TESTS_DIR}/bump-versions-fixture.sh" || exit 1

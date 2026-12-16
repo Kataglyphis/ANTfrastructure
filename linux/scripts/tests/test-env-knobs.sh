@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 LIVE="${TESTS_DIR}/../lint-env-knobs.sh"
 
 _work="$(mktemp -d)"

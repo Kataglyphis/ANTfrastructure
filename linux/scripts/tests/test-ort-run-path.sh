@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/06-packaging/*.py linux/scripts/06-packaging/*.sh
 # shellcheck source=linux/scripts/tests/ort-run-path-fixture.sh
 source "${TESTS_DIR}/ort-run-path-fixture.sh"
 t_private_tmpdir

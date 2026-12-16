@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # verify_code_complexity.py, measured via the real CLI with limits at zero. See docs/code-quality-tooling.md#shell-complexity-code-complexity
 set -u
+# test-scope: tree
 source "$(dirname "${BASH_SOURCE[0]}")/test-harness.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/gate-tree.sh"
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

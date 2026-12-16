@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/01-core/*.sh
 t_skip_unless "jq, which the host mode reads the cachemount records with" command -v jq
 
 SEED="${TESTS_DIR}/../../host-config/seed-sccache-s3.sh"

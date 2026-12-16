@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/host-config/git-hooks/pre-merge-commit
 SUBJECT="${TESTS_DIR}/../lint-shell.sh"
 LIVE_HOOK="${TESTS_DIR}/../../host-config/git-hooks/pre-commit"
 

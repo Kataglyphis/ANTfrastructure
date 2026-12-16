@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 source "${TESTS_DIR}/gate-tree.sh"
 GATE="$(cd "${TESTS_DIR}/.." && pwd)/verify_stdout_returns.py"
 PY="${PREFLIGHT_PYTHON:-python3}"

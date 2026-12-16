@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/01-core/registry-digest.py linux/scripts/01-core/*.sh
 BUILDER="${TESTS_DIR}/../build-addon-image.sh"
 WRAPPER="${TESTS_DIR}/../build-slim-image.sh"
 DOCKERFILE_ESP="${TESTS_DIR}/../../Dockerfile.esp"

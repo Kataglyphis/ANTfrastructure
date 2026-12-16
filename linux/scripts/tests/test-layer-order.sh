@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/Dockerfile* linux/scripts/01-core/*.sh
 CORE_DIR="${TESTS_DIR}/../01-core"
 
 L0=(logging.sh load-versions-env.sh path-helpers.sh platform.sh guard-helpers.sh compiler-cache-utils.sh sccache-s3-level.sh sccache-server-address.sh cross-active-fallback.sh sudo-policy.sh)

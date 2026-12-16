@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Injected clocks and real children prove clock failure/reaping and optimized compilation, not HIP or package delivery.
 set -u
+# test-deps: linux/scripts/01-core/sccache-launcher.sh
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-workspace-fixture.sh"
 declare ROOT work clock_output clock_status

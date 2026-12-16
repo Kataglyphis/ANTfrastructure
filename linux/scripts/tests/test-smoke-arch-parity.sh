@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/06-packaging/*.sh
 
 SMOKE_COMMON="${TESTS_DIR}/../06-packaging/smoke-common.sh"
 CORE="${TESTS_DIR}/../01-core"

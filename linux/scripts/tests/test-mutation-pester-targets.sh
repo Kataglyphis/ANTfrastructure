@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: windows/scripts/tests/*.ps1
 MANIFEST="${TESTS_DIR}/../../../docs/scripts/mutations.json"
 WINDOWS_TESTS="${TESTS_DIR}/../../../windows/scripts/tests"
 

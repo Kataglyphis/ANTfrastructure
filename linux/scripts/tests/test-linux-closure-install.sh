@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: cmake/CPackCommon.cmake linux/scripts/06-packaging/*.sh
 CMAKE_MODULES="$(cd "${TESTS_DIR}/../../../cmake" && pwd)"
 
 for _tool in cmake c++ patchelf readelf; do t_skip_unless "${_tool}" command -v "${_tool}"; done

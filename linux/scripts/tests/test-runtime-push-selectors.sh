@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/build-runtime-artifacts.sh linux/scripts/build-runtime-manifest.sh
 source_dir="${1:-${TESTS_DIR}/..}"
 receipt="${2:-}"
 for entry in artifacts manifest; do

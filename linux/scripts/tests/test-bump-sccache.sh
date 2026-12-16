@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # bump_tools.py's spec_sccache: mozilla's newest stable release for Windows and its zip digest; the Linux hub pins are not touched. See docs/dependency-updates.md#version-bumping-as-agentsmd-carried-it
 set -u
+# test-deps: windows/scripts/host/scoop-pins.json
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/bump-versions-fixture.sh
 source "${TESTS_DIR}/bump-versions-fixture.sh" || exit 1

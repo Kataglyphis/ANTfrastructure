@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch
 
 ROOT="$(cd "${TESTS_DIR}/../../.." && pwd)"
 PATCHES="${ROOT}/shared/upstream/sccache/patches"

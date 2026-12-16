@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/webserver/scripts/flutter_capture_console_errors.py
 PY="${PREFLIGHT_PYTHON:-python3}"
 WEB_SCRIPTS="$(cd "${TESTS_DIR}/../../webserver/scripts" && pwd)"
 

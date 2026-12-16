@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: docs/scripts/readme-length.census docs/scripts/readme-structure.census
 HUB="$(cd "${TESTS_DIR}/../../.." && pwd)"
 
 # A user unit without ~/.local/bin sees no uv.

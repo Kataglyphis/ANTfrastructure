@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-tier: integration
 source "${TESTS_DIR}/run-in-ci-image-fixture.sh"
 RUNNER="${TESTS_DIR}/../run-in-ci-image.sh"
 

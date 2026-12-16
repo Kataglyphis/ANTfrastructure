@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/03-media/build/onnxruntime/build/30-build-native-nvidia.sh linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
 LIB="${SCRIPTS}/03-media/free-threaded-wheels.sh"
 TABLE="${SCRIPTS}/03-media/free-threaded-twins.txt"

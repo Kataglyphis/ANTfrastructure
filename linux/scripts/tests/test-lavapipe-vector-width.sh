@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/06-packaging/*.py linux/scripts/06-packaging/*.sh
 PKGF="${TESTS_DIR}/../../Dockerfile.package"
 RT_SMOKE="${TESTS_DIR}/../06-packaging/smoke-runtime-image.sh"
 

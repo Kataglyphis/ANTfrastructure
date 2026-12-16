@@ -60,6 +60,7 @@ KNOWN_SLUGS=(crlf-guard crlf-blobs shellcheck stdout-returns copy-coverage conte
              shared-config \
              cmake-format \
              cmake-presets \
+             test-deps \
              doc-links doc-dupes doc-moves doc-prose sbom)
 
 _in_csv() {  # _in_csv needle csv
@@ -326,6 +327,9 @@ run_check secret-scan "secret scan (gitleaks)" bash linux/scripts/lint-secrets.s
 
 # 10. The five parallel Android library stages stay identical modulo ANDROID_LIB.
 run_check android-parity "android stage parity" bash linux/scripts/01-core/verify-android-stage-parity.sh
+
+# The selector's inputs: a suite that walks the tree says what it reads. See docs/test-tiers.md#declaring-what-a-suite-reads
+run_check test-deps "suite dependency declarations" ${PREFLIGHT_PYTHON} linux/scripts/test_impact.py check
 
 # 11. Unit tests for the tag/build-arg/disk-guard logic in linux/scripts.
 run_check script-tests "linux script unit tests" bash linux/scripts/tests/run-tests.sh

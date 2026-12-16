@@ -4,6 +4,7 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS_DIR="$(cd "${TESTS_DIR}/.." && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 
 # Part 1: seq 300000 outgrows any pipe buffer, so the producer is always still writing when grep -q exits.
 

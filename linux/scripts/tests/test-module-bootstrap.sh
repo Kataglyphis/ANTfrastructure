@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/Dockerfile.base linux/Dockerfile.toolchain linux/scripts/verify_script_copy_coverage.py linux/scripts/*.txt
 BASE_SCRIPT="${1:-${TESTS_DIR}/../01-core/base-image.sh}"
 SETUP_SCRIPT="${2:-${TESTS_DIR}/../02-toolchain/setup-dependencies.sh}"
 BOOTSTRAP="${3:-${TESTS_DIR}/../01-core/module-bootstrap.sh}"

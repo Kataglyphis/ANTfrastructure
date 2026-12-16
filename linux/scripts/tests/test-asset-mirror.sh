@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/Dockerfile* linux/scripts/tests/dockerfile_runs.py
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
 REPO="$(cd "${SCRIPTS}/../.." && pwd)"
 DOWNLOADS="${SCRIPTS}/01-core/downloads.sh"

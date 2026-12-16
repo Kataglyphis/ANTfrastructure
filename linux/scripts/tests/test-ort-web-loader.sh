@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/*.js
 LOADER="${TESTS_DIR}/../../../shared/web/javascript/ort-web-loader.mjs"
 CHECK="${TESTS_DIR}/../ort-web-loader-check.js"
 t_private_tmpdir

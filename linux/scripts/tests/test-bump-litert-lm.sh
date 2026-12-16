@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # bump_tools.py's litert_lm_gpu_pins: the Dawn DLL, Dawn source and DXC pins a LiteRT-LM tag drags along. Does not cover the live fetches.
 set -u
+# test-deps: windows/scripts/host/scoop-pins.json
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/bump-versions-fixture.sh
 source "${TESTS_DIR}/bump-versions-fixture.sh" || exit 1

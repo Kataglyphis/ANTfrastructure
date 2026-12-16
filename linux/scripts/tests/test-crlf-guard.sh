@@ -4,6 +4,7 @@ set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"
+# test-scope: fixtures
 declare WORK
 t_fixture_workspace_init WORK REPO_ROOT || exit 1
 SET_LINE="$(grep -m1 -e '^set -' "${REPO_ROOT}/linux/scripts/verify-shell-eol.sh")"

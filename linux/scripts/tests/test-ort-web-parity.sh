@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/check-docs-sidebars.js linux/scripts/webgpu-canvas-readback.js
 t_skip_unless "a POSIX python3" t_posix_python
 t_private_tmpdir
 w="$(t_mktemp -d)"

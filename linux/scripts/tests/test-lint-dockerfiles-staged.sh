@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/Dockerfile* windows/Dockerfile*
 LINTER="$(cd "${TESTS_DIR}/.." && pwd)/lint-dockerfiles.sh"
 _work="$(t_mktemp -d)"
 mkdir -p "${_work}/bin"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # bump_versions.py lookups against upstream layouts that moved: HTTP error messages, the Vulkan runtime walk, binaryen's release filter, Temurin, Android cmdline-tools, TensorRT's Windows zips and the report tier under --write. Offline; does not cover the live feeds.
 set -u
+# test-deps: windows/scripts/host/scoop-pins.json
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/bump-versions-fixture.sh
 source "${TESTS_DIR}/bump-versions-fixture.sh" || exit 1

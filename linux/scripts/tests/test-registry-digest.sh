@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/01-core/*.sh
 FIX="${TESTS_DIR}/fixtures/registry-digest"
 PINNING="${TESTS_DIR}/../01-core/digest-pinning.sh"
 WORK="$(t_mktemp -d)"

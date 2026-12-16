@@ -84185,5 +84185,133 @@
   "replace": "      :",
   "test": "bash linux/scripts/tests/test-registry-digest.sh",
   "why": "the dry run shows the pinned child each arch builds from, so a wrong pin shows before a build"
+ },
+ {
+  "id": "test-deps.core-file-runs-every-suite",
+  "target": "linux/scripts/test_impact.py",
+  "find": "    if core:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k fallback",
+  "why": "a change to the harness, lib/ or versions.env reaches every suite, so it must run every suite; does not cover a core file missing from the list"
+ },
+ {
+  "id": "test-deps.shared-file-is-core",
+  "target": "linux/scripts/test_impact.py",
+  "find": "    core = [p for p in changed if _match(p, CORE) or p in graph.shared]",
+  "replace": "    core = [p for p in changed if _match(p, CORE)]",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k fallback",
+  "why": "a helper most suites reach is core without a list edit, so a new shared module cannot shrink the selection"
+ },
+ {
+  "id": "test-deps.unreached-path-runs-every-suite",
+  "target": "linux/scripts/test_impact.py",
+  "find": "    if unknown:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k fallback",
+  "why": "a changed path no suite reaches is a dependency the graph cannot see, so the selection must not guess"
+ },
+ {
+  "id": "test-deps.empty-diff-runs-every-suite",
+  "target": "linux/scripts/test_impact.py",
+  "find": "    if not changed:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k fallback",
+  "why": "an empty change list is a broken scope, not a change that needs no suite"
+ },
+ {
+  "id": "test-deps.failed-diff-fails-open",
+  "target": "linux/scripts/test_impact.py",
+  "find": "        if res.returncode != 0:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k fallback",
+  "why": "a range git cannot diff must run every suite, not select from an empty list"
+ },
+ {
+  "id": "test-deps.tree-scope-always-selected",
+  "target": "linux/scripts/test_impact.py",
+  "find": "    picked |= {s for s, (_g, scope, _t) in declared.items() if \"tree\" in scope}",
+  "replace": "    picked |= set()",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k select",
+  "why": "a suite that reads the whole tree must run in every selection, since any path can turn it red"
+ },
+ {
+  "id": "test-deps.deps-glob-selects",
+  "target": "linux/scripts/test_impact.py",
+  "find": "if _match(p, globs)}",
+  "replace": "if False}",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k select",
+  "why": "a declared test-deps glob is how a suite names inputs its code cannot, so a matching change must select it"
+ },
+ {
+  "id": "test-deps.source-chain-followed",
+  "target": "linux/scripts/test_impact.py",
+  "find": "            for n in named | self.loads(f):",
+  "replace": "            for n in named:",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k select",
+  "why": "a sourced chain runs every link, so a file five sources deep still selects the suite"
+ },
+ {
+  "id": "test-deps.comment-lines-ignored",
+  "target": "linux/scripts/test_impact.py",
+  "find": "            self._names[rel] = self._resolve(rel, COMMENT.sub(\"\", _text(os.path.join(self.root, rel))))",
+  "replace": "            self._names[rel] = self._resolve(rel, _text(os.path.join(self.root, rel)))",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k select",
+  "why": "a doc link or history note in a comment is no input, so it must not widen the selection"
+ },
+ {
+  "id": "test-deps.unit-tier-defers-integration",
+  "target": "linux/scripts/test_impact.py",
+  "find": "        return tiers[0] if tiers and tiers[0] in TIERS else \"unit\"",
+  "replace": "        return \"unit\"",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k tier",
+  "why": "an integration suite needs a real browser or engine, so the unit tier must leave it to the nightly job"
+ },
+ {
+  "id": "test-deps.walker-must-declare",
+  "target": "linux/scripts/test_impact.py",
+  "find": "        if SCANS.search(COMMENT.sub(\"\", text)) and not globs and not scope:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k check",
+  "why": "a suite that walks the tree has inputs no name shows, so it must declare them or run every time"
+ },
+ {
+  "id": "test-deps.stale-glob-refused",
+  "target": "linux/scripts/test_impact.py",
+  "find": "            if not any(fnmatch.fnmatchcase(p, g) for p in graph.files):",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k check",
+  "why": "a glob that matches nothing after a rename silently drops the suite from every selection"
+ },
+ {
+  "id": "test-deps.unknown-marker-value-refused",
+  "target": "linux/scripts/test_impact.py",
+  "find": "            if v not in TIERS:\n",
+  "replace": "            if False:\n",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k check",
+  "why": "a misspelt tier reads as unit and puts a browser suite back into the pull request tier"
+ },
+ {
+  "id": "test-deps.real-browser-is-integration",
+  "target": "linux/scripts/test_impact.py",
+  "find": "        if INTEGRATION_NEEDS.search(text) and \"integration\" not in tiers:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k check",
+  "why": "a suite that drives a real Chrome or container engine must be marked integration, or it times out in the pull request tier"
+ },
+ {
+  "id": "script-tests.selector-failure-runs-every-suite",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "  [ \"${#PICKED[@]}\" -eq 0 ] || [ -n \"${PICKED[$(basename \"${suite}\")]:-}\" ] || continue",
+  "replace": "  [ -n \"${PICKED[$(basename \"${suite}\")]:-}\" ] || continue",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k runner",
+  "why": "when the selector fails or picks nothing the runner runs every suite, never none"
+ },
+ {
+  "id": "script-tests.tier-from-the-marker",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "    if grep -qx '# test-tier: integration' \"${suite}\"; then _tier=integration; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k runner",
+  "why": "RUN_TESTS_TIER splits the suites by the marker, so the nightly integration job runs the browser suites"
  }
 ]

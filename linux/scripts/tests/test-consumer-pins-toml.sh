@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Grades uv exclusion semantics, the CUDA extra name and uv.lock torch rows; it does not resolve or install anything.
 set -euo pipefail
+# test-deps: docs/scripts/consumer_pins.py
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 PYTHONPATH="${root}/docs/scripts${PYTHONPATH:+:${PYTHONPATH}}" python3 - <<'PY'
 import contextlib

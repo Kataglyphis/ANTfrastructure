@@ -147,6 +147,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | C++, Python and Dart tooling: formatters, `dart format`, coverage floors | [`cpp-and-python-tooling.md`](cpp-and-python-tooling.md) |
 | The gate catalogue, one section per gate | [`code-quality-tooling.md`](code-quality-tooling.md) |
 | Where the gates run, the allowlist contract, proving a gate can go red | [`gate-operations.md`](gate-operations.md) |
+| Which script suites a change runs, the suite declarations, the unit and integration tiers | [`test-tiers.md`](test-tiers.md) |
 | Gate reports and the proof registry | [`gate-reports.md`](gate-reports.md) |
 | Line endings: the `crlf-blobs` commit gate, LF agent clones on Windows | [`line-endings.md`](line-endings.md) |
 | Which gate has a test, a mutation or neither | [`code-quality-gates.md`](code-quality-gates.md) |

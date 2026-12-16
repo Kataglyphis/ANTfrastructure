@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/verify_dockerfile_env_order.py
 CACHE="${1:-${TESTS_DIR}/../01-core/compiler-cache.sh}"
 CMAKE="${2:-${TESTS_DIR}/../01-core/cmake-cache-linker.sh}"
 GCC="${3:-${TESTS_DIR}/../02-toolchain/build-gcc.sh}"

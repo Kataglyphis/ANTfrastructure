@@ -2,6 +2,7 @@
 # Graph and command fixtures use dry runs; they do not build images or test GPU execution.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# test-deps: linux/scripts/01-core/*.sh
 source "${TESTS_DIR}/test-harness.sh"
 # Image defaults must not select an accelerator for synthetic CPU cases.
 unset ENABLE_NVIDIA ENABLE_AMD ONNX_PACKAGE PYTORCH_EXTRA

@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: fixtures
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
 CFT="${SCRIPTS}/06-packaging/install-chrome-for-testing.sh"
 EMU="${SCRIPTS}/06-packaging/install-android-emulator.sh"

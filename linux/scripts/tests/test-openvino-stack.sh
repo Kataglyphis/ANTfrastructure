@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/03-media/core/arch-flags-amd64.env
 S="${TESTS_DIR}/.."
 OV="${S}/03-media/build/openvino"
 _T="$(t_mktemp -d)"

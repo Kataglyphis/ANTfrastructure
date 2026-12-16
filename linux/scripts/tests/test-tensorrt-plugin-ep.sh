@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 37-build-tensorrt-plugin-ep.sh's pins, git seed gate, TensorRT home shim, library verdict, the verify stage and the Dockerfile wiring; no download, no compiler, no GPU.
 set -u
+# test-deps: linux/scripts/03-media/build/onnxruntime/build/plugin-ep-seeds.txt
 EP_SCRIPT=37-build-tensorrt-plugin-ep.sh
 # shellcheck source=linux/scripts/tests/plugin-ep-fixture.sh
 source "$(dirname "${BASH_SOURCE[0]}")/plugin-ep-fixture.sh"

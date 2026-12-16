@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: windows/scripts/modules/*.psm1
 ROOT="${TESTS_DIR}/../../.."
 DRIVER="${1:-${ROOT}/linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh}"
 PSM="${2:-${ROOT}/windows/scripts/modules/WindowsMigraphx.Common.psm1}"
