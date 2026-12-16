@@ -18,7 +18,13 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Generic, TypeVar
 
-from mutation_push import LANE_SUITES, changed_files, lane_suites, range_changes, touches
+from mutation_push import (
+    LANE_SUITES,
+    changed_files,
+    lane_suites,
+    range_changes,
+    touches,
+)
 
 E = TypeVar("E", bound=Mapping[str, object])
 # The runner and the shared harnesses: a change here can move every entry's verdict.
