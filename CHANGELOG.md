@@ -29,6 +29,14 @@
 - The 90 days are never extended. No stub ships now: no consumer links `rancher-desktop-linux-containers.md` any more.
 - 12 `test-doc-moves.sh` cases, 13 mutants (`doc-moves.*`) and `doc-links.consumer-hint-names-stub-rule`; [`writing-docs.md` § Moving or deleting a page](docs/writing-docs.md#moving-or-deleting-a-page).
 
+## 2026-12-16 — The hub's sccache carries the plain-assembler colour fix
+
+- `shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch` (mozilla/sccache#3124): sccache no longer appends `-fdiagnostics-color=always` to a plain assembler compile unless the user asked for colour. clang leaves the flag unused on a `.s`, and emcc's `-Werror` system-library builds failed on it.
+- `SCCACHE_BUILD_ID` and `SCCACHE_LINUX_VERSION` move to `0.21.0-3d067ce-iwithsysroot-plainasm`, one label word per patch in `git am` order; `install-sccache.sh` takes an id with several label words.
+- `test-sccache-hub-build.sh` holds the id's label words to the patch list and checks the fix is in `0002`; `test-install-sccache.sh` loads a two-word id. Four new mutants, two re-pointed.
+- `sccache-release.yml` published `sccache-v0.21.0-3d067ce-iwithsysroot-plainasm`, and the three Linux sha256 pins move to its archives.
+- Proven here: both patches apply with `git am` on `v0.21.0`, 750 library tests pass, and ORT Web's wasm configure through the patched binary, without the launcher's waiver, finds Threads and Iconv. The released x86_64 archive matches its `SHA256SUMS`, prints `0.21.0+3d067ce.iwithsysroot.plainasm`, and compiles a plain `.s` under `clang -Werror`, a hit the second time.
+
 ## 2026-12-15 — Build problems and what fixed them
 
 Every problem of the 2026-12-15 build day, as symptom → cause → fix. This section is an index: where a fix PR wrote its own dated entry below, the line names that entry instead of repeating it, and the failure page that owns the technical story is linked.
