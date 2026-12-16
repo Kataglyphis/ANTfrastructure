@@ -673,7 +673,7 @@ owner carries the breakage that costs.
       Linux client is in source (`$FLET_VIEW_PATH`). Windows waits on CON102's Windows client, riscv64
       on CON70's engine.
       OrchestrANT's packages carry its `app` extra only, so `yolo-monitor --ui auto` falls back
-      to OpenCV's window there (OrchestrANT `AGENTS.md` § 4). With CON102:
+      to OpenCV's window there (section 4 of OrchestrANT's `AGENTS.md`). With CON102:
       1. A `packaging/app.json` key that copies the client into the bundle and sets
          `FLET_VIEW_PATH` in the launchers (`docs/python-app-bundles.md`). Not flet_desktop's own
          lookup: it starts any `.exe` under `<cwd>/build/windows` (or `build/linux`) before
@@ -3242,7 +3242,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
 ## Open — OmniAccelerANT target parity (owner plan 2026-11-30)
 
 The hub's and ModelANT's share of OmniAccelerANT's target-parity plan; the IDs in brackets are that plan's, and the
-app's rows are in its `BACKLOG.md` § *Open — target parity*. Owner decisions that bind here: the agent loop is Rust
+app's rows are in its `BACKLOG.md`, section *Open — target parity*. Owner decisions that bind here: the agent loop is Rust
 in OxidANT; Qwen3-0.6B is the baseline model ([LAI-M4](docs/language-ai.md#milestone-0-groundwork-in-the-hub-and-modelant));
 no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (Hailo-10H); MIGraphX on Windows wanted.
 

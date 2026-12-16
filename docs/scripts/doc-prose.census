@@ -229,7 +229,7 @@ docs/qnn-linux.md | avg-sentence | 20.9
 docs/qnn-linux.md | long-share | 19.6
 docs/qnn-linux.md | ids-per-k | 3.1
 docs/qnn-linux.md | bold-per-k | 9.0
-docs/readme-and-docs-gates.md | words | 5307
+docs/readme-and-docs-gates.md | words | 5296
 docs/repository-family.md | avg-sentence | 14.4
 docs/repository-family.md | long-share | 0.0
 docs/repository-family.md | ids-per-k | 0.0

@@ -82193,5 +82193,13 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a refused push exits before any later rm; only the EXIT trap removes its logs"
+ },
+ {
+  "id": "doc-links.backlog-is-a-site-page",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "\"CHANGELOG.md\", \"BACKLOG.md\")",
+  "replace": "\"CHANGELOG.md\")",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "the docs site renders BACKLOG.md and refuses its dead anchors; a source gate that skips it let five moved-section links through to a failed publish"
  }
 ]
