@@ -1,0 +1,12 @@
+{
+    "Ref": "ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest@sha256:462b68a0ade009c9ebdd664b6b1715d68858c9de12bd4824ae55634e9bc98ef0",
+    "Descriptor": {
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "digest": "sha256:462b68a0ade009c9ebdd664b6b1715d68858c9de12bd4824ae55634e9bc98ef0",
+        "size": 13684,
+        "platform": {
+            "architecture": "amd64",
+            "os": "linux"
+        }
+    }
+}
