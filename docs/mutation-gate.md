@@ -282,9 +282,9 @@ is one). The timeout is not raised, and these nightly jobs do not sample.
 | job | runs | timeout |
 | --- | --- | --- |
 | `preflight` | `PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh` — every other slug | 45 min |
-| `mutations` × 9 (`shard: [0, 1, 2, 3, 4, 5, 6, 7, 8]`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/9 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/9 --shard-costs …` to `verify_mutations.py` | 30 min each |
+| `mutations` × 12 (shards `0`–`11`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/12 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/12 --shard-costs …` to `verify_mutations.py` | 30 min each |
 
-The nine jobs prove shard K of one deterministic plan, so they prove every entry exactly
+The twelve jobs prove shard K of one deterministic plan, so they prove every entry exactly
 once. Suites pin that the plan partitions the manifest and that the matrix lists `0..N-1`
 for the `N` its jobs pass. Every `mutations` job repeats the preflight job's setup (uv,
 pytest, PyYAML). Without them the baselines fail unmutated, as they once did. Each job

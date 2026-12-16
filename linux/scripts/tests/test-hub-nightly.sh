@@ -55,7 +55,7 @@ t_assert_eq "['main', 'develop']" "$(_w "${WF}/linux-x64.yml" "V.value(V.value(o
 t_assert_eq "None" "$(_w "${WF}/linux-x64.yml" "job('preflight', 'if')")" \
   "preflight grades the pull request before it merges, and the nightly run too"
 t_assert_eq "github.event_name != 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('mutations', 'if')")" \
-  "the nine shards belong to the nightly run"
+  "the twelve shards belong to the nightly run"
 t_assert_eq "github.event_name == 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('pr-mutations', 'if')")" \
   "the scoped gate is the pull request's; the nightly run proves every entry"
 t_assert_eq "None" "$(_w "${WF}/linux-x64.yml" "job('submodule-cycles', 'if')")" \

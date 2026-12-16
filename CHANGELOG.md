@@ -88,6 +88,10 @@
 
 - `Dockerfile.slim` and `Dockerfile.nvidia` mounted `ubuntu-mirror.sh` without `platform.sh`, so `is_truthy` was undefined there and the fast-mirror switch did nothing. `test-layer-order.sh` is green again, and with it four mutation entries of the nightly.
 
+## 2026-12-16 — The mutation gate runs in twelve shards
+
+- Shards 4 and 5 of nine hit their 30-minute limit in nightly run 49778992787; shard 5 had proved 1,119 of its 1,124 entries. Five others took 27 to 29 minutes. `linux-x64.yml` now splits the same plan twelve ways, which brings a job back under the 24 minutes [the gate's page](docs/mutation-gate.md#the-shard-plan) asks for.
+
 ## 2026-12-16 — The launcher drops its plain-assembler waiver
 
 - The hub's sccache no longer adds the colour flag to a plain `.s` compile (patch `0002`), so `sccache-launcher.sh` loses `_plain_asm_clang` and its `-Wno-unused-command-line-argument`. Its four launcher cases and three mutants go with it. ORT Web stays mandatory on amd64.
