@@ -54,10 +54,22 @@
       "enabled": false
     },
     {
-      "description": "A submodule bump moves a whole dependent repository, so it gets its own PR and its own label rather than being folded into a group.",
+      "description": "Every submodule bump carries the submodules label and names its submodule in the commit message.",
       "matchManagers": ["git-submodules"],
       "addLabels": ["submodules"],
       "commitMessageTopic": "submodule {{depName}}"
+    },
+    {
+      "description": [
+        "The third_party/* submodule digests move in one PR per repository per day, not one PR each. See docs/dependency-updates.md#submodule-digests-move-in-one-daily-pull-request",
+        "The hub pin is left out by its URL, so the rule below keeps it in its own PR that merges itself."
+      ],
+      "matchManagers": ["git-submodules"],
+      "matchUpdateTypes": ["digest"],
+      "matchDepNames": ["third_party/**"],
+      "matchPackageNames": ["!/github\\.com[/:]Kataglyphis/ANTfrastructure(\\.git)?/?$/i"],
+      "groupName": "submodule digests",
+      "schedule": ["before 6am"]
     },
     {
       "description": [
