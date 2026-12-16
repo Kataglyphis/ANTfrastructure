@@ -26,6 +26,12 @@
 
 - `pr_risk.py` follows the owner's list (decision D1 of the test-tiering plan): a suite or fixture under `linux/scripts/tests/`, `mutations.json`, a `*.census` or an `*.allow` no longer makes a pull request risky. The gate scripts (`linux/scripts/verify*`, `lint-*.sh`, `lib/code-quality.sh`, `docs/scripts/mutation_*.py`) and the harness (`run-tests.sh`, `test-harness.sh`) are named instead, since the old `tests/*` pattern had covered them only by accident. `test-pr-risk.sh` checks both sides, with three new mutants.
 
+## 2026-12-16 — ORT Web's emsdk is pinned and its archives sha256-checked
+
+- `versions.env` pins emsdk for the Media stage's ORT Web build: `ORT_EMSDK_VERSION=4.0.23`, the submodule commit `c0bb220c…`, release `aaa43392…`, node `22.16.0`, and SHA256s of the two linux-x64 archives emsdk installs (owner decision 2026-12-16). Both hashes match an upstream digest: node's `SHASUMS256.txt`, and Google Cloud Storage's MD5 for the release binaries.
+- `lib/emsdk-pin.sh` checks the commit, version, release and node, fetches each archive through `download_verified_file`, and runs `emsdk install` with `EMSDK_KEEP_DOWNLOADS=1` behind a refused proxy. `20-fetch.sh` loses its unchecked `emsdk install latest || true` fallback; `40-build-wasm.sh` refuses to start without the pinned SDK and passes `--emsdk_version`.
+- `bump_versions.py` gains `spec_ort_emsdk`, held with `ONNXRUNTIME_VERSION`. New suite `test-emsdk-pin.sh`; 16 mutants bite.
+
 ## 2026-12-16 — Android GenAI reads its ORT from the AAR layout
 
 - The first chain to reach `build-genai-android.sh` (riscv64 autopilot at `d1408c6`) stopped in GenAI's configure: on Android GenAI's `ortlib.cmake` reads `ORT_HOME/headers` and `ORT_HOME/jni/<ABI>`, and the script staged `include/` and `lib/`. `genai_android_stage_ort` now stages the AAR layout for `ANDROID_ABI`; `test-genai-android-ort-layout.sh` checks it, with two mutation entries.
