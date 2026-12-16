@@ -22,6 +22,17 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — CI in three tiers: pull request, nightly, release
+
+- Owner decision 2026-12-16: about 180 queued runs waited on the account's concurrent-job cap, and gates that compute in under a minute waited 80 to 155 minutes for a runner. Tier 1 (a pull request, a push to `develop` or `main`) runs the cheap gates and one fast build; tier 2 (nightly, when `develop` moved) runs every heavy lane; tier 3 (a push to `main`) runs every lane and releases. This replaces the rule that tier 1 has no build ([the rule](docs/branch-and-release-strategy.md#the-rule)).
+- `verify_workflow_conventions.py` gains, through the new `workflow_trigger_checks.py`, `push-scope` (an `on: push` without a branch or tag filter) and `concurrency` (a push or pull request workflow without a group); both armed in every repository, with no census row. `test-workflow-tier-triggers.sh` and seven `workflow-lint.*` mutants prove them.
+- `verify_gate_registry.py` credits a shell gate with the modules its Python helper imports, so `workflow-lint` owns `workflow_trigger_checks.py` (`gate-registry.helper-imports-owned`).
+- `renovate-entrypoint.yml`, `security-audit.yml` and `submodule-pins.yml` get a `hub-` prefixed group: a called workflow sees its caller's `github.workflow`, and every consumer's caller has the same file name.
+- New reusable `codeql.yml` (`languages` and an optional `config-file` input, `build-mode: none`, `codeql-action` v4.39.7 by SHA). The hub runs it Sundays at 03:07 UTC and on a push to `main`; each consumer calls it on its own minute and replaces GitHub's default setup.
+- `default.json`: the ANTfrastructure gitlink PRs come daily before 6am and merge themselves on a green tier 1.
+- `verify_consumer_lanes.py` counts `mutation-gates` and `code-quality-report` as called when a scheduled `nightly.yml` reaches them; three `consumer-lanes.nightly-*` mutants.
+- `mutation-gates.yml` names its upload `mutation-gates-<run id>-<manifest>[-<shard>]`, so a nightly run can call it once per manifest; `test-mutation-workflow.sh` proves two calls get two names.
+
 ## [1.0.0] - 2026-12-17
 
 The first release of the hub itself. From here on a tag names a state of the hub that passed every gate; `develop` stays what the family's repositories pin.
