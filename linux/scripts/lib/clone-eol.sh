@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # A core.autocrlf=true clone writes CRLF over LF blobs, and every gate then grades those bytes. See docs/line-endings.md#agent-clones-are-lf
+# shellcheck source=log-bootstrap.sh
+source "${BASH_SOURCE[0]%/*}/log-bootstrap.sh" || return
 
 # clone_eol_crlf <root>: prints why the checkout is not LF and returns 0; returns 1 for an LF checkout.
 clone_eol_crlf() {
