@@ -84,4 +84,71 @@ t_case "a malformed row fails loudly"
 h="$(_hub)"; _list "${h}" "${D}guide.md"
 t_assert_eq "1" "$(_rc "${h}")"
 
+# _pr_repo <recorded row>: sets pr to a hub clone recording <row>, with a bare origin, a fake gh and its call log.
+_pr_repo() {
+  pr="$(mktemp -d "${_work}/pr.XXXXXX")"
+  git init -q --bare "${pr}/origin.git"
+  git init -q -b develop "${pr}/hub"
+  mkdir -p "${pr}/hub/docs/scripts" "${pr}/bin"
+  printf '%s\n' "$1" > "${pr}/hub/${LIST}"
+  t_git_commit "${pr}/hub"
+  git -C "${pr}/hub" remote add origin "${pr}/origin.git"
+  git -C "${pr}/hub" push -q origin develop
+  cat > "${pr}/bin/gh" <<'GH'
+#!/bin/sh
+printf '%s\n' "$*" >> "${GH_LOG}"
+case "$1 $2" in
+  "pr list") printf '%s\n' "${GH_OPEN_PR:-}" ;;
+  "pr create") echo https://example.invalid/pull/9 ;;
+esac
+GH
+  chmod +x "${pr}/bin/gh"
+  : > "${pr}/gh.log"
+}
+# _pr <fresh row> [open pr]: runs the PR tool in the clone with <fresh row> as the regenerated list.
+_pr() {
+  printf '%s\n' "$1" > "${pr}/fresh.txt"
+  (cd "${pr}/hub" && PATH="${pr}/bin:${PATH}" GH_LOG="${pr}/gh.log" GH_OPEN_PR="${2:-}" GH_TOKEN="${PR_TOKEN-t}" \
+    "${PY}" "${REPO_ROOT}/linux/scripts/consumer_doc_links_pr.py" --fresh "${pr}/fresh.txt" --repo o/r --run-url RUN 2>&1)
+}
+_branch_list() { git -C "${pr}/origin.git" show "bot/consumer-doc-links:${LIST}" 2>/dev/null; }
+LIST=docs/scripts/consumer-doc-links.txt
+
+# _pr_ok <recorded row or -> <fresh row> [open pr]: a fresh clone unless "-", then one run that must exit 0.
+_pr_ok() {
+  [ "$1" = - ] || _pr_repo "$1"
+  out="$(_pr "$2" "${3:-}")"
+  t_assert_eq "0" "$?" "${out}"
+}
+_gh_log() { cat "${pr}/gh.log"; }
+
+t_case "a stale list opens a pull request from the fixed branch against develop"
+_pr_ok "${D}guide.md | Alpha" "${D}guide.md | Alpha, Beta"
+t_assert_contains "$(_branch_list)" "${D}guide.md | Alpha, Beta"
+t_assert_contains "$(_gh_log)" "pr create --repo o/r --base develop --head bot/consumer-doc-links"
+t_assert_eq "${D}guide.md | Alpha" "$(git -C "${pr}/origin.git" show "develop:${LIST}")" "develop changes only through the pull request"
+
+t_case "a rerun force-pushes the fixed branch and updates the open pull request"
+_pr_ok - "${D}guide.md | Beta" 7
+t_assert_eq "${D}guide.md | Beta" "$(_branch_list)"
+t_assert_contains "$(_gh_log)" "pr edit 7 --repo o/r"
+t_assert_eq "1" "$(grep -c 'pr create' "${pr}/gh.log")" "one pull request, never a second"
+
+t_case "a current list closes the open pull request and pushes nothing"
+_pr_ok "${D}guide.md | Alpha" "${D}guide.md | Alpha" 7
+t_assert_contains "$(_gh_log)" "pr close 7 --repo o/r --delete-branch"
+t_assert_eq "" "$(_branch_list)"
+
+t_case "a current list with no pull request open changes nothing"
+_pr_ok "${D}guide.md | Alpha" "${D}guide.md | Alpha"
+t_assert_contains "${out}" "is current"
+t_assert_eq "1" "$(wc -l < "${pr}/gh.log" | tr -d ' ')" "only the lookup runs"
+
+t_case "without the owner's token the tool fails before it pushes"
+_pr_repo "${D}guide.md | Alpha"
+out="$(PR_TOKEN='' _pr "${D}guide.md | Beta")"
+t_assert_eq "1" "$?" "${out}"
+t_assert_contains "${out}" "CONSUMER_INVENTORY_TOKEN is not set"
+t_assert_eq "" "$(_branch_list)"
+
 t_summary
