@@ -167,8 +167,12 @@ mgxep_closure_ok() {
   [ -z "${missing}" ] || { printf 'ERROR: %s cannot resolve: %s\n' "$1" "${missing}" >&2; return 1; }
 }
 
+# <so>: the closure resolves the chain ORT through its lib dir, as 000-onnxruntime.conf makes it in the image.
+mgxep_closure_report() { LD_LIBRARY_PATH="${MGXEP_ORT_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" ldd "$1"; }
+mgxep_closure_with_ort() { mgxep_closure_ok "$1" mgxep_closure_report; }
+
 # <so>: the exports ORT's plugin loader calls and a closure with no unresolved library.
-mgxep_verify_library() { plugin_ep_verify_library "$1" mgxep_closure_ok; }
+mgxep_verify_library() { plugin_ep_verify_library "$1" mgxep_closure_with_ort; }
 
 # <work> <seeded-file> <defines-array-name>: fetch every pinned seed; its own locals keep the caller's sha (the first proof image recorded absl's hash as the source's).
 mgxep_seed_all() {
@@ -346,8 +350,8 @@ mgxep_compile() {
     "-DPython3_EXECUTABLE=${python}" "-DPython_EXECUTABLE=${python}"
     -Dprotobuf_FORCE_FETCH_DEPENDENCIES=ON -Dprotobuf_WITH_ZLIB=OFF
     -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DCMAKE_POLICY_DEFAULT_CMP0170=NEW -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-    # CMake pads a build RUNPATH with an empty entry (read as cwd) for an install rewrite that this copy-only step never runs.
-    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON
+    # No RUNPATH: a relocatable bundle refuses the image paths, and the image's 000-*.conf already resolve all three. See docs/linux-accelerator-images.md#the-plugin-carries-no-runpath
+    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF
   )
   append_cmake_cache_linker_args cmake_args || return $?
   info ">>> MIGraphX plugin EP ${MGXEP_COMMIT:0:12}: ${#MGXEP_DEFINES[@]} pinned seeds, ${JOBS} jobs, MIGraphX at ${mgx}"
