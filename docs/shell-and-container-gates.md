@@ -120,10 +120,10 @@ grades the tracked tree (`third_party/` left out) against this table:
 A lane is called when a tracked `.github/workflows/*.yml` has an enabled job (no `if: false`) with
 `uses: Kataglyphis/ANTfrastructure/.github/workflows/<lane>.yml@<ref>`, and that workflow runs on
 both `push` and `pull_request`. A workflow called through `uses: ./.github/workflows/<file>` runs on
-its callers' events too, at any depth. Every caller in the family, BeschleunigerBallett's
-`mutation-gates.yml` and `security-audit.yml` included, runs on both; `workflow_dispatch` and
-`schedule` may come on top. A lane called only by hand or only on push fails, named with the events
-it has. A workflow the stdlib YAML subset cannot read fails when its text calls a lane.
+its callers' events too, at any depth. A lane called only by hand or only on push fails, named
+with the events it has. A workflow the stdlib YAML subset cannot read fails when its text calls a lane.
+The tier-2 lanes `mutation-gates` and `code-quality-report` may instead be reached from a
+scheduled `nightly.yml`.
 
 In the hub, a lane is called when its own workflow file runs on push and pull request, or a push and
 pull-request workflow calls it as `./.github/workflows/<lane>.yml`.

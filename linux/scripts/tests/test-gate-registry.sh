@@ -244,6 +244,17 @@ t_assert_contains "$(_run "${fix2}")" \
   "mutation-id:delta.named  (delta does not own linux/scripts/named.json -- owned by no gate)"
 rm -rf "${fix2}"
 
+t_case "a .sh gate owns the modules its Python helper imports, one level down"
+fix2="$(_fixture "omega")"
+printf 'python3 linux/scripts/delta_helper.py\n' > "${fix2}/linux/scripts/delta.sh"
+printf 'from delta_checks import x\n' > "${fix2}/linux/scripts/delta_helper.py"
+printf 'x = 1\n' > "${fix2}/linux/scripts/delta_checks.py"
+_add_delta_id delta.nested linux/scripts/delta_checks.py
+_run "${fix2}" --write >/dev/null
+t_assert_eq "0" "$(_rc "${fix2}")" "the helper's own module is part of the gate"
+t_assert_contains "$(_row "${fix2}" delta)" "| delta.nested |" "credited over the imported module"
+rm -rf "${fix2}"
+
 t_case "a mutation may pin the CALL SITE, in a file the gate does not own"
 # preflight.sh belongs to zeta, so by target alone alpha.callsite would credit nobody.
 t_assert_contains "$(_row "${fix}" alpha)" "| alpha.callsite |" \
