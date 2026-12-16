@@ -30,9 +30,9 @@ writing atomically. JSON output escapes non-ASCII characters without changing an
 decoded recipe value. Deliberately corrupt strings used by encoding mutations must
 remain data: writing them literally makes source encoding checks reject the clean
 baseline before the mutation runs. The merger fixture checks semantic preservation,
-escaped Unicode and repeated writes; it does not prove that recipe tests bite.
-Run the mutation gate afterwards: an applicable anchor does
-not prove the test catches the mutation.
+escaped Unicode and repeated writes.
+Then run the mutation gate: an applicable anchor does
+not prove a bite.
 
 `--root` selects both the files executed and the Git checkout used by `--changed` or
 `--push-range`. Running a Hub-installed driver against another checkout must not select
@@ -296,7 +296,7 @@ distinct command it holds.
 A pull request runs `preflight` and `submodule-cycles` as the nightly run does, plus
 `pr-mutations`: `verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"`, the
 pre-push hook's selection over the base branch ([§ The pre-push hook](#the-pre-push-hook)).
-It is the one sampled CI run, by owner decision. The selection is deterministic, and the
+It is the one sampled CI run, by owner decision; a [proof receipt](proof-receipts.md#never-skipped) may stand in for it, never a sample. The selection is deterministic, and the
 nightly shards still prove every entry.
 
 - The checkout fetches full history. A shallow merge commit has no merge base, and the

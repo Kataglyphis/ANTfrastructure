@@ -79,6 +79,8 @@ into `develop` runs:
 - preflight, `pr-mutations` and their `PR verdict`
   ([the pull request check](mutation-gate.md#the-pull-request-check))
 
+A [proof receipt](proof-receipts.md#what-ci-accepts) can stand in for preflight and `pr-mutations`.
+Only the owner's pull request reads one.
 The twelve mutation shards and the site build skip there by a job-level `if:`.
 They run in `nightly.yml` with the Windows script tests. Its `Nightly verdict` grades the `develop` head.
 
