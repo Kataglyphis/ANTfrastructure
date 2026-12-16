@@ -3,11 +3,11 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-t_private_tmpdir
-REPO_ROOT="$(cd "${TESTS_DIR}/../../.." && pwd)"
-PY="${PREFLIGHT_PYTHON:-python3}"
 D='docs/'
+REPO_ROOT="$(cd "${TESTS_DIR}/../../.." && pwd)"
 TODAY=2027-01-01
+PY="${PREFLIGHT_PYTHON:-python3}"
+t_private_tmpdir
 # b.md moved into a.md: the stub keeps the one anchor consumers link and a date inside the window.
 STUB_OK='<!-- moved-to: a.md; until: 2027-02-01 -->\n# Moved\n\nSee [Alpha](a.md).\n\n| Old section | New home |\n| --- | --- |\n| <a id="sec"></a>Sec | [One](a.md#one) |\n'
 
