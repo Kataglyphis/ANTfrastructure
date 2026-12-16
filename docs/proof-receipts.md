@@ -67,8 +67,8 @@ The id is the start of the record's SHA-256.
 
 `receipt.json` records the tree, the commit, the sorted gates that passed, the SHA-256 of the gate
 list, the base tree for a `pr-mutations` run and the creation time. It also records the versions of
-Python, shellcheck, hadolint, actionlint, gitleaks, uv and git, for audit only: CI does not compare
-them. It names no host. The pre-push hook skips `refs/proofs/*`, which carry no source to grade.
+the host's Python, bash, git and uv, for audit only: CI does not compare them. The linters come from
+`tool-pins.env`, so the tree fixes their versions. It names no host. The pre-push hook skips `refs/proofs/*`, which carry no source to grade.
 Fetches do not get them by default, so clones stay as they are.
 
 ## Threat model

@@ -20,8 +20,8 @@ REF_PREFIX = "refs/proofs"
 PREFLIGHT = "linux/scripts/preflight.sh"
 # The preflight job's steps outside preflight.sh; prove-locally.sh runs them under these names.
 JOB_EXTRAS = {"preflight": ("ci:verify-uv-exports", "ci:check-webdav-types"), "pr-mutations": ()}
-TOOLS = (("shellcheck", "--version"), ("hadolint", "--version"), ("actionlint", "-version"),
-         ("gitleaks", "version"), ("uv", "--version"), ("git", "--version"))
+# The host tools the gates take from PATH; the linters come from tool-pins.env, so the tree fixes them.
+TOOLS = (("bash", "--version"), ("git", "--version"), ("uv", "--version"))
 
 
 class Refused(Exception):
@@ -66,7 +66,7 @@ def toolchain() -> dict[str, str]:
             out = subprocess.run([tool, flag], capture_output=True, timeout=20, check=False).stdout.decode()
         except (OSError, subprocess.TimeoutExpired):
             out = ""
-        found[tool] = next((line.strip() for line in out.splitlines() if line.strip()), "absent")
+        found[tool] = next((line.strip() for line in out.splitlines() if any(c.isdigit() for c in line)), "absent")
     return found
 
 
