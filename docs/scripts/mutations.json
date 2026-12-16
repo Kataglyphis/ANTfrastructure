@@ -82859,6 +82859,30 @@
   "why": "a required check that never reported proved nothing"
  },
  {
+  "id": "linux-lane.pr-risk-gate-scripts",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \"linux/scripts/verify[-_]*.py\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a gate edit read as safe skips the full preflight that would show it vacuous"
+ },
+ {
+  "id": "linux-lane.pr-risk-test-harness",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \"linux/scripts/tests/test-harness.sh\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a broken harness can turn every suite green, so it needs the full preflight"
+ },
+ {
+  "id": "linux-lane.pr-risk-suites-not-risky",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \"linux/scripts/tests/run-tests.sh\",\n",
+  "replace": "    \"linux/scripts/tests/*\",\n",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "the owner narrowed risky to gates, hooks, workflows and Dockerfiles; a plain suite change takes the fast tier"
+ },
+ {
   "id": "linux-lane.pr-verdict-risky-needs-preflight",
   "target": "linux/scripts/pr-verdict.sh",
   "find": "'.preflight.result == \"success\" and .[\"pr-mutations\"]",

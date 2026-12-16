@@ -83,9 +83,13 @@ They run in `nightly.yml` with the Windows script tests. Its `Nightly verdict` g
 
 ### Risky pull requests
 
-A pull request that changes a Dockerfile, a git hook, a gate, a script test, a quality
-list or a workflow is risky. [`pr_risk.py`](../linux/scripts/pr_risk.py) holds the one
-path list, and both the `PR verdict` job and a local merge script read it. The verdict
+A pull request that changes a Dockerfile, a git hook, a workflow, a gate or the test
+harness is risky. The gates are the top-level `linux/scripts/verify*` and `lint-*.sh`
+scripts, `docs/scripts/verify_*.py` and `mutation_*.py`, `preflight.sh` and the
+verdict scripts. The harness is `run-tests.sh` and `test-harness.sh`. A suite, a
+fixture, a mutation recipe, a census or an `.allow` list is not risky. That is the
+owner's choice: the nightly full run catches a broken one.
+[`pr_risk.py`](../linux/scripts/pr_risk.py) holds the one path list, and both the `PR verdict` job and a local merge script read it. The verdict
 diffs `origin/<base>...HEAD`. On a risky pull request it is red unless `preflight` and
 `pr-mutations` ran and succeeded, even if a job was dropped from its `needs`. A diff it
 cannot take counts as risky. Before merging, `pr_risk.py checks` reads `gh pr checks`:
