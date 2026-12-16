@@ -22,6 +22,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — Batch 2: five branches merged onto develop
+
+- Merged: `run-in-ci-image.sh` runs as the image user, `FRESH_RUN_ID` replaces `--no-cache` over cache mounts (`no-cache-guard`), the `crlf-blobs` commit gate, the pre-push range from develop's merge-base, and `family-run.sh`.
+- `preflight.sh` quotes 52 slugs. `no-cache-guard` joins the commit hook's fast slugs; `crlf-blobs` stays the hook's staged-only block, as its branch built it.
+- The pre-push hook keeps develop's deletion-only exit and log trap, and takes the merge-base range; its suite asserts both.
+- `gpu_source_profile.py` re-pins `Dockerfile.amd` and `Dockerfile.package`: they differ from develop only by the `ARG FRESH_RUN_ID` lines and their one-line comment.
+- `test-precommit-hook.sh` moves the stub exit choice into `_rc_if`, so `_abort_rig` is back under the complexity limit.
+- Merge fallout: four `lib.windows-module-view-arch-*` mutants re-point past `ARG FRESH_RUN_ID`, the revived `lib.sccache-launcher-plain-asm-only-s` goes again, the Windows torch app golden gains `ARG FRESH_RUN_ID`, the `build-cross-chain.sh` help receipt gains `--disk-check`, `test-git-hooks-check.sh` copies `lib/clone-eol.sh` into its hub, and the staged-shell span reads `:179-196`.
+
 ## 2026-12-16 — The 2026-12-15 batch passes the gates develop's merge broke
 
 - `lib/git-hooks-check.sh` and `lib/needs-verdict.sh` source `log-bootstrap.sh`, as every `lib/` module must; the verdict jobs' sparse checkouts carry it.

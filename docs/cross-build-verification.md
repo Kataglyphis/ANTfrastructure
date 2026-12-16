@@ -383,11 +383,9 @@ reported green while one child still points at a previous run.
 `linux/scripts/verify-manifest-freshness.sh` closes that, registry-only (no
 pull, no emulation): it asserts each index child equals the digest its per-arch
 tag resolves to, and that all children share one `org.kataglyphis.run-id`.
-Run it with `EXPECT_RUN_ID` — measured on a live stale index, neither
-assertion suffices alone, because a wholesale-stale ship is perfectly
-self-consistent: child and tag agreed (both old), and all three run-ids
-matched (all from the previous run). Only pinning to the run that just built
-distinguishes the two. `build-runtime-manifest.sh` now runs it right after it
+Run it with `EXPECT_RUN_ID`. A wholly stale index is self-consistent: child
+and tag are both old, and all run-ids come from the previous run. Only the run
+that just built tells them apart. `build-runtime-manifest.sh` now runs it right after it
 writes the index, with `EXPECT_RUN_ID` set to the chain's run id. It is advisory
 there, because the index is already pushed: `MANIFEST_FRESHNESS_STRICT=1` makes it
 fatal and `MANIFEST_FRESHNESS_GATE=0` skips it. preflight does not run it.
@@ -404,7 +402,7 @@ script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
 `preflight.sh` keeps its check list in one place — the `KNOWN_SLUGS` array
-(`preflight.sh:37-62`, 50 slugs), which is also the vocabulary
+(`preflight.sh:37-63`, 52 slugs), which is also the vocabulary
 `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=` accept. **That array is the authority for
 membership and run order**; the table below groups slugs by kind.
 
@@ -463,13 +461,12 @@ membership and run order**; the table below groups slugs by kind.
 | `cmake-presets` | `verify-cmake-presets.sh` | a preset in `cmake/presets/KataglyphisPresets.json` that is visible, not named `kataglyphis-*`, or breaks a graph rule of `WindowsCMakePresets.Common.psm1` (a missing or cyclic parent, parents that disagree); needs `pwsh` |
 | `gate-registry` | `verify_gate_registry.py` | the meta-gate — a slug with no proof (no suite naming its script, no mutation) and `docs/code-quality-gates.md` drifting from what it derives; unproven slugs are frozen in `gate-proofs.allow` and may only leave it |
 
-Every check with a script is runnable standalone (same command); `crlf-guard`
-and `stage-graph` are inline in `preflight.sh` and have no separate entry point.
+`crlf-guard` and `stage-graph` run inline in `preflight.sh`; every other check runs standalone.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
-whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 25 fast slugs in
+whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 26 fast slugs in
 `_FAST_SLUGS` (`:155-158`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
-plus the warning ratchet on staged `.sh` files (`:169-186`, the binary resolved
+plus the warning ratchet on staged `.sh` files (`:179-196`, the binary resolved
 through `lint-shell.sh --print-bin`, its one owner), the doc-duplication gate
 when `docs/*.md` moved, and `verify_mutations.py` on a SAMPLE of the entries whose
 find sits on a changed staged line — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and

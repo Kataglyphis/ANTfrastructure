@@ -1460,7 +1460,7 @@ Moved out of `AGENTS.md` on 2026-09-15: the evidence for the rules in
 | `WEB_LANE_TOOLS_CACHE` | `on` | `refresh` rebuilds past the web-lane tool cache and re-stores; `off` bypasses it (§ 1.2) |
 | `HAILO_NESTED_CACHE` | `carry` | `off` builds the protobuf that HailoRT's configure compiles under `env -i` without the cache, as before 2026-09-24 ([two switches](hailo-support.md#the-nested-build-cache-and-pyhailort-two-switches)) |
 
-`CROSS_REGISTRY_CACHE` is deliberately **not** in this table: the T4 pilot knob was
+`CROSS_REGISTRY_CACHE` is deliberately not in this table: the T4 pilot knob was
 reverted and nothing reads it. § 4.5 keeps the design.
 
 ---

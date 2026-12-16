@@ -77,6 +77,7 @@ function Get-TorchDockerfileText {
 
 # APP_REF's default syncs from versions.env, so it is masked; editing a line here changes the cpu/nvidia image.
 $script:TorchAppStageGolden = @(@'
+ARG FRESH_RUN_ID
 ARG APP_REF=<versions.env>
 ARG PYTORCH_EXTRA=pytorch-cpu
 SHELL ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $PSNativeCommandUseErrorActionPreference = $false;"]

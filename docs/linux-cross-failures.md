@@ -136,7 +136,7 @@ until its 90- or 300-second limit.
 
 **Cause.** Disk full from cached images/artifacts
 
-**Fix.** Use the [authorized cleanup controller](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches) and preserve compiler/source cachemounts and required images. During a live build retain at least 100 GB of regular layers. Specific obsolete published local images require an idle engine and fresh immutable registry/config verification; never use broad system/builder prune. If safe cleanup is insufficient, retain the failed run and measured resource gap. The ordinary ROCm runtime requires at least 300 GiB before output or alias allocation. The parent plan can require more; this never relaxes the shared minimum. Runtime smoke/wrapper overlap can multiply context storage: the explicit [serial host option](local-proof-workflows.md#ordinary-local-runtime) runs the same required smoke first without disabling gates.
+**Fix.** Use the [authorized cleanup controller](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches) and keep compiler/source cache mounts, required images and, during a live build, 100 GB of regular layers. Specific obsolete published local images require an idle engine and fresh immutable registry/config verification; never use broad system/builder prune. Otherwise keep the failed run and the measured gap. The ROCm runtime needs at least 300 GiB before output or alias allocation; a parent plan may need more, never less. Smoke/wrapper overlap multiplies context storage; the [serial host option](local-proof-workflows.md#ordinary-local-runtime) runs the smoke first, gates intact.
 
 ### `No space left on device` in a Windows RUN while the host has space
 
@@ -151,11 +151,11 @@ tens of GB free on the build drive.
 
 ### A build that only read a cache mount leaves it empty
 
-**Symptom.** A filled `sccache-<arch>` mount is empty after a build that only read it.
+**Symptom.** A filled `sccache-<arch>` mount is empty after a build that read it.
 
 **Cause.** The build passed `--no-cache`.
 
-**Fix.** A per-run `FRESH_RUN_ID` instead ([why](build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts)).
+**Fix.** A per-run `FRESH_RUN_ID` ([why](build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts)).
 
 ### Stale downstream images
 
