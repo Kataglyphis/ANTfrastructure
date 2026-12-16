@@ -67,8 +67,8 @@ docs/build-watch-list.md | avg-sentence | 17.6
 docs/build-watch-list.md | long-share | 7.9
 docs/build-watch-list.md | ids-per-k | 9.0
 docs/build-watch-list.md | bold-per-k | 17.0
-docs/ci-build-triggers.md | avg-sentence | 14.9
-docs/ci-build-triggers.md | long-share | 2.0
+docs/ci-build-triggers.md | avg-sentence | 14.7
+docs/ci-build-triggers.md | long-share | 1.9
 docs/ci-build-triggers.md | ids-per-k | 5.0
 docs/ci-build-triggers.md | bold-per-k | 3.0
 docs/code-quality-tooling.md | avg-sentence | 11.6
