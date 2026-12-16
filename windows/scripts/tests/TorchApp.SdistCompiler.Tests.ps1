@@ -55,6 +55,14 @@ Describe 'Assert-ClangClSdistBuild' {
         }
     }
 
+    It 'reads past the empty lines in uv''s output' {
+        Invoke-InTestDir { param($d)
+            $site = New-LineProfilerSite $d -MsvcPyd
+            Assert-Throws { Assert-ClangClSdistBuild -SyncOutput (@('') + $script:Built + '') -SitePackages $site } `
+                -MessagePattern 'line-profiler: line_profiler/_line_profiler'
+        }
+    }
+
     It 'checks nothing when uv built nothing from source' {
         Invoke-InTestDir { param($d)
             $site = New-LineProfilerSite $d -MsvcPyd

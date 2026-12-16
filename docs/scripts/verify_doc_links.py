@@ -20,7 +20,7 @@ DOCS = REPO_ROOT / "docs"
 SECTION_SIGN = "§"
 
 # Root-level Markdown that participates in the cross-reference graph.
-ROOT_DOCS = ("README.md", "AGENTS.md", "CHANGELOG.md")
+ROOT_DOCS = ("README.md", "AGENTS.md", "CHANGELOG.md", "BACKLOG.md")
 
 # Dated records skip the anchor and section checks (rewriting them would falsify them); their links are still checked.
 ARCHIVE_MARKERS = ("archive",)
@@ -84,7 +84,10 @@ CODE_POINTER = re.compile(
 )
 
 sys.path.insert(0, str(HUB_ROOT / "linux" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gate_scope
+from consumer_doc_links import load as load_consumer_links
+from consumer_doc_links import missing as missing_consumer_targets
 from quality_allow import load_keys
 
 MD_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
@@ -423,30 +426,36 @@ def check_local_section_refs(docs: dict[str, Doc], findings: list[str]) -> int:
 
 
 def check_index_coverage(docs: dict[str, Doc], findings: list[str]) -> int:
-    index_rst = DOCS / "index.rst"
     index_md = DOCS / "INDEX.md"
-    if not index_rst.is_file() or not index_md.is_file():
+    if not index_md.is_file():
         # Only the hub must keep an index; a consumer need not run Sphinx at all.
         if _is_hub():
-            findings.append("[index]   docs/index.rst or docs/INDEX.md is missing")
+            findings.append("[index]   docs/INDEX.md is missing")
         return 0
-    toctree = {
-        line.strip()
-        for line in index_rst.read_text(encoding="utf-8").split("\n")
-        if line.startswith("   ") and line.strip() and not line.strip().startswith(":")
-    }
     index_text = index_md.read_text(encoding="utf-8")
     checked = 0
     for rel, doc in sorted(docs.items()):
         if not rel.startswith("docs/") or doc.path.name == "INDEX.md":
             continue
-        stem = doc.path.relative_to(DOCS).with_suffix("").as_posix()
         checked += 1
-        if stem not in toctree:
-            findings.append(f"[index]   {rel} is in no docs/index.rst toctree")
         if doc.path.name not in index_text:
             findings.append(f"[index]   {rel} is linked from no row in docs/INDEX.md")
     return checked
+
+
+def check_consumer_targets(findings: list[str]) -> int:
+    """Hub pages and headings a consumer links must stay: docs/consumer-inventory.md#hub-pages-consumers-link."""
+    # Only a hub that declares consumers has links to keep; a gate fixture declares none.
+    if not _is_hub() or not (REPO_ROOT / ".github" / "consumers.json").is_file():
+        return 0
+    try:
+        links = load_consumer_links(Path(__file__).with_name("consumer-doc-links.txt"))
+    except SystemExit as exc:
+        findings.append(f"[consumer] {exc}")
+        return 0
+    for line in missing_consumer_targets(links, REPO_ROOT):
+        findings.append(f"[consumer] {line}  (leave a stub at the old path: docs/writing-docs.md#moving-or-deleting-a-page)")
+    return len(links)
 
 
 def main() -> int:
@@ -490,6 +499,7 @@ def main() -> int:
     n_pages = check_index_coverage(docs, findings)
     n_pointers = check_code_pointers(docs, findings)
     n_headers = check_header_pointers(findings)
+    n_consumer = check_consumer_targets(findings)
 
     if findings:
         print(f"docs cross-reference gate: {len(findings)} finding(s)\n", file=sys.stderr)
@@ -497,7 +507,7 @@ def main() -> int:
             print("  " + f, file=sys.stderr)
         print(
             "\nFix the reference, or -- if a page genuinely moved -- update "
-            "docs/INDEX.md and docs/index.rst too.",
+            "docs/INDEX.md too: the site's sidebar comes from it.",
             file=sys.stderr,
         )
         return 1
@@ -507,7 +517,7 @@ def main() -> int:
             f"docs cross-reference gate OK: {len(docs)} pages, {n_links} links, "
             f"{n_anchors} anchors, {n_sections} {SECTION_SIGN}-refs, "
             f"{n_pages} pages index-covered, {n_pointers} code pointers, "
-            f"{n_headers} bare header pointers frozen."
+            f"{n_headers} bare header pointers frozen, {n_consumer} consumer-linked targets kept."
         )
     return 0
 

@@ -12,6 +12,8 @@ fi
 # Mirror rewrite before any apt access (no-op unless USE_FAST_UBUNTU_MIRROR).
 _SETUP_ROCM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 bash "${_SETUP_ROCM_DIR}/use-fast-ubuntu-mirror.sh"
+# shellcheck source=./ubuntu-mirror.sh
+source "${_SETUP_ROCM_DIR}/ubuntu-mirror.sh"
 
 # The pinned release's apt arguments: the suite is rolling, and a versionless amdrocm-* name follows its newest ROCm.
 rocm_packages() {
@@ -45,7 +47,8 @@ fi
 _rocm_list="$(rocm_packages "${_rocm_ver}" "${_migraphx_ver}")"
 mapfile -t _rocm_pkgs <<< "${_rocm_list}"
 
-apt-get update && apt-get install -y --no-install-recommends wget gpg curl ca-certificates
+apt_update_retry apt-get update
+apt-get install -y --no-install-recommends wget gpg curl ca-certificates
 mkdir -p /etc/apt/keyrings
 # Verified fetch: this key signs every ROCm/MIGraphX package.
 # shellcheck disable=SC1091
@@ -89,7 +92,7 @@ echo '# Allow only amdrocm-related packages from the AMD repo' >> /etc/apt/prefe
 echo 'Package: amdrocm*' >> /etc/apt/preferences.d/rocm-pin
 echo 'Pin: release o=AMD ROCm' >> /etc/apt/preferences.d/rocm-pin
 echo 'Pin-Priority: 1001' >> /etc/apt/preferences.d/rocm-pin
-apt-get update
+apt_update_retry apt-get update
 apt-get install -y --no-install-recommends "${_rocm_pkgs[@]}"
 # ASAN debs claim the same alternatives at the same priority, so re-point any they won, then assert.
 if [ "${ENABLE_ROCM_ASAN:-false}" = "true" ]; then

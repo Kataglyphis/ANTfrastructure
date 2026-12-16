@@ -83,11 +83,12 @@ runtime_wheels_export() {
   runtime_pushes_intermediate_images || pull="--pull=false"
   rm -rf "${dir}" "${dir}.sha256"
   mkdir -p "${dir}" || return 1
+  local -a fresh=()
+  append_fresh_run_args_when "${RUNTIME_NO_CACHE:-}" fresh "${WRAPPER_DOCKERFILE_PATH:-linux/Dockerfile.torch}" || return 1
   # BASE_IMAGE=scratch: the package this arch has not built yet can never be resolved here.
-  # shellcheck disable=SC2086  # intentional: empty RUNTIME_NO_CACHE must vanish
   run_nerdctl_build "${NERDCTL_BIN:-nerdctl}" \
     "${pull}" \
-    ${RUNTIME_NO_CACHE:+--no-cache} \
+    "${fresh[@]}" \
     --platform "${platform}" \
     --target wheels-export \
     --output "type=local,dest=${dir}" \

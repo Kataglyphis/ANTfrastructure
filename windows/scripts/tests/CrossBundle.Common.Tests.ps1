@@ -1,5 +1,5 @@
 #requires -Version 7.0
-# Windows configure, PE traversal and native batch install fixtures; portable package callbacks have their own suite.
+# Windows configure, PE traversal and a fake native cmake install; portable package callbacks have their own suite.
 
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsCrossBundle.Common.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'WindowsSourceBuild.GraphFixture.psm1') -ErrorAction Stop
@@ -21,13 +21,14 @@ Describe 'Get-CrossConfigureArgs' {
     It 'takes Vulkan_LIBRARY from the SDK''s arm64 Lib, and refuses an SDK without one' {
         Invoke-InTestDir { param($dir)
             $sdk = Join-Path $dir 'VulkanSDK'
-            $null = New-Item -ItemType Directory -Force -Path "$sdk\Lib", "$sdk\Lib-ARM64"
-            Set-Content -LiteralPath "$sdk\Lib\vulkan-1.lib" -Value 'x64'
+            $armLib = Join-Path $sdk 'Lib-ARM64' 'vulkan-1.lib'
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $sdk 'Lib'), (Split-Path $armLib -Parent)
+            Set-Content -LiteralPath (Join-Path $sdk 'Lib' 'vulkan-1.lib') -Value 'x64'
             Invoke-WithEnv @{ VULKAN_SDK = $sdk } {
-                Assert-Throws { Get-CrossConfigureArgs -Arch arm64 -Vulkan } -MessagePattern 'Lib-ARM64\\vulkan-1\.lib.*com\.lunarg\.vulkan\.arm64'
-                Set-Content -LiteralPath "$sdk\Lib-ARM64\vulkan-1.lib" -Value 'arm64'
+                Assert-Throws { Get-CrossConfigureArgs -Arch arm64 -Vulkan } -MessagePattern "$([regex]::Escape($armLib)).*com\.lunarg\.vulkan\.arm64"
+                Set-Content -LiteralPath $armLib -Value 'arm64'
                 $a = @(Get-CrossConfigureArgs -Arch arm64 -Vulkan)
-                Assert-Equal "-DVulkan_LIBRARY=$sdk\Lib-ARM64\vulkan-1.lib" ($a | Select-Object -Last 1) 'the per-arch import library, never the x64 one'
+                Assert-Equal "-DVulkan_LIBRARY=$armLib" ($a | Select-Object -Last 1) 'the per-arch import library, never the x64 one'
             }
             Invoke-WithEnv @{ VULKAN_SDK = $null } {
                 Assert-Throws { Get-CrossConfigureArgs -Arch arm64 -Vulkan } -MessagePattern 'VULKAN_SDK'
@@ -58,13 +59,15 @@ Describe 'Get-WindowsPackageArch' {
 }
 
 Describe 'Get-ProductDllSearchPath' {
-    It 'searches the chain ORT, then the media stack, then the target arch''s VC++ runtime, and only what exists' {
+    It 'searches the chain ORT, then the media stack, then the target arch''s VC++ CRT and OpenMP runtime, and only what exists' {
         Invoke-InTestDir { param($dir)
-            $onnx = Join-Path $dir 'onnx'; $runtime = Join-Path $dir 'runtime\bin'; $redist = Join-Path $dir 'redist'
-            $null = New-Item -ItemType Directory -Force -Path "$onnx\bin", $runtime, "$redist\x64\Microsoft.VC145.CRT", "$redist\arm64\Microsoft.VC145.CRT", "$redist\arm64\Microsoft.VC145.OPENMP"
+            $onnx = Join-Path $dir 'onnx'; $runtime = Join-Path $dir 'runtime' 'bin'; $redist = Join-Path $dir 'redist'
+            $ort = Join-Path $onnx 'bin'; $x64Crt = Join-Path $redist 'x64' 'Microsoft.VC145.CRT'
+            $armCrt = Join-Path $redist 'arm64' 'Microsoft.VC145.CRT'; $armOmp = Join-Path $redist 'arm64' 'Microsoft.VC145.OPENMP'
+            $null = New-Item -ItemType Directory -Force -Path $ort, $runtime, $x64Crt, $armCrt, $armOmp
             Invoke-WithEnv @{ ONNX_ROOT = $onnx; VCToolsRedistDir = $redist } {
-                Assert-Equal "$onnx\bin|$runtime|$redist\arm64\Microsoft.VC145.CRT" ((Get-ProductDllSearchPath -Arch arm64 -RuntimeBin $runtime) -join '|') 'arm64: chain ORT, media stack, the arm64 CRT only'
-                Assert-Equal "$onnx\bin|$runtime|$redist\x64\Microsoft.VC145.CRT" ((Get-ProductDllSearchPath -Arch amd64 -RuntimeBin $runtime) -join '|') 'amd64 takes the x64 CRT'
+                Assert-Equal "$ort|$runtime|$armCrt|$armOmp" ((Get-ProductDllSearchPath -Arch arm64 -RuntimeBin $runtime) -join '|') 'arm64: chain ORT, media stack, the arm64 CRT and OpenMP'
+                Assert-Equal "$ort|$runtime|$x64Crt" ((Get-ProductDllSearchPath -Arch amd64 -RuntimeBin $runtime) -join '|') 'amd64 takes the x64 CRT'
             }
             Invoke-WithEnv @{ ONNX_ROOT = $null; VCToolsRedistDir = $null } {
                 Assert-Equal $runtime ((Get-ProductDllSearchPath -Arch amd64 -RuntimeBin $runtime) -join '|') 'without the variables only the media stack is left'
@@ -79,10 +82,10 @@ Describe 'Copy-PeImportClosure' {
         Invoke-InTestDir { param($dir)
             $search = New-ClosureFixture -Dir $dir
             $out = Join-Path $dir 'bundle'
-            $copied = @(Copy-PeImportClosure -Path "$dir\app\app.exe" -SearchDirectory $search -Destination $out -Arch arm64)
+            $copied = @(Copy-PeImportClosure -Path (Join-Path $dir 'app' 'app.exe') -SearchDirectory $search -Destination $out -Arch arm64)
             Assert-Equal 'a.dll,B.DLL,c.dll,d.dll' (@($copied | ForEach-Object { Split-Path $_ -Leaf } | Sort-Object) -join ',') 'a, then b through a, c through b, d through c''s delay-load table'
-            Assert-True ([System.IO.File]::ReadAllText("$out\a.dll").Contains('a from the first dir')) 'the first search dir holding a name wins'
-            Assert-False (Test-Path "$out\unused.dll") 'nothing is copied that no binary imports'
+            Assert-True ([System.IO.File]::ReadAllText((Join-Path $out 'a.dll')).Contains('a from the first dir')) 'the first search dir holding a name wins'
+            Assert-False (Test-Path (Join-Path $out 'unused.dll')) 'nothing is copied that no binary imports'
             Assert-False (@(Get-ChildItem $out -Name) -match 'KERNEL32|api-ms-|ucrtbase') 'OS and API-set names are the device''s, not copied'
         }
     }
@@ -90,7 +93,7 @@ Describe 'Copy-PeImportClosure' {
     It 'refuses a closure DLL built for another machine, naming it' {
         Invoke-InTestDir { param($dir)
             $search = New-ClosureFixture -Dir $dir -BMachine ([uint16]0x8664)
-            Assert-Throws { Copy-PeImportClosure -Path "$dir\app\app.exe" -SearchDirectory $search -Destination "$dir\bundle" -Arch arm64 } `
+            Assert-Throws { Copy-PeImportClosure -Path (Join-Path $dir 'app' 'app.exe') -SearchDirectory $search -Destination (Join-Path $dir 'bundle') -Arch arm64 } `
                 -MessagePattern 'imported as b\.dll, which the device could not load: .*B\.DLL is PE machine 0x8664, expected 0xAA64'
         }
     }
@@ -98,11 +101,12 @@ Describe 'Copy-PeImportClosure' {
     It 'walks a runtime-loaded DLL passed as a seed, and returns an empty list when nothing is found' {
         Invoke-InTestDir { param($dir)
             $search = New-ClosureFixture -Dir $dir
-            New-OrtTestPe -Path "$dir\app\plugin.dll" -Import @('c.dll') -Machine $script:Arm64
-            $copied = @(Copy-PeImportClosure -Path "$dir\app\plugin.dll" -SearchDirectory $search -Destination "$dir\bundle" -Arch arm64)
+            $plugin = Join-Path $dir 'app' 'plugin.dll'; $lonely = Join-Path $dir 'app' 'lonely.exe'
+            New-OrtTestPe -Path $plugin -Import @('c.dll') -Machine $script:Arm64
+            $copied = @(Copy-PeImportClosure -Path $plugin -SearchDirectory $search -Destination (Join-Path $dir 'bundle') -Arch arm64)
             Assert-Equal 'c.dll,d.dll' (($copied | ForEach-Object { Split-Path $_ -Leaf }) -join ',') 'the seed''s own imports, then theirs'
-            New-OrtTestPe -Path "$dir\app\lonely.exe" -Import @('KERNEL32.dll') -Machine $script:Arm64
-            Assert-Equal 0 @(Copy-PeImportClosure -Path "$dir\app\lonely.exe" -SearchDirectory $search -Destination "$dir\bundle2" -Arch arm64).Count 'nothing to copy'
+            New-OrtTestPe -Path $lonely -Import @('KERNEL32.dll') -Machine $script:Arm64
+            Assert-Equal 0 @(Copy-PeImportClosure -Path $lonely -SearchDirectory $search -Destination (Join-Path $dir 'bundle2') -Arch arm64).Count 'nothing to copy'
         }
     }
 }
@@ -114,7 +118,7 @@ Describe 'New-PortableBundle' {
             $fixture = New-CrossBundlePackageFixture -Dir $dir -SearchDirectory $search -InstallerName 'app.msi', 'app.zip', 'app.exe', 'unit_tests.exe'
             $bundleArgs = $fixture.Options
             $r = New-PortableBundle @bundleArgs
-            Assert-Equal "cmake --install $($bundleArgs.BuildDir) --prefix $dir\dist\bundle --config Release" (Get-Content -LiteralPath "$dir\install.log")
+            Assert-Equal "cmake --install $($bundleArgs.BuildDir) --prefix $(Join-Path $dir 'dist' 'bundle') --config Release" (Get-Content -LiteralPath (Join-Path $dir 'install.log'))
             Assert-Equal 'app.msi,app.zip' (@($fixture.Checked | Sort-Object) -join ',') 'every CPack MSI and ZIP is checked for the MSVC runtime notice'
             Assert-Equal 'a.dll,B.DLL,c.dll,d.dll' (@($r.Added | Sort-Object) -join ',') 'the closure of app.exe'
             Assert-True (Test-Path -LiteralPath "$dir\dist\bundle\bin\d.dll") 'beside the binary'
@@ -124,24 +128,26 @@ Describe 'New-PortableBundle' {
 
     It 'returns its result object alone: cmake''s output, from the default runner or a passed one, goes to the host' {
         Invoke-InTestDir { param($dir)
-            $bundleArgs = @{ BuildDir = "$dir\build"; DistDir = "$dir\dist"; Arch = 'arm64'; SearchDirectory = (New-ClosureFixture -Dir $dir) }
-            $null = New-Item -ItemType Directory -Force -Path "$dir\tools", $bundleArgs.BuildDir
-            Set-Content -LiteralPath "$dir\tools\cmake.cmd" -Value @('@echo off', 'echo -- Install configuration: "Release"',
-                'mkdir "%~4\bin"', "copy /y `"$dir\app\app.exe`" `"%~4\bin\`" >nul", 'echo -- Installing: %~4\bin\app.exe')
-            $r = @(Invoke-WithEnv @{ PATH = "$dir\tools;$env:PATH" } { New-PortableBundle @bundleArgs })
+            $bundleArgs = @{ BuildDir = (Join-Path $dir 'build'); DistDir = (Join-Path $dir 'dist'); Arch = 'arm64'; SearchDirectory = (New-ClosureFixture -Dir $dir) }
+            $null = New-Item -ItemType Directory -Force -Path $bundleArgs.BuildDir
+            $tools = Join-Path $dir 'tools'
+            $null = New-TestPwshTool -Directory $tools -Name 'cmake' -Body @('''-- Install configuration: "Release"''',
+                '$bin = Join-Path $args[3] ''bin''; $null = New-Item -ItemType Directory -Force -Path $bin',
+                "Copy-Item -LiteralPath '$(Join-Path $dir 'app' 'app.exe')' -Destination `$bin", '"-- Installing: $(Join-Path $bin ''app.exe'')"')
+            $r = @(Invoke-WithEnv @{ PATH = "$tools$([IO.Path]::PathSeparator)$env:PATH" } { New-PortableBundle @bundleArgs })
             Assert-Equal 1 $r.Count 'the default runner: one object, no cmake line'
-            Assert-Equal "$dir\dist\bundle" $r[0].Bundle
+            Assert-Equal (Join-Path $dir 'dist' 'bundle') $r[0].Bundle
             Assert-Equal 4 @($r[0].Added).Count 'the fake cmake installed app.exe, and its closure followed'
             $install = New-CrossBundleInstallFixture $dir
             $chatty = { param($File, [string[]]$Arguments) '-- Installing: a line a logged runner returns'; & $install $File $Arguments }.GetNewClosure()
             $r = @(New-PortableBundle @bundleArgs -Runner $chatty)
             Assert-Equal 1 $r.Count 'a passed runner''s output does not join the result either'
-            Assert-Equal "$dir\dist\packages" $r[0].Packages
-            $null = New-Item -ItemType File -Force -Path "$dir\build\app.msi"
+            Assert-Equal (Join-Path $dir 'dist' 'packages') $r[0].Packages
+            $null = New-Item -ItemType File -Force -Path (Join-Path $dir 'build' 'app.msi')
             $verbose = { param($Path, $RedistText) "verify-package-license: $Path ok" }
             $r = @(New-PortableBundle @bundleArgs -Runner $chatty -PackageCheck $verbose)
             Assert-Equal 1 $r.Count 'a package check''s output, a verifier''s stdout, does not join the result'
-            Assert-Equal "$dir\dist\bundle" $r[0].Bundle
+            Assert-Equal (Join-Path $dir 'dist' 'bundle') $r[0].Bundle
         }
     }
 

@@ -14,14 +14,18 @@ FROM ${TVM_IMAGE} AS media-tvm
 
 # The merge binds these, not the images: a bind of media-tvm's own top layer listed its files but opened none (2026-10-09).
 FROM ${CORE_IMAGE} AS media-core-view
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 ARG WINDOWS_TARGET_ARCH=amd64
 RUN cmd /c exit 0
 FROM ${TVM_IMAGE} AS media-tvm-view
+ARG FRESH_RUN_ID
 ARG WINDOWS_TARGET_ARCH=amd64
 RUN cmd /c exit 0
 
 # A script, not a COPY, flattens the spaced, nested CUDA/cuDNN DLL dirs; on BASE_IMAGE so media-core rebuilds never re-run it.
 FROM ${BASE_IMAGE} AS cuda-runtime-stage
+ARG FRESH_RUN_ID
 # Redeclared (ARGs do not cross FROM): the script picks bin\ or bin\arm64 by lane.
 ARG WINDOWS_TARGET_ARCH=amd64
 ENV WINDOWS_TARGET_ARCH=${WINDOWS_TARGET_ARCH}
@@ -30,6 +34,7 @@ RUN pwsh -NoProfile -ExecutionPolicy Bypass -File C:\Copy-CudaRuntime.ps1
 
 # The merge-only leaf modules live here; keeping them out of media buildmods prevents every media compile from re-running.
 FROM ${BASE_IMAGE} AS buildmods
+ARG FRESH_RUN_ID
 ARG WINDOWS_TARGET_ARCH=amd64
 COPY windows\scripts\modules\WindowsSourceBuild.Common.psm1 `
      windows\scripts\modules\WindowsScripts.Shared.psm1 `
@@ -53,6 +58,7 @@ RUN cmd /c exit 0
 
 # No script COPYs in the fan-in: mounting keeps these layers out of every script's cache key.
 FROM ${BASE_IMAGE} AS merge-fanin
+ARG FRESH_RUN_ID
 
 ARG WINDOWS_TARGET_ARCH=amd64
 ENV WINDOWS_TARGET_ARCH=${WINDOWS_TARGET_ARCH}

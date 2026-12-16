@@ -44,6 +44,12 @@ Describe 'Copy-MsvcRuntimeNotice' {
         }
     }
 
+    It 'counts the OpenMP runtime oneDNN imports as the runtime, names it in the notice, and leaves its debug twin out' {
+        foreach ($name in 'vcomp140.dll', 'VCOMP140.DLL') { Assert-True (Test-MsvcRuntimeDllName $name) "$name ships under Redist.txt" }
+        Assert-False (Test-MsvcRuntimeDllName 'vcomp140d.dll') 'debug_nonredist is never redistributable'
+        Assert-Match 'vcomp140\.dll' ([IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'cmake/msvc-runtime-notice.txt'))) 'the end-user notice names every runtime file'
+    }
+
     It 'refuses a runtime it cannot ship with its terms' {
         Invoke-InTestDir { param($d)
             $f = New-MsvcNoticeFixture -Dir $d -Dll 'msvcp140.dll'
@@ -53,9 +59,9 @@ Describe 'Copy-MsvcRuntimeNotice' {
 }
 
 Describe 'Assert-PackageMsvcRuntimeNotice' {
-    It 'fails a ZIP or MSIX that carries the runtime without its notice and passes one with it' {
-        Invoke-InTestDir { param($d)
-            $f = New-MsvcNoticeFixture -Dir $d -Dll 'vcruntime140.dll'
+    It 'fails a ZIP or MSIX that carries the runtime or only the OpenMP runtime without its notice and passes one with it' {
+        foreach ($dll in 'vcruntime140.dll', 'vcomp140.dll') { Invoke-InTestDir { param($d)
+            $f = New-MsvcNoticeFixture -Dir $d -Dll $dll
             foreach ($ext in '.zip', '.msix') {
                 $pkg = Join-Path $d "app$ext"
                 New-MsvcNoticeZip -Source $f.Bundle -Path $pkg
@@ -69,7 +75,7 @@ Describe 'Assert-PackageMsvcRuntimeNotice' {
                 Assert-Throws { Assert-PackageMsvcRuntimeNotice -PythonPath $script:noticePython -Path $pkg -RedistText (Join-Path $f.Vs 'Licenses/1031/Redist.txt') *> $null } -MessagePattern 'verification failed'
                 Assert-Throws { Assert-PackageMsvcRuntimeNotice -Path $pkg } -MessagePattern 'no -RedistText'
             }
-        }
+        } }
     }
 
     It 'asks nothing of a package without the runtime' {

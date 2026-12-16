@@ -1,15 +1,55 @@
 # CI Build Triggers: which lanes run when
 
-**The rule is [`branch-and-release-strategy.md`](branch-and-release-strategy.md)**
-(owner, 2026-10-15). A pull request into `develop` runs the cheap gates, and `develop`
-runs its Linux x64 lane nightly when it moved. Every other lane runs when a commit message
-asks with `[ci <lane>]` or when started by hand. A push to `main` runs every lane and
-releases only when all are green. The
-repositories move to it one at a time, so this page says what each one does today.
-The file names are one per platform and arch since 2026-09-24
+**The rule is [`branch-and-release-strategy.md`](branch-and-release-strategy.md#the-rule)**:
+three tiers. Tier 1, a pull request or a push to `develop` or `main`, runs the cheap gates
+and one fast build-and-test configuration. Tier 2, the nightly run, runs every heavy lane
+when `develop` moved. Tier 3, a push to `main`, runs every lane and releases only when all
+are green. CodeQL runs weekly and on a push to `main`. Other lanes run when a commit
+message asks with `[ci <lane>]` or when started by hand. This page says what each
+repository does today.
+The file names are one per platform and arch
 ([`adopting-in-a-new-project.md` § Workflow file names and display names](adopting-in-a-new-project.md#workflow-file-names-and-display-names)).
 
+## The tiers
+
+- Tier-1 triggers: `pull_request` and `push`, both with `branches: [main, develop]`. An
+  unfiltered `push:` runs a feature branch's commit twice.
+- Each workflow with a push or pull request trigger has one concurrency group. It never
+  cancels a `develop` run:
+
+  ```yaml
+  concurrency:
+    group: <file-stem>-${{ github.ref }}-${{ github.workflow }}
+    cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+  ```
+
+  A `workflow_call`-only workflow has none. It would deadlock with its caller. A called
+  workflow sees its caller's `github.workflow`. Every consumer's caller has the hub file's
+  name, so the hub's reusable workflows prefix their group with `hub-`. A publish that must
+  not stop half-way keeps its group that never cancels.
+- A heavy job in a tier-1 file skips a pull request and a push to `develop`:
+
+  ```yaml
+  if: github.event_name != 'pull_request' && (github.event_name != 'push' || github.ref == 'refs/heads/main')
+  ```
+
+  A called workflow sees its caller's event. In `release.yml` that event is `push`.
+- A weekly job in a lane that `nightly.yml` calls tests `github.event.schedule`. Its
+  `github.event_name` is `schedule` every night.
+- The hub's reusable [`codeql.yml`](../.github/workflows/codeql.yml) runs one
+  `build-mode: none` job per id in its `languages` input. Each repository's own `codeql.yml`
+  calls it weekly and on a push to `main` ([the caller](adopting-in-a-new-project.md#the-codeql-caller)).
+  GitHub refuses that upload while the default setup is on.
+- The shared `default.json` opens the ANTfrastructure gitlink pull request daily before 6am.
+  It merges itself once tier 1 is green.
+- `lint-workflows.sh` fails an unfiltered push (`push-scope`). It also fails a push or pull
+  request workflow without a group (`concurrency`).
+
 ## The consumer lanes
+
+Every consumer moves to the three tiers in one round. Its `nightly.yml` calls the heavy
+lanes. Its `codeql.yml` calls the hub's on its own weekly minute. The table shows the lanes
+before that round. A repository's own CI page names its tier-1 build.
 
 | Repository | On every push to `develop` | On request, and on `main` |
 |---|---|---|
@@ -23,11 +63,9 @@ The file names are one per platform and arch since 2026-09-24
 jotrockenmitlocken builds and deploys its site on every push (`web.yml`), and ANThology
 and DocumANTation run only their docs; none of the three has a platform lane to request.
 
-No consumer runs a `nightly.yml` yet; this hub does
-([below](#this-repositorys-lanes)). A repository that adopts the
-[nightly model](branch-and-release-strategy.md#nightly) runs only the cheap gates on a pull
-request and a push to `develop`. Its Linux x64 lane, mutation gates and docs then run in the
-nightly run, which skips them when `develop` did not move.
+A repository on the [nightly model](branch-and-release-strategy.md#nightly) runs tier 1 on a
+pull request and a push to `develop`. Its heavy lanes then run in the nightly run, which
+skips them when `develop` did not move.
 
 What else decides whether a lane runs:
 
@@ -48,8 +86,9 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 | Workflow | Shown as | Trigger | What it runs |
 |---|---|---|---|
 | `nightly.yml` | Nightly · develop when it moved | 01:07 UTC daily, and dispatch (input `force`) | `nightly-gate.yml`, then `linux-x64.yml`, `docs.yml` and `windows-x64.yml` when `develop` moved, then the `Nightly verdict` job ([Nightly](branch-and-release-strategy.md#nightly)) |
-| `linux-x64.yml` | Linux x64 · preflight + mutation gate | `nightly.yml`, a PR to `main`/`develop`, and dispatch | the shell preflight gate suite and its mutation gate as nine sharded jobs; a recursive checkout in which `verify_submodule_cycles.py` fails any submodule, at any depth, that vendors this hub again. A PR runs only that `submodule-cycles` job |
-| `docs.yml` | Docs · build + publish | `nightly.yml`, a push to `main`, a PR to `main`/`develop`, and dispatch | the Sphinx configuration type check, then the hub's site through `build-docs.yml`: `build-docs.sh`, the link gate, and on a push to `main` or a nightly run the upload. A PR runs only the type check |
+| `linux-x64.yml` | Linux x64 · preflight + mutation gate | `nightly.yml`, a PR to `main`/`develop`, and dispatch | the shell preflight gate suite and its mutation gate as twelve sharded jobs; a recursive checkout in which `verify_submodule_cycles.py` fails any submodule, at any depth, that vendors this hub again. A PR runs preflight, `submodule-cycles` and `pr-mutations` (the mutation gate over its changed files) instead of the shards, and the `PR verdict` job over all three |
+| `docs.yml` | Docs · build + publish | `nightly.yml`, `release.yml`, a PR to `main`/`develop`, and dispatch | the Sphinx configuration type check, then the hub's site through `build-docs.yml`: `build-docs.sh`, the link gate, and on a push to `main` or a nightly run the upload. A PR runs only the type check |
+| `release.yml` | Release · docs, then v<version> | a push to `main`, and dispatch (a dry run elsewhere) | the version check, the site, then the tag and its notes ([the hub's own release](branch-and-release-strategy.md#the-hubs-own-release)) |
 | `windows-x64.yml` | Windows x64 · script tests | `nightly.yml` and dispatch | PowerShell lint, strict complexity with an uploaded JSON report, `windows/scripts/tests`, and targeted Pester coverage reports |
 | `python-refactor.yml` | Python refactor · patch preview | dispatch or `workflow_call`, with one tracked Python file path | pinned safe Ruff fixes and formatting, quality checks, then an uploaded patch and logs; read-only repository token |
 | `python-static.yml` | Python static analysis (reusable) | dispatch or `workflow_call` | uv-locked Ruff and ty over tracked Python; reports findings by default and gates them with `strict: true` |
@@ -62,6 +101,7 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 | `consumer-inventory.yml` | Consumers · inventory | Mondays, dispatch, and push/PR that touches its own inputs | clones every repo in `.github/consumers.json` and grades who still calls each hub entry point; files an issue when a reference dangles |
 | `ghcr-cleanup.yml` | GHCR · cleanup | Sundays, dispatch | `ghcr-prune-package.sh` deletes untagged versions no kept tag references, in the public package and in the private `-stages` package; every tagged version stays, 14-day age guard |
 | `security-audit.yml` | Security audit | every push and PR to `main`/`develop`, Mondays, dispatch; also `workflow_call` | `security-audit.sh` over every tracked lockfile: push and PR fail on a new HIGH or CRITICAL finding, the rest report; uploads `security-audit.json` ([`vulnerability-scanning.md`](vulnerability-scanning.md#lockfile-audit-security-auditsh)) |
+| `codeql.yml` | CodeQL (reusable) | Sundays 03:07 UTC, a push to `main`, dispatch (input `languages`); also `workflow_call` | CodeQL with `build-mode: none`, one matrix job per language ([the tiers](#the-tiers)) |
 | `sbom.yml` | SBOM | Mondays, dispatch | SBOM generation |
 | `stale-docs-check.yml` | Docs · stale check | Mondays, dispatch | stale doc references and broken script paths |
 | `ort-web-parity.yml` | Docs · ORT Web detector parity | push to `develop` that touches its files, Mondays, dispatch | DEIM on the two-cats photo in each ORT Web build of the amd64 image in headless Chrome, against the native CPU run; uploads `ort-web-parity` ([`docs-sites.md`](docs-sites.md#detector-parity-of-the-ort-web-builds)) |
@@ -70,14 +110,32 @@ reacts to a commit-message token. Both name columns follow the family's naming c
 | `fleet-health.yml` | Fleet health · weekly | Mondays 09:00 UTC, dispatch | `fleet-health.py --clone --compare previous-run` over the four AI repos; uploads `fleet-health-json`, fails only on exit 2 and keeps one `fleet-health` issue while a code metric regresses ([`fleet-health.md`](fleet-health.md#the-workflow)) |
 
 The hub runs the [nightly model](branch-and-release-strategy.md#nightly). A pull request
-into `develop` runs only the cheap jobs:
+into `develop` runs:
 
 - `submodule-cycles` and `Type-check Sphinx configuration`
 - `verify` (`renovate-entrypoint.yml`) and `audit` (`security-audit.yml`)
 - the path-filtered `actions-selftest.yml`
+- preflight, `pr-mutations` and their `PR verdict`
+  ([the pull request check](mutation-gate.md#the-pull-request-check))
 
-Preflight, the nine mutation shards and the site build skip there by a job-level `if:`.
+The twelve mutation shards and the site build skip there by a job-level `if:`.
 They run in `nightly.yml` with the Windows script tests. Its `Nightly verdict` grades the `develop` head.
+
+### Risky pull requests
+
+A pull request that changes a Dockerfile, a git hook, a workflow, a gate or the test
+harness is risky. The gates are the top-level `linux/scripts/verify*` and `lint-*.sh`
+scripts, `docs/scripts/verify_*.py` and `mutation_*.py`, `preflight.sh` and the
+verdict scripts. The harness is `run-tests.sh` and `test-harness.sh`. A suite, a
+fixture, a mutation recipe, a census or an `.allow` list is not risky. That is the
+owner's choice: the nightly full run catches a broken one.
+[`pr_risk.py`](../linux/scripts/pr_risk.py) holds the one path list, and both the `PR verdict` job and a local merge script read it. The verdict
+diffs `origin/<base>...HEAD`. On a risky pull request it is red unless `preflight` and
+`pr-mutations` ran and succeeded, even if a job was dropped from its `needs`. A diff it
+cannot take counts as risky. Before merging, `pr_risk.py checks` reads `gh pr checks`:
+a risky pull request needs `preflight`, `pr-mutations` and `PR verdict` to pass. A
+skipped check is not a pass. The test is `test-pr-risk.sh`. Neither check stops a merge
+unless branch protection requires `PR verdict`.
 
 The Hub's `linux-x64.yml` uses one concurrency group per ref. On `develop`, a newer
 nightly or dispatched run leaves the running preflight and mutation shards alive. GitHub
@@ -111,6 +169,38 @@ A job with an `if:` reports `skipped` when the condition is false, and a badge o
 `container-ci-windows.yml`'s `windows-11-arm` run job (only with `target-arch:
 arm64` and a `run-command`). Read the conclusion per job:
 [`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md).
+
+## The workflow file renames
+
+The fleet's rename to [one file per platform and arch](adopting-in-a-new-project.md#workflow-file-names-and-display-names), old name to new:
+
+| Repository | Before | After |
+|---|---|---|
+| ANTfrastructure | `ubuntu26.04.yml` | `linux-x64.yml` |
+| ANTfrastructure | `windows-scripts.yml` | `windows-x64.yml` |
+| OxidANT | `rust_ubuntu26_04.yml` | `linux-x64.yml` + `linux-arm64.yml`, sharing `reusable-linux.yml` |
+| OxidANT | `rust_windows2025.yml` | `windows-x64.yml` |
+| AccelerANTgine | `linux_run.yml` | `reusable-linux.yml` |
+| AccelerANTgine | `linux_run_x86.yml` | `linux-x64.yml` |
+| AccelerANTgine | `linux_run_arm.yml` | `linux-arm64.yml` |
+| AccelerANTgine | `windows_run.yml` | `windows-x64.yml` |
+| OmniAccelerANT | `dart_on_native_linux.yml` | `linux-x64.yml` + `linux-arm64.yml`, sharing `reusable-linux.yml` |
+| OmniAccelerANT | `dart_on_native_windows.yml` | `windows-x64.yml` |
+| OmniAccelerANT | `dart_build_android_app.yml` | `android.yml` |
+| OmniAccelerANT | `dart_on_web_linux.yml` | `web.yml` |
+| BeschleunigerBallett | `Linux.yml` | `reusable-linux.yml` |
+| BeschleunigerBallett | `Linux_x86.yml` | `linux-x64.yml` |
+| BeschleunigerBallett | `Linux_arm.yml` | `linux-arm64.yml` |
+| BeschleunigerBallett | `Windows.yml` | `windows-x64.yml` |
+| OrchestrANT, WebDavClient | `windows-2025.yml` | `windows-x64.yml` |
+| WebDavClient | `ubuntu-26.04-amd64-arm64.yml` | `linux-x64.yml` + `linux-arm64.yml` (2026-09-25, through `arches`) |
+| OrchestrANT | `ubuntu-26.04-amd64-arm64.yml` | kept for now; the same split is open to it (`arches`) |
+| jotrockenmitlocken | `dart.yml` | `web.yml` |
+| ANThology | `dart.yml` | `docs.yml` |
+| DocumANTation | `docs-pages.yml` | `docs.yml` |
+
+Some hub pages cite a consumer workflow by a LINE number from before the rename, such as the
+table in [`ftp-deploys.md`](ftp-deploys.md). They are dated records and keep the old name.
 
 ## 2026-09-24 to 2026-10-15
 

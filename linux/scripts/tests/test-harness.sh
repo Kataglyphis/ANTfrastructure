@@ -12,9 +12,10 @@ _T_WAIVED_CASE=""
 t_case() { _T_CASE="$1"; _T_WAIVED_CASE=""; }
 # t_export_pins <KEY...>: export each versions.env value, as the build hands it to a subject that reads it with :?.
 t_export_pins() {
-  local key value
+  local key value core
+  core="$(dirname "${BASH_SOURCE[0]}")/../01-core"
   for key in "$@"; do
-    value="$(sed -n "s/^${key}=//p" "$(dirname "${BASH_SOURCE[0]}")/../01-core/versions.env" | head -n 1)"
+    value="$(sed -n "s/^${key}=//p" "${core}/versions.env" "${core}/tool-pins.env" | head -n 1)"
     export "${key}=${value}"
   done
 }
@@ -88,6 +89,11 @@ _t_tmp_cleanup() {
   rm -f -- "${_T_TMP_REGISTRY}"
 }
 trap _t_tmp_cleanup EXIT
+
+# Subjects run `git config --global --add safe.directory`, which must never reach the host's ~/.gitconfig.
+if [ -z "${GIT_CONFIG_GLOBAL:-}" ]; then
+  GIT_CONFIG_GLOBAL="$(t_mktemp)" && export GIT_CONFIG_GLOBAL
+fi
 
 _t_fail() {
   if [ -n "${_T_WAIVED_CASE}" ]; then
@@ -379,6 +385,17 @@ t_git_commit() {
   git -C "$1" -c user.email=t@t -c user.name=t commit -qm fixture >/dev/null 2>&1
 }
 
+# t_pr_checkout <path>: prints a git checkout whose origin/develop lacks its one commit, which adds the path.
+t_pr_checkout() {
+  local d
+  d="$(t_mktemp -d)" || return 1
+  git -C "${d}" init -q
+  printf 'a\n' > "${d}/README.md"; t_git_commit "${d}"
+  git -C "${d}" update-ref refs/remotes/origin/develop HEAD
+  mkdir -p "$(dirname "${d}/$1")"; printf 'x\n' > "${d}/$1"; t_git_commit "${d}"
+  printf '%s' "${d}"
+}
+
 # t_consumer_fixture <parent-dir> <plant-fn> <shape> [vendored]: prints a consumer git checkout; vendored adds a gitlink.
 
 # <plant-fn> gets `<dir> <shape>`, then shape `vendored` for the nested one; see docs/code-quality-tooling.md#the-mutation-gate-mutations
@@ -542,6 +559,23 @@ t_summary() {
   [ "${_T_WAIVED}" -eq 0 ] || printf '  %d failed assertion(s) waived: their cases name what this host lacks\n' "${_T_WAIVED}"
   printf '  %d assertion(s) passed\n' "${_T_RUN}"
   exit 0
+}
+
+# t_shadow_path <name...>: a dir linking every tool the caller's PATH offers except those names, first entry winning.
+t_shadow_path() {
+  local shadow dir file name
+  local -a dirs
+  shadow="$(t_mktemp -d)" || return 1
+  IFS=: read -r -a dirs <<< "${PATH}"
+  for dir in "${dirs[@]}"; do
+    [ -d "${dir}" ] || continue
+    for file in "${dir}"/*; do
+      name="${file##*/}"
+      if _t_listed "${name}" "$@" || [ ! -x "${file}" ] || [ -e "${shadow}/${name}" ]; then continue; fi
+      ln -s "${file}" "${shadow}/${name}"
+    done
+  done
+  printf '%s\n' "${shadow}"
 }
 
 # _t_listed <word> <list...>: true when the word is one of the list's entries, under any IFS.

@@ -5,7 +5,7 @@ name: Linux x64 · preflight + mutation gate
 permissions:
   contents: read
 
-# The heavy jobs run in nightly.yml, which already graded any commit main moves to: docs/branch-and-release-strategy.md#nightly
+# A pull request runs preflight and its own mutants; the twelve shards run in nightly.yml: docs/branch-and-release-strategy.md#nightly
 on:
   pull_request:
     branches: [main, develop]
@@ -21,12 +21,13 @@ jobs:
 
   # No-build gate for failure classes that otherwise surface hours into a build; the local pre-commit twin is opt-in.
   preflight:
-    # The nightly run grades it; a pull request keeps only the cheap gates.
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # crlf-blobs grades HEAD against its first parent on develop, so the parent must be fetched.
+        with:
+          fetch-depth: 2
       # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
       - name: Read pinned Python version
         id: python
@@ -78,9 +79,9 @@ jobs:
             logs/code-quality/ruff-parameters-returns-gate.txt
           if-no-files-found: error
 
-  # The mutations slug (docs/scripts/verify_mutations.py) in nine shards. See docs/mutation-gate.md#the-mutation-gate-in-ci-sharded
+  # The mutations slug (docs/scripts/verify_mutations.py) in twelve shards. See docs/mutation-gate.md#the-mutation-gate-in-ci-sharded
   mutations:
-    # The nightly run grades it; a pull request keeps only the cheap gates.
+    # A pull request proves only its own entries, in pr-mutations.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -89,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
@@ -121,8 +122,55 @@ jobs:
       # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
       - name: Install markdown-it-py (dartdoc-guides' parser)
         run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
-      - name: Mutation gate, shard ${{ matrix.shard }} of 9
-        run: PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD="${{ matrix.shard }}/9" PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh
+      - name: Mutation gate, shard ${{ matrix.shard }} of 12
+        run: PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD="${{ matrix.shard }}/12" PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh
+
+  # The pre-push hook's selection over the pull request; see docs/mutation-gate.md#the-pull-request-check
+  pr-mutations:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # The range below needs the base branch and its history beside the merge commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
+      - name: Read pinned Python version
+        id: python
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)"
+          [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+      - name: Install pinned Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python.outputs.version }}
+      # The shards' setup step for step, held equal by test-hub-nightly.sh.
+      - name: Install uv (provides uvx for the python-lint gate)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Ensure PE icon test tools
+        run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
+      # Its ELF and deb tests read these GL dispatch libraries from the host.
+      - name: Install the host GL dispatch libraries
+        run: bash linux/scripts/install-gl-dispatch-libs.sh
+      - name: Prepare mandatory native worker tests
+        uses: ./.github/actions/native-worker-test-tools
+      # The runner image ships no pytest, and without it every baseline fails unmutated.
+      - name: Install pytest (mutation-gate baselines)
+        run: pip install --quiet pytest
+      - name: Install PyYAML (renovate_audit.py's real YAML parser)
+        run: pip install --quiet pyyaml
+      # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
+      - name: Install markdown-it-py (dartdoc-guides' parser)
+        run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
+      - name: Mutation gate over the pull request's changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 docs/scripts/verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"
 
   # Recursive on purpose: the gate reads every level's .gitmodules, and a submodule that vendors this hub again shows here first.
   submodule-cycles:
@@ -136,3 +184,31 @@ jobs:
           submodules: recursive
       - name: No submodule at any depth vendors this hub
         run: python3 linux/scripts/verify_submodule_cycles.py --root .
+
+  # Never skipped on a pull request: a skipped required check counts as passed.
+  pr-verdict:
+    name: PR verdict
+    needs: [preflight, pr-mutations, submodule-cycles]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # Trees only: pr_risk.py diffs the base branch by name, so the job needs history but no blobs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          fetch-depth: 0
+          sparse-checkout: |
+            linux/scripts/pr-verdict.sh
+            linux/scripts/pr_risk.py
+            linux/scripts/lib/needs-verdict.sh
+            linux/scripts/lib/log-bootstrap.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Every needed job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          BASE_REF: ${{ github.base_ref }}
+        run: bash linux/scripts/pr-verdict.sh

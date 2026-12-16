@@ -214,7 +214,11 @@ def loaded(rel: str, text: str) -> list[str]:
 
 
 def own_files(rel: str, text: str) -> list[str]:
-    return [rel] + imported_modules(rel, text) + shelled_out(rel, text) + loaded(rel, text)
+    helpers = shelled_out(rel, text)
+    # A Python helper a shell gate runs is the gate, so the modules that helper imports are too.
+    nested = [m for h in helpers if h.endswith(".py") for m in imported_modules(h, _read(os.path.join(ROOT, h)))]
+    files = [rel] + imported_modules(rel, text) + helpers + loaded(rel, text)
+    return files + [m for m in dict.fromkeys(nested) if m not in files]
 
 
 def names_suite(entry: MutationEntry, tests: list[str]) -> bool:

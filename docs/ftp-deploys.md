@@ -24,7 +24,7 @@ ANThology, `Linux.yml` → `reusable-linux.yml`, `dart_on_native_linux.yml` and
 `rust_ubuntu26_04.yml` → `linux-x64.yml` + `linux-arm64.yml` over a shared
 `reusable-linux.yml`, which holds the deploy step, `linux_run.yml` →
 `reusable-linux.yml`), so read the table through
-[the rename table](adopting-in-a-new-project.md#workflow-file-names-and-display-names).
+[the rename table](ci-build-triggers.md#the-workflow-file-renames).
 
 **The Pin column below is history, not the present.** Every one of these steps
 now reads `uses: Kataglyphis/ANTfrastructure/.github/actions/deploy-over-ftp@develop`

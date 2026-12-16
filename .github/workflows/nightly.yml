@@ -29,7 +29,7 @@ jobs:
     with:
       force: ${{ inputs.force == true }}
 
-  # Preflight, the nine mutation shards and submodule-cycles.
+  # Preflight, the twelve mutation shards and submodule-cycles.
   linux-x64:
     needs: changed
     if: needs.changed.outputs.run == 'true'
@@ -70,6 +70,8 @@ jobs:
           sparse-checkout: |
             .github/actions/nightly-verdict
             linux/scripts/nightly-verdict.sh
+            linux/scripts/lib/needs-verdict.sh
+            linux/scripts/lib/log-bootstrap.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: ./.github/actions/nightly-verdict

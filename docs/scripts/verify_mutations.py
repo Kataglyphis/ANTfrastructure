@@ -9,7 +9,6 @@ See docs/code-quality-tooling.md#the-mutation-gate-mutations
 import argparse
 import atexit
 import concurrent.futures
-import json
 import os
 import queue
 import re
@@ -40,7 +39,15 @@ from mutation_push import (
     touches,
 )
 from mutation_shards import describe, load_costs, plan
-from mutation_workspace import drop_bytecode, mutation_workspaces, relative_file_path
+from mutation_workspace import (
+    drop_bytecode,
+    mirror_cap,
+    mutation_workspaces,
+    relative_file_path,
+    room_for_mirror,
+    tree_bytes,
+)
+from strict_json import load_path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MANIFEST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mutations.json")
@@ -115,19 +122,8 @@ def mirror_tree(src: str, dst: str) -> str:
     return dst
 
 
-def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    """A merge that drops the `},{` between two entries leaves one object whose second id silently wins."""
-    keys = [key for key, _ in pairs]
-    repeated = sorted({key for key in keys if keys.count(key) > 1})
-    if repeated:
-        raise SystemExit(f"manifest entry repeats {', '.join(map(repr, repeated))}: two entries fused into one, "
-                         f"ids {[value for key, value in pairs if key == 'id']}")
-    return dict(pairs)
-
-
 def load(path: str) -> list[MutationEntry]:
-    with open(path, encoding="utf-8") as fh:
-        data = json.load(fh, object_pairs_hook=_unique_keys)
+    data = load_path(path)
     seen = set()
     for m in data:
         for key in ("id", "target", "find", "replace", "test", "why"):
@@ -212,12 +208,12 @@ def _timeout_result(
 
 
 def _run_test(cmd: str, root: str, timeout: float) -> tuple[int | None, bool, str]:
-    """Separate XDG roots keep parallel PowerShell profiles apart; MUTATION_MIRROR lets a build cache be one per mirror."""
+    """Separate XDG roots keep parallel PowerShell profiles apart; MUTATION_MIRROR lets a build cache be one per mirror; a private global gitconfig keeps the host's ~/.gitconfig unwritten."""
     env = {**os.environ, "MUTATION_MIRROR": os.path.basename(os.path.normpath(root))}
     if os.name == "nt":
         return _run_test_process(cmd, root, timeout, env)
     with tempfile.TemporaryDirectory(prefix="mutation-test-cache-") as cache:
-        env["XDG_CACHE_HOME"] = cache
+        env.update(XDG_CACHE_HOME=cache, GIT_CONFIG_GLOBAL=env.get("GIT_CONFIG_GLOBAL") or os.path.join(cache, "gitconfig"))
         return _run_test_process(cmd, root, timeout, env)
 
 
@@ -513,23 +509,6 @@ def run_shard(
     return run_entries(local, entries, report, baselines, costs)
 
 
-def tree_bytes(root: str) -> int:
-    """Bytes under root, links not followed: what one more mirror of it costs."""
-    total = 0
-    for dirpath, _dirnames, filenames in os.walk(root):
-        for name in filenames:
-            try:
-                total += os.lstat(os.path.join(dirpath, name)).st_size
-            except OSError:
-                pass
-    return total
-
-
-def mirror_cap(mirror_bytes: int, free_bytes: int) -> int:
-    """Mirrors that fit a quarter of the temp filesystem's free space; on tmpfs that space is RAM a build may need."""
-    return max(1, free_bytes // 4 // max(mirror_bytes, 1))
-
-
 def setup_mirror(root: str, script: str | None) -> bool:
     """Install a consumer's test dependencies inside one disposable mirror before its baselines."""
     if not script:
@@ -587,7 +566,16 @@ def run_shards(
     try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
             done = [pool.submit(shard, n, root) for n, root in enumerate([args.root] + extra)]
-            return max(f.result() for f in done)
+            try:
+                return max(f.result() for f in done)
+            except BaseException:
+                # The pool's exit joins every shard; tests still running then outlast the stop timeout, whose SIGKILL skips cleanup.
+                for _left in _drain(todo):
+                    pass
+                while not all(f.done() for f in done):
+                    _kill_live_groups()
+                    time.sleep(0.1)
+                raise
     finally:
         if allocate is None:
             for root in extra:
@@ -703,6 +691,8 @@ def prove_in_mirrors(args: argparse.Namespace, runnable: list[MutationEntry], re
         src = os.path.abspath(args.root)
         with mutation_workspaces(src, getattr(args, "workspace_root", None)) as allocate:
             workspace = allocate()
+            if not room_for_mirror(src, workspace):
+                return 1
             mirror_tree(src, workspace)
             args.root = workspace
             rc = run_shards(args, runnable, src, report, costs, allocate=allocate) if setup_mirror(

@@ -22,8 +22,8 @@ from typing import Any
 
 # python -I leaves this file's own directory off sys.path, and the comparator and the profile rule live beside it.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import compare_detector_parity as parity  # noqa: E402
-import verify_ort_profile as profile  # noqa: E402
+import compare_detector_parity as parity
+import verify_ort_profile as profile
 
 # ModelANT's deim_dfine_n_coco-v2 and its contracts/fixtures/two_cats.jpg, the photo every parity run reads.
 MODEL_SHA256 = "0bf16e851fd6471653b5f8243bac2d65db05e353cdf2a7b9181b2a58e94d09bd"

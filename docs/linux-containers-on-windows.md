@@ -24,9 +24,12 @@ VM, so wslc leaves Stevedore's Windows containers and your WSL distros alone.
 
 ## Which tool drives which engine
 
-- `run-in-ci-image.sh` picks `wslc.exe` by itself on a Windows host, from Git Bash or from a WSL
-  distro, when no `--engine` is given
+- `run-in-ci-image.sh` picks `wslc.exe` by itself from Git Bash when no `--engine` is given
   ([the option](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)).
+  From a WSL distro it takes the distro's own `nerdctl`, then `docker`, whichever answers
+  `info` first, and `wslc.exe` only when neither does. The distro's engine mounts a checkout on
+  its ext4 disk, which wslc cannot, and passes the sccache S3 key file, so a local run keeps both
+  cache levels. An explicit `--engine` always wins.
 - `Invoke-InLinuxContainerBuild -Engine wslc` (`WindowsBuildSweep.Common`) runs a bash command
   with the repo bound at `/workspace`. It creates and chowns `-NamedVolumes` with the image it
   runs, and passes `-Env` and `-ExtraMount` through.
@@ -303,7 +306,7 @@ appendWindowsPath=false
 ```
 
 Windows executables stay callable by full path. Run `wsl --shutdown` for it to take effect. The
-`wslc.exe` lookup in `run-in-ci-image.sh` then needs the WSL install folder on `PATH`.
+`wslc.exe` fallback in `run-in-ci-image.sh` then needs the WSL install folder on `PATH`.
 
 ### Sizing the VM for container builds
 
@@ -362,8 +365,8 @@ returns to Windows only while the file is sparse. Work through three steps.
    On the C++ consumers' hosts, finished build trees in the `-build` volumes are the
    usual answer.
 2. Free it in the guest. `reclaim-build-space.sh` removes stale build trees and,
-   below its floor, more. Its daily timer is the automatic path
-   ([§ B7a](linux-host-setup.md#b7a-automatic-reclaim)).
+   below its floor, more. Its timer automates it
+   ([§ B7a](linux-host-setup.md#b7a-automatic-reclaim)) and [frees C:](automatic-reclaim.md#the-windows-drive).
 3. Return it to Windows. Check the file first, from an Administrator shell:
 
    ```powershell

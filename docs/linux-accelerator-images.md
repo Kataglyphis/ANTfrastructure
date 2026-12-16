@@ -2,8 +2,8 @@
 
 ## Optional NVIDIA GPU image chain
 
-Optional NVIDIA GPU image chain, built as a **variant chain** since 2026-09-22:
-`CROSS_VARIANT=nvidia bash linux/scripts/build-cross-chain.sh --target-arches amd64`
+Optional NVIDIA GPU image chain, built as a **variant chain**:
+`CROSS_VARIANT=nvidia bash linux/scripts/build-cross-chain.sh --target-arches amd64 --push`
 (`ENABLE_NVIDIA=true` alone implies the variant). The chain inserts a `gpu`
 stage (`Dockerfile.nvidia`) between the SHARED sdk and media, and every tag it
 writes from there on carries `-nvidia` — `:cross-toolchain-nvidia-<arch>`,
@@ -581,7 +581,7 @@ without `--target-arches` builds `amd64,arm64`, and `CROSS_NVIDIA_SBSA=0` turns 
 The explicit forms still work:
 
 ```bash
-CROSS_VARIANT=nvidia CROSS_NVIDIA_SBSA=1 bash linux/scripts/build-cross-chain.sh --target-arches arm64 --only gpu
+CROSS_VARIANT=nvidia CROSS_NVIDIA_SBSA=1 bash linux/scripts/build-cross-chain.sh --target-arches arm64 --only gpu --push
 CROSS_VARIANT=nvidia CROSS_NVIDIA_SBSA=1 bash linux/scripts/build-cross-stage.sh --stage gpu --arch arm64
 ```
 
@@ -1856,15 +1856,16 @@ The module links through the compiler-cache launcher and is checked for its two 
 (`verify-media-artifacts.sh onnxruntime-ep-amdgpu`) and in the runtime smoke (`gpu_plugin_ep_verdict`). The
 texts of everything linked into it ship under `licenses/`. Native GPU packages must protect
 `libmigraphx-ep.so` from closure rewriting and preserve the complete original plugin license tree.
-The shared AppImage patchelf wrapper's existing `--keep-ort` opt-in also skips this module;
-without the opt-in it still forwards the operation. `test-linux-closure-install.sh` proves
+The AppImage patchelf wrapper's `--keep-ort` opt-in skips this module too. `test-linux-closure-install.sh` proves
 both paths with a recording patcher, not a finished AppImage or GPU inference.
 A consumer registers it as
-[the contract says](consumer-image-contract.md#amds-plugin-migraphx-ep). Since 2026-11-08 it is the only
-MIGraphX EP: the rocm variant has no ORT GPU build any more (the in-tree `--use_migraphx` EP, its
-`onnxruntime-migraphx` wheel and the two MIGraphX patches are gone, CON231 step 3), the plugin builds over the
-CPU prefix, the wrapper's app venv takes the CPU `onnxruntime` wheel, and the runtime smoke fails an
-image that still ships `libonnxruntime_providers_migraphx.so`.
+[the contract says](consumer-image-contract.md#amds-plugin-migraphx-ep). It is the only MIGraphX EP: the
+in-tree `--use_migraphx` EP and its `onnxruntime-migraphx` wheel are gone, the app venv takes the CPU
+`onnxruntime` wheel, and the runtime smoke fails an image that still ships `libonnxruntime_providers_migraphx.so`.
+
+<a id="the-plugin-carries-no-runpath"></a>The module links no RUNPATH: `000-rocm.conf` and `000-onnxruntime.conf`
+resolve its libraries, and the media-stage closure check adds the core's lib dir to match. A relocatable
+bundle refuses an image path in this byte-graded module ([dead entries](linux-build-basics.md#dead-run-path-entries)).
 
 The app-venv build uses `verify_ort_plugin_library` for the selected MIGraphX and TensorRT modules: the
 advertised root must be absolute, `ctypes.CDLL` must load the module and its dependencies, and both factory

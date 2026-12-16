@@ -27,6 +27,7 @@ Set-StrictMode -Version Latest
 # WindowsOrtPayload.Common first and top-level: the app module reuses it, and this script calls Assert-ChainOrtTree itself.
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsOrtPayload.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsTargetArch.Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsCrossBundle.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '..\modules\WindowsPythonApp.Common.psm1') -Force -DisableNameChecking
 
 # Windows does not build the Flet client yet; refusing beats a bundle that silently lacks it.
@@ -159,12 +160,8 @@ Write-Host '== data'
 Copy-PythonAppBundleData -App $app -RepoRoot $RepoRoot -Bundle $bundle
 
 Write-Host '== VC++ runtime closure'
-if (-not $VcRuntimeDir) {
-    $VcRuntimeDir = Get-ChildItem 'C:\Program Files (x86)\Microsoft Visual Studio', 'C:\Program Files\Microsoft Visual Studio' -Recurse -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match "\\Redist\\MSVC\\[^\\]+\\$packageArch\\" } | Select-Object -First 1 -ExpandProperty FullName
-}
-if (-not $VcRuntimeDir) { throw "No $packageArch VC++ redist CRT directory; pass -VcRuntimeDir" }
-$copied = @(Copy-PythonAppRuntimeClosure -Runtime $runtime -SearchDirectory $VcRuntimeDir -Arch $arch)
+$vcSearch = @(Get-MsvcRedistSearchPath -PackageArch $packageArch -CrtDirectory $VcRuntimeDir)
+$copied = @(Copy-PythonAppRuntimeClosure -Runtime $runtime -SearchDirectory $vcSearch -Arch $arch)
 Write-Host "  copied: $(@($copied | ForEach-Object { Split-Path $_ -Leaf }) -join ', ')"
 $null = Copy-MsvcRuntimeNotice -Root $bundle
 

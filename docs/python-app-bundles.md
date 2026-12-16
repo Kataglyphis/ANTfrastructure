@@ -396,9 +396,8 @@ into `runtime/lib/preload.list` instead. The bundle's `sitecustomize.py` loads t
 ctypes `RTLD_GLOBAL` before any import, so the sonames are already resident when ORT asks for
 them.
 
-`libdnnl.so.3` is passed with `--allow-unresolved`. The image's ORT carries a DNNL provider,
-but oneDNN is missing from the image itself, so that provider cannot load anywhere. Nothing
-loads it unless DNNL is requested.
+`libdnnl.so.3` stays unresolved only for an older image whose DNNL provider lacks it. A newer
+wheel carries it in `capi/` and finds it through `$ORIGIN`, not ORT's build tree.
 
 ### The image's glibc travels
 

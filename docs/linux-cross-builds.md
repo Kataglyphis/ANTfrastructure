@@ -94,7 +94,7 @@ digest** and feeds it to the next stage as
 `--build-arg BASE_IMAGE=<repo>@sha256:<digest>`. The final `runtime` stage
 delegates to `build-runtime-manifest.sh` to build the per-arch
 `base -> package -> torch -> wrapper` images on the real target platform and
-publish the multi-arch `:latest` manifest.
+publish the multi-arch `:latest` manifest. It pushes only with `--push`.
 
 The cross-lane stage chain is defined declaratively in
 `linux/scripts/01-core/stage-defs.sh`.  Each stage entry (Dockerfile, parent
@@ -193,7 +193,7 @@ android are multi-GB) — transient, deleted at chain exit.
 # Build and push every cross stage with digest-pinned handoffs; stop before the
 # runtime stage if you do not want to touch the published manifest yet:
 bash linux/scripts/build-cross-chain.sh --target-arches amd64 \
-  --to-stage android --log-dir ./logs/build-logs
+  --to-stage android --log-dir ./logs/build-logs --push
 
 # Runtime lane: build+push+smoke the per-arch wrappers WITHOUT recreating the
 # multi-arch :latest manifest (so a single-arch run cannot clobber it):
@@ -270,23 +270,20 @@ So a rebuild of `media` followed by a build of `android` can quietly use the old
 > Do **not** capture the pin from the local image store's `RepoDigests`. On this
 > host BuildKit pushes a converted `docker.v2+json` manifest whose digest differs
 > from the local OCI manifest, so `RepoDigests` is **not** registry-resolvable.
-> Use `nerdctl manifest inspect --verbose <tag>` → `.Descriptor.digest`
-> (this is exactly what the `registry_pin_ref` helper in
-> `linux/scripts/01-core/digest-pinning.sh` does — sourced by
-> `artifact-common.sh`).
+> Use the `registry_pin_ref` helper in `linux/scripts/01-core/digest-pinning.sh`,
+> sourced by `artifact-common.sh`. An index pins its own digest, never a child
+> ([why](addon-images.md#has-no-linuxamd64-child)).
 
 Partial runs are supported, e.g. resume from media for one arch:
 
 ```bash
-./linux/scripts/build-cross-chain.sh --target-arches arm64 --from-stage media --to-stage android --log-dir ./logs/build-logs
+./linux/scripts/build-cross-chain.sh --target-arches arm64 --from-stage media --to-stage android --log-dir ./logs/build-logs --push
 ```
 
 When resuming mid-chain, the required upstream digest is resolved from the parent
 stage's current registry tag automatically.
 
 ### The handoff rules, as AGENTS.md carried them
-
-Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for this heading and the relative links. The RULES stayed there; this is the reference behind them.
 
 The cross lane is a sequence of separate `nerdctl build` invocations where each
 stage does `FROM ${BASE_IMAGE}`: `base → compiler → sdk → media → android →
@@ -340,9 +337,8 @@ Rules:
    `--to-stage`, `--only`.
 6. When driving manual `nerdctl` loops, pass `--pull=true` on every stage that
    consumes a `BASE_IMAGE` tag (weaker defense; digest pinning preferred).
-7. Capture pinnable digests with `nerdctl manifest inspect --verbose <tag>` →
-   `.Descriptor.digest` (the `registry_pin_ref` helper in
-   `01-core/digest-pinning.sh`). Do NOT use `RepoDigests`: BuildKit pushes a
+7. Capture pinnable digests with the `registry_pin_ref` helper in
+   `01-core/digest-pinning.sh`. Do NOT use `RepoDigests`: BuildKit pushes a
    converted `docker.v2+json` manifest whose digest differs from the local OCI
    manifest and is not registry-resolvable.
 
@@ -436,8 +432,7 @@ The bucket, its keys and the fill script:
 
 ## The command reference AGENTS.md used to carry
 
-Moved here on 2026-09-15, unedited except for this heading and the relative
-links. AGENTS.md keeps five items that are RULES (never `pkill` the
+AGENTS.md keeps five items that are RULES (never `pkill` the
 orchestrator, verify the shipped bytes, the closure freeze, `--log-dir` is not
 universal, and generated run artifacts belong under `logs/`); everything below
 is reference, which is what this page is for.
@@ -460,7 +455,7 @@ orphans its children.
 | Knob | What it actually does |
 |---|---|
 | `NO_CACHE=1` | disables ALL `--cache-from`, local **and** registry, for the whole chain |
-| `RUNTIME_NO_CACHE=1` | `--no-cache` on only the runtime package+wrapper builds (`runtime-build-fns.sh`) — a targeted guarantee against BuildKit worker-cache reuse of a stale `COPY /opt/ffmpeg` layer |
+| `RUNTIME_NO_CACHE=1` | re-runs every RUN of only the runtime package+wrapper builds (`runtime-build-fns.sh`), on `FRESH_RUN_ID` ([why not `--no-cache`](build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts)) |
 | `CROSS_NO_LOCAL_CACHE_EXPORT=1` | stops **writing** the local buildcache, but still **reads** the registry inline cache |
 
 The shipped-bytes rule that used to sit here is a RULE, so it stayed in
@@ -480,7 +475,7 @@ Most common build commands:
 
 ```bash
 # Full cross-build chain (base -> compiler -> sdk -> media -> android -> runtime)
-bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs
+bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs --push
 
 # Compiler image only (amd64-hosted, contains cross toolchains for all arches)
 ./linux/scripts/build-cross-compiler.sh --cross-targets amd64,arm64,riscv64
@@ -495,13 +490,7 @@ bash linux/scripts/build-cross-stage.sh --stage sdk --arch arm64 --push --log-di
 bash linux/scripts/build-cross-stage.sh --stage media --arch amd64 --push --log-dir ./logs/build-logs
 bash linux/scripts/build-cross-stage.sh --stage media --arch arm64 --push --log-dir ./logs/build-logs
 
-# --no-push FULL CHAINS are SAFE since 2026-08-30 (local OCI-layout handoff):
-# every stage built locally is exported and handed to the child via
-# --build-context <tag>=oci-layout://<dir>, so no FROM resolves against the
-# registry (the 2026-08-08 stale-parent bug). Mid-chain resumes (--from-stage
-# after base) are still REFUSED — the parent prefix was not built this run.
-# CROSS_LOCAL_CONTEXT_HANDOFF=0 reverts to the old refusal; CROSS_NO_PUSH_FORCE=1
-# bypasses. Single-stage validation stays supported:
+# A local build: --no-push (§ "--no-push full chains" above has the rules).
 bash linux/scripts/build-cross-chain.sh --only media --target-arches amd64 --no-push --log-dir ./logs/build-logs
 # Correct full-chain PUSH flow: push mode to android, then the runtime lane with
 # --skip-manifest so a partial-arch run cannot clobber the public manifest —
@@ -512,8 +501,8 @@ bash linux/scripts/build-cross-chain.sh --only media --target-arches amd64 --no-
 # Forwarded to the container via the compiler-stage build-arg plumbing
 # (stage-defs.sh) — a launch-time value that does not show up as a
 # --build-arg in the dry-run command line is DROPPED and the sequential path
-# runs instead. Validated on a real compiler build 2026-08-30.
-GCC_PARALLEL_TARGETS=1 bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs
+# runs instead.
+GCC_PARALLEL_TARGETS=1 bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs --push
 
 # Verify chain freshness without building (real FRESH/STALE verdicts for images
 # that carry the org.kataglyphis.parent-digest ancestry annotation)
@@ -530,7 +519,7 @@ bash linux/scripts/verify-cross-chain.sh --target-arches amd64,arm64,riscv64
 bash linux/scripts/build-cross-chain.sh --describe-chain --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs
 
 # Dry-run: print all build commands without executing
-bash linux/scripts/build-cross-chain.sh --dry-run --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs
+bash linux/scripts/build-cross-chain.sh --dry-run --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs --push
 
 # Cheap packaging validation before publish (see docs/linux-cross-builds.md)
 # Uses the `wrapper-smoke` target in Dockerfile.package
@@ -641,6 +630,9 @@ This helper uses `linux/Dockerfile.sdk` with `BUILD_MODE=cross` and the amd64-ho
   issue names the repository, workflow and jobs that are red, with their runs. `develop-red.yml`
   opens it within an hour of the red run and closes it when the jobs pass again
   ([`github-cli-pipeline-monitoring.md` § A red develop opens an issue](github-cli-pipeline-monitoring.md#a-red-develop-opens-an-issue)).
+- `build-cross-chain.sh` pushes only with `--push`. A build run with neither `--push` nor
+  `--no-push` (or `CROSS_NO_PUSH=1`), or with both, stops before it builds. `make cross-build`
+  takes `CHAIN_PUSH=--push`. No CI workflow runs the chain, so CI has no exception.
 - `build-runtime-artifacts.sh --push` pushes only the final per-arch wrapper images.
 - `build-runtime-manifest.sh --push` pushes wrappers + the final manifest.
 - `--push-all` only when explicitly requested (it publishes the `base`/`package` intermediates).
@@ -679,7 +671,7 @@ This helper uses `linux/Dockerfile.sdk` with `BUILD_MODE=cross` and the amd64-ho
 ## The chain autopilot
 
 `linux/scripts/chain-autopilot.sh` builds develop's tip one arch at a time and publishes each green
-result. It only builds and pushes what a chain run by hand would. Start it as a user unit:
+result. Start it as a user unit:
 
 ```bash
 bash linux/scripts/run-user-unit.sh --unit chain-autopilot --max 30d --dir "$PWD" -- \
@@ -689,14 +681,13 @@ bash linux/scripts/chain-autopilot.sh status
 bash linux/scripts/chain-autopilot.sh stop [--now]    # --now also stops the chain
 ```
 
-- One chain at a time. The loop waits while any `build-cross-chain.sh` runs, its own or one
-  started by hand. Each run gets a fresh detached worktree under `~/.cache/kataglyphis`.
+- One chain at a time: the loop waits while any `build-cross-chain.sh` runs. Each run gets a
+  fresh detached worktree under `~/.cache/kataglyphis`.
 - The rotation is `--arches` (default amd64, arm64, riscv64). The next arch is the first that
-  has not seen the tip. A red pair (commit, arch) is not retried until develop moves. When every
-  arch has seen the tip, the loop polls.
+  has not seen the tip; when every arch has, the loop polls.
 - The chain runs `--no-push --to-stage runtime`, so its normal gates apply: the disk preflight,
   the wrapper-smoke gate and the content gates. Nothing ships from a red chain.
-- A green chain starts the unit `autopilot-publish-<arch>` and the loop goes on at once. The
+- A green chain starts the unit `autopilot-publish-<arch>` and the loop goes on. The
   unit pushes only the final wrapper `:latest-<arch>`, never an intermediate. It refuses a tag
   whose digest moved since the chain gated it, and it runs the image-env gate first, because a
   `--no-push` chain never reaches the manifest lane.
@@ -708,10 +699,29 @@ bash linux/scripts/chain-autopilot.sh stop [--now]    # --now also stops the cha
 - State lives in `logs/autopilot/`: `status.json` is the last event, `history.log` one line per
   event, `logs/` each chain's log and `chain-status.json`. The loop removes a worktree once its
   chain failed or its publish ended.
+- A red chain's stage logs go to `logs/<sha7>-<arch>-build-logs/` before the reap; the newest
+  `--keep-logs` (default 10) stay, and a failed copy is a history event.
 
 What it does not do: retry a red pair on the same commit, build a GPU variant, or set
-`FORCE_LOW_DISK`. While develop moves faster than three chains, `:latest` itself stays put and
+`FORCE_LOW_DISK`. While develop moves faster than three chains, `:latest` stays put and
 only the per-arch tags move.
+
+## The family run
+
+`family-run.sh` builds `:latest`, `nvidia`, then `rocm`, one build at a time, in the user unit
+`family-run` on the `chain-latest.sh` worktree. Each green variant uploads while the next builds, as
+`Invoke-BkVariantChain.ps1` does on Windows. `--dry-run` prints the plan, `--from-variant` resumes,
+`--no-push` uploads nothing (a variant then needs `CROSS_NO_PUSH_FORCE=1`).
+
+- A build runs `--push` with `CROSS_RUNTIME_DEFER_PUBLISH=1`: stages push, wrappers pass every gate
+  and stay local. The upload pins their digests, runs the image-env gate, pushes them, then runs
+  `build-runtime-manifest.sh --manifest-only --push`.
+- No guard removes a pending upload's wrappers, so the next build overlaps it only when
+  `build-cross-chain.sh --disk-check` passes; otherwise it waits.
+- The index step runs consumer builds, so it shares a lock with the builds.
+- A red build stops the family; running uploads finish. The verdict waits for every upload.
+- State: `logs/family-run/<stamp>/`. Retry an upload with
+  `CROSS_VARIANT=<v> family-run.sh --upload <v> --state <dir>`.
 
 ## Cross packaging to multi-arch manifest
 
@@ -1313,8 +1323,8 @@ destroys it, and what replacing it costs is in
 
 | Knob | Effect |
 |---|---|
-| `NO_CACHE=1` | `--no-cache` across the whole chain. |
-| `RUNTIME_NO_CACHE=1` | `--no-cache` on just the runtime package + wrapper builds (use after a media toggle flip). |
+| `NO_CACHE=1` | A [fresh run](build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts) across the whole chain. |
+| `RUNTIME_NO_CACHE=1` | A fresh run of just the runtime package + wrapper builds (use after a media toggle flip). |
 | `RUNTIME_WHEELS_SOURCE=auto\|image\|export` | Where the wrapper's torch RUN gets `/opt/wheels`: a bind mount of the android image (`image`; `auto`, the default, means `image`), or a sealed directory exported from that same image before each package build (`export`). [Both paths](#the-wrappers-wheelhouse-two-deliveries). |
 | `RUNTIME_ASYNC_PUSH=1\|0` | Each wrapper uploads in a background queue while the next arch builds (`1`, default), or inline as before 2026-10-21 (`0`). [The pusher](#the-wrapper-push-runs-beside-the-next-build). |
 | `RUNTIME_GATE_JOBS=N` | Arches whose content gate and smoke run at once (default: all); `1` gates them in turn. |
@@ -2013,20 +2023,13 @@ Resuming mid-chain, building one stage, and the parallel-arch knobs.
 
 ```bash
 # Resume mid-chain (e.g., after rebuilding compiler)
-bash linux/scripts/build-cross-chain.sh --from-stage sdk --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs
+bash linux/scripts/build-cross-chain.sh --from-stage sdk --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs --push
 
 # Build only one stage for one architecture
-bash linux/scripts/build-cross-chain.sh --only media --target-arches arm64 --log-dir ./logs/build-logs
+bash linux/scripts/build-cross-chain.sh --only media --target-arches arm64 --log-dir ./logs/build-logs --push
 
-# Build per-arch stages in parallel (faster on multi-core machines).
-# PAR4 (VALIDATED through wave-4, 2026-08-21): cross_build_mem_divisor
-# multiplies the arch count by PAR_INTRA_STEP_BUDGET (default 2) for
-# PER-ARCH stages, and uses divisor 1 for SHARED stages (base/compiler run
-# alone — the ×budget throttled the compiler to 1/3 jobs once). Across ~12
-# parallel media rounds: ONE isolated OOM kill, absorbed by retries. If a
-# lane OOMs repeatedly raise PAR_INTRA_STEP_BUDGET=3 or use
-# PARALLEL_STAGES=sdk,android. Details: docs/build-parallelism-memory-tuning.md.
-bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --parallel-archs --log-dir ./logs/build-logs
+# Build per-arch stages in parallel; the memory divisor: docs/build-parallelism-memory-tuning.md.
+bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --parallel-archs --log-dir ./logs/build-logs --push
 
 # Build a single cross stage standalone (with digest-pinned parent when --push)
 bash linux/scripts/build-cross-stage.sh --stage sdk --arch arm64 --push --log-dir ./logs/build-logs
@@ -2063,20 +2066,15 @@ next as `--build-arg BASE_IMAGE=<repo>@sha256:<digest>`, against stale cache reu
 and `sdk` are shared by every variant, so a variant run resumes at the first
 stage it owns.
 
-That inheritance bit on 2026-10-18. Renovate had moved `FLUTTER_VERSION` to
-3.47.7 on 2026-10-13, but the `sdk` images in the registry predated it. Every
-`--from-stage gpu|runtime` run inherited an `sdk` carrying 3.47.6, the per-arch
-package stage bootstrapped *that* checkout, and the runtime gate failed with
-`flutter does not run offline as the image user, or is not FLUTTER_VERSION=3.47.7`
-— after the 20 GB wrapper upload, because the smoke is the first gate that looks
-inside the image.
+A shared stage older than a pin it bakes reaches every variant: the runtime gate then fails after
+the wrapper upload.
 
 The rule: after a pin bump that a shared stage bakes, rebuild the base chain
 through that stage first, then the variant.
 
 ```bash
 # default variant: refreshes cross-sdk-amd64 with the current pin
-bash linux/scripts/build-cross-chain.sh --target-arches amd64 --only sdk
+bash linux/scripts/build-cross-chain.sh --target-arches amd64 --only sdk --push
 
 # verify the pin in the rebuilt image BEFORE the multi-hour variant run
 nerdctl run --rm --platform linux/amd64 --entrypoint bash \
@@ -2084,7 +2082,7 @@ nerdctl run --rm --platform linux/amd64 --entrypoint bash \
   -lc 'cat /opt/flutter/version'      # 3.47.7
 
 CROSS_VARIANT=nvidia PUSH_MAX_ATTEMPTS=8 \
-  bash linux/scripts/build-cross-chain.sh --target-arches amd64
+  bash linux/scripts/build-cross-chain.sh --target-arches amd64 --push
 ```
 
 ## The Android ABI is a target, not the build host
@@ -2122,7 +2120,7 @@ already guards.
 To build the emulator ABI instead:
 
 ```bash
-ANDROID_TARGET_ABI=x86_64 bash linux/scripts/build-cross-chain.sh --only android
+ANDROID_TARGET_ABI=x86_64 bash linux/scripts/build-cross-chain.sh --only android --push
 ```
 
 ### Android SDK install policy

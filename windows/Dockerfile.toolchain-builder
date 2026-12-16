@@ -5,6 +5,8 @@
 
 ARG BASE_IMAGE=local/kataglyphis:windows-sdk
 FROM ${BASE_IMAGE} AS builder
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 ARG PYTHON_VERSION=3.15.2
 # Baked as ENV so the `built` stage's compile script sees the canonical version.
@@ -67,4 +69,4 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
 # Build scripts call bare clang-cl, so shadowing the scoop shims is the whole integration.
 ENV PATH="C:\llvm-patched\bin;$PATH"
 # The ORT build binds these from trt-sdk; an exported layer, since a freshly committed one is locked (docs/windows-layer-failures.md).
-RUN $null = New-Item -ItemType Directory -Force -Path 'C:\tensorrt', 'C:\tensorrt-bundle'
+RUN New-Item -ItemType Directory -Force -Path 'C:\tensorrt', 'C:\tensorrt-bundle' | Out-Null

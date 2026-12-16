@@ -16,7 +16,7 @@ if [ "${SKIP_DEP_INSTALL}" != "true" ]; then
   if command -v cross_prepare_foreign_arch >/dev/null 2>&1 && cross_build_enabled; then
     cross_prepare_foreign_arch
   fi
-  apt-get update -qq
+  apt_update_retry apt-get update -qq
 
   install_host_packages \
     git ca-certificates curl wget build-essential pkg-config \

@@ -224,7 +224,7 @@ mkdir -p build && rm -rf build/html && cp -r "${_tmp}/\${FIXTURE}" build/html
 EOF
 chmod +x "${_tmp}/bin/make"
 _docs_build() {
-  (export PATH="${_tmp}/bin:${PATH}" CHROME_EXECUTABLE="${_chrome}" FIXTURE="$1" DOCS_BUILD_PROJECT_ROOT="${_tmp}/proj" DOCS_BUILD_TARGETS=html
+  (export PATH="${_tmp}/bin:${PATH}" CHROME_EXECUTABLE="${_chrome}" FIXTURE="$1" DOCS_BUILD_PROJECT_ROOT="${_tmp}/proj" DOCS_BUILD_TARGETS=html DOCS_BUILD_PYTHON=true
    source "${SCRIPTS}/lib/docs-build.sh"
    docs_build_sphinx)
 }

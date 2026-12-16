@@ -22,7 +22,7 @@ page that owns it: [`docs/INDEX.md`](docs/INDEX.md) maps topic to page, and
 | One test suite | `bash linux/scripts/tests/test-<name>.sh` | host |
 | Lint changed Python | `bash linux/scripts/lint-python.sh` | host |
 | Prove mutation recipes | `python3 docs/scripts/verify_mutations.py --only <id> --jobs 1` | host |
-| Build the Linux chain | `bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs` | Linux host |
+| Build the Linux chain | `bash linux/scripts/build-cross-chain.sh --target-arches amd64,arm64,riscv64 --log-dir ./logs/build-logs --push` | Linux host |
 | Stop a chain | `bash linux/scripts/stop-cross-chain.sh` | Linux host |
 | Build the Windows image | `.\windows\Build-Buildkit.ps1` (`-Gpu` for nvidia) | Windows host, non-admin `pwsh` |
 | Propagate a version pin | `python3 docs/scripts/sync_versions.py --write` | host |
@@ -34,10 +34,9 @@ More commands: [`linux-cross-builds.md`](docs/linux-cross-builds.md#the-command-
 
 Every Kataglyphis repository follows these; a consumer's `AGENTS.md` links here.
 
-- Branch from `develop` and open pull requests against it. Every push to `develop` runs the Linux
-  x64 lane; other lanes run on `[ci windows]`, `[ci arm64]`, `[ci all]` or by hand. Only the owner
-  fast-forwards `main`, to a `develop` commit whose full round is green
-  ([strategy](docs/branch-and-release-strategy.md), [triggers](docs/ci-build-triggers.md)).
+- Branch from `develop`; open pull requests against it. CI has three tiers: a PR or push runs
+  cheap gates and one build, nightly runs the heavy lanes, `main` releases
+  ([the rule](docs/branch-and-release-strategy.md#the-rule)). Only the owner fast-forwards `main`.
 - Write commit messages as `type(scope): what changed`, with `feat`, `fix`, `docs`, `refactor`,
   `test`, `ci` or `chore`.
 - Fix a red `develop` first: before you push, look for an open `develop-red` issue in the hub.
@@ -334,8 +333,9 @@ The commit hook, the push hook, `make preflight` and CI nightly on `develop` run
 
 - Push with `--no-verify` only with a by-hand `--changed` proof named in the report; after
   `git commit --no-verify`, run `make preflight`.
-- CI never samples the mutation gate. Fix a slow suite; never raise its timeout
-  ([sharded](docs/mutation-gate.md#the-mutation-gate-in-ci-sharded)).
+- CI samples the mutation gate only on pull requests, by their files
+  ([why](docs/mutation-gate.md#the-pull-request-check)). Fix a slow suite; never raise its
+  timeout ([sharded](docs/mutation-gate.md#the-mutation-gate-in-ci-sharded)).
 - Keep the hub workflow's ref-scoped concurrency ([lanes](docs/ci-build-triggers.md#this-repositorys-lanes)).
 - Never close, reopen or edit a `develop-red` issue to push
   ([develop-red](docs/github-cli-pipeline-monitoring.md#a-red-develop-opens-an-issue)).

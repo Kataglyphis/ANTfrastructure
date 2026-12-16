@@ -46,9 +46,9 @@ _set_sibling_client() {
 }
 
 _assert_clean_quality() {
-  t_assert_contains "$1" "ty quality gate: clean (162 files)"
+  t_assert_contains "$1" "ty quality gate: clean (166 files)"
   t_assert_contains "$1" "ty Windows gate: clean (1 files)"
-  t_assert_contains "$1" "Linux Python report: clean (162 files)"
+  t_assert_contains "$1" "Linux Python report: clean (166 files)"
   t_assert_contains "$1" "Windows Python report: clean (2 files)"
   t_assert_contains "$1" "rc=0"
 }
@@ -73,6 +73,9 @@ _set_answer "${ROOT}/linux/scripts/tests/typed_subject.py" 42
 _set_answer "${ROOT}/linux/scripts/05-frameworks/flutter/typed_subject.py" 42
 _set_answer "${ROOT}/linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py" 42
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/05-frameworks/flutter/check-web-artefacts.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/05-frameworks/flutter/version-web-build.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/lib/docs-family-menu.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/lib/graphviz-page.py"
 _set_answer "${ROOT}/linux/scripts/03-media/runtime/ort-venv-census.py" 42
 printf 'from playwright.sync_api import Page\ndef title(page: Page) -> str:\n    return page.title()\n' > "${ROOT}/linux/webserver/scripts/flutter_capture_console_errors.py"
 _set_answer "${ROOT}/windows/scripts/certificates/typed_subject.py" 42
@@ -177,7 +180,7 @@ printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scr
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/tests/test-wheel-rewrite.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/verify_readme_length.py"
 printf 'def _plan() -> int:\n    return 42\n' > "${ROOT}/linux/scripts/renovate_locator.py"
-for target in develop_red.py layer-audit.py verify_large_files.py verify_masked_assignments.py verify_code_complexity.py verify_code_size.py verify_trailing_conditional.py verify_knob_order.py; do
+for target in develop_red.py layer-audit.py verify_large_files.py verify_masked_assignments.py verify_code_complexity.py verify_code_size.py verify_trailing_conditional.py verify_knob_order.py verify_apt_update_routing.py; do
   printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/${target}"
 done
 printf 'def _check() -> int:\n    return 42\n' > "${ROOT}/linux/scripts/verify_package_names.py"
@@ -245,9 +248,9 @@ t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-annotations-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-private-returns-gate.txt"
 t_assert_ok test -f "${ROOT}/logs/code-quality/ruff-parameters-returns-gate.txt"
-  t_assert_contains "${out}" "Ruff signature annotation gate: clean (169 files)"
-  t_assert_contains "${out}" "Ruff private return gate: clean (169 files)"
-  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (156 files)"
+  t_assert_contains "${out}" "Ruff signature annotation gate: clean (173 files)"
+  t_assert_contains "${out}" "Ruff private return gate: clean (173 files)"
+  t_assert_contains "${out}" "Ruff parameter and public return gate: clean (160 files)"
 
 for sibling in "${sibling_clients[@]}"; do
   _set_answer "${ROOT}/${sibling%%:*}" 42
@@ -535,7 +538,7 @@ parameter_targets=(
   linux/scripts/02-toolchain/python/wheel-smoke.py linux/scripts/tests/test-wheel-rewrite.py \
   linux/scripts/verify_readme_length.py linux/scripts/verify_gate_registry.py \
   linux/scripts/verify_code_complexity.py linux/scripts/verify_code_size.py \
-  linux/scripts/verify_trailing_conditional.py linux/scripts/verify_knob_order.py \
+  linux/scripts/verify_trailing_conditional.py linux/scripts/verify_knob_order.py linux/scripts/verify_apt_update_routing.py \
   linux/scripts/verify_image_env.py linux/scripts/verify_dead_functions.py \
   linux/scripts/verify_comment_size.py \
   linux/scripts/verify_shellcheck_warnings.py \
@@ -549,6 +552,8 @@ parameter_targets=(
   linux/scripts/03-media/runtime/ort-venv-census.py \
   linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py \
   linux/scripts/05-frameworks/flutter/check-web-artefacts.py \
+  linux/scripts/05-frameworks/flutter/version-web-build.py \
+  linux/scripts/lib/docs-family-menu.py linux/scripts/lib/graphviz-page.py \
   linux/scripts/lib/fetch-data-lock.py \
   linux/scripts/lib/stage-ort-web.py \
   shared/python/ort_web_parity.py \

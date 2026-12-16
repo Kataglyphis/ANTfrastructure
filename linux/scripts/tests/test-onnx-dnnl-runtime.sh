@@ -97,6 +97,46 @@ _before="$(cksum < "${work}/dist2/onnxruntime_dnnl-1.31.1-py3-none-any.whl")"
 t_assert_eq 1 "$(t_rc add_onnx_dnnl_runtime_to_wheels "${work}/dist2" "${work}/b3" Release "${PY}")"
 t_assert_eq "${_before}" "$(cksum < "${work}/dist2/onnxruntime_dnnl-1.31.1-py3-none-any.whl")"
 
+# _elf <out> <ld flag...>: a shared object linked with the given run path flags.
+_elf() {
+  local out="$1"; shift
+  printf 'int ort_fixture(void) { return 1; }\n' > "${out}.c"
+  cc -shared -fPIC -o "${out}" "${out}.c" "$@"
+}
+_run_path() { LC_ALL=C readelf -dW "$1" | sed -n 's/^.*(\(RUNPATH\|RPATH\)).*: \[\(.*\)\]$/\1 \2/p'; }
+
+t_case "a staged library that searched the build tree for libdnnl.so.3 searches \$ORIGIN instead, and its other entries stay"
+t_needs cc command -v cc
+t_needs readelf command -v readelf
+t_needs patchelf command -v patchelf
+t_needs "real symlinks (ln -s copies under Git Bash)" t_posix_symlinks
+_tree "${work}/b5"
+mkdir -p "${work}/o5/lib"
+_p5="${work}/b5/Release/dnnl/install"
+_elf "${work}/o5/lib/libonnxruntime_providers_dnnl.so" "-Wl,-rpath,${_p5}/lib:/opt/keep" -Wl,--enable-new-dtags
+_elf "${work}/o5/lib/libonnxruntime.so.1.31.1" "-Wl,-rpath,${_p5}/lib" -Wl,--disable-new-dtags
+_elf "${work}/o5/lib/libother.so" "-Wl,-rpath,/opt/keep" -Wl,--enable-new-dtags
+_other="$(cksum < "${work}/o5/lib/libother.so")"
+t_assert_eq 0 "$(t_rc stage_onnx_dnnl_runtime "${work}/b5" Release "${work}/o5")"
+t_assert_eq 'RUNPATH $ORIGIN:/opt/keep' "$(_run_path "${work}/o5/lib/libonnxruntime_providers_dnnl.so")"
+t_assert_eq 'RPATH $ORIGIN' "$(_run_path "${work}/o5/lib/libonnxruntime.so.1.31.1")" "a DT_RPATH stays a DT_RPATH"
+t_assert_eq "${_other}" "$(cksum < "${work}/o5/lib/libother.so")" "a library that never named the build tree keeps its bytes"
+
+t_case "a repacked DNNL wheel's libraries search \$ORIGIN, never the build tree a bundle cannot carry"
+mkdir -p "${work}/dist5" "${work}/w5/onnxruntime/capi"
+_elf "${work}/w5/onnxruntime/capi/onnxruntime_pybind11_state.so" "-Wl,-rpath,${_p5}/lib" -Wl,--enable-new-dtags
+: > "${work}/w5/onnxruntime/capi/libonnxruntime_providers_dnnl.so"
+"${PY}" -I -c 'import pathlib, sys, zipfile
+root = pathlib.Path(sys.argv[2])
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and not p.name.endswith(".c"): z.write(p, p.relative_to(root).as_posix())' "${work}/dist5/onnxruntime_dnnl-1.31.1-py3-none-any.whl" "${work}/w5"
+t_assert_eq 0 "$(t_rc add_onnx_dnnl_runtime_to_wheels "${work}/dist5" "${work}/b5" Release "${PY}")"
+mkdir -p "${work}/x5"
+"${PY}" -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "${work}/dist5/onnxruntime_dnnl-1.31.1-py3-none-any.whl" "${work}/x5"
+t_assert_eq 'RUNPATH $ORIGIN' "$(_run_path "${work}/x5/onnxruntime/capi/onnxruntime_pybind11_state.so")"
+t_assert_ok test -s "${work}/x5/onnxruntime/capi/libdnnl.so.3"
+
 t_case "the native build, its free-threaded twin and the install tail all call the DNNL staging"
 t_assert_contains "$(cat "${LIB}/../30-build-native.sh")" 'add_onnx_dnnl_runtime_to_wheels "${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}/dist"'
 t_assert_contains "$(cat "${LIB}/common.sh")" 'add_onnx_dnnl_runtime_to_wheels "${build_dir}/${config}/dist"'

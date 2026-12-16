@@ -416,9 +416,6 @@ budget respected, no-op when ample, protected slugs, never aborts under
 
 ### 3.2 In-stage disk watchdog and the runtime-lane gate (B2)
 
-Landed 2026-09-01, after the r2 rebuild died with `no image was built` on the
-amd64 wrapper export.
-
 **What actually happened.** `_chain_stage_disk_guard` runs *between* stages
 only. The runtime lane is ONE stage that contains three per-arch wrapper builds,
 so nothing sampled disk inside it. The evidence from
@@ -430,20 +427,15 @@ so nothing sampled disk inside it. The evidence from
 | 02:55–03:23 | 88 → **4 G** | amd64 wrapper build + export, no sampling at all |
 | 03:23:12 | 4 G | `level=fatal msg="no image was built"` → push fails 4× → `Arch amd64 failed during build` |
 
-`grep -c disk-guard` over the whole log returns **0**. The last *measured*
-headroom was comfortable; the drain happened entirely inside the stage that
-followed.
+The log has no `disk-guard` line: the drain happened inside the next stage.
 
 **The watchdog.** `_chain_disk_watch_start` backgrounds
 `_disk_guard_watch_loop` for the duration of the runtime helper and
 `_chain_disk_watch_stop` reaps it on **both** the success and the failure path.
 Each tick:
 
-* logs `[disk-watch] <N>G free on <dir>` — an unconditional sample, so the
-  chain log alone reconstructs the disk trajectory of a finished run. This is
-  also what makes an *external* reclaim visible: the two large mid-run jumps in
-  the r2 CSV (+138 G at 02:03, +271 G at 03:25) were operator prunes in another
-  terminal and left no trace anywhere in the chain's own log;
+* logs `[disk-watch] <N>G free on <dir>`, so the chain log alone shows the
+  disk trajectory, external reclaims included;
 * below `CROSS_DISK_GUARD_GB` it calls the same `_disk_guard_trim_cache_export`
   as § 3.1 — keep-floor and all — and then `_disk_guard_reclaim_record`, which
   emits exactly one `[disk-reclaim]` line per reclaim **including the reclaim
@@ -484,8 +476,7 @@ in-stage watch threshold instead of trimming mid-run.
 
 Measured (CON141): the 2026-10-20 3-arch run went 456 → 80 G (376 G), amd64 alone
 on 2026-10-21 299 → 134 G (165 G), and the 2026-10-22 rerun, with every wrapper
-local, 289 → 93 G (196 G). A fresh 3-arch run needs 415 G, that rerun 265 G. The
-old gate asked for 120 G once and passed the 289 G entry.
+local, 289 → 93 G (196 G). A fresh 3-arch run needs 415 G, that rerun 265 G.
 
 The same gate (`linux/scripts/lib-chain-runtime-disk.sh`) sizes the lane's concurrent wrapper builds. `RUNTIME_BUILD_JOBS` (default 1, in turn) asks for up
 to that many, never more than the arches. The sum above is the end state whatever the order, so concurrency adds
@@ -512,12 +503,8 @@ stops the lane at its start. A refused `rmi` is a `WARN`, never a failure.
 The resource summary's `samples below N GB free disk` uses the disk-watch floor
 (`CROSS_DISK_GUARD_GB`) as N, so `0` there means the lane never reached the trim.
 
-The start-of-run preflight gained the same term as an **advisory** warning on
-top of its existing `need_gb`, for the same reason: at chain start the earlier
-stages' consumption is still unknown, so the honest enforcement point is lane
-entry, where free space is actually measured against what is about to be spent.
-The r2 run would have been refused at 02:55 with 88 G — hours before it died,
-and after a trim that might have rescued it.
+The start-of-run preflight only warns about the same term: lane entry is where
+free space is measured against what is about to be spent.
 
 
 ### 3.2.1 The buildkit-store fallback (DISK1)
@@ -707,11 +694,28 @@ still listed after its own `rmi` joins the protected set rather than staying the
 head of the list forever — the same spin the cache-export victim loop guards
 against.
 
-**The give-up warning names the store it did not look in.** When nothing was
-reclaimable, `[disk-reclaim]` now adds how many tagged images the store holds and
-says *stop the lane, then reclaim* — because "NOTHING was reclaimable" read like
-an environment limit when it was a coverage gap. `linux/host-config/prune-safe.sh`
-remains the operator-facing tool for the BuildKit half.
+When nothing was reclaimable, `[disk-reclaim]` also counts the store's tagged
+images and says *stop the lane, then reclaim*. `linux/host-config/prune-safe.sh`
+remains the operator tool for the BuildKit half.
+
+### 3.2.3 The pre-stage gate aims at the measured need
+
+The guard after a stage aims at `CROSS_DISK_GUARD_GB`, blind to what the next
+stage spends: media once started with room and ended nearly full.
+`_chain_pre_stage_disk_gate` runs before every stage but the runtime lane.
+
+After a stage, `_chain_stage_disk_record` takes the free space at its start, subtracts the
+lowest sample the resource monitor took meanwhile (or the end state), and
+appends the drop to `$XDG_STATE_HOME/kataglyphis/chain-stage-disk-need.tsv`,
+keyed by stage and arch set. The need is the largest of the last five drops,
+plus `CROSS_DISK_GUARD_GB`.
+
+Below the need, the gate reclaims as the guard after a stage does: images, then
+cache exports by age with the same protected slugs, then the store. Still short,
+it refuses the stage before it starts. `FORCE_LOW_DISK=1` is the only override,
+and `DISK_PREFLIGHT=0` turns the gate off. A stage with no recorded drop starts
+and records one. Not covered: the stages the per-arch pipeline takes, and a drop
+the in-stage watch hid by trimming, which records low.
 
 ### 3.3 Runtime-failure summary (B3)
 
@@ -1157,7 +1161,7 @@ The targets whose recommendation needs more than a table cell.
 
 #### **rustc** (gst-plugins-rs, the monorepo's Rust)
 
-**The one genuine win — and it was taken on 2026-08-27.** It is also the one that broke: sccache's server died mid-compile in three separate rounds ("Failed to send/receive data from server", "No such file or directory" on trivial crates), each time killing an otherwise-green gstreamer build at 99 %. That signature was root-caused on 2026-08-26 and it was never about Rust: the server is located by a fixed TCP port, which is not container-local, so concurrent BuildKit steps reached each *other's* server — one that cannot see their files. `SCCACHE_SERVER_UDS` took the media stage from 2359 sccache faults to zero (it then regressed on 2026-08-30 and was re-fixed on 2026-09-05 — [why](#the-server-address-must-be-exported-where-the-compiles-run)), so Rust caching came back, pointed at the guarded launcher rather than bare sccache (`build-gstreamer-monorepo.sh:647-659`); a server hiccup now costs hits, not a build at 99 %. The preconditions this section used to prescribe are already unconditional in code: `SCCACHE_IDLE_TIMEOUT=0` (`compiler-cache.sh:129`, `common.sh:390` — the Windows-lane forensics traced all-zero end-of-vertex stats to the server idle-exiting at 600 s), `SCCACHE_ERROR_LOG` (`compiler-cache.sh:135`, `common.sh:434`), and `sccache --show-stats` printed **to stderr**, the stream buildkit's 2 MiB step-log clip never cuts. **What is still open is the measurement:** two consecutive green cross-arch media runs with a non-zero *Rust* hit rate. Until those are on the board the re-enable is shipped but unproven — judge it by the stats line, not by the flag (§ 7).
+**The one genuine win, and it is taken.** It is also the one that broke: the server died mid-compile ("Failed to send/receive data from server") because concurrent BuildKit steps reached each other's server on the fixed TCP port, which cannot see their files. `SCCACHE_SERVER_UDS` ended that ([why](#the-server-address-must-be-exported-where-the-compiles-run)). Rust now points at the guarded launcher, so a server hiccup costs hits, not a build. `SCCACHE_IDLE_TIMEOUT=0`, `SCCACHE_ERROR_LOG` and `sccache --show-stats` on stderr are unconditional in code. **Still open is the measurement:** two consecutive green cross-arch media runs with a non-zero Rust hit rate. Judge it by the stats line, not by the flag (§ 7).
 
 #### **nvcc / hipcc**
 
@@ -1395,19 +1399,20 @@ The rules:
    looks like a bad key against that floor first. Tiers, figures and the two incidents:
    [`windows-build-resources.md` § The Windows cache, tier by tier](windows-build-resources.md#the-windows-cache-tier-by-tier).
 
+### The no-cache flag empties cache mounts
+
+BuildKit 0.35 gives each cache mount a `--no-cache` build touches a new, empty record
+for the same id, read-only mounts too. So no hub build passes the flag over a Dockerfile
+with a cache mount. Such a Dockerfile declares `ARG FRESH_RUN_ID`, without a default, in each
+root stage that leads to a RUN. Unset, it keys nothing. A fresh run sets it, so every RUN after
+it runs again; a COPY layer stays content-addressed. `append_fresh_run_args` and
+`Get-BkFreshRunArguments` choose the ARG or the flag per Dockerfile. The `no-cache-guard`
+gate holds both rules.
+
 ## The rules as AGENTS.md carried them, with their reasons
 
-Moved out of `AGENTS.md` on 2026-09-15. Apart from this heading, only its code
-pointers and counts have changed since. The
-RULES stay there, in four lines each; what is below is the evidence for them --
-which file lists, which commits, which measured failure -- and it belongs with
-the tiers rather than in a guardrails file.
-
-Full map: `docs/linux-build-basics.md` § Caching Layers. Toggles: `USE_CCACHE`,
-`USE_SCCACHE`, `USE_LLD` accept `0/false/no/off` to disable (since 2026-08-08 —
-previously ONLY the literal `false` worked and `USE_CCACHE=0` was silently
-ignored); `ENABLE_SCCACHE_RUST`/`ENABLE_SCCACHE_CUDA` are strict `0/1`.
-The rules: [§ Caching discipline](#caching-discipline). Their evidence:
+Moved out of `AGENTS.md` on 2026-09-15: the evidence for the rules in
+[§ Caching discipline](#caching-discipline):
 
 - `Dockerfile.base` mounts a traced per-file closure (A1, 52cd2d2). The verify layer of
   `Dockerfile.toolchain` still binds `01-core` and `02-toolchain` whole, so an edit there re-runs
@@ -1425,8 +1430,8 @@ The rules: [§ Caching discipline](#caching-discipline). Their evidence:
 
 | Knob | Default | Effect |
 |---|---|---|
-| `NO_CACHE=1` | unset | `--no-cache`; also disables T2 and T3 entirely |
-| `RUNTIME_NO_CACHE=1` | unset | `--no-cache` on just the runtime package + wrapper builds (and the `export` build below) |
+| `NO_CACHE=1` | unset | a [fresh run](#the-no-cache-flag-empties-cache-mounts); also disables T2 and T3 entirely |
+| `RUNTIME_NO_CACHE=1` | unset | a fresh run of just the runtime package + wrapper builds (and the `export` build below) |
 | `RUNTIME_WHEELS_SOURCE` | `auto` (= `image`) | `export`: the wrapper mounts a small directory staged from the android image before the package build, so it no longer needs the ~12.7 GB android snapshot in the BuildKit store; a prune after the package build then costs nothing. Only the torch RUN's key changes; the lib is outside every closure ([both paths](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)) |
 | `NO_CACHE_EXPORT=1` | unset | drops everything registry-facing (T3, and T4 when enabled); keeps T2 |
 | `CROSS_NO_LOCAL_CACHE_EXPORT=1` | unset (set by the disk guard) | stop *writing* T2; still read it |
@@ -1455,10 +1460,8 @@ The rules: [§ Caching discipline](#caching-discipline). Their evidence:
 | `WEB_LANE_TOOLS_CACHE` | `on` | `refresh` rebuilds past the web-lane tool cache and re-stores; `off` bypasses it (§ 1.2) |
 | `HAILO_NESTED_CACHE` | `carry` | `off` builds the protobuf that HailoRT's configure compiles under `env -i` without the cache, as before 2026-09-24 ([two switches](hailo-support.md#the-nested-build-cache-and-pyhailort-two-switches)) |
 
-`CROSS_REGISTRY_CACHE` is deliberately **not** in this table. The T4 pilot knob
-was written and reverted, nothing in `cross-stage-build.sh` reads it, and
-listing it beside live knobs is how an operator ends up setting a no-op. § 4.5
-keeps the design.
+`CROSS_REGISTRY_CACHE` is deliberately not in this table: the T4 pilot knob was
+reverted and nothing reads it. § 4.5 keeps the design.
 
 ---
 
@@ -1493,33 +1496,22 @@ hits or the whole build. Two classes must both bypass to a direct compiler run:
 - `sccache: encountered fatal error` — the CMake `TryCompile` ENOENT class.
 - `sccache: error: failed to execute compile` with `caused by: Failed to send
   data to or receive data from server` — the sccache **server** died mid-build.
-  Observed live on the first F2 media validation build (2026-08-30); the
-  launcher did not classify it as sccache-internal, handed it to ninja as a real
-  compiler failure, and killed the TVM step.
 
 A real compiler error must pass through untouched (the compiler is never
 re-run), and a clean compile passes through. `test-sccache-launcher.sh` pins
 every case.
 
 Native preflight fixture compiles also resolve this guarded launcher through
-`common.sh`; a bare `sccache cc` or `sccache c++` bypasses the policy even when
+`common.sh`. A bare `sccache cc` or `sccache c++` bypasses the policy even when
 the daemon starts. Their captured C/C++ commands retain cache statistics and raw
 compiler status. The temporary-file cache failure has separate routing controls
 in `test-isolated-helper-cache.sh`; those controls do not measure cache hits.
 Required environment setup retains an explicit raw-status guard before launcher
 resolution. `test-compiler-cache-launcher.sh` checks that policy with canonical
-scan roots and a planted bare call, so a literal `tests/..` prefix cannot make
+scan roots and a planted bare call. A literal `tests/..` prefix thus cannot make
 its production-path scan pass without observations. Its fake subshell-loss
-control injects then clears inherited socket/port values only in its own child;
-the real parent cache address and statistics remain available.
-
-**A bypass shows up in the logs.** The first bypass of a build prints a `::warning`
-annotation that names the server. Each bypass also appends a line to
-`${TMPDIR:-/tmp}/sccache-fallbacks.log`. `cmake_build_main` clears that file before
-its build. It calls `dump_compiler_cache_stats` at the job end, also when the build
-fails. The dump counts the lines and clears them, so a job that ran uncached says how
-many compiles did. It also prints `Cache size` beside `Max cache size`. Read the two
-against each other before changing `SCCACHE_CACHE_SIZE`.
+control injects then clears inherited socket/port values only in its own child.
+The real parent cache address and statistics remain available.
 
 **The launcher is a bash script (2026-10-21).** dash drops every variable whose
 name is not a shell identifier before it runs a child, so under `#!/bin/sh` cargo's
@@ -1534,6 +1526,41 @@ Off Windows, with `COMPILER_CACHE=sccache`, it now sets the guarded launcher
 beside it in the hub (`linux/scripts/01-core/sccache-launcher.sh`), which runs
 sccache from `PATH`. ccache and Windows keep their bare binary, and
 `test-cmake-cache-launcher.sh` pins all three.
+
+### What counts as a bypass
+
+A bypass is an object the compiler wrote after sccache failed twice: a lost cache
+entry. The launcher then runs the compiler itself, and two outcomes lose nothing,
+so they are not counted:
+
+- **The compiler fails too.** The input was bad, as a configure probe's often is.
+- **The call succeeds but writes no `-o` object.** It was a query: meson's
+  `find_library` runs `cc testfile.c -o output.obj -c --print-search-dirs`, and
+  sccache fails with `failed to zip up compiler outputs`.
+
+Each bypass appends `<object> :: <sccache's last error line>` to
+`${TMPDIR:-/tmp}/sccache-fallbacks.log`; the first also prints a `::warning` that
+names the server. `cmake_build_main` clears the file before its build.
+`dump_compiler_cache_stats` names each line, clears the file and **returns 1**,
+as it does when sccache's `cache_read_errors` is above zero. The media EXIT trap
+(`_media_exit_cache_report`) and `cmake_build_main` turn that into a red step; a
+failed build keeps its own status. Nothing is budgeted or allowlisted.
+
+sccache's other `Cache errors` do not fail a step. They are calls its preprocessor
+rejected, such as a probe for a missing header or for a flag GCC lacks, and fatal
+errors, which the bypass rule covers. All are failing compiles, which sccache
+never stores. One amd64 media log had 33, 6 and 25 of them in the onnxruntime,
+openvino and gstreamer steps, beside 45, 9 and 129 failed configure checks.
+CMake's `try_compile` reaches the launcher through the exported
+`CMAKE_<LANG>_COMPILER_LAUNCHER`. The same log's 16 "ran without the cache" lines
+came from the old rule, which counted every second failure: on the host, the old
+launcher counted meson's query and a failing input, and the new one counts
+neither.
+
+Not covered: a probe that sccache's preprocessor rejects but the bare compiler
+accepts still reads as "not found"; a bypass with no `-o` is always counted.
+
+Read `Cache size` beside `Max cache size` before changing `SCCACHE_CACHE_SIZE`.
 
 ### Disabled caching and the error log
 
@@ -1574,56 +1601,21 @@ covers both modes and every log case. Its read-only log case depends on the uid,
 run the suite as uid 1001 as well as root. `test-compiler-cache.sh` checks the
 Dockerfile step.
 
-### What was measured about the ENOENT class
+### The ENOENT class and the single retry
 
-From the 2026-09-01 run, 3062 bypasses:
-
-* **2952x** `sccache: encountered fatal error` + `failed to spawn <compiler> …
-  No such file or directory (os error 2)`, on sccache's OWN `-E` preprocessor
-  pass. It is **intermittent** (~10–40% of compiles) and appears **in the
-  heavily parallel steps only**. The compiler path is absolute, the cwd is a
-  **live build dir**, and the direct fallback of that same argv **succeeds right
-  after** — so neither a missing compiler nor sccache's scrubbed env explains it.
-* **110x** `sccache: error: failed to execute compile` + `Failed to send data to
-  or receive data from server` — the sccache server died mid-build.
-
-Root cause **FOUND 2026-09-05**, and it is not inside sccache's spawn at all: the
-client was addressing another container's server. See
+Most measured bypasses were `sccache: encountered fatal error` with `failed to
+spawn <compiler> … No such file or directory (os error 2)`, on sccache's own `-E`
+pass. They came in the parallel steps only, and the direct run of the same argv
+succeeded. A few were `failed to execute compile` after the server died. The cause
+was a client that addressed another container's server; see
 [the server address section](#the-server-address-must-be-exported-where-the-compiles-run).
 
-### The single retry (2026-09-03)
-
-Because the direct fallback of the same argv succeeds immediately afterwards,
-the launcher **retries once** before giving up the cache entry. A bypass was
-never a correctness problem — it compiles fine, it just discards the cache, and
-that is the entire cost of this bug.
-
-The retry is bounded: a second sccache-internal failure falls through to the
-direct compile exactly as before, and a real compiler error surfacing on the
-retry is handed back untouched rather than re-run.
-
-#### The retry's own measurement — ANSWERED, and the answer is negative
-
-The retry doubles as the experiment: `retry succeeded (cache kept)` versus
-`failed twice` in a build log says directly whether the class is transient. That
-count was taken on the 2026-09-03 media-arm64 build and the question is
-**answered — do not re-run it**:
-
-| outcome | count |
-|---|---|
-| `retry succeeded (cache kept)` | **27** |
-| `failed twice` | **514** |
-
-**The retry stays** — it costs nothing and 27 recovered entries are 27 recovered
-entries — but it is a mitigation, not the fix.
-
-**Read that table by STEP, not as one rate (2026-09-05).** Splitting the same log
-by BuildKit vertex dissolves the "5%": every one of the 514 sits in `#24` (litert,
-364), `#34` (ORT genai, 100) and `#45` (pyav, 50), and all 27 recoveries sit in
-`#29` (TVM) — which has no failures of the other kind at all. Four containers,
-each all-or-nothing, not one population recovering 5% of the time. A per-request
-property inside one server cannot produce that segregation; a per-CONTAINER one
-does, which is what the next section shows it was.
+The launcher retries once before it gives up the cache entry. A second sccache
+failure falls through to the direct run, and a real compiler error on the retry
+is handed back without a re-run. The retry is a mitigation, not the fix: one
+media-arm64 log had 27 recovered entries against 514 double failures, and each
+step was all one kind, which points at the container and not at the request.
+Do not re-run that measurement.
 
 ### The server address must be exported where the compiles run
 
@@ -1833,9 +1825,8 @@ unset and asserts the ENV equals what it produces — plus a second assertion th
 neither value sits under `/workspace`. Drift on either side fails the suite.
 
 **The caps and server knobs (2026-09-28).** `Dockerfile.package` now also repeats
-base's `CCACHE_MAXSIZE=30G`, `SCCACHE_CACHE_SIZE=30G`, `SCCACHE_IDLE_TIMEOUT=0` and
-`SCCACHE_ERROR_LOG=/tmp/sccache.log`. Until then the published `:latest` (v0.0.28)
-carried only the two dirs, so every consumer's sccache ran with its 10 GiB default.
+base's `CCACHE_MAXSIZE`, `SCCACHE_CACHE_SIZE` ([the cap](#the-compiler-cache-cap)), `SCCACHE_IDLE_TIMEOUT=0` and
+`SCCACHE_ERROR_LOG=/tmp/sccache.log`.
 `test-compiler-cache.sh` asserts the four equal base's. `SCCACHE_CONF` stays out on
 purpose: it changes nothing while `SCCACHE_DIR` is set (see below). A uid that cannot
 open the shipped log gets a per-user one from the launcher, as
@@ -1854,10 +1845,9 @@ metadata is rewritten.
 Hailo fold-in, 2026-09-20): the Hailo `RUN` in `Dockerfile.torch` builds HailoRT,
 pyhailort, libzmq and TAPPAS on the `ccache-<arch>` and `sccache-<arch>` cache mounts.
 The paragraph above says nothing after the package ENV does; that stopped being true
-there. Base's caps do not reach that `RUN` either, for the same rootfs-handoff reason,
-so `compiler-cache.sh`'s 10G defaults applied. An sccache server trims its directory to
-its own cap on its first compile (the design probe of 2026-09-23 saw an 8 MiB cap cut a
-41 MiB directory to 8 MiB), and `ccache -M 10G` rewrote the shared `ccache.conf`. The
+there. Base's caps do not reach that `RUN` either, for the same rootfs-handoff reason.
+An sccache server trims its directory to its own cap on its first compile, and `ccache -M`
+rewrites the shared `ccache.conf`, so a smaller cap there shrinks the shared cache. The
 `RUN` mounts `sccache-${TARGETARCH}` and `ccache-${TARGETARCH}`, the ids every cross
 stage mounts for the arch `CROSS_BUILD_PLATFORM` names. On that arch the Hailo `RUN`
 shares the chain's own cache and could shrink it: amd64 on the cross host, arm64 on the
@@ -1876,8 +1866,8 @@ published `:latest` on 2026-09-28 with `sccache --show-stats`:
 | --- | --- |
 | `SCCACHE_DIR` | 10 GiB |
 | `SCCACHE_DIR` + `SCCACHE_CONF` | 10 GiB |
-| `SCCACHE_CONF` alone | 30 GiB (the file) |
-| `SCCACHE_DIR` + `SCCACHE_CACHE_SIZE=30G` | 30 GiB |
+| `SCCACHE_CONF` alone | the file's `size` |
+| `SCCACHE_DIR` + `SCCACHE_CACHE_SIZE` | `SCCACHE_CACHE_SIZE` |
 
 The rest of the file still applies: with `SCCACHE_DIR` set, a test file's `[dist]` scheduler reached
 the server while its `[cache.disk]` `dir` and `size` did not (sccache 0.18.0 in `:latest`,
@@ -1888,11 +1878,17 @@ Base's ENV and `compiler-cache.sh` always set `SCCACHE_DIR`, so the baked
 What applies is sccache's env default: preprocessor-cache mode **on**, with
 `file_stat_matches = false` and `hash_working_directory = true`. The chain's entry
 points turn the mode off with `SCCACHE_DIRECT=false`; the shipped image sets no
-`SCCACHE_DIRECT`, so a consumer runs with the mode on. Since 2026-09-24 the Hailo `RUN` passes `SCCACHE_CACHE_SIZE=30G` and
-`CCACHE_MAXSIZE=30G`, and `tests/test-hailo-build.sh` pins them to `Dockerfile.base`;
-its `[CACHE] hailo/<phase>` lines print `cap=30 GiB`. `compiler-cache.sh` keeps its 10G
-defaults: changing them is an `01-core` edit, which re-keys the chain from the compiler
-stage.
+`SCCACHE_DIRECT`, so a consumer runs with the mode on.
+
+### The compiler cache cap
+
+`compiler-cache.sh`'s `:=` defaults own the one cap, 48G, of `CCACHE_MAXSIZE` and
+`SCCACHE_CACHE_SIZE`. `Dockerfile.base` (ENV and `config.toml` `size`),
+`Dockerfile.package`, the Hailo `RUN` and `base-image.sh`'s fallback repeat it;
+`test-compiler-cache.sh` and `test-hailo-build.sh` fail on a copy that differs.
+At 30G the amd64 mount filled and LRU evicted objects the next run compiled again
+([why](#a-full-cache-that-misses-is-a-cap-below-the-working-set)). Read a mount's size with
+`buildctl du` before changing the cap; the edit to `Dockerfile.base` rebuilds the whole chain once.
 
 ## Keeping the compiler cache across CI runs
 
@@ -2046,7 +2042,7 @@ Tests: `linux/scripts/tests/test-image-env.sh`; mutations `dockerfile-lint.image
 
 ## The shared S3 level
 
-**Since 2026-10-17 the Linux chain's sccache RUNs can use the shared S3 bucket as a second
+**The Linux chain's sccache RUNs can use the shared S3 bucket as a second
 level behind their disk cache mount** (`SCCACHE_MULTILEVEL_CHAIN=disk,s3`). It is the
 bucket the Windows chain uses: Garage on the VPS, reached over WireGuard
 ([`linux/sccache-s3/README.md`](../linux/sccache-s3/README.md)). One host's compiles are then
@@ -2062,17 +2058,14 @@ layer:
 - `_cross_build_append_sccache_s3_secret` (`cross-stage-build.sh`) passes the host's
   `~/.config/kataglyphis/sccache-s3.env` as `--secret id=sccache_s3,src=…` when it is mode 600,
   names the bucket, the endpoint and both key halves, and the endpoint takes a TCP connection
-  within 2 s on one of `SCCACHE_S3_PROBE_TRIES` (3) tries, a second apart; one try lost a whole
-  stage's level to a WireGuard re-handshake on 2026-10-28. An endpoint that still takes no
+  within 2 s on one of `SCCACHE_S3_PROBE_TRIES` (3) tries, a second apart. An endpoint that still takes no
   connection is polled every 5 s for `KATAGLYPHIS_SCCACHE_S3_HOST_WAIT` seconds (120 by default). Then the
   build stops and names the endpoint's host:port, the wait and the opt-out. A file that is
   readable by others or lacks a name stops the build too, and names the fix. With no host file
   (CI, other hosts) the stage builds on disk alone. Each stage's log says
   `sccache levels: disk -> s3 <host:port>`. `KATAGLYPHIS_SCCACHE_S3=off` is the only opt-out, for
   a run, and `KATAGLYPHIS_SCCACHE_S3_FILE` names another file. The runtime lane's wrapper
-  build (`_runtime_build_wrapper`, `runtime-build-fns.sh`) calls it too, since 2026-10-21: before,
-  `Dockerfile.torch`'s HailoRT RUN had only its cachemount, which a `buildctl prune` between runs
-  empties, and arm64 recompiled HailoRT under QEMU with 0 hits, about 32 minutes a run.
+  build (`_runtime_build_wrapper`, `runtime-build-fns.sh`) calls it too.
 - A secret is not part of any cache key, while an ARG in scope re-keys every RUN after it.
   On this lane the T2/T3 caches (§ 1) cross hosts and runs, so an endpoint ARG would split
   them by network. The secret also keeps the endpoint out of the image history.
@@ -2094,9 +2087,7 @@ layer:
 - **The same file works outside BuildKit.** Any container whose compiles start the server
   through `ensure_sccache_env` or `setup_sccache` joins the level when the file sits at
   `/run/secrets/sccache_s3` (`SCCACHE_S3_SECRET_FILE` names another path). A host with no mount reads `~/.config/kataglyphis/sccache-s3.env` instead (`KATAGLYPHIS_SCCACHE_S3_FILE` names another). Call
-  `sccache_s3_drain` before the container exits. OmniAccelerANT's local Linux lanes bind it
-  there, and a native lane with both local caches deleted hit 99.76 % from the bucket
-  (2026-10-17).
+  `sccache_s3_drain` before the container exits.
 
 **Every such RUN ends with `bash /opt/scripts/core/sccache-s3-level.sh drain`.** sccache
 writes level 0 inside the compile and level 1 in a background task (`multilevel.rs`,
@@ -2106,24 +2097,19 @@ writes, as `Wait-SccacheUploadDrain` does on Windows, and gives up after 600 s
 (`SCCACHE_S3_DRAIN_TIMEOUT`) with a warning; a later build uploads the rest. Without a socket it
 asks nothing, since asking would start a server. It exits 1 only when the S3 check below fails.
 
-**The drain is also each RUN's measurement** (2026-10-26). It first prints the server's totals,
+**The drain is also each RUN's measurement.** It first prints the server's totals,
 `sccache-stats| <n> requests, <n> hits, <n> misses, <n> errors, <n> not cacheable`, so a step
 whose compiles never reached sccache shows a request count far below its compile lines. When a
 level-1 write failed, it prints the last level, S3 or write lines of `SCCACHE_ERROR_LOG`, or says
-the log names no reason; the 2026-10-26 chain logged `3 written, 9 failed of 12` and nothing else.
+the log names no reason.
 
-**emcc goes through sccache like every other compiler.** emcc passes
-`-Xclang -iwithsysroot/include/fakesdl` on every compile, and mozilla's sccache refuses that
-argument, so each call was non-cacheable. The images install the hub's build, which parses it
-([`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)). `40-build-wasm.sh` sets
-`EM_COMPILER_WRAPPER` to `compiler_cache_launcher`'s answer, so the objects go to the disk level and
-the shared S3 level, and the drain's `sccache-stats|` line measures the RUN. The earlier ccache
-archive in the bucket (`ccache/onnxruntime-web-<ORT_VERSION>.tar.gz`) is no longer read.
+**emcc goes through sccache like every other compiler.** The images install the hub's build
+([`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)), whose patches let sccache
+cache emcc ([layering](#emcc-and-em-behind-the-launcher)). The objects go to the disk level and the
+shared S3 level, and the drain's `sccache-stats|` line measures the RUN.
 
-**A failed write is re-put from the disk level** (2026-10-29). sccache does not retry a level-1
-write: the 2026-10-29 arm64 GStreamer RUN lost 3 of 232 objects to `write close failed Unexpected
-(temporary) at write => send http request`, and each stayed on the disk mount alone, where the next
-`nerdctl system prune` drops it. The drain now reads the paths the server log names
+**A failed write is re-put from the disk level.** sccache does not retry a level-1 write, so a
+failed one stays on the disk mount alone, where the next `nerdctl system prune` drops it. The drain reads the paths the server log names
 (`service=s3 name=sccache path=a/3/3/<key>`), finds each on the disk level (a compile object sits at
 `<k0>/<k1>/<key>` there, one directory less than in S3; the preprocessor cache keeps its full
 `preprocessor/<k0>/<k1>/<k2>/<key>` on both), and PUTs it with a SigV4 request from the standard library
@@ -2144,6 +2130,37 @@ objects never failed. When the log names fewer writes than the stats' `write_fai
 prints `the server log names <n> of <m> failed write(s)` and the S3 check fails, even if every
 named one went up. sccache 0.21's S3 operator has no retry layer, so one transient error (a 503,
 a timeout, a reset connection) under a compile burst loses the write for good.
+
+### emcc and em++ behind the launcher
+
+ORT Web reaches the cache two ways, and each covers compiles the other cannot:
+
+- **The CMake launcher in front of em++**, exported by `compiler_cache_launcher_env` as for every
+  build. The hub sccache's patch `0003` detects em++ and keys it by both Emscripten's and its clang's
+  version, so the media stage also proves that patch.
+- **`EM_COMPILER_WRAPPER` under emcc.** It alone caches the system libraries emcc builds when it
+  links, on the fresh emscripten cache each media build starts with.
+
+`sccache-launcher.sh` clears `EM_COMPILER_WRAPPER` for an emcc or em++ it wraps. Otherwise a parallel
+build hangs: the em++ compiles hold every server job token while emcc's inner calls wait for one.
+
+emcc batches a system library's files into one clang call, which sccache does not cache. Unbatched
+(`EMCC_BATCH_BUILD=0`) they all hit, yet run slower, so batching stays on. Neither is a
+[bypass](#what-counts-as-a-bypass).
+
+### Seeding the bucket from a Linux host
+
+The disk level is the cachemount `sccache-<arch>`, so
+`linux/host-config/seed-sccache-s3.sh` runs one build per arch, with it read-only.
+
+- `<k0>/<k1>/<key>` on disk is `<k0>/<k1>/<k2>/<key>` in S3; the preprocessor cache keeps its
+  path. `preseed/`, `bazel/` and `.sccache_check` stay out.
+- What the bucket holds at that size is skipped.
+- curl's `--aws-sigv4` PUTs 1000 objects per process.
+- A fresh `SEED_RUN_ID` re-runs the RUN. `--no-cache` would empty the cachemount.
+
+Past half the evictor's `CAP_GB` it needs `--allow-large`: eviction would push out
+other hosts' objects. It refuses beside a build, or without a filled cachemount.
 
 ### The S3 level check
 
@@ -2230,7 +2247,7 @@ Rules for the compiler-cache launchers, probes and fixtures. Each item is one ru
 - Compiler-cache activity probes count only aggregate integer counters. Rates, timings, error rows and language subtotals must not manufacture or erase activity. Preserve raw stats failures and keep diagnostic evidence separate from full compiler/image acceptance.
 - Standalone HailoRT starts its shared cache session before configure, prints stderr counters after compilation and drains before success cleanup. Wiring tests do not prove hits.
 - Torchvision ROCm wires only its build-venv host CXX through the reviewed PyTorch patch and an explicit launcher path. Keep CC/CXX as real compilers for ABI probes, leave the HIP compiler separate, and mount the patch only in the torchvision RUN.
-- Retained cache-log exports never use `--no-cache`, including read-only mounts: BuildKit can reset their cache associations before the copy. Consume a per-run ARG nonce instead. The standalone OpenCV GStreamer plugin reports its own sccache counters and completes the server before deleting its source. Do not start a truncating session over the preceding GStreamer log.
+- Retained cache-log exports never use `--no-cache` ([why](#the-no-cache-flag-empties-cache-mounts)). Consume a per-run ARG nonce instead. The standalone OpenCV GStreamer plugin reports its own sccache counters and completes the server before deleting its source. Do not start a truncating session over the preceding GStreamer log.
 - OpenCV's classic FindCUDA uses `opencv-cuda-cache.sh` through its executable and environment APIs. Keep the companion and reject a configured cache or generated CUDA object rule that bypasses it. Name the toolkit root through `CUDA_TOOLKIT_ROOT`, never `-DCUDA_TOOLKIT_ROOT_DIR`, and preserve the libcuda stub, the target host compiler and the architecture list.
 
 ## The CPython sysconfig names no launcher

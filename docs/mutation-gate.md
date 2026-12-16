@@ -5,8 +5,7 @@ SPDX-License-Identifier: MIT
 
 # The mutation gate
 
-Part of [Code quality tooling](code-quality-tooling.md). The sections below moved here
-from that page. Its headings stay behind as pointers, so existing links keep working.
+Part of [Code quality tooling](code-quality-tooling.md).
 
 ## The mutation gate (`mutations`)
 
@@ -14,6 +13,8 @@ from that page. Its headings stay behind as pointers, so existing links keep wor
 slug `mutations`. For each recorded entry it makes a literal edit that **neuters
 one guarantee**, runs the named test, and requires the test to FAIL. A mutation
 the tests survive is reported and fails the gate.
+
+A key written twice in one entry fails the load (`strict_json.py`), or a merge drops a mutant.
 
 Prepare recurring require-removal data with
 `python3 docs/scripts/generate_require_mutations.py --root ROOT --target RELATIVE_PYTHON --test TEST_COMMAND --prefix FAMILY.PREFIX --why LIMITS --output FRESH_JSON`.
@@ -54,7 +55,7 @@ own path. This gives a recipe the image's pinned `PYTHON_VERSION` and its chain-
 wheels, and `KATAGLYPHIS_IN_CONTAINER=1`, so a recipe may run a consumer's guarded entry script.
 The bare-runner path does not set it. PyPI has no ORT or GenAI wheel for that Python, so the bare runner cannot install
 an app extra on it. Mutation logs are uploaded from ignored
-`logs/code-quality/mutations/`. Each consumer owns its recipes because each recipe must
+`logs/code-quality/mutations/` as `mutation-gates-<run id>-<manifest>[-<shard>]`. Each consumer owns its recipes because each recipe must
 break one of that consumer's guarantees.
 
 **Why it exists.** Reading a test cannot tell you whether it can fail. In one session,
@@ -75,10 +76,8 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10169 entries** over **1269 distinct test commands**; both digits are derived, not typed
-(`## Doc numbers are derived`). A full uncapped run took 5m58s when the manifest held 180
-entries. That was a one-off measurement that scales with the manifest, not a current
-figure.
+command, paid once per command, not once per entry. The manifest holds **10608 entries** over **1319 distinct test commands**; both digits are derived, not typed
+(`## Doc numbers are derived`).
 
 If a baseline times out, its failure reports whether the test leader was still running or
 had exited while a child kept a capture pipe open. It includes at most the first and last
@@ -143,13 +142,28 @@ entr(ies), in manifest order: …` line puts the failures back in manifest
 order. It used to be buffered and printed in manifest order at the end. Python's block
 buffering of a piped stdout turned that into NOTHING when CI killed the job, not even the
 header (§ [The mutation gate in CI, sharded](#the-mutation-gate-in-ci-sharded)). Measure
-one run at a time. Two runs racing each other on one host report numbers that mean
-nothing, which is how the first attempt at this paragraph was thrown away. The default is
+one run at a time: two racing runs report meaningless numbers. The default is
 every CPU the process may use (`os.process_cpu_count()`, so `taskset` counts), capped at
 the number of entries. So a one-id run still makes one copy. The count is also capped at
-how many mirrors a quarter of the temp filesystem's free space holds. Each shard is a full
-copy of the tree, and on tmpfs that copy is RAM a build may need. The run says so when
-that cap bites. `--jobs 1` is the old serial behaviour; `--in-place` is always serial.
+how many mirrors fit a quarter of the scratch's free space, and the run says so when that
+cap bites. `--jobs 1` is the old serial behaviour; `--in-place` is always serial.
+
+### The mirrors live on disk
+
+The mirrors go under `KATAGLYPHIS_SCRATCH_DIR`, by default
+`${XDG_CACHE_HOME:-~/.cache}/kataglyphis/scratch`, never the temp dir: `/tmp` on the build
+host is tmpfs, and 32 mirrors per push filled it. Each run makes one `mutation-gate-*` dir
+there, holding its `worker-N` mirrors and a `.lock` it holds for its lifetime. A run
+refuses before copying when one mirror does not fit a quarter of the free space.
+
+A run removes its dir on every exit Python sees, SIGTERM included. On a signal or a failed
+shard it empties the queue and kills the tests still running before the pool joins, so a
+stop timeout's SIGKILL no longer lands mid-cleanup. A SIGKILL still leaves the dir, so each
+run first removes this user's `mutation-gate-*` dirs older than 6 h whose lock nobody
+holds, in the scratch and in the temp dir. A lockless dir from the older gate is
+kept while a process works in it. `tests/test-mutation-workspaces.sh` pins
+each part (`mutations.scratch-*`). Not covered: what the suites themselves write to
+`/tmp`.
 
 `--workspace-root /mutation-work` opts into fixed `worker-0`, `worker-1`, … paths inside a
 fresh private root. Use the same container-private absolute path in separate containers.
@@ -203,7 +217,7 @@ selects nothing (the common commit) copies nothing at all.
 | flag | use |
 | --- | --- |
 | *(none)* | every entry — CI, or before a release |
-| `--changed` | only entries whose target — or a file their `test` command names — is committed since `--base` (default `origin/main`), staged, or edited. The by-hand proof (the pre-push hook uses `--push-range`, CI runs every entry, sharded); the commit hook no longer uses it (see the cost budget below — those are push semantics, and a hook re-paid them once per commit). Until 2026-09-03 this took the FIRST non-empty of those three, so a staged file was never selected while unpushed commits existed: the hook let a stale mutation through and the next, unrelated commit tripped on it |
+| `--changed` | only entries whose target — or a file their `test` command names — is committed since `--base` (default `origin/main`), staged, or edited. The by-hand proof (the pre-push hook uses `--push-range`, CI runs every entry, sharded); the commit hook no longer uses it (see the cost budget below — those are push semantics, and a hook re-paid them once per commit). |
 | `--push-range <remote>...<local>` | only entries the committed range changes, plus recipes it adds or edits; repeatable. The pre-push hook's scope ([the pre-push hook](#the-pre-push-hook)) |
 | `--delegate-webgpu` | count entries whose suite needs a real WebGPU adapter, or pwsh on a host without it, as CI's to prove, and print the count per suite. Chrome suites run here. Refused with `--shard` |
 | `--only <id>` | one entry, while writing it |
@@ -258,60 +272,44 @@ wheel/cache measurements require their own results.
 
 ### The mutation gate in CI, sharded
 
-**What happened**. The `preflight` job of `linux-x64.yml` (then `ubuntu26.04.yml`) ran
-every slug in one job with a 45-minute timeout. On `fd3a8e1f` it was killed inside the
-mutation gate. Nothing it had found was in the log. The report was buffered to the end,
-and Python block-buffers a piped stdout, so not even the gate's header arrived. Behind the
-timeout sat four deterministic reds, each a suite that failed unmutated and turned its
-entries into vacuous bites (CHANGELOG, 2026-09-23).
-
-**Why the gate got slow — a regression from `021d5bdd`.** fix11 ran one awk pass per rule.
-`test-critical-fixes.sh` ran the whole gate once or twice per knocked-out row, and 68
-entries re-ran that suite. On the runner it went from 4.4 s to 45-59 s, and it became 43%
-of the gate's serial cost. It is fixed at the source
-([`onnxruntime-single-source.md` § How G4 runs](onnxruntime-single-source.md#how-g4-runs-one-judging-pass));
-the timeout was not raised and CI does not sample.
+A slow suite is fixed at its source
+([`onnxruntime-single-source.md` § How G4 runs](onnxruntime-single-source.md#how-g4-runs-one-judging-pass)
+is one). The timeout is not raised, and these nightly jobs do not sample.
 
 **The current layout.** `preflight.sh` stays the one source of the slug:
 
 | job | runs | timeout |
 | --- | --- | --- |
 | `preflight` | `PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh` — every other slug | 45 min |
-| `mutations` × 9 (`shard: [0, 1, 2, 3, 4, 5, 6, 7, 8]`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/9 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/9 --shard-costs …` to `verify_mutations.py` | 30 min each |
+| `mutations` × 12 (shards `0`–`11`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/12 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/12 --shard-costs …` to `verify_mutations.py` | 30 min each |
 
-The nine jobs prove shard K of one deterministic plan, so they prove every entry exactly
+The twelve jobs prove shard K of one deterministic plan, so they prove every entry exactly
 once. Suites pin that the plan partitions the manifest and that the matrix lists `0..N-1`
 for the `N` its jobs pass. Every `mutations` job repeats the preflight job's setup (uv,
 pytest, PyYAML). Without them the baselines fail unmutated, as they once did. Each job
 still shards its slice over `--jobs` mirrors, and each job runs the baseline of every
 distinct command it holds.
 
+### The pull request check
+
+A pull request runs `preflight` and `submodule-cycles` as the nightly run does, plus
+`pr-mutations`: `verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"`, the
+pre-push hook's selection over the base branch ([§ The pre-push hook](#the-pre-push-hook)).
+It is the one sampled CI run, by owner decision. The selection is deterministic, and the
+nightly shards still prove every entry.
+
+- The checkout fetches full history. A shallow merge commit has no merge base, and the
+  diff exits 2.
+- No `--delegate-webgpu`: CI has the adapter.
+- `PR verdict` (`linux/scripts/pr-verdict.sh`) runs with `if: always()` and needs every
+  pull request job. A skipped required check counts as passed, so only `success` is
+  green. Branch protection on `develop` requires it.
+
+`test-hub-nightly.sh` holds the wiring; `test-pr-verdict.sh` holds the script.
+
 ### The Windows lane
 
-Some suites only Windows can run: Pester-style suites, and suites that test Win32
-behaviour, Windows drives or Windows path semantics. On a Linux shard such a suite fails
-before any mutation, a vacuous bite. Such a suite carries this line, alone and unindented,
-right after `#requires`:
-
-```text
-# mutation-gate: runs on the Windows lane
-```
-
-Off Windows, `verify_mutations.py` hands every recipe whose `-Only` list names a marked
-suite to the Windows job. It prints `delegated N entr(ies) to the Windows job` and counts
-them as delegated in the coverage line. On Windows every recipe runs. `--windows-lane`
-selects only the marked recipes and is refused off Windows.
-
-The `mutations-windows` job in `windows-x64.yml` installs the pinned Python and Pester 6.2
-and runs `verify_mutations.py --windows-lane`. The workflow also triggers on changes to
-`mutations.json` and the runner scripts, so a recipe change reaches the job.
-
-Mark a suite only when porting it is not the fix. A suite that fails on Linux only because
-it calls `Join-Path` on a `C:` path, or names `$env:SystemDrive`, gets the portable form
-instead. Moving a suite moves every recipe that names it.
-
-`test-mutation-lane.sh` covers the selection and the delegation on Linux. Not covered: the
-Windows job itself, which runs only in CI.
+Moved to [The Windows lane](mutation-gate-windows-lane.md#the-windows-lane).
 
 ### One build cache per mirror
 
@@ -358,24 +356,24 @@ python3 docs/scripts/mutation_shards.py --from-log logs/code-quality/mutations-r
 recipe. The slowest job took 1,060-1,155 s. Every id bit exactly once, and the shards held
 491 or 492 distinct commands between them, one baseline each.
 
-A stale table still proves every entry exactly once; it only balances worse. Refresh it
-when a suite got markedly faster or slower, from runs after that change only. The table
+A stale table still proves every entry once; it only balances worse. Refresh it when a
+suite got markedly faster or slower, from runs after that change only. The table
 takes each command's median, so older runs keep the old weight. A table built across a
 speedup of `test-runtime-image-gates.sh` (25.6 s to 14.9 s per run) planned the shards
 26.6% apart. Rebuilt from the four runs after the speedup, they came out even. Without
-`--shard-costs` the gate keeps `entries[K::N]`, which is what consumers and
-`validate_consumer_mutations.py` use. `test-mutation-shards.sh` proves the partition, the
+`--shard-costs` the gate keeps `entries[K::N]`, as consumers and
+`validate_consumer_mutations.py` do. `test-mutation-shards.sh` proves the partition, the
 grouping, the split, the balance and the interleaving.
 
-Keep each job under about 24 minutes. When one gets close, make the costliest commands
-cheaper first. Give a suite `-k` sections and prove each recipe on the cheapest section
-that bites it.
+Keep each job under about 24 minutes. When one gets close, cheapen the costliest commands
+first. Give a suite `-k` sections and prove each recipe on the cheapest section
+that bites it. Two commands once overran shard 5: `test-bump-coverage.sh` built a regex
+per key and spec, and each `test-python-deb-depends.sh` recipe ran all three suites.
 
 The 30-minute budget includes job setup and cleanup. In one CI run,
 [shard 0](https://github.com/Kataglyphis/ANTfrastructure/actions/runs/39793092934/job/119873728596)
-proved all 532 selected entries, printed a passed preflight summary, and was then canceled
-at the job boundary. Eight shards halve that 532-entry slice without sampling or raising
-the timeout. Baseline failures still fail.
+proved all 532 entries, passed, and was canceled at the job boundary. Baseline failures
+still fail.
 
 The shards install no Pester. So a recipe whose test is a Pester-style suite (`BeforeAll`,
 `Context` and the other Pester-only keywords) skips there. It then fails every run as a
@@ -441,9 +439,7 @@ run is the proof.
 
 The hook advertised ~11 s. Measured on this tree, the batch commit `06e1e24e` (43 files)
 took it **5m26s**. The mutation step was all of it: a full uncapped run of the 132 entries
-those files own measures **322 s**. AGENTS.md was wrong by a factor of thirty. A hook that
-slow is the one its own header warns about — it teaches `--no-verify`, which is worse than
-no hook.
+those files own measures **322 s**. A hook that slow teaches `--no-verify`.
 
 Two things were wrong, and both are fixed in the hook, not in the gate:
 
@@ -471,8 +467,7 @@ with no `pwsh` (a Raspberry Pi dev host) failed every PowerShell sample with
 `pwsh is not on PATH, so ...`. When the gate's output says `is not on PATH, so` and the
 clone sets `git config kataglyphis.imageRunner "<command> --"`, the hook runs the same
 `--only` sample once more through that command. That run decides. A surviving mutant, or a
-clone without the setting, stops the commit as before. It is the pre-push hook's CON277
-rule. The host part of that rerun passes `--delegate-webgpu`, so Chrome samples prove here
+clone without the setting, stops the commit as before. The host part of that rerun passes `--delegate-webgpu`, so Chrome samples prove here
 and only a WebGPU-adapter sample leaves.
 
 **Cost.** Even staged-only, the mass is lopsided. The totals above spread over a handful
@@ -503,24 +498,26 @@ to end against a real staged index, with the parts timed separately.
 | mutation step | 8.7 s — all 9 matched entries, no sampling | 13.4 s — 16 of 264, sampled |
 | **hook, end to end** | **15.0 s** | **33.0 s** |
 
-Both columns predate the changed-line selection: they timed the by-file sample. Neither
-column is a worst case. The sample is newest-first and NOT cost-aware. Its cost depends on
-which suite the newest matched entries belong to, not on how many files are staged. A
-one-file commit that happens to stage a *gate* script can cost more than a wide one. A
-commit that touches no mutation target at all skips the step entirely.
+Both columns predate the changed-line selection. Neither is a worst case: the newest-first
+sample is not cost-aware: one staged *gate* script can outcost a wide commit.
+
+**Dockerfile lint**. A hadolint finding reached `develop` because no hook tier ran
+`dockerfile-lint`. The hook hands its staged list to `lint-dockerfiles.sh --staged`, which
+lints only the staged Dockerfiles of its own set, or the whole set when a gate input such as
+`.hadolint.yaml` or `tool-pins.env` is staged. In the CI image a commit with no Dockerfile
+pays 0.7-1.2 s, one Dockerfile 3.9-5.9 s and a gate input 33-36 s (the full gate: 46 s).
+Suite `test-lint-dockerfiles-staged.sh`.
 
 **Derived doc numbers**. When `docs/scripts/mutations.json`, the hook itself or a page
 that quotes their numbers is staged, the hook also runs `test-doc-numbers.sh`. It costs
 8.1 s on the Windows dev host and nothing on a commit that stages none of those files. It
-is here because adding a mutation changes the total the owning page quotes. The hook said
-OK over a stale one, and CI's preflight and all four mutation shards went red on it (run
-36022089345).
+is here because adding a mutation changes the total the owning page quotes.
 
 **The cap moved 6 → 16**, when the gate learned to shard. Same rig, and the same
 newest-first sample of the 77-file diff, measured both ways. 6 entries cost **9.3 s**
 sharded against **15.5 s** serial. 16 cost **13.4 s** against **44.9 s**. Sixteen sharded
 therefore costs 4 s more wall time than six used to, while proving 2.7× as many entries.
-That is the whole trade. The hook's budget is seconds of WALL time, and sharding is the
+The hook's budget is seconds of WALL time, and sharding is the
 only thing that buys coverage without spending more of it. End to end the same commit is
 **33.0 s** at 16 and **29.0 s** at 6.
 
@@ -535,12 +532,11 @@ stub `verify_mutations.py` records the argv it is handed. Each of these is pinne
 mutation: the `SAMPLED` notice, the agreement between the number it states and the ids
 actually run, and the abort on a surviving mutation. Their recipes are
 `pre-commit.notice-is-printed`, `pre-commit.notice-count-is-the-run`,
-`pre-commit.uncapped-claims-no-sample` and `pre-commit.mutation-failure-aborts`. Before
-that, deleting the notice call left every suite, the registry and preflight green.
+`pre-commit.uncapped-claims-no-sample` and `pre-commit.mutation-failure-aborts`.
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 132 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 149 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the
@@ -572,10 +568,8 @@ mirror cost measured above. `copy2`, not `copyfile`, carries the mode across, so
 `.sh` is still executable in the copy. The suite chmods its subject and has the test
 command require `-x`. Losing that would turn every shell test red for the wrong reason — a
 vacuous-bite storm, not a verdict. A `find` string matching MORE than once is now an error
-(`ambiguous, name one edit`). Earlier, that was a silent first-occurrence edit that
-neuters one of several copies, leaves the guarantee half-standing, and reports a false
-`SURVIVED`. Zero matches was already `stale`. Every entry matched exactly once when the
-rule landed.
+(`ambiguous, name one edit`): a first-occurrence edit would neuter one of several copies
+and report a false `SURVIVED`. Zero matches is `stale`.
 
 ### The pre-push hook
 
@@ -584,13 +578,11 @@ gate's fixtures otherwise act on this repository ([failure-modes.md](linux-cross
 
 The commit hook samples and CI runs everything. The push hook catches recipes that stopped
 applying. `--stale-check` runs `applicable()` over every entry without running any test.
-It costs one read per target, not a suite run. It reports a missing target, a symlink
+It reports a missing target, a symlink
 target, a `find` string that matches zero times or more than once, and a no-op `replace`.
 
-What it does NOT do is ask whether a test can fail. The suite pins that: a manifest whose
-mutation the tests SURVIVE passes `--stale-check` and fails the gate. A caller that ran
-only the cheap pass and called it coverage would be the exact false green the gate exists
-to find.
+It does NOT ask whether a test can fail: the suite pins that a manifest whose mutation the
+tests SURVIVE passes `--stale-check` and fails the gate.
 
 `linux/host-config/git-hooks/pre-push` runs four steps, cheapest first, and stops at
 the first red:
@@ -603,7 +595,7 @@ the first red:
    two-line comment each reached `develop` that way.
 3. **`--stale-check` over the WHOLE manifest**, the only thing in the repo, outside CI,
    that reads every entry: under a second.
-4. **The mutation gate with `--push-range <remote>...<local> --delegate-webgpu`**, one
+4. **The mutation gate with `--push-range <base>...<local> --delegate-webgpu`**, one
    range per pushed ref. If its only failures are baselines already red on this host, and
    the clone sets `kataglyphis.imageRunner`, the hook proves those ids again through that
    command. That run decides (`linux/scripts/lib/hook-host-red.sh`). The pre-commit sample
@@ -611,9 +603,10 @@ the first red:
    Linux interpreter (CON338), a clone sets
    `git config kataglyphis.imageRunner "bash linux/scripts/run-in-ci-image.sh . -- bash -c"`.
 
-A new ref counts from `origin/develop`, or `origin/main` where no develop exists.
-A deleted ref proves nothing. `PREPUSH_MUTATION_JOBS` caps the gate's own default, one
-job per CPU.
+A push to `develop` counts from its old tip, any other ref from its merge-base with
+`origin/develop`, as the PR check does. A missing `origin/develop` is fetched or the push
+stops. A deletion-only push runs no check; beside an update, all run.
+`PREPUSH_MUTATION_JOBS` caps the jobs, one per CPU by default.
 
 **What a push proves.** `--push-range` selects entries whose target or test file the
 committed range changes. It also selects recipes the range adds or edits, since a new

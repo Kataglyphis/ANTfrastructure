@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Stage a repository's Markdown as a Sphinx source tree in the family theme.
 
-See docs/docs-sites.md#the-markdown-builder. The README becomes index.md, every other
-tracked Markdown page keeps its path, and a hidden toctree lists them for the sidebar.
+See docs/docs-site-structure.md#change-it-in-the-readme. The README becomes index.md, its documentation
+table the start page's cards and the sidebar's order. docs/, the root's project pages and every
+page those link to keep their path, and hidden toctrees group them for the sidebar.
 Links keep working on the site: a link to a staged page stays relative, a link to any
 other tracked file or directory becomes its GitHub URL, and a GitHub URL of a staged
 page becomes relative. A link into a family submodule lands on that repository's docs
 site when DocumANTation's family.json says the site publishes the page, else on GitHub.
 A link to nothing is left alone, so Sphinx's -W reports it.
+
+With --beside, dest is a repository's own Sphinx source directory: its pages stay as they are,
+and only the start page, the sidebar and the root's project pages are written next to them.
 """
 
 from __future__ import annotations
@@ -23,12 +27,21 @@ from pathlib import Path
 
 # Not pages: the hub's checkout, other submodules' mirrors, CI and editor config.
 SKIP_PREFIXES = ("third_party/", ".github/", ".vscode/", "antfrastructure-tools/")
-# Last in the sidebar, in this order; everything else sorts by path, docs/ first.
-TAIL = ("CHANGELOG.md", "BACKLOG.md", "AGENTS.md")
+# The sidebar's last group, in this order, under names a reader knows.
+TAIL = {"CHANGELOG.md": "Changelog", "BACKLOG.md": "Open work", "AGENTS.md": "Rules for agents"}
+IMAGE_SUFFIXES = (".avif", ".gif", ".jpeg", ".jpg", ".png", ".svg", ".webp")
 INLINE_LINK = re.compile(r"(\]\()(<[^>]+>|[^)\s]+)((?:\s+\"[^\"]*\")?\))")
 REFERENCE_LINK = re.compile(r"^(\s{0,3}\[[^\]]+\]:\s*)(\S+)(.*)$")
 HTML_H1 = re.compile(r"<h1>(.*?)</h1>", re.DOTALL)
-MD_H1 = re.compile(r"^# \S", re.MULTILINE)
+MD_H1 = re.compile(r"^# \S")
+HTML_IMAGE = re.compile(r'(<img\b[^>]*?\bsrc=")([^"]+)(")')
+HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
+# A reStructuredText title: a line, then its underline of one repeated character.
+RST_TITLE = re.compile(r"(?m)^(\S.*)\n([=\-~^\"'*+#])\2{2,}\s*$")
+ORPHAN = re.compile(r"\A(?:---\n(?:.*\n)*?orphan: true\n|:orphan:)")
+API_TITLE = re.compile(r"\bAPI\b")
+LINK = re.compile(r"\[((?:[^\[\]]|\[[^\]]*\])*)\]\((<[^>]+>|[^)\s]+)[^)]*\)")
+DOCS_SECTION = re.compile(r"^## Documentation\n.*?(?=^## |\Z)", re.DOTALL | re.MULTILINE)
 HEADER = re.compile(r"\s*<div[^>]*>.*?</div>", re.DOTALL)
 TAGLINE = re.compile(r"<(h[2-6]|p)\b[^>]*>(.*?)</\1>", re.DOTALL)
 # GitHub shows the generated badge table; on the site the sidebar and the header carry that.
@@ -52,20 +65,70 @@ def tracked(root: Path) -> list[str]:
     return [p for p in out.decode().split("\0") if p]
 
 
-def pages_of(files: list[str]) -> list[str]:
-    """The Markdown pages to stage: README.md first, then docs/, the rest, the tail."""
-    pages = [
+def prose_lines(text: str) -> list[str]:
+    """text's lines outside code fences."""
+    out, fence = [], None
+    for line in text.splitlines():
+        match = FENCE.match(line)
+        if fence:
+            if match and match.group(1)[0] == fence[0] and len(match.group(1)) >= len(fence):
+                fence = None
+        elif match:
+            fence = match.group(1)
+        else:
+            out.append(line)
+    return out
+
+
+def own_prefixes(repo: str, branch: str) -> tuple[str, ...]:
+    """The GitHub URLs under which a repository's own files are linked."""
+    return tuple(
+        f"https://github.com/{repo}/{kind}/{ref}/"
+        for kind in ("blob", "tree")
+        for ref in dict.fromkeys((branch, "main", "master", "develop"))
+    )
+
+
+def linked_paths(root: Path, page: str, prefixes: tuple[str, ...]) -> list[str]:
+    """The repository paths page links to, in the order it names them."""
+    found = []
+    for line in prose_lines((root / page).read_text(encoding="utf-8")):
+        for match in LINK.finditer(line):
+            link = match.group(2).strip("<>").partition("#")[0]
+            prefix = next((p for p in prefixes if link.startswith(p)), "")
+            if prefix:
+                found.append(link[len(prefix) :])
+            elif link and not link.startswith("/") and not SCHEME.match(link):
+                found.append(posixpath.normpath(posixpath.join(posixpath.dirname(page), link)))
+    return found
+
+
+def pages_of(root: Path, files: list[str], prefixes: tuple[str, ...]) -> list[str]:
+    """The pages to stage: README.md, the guides in the README's order, the rest by path, the tail.
+
+    A guide is a page under docs/, or one the README or another guide links to. A Markdown file
+    nobody links to, such as a vendored licence text, is no page.
+    """
+    known = {
         f
         for f in files
         if f.endswith(".md") and not f.startswith(SKIP_PREFIXES) and not f.startswith(".")
-    ]
-    if "README.md" not in pages:
+    }
+    if "README.md" not in known:
         raise SystemExit("stage_markdown_site: no README.md at the repository root")
-    body = sorted(
-        (p for p in pages if p != "README.md" and p not in TAIL),
+    links = {}
+    queue = ["README.md", *sorted(f for f in known if f.startswith("docs/"))]
+    while queue:
+        page = queue.pop(0)
+        if page not in links:
+            links[page] = [p for p in linked_paths(root, page, prefixes) if p in known]
+            queue += [p for p in links[page] if p not in TAIL]
+    first = list(dict.fromkeys(p for p in links["README.md"] if p in links and p != "README.md"))
+    rest = sorted(
+        (p for p in links if p != "README.md" and p not in first),
         key=lambda p: (not p.startswith("docs/"), p),
     )
-    return ["README.md", *body, *(t for t in TAIL if t in pages)]
+    return ["README.md", *first, *rest, *(t for t in TAIL if t in known)]
 
 
 def site_page(site: dict, inner: str) -> str:
@@ -74,7 +137,8 @@ def site_page(site: dict, inner: str) -> str:
     if pages is None or not inner.endswith(".md") or not inner.startswith(pages):
         return ""
     page = inner[len(pages) :]
-    if pages == "" and page.startswith(SKIP_PREFIXES + (".",)):
+    # Which other pages a markdown site holds depends on its links, so only the sure ones are named.
+    if pages == "" and not page.startswith("docs/") and page not in ("README.md", *TAIL):
         return ""
     return "index.html" if page in ("README.md", "index.md") else page[: -len(".md")] + ".html"
 
@@ -110,9 +174,21 @@ def vendored_repos(root: Path) -> dict[str, str]:
     return found
 
 
-def site_path(page: str) -> str:
-    """Where a page lands in the staged tree: the README is the root document."""
-    return "index.md" if page == "README.md" else page
+def site_path(page: str, base: str = "") -> str:
+    """Where a page lands in the source tree: the README is the root document, base/ its root."""
+    return "index.md" if page == "README.md" else page.removeprefix(base)
+
+
+def beside_pages(root: Path, files: list[str], base: str, linker: Linker) -> list[str]:
+    """The pages of a site with its own sources in base: the README, its rows' pages, the rest, the tail."""
+    own = [f for f in files if f.startswith(base) and f.endswith((".md", ".rst"))]
+    own = [f for f in own if not any(part.startswith("_") for part in f[len(base) :].split("/"))]
+    own = [f for f in own if not ORPHAN.match((root / f).read_text(encoding="utf-8"))]
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    table = DOCS_SECTION.search(readme)
+    links = [m.group(2) for m in LINK.finditer((table.group(0) if table else "") + readme)]
+    first = dict.fromkeys(p for p in (linker.page_of(link)[0] for link in links) if p in own)
+    return ["README.md", *first, *(f for f in own if f not in first), *(t for t in TAIL if t in files)]
 
 
 class Linker:
@@ -127,14 +203,18 @@ class Linker:
         vendored: dict[str, str] | None = None,
         sites: dict[str, dict] | None = None,
         root: Path | None = None,
+        base: str = "",
     ) -> None:
+        # A site with its own sources: the directory they lie in, with its slash.
+        self.base = base
+        self.site_url = (sites or {}).get(repo, {}).get("url", "").rstrip("/")
         self.blob = f"https://github.com/{repo}/blob/{branch}/"
         self.tree = f"https://github.com/{repo}/tree/{branch}/"
-        self.prefixes = tuple(
-            f"https://github.com/{repo}/{kind}/{ref}/"
-            for kind in ("blob", "tree")
-            for ref in (branch, "main", "master", "develop")
-        )
+        self.prefixes = own_prefixes(repo, branch)
+        # Images outside images/ that a page shows or links: the stager copies them too.
+        self.images: set[str] = set()
+        # Those an HTML <img> shows: Sphinx copies none of them, so conf.py publishes them as they are.
+        self.raw_images: set[str] = set()
         self.files = set(files)
         self.dirs = {posixpath.dirname(f) for f in files} | {
             "/".join(f.split("/")[: i + 1]) for f in files for i in range(f.count("/"))
@@ -150,6 +230,17 @@ class Linker:
         self.sites = {k.lower(): v for k, v in (sites or {}).items()}
         self.root = root
 
+    def page_of(self, link: str) -> tuple[str, str]:
+        """A README link's repository path, or the link itself when it leaves the repository; its anchor."""
+        path, _, frag = link.strip("<>").partition("#")
+        prefix = next((p for p in self.prefixes if path.startswith(p)), "")
+        if prefix or not SCHEME.match(path):
+            return posixpath.normpath(path[len(prefix) :]), frag
+        if self.site_url and path.startswith(self.site_url + "/") and path.endswith(".html"):
+            stem = self.base + path[len(self.site_url) + 1 : -len(".html")]
+            return next((f for f in (stem + ".md", stem + ".rst") if f in self.files), path), frag
+        return path, frag
+
     def target(self, page: str, raw: str) -> str:
         """The rewritten target for a link written on page."""
         bracketed = raw.startswith("<") and raw.endswith(">")
@@ -157,11 +248,19 @@ class Linker:
         new = self._rewrite(page, link)
         return f"<{new}>" if bracketed else new
 
+    def html_image(self, page: str, src: str) -> str:
+        """src, noted for publishing when it is a tracked file."""
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(page), src))
+        if path not in self.files:
+            return src
+        self.raw_images.add(path)
+        return f"{BESIDE_IMAGES}/{path}" if self.base else src
+
     def _rewrite(self, page: str, link: str) -> str:
         for prefix in self.prefixes:
             if link.startswith(prefix):
                 path, _, frag = link[len(prefix) :].partition("#")
-                return self._relative(page, path, frag) if path in self.pages else link
+                return self._local(page, path, frag) if path in self.pages else link
         if not link or link.startswith(("#", "/")) or SCHEME.match(link):
             return link
         path, _, frag = link.partition("#")
@@ -193,9 +292,11 @@ class Linker:
     def _local(self, page: str, resolved: str, frag: str) -> str:
         """A repository path's site link or GitHub URL; empty when it names nothing tracked."""
         if resolved in self.pages:
-            return self._relative(page, resolved, frag)
-        if resolved.startswith("images/") and resolved in self.files:
-            return self._relative(page, resolved, frag, keep=True)
+            # MyST knows no anchor of a reStructuredText page; the page itself is the closest it can link.
+            return self._relative(page, resolved, "" if resolved.endswith(".rst") else frag)
+        if resolved in self.files and resolved.lower().endswith(IMAGE_SUFFIXES):
+            self.images.add(resolved)
+            return f"{BESIDE_IMAGES}/{resolved}" if self.base else self._relative(page, resolved, frag)
         anchor = f"#{frag}" if frag else ""
         if resolved in self.files:
             return f"{self.blob}{resolved}{anchor}"
@@ -203,11 +304,10 @@ class Linker:
             return f"{self.tree}{'' if resolved == '.' else resolved}{anchor}"
         return ""
 
-    @staticmethod
-    def _relative(page: str, path: str, frag: str, keep: bool = False) -> str:
+    def _relative(self, page: str, path: str, frag: str) -> str:
         """path's staged location relative to page's, with its fragment."""
-        dest = path if keep else site_path(path)
-        rel = posixpath.relpath(dest, posixpath.dirname(site_path(page)) or ".")
+        here = posixpath.dirname(site_path(page, self.base)) or "."
+        rel = posixpath.relpath(site_path(path, self.base), here)
         return f"{rel}#{frag}" if frag else rel
 
 
@@ -219,7 +319,7 @@ def titled(text: str, name: str) -> str:
     header's tagline the hero line. The header's logo goes: the sidebar shows the same one.
     """
     text = BADGES.sub("", text)
-    if MD_H1.search(text):
+    if any(MD_H1.match(line) for line in prose_lines(text)):
         return text
     header = HEADER.match(text)
     block = header.group(0) if header else ""
@@ -252,6 +352,9 @@ def rewrite(text: str, page: str, linker: Linker) -> str:
         line = INLINE_LINK.sub(
             lambda m: m.group(1) + linker.target(page, m.group(2)) + m.group(3), line
         )
+        line = HTML_IMAGE.sub(
+            lambda m: m.group(1) + linker.html_image(page, m.group(2)) + m.group(3), line
+        )
         ref = REFERENCE_LINK.match(line.rstrip("\n"))
         if ref:
             ending = "\n" if line.endswith("\n") else ""
@@ -260,13 +363,147 @@ def rewrite(text: str, page: str, linker: Linker) -> str:
     return "".join(out)
 
 
-def toc_entries(pages: list[str], api: bool) -> list[str]:
-    """The sidebar's entries: the pages, with the API reference before the tail."""
-    entries = [site_path(p)[: -len(".md")] for p in pages]
-    if api:
-        at = next((i for i, p in enumerate(pages) if p in TAIL), len(pages))
-        entries.insert(at, f"API reference <{API_PAGE[: -len('.md')]}>")
-    return entries
+def slug(heading: str) -> str:
+    """GitHub's anchor for a heading."""
+    text = re.sub(r"[^\w\- ]", "", plain(heading).lower())
+    return text.strip().replace(" ", "-")
+
+
+def plain(text: str) -> str:
+    """text without its links, code marks, emphasis and tags."""
+    text = re.sub(r"<[^>]+>", "", LINK.sub(r"\1", text))
+    return text.replace("`", "").replace("**", "").strip()
+
+
+def heading_at(text: str, frag: str) -> str:
+    """The heading frag names in a page, its first heading without one; empty when there is none."""
+    found = [m.group(1) for m in map(HEADING.match, prose_lines(text)) if m]
+    found = found or [m.group(1) for m in RST_TITLE.finditer(text)]
+    return next((plain(title) for title in found if not frag or slug(title) == frag), "")
+
+
+def card(title: str, href: str, body: str) -> str:
+    """One card of the start page."""
+    # A backtick fence: a colon fence needs an extension the site's conf.py may not name.
+    return f"```{{grid-item-card}} {title}\n:link: {href}\n:link-type: url\n\n{body}\n```\n"
+
+
+class StartPage:
+    """The README as the site's start page."""
+
+    def __init__(self, root: Path, linker: Linker, api: bool) -> None:
+        self.root, self.linker, self.api = root, linker, api
+        self.site_url = linker.site_url
+        # Pages the build writes and the README names by their address, such as a C++ reference: path and name.
+        self.built: dict[str, str] = {}
+
+    def is_home(self, link: str) -> bool:
+        """The link names this site's own start page."""
+        return bool(self.site_url) and link.strip("<>").rstrip("/") == self.site_url
+
+    def rows(self, section: str) -> list[tuple[str, str, str]]:
+        """The documentation table's links as (topic, link text, link), without the header row."""
+        found = []
+        for line in section.splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if line.startswith("|") and len(cells) == 2:
+                found += [(cells[0], m.group(1), m.group(2)) for m in LINK.finditer(cells[1])]
+        return found
+
+    def cards(self, section: str) -> str:
+        """The documentation table as cards, one per page it names; links off the site stay a list."""
+        cards: dict[str, list[str]] = {}
+        more = []
+        for topic, label, link in self.rows(section):
+            path, frag = self.linker.page_of(link)
+            if self.is_home(path) or path in TAIL:
+                continue
+            if self.site_url and path.startswith(self.site_url + "/") and path.endswith(".html"):
+                href = path[len(self.site_url) + 1 :]
+                self.built[href[: -len(".html")]] = plain(label)
+                cards.setdefault(href, [plain(label)]).append(topic)
+                continue
+            if path not in self.linker.pages:
+                more.append(f"- {topic}: [{plain(label)}]({self.linker.target('README.md', link)})")
+                continue
+            title = heading_at((self.root / path).read_text(encoding="utf-8"), frag)
+            href = posixpath.splitext(site_path(path, self.linker.base))[0] + ".html" + (f"#{frag}" if frag else "")
+            cards.setdefault(href, [title or plain(label)]).append(topic)
+        if self.api:
+            cards["api/index.html"] = ["API reference", "Every public type and function, from the source."]
+        if not cards:
+            return section
+        body = "".join(
+            card(title, href, ". ".join(t for t in topics if t.lower() != title.lower()))
+            for href, (title, *topics) in cards.items()
+        )
+        listed = "\n" + "\n".join(more) + "\n" if more else ""
+        return f"## Documentation\n\n````{{grid}} 1 1 2 2\n:gutter: 3\n\n{body}````\n{listed}\n"
+
+    def render(self, text: str, name: str) -> str:
+        """Title, tagline and introduction, then the cards, then the README's other sections."""
+        text = titled(text, name)
+        if self.site_url:
+            home = rf"\*{{0,2}}\[[^\]]*\]\({re.escape(self.site_url)}/?\)\*{{0,2}}"
+            head, sep, rest = text.partition("\n## ")
+            head = re.sub(rf"(?m)^{home}\s*$\n?|{home} · | · {home}", "", head)
+            text = head + sep + rest
+        match = DOCS_SECTION.search(text)
+        if match:
+            rest = text[: match.start()] + text[match.end() :]
+            at = rest.find("\n## ")
+            at = len(rest) if at < 0 else at + 1
+            text = rest[:at].rstrip("\n") + "\n\n" + self.cards(match.group(0)) + rest[at:]
+        return rewrite(text, "README.md", self.linker)
+
+
+def index_groups(root: Path, index: str, pages: list[str]) -> dict[str, list[str]]:
+    """The guides under the headings of an INDEX.md that lists them by topic; the rest is the archive."""
+    groups: dict[str, list[str]] = {}
+    left, heading = [p for p in pages if p != index], ""
+    for line in prose_lines((root / index).read_text(encoding="utf-8")):
+        title = HEADING.match(line)
+        heading = plain(title.group(1)) if title else heading
+        if not line.startswith("|"):
+            continue
+        for match in LINK.finditer(line):
+            link = match.group(2).partition("#")[0]
+            page = posixpath.normpath(posixpath.join(posixpath.dirname(index), link))
+            if page in left:
+                left.remove(page)
+                groups.setdefault(heading, []).append(page)
+    if groups:
+        groups[next(iter(groups))].insert(0, index)
+        groups["Archive"] = left
+    return groups or {"Guides": pages}
+
+
+def toctrees(root: Path, pages: list[str], start: StartPage) -> str:
+    """The sidebar: the guides, the API reference, then the project's own pages."""
+    base = start.linker.base
+    guides = [p for p in pages if p not in TAIL]
+    texts = {p: (root / p).read_text(encoding="utf-8") for p in guides if base}
+    index = f"{base or 'docs/'}INDEX.md"
+    reference = []
+    if index in guides:
+        grouped = index_groups(root, index, guides)
+    else:
+        reference = [p for p in guides if base and API_TITLE.search(heading_at(texts[p], ""))]
+        grouped = {"Guides": [p for p in guides if p not in reference]}
+
+    def entries(found: list[str]) -> list[str]:
+        return [posixpath.splitext(site_path(p, base))[0] for p in found]
+
+    groups = {caption: entries(found) for caption, found in grouped.items()}
+    groups["Reference"] = entries(reference) + [f"{name} <{path}>" for path, name in start.built.items()]
+    if start.api:
+        groups["Reference"].append(f"API reference <{API_PAGE[: -len('.md')]}>")
+    groups["Project"] = [f"{TAIL[p]} <{p[: -len('.md')]}>" for p in pages if p in TAIL]
+    return "".join(
+        TOCTREE.format(caption=caption, entries="\n".join(found))
+        for caption, found in groups.items()
+        if found
+    )
 
 
 CONF = '''"""Written by ANTfrastructure's stage_markdown_site.py; edit the repository's Markdown, not this."""
@@ -277,17 +514,24 @@ setup_theme(
     globals(),
     repository_url="https://github.com/{repo}",
     project_name="{name}",
-    exclude_patterns=["_build", ".venv", "Thumbs.db", ".DS_Store"],
+    exclude_patterns=["_build", ".venv", "Thumbs.db", ".DS_Store", "{extra}"],
     myst_enable_extensions=["colon_fence", "deflist"],
-    # A page's first heading is its title; a README that opens with H2 or H3 below it is no error.
-    suppress_warnings=["myst.header"],
+    # A README that opens with H2 or H3 below its title is no error, nor is a fence in a language
+    # Pygments lacks (slang, mermaid): it stays plain text.
+    suppress_warnings=["myst.header", "misc.highlighting_failure"],
+    html_extra_path=["{extra}"],
 )
 {logo}'''
 
-TOCTREE = """
+# Published as it is: the images an HTML <img> shows.
+EXTRA = "_published"
+# Where a site with its own sources gets the README's images: below the _static/ its theme publishes.
+BESIDE_IMAGES = "_static/start"
 
+TOCTREE = """
 ```{{toctree}}
 :hidden:
+:caption: {caption}
 :maxdepth: 1
 
 {entries}
@@ -308,26 +552,33 @@ def stage(
     api adds an "API reference" entry whose stub page the hub's API driver later replaces.
     """
     files = tracked(root)
-    pages = pages_of(files)
+    pages = pages_of(root, files, own_prefixes(repo, branch))
     if api and any(p.startswith("api/") for p in pages):
         raise SystemExit("stage_markdown_site: api/ is the API reference's; move the pages under it")
-    linker = Linker(repo, branch, files, pages, vendored_repos(root), family_sites(family), root)
+    sites = family_sites(family)
+    linker = Linker(repo, branch, files, pages, vendored_repos(root), sites, root)
+    start = StartPage(root, linker, api)
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
     for page in pages:
-        text = rewrite((root / page).read_text(encoding="utf-8"), page, linker)
+        text = (root / page).read_text(encoding="utf-8")
         if page == "README.md":
-            text = titled(text, repo.rsplit("/", 1)[-1])
-            entries = "\n".join(toc_entries(pages[1:], api))
-            text = text.rstrip("\n") + (TOCTREE.format(entries=entries) if entries else "\n")
+            text = start.render(text, repo.rsplit("/", 1)[-1])
+            text = text.rstrip("\n") + "\n" + toctrees(root, pages[1:], start)
+        else:
+            text = rewrite(text, page, linker)
         out = dest / site_path(page)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text, encoding="utf-8")
     for f in files:
-        if f.startswith("images/"):
+        if f.startswith("images/") or f in linker.images:
             (dest / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(root / f, dest / f)
+    (dest / EXTRA).mkdir()
+    for f in sorted(linker.raw_images):
+        (dest / EXTRA / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / f, dest / EXTRA / f)
     if api:
         (dest / API_PAGE).parent.mkdir(parents=True, exist_ok=True)
         (dest / API_PAGE).write_text(
@@ -342,10 +593,43 @@ def stage(
         CONF.format(
             repo=repo,
             name=name,
+            extra=EXTRA,
             logo=f'\n# The repository\'s own logo.\nhtml_logo = "{logo}"\nhtml_favicon = html_logo\n' if logo else "",
         ),
         encoding="utf-8",
     )
+    return pages
+
+
+def stage_beside(
+    root: Path, source: Path, repo: str, branch: str, family: Path = FAMILY_JSON
+) -> list[str]:
+    """Write the start page and the project pages into a Sphinx source directory; returns the site's pages.
+
+    Nothing happens when the repository tracks an index page of its own there.
+    """
+    files = tracked(root)
+    base = source.relative_to(root).as_posix() + "/"
+    if {f"{base}index.md", f"{base}index.rst"} & set(files):
+        return []
+    sites = family_sites(family)
+    linker = Linker(repo, branch, files, [], vendored_repos(root), sites, root, base)
+    pages = beside_pages(root, files, base, linker)
+    linker.pages = set(pages)
+    start = StartPage(root, linker, api=False)
+    text = start.render((root / "README.md").read_text(encoding="utf-8"), repo.rsplit("/", 1)[-1])
+    (source / "index.md").write_text(
+        text.rstrip("\n") + "\n" + toctrees(root, pages[1:], start), encoding="utf-8"
+    )
+    for page in (p for p in pages if p in TAIL):
+        if base + page in files:
+            raise SystemExit(f"stage_markdown_site: {base}{page} is tracked; the root's {page} goes there")
+        text = rewrite((root / page).read_text(encoding="utf-8"), page, linker)
+        (source / page).write_text(text, encoding="utf-8")
+    for image in sorted(linker.images | linker.raw_images):
+        out = source / BESIDE_IMAGES / image
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / image, out)
     return pages
 
 
@@ -373,9 +657,16 @@ def main(argv: list[str] | None = None) -> int:
         "--family", type=Path, default=FAMILY_JSON, help="family.json (default: the hub's theme)"
     )
     parser.add_argument("--api", action="store_true", help="add the API reference entry")
+    parser.add_argument(
+        "--beside", action="store_true", help="dest holds the site's own Sphinx sources: add to them"
+    )
     args = parser.parse_args(argv)
     root = args.root.resolve()
     repo = args.repository or repository_of(root)
+    if args.beside:
+        pages = stage_beside(root, args.dest.resolve(), repo, args.branch, args.family)
+        print(f"stage_markdown_site: {f'start page of {len(pages)} page(s)' if pages else 'own index kept'} in {args.dest}")
+        return 0
     pages = stage(root, args.dest.resolve(), repo, args.branch, args.family, args.api)
     print(f"stage_markdown_site: {len(pages)} page(s) of {repo} into {args.dest}")
     return 0

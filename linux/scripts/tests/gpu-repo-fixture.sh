@@ -25,6 +25,7 @@ if context == 'conditional':
 Path(target).write_text(text)
 PY
   cp "$GPU_REPO_ROOT/linux/scripts/01-core/downloads.sh" "$sandbox/core/downloads.sh"
+  cp "$GPU_REPO_ROOT/linux/scripts/01-core/ubuntu-mirror.sh" "$sandbox/core/ubuntu-mirror.sh"
   cat >> "$sandbox/core/downloads.sh" <<'BASH'
 download_verified_file() {
   gpu_repo_call verified "$@"

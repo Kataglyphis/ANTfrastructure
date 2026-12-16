@@ -15,7 +15,7 @@ NONVERSION = re.compile(
     r"(SHA256|SHA512|_ENABLE_|^USE_|_ALLOW_CROSS$|^FAST_UBUNTU|^IMAGE_REGISTRY_PREFIX$"
     r"|^CROSS_DEFAULT_ARCHES$|^VENV_PATH$|_OUTPUT_DIR$|^GSTREAMER_PREFIX$"
     r"|^CUDA_ARCHITECTURES$|^WINDOWS_TARGET_ARCH(ES)?$"
-    r"|^CI_IMAGE_|^ANDROID_TARGET_ABI$|^GENAI_ALLOW_RISCV64$|^FT_TORCH_TWIN$|^JDK_PACKAGE$"
+    r"|^CI_IMAGE_|^ANDROID_TARGET_ABI$|^GENAI_ALLOW_RISCV64$|^FT_TORCH_TWIN$|^LITERT_SAMSUNG_DISPATCH$|^JDK_PACKAGE$"
     r"|^ROCM_WINDOWS_GFX_FAMILY$|^ROCM_GFX_TARGETS$"  # GPU target sets, like CUDA_ARCHITECTURES
     r"|^APP_REF$"  # a tracked branch, resolved to a commit per run
     r"|_MIRROR_REPO$)"  # our source mirrors; the pinned commit beside them is the version
@@ -51,6 +51,8 @@ STANDALONE: dict[str, str] = {
 }
 
 ONE_CALL = ("renovate", "bump", "bump extra")
+# A lookahead, so the closing quote of one literal can open the next; a pattern built per key thrashed re's cache.
+_QUOTED = re.compile(r"(?=[\"']([A-Za-z0-9_]+)[\"'])")
 
 
 def _spec_source(spec: Callable[..., object]) -> str:
@@ -69,14 +71,19 @@ def _spec_source(spec: Callable[..., object]) -> str:
     return text
 
 
+def quoted_literals(text: str) -> set[str]:
+    """Every word between two quotes in text, overlapping ones too, as one regex search per key would find it."""
+    return set(_QUOTED.findall(text))
+
+
 def spec_extras(env: dict[str, str]) -> dict[str, tuple[str, str]]:
     """Keys a spec writes beside its own key, found as quoted key literals in that spec: key -> (owner, tier)."""
     out: dict[str, tuple[str, str]] = {}
     for tier, rows in (("bump", [(k, s) for k, s, _ in bv.SAFE]), ("report", list(bv.REPORT))):
         for owner, spec in rows:
-            text = _spec_source(spec)
+            quoted = quoted_literals(_spec_source(spec))
             for key in env:
-                if key != owner and key not in out and re.search(rf"[\"']{key}[\"']", text):
+                if key != owner and key not in out and key in quoted:
                     out[key] = (owner, tier)
     for key, owner in bv.derived_keys().items():
         out.setdefault(key, (owner, "report"))

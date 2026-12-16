@@ -8,6 +8,9 @@ WRAPPER="${TESTS_DIR}/../build-slim-image.sh"
 DOCKERFILE_ESP="${TESTS_DIR}/../../Dockerfile.esp"
 DOCKERFILE_ANDROID="${TESTS_DIR}/../../Dockerfile.android-addon"
 DOCKERFILE_PACKAGE="${TESTS_DIR}/../../Dockerfile.package"
+# A dry run pins the source; the stub answers offline (test-registry-digest.sh covers the index path).
+FIX="${TESTS_DIR}/fixtures/registry-digest"
+export NERDCTL_BIN="${FIX}/nerdctl" STUB_VERBOSE="${FIX}/verbose-manifest.json" STUB_INDEX="${FIX}/index.json"
 
 t_case "esp plans amd64 and arm64 by default, as :latest-esp"
 t_assert_contains "$(bash "${BUILDER}" --addon esp --dry-run 2>&1)" "latest-esp for amd64,arm64"

@@ -4,12 +4,14 @@
     "Kataglyphis shared Renovate preset. Adopt with: { \"extends\": [\"github>Kataglyphis/ANTfrastructure\"] }",
     "It lives at the repository ROOT as default.json because that is the only filename `github>Kataglyphis/ANTfrastructure` resolves to (a preset under .github/ would need the explicit `github>Kataglyphis/ANTfrastructure:<name>` form).",
     "Renovate reads it from ANTfrastructure's DEFAULT BRANCH, including for ANTfrastructure itself, so a change here only reaches any consumer - or the hub - once it is merged.",
+    "cloneSubmodules: a lock that takes a package by path from a submodule (the hub's docs/uv.lock, a consumer's pubspec.lock or firmware Cargo.lock) cannot be refreshed without that submodule in Renovate's clone, so every repo clones its submodules (owner decision, over the cost of cloning large ones).",
     "This preset replaced the consumers' Dependabot configs (Dependabot is off family-wide, owner 2026-10-20); it is a preset rather than copies because the git-submodules line below is the part everyone forgets."
   ],
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "dependencyDashboard": true,
   "schedule": ["every 3 days"],
   "labels": ["dependencies"],
+  "cloneSubmodules": true,
   "vulnerabilityAlerts": {
     "description": [
       "Dependabot security alerts stay on. Renovate's vulnerability PRs get the security label, so they can be told apart from routine bumps."
@@ -52,10 +54,34 @@
       "enabled": false
     },
     {
-      "description": "A submodule bump moves a whole dependent repository, so it gets its own PR and its own label rather than being folded into a group.",
+      "description": "Every submodule bump carries the submodules label and names its submodule in the commit message.",
       "matchManagers": ["git-submodules"],
       "addLabels": ["submodules"],
       "commitMessageTopic": "submodule {{depName}}"
+    },
+    {
+      "description": [
+        "The third_party/* submodule digests move in one PR per repository per day, not one PR each. See docs/dependency-updates.md#submodule-digests-move-in-one-daily-pull-request",
+        "The hub pin is left out by its URL, so the rule below keeps it in its own PR that merges itself."
+      ],
+      "matchManagers": ["git-submodules"],
+      "matchUpdateTypes": ["digest"],
+      "matchDepNames": ["third_party/**"],
+      "matchPackageNames": ["!/github\\.com[/:]Kataglyphis/ANTfrastructure(\\.git)?/?$/i"],
+      "groupName": "submodule digests",
+      "schedule": ["before 6am"]
+    },
+    {
+      "description": [
+        "The ANTfrastructure hub pin moves daily and merges itself: the PR runs tier 1 only, and a green tier 1 is the whole review. See docs/branch-and-release-strategy.md#the-rule",
+        "Matched on the submodule URL, which is the git-submodules packageName; the depName is the consumer's own path."
+      ],
+      "matchManagers": ["git-submodules"],
+      "matchPackageNames": ["/github\\.com[/:]Kataglyphis/ANTfrastructure(\\.git)?/?$/i"],
+      "schedule": ["before 6am"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
     },
     {
       "description": [

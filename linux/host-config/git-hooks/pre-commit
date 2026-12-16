@@ -154,14 +154,24 @@ _staged_any="$(_staged_paths)" || {
 # with the tool's name -- that parses as a directive and errors out.)
 _FAST_SLUGS="crlf-guard,stdout-returns,copy-coverage,patch-integrity,code-dupes,\
 arg-consistency,masked-decls,comment-size,code-size,code-complexity,dead-functions,large-files,\
-artifact-parity,advert-keys,stage-graph,env-knobs,trailing-conditional,knob-order,\
-doc-links,doc-prose,gate-registry,readme-length"
+artifact-parity,advert-keys,stage-graph,env-knobs,trailing-conditional,knob-order,pester-lane,apt-update-retry,\
+doc-links,doc-moves,doc-prose,gate-registry,readme-length,no-cache-guard"
 
 echo "pre-commit: fast preflight gates…"
 PREFLIGHT_ONLY="${_FAST_SLUGS}" bash linux/scripts/preflight.sh || {
   echo "pre-commit: FAILED — fix the gate above, or 'git commit --no-verify' if you know why" >&2
   exit 1
 }
+
+# Staged blobs against HEAD's only, so it stays cheap. See docs/line-endings.md#the-crlf-blobs-gate
+if [ -n "${_staged_any}" ]; then
+  echo "pre-commit: line endings of $(printf '%s\n' "${_staged_any}" | grep -c .) staged file(s)…"
+  # shellcheck disable=SC2086  # a multi-word PREFLIGHT_PYTHON is a command line
+  GIT_INDEX_FILE="${_index:-$(git rev-parse --git-path index)}" ${_PY} linux/scripts/verify_blob_eol.py --staged || {
+    echo "pre-commit: FAILED — a staged blob gained CR over an LF one (core.autocrlf damage)" >&2
+    exit 1
+  }
+fi
 
 # Lint only what is being committed: the whole tree costs 105s in shellcheck, a
 # handful of files costs nothing. (Do not start this comment with the tool's
@@ -183,6 +193,20 @@ if [ -n "${_staged_sh}" ]; then
     echo "pre-commit: shellcheck warning ratchet FAILED on staged files" >&2
     exit 1
   }
+fi
+
+# A staged Dockerfile or lint input only; lint-dockerfiles.sh --staged owns which, so no list lives here.
+# docs/mutation-gate.md#the-pre-commit-hooks-cost-budget
+if [ -n "${_staged_any}" ]; then
+  _staged_df="$(mktemp)"
+  printf '%s\n' "${_staged_any}" > "${_staged_df}"
+  _df_rc=0
+  LINT_DOCKERFILES_BUILD_CHECK=0 bash linux/scripts/lint-dockerfiles.sh --staged "${_staged_df}" || _df_rc=$?
+  rm -f "${_staged_df}"
+  if [ "${_df_rc}" -ne 0 ]; then
+    echo "pre-commit: dockerfile lint FAILED on staged files" >&2
+    exit 1
+  fi
 fi
 
 # Doc duplication only when docs move — sub-second.

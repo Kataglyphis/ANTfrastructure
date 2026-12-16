@@ -22,11 +22,15 @@ cat > "${work}/lib/common.sh" <<'STUB'
 parse_common_args() { :; }
 detect_jobs() { JOBS=3; }
 git() { printf '%040d\n' 1; }
-compiler_cache_launcher_env() { printf 'launcher-env\n' >> "$FIXTURE_ROOT/events"; }
+compiler_cache_launcher_env() { printf 'launcher-env\n' >> "$FIXTURE_ROOT/events"; export CMAKE_C_COMPILER_LAUNCHER=env-c CMAKE_CXX_COMPILER_LAUNCHER=env-cxx; }
 compiler_cache_launcher() { [ "${FIXTURE_NO_CACHE:-0}" != 1 ] || return 1; printf '%s' "$FIXTURE_ROOT/core/sccache-launcher.sh"; }
 source "$(dirname "${BASH_SOURCE[0]}")/logging.sh"
 err() { _log_emit ERROR 2 "$@"; exit 87; }
 STUB
+cat > "${work}/lib/emsdk-pin.sh" <<'STUB'
+ort_emsdk_ready() { printf 'emsdk-ready:%s\n' "$1" >> "$FIXTURE_ROOT/events"; [ "${FIXTURE_EMSDK_MISSING:-0}" != 1 ] || return 1; ORT_EMSDK_VERSION=4.0.23; }
+STUB
+mkdir -p "${work}/source tree/cmake/external/emsdk" && : > "${work}/source tree/cmake/external/emsdk/emsdk_env.sh"
 t_source_functions "${TESTS_DIR}/../01-core/cmake-cache-linker.sh" cmake_assert_configured_entries || exit 1
 t_source_functions "${TESTS_DIR}/../03-media/build/onnxruntime/build/lib/common.sh" assert_onnx_webgpu_static_plugin onnx_webgpu_enabled_for_target || exit 1
 t_emit_optional_functions cmake_assert_configured_entries assert_onnx_webgpu_static_plugin onnx_webgpu_enabled_for_target >> "${work}/lib/common.sh"
@@ -38,6 +42,7 @@ for arg in "$@"; do
 done
 printf 'build:%s\n' "$pass" >> "$FIXTURE_ROOT/events"
 printf 'wrapper:%s\n' "${EM_COMPILER_WRAPPER:-unset}" >> "$FIXTURE_ROOT/events"
+printf 'cmake-launcher:%s\n' "${CMAKE_C_COMPILER_LAUNCHER:-unset},${CMAKE_CXX_COMPILER_LAUNCHER:-unset}" >> "$FIXTURE_ROOT/events"
 printf '<%s>' "$@" > "$FIXTURE_ROOT/args.$pass"
 [ "$FIXTURE_FAIL_PASS" != "$pass" ] || exit 9
 mkdir -p "$BUILD_DIR/$WASM_CONFIG/nested space"
@@ -87,7 +92,7 @@ _wasm_case() {
     FIXTURE_FAIL_PASS="$failure" FIXTURE_COPY_FAIL="$copy_failure" FIXTURE_ARTIFACTS="$artifacts" \
     FIXTURE_RESET_FAIL_AT="${FIXTURE_RESET_FAIL_AT:-0}" FIXTURE_REAL_RM="$(command -v rm)" \
     FIXTURE_WASM_PROOF="${TESTS_DIR}/wasm_proof_fixture.py" \
-    ORT_VERSION=v1.31.0 FIXTURE_NO_CACHE="${FIXTURE_NO_CACHE:-0}" \
+    ORT_VERSION=v1.31.0 FIXTURE_NO_CACHE="${FIXTURE_NO_CACHE:-0}" FIXTURE_EMSDK_MISSING="${FIXTURE_EMSDK_MISSING:-0}" \
     ORT_SRC_DIR="${work}/source tree" BUILD_DIR="${work}/build tree" WASM_CONFIG=Release WASM_OUTPUT_DIR="${work}/output" \
     CMAKE_POLICY_VERSION_MINIMUM=3.5 ORT_WASM_WEBGPU_FLAVORS="$flavors" ORT_WEB_REQUIRED="$required" \
     bash "${work}/step.sh" 2>&1)" || status=$?
@@ -98,8 +103,10 @@ t_assert_eq 0 "${status}" "${output}"
 t_assert_eq $'build:simd\nbuild:jsep\nbuild:asyncify\nbuild:jspi' "$(grep '^build:' "${work}/events")"
 t_assert_eq "wrapper:${work}/core/sccache-launcher.sh" "$(grep '^wrapper:' "${work}/events" | sort -u)" \
   "every pass runs emcc with EM_COMPILER_WRAPPER set to the one resolver's launcher"
-t_assert_eq "launcher-env" "$(grep -v -e '^build:' -e '^wrapper:' -e '^copy$' "${work}/events" | sort -u)" "the server address is exported in this shell first"
-common="<--build_dir><${work}/build tree><--config><Release><--build_wasm><--parallel><3><--cmake_extra_defines><CMAKE_POLICY_VERSION_MINIMUM=3.5><--skip_tests><--disable_wasm_exception_catching><--disable_rtti><--allow_running_as_root>"
+t_assert_eq "cmake-launcher:env-c,env-cxx" "$(grep '^cmake-launcher:' "${work}/events" | sort -u)" \
+  "every pass keeps the CMake launcher in front of em++, as for every other compiler"
+t_assert_eq "emsdk-ready:${work}/source tree/cmake/external/emsdk"$'\n'"launcher-env" "$(grep -v -e '^build:' -e '^wrapper:' -e '^cmake-launcher:' -e '^copy$' "${work}/events" | sort -u)" "the server address is exported and the pinned emsdk checked in this shell first"
+common="<--build_dir><${work}/build tree><--config><Release><--build_wasm><--emsdk_version><4.0.23><--parallel><3><--cmake_extra_defines><CMAKE_POLICY_VERSION_MINIMUM=3.5><--skip_tests><--disable_wasm_exception_catching><--disable_rtti><--allow_running_as_root>"
 simd='<--enable_wasm_simd><--enable_wasm_threads>'
 reduced="<--disable_ml_ops><--disable_generation_ops><--disable_types><string><float4><float8><optional><sparsetensor><--include_ops_by_config><${work}/source tree/onnxruntime/wasm/reduced_types.config><--enable_reduced_operator_type_support>"
 t_assert_eq "${common}${simd}" "$(cat "${work}/args.simd")"
@@ -127,6 +134,11 @@ t_assert_contains "$(cat "${work}/args.jspi")" "<CMAKE_PROJECT_TOP_LEVEL_INCLUDE
 t_case "without a usable sccache the wasm build fails before any pass, never compiling uncached"
 FIXTURE_NO_CACHE=1 _wasm_case '' false 0 0
 t_assert_eq 1 "${status}" "${output}"
+t_assert_eq "" "$(grep '^build:' "${work}/events" 2>/dev/null)" "no pass ran"
+t_case "without the pinned, verified emsdk installed no pass runs, so build.py's own emsdk install never fetches"
+FIXTURE_EMSDK_MISSING=1 _wasm_case '' false 0 0
+t_assert_eq 87 "${status}" "${output}"
+t_assert_contains "${output}" "the pinned emsdk is not installed"
 t_assert_eq "" "$(grep '^build:' "${work}/events" 2>/dev/null)" "no pass ran"
 
 for pass in simd jsep; do

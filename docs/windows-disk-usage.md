@@ -4,6 +4,11 @@ Part of [Windows host setup](windows-host-setup.md). Read this when a Windows bu
 drive runs low, before anything is deleted. The procedure is the same on every PC; the numbers in
 the last section are one machine's snapshot and only illustrate the pattern.
 
+On a WSL host, the distro's daily reclaim watches C: and runs the unelevated part of
+`Clear-DiskSpace.ps1` below 100 GB free
+([automatic-reclaim.md § The Windows drive](automatic-reclaim.md#the-windows-drive)). The procedure below
+is for what it leaves.
+
 ## Procedure
 
 1. **Read the container build storage first, without elevation.** On a host with the
@@ -47,13 +52,35 @@ the last section are one machine's snapshot and only illustrate the pattern.
    is allow-listed and dry by default (`-Apply` deletes). It is the only filesystem reclaim path.
    Read its header first. Its allowlist covers renamed `*.bak-<stamp>` store husks, rotated
    host-tool logs, and age-gated temp files. A husk goes only after its recovery week, and the
-   delete never follows a link inside it.
+   delete never follows a link inside it. `-UserScopeOnly` keeps to
+   what needs no elevation: user temp, this checkout's scratch, and the stale build trees of each
+   `-BuildTreeRoot` checkout (`-BuildTreeLeaf`, default `build-clangcl-*`; aged by the newest file,
+   `-BuildTreeOlderThanDays`, default 3). `-File` binds a list as one string, so several roots or
+   leaves are joined with `;`. Each child of a `-ScratchRoot` folder, such as `C:\GitHub\_agents`,
+   is agent scratch. It goes when nothing in it was written for `-ScratchOlderThanDays` (7), no
+   running program starts from it, and every git tree in it is finished. Finished means no
+   uncommitted or untracked file, no stash, no commit that no remote has, and no worktree
+   outside the folder. A git call that fails keeps the folder. The check runs again just before
+   the delete.
 
 6. **Compact virtual disks after freeing space.** A VHDX keeps the space it once used. Shrink it
    with `windows/scripts/host/Optimize-HostVhdx.ps1` (Administrator, WSL and Docker stopped).
    A WSL distro's disk takes `Compact-WslDisk.ps1` once, and stays sparse from then on
    ([§ Getting disk space back from WSL](linux-containers-on-windows.md#getting-disk-space-back-from-wsl)).
    Deleting files inside a running distro does not give the bytes back to C:.
+
+## When the agent reclaims on its own
+
+The owner lets an agent free periodic build output without asking. Before a long build, or when
+C: runs low, the agent runs these two in order and measures C: after each:
+
+```powershell
+pwsh -NoProfile -File .\windows\scripts\host\Clear-DiskSpace.ps1 -UserScopeOnly -ScratchRoot C:\GitHub\_agents -Apply
+pwsh -NoProfile -File .\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply
+```
+
+The first takes old temp files and finished agent scratch. The second takes unused BuildKit cache
+through the delegated tasks. Both refuse while a build runs. Anything else still needs the owner.
 
 ## Not reclaimable by the agent
 
@@ -114,4 +141,6 @@ deciding anything. The delegated preview now reads that item without elevation.
 
 - [windows-host-setup.md § Host disk reclaim](windows-host-setup.md#host-disk-reclaim): the rules
   for the sanctioned reclaim script and the protected roots.
+- [automatic-reclaim.md](automatic-reclaim.md): the automatic reclaim from WSL, its Windows step
+  and its dry run.
 - [windows-script-reference.md](windows-script-reference.md): the per-script reference.

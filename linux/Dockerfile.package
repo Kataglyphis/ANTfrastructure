@@ -34,6 +34,8 @@ ARG RUNTIME_UID=1001
 ARG HOST_PAYLOAD=on
 
 FROM --platform=${ARTIFACT_PLATFORM} ${ARTIFACT_IMAGE} AS artifact-source
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 ARG BUILD_MODE
 ARG TARGET_ARCH
@@ -79,6 +81,7 @@ RUN mkdir -p /opt/flutter-engine
 
 
 FROM ${BASE_IMAGE} AS package-image
+ARG FRESH_RUN_ID
 
 ARG ONNXRUNTIME_OUTPUT_DIR
 ARG ONNXRUNTIME_GENAI_OUTPUT_DIR
@@ -228,8 +231,8 @@ ENV BUILD_MODE=${BUILD_MODE} \
     # Re-declared after the rootfs export; never under /workspace. docs/build-cache-tiers.md#the-shipped-images-cache-dirs
     CCACHE_DIR=/var/cache/ccache \
     SCCACHE_DIR=/var/cache/sccache \
-    CCACHE_MAXSIZE=30G \
-    SCCACHE_CACHE_SIZE=30G \
+    CCACHE_MAXSIZE=48G \
+    SCCACHE_CACHE_SIZE=48G \
     SCCACHE_IDLE_TIMEOUT=0 \
     SCCACHE_ERROR_LOG=/tmp/sccache.log \
     # No /root/.local/bin: the image runs as uid 1001, so it was dead and a PATH-hijack precondition.

@@ -1,17 +1,12 @@
 #!/usr/bin/env bash
 # Fakes stand in for nerdctl, df, pgrep, curl and prune-safe.sh, so the host stores and ghcr are never touched; it pins the keep rules.
 set -euo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/test-harness.sh"
-{ read -r repo; read -r work; } < <(t_suite_init "$@")
-
-box="${work}/box"
-mkdir -p "${box}/host-config" "${box}/scripts/01-core" "${work}/bin"
-cp "${repo}/linux/host-config/reclaim-build-space.sh" "${box}/host-config/"
-cp "${repo}/linux/scripts/01-core/disk-guard.sh" "${repo}/linux/scripts/01-core/chain-lifecycle.sh" \
-  "${repo}/linux/scripts/01-core/runtime-push.sh" "${box}/scripts/01-core/"
+source "$(dirname "${BASH_SOURCE[0]}")/reclaim-fixture.sh"
+{ read -r work; read -r repo; } < <(reclaim_fixture_init "$@")
+reclaim_fixture_nerdctl "${work}/bin"
 calls="${work}/calls"
 
-cat > "${box}/host-config/prune-safe.sh" <<'EOF'
+cat > "${work}/box/host-config/prune-safe.sh" <<'EOF'
 #!/usr/bin/env bash
 printf 'prune-safe keep=%s dup=%s dry=%s\n' "${PRUNE_KEEP_GB:-}" "${PRUNE_DUP_CACHEMOUNTS:-}" "${DRY_RUN:-}" >> "${FAKE_CALLS}"
 if [ -n "${FAKE_FREE_AFTER_PRUNE}" ]; then printf '%s' "${FAKE_FREE_AFTER_PRUNE}" > "${FAKE_FREE_FILE}"; fi
@@ -34,22 +29,17 @@ case "$*" in
   *"/manifests/"*) url="${*: -1}"; case " ${FAKE_PUBLISHED} " in *" ${url##*/} "*) printf 'HTTP/2 200\n' ;; *) exit 22 ;; esac ;;
 esac
 EOF
-cat > "${work}/bin/nerdctl" <<'EOF'
+# The build-space step's own calls; the shared fake answers containers, mounts and volumes.
+cat > "${work}/bin/nerdctl-more" <<'EOF'
 #!/usr/bin/env bash
-printf 'nerdctl %s\n' "$*" >> "${FAKE_CALLS}"
 case "$*" in
-  "ps -q") [ "${FAKE_PS_FAIL}" != 1 ] || exit 1; printf '%s' "${FAKE_CONTAINERS}" ;;
-  "inspect --format "*) printf '%s|%s\n|/etc/hosts\n' "${FAKE_MOUNT_NAME}" "${FAKE_MOUNT_SOURCE}" ;;
-  "volume ls -q") printf 'bb-build\nox-target\nheld-build\n' ;;
-  "volume inspect --format {{.Mountpoint}} "*) printf '%s/%s' "${FAKE_VOLROOT}" "${*: -1}" ;;
   "images -q --filter dangling=true") printf 'aaa\n' ;;
   "volume ls -q --filter dangling=true") printf 'anon1\nox-target\nlane-var-cache-sccache\nllm_open-webui-data\nbb-build\nbb-sccache\nox-cargo-home\nbb-cargo\nrepo-uv-cache\n' ;;
   "volume inspect "*) case "${*: -1}" in llm_*) printf '{"com.docker.compose.project":"llm"}' ;; *) printf 'null' ;; esac ;;
   "images --format"*) printf 'ghcr.io/o/p:latest\tsha256:pub\nghcr.io/o/p:base\tsha256:local\ndocker.io/x:1\tsha256:pub\nghcr.io/o/p:<none>\tsha256:pub\n' ;;
 esac
-exit 0
 EOF
-chmod +x "${box}/host-config/prune-safe.sh" "${work}/bin/"*
+chmod +x "${work}/box/host-config/prune-safe.sh" "${work}/bin/"*
 
 vols="${work}/vols"
 
@@ -74,11 +64,10 @@ fixture() {
 reclaim() {
   ${RECLAIM_VIA:-} env PATH="${work}/bin:${PATH}" FAKE_CALLS="${calls}" FAKE_FREE_FILE="${work}/free" XDG_RUNTIME_DIR="${work}" \
     CROSS_CHAIN_PIDFILE="${work}/chain.pid" BUILDKIT_CACHE_DIR="${work}/cache" FAKE_VOLROOT="${vols}" CROSS_CONTEXT_ROOT="${work}/ctx" \
-    RUNTIME_CONTEXT_ROOT="${work}/none" FAKE_MOUNT_NAME= FAKE_MOUNT_SOURCE=/srv/data \
-    "$@" bash "${box}/host-config/reclaim-build-space.sh" ${RECLAIM_ARGS:-}
+    RUNTIME_CONTEXT_ROOT="${work}/none" FAKE_MOUNT_NAME= FAKE_MOUNT_SOURCE=/srv/data FAKE_VOLUMES="bb-build ox-target held-build" \
+    FAKE_NERDCTL_MORE="${work}/bin/nerdctl-more" \
+    "$@" bash "${work}/box/host-config/reclaim-build-space.sh" ${RECLAIM_ARGS:-}
 }
-
-exists() { if [ -e "$1" ]; then echo yes; else echo no; fi; }
 
 # run_reclaim <free GB> <env...>: a fresh fixture, then sets out and rc.
 run_reclaim() {
@@ -235,9 +224,9 @@ for bad in --build-tree-age-days=0 --build-volume=; do
 done
 t_assert_eq yes "$(exists "${vols}/bb-build/old-tree")" "no build tree went"
 
-t_case "the installed unit runs this checkout's script"
+t_case "the installed unit runs every step from this checkout's script"
 unit="$(bash -c 'source "$1/linux/host-config/prefix-common.sh"; render_host_config "$1/linux/host-config/reclaim-build-space.service" /dev/stdout' _ "${repo}")"
-t_assert_contains "${unit}" "ExecStart=/usr/bin/env bash ${repo}/linux/host-config/reclaim-build-space.sh --min-free-gb=300"
+t_assert_contains "${unit}" "ExecStart=/usr/bin/env bash ${repo}/linux/host-config/reclaim-build-space.sh --min-free-gb=300 --work-clones --windows"
 t_assert_eq 0 "$(printf '%s\n' "${unit}" | grep -c '@' || true)" "no placeholder is left"
 
 t_summary

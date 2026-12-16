@@ -28,6 +28,8 @@ source_required_symbol clear_unmounted_apt_lists 'FATAL: package-image-wiring.sh
 
 source_required_symbol wheelhouse_manifest 'FATAL: wheelhouse-manifest.sh (wheelhouse_manifest) not found' \
   /opt/scripts/core/wheelhouse-manifest.sh "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core/wheelhouse-manifest.sh"
+source_required_symbol apt_update_retry 'FATAL: ubuntu-mirror.sh (apt_update_retry) not found' \
+  /opt/scripts/core/ubuntu-mirror.sh "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core/ubuntu-mirror.sh"
 
 cross_skip() {
   if [ "${BUILD_MODE}" = "cross" ]; then
@@ -197,7 +199,7 @@ setup_torch_deps() {
   # Exported, so the helper subshells and the closure gate see the /opt libs.
   export LD_LIBRARY_PATH="/usr/local/lib:/opt/opencv5/lib:/opt/gstreamer/lib:/opt/libcamera/lib:/opt/ffmpeg/lib:${LD_LIBRARY_PATH:-}"
 
-  apt-get update
+  apt_update_retry apt-get update
   _install_cv2_runtime_apt
   _install_ffmpeg_runtime_codecs
   _assert_ffmpeg_so_closure
@@ -208,7 +210,7 @@ setup_torch_deps() {
 }
 
 install_riscv64_runtime_libs() {
-  apt-get update
+  apt_update_retry apt-get update
   # The riscv64 torch links libsleef.so.3 dynamically and is never auditwheel-repaired.
   apt-get install -y --no-install-recommends libsleef3 \
     || echo "WARNING: libsleef3 unavailable via apt; import torch will fail (libsleef.so.3 missing)"
@@ -287,7 +289,8 @@ apply_torch_app_env_defaults() {
   : "${ONNX_PACKAGE:=onnxruntime}"
   : "${PYTORCH_EXTRA:=pytorch-cpu}"
   : "${SKIP_TORCH_TEST_EXTRAS:=true}"
-  export ONNX_PACKAGE PYTORCH_EXTRA SKIP_TORCH_TEST_EXTRAS
+  PY_PROTOBUF_VERSION="$(_stv_pin PY_PROTOBUF_VERSION "${STV_CORE_DIR:-/opt/scripts/core}/tool-pins.env")" || return 1
+  export ONNX_PACKAGE PYTORCH_EXTRA SKIP_TORCH_TEST_EXTRAS PY_PROTOBUF_VERSION
 }
 
 setup_torch_app() {

@@ -32,23 +32,11 @@ Describe 'WindowsSlang.Common' {
 
     function New-SlangFixtureCompiler {
       param([string]$Workspace, [string]$Wgsl)
-      $scriptPath = Join-Path $Workspace ("slangc-" + [IO.Path]::GetFileNameWithoutExtension($Wgsl) + '.cmd')
-      [IO.File]::WriteAllLines($scriptPath, @(
-        '@echo off',
-        'if "%~1"=="-version" (',
-        '  echo 2026.8',
-        '  exit /b 0',
-        ')',
-        ':seek',
-        'if "%~1"=="-o" goto emit',
-        'if "%~1"=="" exit /b 2',
-        'shift',
-        'goto seek',
-        ':emit',
-        "copy /Y `"$Wgsl`" `"%~2`" >nul",
-        'exit /b %errorlevel%'
-      ), [Text.Encoding]::ASCII)
-      return $scriptPath
+      return New-TestPwshTool -Directory $Workspace -Name ('slangc-' + [IO.Path]::GetFileNameWithoutExtension($Wgsl)) -Body @(
+        "if (`$args[0] -eq '-version') { '2026.8'; exit 0 }"
+        "`$at = [array]::IndexOf(`$args, '-o'); if (`$at -lt 0) { exit 2 }"
+        "Copy-Item -LiteralPath '$Wgsl' -Destination `$args[`$at + 1] -Force"
+      )
     }
 
     function New-SlangFixtureManifestPair {
@@ -329,7 +317,7 @@ Describe 'WindowsSlang.Common' {
       }
       $goodCompiler = New-SlangFixtureCompiler -Workspace $script:root -Wgsl $script:goodWgsl
       $badCompiler = New-SlangFixtureCompiler -Workspace $script:root -Wgsl $script:badWgsl
-      $target = Join-Path $destination 'crate\owned.wgsl'
+      $target = Join-Path $destination 'crate' 'owned.wgsl'
 
       InModuleScope WindowsSlang.Common -Parameters @{
         Root = $root; Stage = $stage; Destination = $destination; Manifest = $manifest
@@ -347,6 +335,87 @@ Describe 'WindowsSlang.Common' {
         $bad.Emitted | Should -Be 0
         $bad.Invalid | Should -Contain 'owned.wgsl'
         (Get-Content -LiteralPath $Target -Raw).Trim() | Should -Be 'keep-me'
+      }
+    }
+  }
+
+  # A vertex module's skeleton: Output Position %5, Input Position %6, and an Output block %7 whose member 0 is Position.
+  Context 'Add-SpirvInvariantPosition' {
+    BeforeAll {
+      # Output Position %5, Input Position %6, and an Output block %7 whose member 0 is Position.
+      $script:vertexWords = [uint32[]]@(0x07230203, 0x00010500, 0, 9, 0,
+        (4 -shl 16 -bor 71), 5, 11, 0,
+        (4 -shl 16 -bor 71), 6, 11, 0,
+        (5 -shl 16 -bor 72), 7, 0, 11, 0,
+        (3 -shl 16 -bor 22), 1, 32,
+        (4 -shl 16 -bor 23), 2, 1, 4,
+        (4 -shl 16 -bor 32), 3, 3, 2,
+        (4 -shl 16 -bor 32), 4, 1, 2,
+        (3 -shl 16 -bor 30), 7, 2,
+        (4 -shl 16 -bor 32), 8, 3, 7,
+        (4 -shl 16 -bor 59), 3, 5, 3,
+        (4 -shl 16 -bor 59), 4, 6, 1)
+
+      function New-SpirvFixture {
+        param([string]$Name)
+        $path = Join-Path $script:root $Name
+        InModuleScope WindowsSlang.Common -Parameters @{ Path = $path; Words = $script:vertexWords } -ScriptBlock {
+          Write-SpirvWord -Path $Path -Words $Words
+        }
+        return $path
+      }
+
+      # Each Invariant decoration, as "decorate <id>" or "member <struct> <member>".
+      function Get-SpirvInvariant {
+        param([string]$Path)
+        $words = InModuleScope WindowsSlang.Common -Parameters @{ Path = $Path } -ScriptBlock { Read-SpirvWord -Path $Path }
+        $found = @()
+        for ($index = 5; $index -lt $words.Length; $index += [int]($words[$index] -shr 16)) {
+          $op = $words[$index] -band 0xFFFF
+          if ($op -eq 71 -and $words[$index + 2] -eq 18) { $found += "decorate $($words[$index + 1])" }
+          if ($op -eq 72 -and $words[$index + 3] -eq 18) { $found += "member $($words[$index + 1]) $($words[$index + 2])" }
+        }
+        return , $found
+      }
+    }
+
+    It 'decorates each Output Position once and leaves the Input Position alone' {
+      $path = New-SpirvFixture -Name 'vertex.spv'
+      Add-SpirvInvariantPosition -Path $path | Should -Be 2
+      (Get-SpirvInvariant -Path $path) -join ',' | Should -Be 'decorate 5,member 7 0'
+      Add-SpirvInvariantPosition -Path $path | Should -Be 0
+    }
+
+    It 'throws on bytes without the SPIR-V magic' {
+      $junk = Join-Path $script:root 'junk.spv'
+      Set-Content -LiteralPath $junk -Value ('x' * 40) -NoNewline
+      { Add-SpirvInvariantPosition -Path $junk } | Should -Throw -ExpectedMessage '*not a little-endian SPIR-V module*'
+    }
+
+    It 'fails an unreadable or rejected module and passes an accepted or unvalidated one' {
+      $junk = Join-Path $script:root 'short.spv'
+      Set-Content -LiteralPath $junk -Value 'short' -NoNewline
+      $verdicts = @{ 'exit 0' = 'spirv-val-accepts.ps1'; 'exit 1' = 'spirv-val-rejects.ps1' }
+      foreach ($body in $verdicts.Keys) { Set-Content -LiteralPath (Join-Path $script:root $verdicts[$body]) -Value $body }
+      $modules = @('unvalidated', 'accepted', 'rejected') | ForEach-Object { New-SpirvFixture -Name "$_.spv" }
+      InModuleScope WindowsSlang.Common -Parameters @{ Root = $script:root; Junk = $junk; Modules = $modules } -ScriptBlock {
+        Mock Resolve-SpirvVal { $null }
+        Invoke-SpirvInvariantPositionPass -Path $Junk -Slangc 'slangc.exe' | Should -BeLike '*not a SPIR-V module*'
+        Invoke-SpirvInvariantPositionPass -Path $Modules[0] -Slangc 'slangc.exe' 3>$null | Should -BeNullOrEmpty
+        Should -Invoke Resolve-SpirvVal -Times 1 -Exactly
+        Mock Resolve-SpirvVal { Join-Path $Root 'spirv-val-accepts.ps1' }
+        Invoke-SpirvInvariantPositionPass -Path $Modules[1] -Slangc 'slangc.exe' | Should -BeNullOrEmpty
+        Mock Resolve-SpirvVal { Join-Path $Root 'spirv-val-rejects.ps1' }
+        Invoke-SpirvInvariantPositionPass -Path $Modules[2] -Slangc 'slangc.exe' | Should -BeLike 'spirv-val rejected*'
+      }
+    }
+
+    It 'takes the spirv-val beside slangc, and none when neither it nor PATH has one' {
+      $validator = New-Item -ItemType File -Force -Path (Join-Path $script:root 'spirv-val-sdk/spirv-val.exe')
+      InModuleScope WindowsSlang.Common -Parameters @{ Validator = $validator.FullName; Root = $script:root } -ScriptBlock {
+        Resolve-SpirvVal -Slangc (Join-Path (Split-Path $Validator -Parent) 'slangc.exe') | Should -Be $Validator
+        Mock Get-Command { $null }
+        Resolve-SpirvVal -Slangc (Join-Path $Root 'slangc.exe') | Should -BeNullOrEmpty
       }
     }
   }

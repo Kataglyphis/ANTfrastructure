@@ -1,0 +1,299 @@
+#!/usr/bin/env bash
+# family-run.sh with stub builds, pushes and index, plus build-cross-chain.sh --disk-check; not covered: a real chain, push or index.
+set -u
+TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${TESTS_DIR}/test-harness.sh"
+FR="$(cd "${TESTS_DIR}/.." && pwd)/family-run.sh"
+CHAIN="${TESTS_DIR}/../build-cross-chain.sh"
+W="$(t_mktemp -d)"
+mkdir -p "${W}/bin" "${W}/fakebin"
+STAMP=20261216-120000
+NV_ARCHES="$(env -u ENABLE_NVIDIA -u ENABLE_AMD CROSS_VARIANT=nvidia bash -c 'source "$1" >/dev/null; cross_variant_default_arches' _ "${TESTS_DIR}/../01-core/artifact-common.sh")"
+
+# A build holds ${FLOW}/building while it runs, so an overlap or an index beside it leaves a mark.
+cat > "${W}/bin/stub-build" <<'EOF'
+#!/usr/bin/env bash
+v="${CROSS_VARIANT:-latest}"
+mkdir "${FLOW}/building" 2>/dev/null || printf 'OVERLAP %s\n' "${v}" >> "${EVENTS}"
+printf 'build-start %s\n' "${v}" >> "${EVENTS}"
+env | grep -E '^(CHAIN_ARCHES|CHAIN_FROM_STAGE|CHAIN_PUSH|CROSS_RUNTIME_DEFER_PUBLISH|CROSS_RUN_ID|CROSS_VARIANT|CHAIN_LOG)=' | sort > "${FLOW}/env.${v}"
+secs="BUILD_SECS_${v}"; sleep "${!secs:-0.3}"
+rmdir "${FLOW}/building"
+printf 'build-end %s\n' "${v}" >> "${EVENTS}"
+rc="BUILD_RC_${v}"; exit "${!rc:-0}"
+EOF
+cat > "${W}/bin/stub-chain" <<'EOF'
+#!/usr/bin/env bash
+printf 'disk-check %s %s\n' "${CROSS_VARIANT:-latest}" "$*" >> "${EVENTS}"
+echo "[INFO] disk-check: 500G free, ~200G needed for stub"
+exit "${DISK_RC}"
+EOF
+cat > "${W}/bin/stub-manifest" <<'EOF'
+#!/usr/bin/env bash
+v="${CROSS_VARIANT:-latest}"
+[ ! -d "${FLOW}/building" ] || printf 'INDEX-BESIDE-BUILD %s\n' "${v}" >> "${EVENTS}"
+printf 'index-start %s\n' "${v}" >> "${EVENTS}"
+printf '%s run=%s\n' "$*" "${CROSS_RUN_ID:-}" > "${FLOW}/index-args.${v}"
+sleep "${INDEX_SECS}"
+[ ! -d "${FLOW}/building" ] || printf 'INDEX-BESIDE-BUILD %s\n' "${v}" >> "${EVENTS}"
+printf 'index-end %s\n' "${v}" >> "${EVENTS}"
+rc="INDEX_RC_${v}"; exit "${!rc:-0}"
+EOF
+# The real upload path; only the engine calls are stubs.
+cat > "${W}/bin/stub-upload" <<'EOF'
+#!/usr/bin/env bash
+source "${FAMILY_RUN}"
+_runtime_local_digest() { printf 'sha256:%s' "${1##*:}"; }
+runtime_image_env_gate() { :; }
+runtime_push_tag() {
+  local v="${CROSS_VARIANT:-latest}" secs="PUSH_SECS_${CROSS_VARIANT:-latest}" rc="PUSH_RC_${CROSS_VARIANT:-latest}"
+  printf 'push-start %s %s\n' "${v}" "$1" >> "${EVENTS}"
+  sleep "${!secs:-0.1}"
+  printf 'push-end %s\n' "${v}" >> "${EVENTS}"
+  return "${!rc:-0}"
+}
+FR_MANIFEST="${STUBS}/stub-manifest"
+fr_main "$@"
+EOF
+cat > "${W}/bin/driver" <<'EOF'
+#!/usr/bin/env bash
+source "${FAMILY_RUN}"
+FR_SELF="${STUBS}/stub-upload" FR_CHAIN_LATEST="${STUBS}/stub-build" FR_CHAIN="${STUBS}/stub-chain" FR_POLL=0.1
+fr_main --run "$@"
+EOF
+cat > "${W}/bin/starter" <<'EOF'
+#!/usr/bin/env bash
+source "${FAMILY_RUN}"
+FR_CHAIN_LATEST="${STUBS}/stub-prepare"
+fr_main "$@"
+EOF
+cat > "${W}/bin/stub-prepare" <<'EOF'
+#!/usr/bin/env bash
+[ "$1" = --prepare ] || exit 9
+[ "${PREPARE_RC}" = 0 ] || exit "${PREPARE_RC}"
+printf 'refreshed\n%s\n' "${FLOW}/tree"
+EOF
+for tool in systemctl systemd-run nerdctl git; do
+  printf '#!/bin/sh\necho "%s $*" >> "${CALLS:-/dev/null}"\n' "${tool}" > "${W}/fakebin/${tool}"
+done
+chmod +x "${W}"/bin/* "${W}"/fakebin/*
+
+# flow <name> [VAR=value...] [-- args]: one driver run; sets FLOW, EVENTS, STATE, RC and OUT.
+flow() {
+  local arg
+  local -a envs=(DISK_RC=0 INDEX_SECS=0.2 PREPARE_RC=0)
+  FLOW="${W}/$1"
+  shift
+  for arg in "$@"; do
+    shift
+    [ "${arg}" != -- ] || break
+    envs+=("${arg}")
+  done
+  mkdir -p "${FLOW}/tree"
+  EVENTS="${FLOW}/events" STATE="${FLOW}/${STAMP}" CALLS="${FLOW}/calls"
+  : > "${EVENTS}"
+  : > "${CALLS}"
+  RC=0
+  OUT="$(env -u CROSS_VARIANT -u ENABLE_NVIDIA -u ENABLE_AMD -u CROSS_VERIFY_ANCESTRY -u CROSS_NO_PUSH_FORCE \
+    -u CHAIN_ARCHES -u CHAIN_FROM_STAGE -u CHAIN_PUSH -u CROSS_RUN_ID PATH="${W}/fakebin:${PATH}" \
+    FLOW="${FLOW}" EVENTS="${EVENTS}" CALLS="${CALLS}" STUBS="${W}/bin" FAMILY_RUN="${FR}" CHAIN_FAMILY_STATE="${STATE}" \
+    "${envs[@]}" timeout 120 bash "${DRIVER:-${W}/bin/driver}" "$@" 2>&1)" || RC=$?
+}
+
+# <event> [last]: the line of its first (or last) occurrence in EVENTS, empty when absent.
+_at() {
+  local hits
+  hits="$(grep -nE -e "^$1( |$)" "${EVENTS}" | cut -d: -f1)"
+  if [ "${2:-}" = last ]; then printf '%s' "${hits##*$'\n'}"; else printf '%s' "${hits%%$'\n'*}"; fi
+}
+# <a> <b>: the first event a happened before the first event b.
+before() { _lt "$(_at "$1")" "$(_at "$2")" || return 1; }
+# A missing line number is 0 or "infinity", so an absent event never orders.
+_lt() { (( ${1:-0} > 0 && ${1:-0} < ${2:-0} )); }
+_tail() { printf '%s\n' "${OUT}" | tail -n 8; }
+
+t_case "a green family: builds in order and one at a time, each upload beside the next build, the index never beside one"
+flow green BUILD_SECS_nvidia=3 PUSH_SECS_latest=0.5
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_eq "green" "$(cat "${STATE}/verdict" 2>/dev/null)"
+t_assert_ok before "build-end latest" "build-start nvidia"
+t_assert_ok before "build-end nvidia" "build-start rocm"
+t_assert_no_grep "${EVENTS}" '^(OVERLAP|INDEX-BESIDE-BUILD)'
+t_assert_ok before "build-end latest" "push-start latest"
+t_assert_ok _lt "$(_at "build-start nvidia")" "$(_at "push-end latest" last)"
+t_assert_ok _lt "$(_at "push-end latest" last)" "$(_at "build-end nvidia")"
+t_assert_ok before "build-end nvidia" "index-start latest"
+t_assert_ok before "index-end latest" "build-start rocm"
+t_assert_eq "3" "$(grep -c -e '^push-start latest' "${EVENTS}")" "one push per :latest arch"
+t_assert_grep "${EVENTS}" '^push-start nvidia .*:latest-nvidia-amd64$'
+t_assert_grep "${FLOW}/index-args.nvidia" ":latest-nvidia --target-arches ${NV_ARCHES} --manifest-only --push run=${STAMP}-nvidia$"
+t_assert_grep "${FLOW}/index-args.rocm" ":latest-rocm --target-arches amd64 --manifest-only --push run=${STAMP}-rocm$"
+t_assert_eq "3" "$(t_count_lines "${STATE}/latest.digests" 0)" "the gated digests are pinned"
+
+t_case "each build gets its variant's arches, first stage, push choice and run id"
+t_assert_grep "${FLOW}/env.latest" '^CHAIN_ARCHES=amd64,arm64,riscv64$'
+t_assert_grep "${FLOW}/env.latest" '^CHAIN_FROM_STAGE=base$'
+t_assert_grep "${FLOW}/env.latest" '^CROSS_VARIANT=$'
+t_assert_grep "${FLOW}/env.latest" '^CHAIN_PUSH=--push$'
+t_assert_grep "${FLOW}/env.latest" '^CROSS_RUNTIME_DEFER_PUBLISH=1$'
+t_assert_grep "${FLOW}/env.latest" "^CHAIN_LOG=${STATE}/build-latest.log$"
+t_assert_grep "${FLOW}/env.nvidia" "^CHAIN_ARCHES=${NV_ARCHES}$"
+t_assert_grep "${FLOW}/env.nvidia" '^CHAIN_FROM_STAGE=gpu$'
+t_assert_grep "${FLOW}/env.nvidia" "^CROSS_RUN_ID=${STAMP}-nvidia$"
+t_assert_grep "${FLOW}/env.rocm" '^CHAIN_ARCHES=amd64$'
+t_assert_grep "${FLOW}/env.rocm" '^CROSS_VARIANT=rocm$'
+
+t_case "an upload that fails after a later green build still makes the verdict red"
+flow late-red BUILD_SECS_rocm=1 PUSH_SECS_latest=4 PUSH_RC_latest=1
+t_assert_eq "1" "${RC}" "$(_tail)"
+t_assert_ok before "build-end rocm" "push-end latest"
+t_assert_grep "${STATE}/history.log" ' build-green rocm '
+t_assert_contains "$(cat "${STATE}/verdict")" "upload latest rc=1"
+t_assert_eq "" "$(_at index-start\ latest)" "a failed push publishes no index"
+
+t_case "a failed build stops the family; the upload already running still finishes, and the verdict names the build"
+flow build-red BUILD_RC_nvidia=7 PUSH_SECS_latest=1
+t_assert_eq "1" "${RC}" "$(_tail)"
+t_assert_eq "" "$(_at build-start\ rocm)" "rocm never starts"
+t_assert_ok before "build-end nvidia" "index-end latest"
+t_assert_grep "${STATE}/history.log" ' upload-green latest '
+t_assert_eq "red: build nvidia rc=7 (log ${STATE}/build-nvidia.log)" "$(cat "${STATE}/verdict")"
+
+t_case "a failed upload stops the family at the next build it reaches"
+flow early-red BUILD_SECS_nvidia=2 PUSH_SECS_latest=0 PUSH_RC_latest=1
+t_assert_eq "1" "${RC}" "$(_tail)"
+t_assert_eq "" "$(_at build-start\ rocm)" "rocm never starts"
+t_assert_grep "${STATE}/history.log" ' stop (nvidia|rocm) not started after a failure$'
+t_assert_contains "$(cat "${STATE}/verdict")" "upload latest rc=1"
+
+t_case "a disk the check cannot prove: the next build waits for the upload instead of overlapping it"
+flow no-room DISK_RC=3 PUSH_SECS_latest=0.3
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_ok before "index-end latest" "build-start nvidia"
+t_assert_grep "${STATE}/history.log" ' overlap-refused nvidia '
+t_assert_grep "${EVENTS}" "^disk-check nvidia --disk-check --target-arches ${NV_ARCHES} --from-stage gpu$"
+
+t_case "--from-variant rocm resumes there, with its own run id"
+flow resume -- --from-variant rocm
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_eq "build-start rocm" "$(grep -e '^build-' "${EVENTS}" | head -n 1)"
+t_assert_eq "2" "$(grep -c -e '^build-' "${EVENTS}")" "only rocm builds"
+t_assert_grep "${FLOW}/env.rocm" "^CROSS_RUN_ID=${STAMP}-rocm$"
+
+t_case "--no-push builds every variant locally and uploads nothing, once CROSS_NO_PUSH_FORCE accepts the registry's sdk"
+flow local CROSS_NO_PUSH_FORCE=1 -- --no-push
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_eq "6" "$(grep -c -e '^build-' "${EVENTS}")" "three builds"
+t_assert_no_grep "${EVENTS}" '^(push|index)-'
+t_assert_grep "${FLOW}/env.nvidia" '^CHAIN_PUSH=--no-push$'
+t_assert_grep "${FLOW}/env.nvidia" '^CROSS_RUNTIME_DEFER_PUBLISH=0$'
+
+t_case "refusals before anything builds"
+flow refuse-nopush -- --no-push
+t_assert_eq "1" "${RC}"
+t_assert_contains "${OUT}" "CROSS_NO_PUSH_FORCE=1"
+flow refuse-ancestry CROSS_VERIFY_ANCESTRY=0
+t_assert_eq "1" "${RC}"
+t_assert_contains "${OUT}" "keeps the ancestry checks"
+flow refuse-variant CROSS_VARIANT=nvidia
+t_assert_eq "1" "${RC}"
+flow refuse-from -- --from-variant gpu
+t_assert_eq "2" "${RC}"
+t_assert_eq "0" "$(t_count_lines "${W}/refuse-nopush/events" 0)" "no build ran"
+
+t_case "--dry-run prints the plan and runs, writes and starts nothing"
+DRIVER="${FR}" flow dry -- --dry-run
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_contains "${OUT}" "  latest: "
+t_assert_contains "${OUT}" "  nvidia: "
+t_assert_contains "${OUT}" "upload: beside the next build"
+t_assert_contains "${OUT}" "--disk-check passes; else it waits"
+t_assert_eq "" "$(cat "${CALLS}")" "no systemd, engine or git call"
+t_assert_fails test -e "${STATE}"
+DRIVER="${FR}" flow dry-resume -- --dry-run --from-variant nvidia
+t_assert_eq "0" "$(printf '%s\n' "${OUT}" | grep -c -e '^  latest: ')" "a resume plans no :latest"
+
+t_case "a start prepares the worktree, then hands the family to one bounded user unit"
+DRIVER="${W}/bin/starter" flow start CROSS_NO_PUSH_FORCE=1 -- --from-variant nvidia --no-push
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_grep "${CALLS}" "^systemd-run .*--unit=family-run -p RuntimeMaxSec=48h .*--working-directory=${FLOW}/tree "
+t_assert_grep "${CALLS}" "CHAIN_FAMILY_STATE=${FLOW}/tree/logs/family-run/[0-9]{8}-[0-9]{6} "
+t_assert_grep "${CALLS}" "CROSS_NO_PUSH_FORCE=1 bash linux/scripts/family-run.sh --run --from-variant nvidia --no-push$"
+DRIVER="${W}/bin/starter" flow start-refused PREPARE_RC=5
+t_assert_eq "5" "${RC}" "a refused prepare is the start's exit code"
+t_assert_no_grep "${CALLS}" '^systemd-run'
+
+# The upload alone, in this shell, with recording engine stubs.
+# shellcheck source=linux/scripts/family-run.sh
+source "${FR}"
+set +e +o pipefail
+log() { :; }
+warn() { :; }
+up() {
+  export FR_STATE="${W}/up/${STAMP}" FR_VARIANT=latest
+  mkdir -p "${FR_STATE}"
+  printf 'amd64,arm64' > "${FR_STATE}/latest.arches"
+  : > "${W}/up/calls"
+}
+_rec() { echo "$*" >> "${W}/up/calls"; }
+_runtime_local_digest() {
+  if [ "${1##*-}" = arm64 ]; then echo sha256:b; else echo "${D_AMD64-sha256:a}"; fi
+}
+runtime_image_env_gate() { _rec GATE "$1"; return "${GATE_RC:-0}"; }
+runtime_push_tag() { _rec PUSH "$1"; }
+printf '#!/usr/bin/env bash\nprintf "INDEX %%s run=%%s\\n" "$*" "${CROSS_RUN_ID}" >> "%s"\n' "${W}/up/calls" > "${W}/bin/rec-manifest"
+chmod +x "${W}/bin/rec-manifest"
+export FR_MANIFEST="${W}/bin/rec-manifest"
+_upload() { RC=0; ( unset CROSS_RUN_ID CROSS_VARIANT; fr_cmd_upload ) || RC=$?; }
+
+t_case "an upload gates and pushes each wrapper, then the index, under the chain's run id"
+up
+_upload
+t_assert_eq "0" "${RC}"
+t_assert_eq "GATE PUSH GATE PUSH INDEX" "$(cut -d' ' -f1 "${W}/up/calls" | tr '\n' ' ' | sed 's/ $//')"
+t_assert_grep "${W}/up/calls" ":latest-arm64$"
+t_assert_grep "${W}/up/calls" "^INDEX --image .*:latest --target-arches amd64,arm64 --manifest-only --push run=${STAMP}-latest$"
+t_assert_eq "amd64 sha256:a arm64 sha256:b" "$(tr '\n' ' ' < "${FR_STATE}/latest.digests" | sed 's/ $//')"
+
+t_case "a retry ships only what the chain gated: a moved wrapper is refused before any push"
+: > "${W}/up/calls"
+D_AMD64=sha256:moved _upload
+t_assert_eq "3" "${RC}"
+t_assert_eq "" "$(cat "${W}/up/calls")"
+
+t_case "a missing wrapper or a refused image-env gate pushes nothing"
+up
+D_AMD64="" _upload
+t_assert_eq "3" "${RC}"
+up
+GATE_RC=1 _upload
+t_assert_eq "4" "${RC}"
+t_assert_no_grep "${W}/up/calls" '^(PUSH|INDEX)'
+
+t_case "the index waits for the heavy lock a build holds"
+up
+( exec 9> "${FR_STATE}/heavy.lock"; flock 9; sleep 1; printf 'RELEASE\n' >> "${W}/up/calls" ) &
+holder=$!
+sleep 0.3
+_upload
+wait "${holder}"
+t_assert_eq "RELEASE" "$(grep -E -e '^(RELEASE|INDEX)' "${W}/up/calls" | head -n 1 | cut -d' ' -f1)"
+
+t_case "build-cross-chain.sh --disk-check: the preflight's whole-run number against free disk, no push choice needed"
+_disk() {
+  printf '#!/bin/sh\nprintf "Avail\\n%sG\\n"\n' "$1" > "${W}/fakebin/df"
+  printf '#!/bin/sh\nexit 1\n' > "${W}/fakebin/nerdctl"
+  chmod +x "${W}/fakebin/df" "${W}/fakebin/nerdctl"
+  RC=0
+  OUT="$(env -i HOME="${HOME}" TMPDIR="${TMPDIR:-/tmp}" PATH="${W}/fakebin:${PATH}" BUILDARCH=amd64 \
+    NERDCTL_BIN="${W}/fakebin/nerdctl" BUILDKIT_CACHE_DIR="${W}" CROSS_RUNTIME_LANE_GB=100 CROSS_DISK_GUARD_GB=40 \
+    CROSS_CHAIN_PIDFILE="${W}/pid" timeout 120 bash "${CHAIN}" --disk-check --target-arches amd64 2>&1)" || RC=$?
+}
+_disk 500
+t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_contains "${OUT}" "disk-check: 500G free, ~200G needed for amd64 from-stage base"
+_disk 150
+t_assert_eq "3" "${RC}" "$(_tail)"
+t_assert_fails test -e "${W}/pid"
+
+t_summary

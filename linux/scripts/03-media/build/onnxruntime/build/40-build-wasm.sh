@@ -9,7 +9,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 parse_common_args "$@"
 detect_jobs
 
-# Emscripten puts this in front of every clang call (config.COMPILER_WRAPPER); the hub sccache parses emcc's -iwithsysroot (shared/upstream/sccache/README.md).
+# The CMake launcher caches each em++ compile; this wrapper caches the clang calls emcc makes itself, its system libraries: docs/build-cache-tiers.md#emcc-and-em-behind-the-launcher
 compiler_cache_launcher_env || exit $?
 EM_COMPILER_WRAPPER="$(compiler_cache_launcher)" || exit $?
 export EM_COMPILER_WRAPPER
@@ -19,11 +19,13 @@ info "EM_COMPILER_WRAPPER=${EM_COMPILER_WRAPPER} (emcc's clang calls go through 
 
 cd "${ORT_SRC_DIR}"
 
+# build.py runs `emsdk install` before every pass; only the SDK 20-fetch.sh installed from verified archives makes that a no-op.
+# shellcheck source=lib/emsdk-pin.sh
+source "${SCRIPT_DIR}/lib/emsdk-pin.sh"
 EMSDK_DIR="${ORT_SRC_DIR}/cmake/external/emsdk"
-if [ -d "${EMSDK_DIR}" ] && [ -f "${EMSDK_DIR}/emsdk_env.sh" ]; then
-  # shellcheck disable=SC1091
-  source "${EMSDK_DIR}/emsdk_env.sh" || true
-fi
+ort_emsdk_ready "${EMSDK_DIR}" || err "the pinned emsdk is not installed at ${EMSDK_DIR}; the fetch step installs it"
+# shellcheck disable=SC1091
+source "${EMSDK_DIR}/emsdk_env.sh" || err "sourcing ${EMSDK_DIR}/emsdk_env.sh failed"
 
 BUILD_SH="${ORT_SRC_DIR}/build.sh"
 [ -x "${BUILD_SH}" ] || err "build.sh not found or not executable at ${BUILD_SH}"
@@ -32,6 +34,7 @@ COMMON_ARGS=(
   "--build_dir" "${BUILD_DIR}"
   "--config" "${WASM_CONFIG}"
   "--build_wasm"
+  "--emsdk_version" "${ORT_EMSDK_VERSION}"
   "--parallel" "${JOBS}"
   "--cmake_extra_defines" "CMAKE_POLICY_VERSION_MINIMUM=${CMAKE_POLICY_VERSION_MINIMUM}"
   "--skip_tests"

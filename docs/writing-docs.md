@@ -139,6 +139,40 @@ A README is an overview. One line points to one page.
 |---|---|
 | One line that lists every accelerator with its versions, links and caveats. | **Accelerators**: Hailo-10H in `:latest`, CUDA and DeepStream in `:latest-nvidia`, MIGraphX in `:latest-rocm`. See [accelerator images](linux-accelerator-images.md). |
 
+## Moving or deleting a page
+
+Consumer repos link hub pages by path and anchor. They see a move only at their next pin bump.
+`docs/scripts/consumer-doc-links.txt` records every page and anchor they link
+([how](consumer-inventory.md#hub-pages-consumers-link)).
+
+- A page the list does not name may be renamed or deleted.
+- A page the list names keeps a stub at its old path. `doc-links` fails until it does.
+
+A stub looks like this:
+
+1. The first line is `<!-- moved-to: <new page>.md; until: <date> -->`. The date is at most 90
+   days ahead. The new page is relative to the stub and is no stub itself.
+2. One short paragraph links the new page.
+3. Each anchor the list records for the old page stays, as `<a id="…"></a>` in a row that links
+   the section's new home. Other anchors may go.
+4. A hidden toctree "Moved pages" in `index.rst` and a "Moved pages" row in `INDEX.md` list it.
+
+The 90 days are not extended. Within them the consumers move, and the list is refreshed. Then the
+stub and its two index rows go.
+
+### How the gate checks it (`doc-moves`)
+
+Two gates share the work. `doc-links` fails when a page or anchor the list records is gone. So it
+says when a stub is needed and which anchors it keeps. `docs/scripts/verify_doc_moves.py` checks
+every stub. It runs in preflight and in the commit hook, and it fails when:
+
+- the stub's first line does not parse, or its date is no date;
+- its target is missing, is a stub, or is not linked;
+- its date has passed, or lies more than 90 days ahead.
+
+A stub past its date names the consumers that still link it, from the list.
+Tests: `linux/scripts/tests/test-doc-moves.sh`.
+
 ## Templates
 
 ### A topic page

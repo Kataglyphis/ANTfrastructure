@@ -43,6 +43,10 @@ t_assert_eq "mod_mime.c" "$(_guards '^AddType ')"
 t_assert_eq "AddOutputFilterByType DEFLATE application/wasm" "$(_line '^AddOutputFilterByType ')"
 t_assert_eq "mod_deflate.c mod_filter.c" "$(_guards '^AddOutputFilterByType ')"
 
+t_case "no ETag, so a revisit gets a 304 for the compressed wasm instead of the whole file"
+t_assert_eq "FileETag None" "$(_line '^FileETag ')" \
+  "mod_deflate appends -gzip to the ETag and compares without it: If-None-Match never matches, and it outranks the date"
+
 t_case "an unhashed file revalidates; only a versioned path is immutable"
 t_assert_eq 'Header set Cache-Control "no-cache"' "$(_line '^Header set Cache-Control "no-cache"$')" \
   "main.dart.wasm keeps its name across builds; a cached one would run against a new main.dart.js"

@@ -78,7 +78,7 @@ function Disable-ClangClSdistShim {
     Sees only what this sync built: a wheel served from uv's cache prints no Built line.
 #>
 function Assert-ClangClSdistBuild {
-    param([Parameter(Mandatory)][AllowEmptyCollection()][string[]]$SyncOutput, [Parameter(Mandatory)][string]$SitePackages)
+    param([Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]]$SyncOutput, [Parameter(Mandatory)][string]$SitePackages)
     $built = @($SyncOutput | ForEach-Object { if ("$_" -match '^\s*Built (\S+?)(==| @ )') { $Matches[1] } } | Sort-Object -Unique)
     Write-Host "uv built from source: $(if ($built.Count) { $built -join ', ' } else { 'nothing' })"
     $msvc = @(foreach ($name in $built) {

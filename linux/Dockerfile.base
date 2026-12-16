@@ -4,6 +4,8 @@
 ARG UBUNTU_VERSION=26.04
 ARG UBUNTU_DIGEST=sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 FROM ubuntu:${UBUNTU_VERSION}@${UBUNTU_DIGEST}
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 ARG TARGETARCH
 ARG VULKAN_VERSION=1.4.363.1
@@ -59,9 +61,9 @@ ENV NVIDIA_DRIVER_CAPABILITIES=all \
     APT_LISTCHANGES_FRONTEND=none \
     PATH=/root/.local/bin:$PATH \
     CCACHE_DIR=/var/cache/ccache \
-    CCACHE_MAXSIZE=30G \
+    CCACHE_MAXSIZE=48G \
     SCCACHE_DIR=/var/cache/sccache \
-    SCCACHE_CACHE_SIZE=30G \
+    SCCACHE_CACHE_SIZE=48G \
     SCCACHE_CONF=/etc/sccache/config.toml \
     SCCACHE_IDLE_TIMEOUT=0 \
     SCCACHE_ERROR_LOG=/tmp/sccache.log
@@ -77,7 +79,7 @@ RUN mkdir -p /etc/sccache \
     && printf '%s\n' \
         '[cache.disk]' \
         'dir = "/var/cache/sccache"' \
-        'size = 32212254720' \
+        'size = 51539607552' \
         '' \
         '[cache.disk.preprocessor_cache_mode]' \
         'use_preprocessor_cache_mode = true' \

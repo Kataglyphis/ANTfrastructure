@@ -14,7 +14,7 @@ services:
   # Semaphore UI runs the fleet's playbooks (../ansible/README.md); its login and its key are in the gitignored semaphore.env.
   semaphore:
     container_name: semaphore
-    image: semaphoreui/semaphore:v2.20.24
+    image: semaphoreui/semaphore:v2.20.26
     restart: unless-stopped
     # Host network: the control node is one of the fleet's hosts, reached over SSH at 127.0.0.1.
     network_mode: host

@@ -26,7 +26,7 @@ t_assert_grep "${w}/run.args" '[(] true'
 t_assert_grep "${w}/run.args" '__run_rc=[$][?]; bash /opt/scripts/core/sccache-s3-level.sh drain'
 
 t_case "without --secret-file and without a host key file the run carries no key mount and no drain"
-_run
+CI_FAKE_S3=on _run
 t_assert_eq 0 "$?" "a run without a key file exits 0"
 t_assert_no_grep "${w}/run.args" '/run/secrets'
 t_assert_no_grep "${w}/run.args" 'sccache-s3-level'
@@ -50,8 +50,15 @@ mkdir -p "$(dirname "${HOST_KEY}")"
 cp "${w}/sccache-s3.env" "${HOST_KEY}"
 chmod 600 "${HOST_KEY}"
 
-t_case "a host key file is mounted and drained without --secret-file, and the status line says so"
-_run --volume repo-sccache:/var/cache/sccache
+t_case "as in CI, a present host key file stays out unless KATAGLYPHIS_SCCACHE_S3=on asks for it"
+_run
+t_assert_eq 0 "$?" "a run that did not ask exits 0"
+t_assert_no_grep "${w}/run.args" '/run/secrets'
+t_assert_no_grep "${w}/run.args" 'sccache_start_server'
+t_assert_grep "${w}/err" 'S3 level off [(]as in CI; KATAGLYPHIS_SCCACHE_S3=on mounts the host key file[)], '
+
+t_case "KATAGLYPHIS_SCCACHE_S3=on mounts and drains the host key file without --secret-file, and the status line says so"
+CI_FAKE_S3=on _run --volume repo-sccache:/var/cache/sccache
 t_assert_eq 0 "$?" "a run with the host key file exits 0"
 t_assert_grep "${w}/run.args" "type=bind,source=${HOST_KEY},target=/run/secrets/sccache_s3,readonly"
 t_assert_grep "${w}/run.args" '__run_rc=[$][?]; bash /opt/scripts/core/sccache-s3-level.sh drain'
@@ -64,11 +71,11 @@ t_case "the key file's path follows XDG_CONFIG_HOME when KATAGLYPHIS_SCCACHE_S3_
 mkdir -p "${w}/xdg/kataglyphis"
 cp "${HOST_KEY}" "${w}/xdg/kataglyphis/sccache-s3.env"
 chmod 600 "${w}/xdg/kataglyphis/sccache-s3.env"
-KATAGLYPHIS_SCCACHE_S3_FILE='' XDG_CONFIG_HOME="${w}/xdg" _run
+CI_FAKE_S3=on KATAGLYPHIS_SCCACHE_S3_FILE='' XDG_CONFIG_HOME="${w}/xdg" _run
 t_assert_grep "${w}/run.args" "type=bind,source=${w}/xdg/kataglyphis/sccache-s3.env,target=/run/secrets/sccache_s3,readonly"
 
 t_case "--no-s3-level leaves a present host key file out"
-_run --no-s3-level
+CI_FAKE_S3=on _run --no-s3-level
 t_assert_eq 0 "$?" "an opted-out run exits 0"
 t_assert_no_grep "${w}/run.args" '/run/secrets'
 t_assert_no_grep "${w}/run.args" 'sccache-s3-level'
@@ -94,11 +101,11 @@ t_assert_eq 1 "$(t_rc test -e "${w}/run.args")" "no run after contradicting opti
 
 t_case "a host key file that is not mode 600 is refused before any engine call"
 chmod 644 "${HOST_KEY}"
-_run
+CI_FAKE_S3=on _run
 t_assert_eq 2 "$?" "a loose host key file exits 2"
 t_assert_grep "${w}/err" "the sccache S3 key file ${HOST_KEY} must be mode 600"
 t_assert_eq 1 "$(t_rc test -e "${w}/run.args")" "no run after a loose host key file"
-_run --no-s3-level
+CI_FAKE_S3=on _run --no-s3-level
 t_assert_eq 0 "$?" "--no-s3-level runs past a loose host key file"
 chmod 600 "${HOST_KEY}"
 

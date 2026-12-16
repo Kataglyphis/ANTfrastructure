@@ -13,12 +13,13 @@ trap 'rm -rf "${_work}"' EXIT
 unset PREPUSH_MUTATION_JOBS
 _root="${_work}/root"
 _ARGV="${_work}/argv.txt"
-mkdir -p "${_root}/docs/scripts" "${_work}/bin"
+mkdir -p "${_root}/docs/scripts" "${_work}/bin" "${_work}/hooktmp"
 
 cat > "${_work}/bin/git" <<'STUB'
 #!/usr/bin/env bash
 [[ "$*" == *"cat-file -e 1111"* ]] && exit 1
 [[ "$*" == *"--verify origin/develop"* ]] && exit "${HOOK_TEST_NO_DEVELOP:-0}"
+[[ "$*" == *"fetch -q origin +refs/heads/develop:refs/remotes/origin/develop"* ]] && { echo fetch >> "${HOOK_TEST_ARGV}.fetch"; exit "${HOOK_TEST_FETCH_RC:-0}"; }
 [[ "$*" == *kataglyphis.imageRunner* ]] && { echo "${HOOK_TEST_RUNNER:-}"; exit 0; }
 case "$*" in
   *"rev-parse --show-toplevel"*) printf '%s\n' "${HOOK_TEST_ROOT}" ;;
@@ -33,11 +34,12 @@ _stub_gate() { gate_stub_recorder "${_root}/docs/scripts/verify_mutations.py"; }
 mkdir -p "${_root}/linux/scripts/tests"
 printf 'echo docnumbers >> "${HOOK_TEST_ARGV}.cheap"; exit "${HOOK_TEST_DOCS_RC:-0}"\n' > "${_root}/linux/scripts/tests/test-doc-numbers.sh"
 printf 'import os, sys\nopen(os.environ["HOOK_TEST_ARGV"] + ".cheap", "a").write("comments\\n")\nsys.exit(int(os.environ.get("HOOK_TEST_COMMENT_RC", "0")))\n' > "${_root}/linux/scripts/verify_comment_size.py"
+printf 'import os, sys\nopen(os.environ["HOOK_TEST_ARGV"] + ".guard", "w").write(" ".join(sys.argv[1:]) + "\\n")\nsys.exit(int(os.environ.get("HOOK_TEST_GUARD_RC", "0")))\n' > "${_root}/linux/scripts/develop_red_guard.py"
 
 _run_hook() {  # <staleness rc> <gate rc>; prints the hook's output then rc=<n>
   local _o _rc
   rm -f "${_ARGV}" "${_ARGV}.cheap"
-  _o="$(PATH="${_work}/bin:${PATH}" HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" \
+  _o="$(PATH="${_work}/bin:${PATH}" TMPDIR="${_work}/hooktmp" HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" \
         HOOK_TEST_STALE_RC="${1:-0}" HOOK_TEST_GATE_RC="${2:-0}" bash "${HOOK}" 2>&1 </dev/null)"; _rc=$?
   printf '%s\nrc=%s\n' "${_o}" "${_rc}"
 }
@@ -61,6 +63,7 @@ t_assert_eq "docnumbers comments" "$(tr '\n' ' ' < "${_ARGV}.cheap" | sed 's/ $/
 _out="$(HOOK_TEST_DOCS_RC=1 _run_hook 0 0)"
 t_assert_contains "${_out}" "rc=1"
 t_assert_contains "${_out}" "derived doc numbers are STALE"
+t_assert_eq "" "$(ls -A "${_work}/hooktmp")" "a refused push leaves no hook log behind"
 t_assert_eq "0" "$(_calls)" "no mutation runs after a cheap refusal"
 _out="$(HOOK_TEST_COMMENT_RC=1 _run_hook 0 0)"
 t_assert_contains "${_out}" "rc=1"
@@ -115,19 +118,35 @@ t_assert_contains "$(_call 2)" "--jobs 1"
 
 t_case "the gate grades each pushed ref from the tip git hands the hook"
 _zero=0000000000000000000000000000000000000000
-_push() {  # <remote sha> [<local sha>]: one pushed ref on stdin, as git writes it
-  rm -f "${_ARGV}"
-  printf 'refs/heads/develop %s refs/heads/develop %s\n' "${2:-abc123}" "$1" | PATH="${_work}/bin:${PATH}" \
-    HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" HOOK_TEST_STALE_RC=0 HOOK_TEST_GATE_RC=0 \
+_push() {  # <remote sha> [<local sha>] [<ref>]: one pushed ref on stdin, as git writes it
+  printf '%s %s %s %s\n' "${3:-refs/heads/develop}" "${2:-abc123}" "${3:-refs/heads/develop}" "$1" | _push_refs
+}
+_push_refs() {  # stdin: the pushed refs, as git writes them
+  rm -f "${_ARGV}" "${_ARGV}.cheap" "${_ARGV}.fetch"
+  PATH="${_work}/bin:${PATH}" HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" HOOK_TEST_STALE_RC=0 HOOK_TEST_GATE_RC=0 \
     bash "${HOOK}" 2>&1
 }
 _push 1282f76d >/dev/null
 t_assert_contains "$(_call 2)" "--push-range 1282f76d...abc123" "develop is what the push updates; main lags it by hundreds of entries"
 _push "${_zero}" >/dev/null
 t_assert_contains "$(_call 2)" "--push-range origin/develop...abc123" "a new ref grades what it adds to develop"
+
+t_case "a branch counts from develop, not its old tip, so a merged develop is not proved again"
+_push 1282f76d abc123 refs/heads/feat >/dev/null
+t_assert_eq "--push-range origin/develop...abc123 --delegate-webgpu" "$(_call 2)" "its old tip would count every develop commit the merge brought in"
+_push 1282f76d abc123 refs/heads/main >/dev/null
+t_assert_contains "$(_call 2)" "--push-range origin/develop...abc123" "main moves to develop's commits, which develop proved"
+
+t_case "a missing develop is fetched, and never replaced by main"
 export HOOK_TEST_NO_DEVELOP=1
 _push "${_zero}" >/dev/null
-t_assert_contains "$(_call 2)" "--push-range origin/main...abc123" "and main only where no develop exists"
+t_assert_eq "fetch" "$(cat "${_ARGV}.fetch")" "a clone made from a worktree has no origin/develop"
+t_assert_contains "$(_call 2)" "--push-range origin/develop...abc123"
+_out="$(HOOK_TEST_FETCH_RC=1 _push "${_zero}"; echo "rc=$?")"
+t_assert_contains "${_out}" "rc=1" "main would select thousands of entries the push never touched"
+t_assert_contains "${_out}" "origin/develop is missing and could not be fetched"
+t_assert_eq "0" "$(_calls)" "no gate runs without a base"
+t_assert_eq "0" "$(grep -c origin/main <<< "${_out}")"
 unset HOOK_TEST_NO_DEVELOP
 
 t_case "a remote tip this clone has not fetched refuses before any proof"
@@ -136,13 +155,32 @@ t_assert_contains "${_out}" "rc=1" "git rejects this push anyway, after the proo
 t_assert_contains "${_out}" "refused before any proof"
 t_assert_eq "0" "$(_calls)"
 
-t_case "a deleted ref proves nothing, and every other pushed ref is graded"
-_push 1282f76d "${_zero}" >/dev/null
-t_assert_eq "1" "$(_calls)" "only the staleness pass"
-rm -f "${_ARGV}"
-printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/b bbb refs/heads/b 2222bbbb\n' | PATH="${_work}/bin:${PATH}" \
-  HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" HOOK_TEST_STALE_RC=0 HOOK_TEST_GATE_RC=0 bash "${HOOK}" >/dev/null 2>&1
-t_assert_contains "$(_call 2)" "--push-range 1282f76d...aaa --push-range 2222bbbb...bbb" "the first ref alone would leave the second unproved"
+t_case "a deletion-only push runs no gate, and a mixed push runs them all"
+_out="$(_push 1282f76d "${_zero}"; echo "rc=$?")"
+t_assert_contains "${_out}" "rc=0"
+t_assert_contains "${_out}" "deletes only, no gate to run"
+t_assert_eq "0" "$(_calls)" "a deletion ships no code, so a stale derived number must not block it"
+t_assert_fails test -e "${_ARGV}.cheap"
+printf 'refs/heads/gone %s refs/heads/gone 1282f76d\nrefs/heads/a aaa refs/heads/a 1282f76d\n' "${_zero}" | _push_refs >/dev/null
+t_assert_eq "docnumbers comments" "$(tr '\n' ' ' < "${_ARGV}.cheap" | sed 's/ $//')" "a deletion beside an update still runs the cheap checks"
+t_assert_eq "--push-range origin/develop...aaa" "$(_call 2 | grep -o -e '--push-range [^ ]*')" "and grades only the updated ref"
+
+t_case "every pushed ref that is not a deletion is graded"
+printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/develop ddd refs/heads/develop 2222bbbb\nrefs/heads/b bbb refs/heads/b 1282f76d\n' | _push_refs >/dev/null
+t_assert_contains "$(_call 2)" "--push-range origin/develop...aaa --push-range 2222bbbb...ddd --push-range origin/develop...bbb" "the first ref alone would leave the others unproved"
+
+t_case "the develop-red guard hears the push URL and every updated ref, and a refusal stops the push before any check"
+rm -f "${_ARGV}.guard"
+_out="$(printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/gone %s refs/heads/gone 1282f76d\nrefs/heads/develop ddd refs/heads/develop 2222bbbb\n' "${_zero}" \
+  | PATH="${_work}/bin:${PATH}" HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" HOOK_TEST_STALE_RC=0 HOOK_TEST_GATE_RC=0 \
+    bash "${HOOK}" origin https://github.com/Kataglyphis/Fam.git 2>&1; echo "rc=$?")"
+t_assert_contains "${_out}" "rc=0"
+t_assert_eq "--remote-url https://github.com/Kataglyphis/Fam.git --ref refs/heads/a --ref refs/heads/develop" "$(cat "${_ARGV}.guard")" \
+  "a deleted ref lands nothing, so only the updated ones are asked about"
+_out="$(HOOK_TEST_GUARD_RC=1 _push 1282f76d; echo "rc=$?")"
+t_assert_contains "${_out}" "rc=1" "a red develop stops the push"
+t_assert_fails test -e "${_ARGV}.cheap"
+t_assert_eq "0" "$(_calls)" "nothing is proved for a push that is refused anyway"
 
 t_case "git's hook environment never reaches a gate"
 # See docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense
@@ -165,7 +203,7 @@ _stub_gate
 # Only the real gate proves the hook stops a push over an entry that no longer applies.
 
 _real_rig() {  # <find string planted in the manifest>
-  cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${_root}/docs/scripts/"
+  cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${REAL_GATE%/*}/strict_json.py" "${_root}/docs/scripts/"
   printf 'GUARD=on\n' > "${_root}/subject.sh"
   printf '[{"id":"probe.one","target":"subject.sh","find":"%s","replace":"GUARD=off","test":"true","why":"probe"}]\n' \
     "$1" > "${_root}/docs/scripts/mutations.json"
@@ -185,7 +223,7 @@ t_assert_contains "${_out}" "probe.one" "and it must name the entry that rotted"
 
 t_case "the real staleness pass runs no test, so it costs a read per entry"
 # `"test": "false"` would fail every entry if the pass ran it, so a healthy verdict proves it did not.
-cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${_root}/docs/scripts/"
+cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${REAL_GATE%/*}/strict_json.py" "${_root}/docs/scripts/"
 printf 'GUARD=on\n' > "${_root}/subject.sh"
 printf '[{"id":"probe.one","target":"subject.sh","find":"GUARD=on","replace":"GUARD=off","test":"false","why":"probe"}]\n' \
   > "${_root}/docs/scripts/mutations.json"

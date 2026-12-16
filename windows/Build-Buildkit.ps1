@@ -481,7 +481,7 @@ function Test-BkParentNeedsGate {
 }
 
 function Get-BkStageCacheArguments {
-    param([Parameter(Mandatory)][string]$Label)
+    param([Parameter(Mandatory)][string]$Label, [string]$Dockerfile)
     # Re-exports of the smoked final solve must remain cache hits.
     $exportOnlyLabel = $Label -in @('final-tar', 'final-push')
     $matched = @()
@@ -489,8 +489,20 @@ function Get-BkStageCacheArguments {
     # A misspelled selector must fail at the end of the run.
     foreach ($m in $matched) { $script:NoCacheStageMatched[$m] = $true }
     $stageNoCache = $matched.Count -gt 0
-    if ($stageNoCache -and -not $NoCache) { Write-Host "[bk:$Label] -NoCacheStage match -> --no-cache for THIS stage only" -ForegroundColor Yellow }
-    if (($NoCache -or $stageNoCache) -and -not $exportOnlyLabel) { return @('--no-cache') }
+    if ($stageNoCache -and -not $NoCache) { Write-Host "[bk:$Label] -NoCacheStage match -> a fresh run of THIS stage only" -ForegroundColor Yellow }
+    if (($NoCache -or $stageNoCache) -and -not $exportOnlyLabel) { return @(Get-BkFreshRunArguments -Dockerfile $Dockerfile) }
+}
+
+# The no-cache flag empties every cache mount it touches, so such a Dockerfile re-runs on FRESH_RUN_ID; see docs/build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts
+function Get-BkFreshRunArguments {
+    param([Parameter(Mandatory)][string]$Dockerfile)
+    $text = Get-Content -Raw -LiteralPath (Join-Path $repoRoot $Dockerfile)
+    if ($text -notmatch '--mount=type=cache') { return @('--no-cache') }
+    if ($text -notmatch '(?m)^\s*ARG\s+FRESH_RUN_ID\s*$') {
+        throw "[bk] $Dockerfile has cache mounts but no ARG FRESH_RUN_ID, so -NoCache cannot re-run it without emptying them"
+    }
+    if (-not $script:BkFreshRunId) { $script:BkFreshRunId = [guid]::NewGuid().ToString('N') }
+    return @('--opt', "build-arg:FRESH_RUN_ID=$script:BkFreshRunId")
 }
 
 function Get-BkStageBaseArguments {
@@ -510,7 +522,7 @@ function Get-BkStageBaseArguments {
     )
     if ($OutputSpec) { $bkArgs += @('--output', $OutputSpec) }
     elseif (-not $NoOutput) { $bkArgs += @('--output', "type=image,name=$Tag,unpack=true") }
-    $bkArgs += @(Get-BkStageCacheArguments -Label $Label)
+    $bkArgs += @(Get-BkStageCacheArguments -Label $Label -Dockerfile $Dockerfile)
     if ($Target) { $bkArgs += @('--opt', "target=$Target") }
     # mode=max also caches non-exported intermediate stages.
     if ($ImportCacheRef) { $bkArgs += @('--import-cache', "type=registry,ref=$ImportCacheRef") }

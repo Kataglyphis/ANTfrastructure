@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path, PurePosixPath
-from typing import Pattern
+from re import Pattern
 
 CORE = "libonnxruntime.so"
 CORE_NAME = re.compile(r"libonnxruntime\.so(?:\.[0-9]+)*")
@@ -59,9 +59,8 @@ def validate_origin(value: str, directory: Pattern[str], real_root: Path | None)
     path = PurePosixPath(posixpath.normpath(str(path)))
     if not directory.fullmatch(str(path.parent)):
         raise ValueError("library loaded outside the expected package")
-    if real_root is not None:
-        if not Path(value).resolve(strict=True).is_relative_to(real_root.resolve(strict=True)):
-            raise ValueError("loaded library symlink escapes package")
+    if real_root is not None and not Path(value).resolve(strict=True).is_relative_to(real_root.resolve(strict=True)):
+        raise ValueError("loaded library symlink escapes package")
 
 
 def verify_loader_traces(

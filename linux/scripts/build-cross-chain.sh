@@ -25,6 +25,7 @@ FROM_STAGE="base"
 TO_STAGE="runtime"
 VERIFY_CHAIN_ONLY=0
 DESCRIBE_CHAIN=0
+DISK_CHECK_ONLY=0
 MAX_PARALLEL_ARCHS="${MAX_PARALLEL_ARCHS:-$(nproc 2>/dev/null || echo 4)}"
 # PARALLEL_STAGES=csv limits which stages go parallel (default: all).
 PARALLEL_STAGES="${PARALLEL_STAGES:-all}"
@@ -76,8 +77,8 @@ a freshly built stage is always consumed by the next one (no stale-tag reuse):
   base -> compiler -> sdk -> media -> android -> runtime
 
 The stage chain is defined in linux/scripts/01-core/stage-defs.sh.  Every cross
-stage is built on linux/amd64 and pushed to the registry; the next stage's FROM
-is pinned to the pushed manifest digest.  The final "runtime" stage delegates to
+stage is built on linux/amd64; with --push it is pushed to the registry and the
+next stage's FROM is pinned to the pushed manifest digest.  The final "runtime" stage delegates to
 build-runtime-manifest.sh to build per-arch base/package/torch wrapper images on
 the real target platform and publish the multi-arch manifest.
 
@@ -111,18 +112,17 @@ EOF
                            to build on a parent that was re-pushed after the child
                            it would inherit. Env: CROSS_VERIFY_ANCESTRY=0
   --describe-chain          Print the full stage graph with tag names (no builds)
+  --disk-check              Exit 0 when free disk covers what this run's preflight
+                            asks, 3 when not; reclaims and builds nothing
   --dry-run                 Print build commands without executing them
-  --no-push                 Build every stage LOCALLY and skip all ghcr pushes.
-                            Full chains (from base) are SAFE since 2026-08-30:
-                            every stage built locally is exported as an OCI
-                            layout and handed to the child via --build-context,
-                            so no FROM resolves against the registry. A chain
-                            resumed mid-way (--from-stage after base) is still
-                            REFUSED — the parent prefix was not built this run.
-                            Safe for --only/single-stage and dry runs.
-                            Disable the handoff (reverting to the refusal):
-                            CROSS_LOCAL_CONTEXT_HANDOFF=0. Override:
-                            CROSS_NO_PUSH_FORCE=1 (accept the stale-parent risk).
+  --push                    Push every stage, the wrappers and the manifest.
+                            A build run needs --push or --no-push.
+  --no-push                 Build every stage locally and push nothing. A full
+                            chain hands each stage to its child as an OCI layout;
+                            a mid-chain resume (--from-stage after base) is
+                            refused. CROSS_LOCAL_CONTEXT_HANDOFF=0 restores the
+                            refusal for full chains; CROSS_NO_PUSH_FORCE=1
+                            accepts the stale-parent risk.
   --parallel-archs          Build per-arch stages (sdk/media/android) in parallel
   --max-parallel-archs N    Max concurrent arch builds (default: nproc, 4 if unknown)
                             Env PARALLEL_STAGES=all|csv limits WHICH stages parallelize
@@ -140,8 +140,8 @@ Variant chains (an ENVIRONMENT knob; ENABLE_NVIDIA/ENABLE_AMD=true imply it):
 Notes:
   * When resuming mid-chain (e.g. --from-stage media), the required upstream
     digest is resolved from the parent stage's current registry tag.
-  * Digest pinning requires pushing each cross stage; this is mandatory and
-    matches the existing documented cross flow.
+  * Digest pinning requires pushing each cross stage, so a publishing run
+    passes --push; a run with neither --push nor --no-push is refused.
   * For single-stage rebuilds, use build-cross-stage.sh instead:
       bash linux/scripts/build-cross-stage.sh --stage sdk --arch arm64 --push
 EOF
@@ -196,8 +196,8 @@ _chain_addon_image() {
   if [ "${!knob:-0}" != 1 ] || [ -n "$(cross_variant)" ]; then
     return 0
   fi
-  if [ "${CROSS_NO_PUSH:-0}" = 1 ]; then
-    log "[stage runtime] no ${addon} image: --no-push promotes no :latest to derive it from"
+  if [ "${CROSS_NO_PUSH:-0}" = 1 ] || [ "${CROSS_RUNTIME_DEFER_PUBLISH:-0}" = 1 ]; then
+    log "[stage runtime] no ${addon} image: this run promotes no :latest to derive it from"
     return 0
   fi
   run bash "${REPO_ROOT}/linux/scripts/build-addon-image.sh" --addon "${addon}" "$@" --push
@@ -225,6 +225,7 @@ _chain_extra_arg() {
     --log-dir) orchestrator_consume_log_dir "$@" ;;
     --verify-chain) VERIFY_CHAIN_ONLY=1; _OARG_SHIFT=1 ;;
     --describe-chain) DESCRIBE_CHAIN=1; _OARG_SHIFT=1 ;;
+    --disk-check) DISK_CHECK_ONLY=1; _OARG_SHIFT=1 ;;
     --no-push) CROSS_NO_PUSH=1; export CROSS_NO_PUSH; _OARG_SHIFT=1
       # Inform only; _chain_no_push_guard decides at run time.
       log "--no-push: full chains use the local OCI-layout stage handoff; mid-chain runs (--from-stage after base) are refused unless CROSS_NO_PUSH_FORCE=1." ;;
@@ -235,8 +236,7 @@ _chain_extra_arg() {
 
 _chain_parse_args() {
   ONLY_STAGE=""
-  # shellcheck disable=SC2034 # read by cli-parsers.sh, which warns that --push is inert (--no-push is the toggle)
-  ORCHESTRATOR_UNSUPPORTED_FLAGS="--push"
+  _chain_push_enabled=0
   run_orchestrator_arg_loop usage _chain_extra_arg \
     TARGET_ARCHES USE_FAST_UBUNTU_MIRROR FAST_UBUNTU_MIRROR_URL \
     FAST_UBUNTU_PORTS_MIRROR_URL IMAGE_REPO VULKAN_VERSION _chain_push_enabled \
@@ -254,6 +254,21 @@ _chain_resolve_final_image() {
   if [ "${FINAL_IMAGE_SET}" -eq 0 ]; then
     FINAL_IMAGE="$(cross_final_image_tag)"
   fi
+}
+
+# Pushing is opt-in: a run that forgets --no-push must not publish a dev host's stage tags.
+_chain_require_push_choice() {
+  [ "${DISK_CHECK_ONLY}" -eq 0 ] || return 0
+  if [ "${DESCRIBE_CHAIN}" -eq 1 ] || [ "${VERIFY_CHAIN_ONLY}" -eq 1 ]; then
+    return 0
+  fi
+  if [ "${_chain_push_enabled}" = 1 ] && [ "${CROSS_NO_PUSH:-0}" = 1 ]; then
+    err "--push and --no-push (or CROSS_NO_PUSH=1) contradict each other; pass one of them."
+  fi
+  if [ "${_chain_push_enabled}" = 1 ] || [ "${CROSS_NO_PUSH:-0}" = 1 ]; then
+    return 0
+  fi
+  err "build-cross-chain.sh pushes only on request: pass --push to publish the stage tags, wrappers and manifest, or --no-push to build locally."
 }
 
 # A variant chain's refusals (stage-defs.sh cross_variant_refusal says why).
@@ -292,6 +307,12 @@ _chain_validate_stages() {
     else
       exit 2
     fi
+  fi
+
+  if [ "${DISK_CHECK_ONLY}" -eq 1 ]; then
+    local rc=0
+    _chain_disk_check || rc=$?
+    exit "${rc}"
   fi
 }
 
@@ -373,13 +394,13 @@ _chain_status_emit() {
 _chain_run_build_loop() {
   cross_stage_validate_graph || err "Stage graph validation failed"
 
-  local stage
+  local stage prev=""
   for stage in "${CROSS_STAGE_ORDER[@]}"; do
     stage_enabled "${stage}" || continue
     if cross_stage_is_per_arch "${stage}" && [ -z "$(cross_stage_applicable_arches "${stage}" "${TARGET_ARCHES}")" ]; then continue; fi
     if chain_arch_pipeline_takes "${stage}"; then continue; fi
+    _chain_stage_enter "${stage}" "${prev}"
     # Explicit || err per stage: set -e is off under run_parallel_arch_loop's `if !`.
-    _chain_status_emit "${stage}" "running"
     case "${stage}" in
       runtime)
         run_runtime_stage \
@@ -403,8 +424,10 @@ _chain_run_build_loop() {
         ;;
     esac
     _chain_status_emit "${stage}" "ok"
+    _chain_stage_disk_record "${stage}"
     # Reclaim cache before the next stage hits ENOSPC; no-op above CROSS_DISK_GUARD_GB free.
     _chain_stage_disk_guard "${stage}"
+    prev="${stage}"
   done
 }
 
@@ -490,18 +513,8 @@ _chain_stage_disk_guard() {
   if [ "${threshold}" -gt 0 ] 2>/dev/null; then
     free_gb="$(_disk_guard_free_gb "${bc_dir}")"
     if [ -n "${free_gb}" ] && [ "${free_gb}" -lt "${threshold}" ]; then
-      protected="$(_disk_guard_protected_slugs "${completed_stage}")"
-      log "[disk-guard] ${free_gb}G free < ${threshold}G after stage ${completed_stage:-?} — LRU-pruning cache exports in ${bc_dir} (protected: ${protected:-none})"
-      _disk_guard_reclaim_begin
-      # Images first: the arch loop has joined, and this lever costs no rebuild time (docs/build-cache-tiers.md#322-the-image-store-lever-disk3).
-      _disk_guard_image_store_fallback "${bc_dir}" "${threshold}" "$(_disk_guard_stage_tags "${completed_stage}" 1)" 0
-      free_gb="$(_disk_guard_free_gb "${bc_dir}")"
-      [ -n "${free_gb}" ] || return 0
-      if [ "${free_gb}" -lt "${threshold}" ]; then
-        _chain_evict_slugs "${bc_dir}" protected _chain_bc_free_gb _chain_num_below "${threshold}" free_gb
-        [ -n "${free_gb}" ] || return 0
-      fi
-      _chain_recover_disk_pressure "${bc_dir}" "${threshold}" "${completed_stage}"
+      log "[disk-guard] ${free_gb}G free < ${threshold}G after stage ${completed_stage:-?} — LRU-pruning cache exports in ${bc_dir}"
+      _chain_disk_reclaim_to "${bc_dir}" "${threshold}" "${completed_stage}" || return 0
     fi
   fi
 
@@ -731,6 +744,7 @@ _chain_warn_emulated_platform() {
 
 main() {
   _chain_parse_args "$@"
+  _chain_require_push_choice
   cross_run_id_ensure
   _chain_resolve_final_image
   _chain_warn_emulated_platform

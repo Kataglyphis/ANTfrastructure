@@ -26,7 +26,7 @@ What `index.html` must carry, besides its own title, metadata and CSP:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" type="text/css" href="css/cookie.css">
 <link rel="stylesheet" type="text/css" href="css/loading_animation.css">
-<style>:root { --kPrimaryColor: rgb(105, 240, 174); }</style>
+<style>:root { --kPrimaryColor: #90D5AD; } #cookie-consent { background-color: #266A4A; }</style>
 ...
 <section id="cookie-notice"><div class="container"><div id="message"></div><button id="cookie-consent">Okay</button></div></section>
 <div id="background-animation"></div>
@@ -36,6 +36,9 @@ What `index.html` must carry, besides its own title, metadata and CSP:
 <script src="javascript/init.js"></script>
 <script src="flutter_bootstrap.js" async></script>
 ```
+
+The two greens are the Kataglyphis theme's primary in dark and in light. The button's white text needs the
+darker one for a contrast of 4.5.
 
 Without the viewport tag a phone lays the loading screen out 980 px wide. The app removes the
 overlay itself: `main()` calls ANThology's `dismissBootOverlay()` (`lib/Boot/boot_overlay.dart`)

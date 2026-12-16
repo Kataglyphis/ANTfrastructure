@@ -682,7 +682,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | googletest source (`GOOGLETEST_SOURCE_DIR`) | 1.18.0 | [github.com/google/googletest](https://github.com/google/googletest) | BSD 3-Clause |
 | espup (`/opt/esp32`, amd64, arm64) | v0.19.0 | [github.com/esp-rs/espup](https://github.com/esp-rs/espup) | MIT or Apache 2.0 |
 | espflash (`/opt/esp32/bin`, amd64, arm64) | v4.6.0 | [github.com/esp-rs/espflash](https://github.com/esp-rs/espflash) | MIT or Apache 2.0 |
-| Xtensa Rust, the `esp` toolchain, with its LLVM and GCC (`/opt/esp32/rustup`) | 1.97.0.0 | [github.com/esp-rs/rust-build](https://github.com/esp-rs/rust-build) | Rust under Apache 2.0 (or MIT); LLVM Apache 2.0 with LLVM exception; GCC GPL 3.0 with the GCC runtime exception |
+| Xtensa Rust, the `esp` toolchain, with its LLVM and GCC (`/opt/esp32/rustup`) | 1.100.0.0 | [github.com/esp-rs/rust-build](https://github.com/esp-rs/rust-build) | Rust under Apache 2.0 (or MIT); LLVM Apache 2.0 with LLVM exception; GCC GPL 3.0 with the GCC runtime exception |
 | ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`) | v5.5.6 | [github.com/espressif/esp-idf](https://github.com/espressif/esp-idf) | Apache 2.0; the GCC and OpenOCD tools GPL |
 | ESP-WHO (`/opt/esp-who`) | b6ac2be404f65027ff3a2bc231a946d2d475ba91 | [github.com/espressif/esp-who](https://github.com/espressif/esp-who) | MIT |
 | cargo-expand | 1.0.129 | [github.com/dtolnay/cargo-expand](https://github.com/dtolnay/cargo-expand) | MIT or Apache 2.0 |
@@ -714,7 +714,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
 | dartdoc (on-demand API documentation tool) | 9.0.11 | [github.com/dart-lang/dartdoc](https://github.com/dart-lang/dartdoc) | BSD 3-Clause |
-| Emscripten / emsdk (ONNX Runtime WASM build) | pinned by ONNX Runtime | [emscripten.org](https://emscripten.org/) | MIT / NCSA |
+| Emscripten / emsdk (ONNX Runtime WASM build) | 4.0.23 | [emscripten.org](https://emscripten.org/) | MIT / NCSA |
 | ccache | Ubuntu apt | [ccache.dev](https://ccache.dev/) | GPLv3+ |
 | sccache | Ubuntu apt | [github.com/mozilla/sccache](https://github.com/mozilla/sccache) | Apache 2.0 |
 | Meson | latest (PyPI) | [mesonbuild.com](https://mesonbuild.com/) | Apache 2.0 |
@@ -901,7 +901,7 @@ meet `include-text`. The llama.cpp and ggml texts are not staged yet.
 
 | Software | Version | Repository | License |
 | --- | --- | --- | --- |
-| Ruff | 0.17.6 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
+| Ruff | 0.17.7 | [github.com/astral-sh/ruff](https://github.com/astral-sh/ruff) | MIT |
 | ty | 0.0.115 | [github.com/astral-sh/ty](https://github.com/astral-sh/ty) | MIT |
 | markdown-it-py (quality analysis) | locked in quality/uv.lock | [github.com/executablebooks/markdown-it-py](https://github.com/executablebooks/markdown-it-py) | MIT |
 | Playwright (Flutter browser smoke and quality analysis) | locked in quality/uv.lock | [github.com/microsoft/playwright-python](https://github.com/microsoft/playwright-python) | Apache 2.0 |
@@ -1053,7 +1053,7 @@ If a link ever fails to resolve, the obligation stands: request the correspondin
 
 - **Licence:** Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1
 - **Source:** <https://github.com/esp-rs/rust-build>
-- **Revision:** 1.97.0.0
+- **Revision:** 1.100.0.0
 - The release names its Rust, LLVM and GCC sources; the GCC is espressif/crosstool-NG at the esp-gcc tag espup installs.
 
 ### ESP-IDF and its esp32s3 tools (`/opt/esp-idf`, `/opt/esp-idf-tools`) — Linux Images
@@ -1253,9 +1253,10 @@ Each patch is in this repository at the path shown, and travels with the corresp
 
 ## The MSVC runtime notice
 
-A Windows package that carries `msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll` or
-`vccorlib140.dll` ships `licenses/msvc-runtime/Redist.txt`, copied from the Visual Studio install's
-`Licenses/<lcid>/Redist.txt` (English first), and `licenses/msvc-runtime/README.txt`, the end-user
+A Windows package carrying `msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll`,
+`vccorlib140.dll` or `vcomp140.dll` ships `licenses/msvc-runtime/Redist.txt`, copied from the
+Visual Studio install's `Licenses/<lcid>/Redist.txt` (English first), and
+`licenses/msvc-runtime/README.txt`, the end-user
 notice in [`cmake/msvc-runtime-notice.txt`](../cmake/msvc-runtime-notice.txt). The owner accepts a
 link to the full terms: `https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution`,
 because `aka.ms/vs/18/redistribution.lic`, the link inside Redist.txt, reached Bing's start page on

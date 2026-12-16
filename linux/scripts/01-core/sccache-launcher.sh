@@ -57,6 +57,11 @@ _error_log_resolve() {
 }
 _error_log_resolve
 
+# sccache caches an emcc compile itself, so emcc's own clang call must not reach it again: docs/build-cache-tiers.md#emcc-and-em-behind-the-launcher
+case "${1##*/}" in
+  emcc | em++ | emcc.py | em++.py) export EM_COMPILER_WRAPPER= ;;
+esac
+
 _err="$(mktemp /tmp/sccache-launcher.XXXXXX 2>/dev/null)" || _err=""
 
 if [ -z "${_err}" ]; then
@@ -74,6 +79,21 @@ if [ "${_rc}" -eq 0 ]; then
   exit 0
 fi
 
+# Prints the object a successful compile wrote, or fails: a query such as meson's `-c --print-search-dirs` writes none.
+_object_built() {
+  _ob_out=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -o) [ "$#" -lt 2 ] || _ob_out="$2"; shift ;;
+      -o?*) _ob_out="${1#-o}" ;;
+    esac
+    shift
+  done
+  [ -n "${_ob_out}" ] || { printf '%s' '(no -o)'; return 0; }
+  [ -e "${_ob_out}" ] || return 1
+  printf '%s' "${_ob_out}"
+}
+
 _sccache_own_failure() {
   grep -qE 'sccache: (encountered fatal error|error:|caused by:)' "$1" 2>/dev/null
 }
@@ -90,18 +110,23 @@ if _sccache_own_failure "${_err}"; then
     exit 0
   fi
   if _sccache_own_failure "${_err}"; then
-    # Report it before compiling directly: a silent bypass would hide a dead cache.
-    _bypass_log="${TMPDIR:-/tmp}/sccache-fallbacks.log"
-    if [ ! -s "${_bypass_log}" ]; then
-      printf '::warning title=sccache bypassed::a compile ran without the cache: sccache failed twice on its own account [server=%s]\n' \
-        "${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}" >&2
+    "$@"
+    _rc3=$?
+    # Only an object built without sccache is a lost cache entry: docs/build-cache-tiers.md#what-counts-as-a-bypass
+    if [ "${_rc3}" -eq 0 ] && _bypass_out="$(_object_built "$@")"; then
+      _bypass_log="${TMPDIR:-/tmp}/sccache-fallbacks.log"
+      if [ ! -s "${_bypass_log}" ]; then
+        printf '::warning title=sccache bypassed::a compile ran without the cache: sccache failed twice on its own account [server=%s]\n' \
+          "${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}" >&2
+      fi
+      _bypass_why="$(grep -E 'sccache: (encountered fatal error|error:|caused by:)' "${_err}" | tail -n 1 | tr -d '\r')"
+      command printf '%s :: %s\n' "${_bypass_out}" "${_bypass_why}" 2>/dev/null >>"${_bypass_log}"
+      printf 'sccache-launcher: sccache failed twice on its own account [server=%s]; compiled %s directly.\n' \
+        "${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}" "${_bypass_out}" >&2
+      sed 's/^/sccache-launcher:   /' "${_err}" >&2
     fi
-    command printf 'x\n' 2>/dev/null >>"${_bypass_log}"
-    printf 'sccache-launcher: sccache failed twice on its own account [server=%s]; compiling directly.\n' \
-      "${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}" >&2
-    sed 's/^/sccache-launcher:   /' "${_err}" >&2
     rm -f "${_err}"
-    exec "$@"
+    exit "${_rc3}"
   fi
   # The retry surfaced a REAL compiler error: hand it back, do not re-run.
   cat "${_err}" >&2

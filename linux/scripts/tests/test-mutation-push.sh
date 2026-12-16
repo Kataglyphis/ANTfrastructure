@@ -32,9 +32,11 @@ _rig() {
   _g remote add origin "${_work}/remote.git"
   local r="${_work}/repo"
   mkdir -p "${r}/docs/scripts" "${r}/linux/scripts/tests"
-  cp "${REPO}/docs/scripts/"{verify_mutations,mutation_parse,mutation_shards,mutation_push,mutation_workspace}.py "${r}/docs/scripts/"
+  cp "${REPO}/docs/scripts/"{verify_mutations,mutation_parse,mutation_shards,mutation_push,mutation_workspace,strict_json}.py "${r}/docs/scripts/"
   cp "${REPO}/linux/scripts/"{verify_comment_size,gate_scope,quality_allow}.py "${REPO}/linux/scripts/comment-size.allow" "${r}/linux/scripts/"
   echo 'exit 0' > "${r}/linux/scripts/tests/test-doc-numbers.sh"
+  # The develop-red guard asks GitHub; test-develop-red-guard.sh proves it, this rig only needs it to pass.
+  echo 'raise SystemExit(0)' > "${r}/linux/scripts/develop_red_guard.py"
   echo 'GUARD=on' > "${r}/plain.sh"
   echo 'GUARD=on' > "${r}/chrome.sh"
   echo 'GUARD=on' > "${r}/other.sh"
@@ -143,6 +145,52 @@ t_assert_eq "1" "${_rc}"
 t_assert_contains "${_out}" "refused before any proof"
 t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c 'bites')"
 
+_push_ref() { git -C "${_work}/repo" -c core.hooksPath="${HOOKS}" push -q origin "$1" 2>&1; }
+_has_ref() { git -C "${_work}/remote.git" rev-parse -q --verify "refs/heads/$1" >/dev/null && echo yes || echo no; }
+
+t_case "a branch that merged develop proves its own change, not develop's"
+_rig
+_g checkout -qb feat
+echo '# feat' >> "${_work}/repo/plain.sh"
+_g commit -qam feat
+_g push -q origin feat
+_g checkout -q develop
+# other-test.sh fails unmutated, like a develop entry already red there: selecting it fails the push.
+echo '# develop' >> "${_work}/repo/other.sh"
+_g commit -qam develop
+_g push -q origin develop
+_g checkout -q feat
+_g merge -q --no-edit develop
+_out="$(_push_ref feat)"; _rc=$?
+t_assert_eq "0" "${_rc}" "${_out}"
+t_assert_contains "${_out}" "--push-range origin/develop..."
+t_assert_contains "${_out}" "bites   probe.plain"
+t_assert_eq "0" "$(grep -c probe.other <<< "${_out}")" "the merge brought other.sh in from develop"
+t_assert_eq "$(_g rev-parse HEAD)" "$(git -C "${_work}/remote.git" rev-parse feat)"
+t_assert_contains "$(_gate --push-range origin/develop...HEAD)" "proved 1 of 1 selected" "the PR check's range selects what the hook does"
+
+t_case "a clone without origin/develop fetches it, and never counts from main"
+_rig
+_g push -q origin develop:main
+_g fetch -q origin
+_g update-ref -d refs/remotes/origin/develop
+_g checkout -qb feat
+echo '# feat' >> "${_work}/repo/plain.sh"
+_g commit -qam feat
+_out="$(_push_ref feat)"; _rc=$?
+t_assert_eq "0" "${_rc}" "${_out}"
+t_assert_contains "${_out}" "proved 1 of 1 selected"
+t_assert_eq "$(_tip)" "$(_g rev-parse refs/remotes/origin/develop)" "the hook fetched develop"
+git -C "${_work}/remote.git" symbolic-ref HEAD refs/heads/main
+git -C "${_work}/remote.git" update-ref -d refs/heads/develop
+_g update-ref -d refs/remotes/origin/develop
+_g checkout -qb feat2
+_out="$(_push_ref feat2)"; _rc=$?
+t_assert_eq "1" "${_rc}" "${_out}"
+t_assert_contains "${_out}" "origin/develop is missing and could not be fetched"
+t_assert_eq "0" "$(grep -c -e 'origin/main' -e 'bites' <<< "${_out}")" "main would select thousands of entries this push never touched"
+t_assert_eq "no" "$(_has_ref feat2)"
+
 t_case "a pwsh suite goes to CI on a host without pwsh, before its mutant's parse, and runs here where pwsh is"
 _rig
 echo 'GUARD=on' > "${_work}/repo/ps.sh"
@@ -205,9 +253,11 @@ root = sys.argv[1]
 cmds = {e["test"] for e in json.load(open("mutations.json"))}
 print(" ".join(sorted({c.rsplit("/", 1)[-1].split()[0] for c in cmds if mutation_push.needs_webgpu(c, root)})))' "${REPO}")"
 t_assert_eq "test-ort-web-loader-chrome.sh" "${_webgpu_suites}" "the other Chrome suites run here before a push"
-for _f in linux/scripts/preflight.sh .github/workflows/linux-x64.yml .github/workflows/mutation-gates.yml; do
+for _f in linux/scripts/preflight.sh .github/workflows/mutation-gates.yml; do
   t_assert_eq "0" "$(grep -c -e '--delegate-webgpu' -e '--push-range' "${REPO}/${_f}")" "${_f} proves every entry"
 done
+t_assert_eq "0" "$(grep -c -e '--delegate-webgpu' "${REPO}/.github/workflows/linux-x64.yml")" "CI has the adapter, so no CI job delegates"
+t_assert_eq "1" "$(grep -c -e '--push-range' "${REPO}/.github/workflows/linux-x64.yml")" "only the pull request job scopes; the shards prove every entry"
 
 _external_gate() {
   python3 "${REPO}/${GATE}" --root "${_work}/repo" --manifest "${_work}/repo/docs/scripts/mutations.json" "$@" 2>&1

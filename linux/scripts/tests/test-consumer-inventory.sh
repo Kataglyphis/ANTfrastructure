@@ -6,6 +6,7 @@ source "${TESTS_DIR}/test-harness.sh"
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
 GATE="${SCRIPTS}/verify_consumer_inventory.py"
 PY="${PREFLIGHT_PYTHON:-python3}"
+D='docs/'
 
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT
@@ -295,6 +296,43 @@ _section_dangling() {
     "a comment recording that a path was removed must not fail the run; output was: ${OUT}"
 }
 
+_section_doc_links() {
+  t_case "a consumer link to a hub docs page the recorded list lacks FAILS the run"
+  local c h2
+  c="$(_consumer plain)"
+  printf 'See [g](third_party/ANTfrastructure/docs/guide.md).\n' >> "${c}/README.md"
+  t_git_commit "${c}"
+  h2="$(_hub)"
+  mkdir -p "${h2}/docs/scripts"
+  printf '# Guide\n' > "${h2}/${D}guide.md"
+  _run "${h2}" "${c}" "${_inv}"
+  t_assert_eq "1" "${rc}" "an unrecorded link is a page the hub may rename without noticing"
+  t_assert_contains "${OUT}" "consumer-a links ${D}guide.md, which consumer-doc-links.txt does not record"
+
+  t_case "the same link passes once the hub records it"
+  printf '%sguide.md | consumer-a\n' "${D}" > "${h2}/docs/scripts/consumer-doc-links.txt"
+  _run "${h2}" "${c}" "${_inv}"
+  t_assert_eq "0" "${rc}" "a recorded link is kept by the doc-links gate; output was: ${OUT}"
+
+  t_case "--doc-links-refresh writes the list a link was missing from and passes"
+  local fresh="${_work}/fresh-doc-links.txt"
+  printf '' > "${h2}/docs/scripts/consumer-doc-links.txt"
+  _run "${h2}" "${c}" "${_inv}" --doc-links-refresh "${fresh}"
+  t_assert_eq "0" "${rc}" "a stale list becomes a pull request, not a red run; output was: ${OUT}"
+  t_assert_contains "$(cat "${fresh}")" "${D}guide.md | consumer-a"
+  t_assert_eq "" "$(cat "${h2}/docs/scripts/consumer-doc-links.txt")" "the hub's own list is the pull request's to change"
+
+  t_case "a link to a page the hub already lacks FAILS the run, refresh or not, and is never recorded"
+  rm -f "${fresh}"
+  _run "${_h}" "${c}" "${_inv}" --doc-links-refresh "${fresh}"
+  t_assert_eq "1" "${rc}" "a broken consumer link is a real defect; output was: ${OUT}"
+  t_assert_contains "${OUT}" "FAIL: consumer-a links ${D}guide.md, which the hub does not have: fix it in consumer-a"
+  t_assert_no_grep "${fresh}" "guide\.md"
+  _run "${_h}" "${c}" "${_inv}"
+  t_assert_eq "1" "${rc}" "without the refresh too; output was: ${OUT}"
+  rm -rf "${c}" "${h2}"
+}
+
 _section_refusals() {
   t_case "an entry point class that expands to NOTHING is refused"
   _inventory "${_work}/empty-class.json" "${_CLASSES_EMPTY}"
@@ -315,5 +353,5 @@ _section_refusals() {
   t_assert_contains "${OUT}" "Skipping it would make the inventory lie"
 }
 
-t_sections _section_grading _section_namesake _section_root _section_declared _section_shared _section_shapes _section_dangling _section_refusals -- "$@"
+t_sections _section_grading _section_namesake _section_root _section_declared _section_shared _section_shapes _section_dangling _section_doc_links _section_refusals -- "$@"
 t_summary

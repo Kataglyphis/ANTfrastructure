@@ -294,10 +294,15 @@ runs:
         IMAGE: ${{ steps.image.outputs.ref }}
       run: |
         $ErrorActionPreference = 'Stop'
+        Import-Module (Join-Path $env:GITHUB_ACTION_PATH '../../../windows/scripts/modules/WindowsContainerImage.Common.psm1') -DisableNameChecking
         Write-Host "Pulling $env:IMAGE"
         $pullStart = Get-Date
-        docker pull "$env:IMAGE"
-        if ($LASTEXITCODE -ne 0) { throw "docker pull failed for $env:IMAGE" }
+        # GHCR answers a burst of layer requests with toomanyrequests even to a logged-in pull; a later attempt clears it.
+        $rc = Invoke-ContainerImagePull -Image $env:IMAGE
+        if ($rc -ne 0) {
+          Write-Host "::error::docker pull failed for $env:IMAGE (exit $rc)"
+          exit $rc
+        }
         $seconds = [int]((Get-Date) - $pullStart).TotalSeconds
         Write-Host "docker pull: $seconds s"
         "seconds=$seconds" >> $env:GITHUB_OUTPUT

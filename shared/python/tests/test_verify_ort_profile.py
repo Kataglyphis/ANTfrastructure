@@ -11,7 +11,7 @@ from pathlib import Path
 
 # Consumers run this file with python -I, which leaves the script's own directory off sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ort_profile_fixture import profile_node, profile_runs  # noqa: E402
+from ort_profile_fixture import profile_node, profile_runs
 
 SCRIPT = Path(__file__).resolve().parents[1] / "verify_ort_profile.py"
 

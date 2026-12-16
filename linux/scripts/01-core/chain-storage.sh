@@ -76,6 +76,25 @@ _chain_preflight_reclaim() {
   return 0
 }
 
+# <arches>: the stage cost before the runtime lane; a run that builds gpu or earlier pays more per arch.
+_chain_preflight_stage_gb() {
+  local per_arch need
+  case "${FROM_STAGE}" in base|compiler|sdk|gpu) per_arch=60 ;; *) per_arch=40 ;; esac
+  need=$(( $1 * per_arch )); [ "${need}" -ge 60 ] || need=60
+  printf '%s' "${need}"
+}
+
+# Read-only: 0 when free disk covers the preflight's whole-run number, so a caller may start this run beside other work.
+_chain_disk_check() {
+  local n free need
+  n="$(arch_list_to_words "${TARGET_ARCHES}" | wc -w)"; [ "${n}" -ge 1 ] || n=1
+  need="$(_chain_preflight_total_gb "$(_chain_preflight_stage_gb "${n}")")"
+  free="$(_disk_guard_free_gb "${BUILDKIT_CACHE_DIR:-${HOME:-/root}/.cache/kata-buildcache}")"
+  log "disk-check: ${free:-?}G free, ~${need}G needed for ${TARGET_ARCHES} from-stage ${FROM_STAGE}"
+  # Unknown free space counts as none: the caller then waits instead of guessing.
+  [ "${free:-0}" -ge "${need}" ] || return 3
+}
+
 _chain_disk_preflight() {
   [ "${DISK_PREFLIGHT:-1}" = "1" ] || return 0
   # The runtime stage also fills RUNTIME_CONTEXT_ROOT, so measure that filesystem too.
@@ -83,14 +102,13 @@ _chain_disk_preflight() {
   local rt_free_gb
   rt_free_gb="$(_disk_guard_free_gb "${rt_root}")"
   local bc_dir="${BUILDKIT_CACHE_DIR:-${HOME:-/root}/.cache/kata-buildcache}"
-  local free_gb n_arch per_arch need_gb bc_gb free_now trimmed
+  local free_gb n_arch need_gb bc_gb free_now trimmed
   # The cache dir's own filesystem: its parent is the wrong device when the cache is a mount.
   free_gb="$(_disk_guard_free_gb "${bc_dir}")"
   [ -n "${free_gb}" ] || free_gb="$(_disk_guard_free_gb /)"
   [ -n "${free_gb}" ] || return 0
   n_arch="$(arch_list_to_words "${TARGET_ARCHES}" | wc -w)"; [ "${n_arch}" -ge 1 ] || n_arch=1
-  case "${FROM_STAGE}" in base|compiler|sdk|gpu) per_arch=60 ;; *) per_arch=40 ;; esac
-  need_gb=$(( n_arch * per_arch )); [ "${need_gb}" -ge 60 ] || need_gb=60
+  need_gb="$(_chain_preflight_stage_gb "${n_arch}")"
   # || true: du fails on a never-built host, and the size is only advisory.
   bc_gb="$(du -sBG "${bc_dir}" 2>/dev/null | cut -f1 | tr -dc '0-9' || true)"
 
@@ -187,4 +205,76 @@ _chain_cache_size_cap() {
   _chain_evict_slugs "${bc_dir}" protected _chain_bc_total_gb _chain_num_above "${cap_gb}" total_gb
   [ -n "${total_gb}" ] || return 0
   log "[disk-guard] cache exports now ${total_gb}G (cap ${cap_gb}G)"
+}
+
+# <bc_dir> <target GB> <completed stage>: images, then cache exports, then the store; 1 when free space turns unreadable.
+_chain_disk_reclaim_to() {
+  local bc_dir="$1" threshold="$2" completed_stage="$3" protected free_gb
+  protected="$(_disk_guard_protected_slugs "${completed_stage}")"
+  log "[disk-guard]   protected: ${protected:-none}"
+  _disk_guard_reclaim_begin
+  # Images first: the arch loop has joined, and this lever costs no rebuild time (docs/build-cache-tiers.md#322-the-image-store-lever-disk3).
+  _disk_guard_image_store_fallback "${bc_dir}" "${threshold}" "$(_disk_guard_stage_tags "${completed_stage}" 1)" 0
+  free_gb="$(_disk_guard_free_gb "${bc_dir}")"
+  [ -n "${free_gb}" ] || return 1
+  if [ "${free_gb}" -lt "${threshold}" ]; then
+    _chain_evict_slugs "${bc_dir}" protected _chain_bc_free_gb _chain_num_below "${threshold}" free_gb
+    [ -n "${free_gb}" ] || return 1
+  fi
+  _chain_recover_disk_pressure "${bc_dir}" "${threshold}" "${completed_stage}"
+}
+
+# <stage>: the arch set a stage's measured peak is keyed on; one key for a stage built once for the host.
+_chain_stage_need_key() {
+  local a out=""
+  cross_stage_is_per_arch "$1" || { printf 'host'; return 0; }
+  for a in $(cross_stage_applicable_arches "$1" "${TARGET_ARCHES}"); do out+="${out:+,}${a}"; done
+  printf '%s' "${out}"
+}
+
+_CHAIN_STAGE_T0=""
+_CHAIN_STAGE_FREE0=""
+
+# <stage> <previous stage>: reclaims up to the stage's measured peak plus the floor before it starts, else refuses it. docs/build-cache-tiers.md#323-the-pre-stage-gate-aims-at-the-measured-need
+_chain_pre_stage_disk_gate() {
+  local stage="$1" prev="${2:-}" need floor="${CROSS_DISK_GUARD_GB:-40}" free_gb
+  local bc_dir="${BUILDKIT_CACHE_DIR:-${HOME:-/root}/.cache/kata-buildcache}"
+  _CHAIN_STAGE_T0="$(date +%s)"
+  _CHAIN_STAGE_FREE0=""
+  if is_dry_run || [ "${stage}" = runtime ]; then return 0; fi
+  _CHAIN_STAGE_FREE0="$(_disk_guard_free_gb "${bc_dir}")"
+  [ "${DISK_PREFLIGHT:-1}" = "1" ] && [ -n "${_CHAIN_STAGE_FREE0}" ] || return 0
+  need="$(_disk_guard_stage_need_gb "$(_disk_guard_stage_need_file)" "${stage}" "$(_chain_stage_need_key "${stage}")")"
+  [ -n "${need}" ] || { log "[disk-guard] ${stage}: no measured peak yet; this run records one"; return 0; }
+  case "${floor}" in ''|*[!0-9]*) floor=0 ;; esac
+  need=$(( need + floor ))
+  [ "${_CHAIN_STAGE_FREE0}" -lt "${need}" ] || return 0
+  log "[disk-guard] ${_CHAIN_STAGE_FREE0}G free < ~${need}G that ${stage} needs (measured peak + ${floor}G floor) — reclaiming before it starts"
+  _chain_disk_reclaim_to "${bc_dir}" "${need}" "${prev}" || return 0
+  free_gb="$(_disk_guard_free_gb "${bc_dir}")"
+  _CHAIN_STAGE_FREE0="${free_gb}"
+  [ -n "${free_gb}" ] && [ "${free_gb}" -lt "${need}" ] || return 0
+  if [ "${FORCE_LOW_DISK:-0}" = 1 ]; then
+    warn "[disk-guard] ${stage}: ${free_gb}G free, ~${need}G needed — FORCE_LOW_DISK=1, starting it anyway"
+    return 0
+  fi
+  warn "[disk-guard] ${stage} would run out of disk: ${free_gb}G free after reclaiming, ~${need}G needed. Reclaim between runs (reclaim-build-space.sh) or set FORCE_LOW_DISK=1."
+  return 1
+}
+
+# <stage>: records how far free space fell while the stage ran, from the resource monitor's samples and the end state.
+_chain_stage_disk_record() {
+  [ -n "${_CHAIN_STAGE_FREE0}" ] || return 0
+  local bc_dir="${BUILDKIT_CACHE_DIR:-${HOME:-/root}/.cache/kata-buildcache}" low end
+  end="$(_disk_guard_free_gb "${bc_dir}")"
+  low="$(_disk_guard_csv_min_free_gb "${LOG_DIR:-${REPO_ROOT}/logs}/resources-${CROSS_RUN_ID:-}.csv" "${_CHAIN_STAGE_T0}")"
+  if [ -z "${low}" ] || { [ -n "${end}" ] && [ "${end}" -lt "${low}" ]; }; then low="${end}"; fi
+  _disk_guard_stage_need_record "$(_disk_guard_stage_need_file)" "$1" "$(_chain_stage_need_key "$1")" "${_CHAIN_STAGE_FREE0}" "${low}"
+}
+
+# <stage> <previous stage>: the pre-stage disk gate, then the running mark; a refusal ends the chain.
+_chain_stage_enter() {
+  _chain_pre_stage_disk_gate "$1" "$2" \
+    || { _chain_status_emit "$1" "failed"; err "stage $1 refused before it started: too little disk for its measured peak"; }
+  _chain_status_emit "$1" "running"
 }

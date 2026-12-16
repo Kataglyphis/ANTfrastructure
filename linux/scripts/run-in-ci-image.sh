@@ -8,6 +8,10 @@ _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${_SCRIPT_DIR}/lib/cli-value-options.sh"
 # shellcheck source=linux/scripts/01-core/sccache-s3-level.sh
 source "${_SCRIPT_DIR}/01-core/sccache-s3-level.sh"
+# shellcheck source=linux/scripts/lib/git-hooks-check.sh
+source "${_SCRIPT_DIR}/lib/git-hooks-check.sh"
+# shellcheck source=linux/scripts/lib/clone-eol.sh
+source "${_SCRIPT_DIR}/lib/clone-eol.sh"
 
 die() { printf 'run-in-ci-image.sh: %s\n' "$*" >&2; exit 2; }
 
@@ -80,6 +84,14 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ "${#CMD[@]}" -gt 0 ] || die "no command given; everything after -- is the command"
+HOOKS_FIX="$(git_hooks_fix "${REPO_ROOT}" "${_SCRIPT_DIR}/../..")"
+if [ -n "${HOOKS_FIX}" ]; then
+  # The hub's clone refuses, since agents commit from it; a consumer keeps the warning its own gates print.
+  [ "$(cd "${_SCRIPT_DIR}/../.." && pwd -P)" != "$(cd "${REPO_ROOT}" && pwd -P)" ] \
+    || die "no git hooks in ${REPO_ROOT}, so its commits and pushes run no gate; install them: ${HOOKS_FIX}"
+  printf 'run-in-ci-image.sh: WARNING: no git hooks in %s, so its commits and pushes run no gate; install them: %s\n' \
+    "${REPO_ROOT}" "${HOOKS_FIX}" >&2
+fi
 [ -z "${SECRET_FILE}" ] || [ "${NO_S3_LEVEL}" -eq 0 ] || die "--secret-file and --no-s3-level contradict each other; pass one"
 # has_env <NAME>: 0 when the caller passed NAME with --env, whose value then wins over a default; 1 is an answer, not a failure.
 has_env() { [[ " ${ENVS[*]%%=*} " == *" $1 "* ]] || return 1; }
@@ -91,11 +103,11 @@ has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=(KATAGLYPHIS_IN_CONTAINER=1)
 [[ "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" =~ ^[0-9]+$ ]] \
   || die "RUN_IN_CI_IMAGE_MAX_AGE_DAYS needs whole days like 7, got \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\""
 
-# host_kind: windows (Git Bash, MSYS, Cygwin), wsl (a WSL distro) or linux; uname -s, then /proc/version for WSL.
+# host_kind: windows (Git Bash, MSYS, Cygwin), wsl (a WSL distro) or linux; uname -s, then uname -r for WSL.
 host_kind() {
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) echo windows ;;
-    Linux) if grep -qi microsoft /proc/version 2>/dev/null; then echo wsl; else echo linux; fi ;;
+    Linux) case "$(uname -r)" in *[Mm]icrosoft*) echo wsl ;; *) echo linux ;; esac ;;
     *) echo other ;;
   esac
 }
@@ -111,11 +123,23 @@ win_path() {
 }
 
 HOST_KIND="$(host_kind)"
+# Only a Windows-drive clone can be a core.autocrlf=true checkout, and the container would grade its CRLF bytes.
+if [ -n "$(win_path "${REPO_ROOT}")" ] && EOL_WARNING="$(clone_eol_crlf "${REPO_ROOT}")"; then
+  printf 'run-in-ci-image.sh: WARNING: %s\n' "${EOL_WARNING}" >&2
+fi
 ENGINE_CMD=()
+# answers <engine> <query...>: 0 when the engine is on PATH and answers the query; 1 is an answer, not a failure.
+answers() { command -v "$1" >/dev/null 2>&1 || return 1; MSYS_NO_PATHCONV=1 "$@" >/dev/null 2>&1; }
 # A Windows host runs Linux images in WSL containers; see docs/linux-containers-on-windows.md.
-if [ -z "${ENGINE}" ] && [ "${HOST_KIND}" != linux ] && command -v wslc.exe >/dev/null 2>&1 \
-  && MSYS_NO_PATHCONV=1 wslc.exe --version >/dev/null 2>&1; then
-  ENGINE=wslc.exe
+if [ -z "${ENGINE}" ] && [ "${HOST_KIND}" != linux ]; then
+  # A distro's own engine mounts its ext4 checkouts and passes the S3 key file, which wslc cannot.
+  if [ "${HOST_KIND}" = wsl ] && answers nerdctl info; then
+    ENGINE=nerdctl
+  elif [ "${HOST_KIND}" = wsl ] && answers docker info; then
+    ENGINE=docker
+  elif answers wslc.exe --version; then
+    ENGINE=wslc.exe
+  fi
 fi
 WSLC=0
 case "${ENGINE##*/}" in wslc|wslc.exe) WSLC=1 ;; esac
@@ -135,18 +159,20 @@ if [ "${#ENGINE_CMD[@]}" -eq 0 ]; then
   command -v "${ENGINE}" >/dev/null 2>&1 || die "${ENGINE} is not on PATH"
   ENGINE_CMD=("${ENGINE}")
 fi
-# A host with the S3 key file gets the level without asking, so a local run caches like CI: docs/sccache-standard.md#local-container-runs
+# Off unless asked: CI has no S3 level, and a server the runner starts changes what a test sees. docs/sccache-standard.md#local-container-runs
 S3_KEY_FILE="$(sccache_s3_host_key_file)"
 if [ -n "${SECRET_FILE}" ]; then
   S3_LEVEL="on (--secret-file ${SECRET_FILE})"
 elif [ "${NO_S3_LEVEL}" -eq 1 ]; then
   S3_LEVEL="off (--no-s3-level)"
-elif [[ "${KATAGLYPHIS_SCCACHE_S3:-on}" =~ ^(0|off|false|no)$ ]]; then
+elif [ -z "${KATAGLYPHIS_SCCACHE_S3:-}" ]; then
+  S3_LEVEL="off (as in CI; KATAGLYPHIS_SCCACHE_S3=on mounts the host key file)"
+elif [[ "${KATAGLYPHIS_SCCACHE_S3}" =~ ^(0|off|false|no)$ ]]; then
   S3_LEVEL="off (KATAGLYPHIS_SCCACHE_S3=${KATAGLYPHIS_SCCACHE_S3})"
 elif [ ! -e "${S3_KEY_FILE}" ]; then
   S3_LEVEL="off (no key file at ${S3_KEY_FILE})"
 elif [ "${WSLC}" -eq 1 ]; then
-  # wslc takes no --secret-file, so the auto default must not fail every run there.
+  # wslc takes no --secret-file, so an asked-for level must not fail every run there.
   S3_LEVEL="off (wslc cannot pass ${S3_KEY_FILE}; run from a Linux host for the S3 level)"
 else
   [ -f "${S3_KEY_FILE}" ] || die "the sccache S3 key file ${S3_KEY_FILE} is not a regular file (--no-s3-level runs without the S3 level)"
@@ -174,11 +200,11 @@ image_field() {
 }
 
 # A rootless engine on Linux maps the host user to the container's root; any other user cannot write the checkout.
+ROOTLESS=0
 if [ -z "${USER_SPEC}" ] && [ "$(uname -s)" = Linux ] \
   && [[ "$(engine_says info --format '{{.SecurityOptions}}')" == *rootless* ]]; then
+  ROOTLESS=1
   USER_SPEC=0:0
-  # As root GNU tar restores an archive's owners, and one beyond the subuid range fails the extraction.
-  has_env TAR_OPTIONS || ENVS+=(TAR_OPTIONS=--no-same-owner)
 fi
 
 ON_PLATFORM=()
@@ -191,25 +217,75 @@ image_age_days() {
   echo $(( ($(date +%s) - created_at) / 86400 ))
 }
 
+# image_digest: the local copy's manifest digest (nerdctl), else its repo digest (docker); empty without a local copy.
+image_digest() {
+  [ "${WSLC}" -eq 0 ] || return 0
+  local digest
+  digest="$(engine_says image inspect --mode native --format '{{.ManifestDesc.Digest}}' "${IMAGE}")"
+  [[ "${digest}" == sha256:* ]] || digest="$(engine_says image inspect --format '{{index .RepoDigests 0}}' "${IMAGE}")"
+  [[ "${digest}" == *sha256:* ]] && printf '%s\n' "sha256:${digest##*sha256:}"
+  return 0
+}
+
+# registry_digests: every digest the registry's manifest for the tag names; empty when the engine cannot ask.
+registry_digests() {
+  [ "${WSLC}" -eq 0 ] || return 0
+  engine manifest inspect "${IMAGE}" 2>/dev/null | grep -o 'sha256:[0-9a-f]\{64\}' || true
+}
+
+# pull_image <why>: pulls the tag, or warns and keeps the local copy, so an offline host still runs.
+pull_image() {
+  printf 'run-in-ci-image.sh: %s; pulling the current one\n' "$1" >&2
+  if engine pull "${ON_PLATFORM[@]}" "${IMAGE}" >&2; then
+    CREATED="$(image_field Created)"
+  else
+    printf 'run-in-ci-image.sh: WARNING: could not pull %s; running the %slocal copy\n' "${IMAGE}" "${AGE_DAYS:+${AGE_DAYS}-day-old }" >&2
+  fi
+}
+
 # A month-old local copy reads as broken code, so every run says how old the image is.
 CREATED="$(image_field Created)"
 AGE_DAYS=""
 [ -z "${CREATED}" ] || AGE_DAYS="$(image_age_days "${CREATED}")"
-# A three-week-old local :latest once graded a branch with another toolchain than CI's, so a stale copy is pulled.
-if [ -n "${AGE_DAYS}" ] && [ "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" -gt 0 ] && [ "${AGE_DAYS}" -gt "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" ]; then
-  printf 'run-in-ci-image.sh: the local copy of %s is %s days old (over %s); pulling the current one\n' \
-    "${IMAGE}" "${AGE_DAYS}" "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" >&2
-  if engine pull "${ON_PLATFORM[@]}" "${IMAGE}" >&2; then
-    CREATED="$(image_field Created)"
-  else
-    printf 'run-in-ci-image.sh: WARNING: could not pull %s; running the %s-day-old local copy\n' "${IMAGE}" "${AGE_DAYS}" >&2
-  fi
+LOCAL_DIGEST="$(image_digest)"
+REGISTRY_DIGESTS=""
+[ "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" -eq 0 ] || REGISTRY_DIGESTS="$(registry_digests)"
+# CI pulls the tag on every run, so a local copy the registry's manifest no longer names is pulled.
+if [ -n "${REGISTRY_DIGESTS}" ] && [ -n "${LOCAL_DIGEST}" ]; then
+  grep -qxF "${LOCAL_DIGEST}" <<<"${REGISTRY_DIGESTS}" \
+    || pull_image "the registry's ${IMAGE} no longer names the local copy ${LOCAL_DIGEST}"
+# Without a registry answer, a three-week-old local :latest once graded a branch with another toolchain than CI's.
+elif [ -n "${AGE_DAYS}" ] && [ "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" -gt 0 ] && [ "${AGE_DAYS}" -gt "${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}" ]; then
+  pull_image "the local copy of ${IMAGE} is ${AGE_DAYS} days old (over ${RUN_IN_CI_IMAGE_MAX_AGE_DAYS})"
 fi
+LOCAL_DIGEST="$(image_digest)"
 if [ -n "${CREATED}" ]; then AGE="local copy created ${CREATED}"; else AGE="no local copy; the engine pulls it"; fi
+[ -z "${LOCAL_DIGEST}" ] || AGE+=", digest ${LOCAL_DIGEST}"
 LIMITS=""
 [ -z "${MEMORY}" ] || LIMITS+=", memory ${MEMORY}"
 [ -z "${CPUS}" ] || LIMITS+=", ${CPUS} cpus"
 printf 'run-in-ci-image.sh: image %s, %s%s\n' "${IMAGE}" "${AGE}" "${LIMITS}" >&2
+
+# CI runs as the image's user, and a test of a refusal only refuses for a user that is not root: docs/shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image
+CI_USER=""
+CHECKOUT_MOUNT=/workspace
+# image_user: the image's own user, which only a local copy names.
+image_user() {
+  [ -n "${CREATED}" ] || engine pull "${ON_PLATFORM[@]}" "${IMAGE}" >&2 || die "could not pull ${IMAGE}"
+  image_field Config.User
+}
+if [ "${ROOTLESS}" -eq 1 ]; then
+  CI_USER="$(image_user)"
+  case "${CI_USER}" in ''|0|0:*|root|root:*) CI_USER="" ;; esac
+fi
+if [ -n "${CI_USER}" ]; then
+  # Only the container's root can write the bind mount, so the run works on a copy owned by the image's user.
+  CHECKOUT_MOUNT=/host-checkout
+  printf 'run-in-ci-image.sh: user %s, as in CI; the checkout is copied in and the files the run writes are copied back (deletions are not)\n' "${CI_USER}" >&2
+elif [ "${ROOTLESS}" -eq 1 ]; then
+  # As root GNU tar restores an archive's owners, and one beyond the subuid range fails the extraction.
+  has_env TAR_OPTIONS || ENVS+=(TAR_OPTIONS=--no-same-owner)
+fi
 
 SCCACHE_DISK_DIR=/var/cache/sccache
 for pair in "${ENVS[@]}"; do [[ "${pair}" != SCCACHE_DIR=* ]] || SCCACHE_DISK_DIR="${pair#SCCACHE_DIR=}"; done
@@ -246,11 +322,9 @@ hand_volumes_to() {
       "${IMAGE}" chown "$1" "${volume#*:}" >&2 || die "could not hand volume ${volume%%:*} to user $1"
   done
 }
-RUN_USER="${USER_SPEC}"
+RUN_USER="${CI_USER:-${USER_SPEC}}"
 if [ "${#VOLUMES[@]}" -gt 0 ] && [ -z "${RUN_USER}" ]; then
-  # The image's own user is known only from a local copy.
-  [ -n "${CREATED}" ] || engine pull "${ON_PLATFORM[@]}" "${IMAGE}" >&2 || die "could not pull ${IMAGE}"
-  RUN_USER="$(image_field Config.User)"
+  RUN_USER="$(image_user)"
 fi
 case "${RUN_USER}" in
   ''|0|0:*|root|root:*) ;;
@@ -273,7 +347,7 @@ for volume in "${VOLUMES[@]}"; do ARGS+=(--mount "type=volume,source=${volume%%:
 # Not handed to the run's user: the images make SCCACHE_DIR world-writable, and a new volume copies that mode.
 [ -z "${SCCACHE_VOLUME}" ] || ARGS+=(--mount "type=volume,source=${SCCACHE_VOLUME},target=${SCCACHE_DISK_DIR}")
 for pair in "${ENVS[@]}"; do ARGS+=(-e "${pair}"); done
-ARGS+=(-v "${REPO_ROOT}:/workspace" -w "${WORKDIR}")
+ARGS+=(-v "${REPO_ROOT}:${CHECKOUT_MOUNT}" -w "${WORKDIR}")
 if [ "${MOUNT_HUB}" -eq 1 ]; then
   HUB_ROOT="$(cd "${_SCRIPT_DIR}/../.." && pwd)"
   [ "${WSLC}" -eq 0 ] || HUB_ROOT="$(win_path "${HUB_ROOT}")"
@@ -281,7 +355,7 @@ if [ "${MOUNT_HUB}" -eq 1 ]; then
 fi
 # An engine that cannot see the checkout binds an empty directory without an error; stop there instead of testing nothing.
 # shellcheck disable=SC2016 # it expands in the container's bash, not here.
-EMPTY_CHECK='[ -n "$(ls -A /workspace 2>/dev/null)" ] || { echo "run-in-ci-image.sh: /workspace is empty in the container: the engine mounted no checkout" >&2; exit 2; }'
+EMPTY_CHECK='[ -n "$(ls -A '"${CHECKOUT_MOUNT}"' 2>/dev/null)" ] || { echo "run-in-ci-image.sh: '"${CHECKOUT_MOUNT}"' is empty in the container: the engine mounted no checkout" >&2; exit 2; }'
 # Every directory: a Windows-drive mount is root-owned to uid 1001, submodules too; the config dies with the container.
 WRAP_OPEN=""
 WRAP_CLOSE=""
@@ -300,7 +374,22 @@ if [ -n "${SECRET_FILE}" ]; then
   # shellcheck disable=SC2016 # expands in the container's bash, not here.
   WRAP_CLOSE=' ); __run_rc=$?; bash /opt/scripts/core/sccache-s3-level.sh drain; __drain_rc=$?; [ "${__run_rc}" -eq 0 ] || exit "${__run_rc}"; exit "${__drain_rc}"'
 fi
-ARGS+=("${IMAGE}" bash -lc "${EMPTY_CHECK}; git config --global --add safe.directory '*' >/dev/null 2>&1 || true; ${WRAP_OPEN}$(printf '%q ' "${CMD[@]}")${WRAP_CLOSE}")
+INNER="git config --global --add safe.directory '*' >/dev/null 2>&1 || true; ${WRAP_OPEN}$(printf '%q ' "${CMD[@]}")${WRAP_CLOSE}"
+if [ -z "${CI_USER}" ]; then
+  ARGS+=("${IMAGE}" bash -lc "${EMPTY_CHECK}; ${INNER}")
+else
+  # ctime, not mtime: a tool that restores old mtimes still changes it, so every file the run wrote goes back.
+  # shellcheck disable=SC2016 # expands in the container's bash, not here.
+  COPY_RUN='u="$1"; g="$(id -g "$u")" && h="$(getent passwd "$u" | cut -d: -f6)" || { echo "run-in-ci-image.sh: the image has no user $u" >&2; exit 2; }
+cp -a /host-checkout/. /workspace/ && chown -R "$u:$g" /workspace || { echo "run-in-ci-image.sh: could not copy the checkout for $u" >&2; exit 2; }
+if [ -e /run/secrets/sccache_s3 ]; then install -m 600 -o "$u" -g "$g" /run/secrets/sccache_s3 /tmp/sccache_s3 && export SCCACHE_S3_SECRET_FILE=/tmp/sccache_s3 || exit 2; fi
+touch /tmp/run-in-ci-image.copied
+HOME="$h" setpriv --reuid="$u" --regid="$g" --init-groups bash -lc "$2"; rc=$?
+(cd /workspace && find . -cnewer /tmp/run-in-ci-image.copied ! -type d -print0 | tar --null -T - -cf - | tar -C /host-checkout -xf - --no-same-owner) \
+  || { echo "run-in-ci-image.sh: could not copy the run'"'"'s files back to the checkout" >&2; [ "$rc" -ne 0 ] || rc=2; }
+exit "$rc"'
+  ARGS+=("${IMAGE}" bash -c "${EMPTY_CHECK}; ${COPY_RUN}" run-in-ci-image "${CI_USER}" "${INNER}")
+fi
 
 exec_engine() { MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec "${ENGINE_CMD[@]}" "$@"; }
 exec_engine "${ARGS[@]}"

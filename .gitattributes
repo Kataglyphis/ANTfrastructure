@@ -46,5 +46,15 @@ linux/scripts/tests/fixtures/gpu-repos/*.sources text eol=lf
 .claude/**/*.py text eol=lf
 docs/**/*.py text eol=lf
 linux/**/*.py text eol=lf
+# A CR after a shebang is `env: 'python3\r'`; crlf-guard holds every tracked #! file to a pin: see docs/gate-reports.md#every-shebang-file-is-pinned-lf
+shared/python/**/*.py text eol=lf
+linux/**/*.js text eol=lf
+linux/**/*.sh.tpl text eol=lf
+linux/scripts/tests/fixtures/webgpu-native/node text eol=lf
+linux/scripts/tests/fixtures/registry-digest/nerdctl text eol=lf
 # /gateway/info reports the sha256 of these files, so every checkout must mount the same bytes.
 linux/llm-stack/gateway/** text eol=lf
+# Parallel branches only append here; a JSON-aware driver, since merge=union drops the "},". Registered by make hooks.
+CHANGELOG.md merge=append-only
+docs/scripts/mutations.json merge=append-only
+docs/mutation-gate.md merge=append-only

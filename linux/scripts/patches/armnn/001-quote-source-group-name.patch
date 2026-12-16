@@ -1,0 +1,12 @@
+diff --git a/cmake/Utils.cmake b/cmake/Utils.cmake
+--- a/cmake/Utils.cmake
++++ b/cmake/Utils.cmake
+@@ -9,7 +9,7 @@ function(createSourceGroups source1)
+     foreach(source ${sources})
+         get_filename_component(source_path ${source} PATH)
+         string(REPLACE "/" "\\" source_path_backslashes "${source_path}")
+-        source_group(${source_path_backslashes} FILES ${source})
++        source_group("${source_path_backslashes}" FILES ${source})
+     endforeach()
+ endfunction()
+ 

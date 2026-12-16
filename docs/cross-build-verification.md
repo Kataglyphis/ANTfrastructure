@@ -174,17 +174,12 @@ fast (no-build) check in seconds/minutes so whole failure classes are caught
 before a multi-hour QEMU rebuild. All checks run even if one fails; the script
 exits non-zero if any did.
 
-Since 2026-08-08 preflight also validates the stage graph itself (slug
-`stage-graph` — parent refs, dockerfile existence, tag resolution, cycles);
-previously that ran only at build kickoff. The script-tests slug now prints an
+Preflight also validates the stage graph (slug `stage-graph`). The script-tests slug now prints an
 assertion aggregate (`<N> suites, <M> assertions`, `run-tests.sh:31`) — a
 sudden drop in those numbers is the alarm it looks like: the harness fails
 suites that run zero assertions, and the aggregate makes shrinking coverage
-visible. The current figures are deliberately not restated here — they grow
-with every suite that lands, so a stale baseline in this doc would make a real
-collapse read as growth (`run-tests.sh:30` picks a deliberately absurd
-"24 suites, 3 assertions" as its own example for that reason). Read them with
-`bash linux/scripts/tests/run-tests.sh`.
+visible. The figures are not restated here: a stale baseline would make a
+collapse read as growth.
 
 ### The `linux/scripts/tests` suites
 
@@ -211,8 +206,13 @@ pick naming no section fails. A consumer's suite
 sources the same harness through `lib/test-harness.sh`
 ([`shared-script-libraries.md`](shared-script-libraries.md#libtest-harnesssh)).
 
-**A Git Bash host may skip what it cannot host; Linux may not** (CON61,
-2026-10-05). Some suites need what Git Bash lacks: real symlinks, mode bits, a
+No suite may write the host's global git config, where the CI drivers' `safe.directory`
+write lands. The harness, `run-tests.sh` and `verify_mutations.py` each set a private
+`GIT_CONFIG_GLOBAL`; a suite isolating through `HOME` must `env -u` it.
+`test-gitconfig-isolation.sh` proves the three under a fake `HOME`; it misses `--system` and
+a write to `~/.gitconfig` by path.
+
+**A Git Bash host may skip what it cannot host; Linux may not.** Some suites need what Git Bash lacks: real symlinks, mode bits, a
 POSIX `python3`, `jq`. Such a suite says so with `t_skip_unless <what> <cmd…>`
 after sourcing the harness. On Git Bash that prints `SKIP [suite] this host
 lacks <what>` and exits 77, and `run-tests.sh` lists the suite as skipped. On
@@ -383,21 +383,18 @@ reported green while one child still points at a previous run.
 `linux/scripts/verify-manifest-freshness.sh` closes that, registry-only (no
 pull, no emulation): it asserts each index child equals the digest its per-arch
 tag resolves to, and that all children share one `org.kataglyphis.run-id`.
-Run it with `EXPECT_RUN_ID` — measured on a live stale index, neither
-assertion suffices alone, because a wholesale-stale ship is perfectly
-self-consistent: child and tag agreed (both old), and all three run-ids
-matched (all from the previous run). Only pinning to the run that just built
-distinguishes the two. `build-runtime-manifest.sh` now runs it right after it
+Run it with `EXPECT_RUN_ID`. A wholly stale index is self-consistent: child
+and tag are both old, and all run-ids come from the previous run. Only the run
+that just built tells them apart. `build-runtime-manifest.sh` now runs it right after it
 writes the index, with `EXPECT_RUN_ID` set to the chain's run id. It is advisory
 there, because the index is already pushed: `MANIFEST_FRESHNESS_STRICT=1` makes it
 fatal and `MANIFEST_FRESHNESS_GATE=0` skips it. preflight does not run it.
 **`:latest-cross` was re-shipped 2026-08-16** (fresh amd64
 `509027696e16` / arm64 `bdb46c953954` / riscv64 `28e3ded96f72`) carrying the
-Batch-2 fixes; that full-media rebuild flushed out two bugs the runtime-lane
-validations miss because they skip smoke-media — (1) smoke-media's native cv2
-import must be gated on numpy being importable (numpy is a `/opt/venv`
-packaging dep, absent in the media BUILD sandbox → defer to the runtime smoke,
-like onnxruntime), and (2) `configure-runtime.sh` runs a SECOND time in the
+Batch-2 fixes; that rebuild found two bugs the runtime-lane validations miss
+— (1) smoke-media's native cv2 import must be gated on numpy being importable
+(numpy is absent in the media BUILD sandbox, so the runtime smoke checks it),
+and (2) `configure-runtime.sh` runs a SECOND time in the
 package stage, so its gstreamer-multiarch resolver must drop/skip the
 pre-existing `lib/multiarch` symlink before resolving or it re-points it at
 itself — and its dev-surface check must be a WARN, not a fail-loud exit (a
@@ -405,15 +402,15 @@ script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
 `preflight.sh` keeps its check list in one place — the `KNOWN_SLUGS` array
-(`preflight.sh:30-52`, 46 slugs), which is also the vocabulary
+(`preflight.sh:37-63`, 52 slugs), which is also the vocabulary
 `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=` accept. **That array is the authority for
-both membership and run order** — the table below groups them by kind and will
-drift if a slug is added without touching it.
+membership and run order**; the table below groups slugs by kind.
 
 | Slug | Script | Catches |
 |------|--------|---------|
 | `crlf-guard` | inline (`git ls-files --eol` over `lint-shell.sh --list-files`) | a tracked shell script — `*.sh` or an extension-less file on a shell shebang — whose working tree carries CR bytes (`w/crlf`, `w/mixed` or `w/-text`) |
-| `shellcheck` | `lint-shell.sh` | classes 6, 7 — `shellcheck -S error` over every file `lint-shell.sh --list-files` names (427 on 2026-09-25); `linux/host-config`'s operator tools joined the sweep on 2026-08-27, before that seven scripts sat outside it |
+| `crlf-blobs` | `verify_blob_eol.py` | CR in a blob whose base blob is LF ([line-endings.md](line-endings.md#the-crlf-blobs-gate)) |
+| `shellcheck` | `lint-shell.sh` | classes 6, 7 — `shellcheck -S error` over every file `lint-shell.sh --list-files` names |
 | `copy-coverage` | `verify_script_copy_coverage.py` | class 1 — a referenced `/opt/scripts` path never COPY'd/mounted into its image |
 | `context-paths` | `verify_dockerfile_context_paths.py` | class 1's other half — a COPY/`--mount=type=bind` source that no longer exists in that Dockerfile's build context, which BuildKit fails at context checksum before instruction one |
 | `critical-fixes` | `verify-critical-fixes.sh` | classes 2, 3 — the host half (fix5-fix11; fix11 is the ONNX Runtime single-source denylist, which reads `windows/` too); the /opt-probing half is [`smoke-critical-fixes.sh`](#the-in-image-half-of-critical-fixes), which no build stage runs |
@@ -425,7 +422,8 @@ drift if a slug is added without touching it.
 | `advert-keys` | `verify_advertised_keys.py` | a version-shaped `ENV`/`ARG` the runtime image advertises that the smoke neither checks nor excuses with a written reason |
 | `doc-links` | `docs/scripts/verify_doc_links.py` | broken relative links, dead anchors, `file.md § Heading` refs, missing `INDEX.md`/toctree coverage |
 | `doc-dupes` | `docs/scripts/verify_doc_dupes.py` | a passage copied into a second page; deliberate overlap is budgeted in `docs/scripts/doc-dupes.allow`, which itself fails when an entry goes stale |
-| `doc-prose` | `verify_doc_prose.py` | a page whose prose rates grew past its row in `docs/scripts/doc-prose.census`, a row not lowered after a fall, a new page over the fixed limits, and an `AGENTS.md` over its word count; `run-lint-gates.sh` runs it over every consumer, report-only until seeded |
+| `doc-moves` | `verify_doc_moves.py` | a stub that expired or broke ([rule](writing-docs.md#moving-or-deleting-a-page)) |
+| `doc-prose` | `verify_doc_prose.py` | a page whose prose rates grew past its `docs/scripts/doc-prose.census` row or fell without lowering it, a new page over the fixed limits, an `AGENTS.md` over its word count; `run-lint-gates.sh` runs it over every consumer, report-only until seeded |
 | `sbom` | `docs/scripts/generate_sbom.py --check` | the committed curated SBOM drifting from `deps.json` + `versions.env` |
 | `env-knobs` | `lint-env-knobs.sh` | a consumed `${VAR:-}` knob with no owner; advisory unless `KNOB_GATE=1` — stale allow rows always fail |
 | `mirror-consistency` | `01-core/verify-ubuntu-mirror-consistency.sh` | class 8 — a Dockerfile missing the canonical Ubuntu mirror ARGs |
@@ -443,7 +441,11 @@ drift if a slug is added without touching it.
 | `code-dupes` | `docs/scripts/verify_code_dupes.py` | token-normalised duplication across shell, Dockerfiles and non-`docs/` Markdown — it sees *renamed* clones |
 | `masked-decls` | inline | `local x=$(...)` / `export x=$(...)`, where the declaration masks the command's exit status |
 | `trailing-conditional` | `verify_trailing_conditional.py` | a function whose LAST statement is a bare test or an `&&` list, so it returns that test's status and a caller under `set -e` dies on the nothing-to-do path; deliberate predicates are frozen in `trailing-conditional.allow` |
+| `run-and-lists` | `verify_run_and_lists.py` | a `set -e` RUN whose failed `&&` member a later command hides |
 | `knob-order` | `verify_knob_order.py` | a bare read that can run before the knob's in-file `${X:=...}` default, following call order |
+| `pester-lane` | `verify_pester_lane.py` | a Windows-only Pester test in an unmarked suite |
+| `apt-update-retry` | `verify_apt_update_routing.py` | an `apt-get update` under `linux/` outside `apt_update_retry` |
+| `no-cache-guard` | `verify_no_cache_guard.py` | `--no-cache` over a cache mount |
 | `comment-size` | inline | comment blocks over 10 lines, against a frozen baseline — prose belongs in `docs/` |
 | `code-size` | `verify_code_size.py` | shell/Python functions over 80 lines and shell/Python/Dockerfile files over 800, against `function-size.allow` / `file-size.allow` |
 | `code-complexity` | `verify_code_complexity.py` | cyclomatic complexity over 15 or nesting over 5 in the `code-size` scan set, against `code-complexity.allow` — the shell counter is heredoc-, comment- and quote-aware |
@@ -459,21 +461,18 @@ drift if a slug is added without touching it.
 | `cmake-presets` | `verify-cmake-presets.sh` | a preset in `cmake/presets/KataglyphisPresets.json` that is visible, not named `kataglyphis-*`, or breaks a graph rule of `WindowsCMakePresets.Common.psm1` (a missing or cyclic parent, parents that disagree); needs `pwsh` |
 | `gate-registry` | `verify_gate_registry.py` | the meta-gate — a slug with no proof (no suite naming its script, no mutation) and `docs/code-quality-gates.md` drifting from what it derives; unproven slugs are frozen in `gate-proofs.allow` and may only leave it |
 
-Every check with a script is runnable standalone (same command); `crlf-guard`
-and `stage-graph` are inline in `preflight.sh` and have no separate entry point.
+`crlf-guard` and `stage-graph` run inline in `preflight.sh`; every other check runs standalone.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
-whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 22 fast slugs in
+whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 26 fast slugs in
 `_FAST_SLUGS` (`:155-158`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
-plus the warning ratchet on staged `.sh` files (`:169-186`, the binary resolved
+plus the warning ratchet on staged `.sh` files (`:179-196`, the binary resolved
 through `lint-shell.sh --print-bin`, its one owner), the doc-duplication gate
 when `docs/*.md` moved, and `verify_mutations.py` on a SAMPLE of the entries whose
 find sits on a changed staged line — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and
 it prints `SAMPLED n of m` whenever it cut, because a green hook must not imply
-coverage it did not pay for. Measured end to end 2026-09-04: **8.0 s** for a
-one-file commit (no sampling — all 5 matched entries ran) and **27.2 s** for the
-43-file commit `06e1e24e` (sampling 6 of 132), against **5m26s** for that same
-commit before the cap; those 132 entries uncapped are **322 s** on their own.
+coverage it did not pay for. Measured: **8.0 s** for a one-file commit and
+**27.2 s** for a 43-file commit (sampling 6 of 132), against **5m26s** before the cap.
 `make preflight` and CI still run every entry.
 Why it samples rather than running `--changed` whole:
 [`code-quality-tooling.md`](mutation-gate.md#the-pre-commit-hooks-cost-budget).

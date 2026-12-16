@@ -32,11 +32,9 @@ remaining members have state `Z` and PPID1. The complete source check cannot pas
 grandchildren become adopted zombies; signals cannot remove them, so `kill -0` still sees the
 group. In the observed local run, 1,482 adopted zombies kept 250 failed-cleanup groups visible.
 
-**Fix.** Preserve raw logs and process evidence, stop only the owned unit, and verify its
-container is absent. Replay the complete frozen source using the engine's `--init`; nerdctl
-needs host `tini` on PATH. Keep the named-unit deadline, ownership label, CID and cleanup hook.
-Do not weaken group-disappearance checks or count partial results as complete acceptance.
-The transport regression checks the init argument; it does not prove the engine's actual reaper.
+**Fix.** Keep the logs, stop only the owned unit, and replay the frozen source with the
+engine's `--init`; nerdctl needs host `tini` on PATH. Never weaken the group-disappearance
+check. The transport regression checks the init argument, not the engine's reaper.
 
 ### Isolated preflight cannot write its report bind
 
@@ -96,9 +94,9 @@ until its 90- or 300-second limit.
 
 **Symptom.** The libcamera `_libcamera.so` link names the build host's x86-64 libpython.
 
-**Cause.** Meson takes `python-3.15-embed.pc` from the cross file's `pkg_config_libdir`. That list starts with the build host's `/usr/local/lib/pkgconfig`, so the amd64 copy wins over the target's.
+**Cause.** pkg-config searches `PKG_CONFIG_PATH` before the cross file's `pkg_config_libdir`. The media stage's `PKG_CONFIG_PATH` names the build host's `/usr/local/lib/pkgconfig`, so its amd64 `python-3.15.pc` wins.
 
-**Fix.** The libcamera step puts the target Python's pkg-config dir first in that list. It also pins `PYTHON_CROSS_ACTIVE_ROOT` and fails before Meson when no target Python is ready. The mechanism is in [shared-script-libraries.md § Shared cross-Python path lookup](shared-script-libraries.md#shared-cross-python-path-lookup).
+**Fix.** `cross_prepend_target_python_pkg_config_path` puts the target's pkg-config dir first; the libcamera step also fails before Meson when no target Python is ready. See [shared-script-libraries.md § Shared cross-Python path lookup](shared-script-libraries.md#shared-cross-python-path-lookup).
 
 ### `libxml2.so: error adding symbols: file in wrong format` in the arm64 LLVM link
 
@@ -130,7 +128,7 @@ until its 90- or 300-second limit.
 
 **Cause.** QEMU/binfmt not registered after host reboot
 
-**Fix.** `linux/scripts/setup-rootless-binfmt.sh` — NOT the tonistiigi container: that installs into the wrong namespace under rootless nerdctl (see *Host prerequisite: QEMU/binfmt* in `docs/linux-cross-builds.md`; this row once prescribed exactly that dead-end)
+**Fix.** `linux/scripts/setup-rootless-binfmt.sh` — NOT the tonistiigi container: that installs into the wrong namespace under rootless nerdctl (see *Host prerequisite: QEMU/binfmt* in `docs/linux-cross-builds.md`)
 
 ### `no space left on device`
 
@@ -138,7 +136,7 @@ until its 90- or 300-second limit.
 
 **Cause.** Disk full from cached images/artifacts
 
-**Fix.** Use the [authorized cleanup controller](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches) and preserve compiler/source cachemounts and required images. During a live build retain at least 100 GB of regular layers. Specific obsolete published local images require an idle engine and fresh immutable registry/config verification; never use broad system/builder prune. If safe cleanup is insufficient, retain the failed run and measured resource gap. The ordinary ROCm runtime now requires at least 300 GiB before output or alias allocation because Runtime7 exhausted disk on FINAL import after its required serial smoke passed. The parent plan can require more; this never relaxes the shared minimum. Runtime smoke/wrapper overlap can multiply context storage: the explicit [serial host option](local-proof-workflows.md#ordinary-local-runtime) runs the same required smoke first without disabling gates.
+**Fix.** Use the [authorized cleanup controller](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches) and keep compiler/source cache mounts, required images and, during a live build, 100 GB of regular layers. Specific obsolete published local images require an idle engine and fresh immutable registry/config verification; never use broad system/builder prune. Otherwise keep the failed run and the measured gap. The ROCm runtime needs at least 300 GiB before output or alias allocation; a parent plan may need more, never less. Smoke/wrapper overlap multiplies context storage; the [serial host option](local-proof-workflows.md#ordinary-local-runtime) runs the smoke first, gates intact.
 
 ### `No space left on device` in a Windows RUN while the host has space
 
@@ -150,6 +148,14 @@ tens of GB free on the build drive.
 
 **Fix.** Move the step's large tree onto a cache mount, as IREE's build tree is:
 [`windows-build-resources.md` § The 20 GB RUN scratch](windows-build-resources.md#the-20-gb-run-scratch).
+
+### A build that only read a cache mount leaves it empty
+
+**Symptom.** A filled `sccache-<arch>` mount is empty after a build that read it.
+
+**Cause.** The build passed `--no-cache`.
+
+**Fix.** A per-run `FRESH_RUN_ID` ([why](build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts)).
 
 ### Stale downstream images
 
@@ -167,6 +173,28 @@ tens of GB free on the build drive.
 
 **Fix.** Let the worker retries absorb one-offs; on a repeat: stop chain → `systemctl --user restart buildkit.service` → relaunch (cache mounts provably survive; builds fast-forward)
 
+### `no buildkit host is available` after a WSL distro restart
+
+**Symptom.** After a WSL distro restart, a chain stops with `no buildkit host is available`.
+
+**Cause.** `buildkit.service` is installed but not enabled, so it does not start at boot. The
+setup tool enables a unit only if it is healthy 3 s after its first start.
+
+**Fix.** `systemctl --user enable --now buildkit.service`. `install-nerdctl-full.sh` enables it,
+and `verify-host-config.sh` fails while it is off
+([B3c](linux-host-setup.md#b3c-install-rootless-into-homelocal-no-sudo)).
+
+### A chain in WSL dies at `The system will power off now!`
+
+**Symptom.** A chain started with `run-user-unit.sh` stops mid-stage. The journal shows
+`The system will power off now!` soon after the last `wsl.exe` session closed.
+
+**Cause.** WSL's `instanceIdleTimeout` stops an idle distro. Running user units do not count.
+
+**Fix.** Set `instanceIdleTimeout=-1` under `[general]` in `%USERPROFILE%\.wslconfig`. It takes
+effect after `wsl --shutdown` or a reboot; until then, keep a `wsl.exe` session open. The
+autostart task checks it.
+
 ### `registry_pin_ref` fails on a fresh push
 
 **Symptom.** `registry_pin_ref` fails on fresh push
@@ -181,7 +209,19 @@ tens of GB free on the build drive.
 
 **Cause.** Build output overwhelms terminal
 
-**Fix.** Use `setsid` / `disown` for very long builds
+**Fix.** Start it with `linux/scripts/run-user-unit.sh`
+
+### A RUN logs a failure, ends `DONE`, and a later `COPY` reports `"/opt/armnn": not found`
+
+**Cause.** Bash ignores `set -e` in an `&&` member that is not last, so the sccache drain's 0 became the armnn RUN's status.
+
+**Fix.** `;` between the steps; the `run-and-lists` gate holds it ([gate-history.md](gate-history.md#run-and-list-errexit-run-and-lists)).
+
+### Arm NN configure: `source_group missing source group name`
+
+**Cause.** `cmake/Utils.cmake` passes an unquoted group name, empty for `profiling/common/src`; CMake 4.5 rejects it, and no policy restores 4.4's reading.
+
+**Fix.** `patches/armnn/001-quote-source-group-name.patch`, applied by `build-armnn.sh`, quotes it.
 
 ### LiteRT configure: `fatal: expected flush after ref listing`
 
@@ -194,7 +234,7 @@ tens of GB free on the build drive.
 - `GIT_REPOSITORY_AND_TAG_TO_URL_eigen=ON` turns the clone into an archive download of the *same* pinned commit — how the C-API/wheel configure paths already fetch it;
 - `<content>_MATCH`/`_REPLACE` rewrite that archive URL. A `;` in the replacement makes it a cmake **list**, which `ExternalProject` downloads "in turn until one succeeds".
 
-The second URL is TensorFlow's own mirror of the same gitlab path (the `tf_mirror_urls()` rule in `third_party/eigen3/workspace.bzl`), verified byte-identical: both URLs for commit `ea13a98d…` returned sha256 `35c6126e…`, 2870994 bytes. It degrades safely — if the regex ever stops matching, the URL is left untouched and the fetch behaves as it does today.
+The second URL is TensorFlow's byte-identical mirror (`tf_mirror_urls()` in `third_party/eigen3/workspace.bzl`). If the regex stops matching, the URL is left as it is.
 
 ### `logging.sh: line NNN: action: unbound variable` instead of the real error
 
@@ -203,33 +243,24 @@ The second URL is TensorFlow's own mirror of the same gitlab path (the `tf_mirro
 actually failed is nowhere. Hit where it stood in for a
 parallel-GCC apt-lock failure.
 
-**Cause.** `_install_trap` defined `on_err` as a NESTED function that read its
-reporting action (`err` or `warn`) out of the installer's own `local action` —
-i.e. through **dynamic scope**, which only resolves while `_install_trap` is
-still on the call stack. An ERR trap fires long after the installer has
-returned, so under `set -u` the handler aborted on its first line. Two things
-were lost, not one: that abort **replaced** the real error text, and the action
-it existed to run never ran — `install_err_trap` never exited 1 and
-`install_warn_trap` never printed. Every script that sources `logging.sh`
-inherited it.
+**Cause.** `_install_trap` defined `on_err` as a nested function that read its
+action (`err` or `warn`) from the installer's `local action`, through **dynamic
+scope**. An ERR trap fires after the installer returned, so under `set -u` the
+handler aborted on its first line. The abort **replaced** the real error, and
+the action never ran: `install_err_trap` never exited 1, `install_warn_trap`
+never printed.
 
-**Fix.** Fixed. `on_err` is a top-level function, and `_install_trap`
-bakes the resolved action into the trap string with `printf -v '%q'` so it is
-expanded AT INSTALL TIME, while `LINENO` and `BASH_COMMAND` stay escaped and
-expand AT FIRE TIME (reverse that escaping and every failure is reported at the
-install site's line number, forever). `_LOG_TRAP_ACTION` keeps the two-argument
-call working for `build-gcc.sh`, which tears the trap down and re-arms the bare
-string by hand around its configure step. Regression cover:
-`linux/scripts/tests/test-logging-err-trap.sh`. **Behaviour note:** inside a
-`set +e` window `install_err_trap` now exits 1 where it used to print noise and
-carry on. No caller has such a window today; a new one would feel it.
+**Fix.** `on_err` is a top-level function. `_install_trap` bakes the action into
+the trap string with `printf -v '%q'` at install time, while `LINENO` and
+`BASH_COMMAND` stay escaped and expand when the trap fires. Regression cover:
+`linux/scripts/tests/test-logging-err-trap.sh`. Inside a `set +e` window
+`install_err_trap` now exits 1.
 
 ### A fault-injection test passes and proves nothing (`grep` is ugrep)
 
-**Symptom.** A regression suite is green — and stays green when you break the
-very thing it guards. Its fault-injection arm (a stub that fails when its argv
-matches a pattern) never fires, and nothing reports that: a pattern matching
-nothing looks exactly like a run with no fault injected.
+**Symptom.** A regression suite stays green when you break what it guards. Its
+fault-injection stub never fires, and a pattern matching nothing looks like a
+run with no fault injected.
 
 **Cause.** The pattern began with `--` and was handed to `grep` positionally.
 `grep` on this host is **ugrep**, which parses a leading-`--` pattern as a
@@ -237,12 +268,9 @@ command-line option instead of as the pattern. Found in
 `linux/scripts/tests/test-iree-wheelhouse-stages.sh`, whose header claimed five
 `|| return 1` call sites were covered when two were.
 
-**Fix.** Pass the pattern behind `-e`: `grep -qE -e "$pat"`. The general rule —
-a regression test has to be SHOWN to go red before it counts, and its header
-must say what it does not cover — is in
-[`cross-build-verification.md`](cross-build-verification.md#the-linuxscriptstests-suites),
-along with the second half of this same incident: with injection finally
-working, the obvious `rc == 1` assertion still passed on every mutation.
+**Fix.** Pass the pattern behind `-e`: `grep -qE -e "$pat"`. A test counts only once
+it is shown to go red
+([`cross-build-verification.md`](cross-build-verification.md#the-linuxscriptstests-suites)).
 
 ### Shared harness mutations fail with `xdg-open` on batch fixtures
 
@@ -354,9 +382,7 @@ onnxruntime's, carries no libatomic probe, so a riscv64 build can need
 the advisory arch sweep) AND its `lib/` is now walked by `scan_plugin_directory`
 (misnamed but generic, so it was reused rather than copied), feeding the
 existing missing-soname machinery. A `[ -d ]` guard makes it a no-op when the
-lane is off. **The check to carry away:** when an image gains an install prefix,
-ask which scanner covers it — and remember that an ELF-machine sweep is not a
-dependency scan.
+lane is off.
 
 ### A prune step deletes the wheel a later step requires
 
@@ -379,10 +405,7 @@ all three architectures at once. Full narrative:
 
 **Fix.** Fixed by narrowing the glob to the GPU-flavoured variants
 the arm actually means (`*genai_cuda-*`, `*genai_rocm-*`, `*genai_directml-*`),
-beside its `*_gpu-*` / `*_migraphx-*` neighbours. **The lesson is about `|| true`
-on a destructive step:** it hides the failure AND the fact that the step was
-wrong, so the bug sits latent until something unrelated arms it — here, a
-read-only mount becoming writable.
+beside its `*_gpu-*` / `*_migraphx-*` neighbours.
 
 ### The disk guard aims at the wrong number
 
@@ -528,24 +551,19 @@ a cache mount carries nothing a RUN may rely on.
 
 ### A renamed or dropped distro package kills a stage hours in
 
-**Symptom.** A media or toolchain stage dies four hours into a rebuild with
-`E: Unable to locate package <name>` — or, worse, does not die: an
-`install_target_packages ... || true` swallows it and the feature silently
-vanishes from the shipped image.
+**Symptom.** A media or toolchain stage dies hours into a rebuild with
+`E: Unable to locate package <name>`, or an `install_target_packages ... || true`
+swallows it and the feature vanishes from the shipped image.
 
 **Cause.** Ubuntu renames and drops binary packages between releases, and this
 tree pins a rolling one (`UBUNTU_CODENAME` in `versions.env`). 26.04 renamed
 `libfreetype6-dev` to `libfreetype-dev`, replaced `libopenexr-3-dev` with
-`libopenexr-dev`, and `libvvdec-dev` never existed on ports at all. Nothing
-noticed for months because warm apt caches still answered for the old names —
-the tree was un-buildable from scratch and no one knew, because nothing ever
-built from scratch.
+`libopenexr-dev`, and `libvvdec-dev` never existed on ports at all.
 
 **Fix.** `linux/scripts/verify_package_names.py`, wired into `preflight.sh` as
 the `pkg-names` check. It extracts every distro package name **`linux/scripts/**`**
-asks for and resolves each against the live Ubuntu indices for the pinned codename —
-`archive.ubuntu.com` for amd64, `ports.ubuntu.com` for arm64/riscv64 — before a
-build starts rather than four hours in.
+asks for and resolves each against the live Ubuntu indices for the pinned codename
+(`archive.ubuntu.com` for amd64, `ports.ubuntu.com` for arm64/riscv64) before a build starts.
 
 What it reads, and how a verdict is reached:
 
@@ -555,13 +573,12 @@ What it reads, and how a verdict is reached:
   `append_unique_packages` / `append_available_packages` in
   `01-core/package-lists.sh`, the `_CPYTHON_EXT_DEV_PKG_TABLE` rows in
   `01-core/cpython-dev-packages.sh`, and the soname map at
-  `03-media/runtime/so-package-map.txt`. Names occur one-per-line AND
-  several-per-line; a per-line assumption is how an earlier audit reported the
-  wrong count, so `--list` prints exactly what was extracted.
+  `03-media/runtime/so-package-map.txt`. Names occur one or several per line;
+  `--list` prints exactly what was extracted.
 - **UNGUARDED** requests FAIL the gate: a missing name aborts the whole apt
   transaction and kills the stage. **GUARDED** ones (`|| true`, a `||`
-  fallback chain, a self-filtering helper, an enclosing apt probe) only WARN —
-  the cost there is one wasted apt round-trip per run, not a dead build.
+  fallback chain, a self-filtering helper, an enclosing apt probe) only WARN:
+  they cost one apt round-trip per run.
 - A name apt can still install through `Provides:` counts as present but is
   reported: a virtual name disappears the next time the provider is renamed.
 - Names from a non-Ubuntu repo (NVIDIA/ROCm/TensorRT) are UNVERIFIABLE, never
@@ -581,9 +598,17 @@ verifies anyway and says the cache was stale.
 known package names that MUST be found (a several-per-line array row, a
 backslash-continued call, a `package-lists.sh` helper) and decoys that must NOT
 be (an sdkmanager component, a table column, a word from an `echo` string). Break
-the extractor and the check exits 2 before it ever reports green. A gate whose
-input extraction can silently degrade to nothing is the failure this repo keeps
-re-learning; a scanner has to prove it is still scanning.
+the extractor and the check exits 2 before it ever reports green. A scanner has to
+prove it is still scanning.
+
+### apt-get update fails with `Mirror sync in progress?`
+
+**Symptom.** `apt-get update` reports `File has unexpected size`, then `E: Some
+index files failed to download`. **Cause.** A mirror mid-sync; `Acquire::Retries`
+skips size mismatches. **Fix.** `apt_update_retry` (`01-core/ubuntu-mirror.sh`)
+tries five times, 30 to 240 s apart, then fails. The
+[`apt-update-retry` gate](shell-and-container-gates.md#apt-update-routing-apt-update-retry)
+holds every update under `linux/` to it.
 
 ### apt: `libc6:i386` install is unsatisfiable after an archive/ports drift
 
@@ -647,9 +672,8 @@ full CPython and lane acceptance still require their actual build results.
 line editing. The toolchain stage was green: `make -k || true` skips an extension
 whose dev header was missing at configure time and says so only in passing.
 
-**The 2026-08-09 incident** was `libsqlite3-dev`: the host closure got sqlite
-transitively through GUI dev packages, the cross-target install list forgot it,
-and half the Python ecosystem imports `sqlite3` on the way to something else.
+**Case in point:** `libsqlite3-dev` reached the host closure only through GUI
+dev packages, and the cross-target list forgot it.
 
 **One table, two consumers.** `01-core/cpython-dev-packages.sh` holds every row
 as `<dev-package> <required|optional> <ext-module>...`, and nothing else may keep
@@ -836,35 +860,29 @@ one line at the END of `reconcile_local_wheels` in `assemble-torch-app.sh`:
 ```
 
 A function returns the status of its last statement. With no local torch wheel
-(every amd64/arm64 build — torch comes from `uv sync` there) the test is false,
-the `&&` list is `1`, so the function returns `1`; the caller runs under
-`set -euo pipefail` and exits. Nothing printed anything, because nothing had
-failed in the ordinary sense. riscv64, the only arch WITH a local torch wheel,
-was the only arch that would have passed.
+(amd64 and arm64 take torch from `uv sync`) the test is false, so the function
+returns `1`, and the caller under `set -euo pipefail` exits silently. Only riscv64,
+which has a local torch wheel, would have passed.
 
 Two things let it through:
 
 - **`set -e` is not tripped by the list itself.** `a && b` is exempt from
-  `-e`, which is why the idiom feels safe; the trap is only that its status
-  becomes the function's status, and the bare call `reconcile_local_wheels`
-  in the caller is NOT exempt.
+  `-e`, but its status becomes the function's, and the bare call
+  `reconcile_local_wheels` in the caller is not exempt.
 - **The characterisation test ran without `set -e` and never looked at `$?`.**
-  It pinned the sequence of `uv` calls the function makes (its stated purpose)
-  and so proved the refactor behaviour-preserving for every path — including
-  the path that now returned `1`, because a return status is not a `uv` call.
+  It pinned the `uv` calls the function makes, and a return status is not a `uv` call.
 
 Fix: an `if ... fi` (or `|| true` when the right-hand side is genuinely
 optional). The test harness now runs the function under `set -eu` and asserts
 `0` for a non-torch wheel set; against the broken revision that case fails
 (`expected '0', got '1'`).
 
-**Where else this hides.** A census of `cond && cmd` as the last statement
-before a closing brace finds 17 sites in the tree; almost all are deliberate
+**Where else this hides.** Most functions that end in `cond && cmd` are deliberate
 *predicates* (`[ -n "${_t}" ] && [ "${_t}" != "${_b}" ]`) whose callers use them
-in `if`/`||`. The bug shape is narrower: an *action* on the right-hand side and
-a *bare* call site under `set -e`. A regex on the function alone cannot tell the
-two apart, so the gate that landed for it, preflight slug `trailing-conditional`
-(`linux/scripts/verify_trailing_conditional.py`), flags every function that ends
+in `if`/`||`. The bug needs an *action* on the right-hand side and a *bare* call
+site under `set -e`. A regex on the function cannot tell them apart, so the gate
+`trailing-conditional`
+(`linux/scripts/verify_trailing_conditional.py`) flags every function that ends
 on a conditional and freezes the reviewed predicates in
 `linux/scripts/trailing-conditional.allow`:
 [code-quality-tooling.md § Trailing-conditional returns](shell-and-container-gates.md#trailing-conditional-returns-trailing-conditional).
@@ -875,7 +893,7 @@ status on the "nothing to do" path, not only the calls it makes.
 
 **Symptom.** The arm64 package stage dies with `exit code: 127` and *no*
 `command not found` line — the last output is `Keeping existing
-/usr/local/cargo/bin/rustup (rustup toolchain wins over PATH lookup)`. In the shipped `:latest-cross-arm64` of 2026-09-01:
+/usr/local/cargo/bin/rustup (rustup toolchain wins over PATH lookup)`. In the shipped arm64 image:
 
 ```
 $ rustc --version
@@ -886,22 +904,19 @@ $ du -sh /usr/local/rustup      # 2.0G
 ```
 
 **Cause.** `Dockerfile.package` COPYs `/usr/local/{rustup,cargo}` from
-`artifact-source`, and artifact-source is the **amd64 host** image of the
-cross chain (`--platform=${ARTIFACT_PLATFORM}`). Everything else it copies is a
-*target* tree (a cross-built `/opt/gcc-<v>`, `/opt/llvm-target`, `/opt/opencv5`),
-but the Rust toolchain there is the builder's own x86_64 install with
-`aarch64`/`riscv64gc` *targets* added — that is what a cross-compiler needs and
-exactly what a native arm64 image cannot run. Every arm64/riscv64 runtime image
-shipped 2 GB of dead x86_64 binaries at the front of `PATH`
-(`/usr/local/cargo/bin` precedes `/usr/bin`), so `cargo` was broken rather than
-falling back to Ubuntu's.
+`artifact-source`, the **amd64 host** image of the cross chain
+(`--platform=${ARTIFACT_PLATFORM}`). Everything else it copies is a *target* tree
+(`/opt/gcc-<v>`, `/opt/llvm-target`, `/opt/opencv5`), but the Rust toolchain is the
+builder's x86_64 install with `aarch64`/`riscv64gc` *targets* added: right for a
+cross-compiler, unrunnable in a native arm64 image. Every arm64/riscv64 runtime image
+shipped 2 GB of dead x86_64 binaries ahead of `/usr/bin` on `PATH`, so `cargo` was
+broken rather than falling back to Ubuntu's.
 
-**Why nothing caught it.** Three layers, each blind in its own way:
+**Why nothing caught it.** Three layers, each blind:
 
 - `wire_cargo_symlinks` checked `-x` (true for a foreign ELF) and kept the shims.
 - `report_rust_provenance`'s hard gate reads `RUST_VERSION`, which did not reach
-  the script until 497fd319 — the day it started running was the
-  day it failed. Before that: `NOTE: RUST_VERSION unset; cannot verify`.
+  the script at first; it printed `NOTE: RUST_VERSION unset; cannot verify`.
 - The runtime smoke's ADV/HAVE table (`_advert_verdicts`) turned an *unreadable*
   actual value into `SKIP`, so `rustc --version` failing under `2>/dev/null` was
   reported as "could not read", not as a mismatch. That arm is fatal now (`UNREAD`); see docs/cross-build-verification.md, gate A.
@@ -909,30 +924,25 @@ falling back to Ubuntu's.
 **Why 127 with no message.** `_got="$("${CARGO_HOME}/bin/rustc" --version
 2>/dev/null | awk …)"`: the loader's `cannot execute` goes to `/dev/null`,
 `pipefail` propagates rustc's 127 through `awk`, and `set -e` exits on the
-assignment. The pattern is fine for a probe whose result is *tested*; it is not
-fine when the probe's failure is itself the fault.
+assignment. The pattern suits a probe whose result is *tested*, not one whose
+failure is itself the fault.
 
 **Fix.** `setup-package-image.sh` `ensure_native_rust_toolchain` (before
 `wire_cargo_symlinks`): if `${RUSTUP_HOME}/toolchains/` holds no
-`*-<own triple>` dir, wipe `${RUSTUP_HOME}` and everything in `${CARGO_HOME}` but
-its `registry` cache mount, and run the same `install-rust.sh` the
-toolchain stage uses, with `BUILD_MODE=native` and `RUST_INSTALL_CARGO_C=0`
-(compiling cargo-c under QEMU would cost an hour; the `cargo-c` apt package is
-what `wire_cargo_symlinks` links in that case — one minor version behind the
-pin, an accepted skew). amd64 is a no-op: the copied toolchain *is* native
-there. The native install downloads the pinned stable + clippy + rustfmt +
-`wasm32-unknown-unknown` and the pinned nightly, same set as amd64, so the
-three arches ship the same toolchain surface. Now `prune-host-payload.sh`
-empties the foreign toolchain in `artifact-source`, before the COPY, so the 745 MB
-x86_64 layer no longer ships only to be deleted; this function then installs over
-an empty tree ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)).
+`*-<own triple>` dir, wipe `${RUSTUP_HOME}` and `${CARGO_HOME}` but its `registry`
+cache mount, and run the toolchain stage's `install-rust.sh` with
+`BUILD_MODE=native` and `RUST_INSTALL_CARGO_C=0`. cargo-c under QEMU would cost an
+hour, so `wire_cargo_symlinks` links the `cargo-c` apt package, one minor version
+behind the pin. amd64 is a no-op. The native install takes the same pinned stable,
+clippy, rustfmt, `wasm32-unknown-unknown` and nightly as amd64. `prune-host-payload.sh`
+empties the foreign toolchain in `artifact-source` before the COPY, so the 745 MB
+x86_64 layer no longer ships; this function installs over an empty tree ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)).
 
-**Guards.** `check_rust_toolchain` in `smoke-runtime-image.sh` executes
-`rustc --version` in the shipped image, requires the `RUST_VERSION` pin, reads
-the active toolchain's host triple (`rustup show active-toolchain`) and requires
-`cargo-cbuild` — it fails on the affected image
-(`tests/test-runtime-image-gates.sh`). The same class applies to any *host*
-tree copied from artifact-source: `/opt/flutter` ships bare from the amd64 sdk
+**Guards.** `check_rust_toolchain` in `smoke-runtime-image.sh` runs
+`rustc --version` in the shipped image, requires the `RUST_VERSION` pin and the
+active toolchain's own host triple, and requires `cargo-cbuild`
+(`tests/test-runtime-image-gates.sh`). Any *host* tree copied from artifact-source
+is the same class: `/opt/flutter` ships bare from the amd64 sdk
 stage, and `bootstrap_flutter_sdk` (`setup-package-image.sh`) caches the
 target-arch Dart SDK, which `check_flutter` verifies the same way
 ([Bootstrapping Flutter in the package stage](artifact-copy-completeness.md#bootstrapping-flutter-in-the-package-stage)). The
@@ -1024,10 +1034,6 @@ Bash's conditional behavior and the structural fatal guard;
 failed ordinary cross build with stale installed executables. These tests do not
 compile GCC or validate real ELF files.
 
-**The check to carry away.** Before trusting `set -e` inside a helper, grep for
-how the helper is *called*. A guard that only works in the default context is
-not a guard; it is a coincidence.
-
 The same rule applies to parallel result collection: `_parallel_arch_collect` is
 called through `||`, so it must propagate a failed `parallel_loop_harvest` explicitly.
 Worker-pin reads check both `cat` status and a nonempty value before updating parent
@@ -1054,11 +1060,6 @@ download was already fatal. The `.sig` path routes through
 fatal too. `tests/test-gcc-tarball-verification.sh` extracts the helpers —
 `build-gcc.sh` is a top-level script, so they cannot be sourced — and drives
 each branch with the probe stubbed.
-
-**The check to carry away.** "The proof was not reachable" and "there is no
-proof" are different answers to different questions. Any verifier that maps the
-first onto the second has stopped being a verifier at the moment it matters
-most.
 
 ### A soname with no map entry is resolved by an `apt-cache` prefix guess
 
@@ -1134,16 +1135,14 @@ cannot reopen the path where the guess pulled a distro
 
 **Symptom.** `internal compiler error: Segmentation fault` at the end of a constructor's mem-initializer list
 in a C++23 module implementation unit, on x64 and arm64 alike, while clang builds the same tree.
-BeschleunigerBallett runs 44628923878 and 44634321158 stopped in `GltfLoader.cpp`'s first constructor.
 
 **Cause.** The exported class held two `std::span<const unsigned int>` data members, and the unit imported
-modules whose functions take that span type too. Bisected in the image with the one object under a 4 GB
-cgroup: vector members compiled, a `std::span<const Vertex>` member compiled, and the two
-`std::span<const unsigned int>` members alone brought the crash back. The reduced and standalone cases are
+modules whose functions take that span type too. Vector members and a `std::span<const Vertex>` member compile;
+the two `std::span<const unsigned int>` members alone crash. The reduced and standalone cases are
 below.
 
-**Fix.** Hold such a view as a pointer and a count and build the `std::span` in the getter (BeschleunigerBallett
-f7e9c7fc). To bisect on a small host, build one object with `ninja -j1 <object>` in a container started with
+**Fix.** Hold such a view as a pointer and a count and build the `std::span` in the getter.
+To bisect on a small host, build one object with `ninja -j1 <object>` in a container started with
 `--memory 4g --memory-swap 4g`, so an overrun kills the container only; a `ulimit -v` cap is no signal, since a
 module unit that includes `vulkan.hpp` parses at about 3.3 GB.
 
@@ -1246,17 +1245,16 @@ calls load(buf + 1)[0]) there is none. With `*(const v2u *)p` there is none eith
 **Symptom.** LeakSanitizer fails every Vulkan test of an ASan build on llvmpipe in the Linux image: one direct
 leak in a `pthread_once` frame of an `<unknown module>`, under the loader's `setup_loader_term_phys_devs` and
 `terminator_EnumeratePhysicalDevices`, plus indirect leaks from that module's threads. BeschleunigerBallett's x64
-clang job hit it on GitHub's `ubuntu-26.04` runner image 20261116.202.1 (runs 44753690114, 44761639606), with the
-container image of the green run before on 20261111.196.1.
+clang job hit it on a new GitHub `ubuntu-26.04` runner image, with an unchanged container image.
 
 **Cause.** On that runner one of the image's other ICDs finds a DRM node (Mesa's PowerVR ICD stops warning that
 it found none), allocates while the loader enumerates devices and keeps it, with its threads' memory, to exit;
 the loader has unloaded it by then, so LSan names no module and a module suppression cannot match.
 
 **Fix.** Load lavapipe only in the llvmpipe run: `VK_LOADER_DRIVERS_SELECT='*lvp*'` unless the caller names an ICD
-(BeschleunigerBallett 712ed01d, its `run-ctest.sh --virtual-display`; run 44784592908 passed 899 of 899 on that
-runner with no leak). A suppression of the loader frame (`leak:setup_loader_term_phys_devs`, ef6503a3) removes
-only the direct block: the threads' blocks it holds are still reported as indirect leaks (run 44770349057).
+(BeschleunigerBallett's `run-ctest.sh --virtual-display`). A suppression of the loader frame
+(`leak:setup_loader_term_phys_devs`) removes only the direct block: the threads' blocks are still reported as
+indirect leaks.
 The hub's `ctest-run.sh` and `cargo_test.sh` now set that default where no GPU device node exists ([`ctest-run.sh`](shared-script-libraries.md#ctest-runsh--run-a-cmake-projects-test-suite-in-a-container)).
 
 ### A Linux AMD package returns fewer, drifting detections on MIGraphX
@@ -1444,7 +1442,7 @@ is the same class with another culprit.
 
 **Symptom.** A Vulkan test on lavapipe (Mesa's CPU device) dies with SIGSEGV as soon as a draw
 builds an acceleration structure; the core shows a 4-lane `st1` in `rs_scatter_smem`. Seen on
-arm64 in BeschleunigerBallett run 36746313937; amd64 passes.
+arm64; amd64 passes.
 
 **Cause.** Mesa 26.0.8's lavapipe compiles its BVH radix sort (`lvp_acceleration_structure.c`,
 `subgroup_size_log2 = 3`) for 8-lane subgroups. llvmpipe's subgroup is its vector width / 32:
@@ -1473,6 +1471,22 @@ with LLVM 21.1.8 in the Linux image). The cache lives in `MESA_SHADER_CACHE_DIR`
 **Fix.** Give a process that overrides the width a cache of its own (`MESA_SHADER_CACHE_DIR=<dir>`)
 or none (`MESA_SHADER_CACHE_DISABLE=true`). Either ended the crash. BeschleunigerBallett's
 `compare-renderer-pixels.sh` turns the cache off for its 128-bit run.
+
+### ORT Web missing from the amd64 image: emcc's configure says `Could NOT find Iconv`
+
+**Symptom.** Every emcc configure probe of the ORT Web WASM build fails, for example `Could NOT find Iconv`, and the image ships no ORT Web.
+
+**Cause.** On a cold emscripten cache, emcc builds its system libraries with `-Werror`. sccache 0.21 appends `-fdiagnostics-color=always`, which clang leaves unused on a plain `.s` input, so the probe fails.
+
+**Fix.** The launcher adds `-Wno-unused-command-line-argument` to such a call ([launcher](build-cache-tiers.md#sccache-failure-classes-the-launcher-must-bypass)). ORT Web is mandatory on amd64, so a failed WASM build fails media.
+
+### em++ fails with `Compiler not supported` and an empty name
+
+**Symptom.** Every ORT Web em++ compile logs `sccache: caused by: Compiler not supported: ""`, and media fails with `object(s) built without the cache`.
+
+**Cause.** sccache 0.21 probes an unknown em++ with `em++ -E`. emcc's own sccache, under `EM_COMPILER_WRAPPER`, inherits the server's `SCCACHE_START_SERVER=1` and exits, so the probe names no compiler.
+
+**Fix.** The hub sccache's patch `0003` ([hub sccache](../shared/upstream/sccache/README.md)); the launcher stays in front of em++ ([layering](build-cache-tiers.md#emcc-and-em-behind-the-launcher)).
 
 ### `tree-arch: /usr/local/lib/onnxruntime-cpu ships 107 EM164 object(s)` on arm64
 
@@ -2043,6 +2057,23 @@ build the cache did not reach. `HAILO_NESTED_CACHE=off` is the pre-carry build. 
 `SCCACHE_ERROR_LOG`.
 [The carrier and its gate](hailo-support.md#the-nested-build-cache-and-pyhailort-two-switches).
 
+### android LiteRT: `headers do not match LITECORE_SHA256` after an HTTP 403
+
+**Symptom.** `[android-litert 2/2]` fails on the LiteCore checksum, though no archive arrived.
+
+**Cause.** Samsung's portal answers HTTP 403 for the pinned archive, and the helper called every failure a checksum mismatch.
+
+**Fix.** `LITERT_SAMSUNG_DISPATCH=0` skips the fetch; at 1 the message names the download or the checksum ([the switch](qnn-linux.md#the-samsung-exynos-dispatch-is-off)).
+
+### android GenAI: `Expected the ONNX Runtime library to be found at …/jni/arm64-v8a/libonnxruntime.so`
+
+**Symptom.** GenAI's CMake configure stops there in the android-onnx stage.
+
+**Cause.** On Android, GenAI's `cmake/ortlib.cmake` reads `ORT_HOME` as an ORT AAR: `headers/` and
+`jni/<ANDROID_ABI>/`, not `include/` and `lib/`.
+
+**Fix.** `genai_android_stage_ort` (`build-genai-android.sh`) stages that layout.
+
 ### Cerbero: `Checksum for … spandsp-0.0.6.tar.gz is 'eed29aa6…'`
 
 **Symptom.** `android-gstreamer` stops at `Recipe 'spandsp' failed at the build step 'fetch'`, on
@@ -2059,10 +2090,8 @@ never edit the checksum to match what came back.
 
 ### Cerbero: a fetch hangs for hours on a stalled mirror
 
-The amd64 android stage of the nvidia chain sat at `[(55/88 @ 63%) mpg123 -> fetch]` for 80
-minutes while the arm64 lane finished the same step. Inside the container one
-`curl` to `download.sourceforge.net` held an open socket with 225 KB of a 1 MB tarball and no
-further byte. Cerbero's curl line has `--connect-timeout 20` and `--retry 2` but no stall
+An `android-gstreamer` fetch sits at one recipe while the other arches pass it, and its
+`curl` holds an open socket that sends no further byte. Cerbero's curl line has `--connect-timeout 20` and `--retry 2` but no stall
 timeout, so a mirror that stops sending never fails and nothing retries or falls over to the
 freedesktop mirror.
 
@@ -2090,8 +2119,7 @@ fails all three tries; see the spandsp entry above for that case.
 ### `sccache-evict.service` fails with `sort: write failed: 'standard output': Broken pipe`
 
 **Symptom.** The hourly size cap fails after about two minutes, `journalctl -t sccache-evict` shows no
-`deleted … objects` line, and the bucket stays over `CAP_GB` and keeps growing (the first time the
-bucket passed 100 GiB).
+`deleted … objects` line, and the bucket stays over `CAP_GB` and keeps growing.
 
 **Cause.** The `awk` that picks the objects left with `exit` once it had enough. `sort` then died of SIGPIPE, and
 `set -o pipefail` ended the script before `s5cmd run`. Under the cap the script exits earlier, so nothing showed
@@ -2101,6 +2129,14 @@ until the bucket first needed evicting.
 ([size cap](../linux/sccache-s3/README.md#4-the-size-cap)); the next run works off the backlog. `test-sccache-evict.sh`
 holds this. A run of 230,000 objects took 21 minutes, and `df` falls only after Garage's GC has followed the bucket
 size, so check `garage stats` before reading a flat `df` as a failed run.
+
+### `disk-guard.sh`: `write error: Broken pipe` in a chain run as a systemd unit
+
+**Symptom.** A chain started through `run-user-unit.sh` logs `write error: Broken pipe` from the disk guard's image listing.
+
+**Cause.** The listing was piped into `head -1`. A systemd unit ignores SIGPIPE, so the producer outlived the closed pipe and its next `printf` failed.
+
+**Fix.** `_disk_guard_image_candidates` reads the listing whole and stops after its count; `test-disk-guard.sh` runs it with SIGPIPE ignored. A script a unit may run never closes a pipe early.
 
 ### `sccache-evict` warns `no reads recorded from Garage's request log`
 

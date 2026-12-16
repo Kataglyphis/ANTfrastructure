@@ -14,6 +14,7 @@ trap 'rm -rf "${_SLC_DIR}"' EXIT
 cat > "${_SLC_DIR}/sccache" <<'EOF'
 #!/bin/sh
 printf '%s\n' "${SCCACHE_ERROR_LOG-UNSET}" >> "${_SLC_DIR}/sccache.calls"
+printf '%s\n' "${EM_COMPILER_WRAPPER-UNSET}" >> "${_SLC_DIR}/sccache.wrapper"
 case "${SCC_MODE:-ok}" in
   logcheck) if [ -n "${SCCACHE_ERROR_LOG+set}" ] && ! ( : >> "${SCCACHE_ERROR_LOG}" ) 2>/dev/null; then
               echo "sccache: error: Server startup failed: Cannot open/write log file '${SCCACHE_ERROR_LOG}'" >&2
@@ -51,6 +52,7 @@ cat > "${_SLC_DIR}/compiler" <<'EOF'
 #!/bin/sh
 echo "COMPILER-RAN" >> "${_SLC_DIR}/compiler.calls"
 [ ! -e "/proc/$$/fd/9" ] || echo held >> "${_SLC_DIR}/compiler.slot"
+[ -z "${SLC_OBJECT:-}" ] || : > "${SLC_OBJECT}"
 [ ! -f "${_SLC_DIR}/compiler.rc" ] || exit "$(cat "${_SLC_DIR}/compiler.rc")"
 exit 0
 EOF
@@ -85,6 +87,7 @@ t_case "clean compile: passes through with rc 0, no bypass"
 rm -f "${_SLC_DIR}/compiler.calls"
 _rc="$(_launcher_run ok)"
 t_assert_eq "0" "${_rc}"
+
 t_case "MUTATION: a launcher that only matches 'encountered fatal error' fails the server-death case"
 rm -f "${_SLC_DIR}/compiler.calls"
 # The OLD behaviour: grep -q 'sccache: encountered fatal error' only.
@@ -149,6 +152,39 @@ t_assert_contains "${_first}" "::warning title=sccache bypassed::" "the first by
 _launcher_stderr enoent >/dev/null
 t_assert_fails grep -q '::warning' "${_SLC_DIR}/stderr.txt"
 t_assert_eq "2" "$(t_count_lines "${TMPDIR}/sccache-fallbacks.log")" "every bypass is counted for the job-end report"
+
+# A failing input or a query that writes no object loses nothing; only an object built directly does (see docs/build-cache-tiers.md#what-counts-as-a-bypass).
+_obj_run() {  # $1 = compiler rc, $2 = write the -o object (1/0); prints stderr
+  local _o="${_SLC_DIR}/out.o"
+  rm -f "${_o}" "${_SLC_DIR}/compiler.calls"
+  printf '%s' "$1" > "${_SLC_DIR}/compiler.rc"
+  local _write=""
+  [ "$2" != 1 ] || _write="${_o}"
+  SLC_OBJECT="${_write}" SCC_MODE=enoent PATH="${_SLC_DIR}:${PATH}" sh "${LAUNCH}" "${_SLC_DIR}/compiler" -c foo.c -o "${_o}" \
+    >/dev/null 2>"${_SLC_DIR}/stderr.txt"
+  printf 'rc=%d\n' "$?"
+  cat "${_SLC_DIR}/stderr.txt"
+  rm -f "${_SLC_DIR}/compiler.rc"
+}
+
+t_case "a compile that fails without sccache too is a failing input, not a bypass (cmake and meson probes)"
+rm -f "${TMPDIR}/sccache-fallbacks.log"
+_msg="$(_obj_run 1 0)"
+t_assert_contains "${_msg}" "rc=1" "the compiler's own failure comes back"
+t_assert_fails test -e "${TMPDIR}/sccache-fallbacks.log"
+t_assert_fails grep -q 'sccache-launcher' "${_SLC_DIR}/stderr.txt"
+
+t_case "a green call that writes no object is a query, not a bypass (meson's -c --print-search-dirs)"
+_msg="$(_obj_run 0 0)"
+t_assert_contains "${_msg}" "rc=0"
+t_assert_fails test -e "${TMPDIR}/sccache-fallbacks.log"
+
+t_case "an object built without the cache is a bypass, logged with its path and sccache's reason"
+_msg="$(_obj_run 0 1)"
+t_assert_contains "${_msg}" "compiled ${_SLC_DIR}/out.o directly" "the stderr line names the object"
+t_assert_eq "${_SLC_DIR}/out.o :: sccache: caused by: No such file or directory (os error 2)" \
+  "$(cat "${TMPDIR}/sccache-fallbacks.log")" "the job-end report can name each uncached object"
+rm -f "${TMPDIR}/sccache-fallbacks.log"
 
 # Only a /bin/sh that drops such names (dash) tells a bash launcher from an sh one.
 _sh_drops_hyphens() {
@@ -236,6 +272,24 @@ t_assert_eq "0" "$(_launch_env TMPDIR="${_SLC_DIR}/tmp" SCCACHE_ERROR_LOG="${_SL
 t_assert_eq "${_uid_log}" "$(_seen_log)" "bash takes the per-user log too"
 t_assert_eq "" "$(_calls compiler.calls)"
 LAUNCH_SH='sh'
+
+# <compiler name> <shell>: the EM_COMPILER_WRAPPER sccache saw when the launcher wrapped that compiler.
+_wrapper_seen() {
+  rm -f "${_SLC_DIR}/sccache.wrapper"
+  cp "${_SLC_DIR}/compiler" "${_SLC_DIR}/$1"
+  KATAGLYPHIS_COMPILE_GOVERNOR=off EM_COMPILER_WRAPPER=/opt/scripts/core/sccache-launcher.sh PATH="${_SLC_DIR}:${PATH}" \
+    "$2" "${LAUNCH}" "${_SLC_DIR}/$1" -c foo.cc >/dev/null 2>&1 9>&-
+  tail -n 1 "${_SLC_DIR}/sccache.wrapper"
+}
+
+t_case "in front of emcc or em++ the launcher clears EM_COMPILER_WRAPPER, so one object is cached once"
+for _shell in sh bash; do
+  for _em in em++ emcc em++.py; do
+    t_assert_eq "" "$(_wrapper_seen "${_em}" "${_shell}")" "${_em} under ${_shell}: emcc's clang call does not reach sccache a second time"
+  done
+  t_assert_eq "/opt/scripts/core/sccache-launcher.sh" "$(_wrapper_seen clang++ "${_shell}")" "emcc's own clang call keeps the wrapper for the system libraries"
+  t_assert_eq "/opt/scripts/core/sccache-launcher.sh" "$(_wrapper_seen em++-wrapper "${_shell}")" "only emcc's own entry points match"
+done
 
 t_case "no writable log anywhere: sccache runs without one instead of failing"
 t_assert_eq "0" "$(_launch_env TMPDIR="${_SLC_DIR}/no-such-dir" SCCACHE_ERROR_LOG="${_SLC_DIR}/log-is-a-dir" SCC_MODE=logcheck)"

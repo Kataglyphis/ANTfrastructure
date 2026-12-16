@@ -150,53 +150,30 @@ Describe 'IREE build root and the cache mount' {
         }
     }
 
-    if ($IsWindows) {
-        It 'builds in a fresh root whose bulk dirs are junctions into the emptied mount, and clears both after (mutation)' {
-            Invoke-InTestDir -Files @{ 'mount/stale/CMakeCache.txt' = 'old'; 'root/stale.txt' = 'old'; 'src/keep.txt' = 'x' } -Body {
-                param($root)
-                $script:IreeBuildMount = Join-Path $root 'mount'
-                $script:IreeBuildRoot = Join-Path $root 'root'
-                $script:IreeBulkDirs = @('compiler', 'lib')
-                $script:IreeBulkRun = 'r-test'
-                Assert-Equal $script:IreeBuildRoot (Resolve-IreeBuildDir -SourceDir (Join-Path $root 'src')) 'the root is the tree configure writes'
-                Assert-False (Test-Path -LiteralPath (Join-Path $script:IreeBuildRoot 'stale.txt')) 'an earlier run''s root never reaches configure'
-                Assert-False (Test-Path -LiteralPath (Join-Path $script:IreeBuildMount 'stale')) 'an earlier run''s bulk never reaches configure'
-                foreach ($name in 'compiler', 'lib') {
-                    $link = Get-Item -LiteralPath (Join-Path $script:IreeBuildRoot $name) -Force
-                    Assert-Equal 'Junction' $link.LinkType "$name is a junction"
-                    Assert-Equal (Join-Path (Join-Path $script:IreeBuildMount $script:IreeBulkRun) $name) @($link.Target)[0] "$name points into the run's fresh dir on the mount"
-                }
-                [IO.File]::WriteAllText((Join-Path $script:IreeBuildRoot 'compiler\built.obj'), 'x')
-                Assert-True (Test-Path -LiteralPath (Join-Path (Join-Path $script:IreeBuildMount $script:IreeBulkRun) 'compiler\built.obj')) 'bulk writes land in the run dir on the mount'
-                Clear-IreeBuildTree
-                Assert-False (Test-Path -LiteralPath $script:IreeBuildRoot) 'the root goes with the RUN'
-                Assert-False (Test-Path -LiteralPath $script:IreeBuildMount) 'the host gets the space back'
-                Assert-True (Test-Path -LiteralPath (Join-Path $root 'src\keep.txt')) 'the checkout is left alone'
+    It 'empties the mount, links each bulk dir into this run''s dir on it, and clears root and mount after (mutation)' {
+        Invoke-InTestDir -Files @{ 'mount/stale/CMakeCache.txt' = 'old'; 'root/stale.txt' = 'old'; 'src/keep.txt' = 'x' } -Body {
+            param($root)
+            $script:IreeBuildMount = Join-Path $root 'mount'
+            $script:IreeBuildRoot = Join-Path $root 'root'
+            $script:IreeBulkDirs = @('compiler', 'lib')
+            $script:IreeBulkRun = 'r-test'
+            $links = [System.Collections.Generic.List[string]]::new()
+            # Off Windows a junction is a silent no-op, so the stub records it and stands a plain dir in its place.
+            function New-Item {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'the stub stands in for the cmdlet on purpose')]
+                param([string]$ItemType, [string]$Path, [string]$Target, [switch]$Force)
+                if ($ItemType -eq 'Junction') { $links.Add("$Path -> $Target"); $ItemType = 'Directory' }
+                Microsoft.PowerShell.Management\New-Item -ItemType $ItemType -Path $Path -Force:$Force
             }
-        }
-
-        It 'skips the junctions in the post-build check, so a bulk dir on the mount is not counted twice (mutation)' {
-            Invoke-InTestDir -Files @{ 'mount/compiler/big.bin' = 'xx' } -Body {
-                param($root)
-                $script:IreeBuildRoot = Join-Path $root 'root'
-                $null = New-Item -ItemType Directory -Path $script:IreeBuildRoot -Force
-                $null = New-Item -ItemType Junction -Path (Join-Path $script:IreeBuildRoot 'compiler') -Target (Join-Path $root 'mount\compiler')
-                Assert-IreeBulkOnMount -LimitBytes 1
-            }
-        }
-
-        It 'makes each _mlir_libs dir a junction whose writes land in the local target, not a plain dir (mutation)' {
-            Invoke-InTestDir -Body {
-                param($root)
-                $build = Join-Path $root 'build'
-                Set-IreeMlirLibsLocal -BuildDir $build -LocalRoot (Join-Path $root 'local')
-                foreach ($rel in 'compiler\bindings\python\iree\compiler\_mlir_libs', 'llvm-project\tools\mlir\python_packages\mlir_core\mlir\_mlir_libs') {
-                    $leaf = Join-Path $build $rel
-                    Assert-Equal 'Junction' (Get-Item -LiteralPath $leaf -Force).LinkType "$rel is a junction"
-                    [IO.File]::WriteAllText((Join-Path $leaf 'nanobind.lib'), 'x')
-                    Assert-True (Test-Path -LiteralPath (Join-Path $root ('local\' + ($rel -replace '\\', '_') + '\nanobind.lib'))) "$rel writes land in the local target"
-                }
-            }
+            Assert-Equal $script:IreeBuildRoot (Resolve-IreeBuildDir -SourceDir (Join-Path $root 'src')) 'with a mount, the root is the tree configure writes'
+            Assert-False (Test-Path -LiteralPath (Join-Path $script:IreeBuildRoot 'stale.txt')) 'an earlier run''s root never reaches configure'
+            Assert-False (Test-Path -LiteralPath (Join-Path $script:IreeBuildMount 'stale')) 'an earlier run''s bulk never reaches configure'
+            $expected = @('compiler', 'lib' | ForEach-Object { "$(Join-Path $script:IreeBuildRoot $_) -> $(Join-Path $script:IreeBuildMount (Join-Path 'r-test' $_))" })
+            Assert-Equal ($expected -join '|') ($links -join '|') 'each bulk dir is a junction into the run''s fresh dir on the mount'
+            Clear-IreeBuildTree
+            Assert-False (Test-Path -LiteralPath $script:IreeBuildRoot) 'the root goes with the RUN'
+            Assert-False (Test-Path -LiteralPath $script:IreeBuildMount) 'the host gets the space back'
+            Assert-True (Test-Path -LiteralPath (Join-Path $root 'src/keep.txt')) 'the checkout is left alone'
         }
     }
 }

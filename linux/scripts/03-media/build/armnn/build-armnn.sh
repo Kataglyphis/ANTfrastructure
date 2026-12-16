@@ -20,6 +20,13 @@ clone_armnn() {
   ( cd "${ARMNN_SRC_DIR}" && git submodule update --init --recursive )
 }
 
+# CMake 4.5 rejects the empty source_group name Arm NN builds for bare file names; see docs/linux-cross-failures.md#arm-nn-configure-source_group-missing-source-group-name
+patch_armnn_sources() {
+  bash /opt/scripts/core/apply-patch.sh \
+    /opt/scripts/patches/armnn/001-quote-source-group-name.patch "${ARMNN_SRC_DIR}" \
+    "Arm NN: quote the source_group name for CMake 4.5"
+}
+
 _armnn_link_openmp() {
   local destination="$1" source="$2" message="$3"
   if [ -d "${destination%/*}" ] && media_missing_dev_symlink "${destination}" "${source}"; then
@@ -106,6 +113,7 @@ main() {
     exit 0
   fi
   clone_armnn
+  patch_armnn_sources
   build_armnn "$@"
 }
 

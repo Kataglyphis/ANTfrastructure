@@ -7,7 +7,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/image-ref-args.sh" || exit 1
 
 _TAG_NAMING_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Prints repo@sha256 from the registry, never local RepoDigests: the pushed, converted manifest has another digest.
+# Prints repo@sha256 the registry serves for the tag (an index's own, not a child's), never local RepoDigests: see docs/linux-cross-builds.md#why-the-handoff-must-be-pinned-by-digest
 registry_pin_ref() {
   local nerdctl_bin image_ref
 
@@ -32,7 +32,7 @@ registry_pin_ref() {
   inspect_err="$(mktemp)"
   digest_err="$(mktemp)"
   digest="$("${nerdctl_bin}" manifest inspect --verbose "${image_ref}" 2>"${inspect_err}" \
-    | python3 "${digest_script}" 2>"${digest_err}")"
+    | python3 "${digest_script}" "${image_ref}" 2>"${digest_err}")"
 
   if [ -z "${digest}" ]; then
     printf '[ERROR] Could not resolve registry digest for %s\n' "${image_ref}" >&2

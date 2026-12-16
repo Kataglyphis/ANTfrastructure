@@ -26,6 +26,7 @@ _cross_salvage_disk_ok() { [ "${DISK_OK:-1}" = "1" ]; }
 # drop below. It is re-stubbed AFTER the source because the subject defines it.
 cross_stage_log_redirect() { printf '%s' "${FAKE_LOG_FILE:-}"; }
 RESTUBS
+sed -n '/^append_fresh_run_args() {/,/^}/p' "${CORE}/build-helpers.sh" >> "${_work}/stubs.sh"
 
 # _impl <shell run before the source> [env..]: one run of RUNLINE under stubs.
 _impl() {
@@ -80,11 +81,16 @@ t_assert_contains "$(_cmd 1)" "--cache-to type=inline" "a push warms other hosts
 t_assert_eq "0" "$(printf '%s' "$(_cmd 0)" | grep -c -e 'type=inline' || true)" \
   "a local build has nothing to publish"
 
-t_case "NO_CACHE disables every tier"
-_out="$(_cmd 1 NO_CACHE=1)"
-t_assert_contains "${_out}" "--no-cache" "the flag reaches nerdctl"
+t_case "NO_CACHE disables every tier, and never empties a cache mount"
+printf 'FROM b\nARG FRESH_RUN_ID\nRUN --mount=type=cache,target=/c true\n' > "${_work}/Dockerfile.hot"
+printf 'FROM b\nRUN true\n' > "${_work}/Dockerfile.cold"
+_out="$(RUNLINE='_cross_stage_build_impl 1 label repo/img:tag "${DF}" --extra' _cmd 1 NO_CACHE=1 DF="${_work}/Dockerfile.hot")"
+t_assert_contains "${_out}" "--build-arg FRESH_RUN_ID=" "a cache-mount Dockerfile re-runs on the ARG"
+t_assert_eq "0" "$(printf '%s' "${_out}" | grep -c -e '--no-cache' || true)" "the flag would empty its cache mounts"
 t_assert_eq "0" "$(printf '%s' "${_out}" | grep -c -e 'cache-from\|cache-to' || true)" \
   "no tier may survive NO_CACHE"
+_out="$(RUNLINE='_cross_stage_build_impl 1 label repo/img:tag "${DF}" --extra' _cmd 1 NO_CACHE=1 DF="${_work}/Dockerfile.cold")"
+t_assert_contains "${_out}" "--no-cache" "a Dockerfile without one keeps the flag"
 
 t_case "BUILD_ATTEST is opt-in"
 t_assert_eq "0" "$(printf '%s' "$(_cmd 1)" | grep -c -e 'provenance' || true)" "off by default"

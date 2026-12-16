@@ -99,7 +99,7 @@ cft_verify() {
 
 main() {
   local arch platform version lib
-  for lib in downloads.sh load-versions-env.sh platform.sh; do
+  for lib in downloads.sh load-versions-env.sh platform.sh ubuntu-mirror.sh; do
     # shellcheck source=/dev/null
     source "${TR_CORE_DIR}/${lib}"
   done
@@ -115,7 +115,7 @@ main() {
   version="${CHROME_FOR_TESTING_VERSION:?CHROME_FOR_TESTING_VERSION is not pinned in ${VERSIONS_ENV}}"
 
   if [ "${CFT_SKIP_APT}" != 1 ]; then
-    apt-get update
+    apt_update_retry apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${CFT_RUNTIME_PACKAGES[@]}"
   fi
   mkdir -p "${CFT_PREFIX}"

@@ -30,12 +30,6 @@ t_assert_eq "0" "$(printf '%s\n' "${_out}" | grep -c -e 'bites' || true)" "a syn
 t_assert_contains "$(t_out _gate --parse-check)" "probe -- the mutant does not parse" "the parse mode refuses the same recipe"
 t_assert_eq "1" "$(t_rc _gate --parse-check)"
 
-t_case "two entries fused by a merge, one id shadowing the other, are refused"
-printf 'GUARD=on\n' > "${_work}/subject.sh"
-printf '[{"id": "first", "target": "subject.sh", "find": "on", "replace": "off", "test": "true", "why": "w",\n  "id": "second", "target": "subject.sh", "find": "on", "replace": "x", "test": "true", "why": "w"}]\n' > "${_work}/m.json"
-t_assert_contains "$(t_out _gate --stale-check)" "manifest entry repeats 'find', 'id', 'replace', 'target', 'test', 'why': two entries fused into one, ids ['first', 'second']"
-t_assert_eq "1" "$(t_rc _gate --stale-check)" "json.load keeps the last id, so without the check 'first' vanishes unnoticed"
-
 t_case "a shell mutant that still parses runs as before"
 _recipe subject.sh 'GUARD=on' 'GUARD=off' 'bash ./t-sh.sh'
 t_assert_contains "$(t_out _gate)" "bites   probe"

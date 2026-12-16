@@ -259,9 +259,15 @@ function Enable-WslcSparseDisk {
     if ($running.Count -gt 0) { return "not sparse yet: $($running.Count) container(s) running; rerun when none runs" }
     # The flag is set while the session has the disk detached; the next wslc command attaches it again.
     $null = Invoke-WslcCommand -Exe $Exe -Arguments @('system', 'session', 'terminate')
-    $out = @(& fsutil.exe sparse setflag $Disk.path 1 2>&1)
-    if ($LASTEXITCODE -ne 0) { throw "fsutil could not mark $($Disk.path) sparse: $($out -join ' ')" }
+    Set-WslcSparseFlag -Path $Disk.path
     'marked sparse'
+}
+
+function Set-WslcSparseFlag {
+    <# .SYNOPSIS Sets the NTFS sparse flag on Path; its own function so a test on any OS can stand in for fsutil. #>
+    param([Parameter(Mandatory)][string]$Path)
+    $out = @(& fsutil.exe sparse setflag $Path 1 2>&1)
+    if ($LASTEXITCODE -ne 0) { throw "fsutil could not mark $Path sparse: $($out -join ' ')" }
 }
 
 Export-ModuleMember -Function Invoke-WslcCommand, Get-WslcStderr, Get-WslcJson, ConvertFrom-WslcTimestamp, Get-WslcSnapshot,

@@ -153,11 +153,17 @@ _df_env() {
 
 _pkg_env_dirs() { _df_env "${PKG_DF}" "$@"; }
 
+# <var>...: the library's defaults for these, sourced with each one unset.
+_lib_defaults() {
+  local -a _unset=()
+  local _v
+  for _v in "$@"; do _unset+=(-u "${_v}"); done
+  # shellcheck disable=SC2016 # expanded by the inner bash
+  env "${_unset[@]}" bash -c 'source "$1" >/dev/null 2>&1; shift; for v in "$@"; do printf "%s\n" "${!v}"; done' _ "${CCSH}" "$@" | paste -sd' ' -
+}
+
 t_case "Dockerfile.package's cache ENV equals compiler-cache.sh's defaults"
-_lib_dirs="$(env -u CCACHE_DIR -u SCCACHE_DIR bash -c '
-  # shellcheck disable=SC1090
-  source "$1" >/dev/null 2>&1; printf "%s %s" "${CCACHE_DIR}" "${SCCACHE_DIR}"' _ "${CCSH}")"
-t_assert_eq "$(_pkg_env_dirs CCACHE_DIR SCCACHE_DIR)" "${_lib_dirs}"
+t_assert_eq "$(_pkg_env_dirs CCACHE_DIR SCCACHE_DIR)" "$(_lib_defaults CCACHE_DIR SCCACHE_DIR)"
 
 # The caps and server knobs cross the same rootfs handoff, so they repeat Dockerfile.base's four.
 _cache_knobs=(CCACHE_MAXSIZE SCCACHE_CACHE_SIZE SCCACHE_IDLE_TIMEOUT SCCACHE_ERROR_LOG)
@@ -165,6 +171,16 @@ t_case "Dockerfile.package's cache caps equal Dockerfile.base's"
 _base_knobs="$(_df_env "${BASE_DF}" "${_cache_knobs[@]}")"
 t_assert_eq "$(wc -w <<< "${_base_knobs}" | tr -d ' ')" "4"
 t_assert_eq "$(_pkg_env_dirs "${_cache_knobs[@]}")" "${_base_knobs}"
+
+# The library owns the cap; base, its config file and base-image.sh repeat it. See docs/build-cache-tiers.md#the-compiler-cache-cap
+t_case "Dockerfile.base's caps, its config.toml size and base-image.sh's fallback equal compiler-cache.sh's defaults"
+_lib_caps="$(_lib_defaults CCACHE_MAXSIZE SCCACHE_CACHE_SIZE)"
+t_assert_eq "$(_df_env "${BASE_DF}" CCACHE_MAXSIZE SCCACHE_CACHE_SIZE)" "${_lib_caps}"
+_lib_gib="${_lib_caps##* }"
+t_assert_ok grep -qE '^[0-9]+G$' <<<"${_lib_gib}"
+t_assert_eq "$(sed -n "s|.*'size = \([0-9]*\)'.*|\1|p" "${BASE_DF}")" "$(( ${_lib_gib%G} * 1073741824 ))" \
+  "the baked config.toml cap applies whenever SCCACHE_CONF is read alone"
+t_assert_eq "$(sed -n 's|^BASE_IMAGE_CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-\([^}]*\)}"$|\1|p' "${CCSH%/*}/base-image.sh")" "${_lib_caps%% *}"
 
 t_case "MUTATION: the shipped cache dirs must not sit in the consumer's /workspace"
 t_assert_eq "$(_pkg_env_dirs CCACHE_DIR SCCACHE_DIR | grep -c -e '/workspace' || true)" "0"
@@ -238,6 +254,7 @@ t_case "the stats dump reads sccache's REAL two-line shape, not the first match"
 _SC_BIN="$(mktemp -d)"
 cat > "${_SC_BIN}/sccache" <<'STATS'
 #!/usr/bin/env bash
+if [ "${2:-}" = --stats-format ]; then printf '{"stats":{"cache_read_errors":%s,"cache_write_errors":0}}' "${SC_READ_ERR:-0}"; exit 0; fi
 cat <<'OUT'
 Compile requests                    559
 Compile requests executed           521
@@ -255,7 +272,7 @@ STATS
 chmod +x "${_SC_BIN}/sccache"
 _dump() {  # $1 = hits to report; prints stderr only
   sed "s/^Cache hits  \+318/Cache hits                          $1/" -i "${_SC_BIN}/sccache" 2>/dev/null || true
-  PATH="${_SC_BIN}:${PATH}" bash -c 'source "$1"; eval "$2"; _cc_warn() { echo "WARN $*"; }; dump_compiler_cache_stats' \
+  PATH="${_SC_BIN}:${PATH}" bash -c 'source "$1"; eval "$2"; _cc_warn() { echo "WARN $*"; }; _cc_error() { echo "ERROR $*"; }; dump_compiler_cache_stats; echo "DUMP-RC=$?"' \
     _ "${CACHE_UTILS}" "$(t_fn_src "${CCSH}" dump_compiler_cache_stats)" 2>&1
 }
 _out="$(_dump 318)"
@@ -276,8 +293,32 @@ _out="$(export TMPDIR="${_bypass_dir}"; _dump 318)"
 t_assert_contains "${_out}" "1.2 GiB" "the size the cap is read against"
 t_assert_contains "${_out}" "sccache-launcher: 2 compile(s) ran without the cache since the last report" "the bypasses are counted"
 t_assert_fails test -e "${_bypass_dir}/sccache-fallbacks.log"
+
+t_case "an object built without the cache fails the report and is named; a clean report passes"
+printf '/b/x.o :: sccache: caused by: failed to fill whole buffer\n' > "${_bypass_dir}/sccache-fallbacks.log"
+_out="$(export TMPDIR="${_bypass_dir}"; _dump 318)"
+t_assert_contains "${_out}" "uncached: /b/x.o :: sccache: caused by: failed to fill whole buffer" "each uncached object is named"
+t_assert_contains "${_out}" "ERROR sccache: 1 object(s) built without the cache" "and the report says so as an error"
+t_assert_contains "${_out}" "DUMP-RC=1" "a lost cache entry fails the report"
+_out="$(export TMPDIR="${_bypass_dir}"; _dump 318)"
+t_assert_contains "${_out}" "DUMP-RC=0" "the next report, with nothing lost, passes"
+
+t_case "a cache read error fails the report: a stored entry was lost"
+_out="$(export TMPDIR="${_bypass_dir}" SC_READ_ERR=3; _dump 318)"
+t_assert_contains "${_out}" "ERROR sccache: 3 cache read error(s)"
+t_assert_contains "${_out}" "DUMP-RC=1"
 rm -rf "${_bypass_dir}"
 rm -rf "${_SC_BIN}"
+
+t_case "the media stage's exit report fails a green step that lost cache entries, and keeps a red step's status"
+_media_exit() {  # $1 = the step's status, $2 = the report's status
+  bash -c 'eval "$1"; _r="$3"; dump_compiler_cache_stats() { return "${_r}"; }; trap _media_exit_cache_report EXIT; exit "$2"' \
+    _ "$(t_fn_src "${TESTS_DIR}/../03-media/core/common.sh" _media_exit_cache_report)" "$1" "$2"
+  printf '%d' "$?"
+}
+t_assert_eq "1" "$(_media_exit 0 1)" "a green step with an uncached object exits 1"
+t_assert_eq "0" "$(_media_exit 0 0)" "a clean report keeps the green status"
+t_assert_eq "4" "$(_media_exit 4 1)" "a red step keeps its own status"
 
 _address_case() {
   local version="$1" preset="${2:-}"

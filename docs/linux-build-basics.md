@@ -187,8 +187,9 @@ when `nerdctl info` reports `name=rootless` on a Linux host; every file the lane
 host user's. As root, GNU tar also restores an archive's owners, and one beyond the engine's 65,536
 subuids fails the extraction (Flutter's `gradle-wrapper.tgz` carries uid 397546: `Cannot change
 ownership to uid 397546, gid 5000: Invalid argument`), so `TAR_OPTIONS=--no-same-owner` goes with
-the user. A Windows host (wslc) and CI, whose runner is uid 1001 itself, need neither.
-`run-in-ci-image.sh` passes both by itself when the engine reports `rootless` and no `--user` is given.
+the user. CI and wslc need neither. `run-in-ci-image.sh` passes both only for a root image.
+Otherwise it runs the image's user on a copy
+([how](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)).
 
 ## Optional Ubuntu Apt Mirror Workaround
 
@@ -275,14 +276,14 @@ and LLVM_RELEASE forwarding through SDK rebuilds: `docs/linux-cross-builds.md`.
 
 ```bash
 mkdir -p ./logs/build-logs && \
-nerdctl build --platform linux/riscv64 --build-arg GSTREAMER_VERSION=1.29.2 --no-cache \
+nerdctl build --platform linux/riscv64 --build-arg GSTREAMER_VERSION=1.29.2 --build-arg FRESH_RUN_ID="$(date +%s)" \
   -t ghcr.io/kataglyphis/kataglyphis_beschleuniger:riscv -f linux/Dockerfile.media \
   . 2>&1 | tee ./logs/build-logs/riscv64-build.log
 ```
 
 `Dockerfile.media` builds FROM `BASE_IMAGE` (default `local/kataglyphis:sdk`), which must be a
-riscv64 sdk image here. The example carries no registry cache ref on purpose: ghcr rejects an
-oversized `mode=max` cache blob with `400 Bad Request`, which fails the build
+riscv64 sdk image here. It carries no registry cache ref on purpose: ghcr rejects an
+oversized `mode=max` cache blob with `400 Bad Request`, failing the build
 ([`build-cache-tiers.md` § 4](build-cache-tiers.md)). The chain's own riscv64 media is a cross
 build: `build-cross-stage.sh --stage media --arch riscv64`.
 

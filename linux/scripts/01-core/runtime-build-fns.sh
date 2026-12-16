@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # Per-arch runtime image builds; sourced by artifact-common.sh, whose helpers it relies on.
 
+# Operator switch: set, the package and wrapper builds re-run every RUN (append_fresh_run_args_when).
+: "${RUNTIME_NO_CACHE:=}"
+
 # Immutable android digest (RUNTIME_ANDROID_PIN_<arch>): the package's ARTIFACT_IMAGE and its recorded parent.
 runtime_android_pin() {
   local arch="$1" var pin
@@ -318,11 +321,12 @@ runtime_build_package_image() {
   runtime_pushes_intermediate_images && _pkg_push=1
   local -a _pkg_out=()
   append_runtime_image_output _pkg_out "${tag}" "${_pkg_push}" "${_android_pin}" android
-  # RUNTIME_NO_CACHE=1: BuildKit can serve a stale COPY --from=android layer after the android digest changed.
-  # shellcheck disable=SC2086  # intentional: empty RUNTIME_NO_CACHE must vanish
+  # RUNTIME_NO_CACHE=1 re-runs every RUN of the package build; a COPY layer stays content-addressed.
+  local -a _pkg_fresh=()
+  append_fresh_run_args_when "${RUNTIME_NO_CACHE:-}" _pkg_fresh "${PACKAGE_DOCKERFILE_PATH}" || return 1
   run_nerdctl_build "${NERDCTL_BIN:-nerdctl}" \
     "${_rb_pull}" \
-    ${RUNTIME_NO_CACHE:+--no-cache} \
+    "${_pkg_fresh[@]}" \
     --platform "linux/${arch}" \
     --target "${PACKAGE_DOCKERFILE_TARGET}" \
     "${_pkg_out[@]}" \
@@ -413,10 +417,11 @@ _runtime_build_wrapper() {
     "$(runtime_android_pin "${arch}")" android
   ! declare -F runtime_build_key_label_args >/dev/null || runtime_build_key_label_args _wrap_out "${arch}"
   # RUNTIME_NO_CACHE=1 applies here too, so a fresh run is fresh end to end.
-  # shellcheck disable=SC2086  # intentional: empty RUNTIME_NO_CACHE must vanish
+  local -a _wrap_fresh=()
+  append_fresh_run_args_when "${RUNTIME_NO_CACHE:-}" _wrap_fresh "${WRAPPER_DOCKERFILE_PATH:-linux/Dockerfile.torch}" || return 1
   run_nerdctl_build "${NERDCTL_BIN:-nerdctl}" \
     "${_rb_pull}" \
-    ${RUNTIME_NO_CACHE:+--no-cache} \
+    "${_wrap_fresh[@]}" \
     --platform "linux/${arch}" \
     "${_wrap_out[@]}" \
     -f "${WRAPPER_DOCKERFILE_PATH:-linux/Dockerfile.torch}" \

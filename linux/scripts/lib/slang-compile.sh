@@ -63,6 +63,8 @@ elif query == "wgsl_map":
         print("|".join([row["src"], row["out"], row["dst"]]))
 elif query == "min_slangc_version":
     print(doc.get("minSlangcVersionForWgsl", ""))
+elif query == "invariant_position":
+    print("1" if doc.get("spirvInvariantPosition") is True else "")
 else:
     sys.exit(f"unknown manifest query: {query}")
 PY
@@ -188,11 +190,87 @@ _slang_compile_source_path() {
   printf '%s\n' "${SLANG_COMPILE_SOURCE_ROOT}/${relative}"
 }
 
+# <spv>: decorates every Output BuiltIn Position Invariant, in place; prints how many it added. See docs/slang-shader-compilation.md#invariant-position
+slang_compile_spirv_invariant_position() {
+  python3 - "$1" <<'PY'
+import struct
+import sys
+
+path = sys.argv[1]
+with open(path, "rb") as handle:
+    data = handle.read()
+if len(data) < 20 or len(data) % 4:
+    sys.exit(f"{path}: not a SPIR-V module")
+words = list(struct.unpack(f"<{len(data) // 4}I", data))
+if words[0] != 0x07230203:
+    sys.exit(f"{path}: not a little-endian SPIR-V module")
+OP_TYPE_POINTER, OP_VARIABLE, OP_DECORATE, OP_MEMBER_DECORATE = 32, 59, 71, 72
+BUILTIN, INVARIANT, POSITION, OUTPUT = 11, 18, 0, 3
+
+instructions = []
+index = 5
+while index < len(words):
+    count = words[index] >> 16
+    if count == 0 or index + count > len(words):
+        sys.exit(f"{path}: truncated instruction at word {index}")
+    instructions.append((words[index] & 0xFFFF, words[index:index + count]))
+    index += count
+
+output_variables = {inst[2] for op, inst in instructions if op == OP_VARIABLE and inst[3] == OUTPUT}
+output_pointees = {inst[3] for op, inst in instructions if op == OP_TYPE_POINTER and inst[2] == OUTPUT}
+invariant = {(inst[1],) for op, inst in instructions if op == OP_DECORATE and inst[2] == INVARIANT}
+invariant |= {(inst[1], inst[2]) for op, inst in instructions if op == OP_MEMBER_DECORATE and inst[3] == INVARIANT}
+
+patched = list(words[:5])
+added = 0
+for op, inst in instructions:
+    patched.extend(inst)
+    if op == OP_DECORATE and inst[2:4] == [BUILTIN, POSITION] and inst[1] in output_variables:
+        key, extra = (inst[1],), [3 << 16 | OP_DECORATE, inst[1], INVARIANT]
+    elif op == OP_MEMBER_DECORATE and inst[3:5] == [BUILTIN, POSITION] and inst[1] in output_pointees:
+        key, extra = (inst[1], inst[2]), [4 << 16 | OP_MEMBER_DECORATE, inst[1], inst[2], INVARIANT]
+    else:
+        continue
+    if key not in invariant:
+        patched.extend(extra)
+        invariant.add(key)
+        added += 1
+
+if added:
+    with open(path, "wb") as handle:
+        handle.write(struct.pack(f"<{len(patched)}I", *patched))
+print(added)
+PY
+}
+
+# spirv-val beside the resolved slangc, then PATH; 1 when none exists.
+slang_compile_resolve_spirv_val() {
+  local beside
+  beside="$(dirname "$1")/spirv-val"
+  if [[ -x "$beside" ]]; then printf '%s\n' "$beside"; return 0; fi
+  command -v spirv-val
+}
+
+# <slangc> <spv>: the Invariant pass, then spirv-val on a patched module; non-zero when either fails.
+_slang_compile_spirv_post() {
+  local slangc="$1" out_file="$2" added validator
+  added="$(slang_compile_spirv_invariant_position "$out_file")" || return 1
+  [[ "$added" == "0" ]] && return 0
+  if ! validator="$(slang_compile_resolve_spirv_val "$slangc")"; then
+    warn "spirv-val not found: ${out_file} is decorated Invariant but unvalidated"
+    return 0
+  fi
+  "$validator" --target-env vulkan1.3 "$out_file"
+}
+
 # Per-entry-point compilation. Returns 0 to keep set -e in force; a missing source counts as a failure.
 slang_compile_targets() {
   local slangc="$1" newest_source="$2"
   local failed_entries=()
   SLANG_COMPILE_COMPILED_COUNT=0
+
+  local invariant_position
+  invariant_position="$(slang_compile_manifest_query invariant_position | tr -d '\r')"
 
   local file entry_name stage targets
   while IFS='|' read -r file entry_name stage targets; do
@@ -238,6 +316,11 @@ slang_compile_targets() {
            "${SLANG_COMPILE_INCLUDE_ARGS[@]}" -o "$out_file" "$src_path"; then
         warn "slangc failed: ${file} ${entry_name} -> ${target}"
         failed_entries+=("${src_path} (${entry_name} -> ${target})")
+      elif [[ "$target" == "spirv" && -n "$invariant_position" ]] && ! _slang_compile_spirv_post "$slangc" "$out_file"; then
+        warn "Invariant Position pass failed: ${out_file}"
+        # Removed, so the next run's staleness check compiles it again instead of keeping a bad module.
+        rm -f "$out_file"
+        failed_entries+=("${src_path} (${entry_name} -> ${target}, Invariant Position)")
       else
         SLANG_COMPILE_COMPILED_COUNT=$((SLANG_COMPILE_COMPILED_COUNT + 1))
       fi

@@ -86,6 +86,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Runtime services, raw `gst-launch-1.0` pipelines, Android GStreamer, the webserver image | [`runtime-services.md`](runtime-services.md) |
 | The offline secret scan per arch | [`gitleaks-offline-evaluation.md`](gitleaks-offline-evaluation.md) |
 | Setting up a Linux build host: drivers, rootless stack, disk, apt, UFW, RustDesk, WSL2 checks | [`linux-host-setup.md`](linux-host-setup.md) |
+| The daily reclaim's work-clone and Windows-drive steps, run from WSL | [`automatic-reclaim.md`](automatic-reclaim.md) |
 | Linux containers on a Windows host: wslc, WSL2, mounts, what wslc cannot run | [`linux-containers-on-windows.md`](linux-containers-on-windows.md) |
 | Getting disk space back from WSL: `disk-hogs.sh`, freeing it in the guest, a one-off compaction with `Compact-WslDisk.ps1` | [`linux-containers-on-windows.md`](linux-containers-on-windows.md#getting-disk-space-back-from-wsl) |
 | General Linux commands, not repo-specific | [`linux-reference.md`](linux-reference.md) |
@@ -134,6 +135,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Topic | Page |
 |---|---|
 | Branches, CI rounds, releases, `release-publish.yml` | [`branch-and-release-strategy.md`](branch-and-release-strategy.md) |
+| Version numbers, tags, release titles, the latest-release badge | [`versioning.md`](versioning.md) |
 | Which lanes run when, per repository | [`ci-build-triggers.md`](ci-build-triggers.md) |
 | Reading pipeline status with `gh`; the `develop-red` issues | [`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md) |
 | Hub references in consumer workflows, the `@develop` exemption | [`consumer-workflow-refs.md`](consumer-workflow-refs.md) |
@@ -148,8 +150,11 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | The gate catalogue, one section per gate | [`code-quality-tooling.md`](code-quality-tooling.md) |
 | Where the gates run, the allowlist contract, proving a gate can go red | [`gate-operations.md`](gate-operations.md) |
 | Gate reports and the proof registry | [`gate-reports.md`](gate-reports.md) |
+| Line endings: the `crlf-blobs` commit gate, LF agent clones on Windows | [`line-endings.md`](line-endings.md) |
 | Which gate has a test, a mutation or neither | [`code-quality-gates.md`](code-quality-gates.md) |
 | The mutation gate | [`mutation-gate.md`](mutation-gate.md) |
+| Merging parallel branches: the append-only merge driver, the merge-commit totals check | [`parallel-branch-merges.md`](parallel-branch-merges.md) |
+| The mutation gate's Windows lane and its marker gate, `pester-lane` | [`mutation-gate-windows-lane.md`](mutation-gate-windows-lane.md) |
 | Code size, comment size, complexity, dead functions | [`size-and-complexity-gates.md`](size-and-complexity-gates.md) |
 | README length and badges, doc prose, doc links, AGENTS drift, doc dupes against the hub | [`readme-and-docs-gates.md`](readme-and-docs-gates.md) |
 | Dockerfile lint, the shellcheck ratchet, shell patterns | [`shell-and-container-gates.md`](shell-and-container-gates.md) |
@@ -161,6 +166,8 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | The repository fleet, the source of truth, CMake dependencies | [`dependency-fleet-and-sources.md`](dependency-fleet-and-sources.md) |
 | The scheduled Renovate report | [`renovate-scheduled-report.md`](renovate-scheduled-report.md) |
 | Building, checking and publishing a docs site | [`docs-sites.md`](docs-sites.md) |
+| The one layout of every docs site, and what its README decides | [`docs-site-structure.md`](docs-site-structure.md) |
+| The switcher between the family's docs sites, on dartdoc and rustdoc pages | [`docs-family-menu.md`](docs-family-menu.md) |
 | Publishing over FTP | [`ftp-deploys.md`](ftp-deploys.md) |
 | A local Forgejo mirror | [`forgejo-local-mirror.md`](forgejo-local-mirror.md) |
 | GenieX on Snapdragon: an on-device OpenAI-compatible server | [`geniex-local-ai-setup.md`](geniex-local-ai-setup.md) |
@@ -200,7 +207,7 @@ Records hold history, not instructions. A live rule found only here moves to its
 | Open refactor work: Linux, Windows | [`refactoring-backlog.md`](refactoring-backlog.md), [`windows-refactor-backlog.md`](windows-refactor-backlog.md) |
 | Local patches to send upstream: Linux, Windows | [`upstreamable-patches.md`](upstreamable-patches.md), [`upstream-windows-patches.md`](upstream-windows-patches.md) |
 | Prepared upstream submissions and issue drafts | [`upstream/README.md`](upstream/README.md), [`hcsshim`](upstream/hcsshim-lost-shutdown-notification-issue.md), [`Windows-Containers`](upstream/windows-containers-lsm-session-event-hang.md), [`upstream-libstdcxx-c++23-nostdinc++.md`](upstream-libstdcxx-c++23-nostdinc++.md), [`../windows/upstream/README.md`](../windows/upstream/README.md), [`../linux/upstream/README.md`](../linux/upstream/README.md) |
-| Changelog archives | [`2026-12-08`](changelog-archive-2026-12-08.md) · [`2026-12-06`](changelog-archive-2026-12-06.md) · [`2026-11-17`](changelog-archive-2026-11-17.md) · [`2026-11-14`](changelog-archive-2026-11-14.md) · [`2026-11-12`](changelog-archive-2026-11-12.md) · [`2026-11-06`](changelog-archive-2026-11-06.md) · [`2026-11-05`](changelog-archive-2026-11-05.md) · [`2026-11-04`](changelog-archive-2026-11-04.md) · [`2026-10-22`](changelog-archive-2026-10-22.md) · [`2026-10-19`](changelog-archive-2026-10-19.md) · [`2026-10-18`](changelog-archive-2026-10-18.md) · [`2026-10-12`](changelog-archive-2026-10-12.md) · [`2026-10-07`](changelog-archive-2026-10-07.md) · [`2026-09-30`](changelog-archive-2026-09-30.md) · [`2026-09-21`](changelog-archive-2026-09-21.md) · [`2026-09-07`](changelog-archive-2026-09-07.md) · [`2026-08-28`](changelog-archive-2026-08-28.md) · [`2026-08-13`](changelog-archive-2026-08-13.md) |
+| Changelog archives | [`2026-12-13`](changelog-archive-2026-12-13.md) · [`2026-12-08`](changelog-archive-2026-12-08.md) · [`2026-12-06`](changelog-archive-2026-12-06.md) · [`2026-11-17`](changelog-archive-2026-11-17.md) · [`2026-11-14`](changelog-archive-2026-11-14.md) · [`2026-11-12`](changelog-archive-2026-11-12.md) · [`2026-11-06`](changelog-archive-2026-11-06.md) · [`2026-11-05`](changelog-archive-2026-11-05.md) · [`2026-11-04`](changelog-archive-2026-11-04.md) · [`2026-10-22`](changelog-archive-2026-10-22.md) · [`2026-10-19`](changelog-archive-2026-10-19.md) · [`2026-10-18`](changelog-archive-2026-10-18.md) · [`2026-10-12`](changelog-archive-2026-10-12.md) · [`2026-10-07`](changelog-archive-2026-10-07.md) · [`2026-09-30`](changelog-archive-2026-09-30.md) · [`2026-09-21`](changelog-archive-2026-09-21.md) · [`2026-09-07`](changelog-archive-2026-09-07.md) · [`2026-08-28`](changelog-archive-2026-08-28.md) · [`2026-08-13`](changelog-archive-2026-08-13.md) |
 | Backlog archive | [`2026-12-02`](backlog-archive-2026-12-02.md) |
 | Linux refactor archives | [`2026-08-10`](refactoring-backlog-archive-2026-08-10.md) · [`2026-08-27`](refactoring-backlog-archive-2026-08-27.md) · [`2026-08-30`](refactoring-backlog-archive-2026-08-30.md) · [`2026-08-31`](refactoring-backlog-archive-2026-08-31.md) · [`2026-09-02`](refactoring-backlog-archive-2026-09-02.md) · [`2026-09-03`](refactoring-backlog-archive-2026-09-03.md) · [`2026-09-07`](refactoring-backlog-archive-2026-09-07.md) · [`2026-09-09`](refactoring-backlog-archive-2026-09-09.md) · [`2026-09-17`](refactoring-backlog-archive-2026-09-17.md) · [`2026-10-23`](refactoring-backlog-archive-2026-10-23.md) |
 | Windows backlog archives | [`2026-08-11`](windows-backlog-archive-2026-08-11.md) · [`2026-08-17`](windows-backlog-archive-2026-08-17.md) · [`2026-08-21`](windows-backlog-archive-2026-08-21.md) · [`2026-08-26`](windows-backlog-archive-2026-08-26.md) · [`2026-08-31`](windows-backlog-archive-2026-08-31.md) · [`2026-09-17`](windows-backlog-archive-2026-09-17.md) · [`2026-10-23`](windows-backlog-archive-2026-10-23.md) · [`2026-10-24`](windows-backlog-archive-2026-10-24.md) |
