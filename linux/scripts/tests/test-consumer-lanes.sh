@@ -166,6 +166,29 @@ _section_trigger() {
   t_assert_rc 1 _grade "${d}"
   _add "${d}" .github/workflows/top.yml $'on: [push, pull_request]\njobs:\n  t:\n    uses: ./.github/workflows/mid.yml'
   t_assert_rc 0 _grade "${d}"
+
+  t_case "a tier-2 lane called from a scheduled nightly.yml is wired; a tier-1 lane is not"
+  d="$(_repo)"
+  _add "${d}" docs/scripts/mutations.json '[]'
+  _lane "${d}" mutation-gates 'on: [workflow_call, workflow_dispatch]'
+  t_assert_rc 1 _grade "${d}"
+  t_assert_contains "$(_grade "${d}" 2>&1)" "call it from a scheduled nightly.yml"
+  _add "${d}" .github/workflows/nightly.yml $'on:\n  schedule:\n    - cron: "7 1 * * *"\njobs:\n  m:\n    uses: ./.github/workflows/mutation-gates.yml'
+  t_assert_rc 0 _grade "${d}"
+  _add "${d}" a.py
+  _lane "${d}" python-static 'on: workflow_call'
+  _add "${d}" .github/workflows/nightly.yml $'on:\n  schedule:\n    - cron: "7 1 * * *"\njobs:\n  m:\n    uses: ./.github/workflows/mutation-gates.yml\n  p:\n    uses: ./.github/workflows/python-static.yml'
+  t_assert_rc 1 _grade "${d}"
+  t_assert_contains "$(_grade "${d}" 2>&1)" "python-static: called, but not on push and pull_request"
+
+  t_case "a nightly.yml without a schedule, or another scheduled file, does not wire a tier-2 lane"
+  d="$(_repo)"
+  _add "${d}" docs/scripts/mutations.json '[]'
+  _lane "${d}" mutation-gates 'on: workflow_call'
+  _add "${d}" .github/workflows/nightly.yml $'on: workflow_dispatch\njobs:\n  m:\n    uses: ./.github/workflows/mutation-gates.yml'
+  t_assert_rc 1 _grade "${d}"
+  _add "${d}" .github/workflows/weekly.yml $'on:\n  schedule:\n    - cron: "7 1 * * 0"\njobs:\n  m:\n    uses: ./.github/workflows/mutation-gates.yml'
+  t_assert_rc 1 _grade "${d}"
 }
 
 # _refused <repo> <allow text> <needle>: that allow file fails the gate, saying the needle.

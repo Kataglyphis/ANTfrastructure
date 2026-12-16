@@ -37,11 +37,13 @@ _range_from_develop() {
 }
 
 _ranges=()
+_pushed=()
 _refs=0
 if [ ! -t 0 ]; then
   while read -r _lref _lsha _rref _rsha; do
     _refs=$((_refs + 1))
     case "${_lsha}" in *[!0]*) ;; *) continue ;; esac
+    _pushed+=("--ref" "${_rref}")
     case "${_rsha}" in
       *[!0]*)
         # Git offers this tip only when the ref moved since the last fetch, and rejects the push after the proofs.
@@ -63,6 +65,10 @@ if [ "${#_ranges[@]}" -eq 0 ]; then
   echo "pre-push: OK; deletes only, no gate to run"
   exit 0
 fi
+
+# A red develop is fixed before anything else lands on it: docs/github-cli-pipeline-monitoring.md#the-pre-push-hook-asks-first
+# shellcheck disable=SC2086
+${_PY} linux/scripts/develop_red_guard.py --remote-url "${2:-}" "${_pushed[@]}" || exit 1
 
 _log="$(mktemp)"
 _plog="$(mktemp)"
