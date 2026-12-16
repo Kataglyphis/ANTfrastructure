@@ -43,7 +43,7 @@ Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
   receipt comparison on directory enumeration; its successful Windows quality
   proof remains scoped to that commit and platform. Preserve the original
   failure and require a new whole native result; targeted fixture checks do
-  not replace it. See [the diagnosed discrepancy](docs/failure-modes.md#qnn-query-receipts-differ-between-filesystems).
+  not replace it. See [the diagnosed discrepancy](docs/other-failures.md#qnn-query-receipts-differ-between-filesystems).
   Integrating newer develop changes requires complete native and Windows
   qualification of the resulting commit, including the isolated consumer-hook
   fixtures; no predecessor result transfers to that merged source.
@@ -90,7 +90,7 @@ Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
   cache IDs. Source now gives all five copied module stages their own final
   view layer. Structural/mutation checks and isolated reads do not complete
   producer, hardware, hosted CI or publication acceptance. Keep CON228 open
-  and retain the historical source-specific evidence. See the [diagnosis](docs/failure-modes.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none).
+  and retain the historical source-specific evidence. See the [diagnosis](docs/windows-stall-failures.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none).
       Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
 
 ## Next image build — GPU consumer findings
@@ -631,7 +631,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       so a Linux runner that loads it ahead of libgcc_s aborts at its first C++ exception or Rust panic
       (develop-red #408 x64, #411 arm64; fixed in OmniAccelerANT 0393907c and d53bf654). The hub's
       `cmake/KataglyphisFlutterUnwinder.cmake` and `05-frameworks/flutter/check-flutter-unwinder-order.sh` set and
-      gate the order ([the failure](docs/failure-modes.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
+      gate the order ([the failure](docs/linux-cross-failures.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
       Upstream fixed it on master only (flutter/flutter#196451); the cherry-pick request in
       `linux/upstream/flutter-unwinder-cherry-pick/` is prepared, not posted.
       jotrockenmitlocken's `linux/CMakeLists.txt` calls `kataglyphis_flutter_unwinder_first` since 2026-11-27; no lane
@@ -1807,7 +1807,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
 - [ ] **CON220 — the Windows image checks do not see wrong DirectML results** [M, ★★★].
       **Cause found and patched in source 2026-11-04, patched build unproved.** The same wrong result reproduces on an RTX 2080 (onnxruntime-directml
       1.24.4: `[6, 15, 24, 33]` against the CPU's `[321, 654, 987, 1320]`), so it is not one vendor's. ORT's provider gives a 1-D right-hand input stride 0
-      ([§ DirectML's wrong MatMul](docs/windows-builds.md#directmls-wrong-matmul)); `006-dml-matmul-1d-rhs.patch` fixes that, and DirectML 1.15.4 is the newest
+      ([§ DirectML's wrong MatMul](docs/windows-build-matrix.md#directmls-wrong-matmul)); `006-dml-matmul-1d-rhs.patch` fixes that, and DirectML 1.15.4 is the newest
       nuget. Both gates grade the shape, and the graded path returned `Wrong` on that card. Left: a patched image passing on a GPU, and reporting it upstream.
       Found 2026-11-02 on an RX 9070 XT with DirectML 1.15.4, the DLL in AccelerANTgine's and
       OmniAccelerANT's AMD packages: `deim_dfine_n_coco-v1` ran with every profiled operator on
@@ -1836,7 +1836,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
          **Passed 2026-11-07** on the packages rebuilt on it (runs 42353535648, 42353537377, 42353538989,
          42353540607): OxidANT, AccelerANTgine, OrchestrANT and OmniAccelerANT's tarball and DEB pass
          `compare_detector_parity.py` on MIGraphX against the CPU; the AppImage first hit the 180 s launch
-         timeout (a cold kernel compile, [failure-modes](docs/failure-modes.md#an-appimage-gpu-profile-times-out-while-the-deb-passes))
+         timeout (a cold kernel compile, [failure-modes](docs/linux-cross-failures.md#an-appimage-gpu-profile-times-out-while-the-deb-passes))
          and passes with OmniAccelerANT 179d532's 900 s budget. Runner: `~/gpu/run-con224-linux-amd.sh` with
          `LD_LIBRARY_PATH=/opt/rocm/core-10.1/lib:/opt/rocm/extras-10/lib`.
       2. Linux NVIDIA, on a machine with a supported card (not the RTX 2080 until CON217).
@@ -1862,7 +1862,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       3f70ce2e) carries `libmigraphx-ep.so` with both exports, the chain-only stamp and the correct source sha256;
       runtime smoke 0 failures, acceptance receipt passed for all six consumers, promoted by the manifest-only
       replay after the chain's own acceptance had refused a dirty hub tree
-      ([failure-modes](docs/failure-modes.md#a-chain-passes-every-gate-and-then-stops-at-image-acceptance-commit-the-hub-tooling-before-creating-an-acceptance-receipt)).
+      ([failure-modes](docs/linux-cross-failures.md#a-chain-passes-every-gate-and-then-stops-at-image-acceptance-commit-the-hub-tooling-before-creating-an-acceptance-receipt)).
       The six gaps the proof chains found are each held by a suite case and a recipe. **On the card 2026-11-08:** the
       module extracted from that wrapper ran the DEIM detector on the RX 9070 XT through the plugin with `max|cpu-gpu| = 0`
       on the whole output tensor and detector parity PASS (five detections, identical boxes, scores and classes). **Windows needs no image step:** `:winamd64-rocm` has built `migraphx-ep.dll` into `C:\runtime\lib\onnxruntime-ep-amdgpu`
@@ -2350,9 +2350,9 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
 - [ ] **CON275 — GCC's modules drop `__m64_u`'s `aligned(1)` under UBSan** [S, ★]. Found 2026-11-15 by
       AccelerANTgine's GCC Debug lane (run 43707801504) in nlohmann's `copy_plain_halves`. Reduced 2026-12-07: the
       headers are right, and a plain TU passes; only a module importer that inlines the load is checked at 8 bytes,
-      on GCC 15.2 and 16.2 alike ([failure mode](docs/failure-modes.md#ubsan-calls-_mm_loadl_epi64-misaligned-in-a-gcc-module-importer)).
+      on GCC 15.2 and 16.2 alike ([failure mode](docs/linux-cross-failures.md#ubsan-calls-_mm_loadl_epi64-misaligned-in-a-gcc-module-importer)).
       AccelerANTgine d66ef9d keeps `JSON_NO_SIMD` under GCC with UBSan. Left: paste
-      [the report text](docs/failure-modes.md#gcc-bugzilla-report-text-con275) into GCC's Bugzilla (owner account),
+      [the report text](docs/linux-cross-failures.md#gcc-bugzilla-report-text-con275) into GCC's Bugzilla (owner account),
       and drop the workaround once the image's GCC passes it.
 
 - [ ] **CON282 — GNU `time` in the Linux image** [S, ★]. `/usr/bin/time` is missing on every arch, so a peak-RSS
@@ -2506,7 +2506,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `litert_external` unconditionally and has no installed-LiteRT switch.
 - [b] **CON86 — find why a bind of a branch image opens none of its files** [M, ★]. Since
       2026-10-09 the media fan-in binds `media-core-view` and `media-tvm-view`, which add one
-      empty `RUN` layer over each branch image ([failure mode](docs/failure-modes.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
+      empty `RUN` layer over each branch image ([failure mode](docs/windows-stall-failures.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
       A `RUN --mount=type=bind,from=<media-tvm image>` lists the image's site-packages, but
       `cython.py` "does not exist" there. A view stage reads it, and so does a RUN on the image.
       The fault survived a no-cache rebuild of media-tvm and a restart of containerd and

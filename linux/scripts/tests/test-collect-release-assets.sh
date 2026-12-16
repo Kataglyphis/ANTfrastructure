@@ -579,6 +579,8 @@ t_assert_contains "${publish}" "publish-github-release.sh"
 t_assert_contains "${publish}" '[ "${GITHUB_REF}" = refs/heads/main ] ||'
 t_assert_contains "${publish}" "collect-release-assets.sh"
 t_assert_contains "${publish}" 'lone=(--lone-upload "${ARTIFACTS}")'
+t_assert_contains "${publish}" 'if [ "${SOURCE_ONLY}" = true ]; then files=(--source-only); fi'
+t_assert_eq 2 "$(grep -c 'if: ${{ !inputs.source-only }}' <<<"${publish}")" "a source-only release downloads and collects nothing"
 t_assert_eq 0 "$(grep -c 'continue-on-error' "${WORKFLOW}")" "a release step that may fail is a release that silently stops"
 
 t_summary

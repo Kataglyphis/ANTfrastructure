@@ -845,9 +845,9 @@ Small decisions that were folklore until 2026-09-15, one line each.
   tool wants at its own path (`.github/copilot-instructions.md`, `CLAUDE.md`, a `.cursorrules`) is
   a two-line pointer to `AGENTS.md`, never a second copy: the copies drift, and the one nobody
   re-reads wins.
-- **Sphinx layout.** Consumers keep their Sphinx sources under `docs/source/`, which is
-  `docs-build.sh`'s default. This hub and DocumANTation are the exception: they keep
-  `docs/conf.py` beside the pages.
+- **Sphinx layout.** Consumers keep their Sphinx sources under `docs/source/`, without an
+  [index page](docs-site-structure.md#a-site-with-its-own-sphinx-sources). This hub and DocumANTation
+  keep `docs/conf.py` beside the pages.
 - **Package names.** A package name is unique within its registry. Reusing one *across* registries
   is allowed only when the two artifacts are the same capability in two languages, and the reuse
   is recorded here. There is exactly one: `kataglyphis_inference` is OxidANT's `crates/inference`

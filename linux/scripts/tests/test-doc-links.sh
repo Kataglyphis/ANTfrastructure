@@ -12,7 +12,6 @@ _fixture() {
   cp "${GATE}" "${REPO_ROOT}/docs/scripts/consumer_doc_links.py" "${REPO_ROOT}/linux/scripts/quality_allow.py"      "${REPO_ROOT}/linux/scripts/gate_scope.py" "${d}/tools/gate/"
   printf '# Guide\n\n<a id="stable"></a>\n## Real Heading\n\ntext\n' > "${d}/docs/guide.md"
   printf '# Index\n\n- [guide](guide.md)\n' > "${d}/docs/INDEX.md"
-  printf '.. toctree::\n\n   guide\n' > "${d}/docs/index.rst"
   [ "${2:-subject.sh}" = subject.sh ] || printf ":\n" > "${d}/linux/scripts/subject.sh"
   printf '%s\n' "$1" > "${d}/linux/scripts/${2:-subject.sh}"
   printf '%s' "${d}"
@@ -71,11 +70,10 @@ printf '# Guide\n\n## Real Heading\n\n[x](guide.md#old-heading)\n' > "${fix}/doc
 t_assert_contains "$(_run "${fix}")" "[anchor]  ${D}guide.md -> guide.md#old-heading  (no such heading)"
 rm -rf "${fix}"
 
-t_case "a page in neither INDEX.md nor the toctree fails twice"
+t_case "a page INDEX.md does not list fails"
 fix="$(_fixture ':')"
 printf '# Orphan\n' > "${fix}/docs/orphan.md"
 out="$(_run "${fix}")"
-t_assert_contains "${out}" "${D}orphan.md is in no docs/index.rst toctree"
 t_assert_contains "${out}" "${D}orphan.md is linked from no row in docs/INDEX.md"
 rm -rf "${fix}"
 
@@ -174,7 +172,6 @@ t_case "a header must not point at an OPEN backlog page, frozen or not"
 fix="$(_fixture "# see ${D}refactoring-backlog.md")"
 printf '# Backlog\n\n## Open item\n\ntext\n' > "${fix}/docs/refactoring-backlog.md"
 printf '# Index\n\n- [guide](guide.md)\n- [backlog](refactoring-backlog.md)\n' > "${fix}/docs/INDEX.md"
-printf '.. toctree::\n\n   guide\n   refactoring-backlog\n' > "${fix}/docs/index.rst"
 _freeze "${fix}" "$(printf 'linux/scripts/subject.sh\t%srefactoring-backlog.md' "${D}")"
 t_assert_eq "1" "$(_rc "${fix}")" "freezing one is what the old group (b) did, and every row rotted"
 t_assert_contains "$(_run "${fix}")" "must not point at an OPEN backlog page" \

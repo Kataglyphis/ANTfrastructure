@@ -196,6 +196,10 @@ mutation-family:web-smoke
 mutation-family:live-site
 # The web engine's fallback fonts from the hub's lock (05-frameworks/flutter/fetch-fallback-fonts.py); proof: test-fetch-fallback-fonts.sh.
 mutation-family:fallback-fonts
+# The versioned addresses of a Flutter web build (05-frameworks/flutter/version-web-build.py); proof: test-version-web-build.sh.
+mutation-family:version-web-build
+# The theme's family menu on dartdoc and rustdoc pages (lib/docs-family-menu.py); proof: test-docs-family-menu.sh and test-docs-site.sh.
+mutation-family:docs-family-menu
 # The nvidia stages' private package in 01-core/tag-naming.sh (cross_stage_repo), which no slug owns; proof: linux/scripts/tests/test-gpu-variant.sh.
 mutation-family:stage-repo
 # The runtime lane's background wrapper pusher (lib-runtime-push.sh) and its parallel gates (build-runtime-manifest.sh), which no slug owns; proof: test-runtime-push-queue.sh.

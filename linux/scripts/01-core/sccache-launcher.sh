@@ -40,19 +40,6 @@ if [ "${SCCACHE_DISABLE:-0}" = 1 ]; then
   exec "$@"
 fi
 
-# sccache adds -fdiagnostics-color=always, which clang leaves unused on a plain .s input and -Werror then rejects: docs/build-cache-tiers.md#sccache-failure-classes-the-launcher-must-bypass
-_plain_asm_clang() {
-  case "${1##*/}" in *clang*) ;; *) return 1 ;; esac
-  shift
-  for _pa_arg in "$@"; do
-    case "${_pa_arg}" in *.s) return 0 ;; esac
-  done
-  return 1
-}
-if _plain_asm_clang "$@"; then
-  set -- "$@" -Wno-unused-command-line-argument
-fi
-
 # Opens it as sccache's server does; `command` keeps a refused open from ending dash.
 _log_writable() {
   command : 2>/dev/null >>"$1"

@@ -18358,10 +18358,258 @@
  {
   "id": "docs-site.build-checks-its-site",
   "target": "linux/scripts/docs-site.sh",
-  "find": "  [ -n \"${1:-}\" ] || return 0\n  docs_site_check \"$1\"\n",
-  "replace": "  [ -n \"${1:-}\" ] || return 0\n",
+  "find": "  _docs_site_family_menu \"$1\"\n  docs_site_check \"$1\"\n",
+  "replace": "  _docs_site_family_menu \"$1\"\n",
   "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k callers",
   "why": "build-docs.yml passes the site to build so the click runs in the image's Chrome, inside the one container command"
+ },
+ {
+  "id": "version-web-build.entry-hash",
+  "target": "linux/scripts/05-frameworks/flutter/version-web-build.py",
+  "find": "    text, entries = ENTRY.subn(lambda m: versioned(web, m), text)",
+  "replace": "    entries = 1",
+  "test": "bash linux/scripts/tests/test-version-web-build.sh",
+  "why": "an unversioned main.dart.wasm is the year-old copy a returning visitor keeps"
+ },
+ {
+  "id": "version-web-build.repeatable",
+  "target": "linux/scripts/05-frameworks/flutter/version-web-build.py",
+  "find": "rules.replace(REVALIDATE, \"\") + REVALIDATE",
+  "replace": "rules + REVALIDATE",
+  "test": "bash linux/scripts/tests/test-version-web-build.sh",
+  "why": "a second local build over the same folder would pile up the same rules"
+ },
+ {
+  "id": "version-web-build.revalidate",
+  "target": "linux/scripts/05-frameworks/flutter/version-web-build.py",
+  "find": "Header set Cache-Control \"no-cache\"",
+  "replace": "Header set Cache-Control \"max-age=600\"",
+  "test": "bash linux/scripts/tests/test-version-web-build.sh",
+  "why": "index.html names the versioned files, so a cached one brings the old build back"
+ },
+ {
+  "id": "docs-site.isolated-etag",
+  "target": "linux/webserver/templates/flutter-web-isolated.htaccess",
+  "find": "        FileETag None\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flutter-web-isolated-htaccess.sh",
+  "why": "with the ETag every revisit loads the whole compressed wasm again"
+ },
+ {
+  "id": "docs-family-menu.root-per-page",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "root = \"../\" * len(page.relative_to(site).parent.parts)",
+  "replace": "root = \"\"",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a page below the root would ask for the menu's files beside itself and show no bar"
+ },
+ {
+  "id": "docs-family-menu.generated-pages-only",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "if generator is None or body is None",
+  "replace": "if body is None",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a web app or redirect page inside the site would get a bar it has no room for"
+ },
+ {
+  "id": "docs-family-menu.second-run-adds-nothing",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": " or f\"{OUT}/menu.js\" in text",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a rebuild over the same tree would stack a second bar on every page"
+ },
+ {
+  "id": "docs-family-menu.dark-in-dartdoc",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "rules.replace(DARK, DARK_ANYWHERE)",
+  "replace": "rules",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "dartdoc marks dark mode on the body, so the menu would stay light on a dark page"
+ },
+ {
+  "id": "docs-family-menu.markers-are-required",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "    if not found or not closed:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a renamed section in the theme would ship an unstyled menu with a green build"
+ },
+ {
+  "id": "docs-family-menu.own-site-stays-local",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "f\"{ROOT}index.html\" if site[\"current\"] else site[\"url\"]",
+  "replace": "site[\"url\"]",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "the current entry of a local build would lead to the published site"
+ },
+ {
+  "id": "docs-family-menu.build-adds-it",
+  "target": "linux/scripts/docs-site.sh",
+  "find": "  _docs_site_family_menu \"$1\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "without the call no API site has the menu, and nothing else fails"
+ },
+ {
+  "id": "docs-site.markdown-readme-order",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    return [\"README.md\", *first, *rest, *(t for t in TAIL if t in known)]",
+  "replace": "    return [\"README.md\", *sorted([*first, *rest]), *(t for t in TAIL if t in known)]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the sidebar follows the README's documentation table, not the alphabet: getting started comes first"
+ },
+ {
+  "id": "docs-site.markdown-linked-pages-only",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    queue = [\"README.md\", *sorted(f for f in known if f.startswith(\"docs/\"))]",
+  "replace": "    queue = [\"README.md\", *sorted(known - set(TAIL))]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a Markdown file nobody links to, such as a vendored licence text, is no page of the site"
+ },
+ {
+  "id": "docs-site.markdown-cards",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + self.cards(match.group(0)) + rest[at:]",
+  "replace": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + match.group(0) + rest[at:]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the documentation table is the start page's cards; as a table the site opens on a wall of rows"
+ },
+ {
+  "id": "docs-site.markdown-no-self-link",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            head = re.sub(rf\"(?m)^{home}\\s*$\\n?|{home} \u00b7 | \u00b7 {home}\", \"\", head)\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the README's link to the docs site would reload the page the reader is on"
+ },
+ {
+  "id": "docs-site.markdown-title-outside-fences",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if any(MD_H1.match(line) for line in prose_lines(text)):",
+  "replace": "    if any(MD_H1.match(line) for line in text.splitlines()):",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a shell comment in a code block is no title; read as one, the README keeps its centred header and logo"
+ },
+ {
+  "id": "docs-site.markdown-html-images",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        self.raw_images.add(path)\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "Sphinx copies no image an HTML <img> shows, so the page would show a broken picture"
+ },
+ {
+  "id": "docs-site.beside-keeps-own-index",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if {f\"{base}index.md\", f\"{base}index.rst\"} & set(files):",
+  "replace": "    if False:",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a site with a start page of its own would get a second one"
+ },
+ {
+  "id": "docs-site.beside-never-overwrites",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        if base + page in files:",
+  "replace": "        if False:",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a tracked page would be replaced by the root's page of the same name"
+ },
+ {
+  "id": "docs-site.beside-orphans",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    own = [f for f in own if not ORPHAN.match((root / f).read_text(encoding=\"utf-8\"))]\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a page that says it is no part of the sidebar would be in it"
+ },
+ {
+  "id": "docs-site.beside-own-address",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            return next((f for f in (stem + \".md\", stem + \".rst\") if f in self.files), path), frag",
+  "replace": "            return path, frag",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a README row that names a page by its address would list it as built elsewhere"
+ },
+ {
+  "id": "docs-site.beside-rst-anchor",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "\"\" if resolved.endswith(\".rst\") else frag)",
+  "replace": "frag)",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "MyST fails the build on an anchor of a reStructuredText page"
+ },
+ {
+  "id": "docs-site.beside-index-groups",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if index in guides:\n        grouped",
+  "replace": "    if False:\n        grouped",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the hub's 160 pages would stand in one list"
+ },
+ {
+  "id": "docs-site.python-builder-start-page",
+  "target": "linux/scripts/02-toolchain/python/ci_build_docs.sh",
+  "find": "python3 \"$SCRIPT_DIR/../../stage_markdown_site.py\" --beside --root \"$WORKSPACE_ROOT\" \"$WORKSPACE_ROOT/docs/source\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
+  "why": "a Python package without an index page would have no site"
+ },
+ {
+  "id": "docs-site.docs-build-start-page",
+  "target": "linux/scripts/lib/docs-build.sh",
+  "find": "  docs_build_start_page || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lib-docs-build.sh",
+  "why": "a C++ product without an index page would have no site"
+ },
+ {
+  "id": "docs-site.graphs-page",
+  "target": "linux/scripts/lib/docs-build.sh",
+  "find": "  if [[ -z \"${generator}\" && -n \"${DOCS_BUILD_SVG_SOURCE_DIR:-}\" ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-lib-docs-build.sh",
+  "why": "the staged graphs would be on no page"
+ },
+ {
+  "id": "agents-drift.site-address",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    if re.search(rf\"\\]\\(https://[^/)]+/{re.escape(stem)}\\.html[#)]\", build_list):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh",
+  "why": "a README that links its pages by their site address would name none of them"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-latest-release",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "([release_badge(slug)] + workflow_badges(",
+  "replace": "(workflow_badges(",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "a README without its newest release hides which version is out"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-latest-release-first",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "Badge(\"Release\", -1, \"\",",
+  "replace": "Badge(\"Release\", 99, \"\",",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "the version stands ahead of the release workflows' status"
+ },
+ {
+  "id": "release.publish-source-only-said",
+  "target": "linux/scripts/06-packaging/publish-github-release.sh",
+  "find": "{ [ -z \"$assets\" ] && [ \"$source_only\" = 1 ]; } || usage",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-publish-github-release.sh",
+  "why": "a release that lost its packages would pass as a source-only one"
+ },
+ {
+  "id": "release.publish-source-only-passed",
+  "target": ".github/workflows/release-publish.yml",
+  "find": "then files=(--source-only); fi",
+  "replace": "then files=(--assets release); fi",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "a repository without packages could never release"
  },
  {
   "id": "docs-site.docs-build-clicks-the-toggles",
@@ -79469,8 +79717,8 @@
  {
   "id": "docs-site.markdown-api-entry",
   "target": "linux/scripts/stage_markdown_site.py",
-  "find": "        entries.insert(at, f\"API reference <{API_PAGE[: -len('.md')]}>\")",
-  "replace": "        pass",
+  "find": "    if start.api:\n        groups",
+  "replace": "    if False:\n        groups",
   "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
   "why": "the api input's reference is reachable only through this sidebar entry"
  },
@@ -82577,30 +82825,6 @@
   "replace": "|| warn \"${label} failed; ORT Web is mandatory on amd64\"",
   "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
   "why": "A failed web step on amd64 fails the build."
- },
- {
-  "id": "lib.sccache-launcher-plain-asm-waiver",
-  "target": "linux/scripts/01-core/sccache-launcher.sh",
-  "find": "  set -- \"$@\" -Wno-unused-command-line-argument",
-  "replace": "  :",
-  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
-  "why": "sccache's color flag is unused on a plain .s, which emcc's -Werror system libraries reject."
- },
- {
-  "id": "lib.sccache-launcher-plain-asm-only-clang",
-  "target": "linux/scripts/01-core/sccache-launcher.sh",
-  "find": "case \"${1##*/}\" in *clang*) ;; *) return 1 ;; esac",
-  "replace": "case \"${1##*/}\" in *) ;; esac",
-  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
-  "why": "GCC never gets the clang-only waiver."
- },
- {
-  "id": "lib.sccache-launcher-plain-asm-only-s",
-  "target": "linux/scripts/01-core/sccache-launcher.sh",
-  "find": "case \"${_pa_arg}\" in *.s) return 0 ;; esac",
-  "replace": "case \"${_pa_arg}\" in *.[sS]) return 0 ;; esac",
-  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
-  "why": "A preprocessed .S claims the color flag and keeps its warnings."
  },
  {
   "id": "run-and-lists.and-member-flagged",

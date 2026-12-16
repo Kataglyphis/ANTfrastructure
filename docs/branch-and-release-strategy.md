@@ -213,7 +213,7 @@ Both the version check and the release job run the hub's
 `--changelog` the file whose `## <version>` or `## [<version>]` section becomes the notes, `--name`
 the release title, then `--check` or `--assets <dir>`. It refuses a version that is released
 already, a version without a section, notes over GitHub's 125000 characters, a GitHub that does
-not answer and an empty directory (`test-publish-github-release.sh`, 34 assertions).
+not answer and an empty directory (`test-publish-github-release.sh`).
 
 ### Before a repository's first release
 

@@ -987,6 +987,10 @@
   "baseline": 0.37,
   "per_entry": 0.4
  },
+ "bash linux/scripts/tests/test-docs-family-menu.sh": {
+  "baseline": 0.43,
+  "per_entry": 0.48
+ },
  "bash linux/scripts/tests/test-docs-sidebars.sh -k browsers": {
   "baseline": 24.92,
   "per_entry": 29.02
@@ -3458,6 +3462,10 @@
  "bash linux/scripts/tests/test-version-snapshot.sh": {
   "baseline": 20.21,
   "per_entry": 19.89
+ },
+ "bash linux/scripts/tests/test-version-web-build.sh": {
+  "baseline": 0.51,
+  "per_entry": 0.51
  },
  "bash linux/scripts/tests/test-vulkan-cpu-driver.sh": {
   "baseline": 0.09,

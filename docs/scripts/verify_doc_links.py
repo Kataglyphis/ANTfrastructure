@@ -426,27 +426,18 @@ def check_local_section_refs(docs: dict[str, Doc], findings: list[str]) -> int:
 
 
 def check_index_coverage(docs: dict[str, Doc], findings: list[str]) -> int:
-    index_rst = DOCS / "index.rst"
     index_md = DOCS / "INDEX.md"
-    if not index_rst.is_file() or not index_md.is_file():
+    if not index_md.is_file():
         # Only the hub must keep an index; a consumer need not run Sphinx at all.
         if _is_hub():
-            findings.append("[index]   docs/index.rst or docs/INDEX.md is missing")
+            findings.append("[index]   docs/INDEX.md is missing")
         return 0
-    toctree = {
-        line.strip()
-        for line in index_rst.read_text(encoding="utf-8").split("\n")
-        if line.startswith("   ") and line.strip() and not line.strip().startswith(":")
-    }
     index_text = index_md.read_text(encoding="utf-8")
     checked = 0
     for rel, doc in sorted(docs.items()):
         if not rel.startswith("docs/") or doc.path.name == "INDEX.md":
             continue
-        stem = doc.path.relative_to(DOCS).with_suffix("").as_posix()
         checked += 1
-        if stem not in toctree:
-            findings.append(f"[index]   {rel} is in no docs/index.rst toctree")
         if doc.path.name not in index_text:
             findings.append(f"[index]   {rel} is linked from no row in docs/INDEX.md")
     return checked
@@ -516,7 +507,7 @@ def main() -> int:
             print("  " + f, file=sys.stderr)
         print(
             "\nFix the reference, or -- if a page genuinely moved -- update "
-            "docs/INDEX.md and docs/index.rst too.",
+            "docs/INDEX.md too: the site's sidebar comes from it.",
             file=sys.stderr,
         )
         return 1
