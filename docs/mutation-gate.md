@@ -55,7 +55,7 @@ own path. This gives a recipe the image's pinned `PYTHON_VERSION` and its chain-
 wheels, and `KATAGLYPHIS_IN_CONTAINER=1`, so a recipe may run a consumer's guarded entry script.
 The bare-runner path does not set it. PyPI has no ORT or GenAI wheel for that Python, so the bare runner cannot install
 an app extra on it. Mutation logs are uploaded from ignored
-`logs/code-quality/mutations/`. Each consumer owns its recipes because each recipe must
+`logs/code-quality/mutations/` as `mutation-gates-<run id>-<manifest>[-<shard>]`. Each consumer owns its recipes because each recipe must
 break one of that consumer's guarantees.
 
 **Why it exists.** Reading a test cannot tell you whether it can fail. In one session,
@@ -76,9 +76,8 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10536 entries** over **1298 distinct test commands**; both digits are derived, not typed
-(`## Doc numbers are derived`). A full uncapped run took 5m58s at 180 entries, a one-off
-figure.
+command, paid once per command, not once per entry. The manifest holds **10551 entries** over **1300 distinct test commands**; both digits are derived, not typed
+(`## Doc numbers are derived`).
 
 If a baseline times out, its failure reports whether the test leader was still running or
 had exited while a child kept a capture pipe open. It includes at most the first and last

@@ -29,11 +29,19 @@ done
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT
 
+# _conv_code <tree> <allow body>: the gate's modules and that allow file, without consumers.json.
+_conv_code() {
+  local mod
+  for mod in verify_workflow_conventions.py workflow_trigger_checks.py; do
+    install -D -m 0644 "${SCRIPTS}/${mod}" "$1/linux/scripts/${mod}"
+  done
+  printf '%s\n' "$2" > "$1/linux/scripts/workflow-conventions.allow"
+}
+
 # _conv_half <tree> <allow body>: every fake hub tree needs it, since a missing Python half fails the gate.
 _conv_half() {
-  install -D -m 0644 "${CONV}" "$1/linux/scripts/verify_workflow_conventions.py"
+  _conv_code "$1" "$2"
   install -D -m 0644 "${HUB_CONSUMERS}" "$1/.github/consumers.json"
-  printf '%s\n' "$2" > "$1/linux/scripts/workflow-conventions.allow"
 }
 
 _new_workflow_tree() {
@@ -48,7 +56,7 @@ _new_workflow_tree() {
 _root() {
   local d; d="$(_new_workflow_tree OxidANT root)"
   {
-    printf 'name: ci\non: push\npermissions:\n  contents: read\njobs:\n  build:\n'
+    printf 'name: ci\non: workflow_dispatch\npermissions:\n  contents: read\njobs:\n  build:\n'
     printf '    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n'
     case "$1" in
       broken)    printf '      - run: echo "${{ github.no_such_property }}"\n' ;;
@@ -159,7 +167,7 @@ _sc_tree() {  # <lint-shell.sh body>
   _conv_half "${d}" "$(cat "${HUB_ALLOW}")"
   printf '#!/usr/bin/env bash\n%s\n' "$1" > "${d}/linux/scripts/lint-shell.sh"
   chmod +x "${d}/linux/scripts/lint-shell.sh"
-  printf 'name: ci\non: push\npermissions:\n  contents: read\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - run: echo hello\n' \
+  printf 'name: ci\non: workflow_dispatch\npermissions:\n  contents: read\njobs:\n  build:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - run: echo hello\n' \
     > "${d}/.github/workflows/ci.yml"
   printf '%s' "${d}"
 }
@@ -204,7 +212,7 @@ _conv_root() {
 }
 
 _workflow_document_header() {
-  printf 'name: ci\non: %s\npermissions:\n  contents: read\njobs:\n' "${1:-push}"
+  printf 'name: ci\non: %s\npermissions:\n  contents: read\njobs:\n' "${1:-workflow_dispatch}"
 }
 
 _workflow_job_header() {
@@ -221,7 +229,7 @@ _workflow_missing_timeout_body() {
 }
 
 _workflow_run_body() {
-  _workflow_job_header "${2:-push}"
+  _workflow_job_header "${2:-workflow_dispatch}"
   printf '    runs-on: %s\n    timeout-minutes: 5\n    steps:\n      - run: echo hi%s\n' "$1" "${3:-}"
 }
 
@@ -249,7 +257,7 @@ _CONV_CLEAN="$(_workflow_upload_body 6 15 error)"
 
 # The same workflow with all three ramped conventions broken and nothing else.
 _CONV_RAMPED='name: ci
-on: push
+on: workflow_dispatch
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -332,7 +340,7 @@ t_assert_contains "$(t_out _typo "${ramped}")" "names unknown check(s): job-time
 t_case "a job that CALLS a reusable workflow is not asked for timeout-minutes"
 # GitHub rejects timeout-minutes on such a job.
 d="$(_conv_root OxidANT 'name: ci
-on: push
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
@@ -401,7 +409,7 @@ t_assert_contains "$(t_out _conv_at "${hub6}" "${ramped}")" "duplicate row"
 t_case "a workflow the parser cannot READ fails, and is not graded advisory"
 # The parser's subset stops at anchors and aliases, and [parse] never ramps.
 d="$(_conv_root OxidANT 'name: ci
-on: push
+on: workflow_dispatch
 permissions: &p
   contents: read
 jobs:
@@ -414,7 +422,7 @@ t_assert_eq "1" "$(t_rc _conv "${d}")" \
   "unarmed is exactly when an unreadable workflow would otherwise pass as clean"
 _out="$(t_out _conv "${d}")"
 t_assert_contains "${_out}" "[parse]"
-t_assert_contains "${_out}" "NONE of the six conventions was graded over it"
+t_assert_contains "${_out}" "NONE of the eight conventions was graded over it"
 
 t_case "a root with no .github refuses rather than reporting green over nothing"
 empty="$(mktemp -d "${_work}/empty.XXXXXX")"
@@ -450,13 +458,13 @@ t_assert_fails grep -q -F -e '[job-timeout]' <<<"${_out}" \
 
 t_case "a flow sequence is READ, so a banned label inside one cannot hide"
 # Read as one opaque string, `[ubuntu-latest]` would slip past the runner ban.
-d="$(_conv_root OxidANT "$(_workflow_run_body '[ubuntu-latest]' '[push, pull_request]')")"
+d="$(_conv_root OxidANT "$(_workflow_run_body '[ubuntu-latest]' '[workflow_dispatch, workflow_call]')")"
 t_assert_eq "1" "$(t_rc _p "${d}")"
 t_assert_contains "$(t_out _p "${d}")" "runner label 'ubuntu-latest'"
 
 t_case "a flow MAPPING is read too, jobs and all"
 d="$(_conv_root OxidANT 'name: ci
-on: push
+on: workflow_dispatch
 permissions: {contents: read}
 jobs: {build: {runs-on: ubuntu-latest, timeout-minutes: 5, steps: [{run: echo hi}]}}')"
 t_assert_eq "1" "$(t_rc _p "${d}")"
@@ -478,7 +486,7 @@ t_assert_contains "${_out}" "no YAML at all"
 
 t_case "a line the walk never reached is a refusal, not a shorter document"
 # What the walk leaves behind was graded by nothing; here a mis-indented key has no parent.
-d="$(_conv_root OxidANT "$(_workflow_run_body ubuntu-24.04 push $'\n trailing: indented past the top level and under nothing')")"
+d="$(_conv_root OxidANT "$(_workflow_run_body ubuntu-24.04 workflow_dispatch $'\n trailing: indented past the top level and under nothing')")"
 t_assert_eq "1" "$(t_rc _p "${d}")"
 t_assert_contains "$(t_out _p "${d}")" "outside the document the walk read"
 
@@ -497,8 +505,7 @@ t_assert_contains "$(t_out _off "${ramped}")" "advisory artifact-error,job-timeo
 t_case "a consumers.json that cannot be READ fails; the typo check may not switch itself off"
 # An empty set here would silently disable the allow file's repo-column check.
 nocons="$(mktemp -d "${_work}/nocons.XXXXXX")"
-install -D -m 0644 "${CONV}" "${nocons}/linux/scripts/verify_workflow_conventions.py"
-printf '%s\n' "${_CEIL}" > "${nocons}/linux/scripts/workflow-conventions.allow"
+_conv_code "${nocons}" "${_CEIL}"
 t_assert_eq "1" "$(t_rc _conv_at "${nocons}" "${clean_root}")"
 t_assert_contains "$(t_out _conv_at "${nocons}" "${clean_root}")" "cannot read"
 
