@@ -20,7 +20,7 @@ DOCS = REPO_ROOT / "docs"
 SECTION_SIGN = "§"
 
 # Root-level Markdown that participates in the cross-reference graph.
-ROOT_DOCS = ("README.md", "AGENTS.md", "CHANGELOG.md")
+ROOT_DOCS = ("README.md", "AGENTS.md", "CHANGELOG.md", "BACKLOG.md")
 
 # Dated records skip the anchor and section checks (rewriting them would falsify them); their links are still checked.
 ARCHIVE_MARKERS = ("archive",)
