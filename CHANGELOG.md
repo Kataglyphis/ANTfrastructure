@@ -28,6 +28,11 @@
 - `lib/emsdk-pin.sh` checks the commit, version, release and node, fetches each archive through `download_verified_file`, and runs `emsdk install` with `EMSDK_KEEP_DOWNLOADS=1` behind a refused proxy. `20-fetch.sh` loses its unchecked `emsdk install latest || true` fallback; `40-build-wasm.sh` refuses to start without the pinned SDK and passes `--emsdk_version`.
 - `bump_versions.py` gains `spec_ort_emsdk`, held with `ONNXRUNTIME_VERSION`. New suite `test-emsdk-pin.sh`; 16 mutants bite.
 
+## 2026-12-16 — `:latest-esp` installs Xtensa Rust 1.100.0.0
+
+- `ESP_RUST_TOOLCHAIN_VERSION` goes from 1.97.0.0 to 1.100.0.0, by owner decision: the esp-hal crates a firmware
+  lock now resolves (esp-sync 0.4, xtensa-lx-rt 0.24) need Rust 1.100. The SBOM and both licence pages follow.
+
 ## 2026-12-16 — Renovate clones submodules for every repository
 
 - The shared preset (`default.json`) sets `cloneSubmodules`, by owner decision: a consumer lock that reads a package by path from a submodule (OmniAccelerANT's `pubspec.lock` from ANThology, its firmware `Cargo.lock` files from OxidANT) failed Renovate's artifact update without it. The hub's own `.github/renovate.json` drops its copy and takes the preset's.

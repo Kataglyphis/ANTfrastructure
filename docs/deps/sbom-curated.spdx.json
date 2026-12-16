@@ -1224,7 +1224,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Xtensa-Rust-the-esp-toolchain-with-its-LLVM-and-8068a12b",
       "name": "Xtensa Rust, the `esp` toolchain, with its LLVM and GCC (`/opt/esp32/rustup`)",
-      "versionInfo": "1.97.0.0",
+      "versionInfo": "1.100.0.0",
       "downloadLocation": "https://github.com/esp-rs/rust-build",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
@@ -1232,7 +1232,7 @@
       "licenseConcluded": "Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1",
       "copyrightText": "NOASSERTION",
       "comment": "Image section: Linux Images / Test runtimes (Dockerfile.package)",
-      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source, same-licence | Corresponding source required. Upstream: https://github.com/esp-rs/rust-build at 1.97.0.0"
+      "licenseComments": "Obligations: keep-notice, include-text, state-changes, notice-file, offer-source, same-licence | Corresponding source required. Upstream: https://github.com/esp-rs/rust-build at 1.100.0.0"
     },
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-ESP-IDF-and-its-esp32s3-tools-opt-esp-idf-opt-e-053fc8f0",
