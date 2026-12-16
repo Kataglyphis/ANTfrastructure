@@ -10,7 +10,7 @@ import subprocess
 import sys
 from collections.abc import Iterable
 
-# fnmatch's * crosses /, so "linux/scripts/tests/*" covers the whole tree.
+# The owner's list: Dockerfiles, hooks, workflows, gates and their harness; a suite, recipe or quality list is not on it.
 RISKY_PATTERNS = (
     "Dockerfile*",
     "*/Dockerfile",
@@ -26,11 +26,14 @@ RISKY_PATTERNS = (
     "linux/scripts/pr-verdict.sh",
     "linux/scripts/pr_risk.py",
     "linux/scripts/lib/needs-verdict.sh",
-    "linux/scripts/tests/*",
+    "linux/scripts/lib/code-quality.sh",
+    "linux/scripts/verify[-_]*.sh",
+    "linux/scripts/verify[-_]*.py",
+    "linux/scripts/lint-*.sh",
+    "linux/scripts/tests/run-tests.sh",
+    "linux/scripts/tests/test-harness.sh",
     "docs/scripts/verify_*.py",
-    "docs/scripts/mutations.json",
-    "*.allow",
-    "*.census",
+    "docs/scripts/mutation_*.py",
 )
 
 # The linux-x64.yml jobs a risky pull request must show green; a skipped one proved nothing.
