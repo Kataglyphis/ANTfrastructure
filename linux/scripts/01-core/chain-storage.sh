@@ -76,6 +76,25 @@ _chain_preflight_reclaim() {
   return 0
 }
 
+# <arches>: the stage cost before the runtime lane; a run that builds gpu or earlier pays more per arch.
+_chain_preflight_stage_gb() {
+  local per_arch need
+  case "${FROM_STAGE}" in base|compiler|sdk|gpu) per_arch=60 ;; *) per_arch=40 ;; esac
+  need=$(( $1 * per_arch )); [ "${need}" -ge 60 ] || need=60
+  printf '%s' "${need}"
+}
+
+# Read-only: 0 when free disk covers the preflight's whole-run number, so a caller may start this run beside other work.
+_chain_disk_check() {
+  local n free need
+  n="$(arch_list_to_words "${TARGET_ARCHES}" | wc -w)"; [ "${n}" -ge 1 ] || n=1
+  need="$(_chain_preflight_total_gb "$(_chain_preflight_stage_gb "${n}")")"
+  free="$(_disk_guard_free_gb "${BUILDKIT_CACHE_DIR:-${HOME:-/root}/.cache/kata-buildcache}")"
+  log "disk-check: ${free:-?}G free, ~${need}G needed for ${TARGET_ARCHES} from-stage ${FROM_STAGE}"
+  # Unknown free space counts as none: the caller then waits instead of guessing.
+  [ "${free:-0}" -ge "${need}" ] || return 3
+}
+
 _chain_disk_preflight() {
   [ "${DISK_PREFLIGHT:-1}" = "1" ] || return 0
   # The runtime stage also fills RUNTIME_CONTEXT_ROOT, so measure that filesystem too.
@@ -83,14 +102,13 @@ _chain_disk_preflight() {
   local rt_free_gb
   rt_free_gb="$(_disk_guard_free_gb "${rt_root}")"
   local bc_dir="${BUILDKIT_CACHE_DIR:-${HOME:-/root}/.cache/kata-buildcache}"
-  local free_gb n_arch per_arch need_gb bc_gb free_now trimmed
+  local free_gb n_arch need_gb bc_gb free_now trimmed
   # The cache dir's own filesystem: its parent is the wrong device when the cache is a mount.
   free_gb="$(_disk_guard_free_gb "${bc_dir}")"
   [ -n "${free_gb}" ] || free_gb="$(_disk_guard_free_gb /)"
   [ -n "${free_gb}" ] || return 0
   n_arch="$(arch_list_to_words "${TARGET_ARCHES}" | wc -w)"; [ "${n_arch}" -ge 1 ] || n_arch=1
-  case "${FROM_STAGE}" in base|compiler|sdk|gpu) per_arch=60 ;; *) per_arch=40 ;; esac
-  need_gb=$(( n_arch * per_arch )); [ "${need_gb}" -ge 60 ] || need_gb=60
+  need_gb="$(_chain_preflight_stage_gb "${n_arch}")"
   # || true: du fails on a never-built host, and the size is only advisory.
   bc_gb="$(du -sBG "${bc_dir}" 2>/dev/null | cut -f1 | tr -dc '0-9' || true)"
 

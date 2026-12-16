@@ -21,15 +21,15 @@ Every compiler uses sccache, GCC included.
 | Linux riscv64 | as amd64 | as amd64 | as amd64; the riscv64 release is pinned too | as amd64 |
 | Windows amd64 | dufs WebDAV server, port 5000 | `Set-SccacheS3Level.ps1` | `Install-NewHost.ps1` | `Test-HostSetup.ps1` reports the level reachable |
 | Build containers | the cache mount | the host's key file, as a BuildKit secret | the image | the RUN log prints `sccache-s3-check| ok` |
-| Local container runs (`run-in-ci-image.sh`) | the named volume `<checkout>-sccache` | the host's key file, mounted at `/run/secrets/sccache_s3` | the image | the start line reads `S3 level on`; the run ends with `sccache-s3-check| ok` |
+| Local container runs (`run-in-ci-image.sh`) | the named volume `<checkout>-sccache` | with `KATAGLYPHIS_SCCACHE_S3=on`, the host's key file at `/run/secrets/sccache_s3` | the image | the start line reads `S3 level on`; the run ends with `sccache-s3-check| ok` |
 
 Windows on Arm is not covered by this page yet.
 
 ## Local container runs
 
-`linux/scripts/run-in-ci-image.sh` gives every local run both levels without a flag. Level 0 is the named volume `<checkout directory, lowercased>-sccache` at `SCCACHE_DIR`, unless the caller mounts its own there. Level 1 comes from the host's key file whenever it exists: the runner mounts it, starts the server with the level, and drains the uploads when the command ends. Cargo reaches the cache too, since `RUSTC_WRAPPER` points at the guarded launcher.
+`linux/scripts/run-in-ci-image.sh` gives every local run level 0, and level 1 when asked, since CI has no level 1 and a server the runner starts changes what a cache test sees. Level 0 is the named volume `<checkout directory, lowercased>-sccache` at `SCCACHE_DIR`, unless the caller mounts its own there. With `KATAGLYPHIS_SCCACHE_S3=on` level 1 comes from the host's key file: the runner mounts it, starts the server with the level, and drains the uploads when the command ends. Cargo reaches the cache too, since `RUSTC_WRAPPER` points at the guarded launcher.
 
-The first line on stderr names what the run got: `sccache: disk level volume <name> at /var/cache/sccache (default), S3 level on (key file …)`. `--no-s3-level` or `KATAGLYPHIS_SCCACHE_S3=off` leaves level 1 out, and `--no-sccache-volume` leaves the volume out. A key file that is not mode 600 fails the run. Through wslc on a Windows host level 1 is off, and the line says why. The C++ consumers' wrappers need only the hub pin bump. The options are in [`shared-script-libraries.md`](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image).
+The first line on stderr names what the run got: `sccache: disk level volume <name> at /var/cache/sccache (default), S3 level off (as in CI; …)`. `--secret-file` asks for level 1 too; `--no-s3-level` or `KATAGLYPHIS_SCCACHE_S3=off` leaves it out, and `--no-sccache-volume` leaves the volume out. A key file that is not mode 600 fails the run. Through wslc on a Windows host level 1 is off, and the line says why. The C++ consumers' wrappers need only the hub pin bump. The options are in [`shared-script-libraries.md`](shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image).
 
 ## Set up a Linux host
 

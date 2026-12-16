@@ -1433,15 +1433,12 @@ from `ci-image-ref.sh`. The checkout is mounted at `/workspace`, and every direc
 `safe.directory`. The engine is `nerdctl` when present, else `docker`; under nerdctl the run adds
 `--security-opt apparmor=unconfined`. `--image REF` replays an explicit image; record proof with a digest.
 
-`--secret-file FILE` mounts the sccache key file read-only at `/run/secrets/sccache_s3`, where the image's compile launcher reads the S3 level. The file must be mode 600. The command then runs in a subshell and the run ends with `/opt/scripts/core/sccache-s3-level.sh drain`, so the uploads the server still queues reach the bucket before the container exits; a failed drain fails the run. With the level on, the container first starts the sccache server with it. A server that the first compile autostarts has no S3 level, and the drain would fail the run. `tests/test-run-in-ci-image-secret.sh` covers the mount, the drain and both refusals over a fake engine.
+`--secret-file FILE` (mode 600) mounts the sccache key file read-only at `/run/secrets/sccache_s3`, where the image's compile launcher reads it. The container first starts the sccache server with the level, since one the first compile autostarts has none. The command runs in a subshell and `/opt/scripts/core/sccache-s3-level.sh drain` ends the run, so queued uploads reach the bucket; a failed drain fails the run. `tests/test-run-in-ci-image-secret.sh` covers it over a fake engine.
 
-**Both sccache levels by default** ([the standard](sccache-standard.md#local-container-runs)). Without `--secret-file` the runner mounts the host's key file the same way when it exists. That is `KATAGLYPHIS_SCCACHE_S3_FILE`, else `${XDG_CONFIG_HOME:-~/.config}/kataglyphis/sccache-s3.env`. A key file that is not mode 600 fails the run. `--no-s3-level` or `KATAGLYPHIS_SCCACHE_S3=off` leaves it out, and `--secret-file` with `--no-s3-level` is refused. Through wslc the key file is skipped and the start line says why. With no caller volume at `SCCACHE_DIR` (default `/var/cache/sccache`), the named volume `<checkout directory, lowercased>-sccache` is mounted there. `--no-sccache-volume` leaves it out. Without a caller's `--env RUSTC_WRAPPER=…`, the container points `RUSTC_WRAPPER` at the guarded launcher. It takes the image's `/opt/scripts/core/sccache-launcher.sh`, else the checkout's `third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh`, else none. cc-rs wraps only a wrapper named `sccache`, so a build script's C compiles stay direct. `KATAGLYPHIS_IN_CONTAINER=1` reaches the run unless the caller passes its own. One stderr line names all of it, beginning `run-in-ci-image.sh: sccache: disk level …, S3 level on|off (<reason>)`. `tests/test-run-in-ci-image-defaults.sh` covers the defaults.
+**The disk level by default, the S3 level when asked** ([the standard](sccache-standard.md#local-container-runs)). The S3 level is off unless `KATAGLYPHIS_SCCACHE_S3=on`: CI has none, and a server the runner starts changes what a cache test sees. `on` mounts the host's key file like `--secret-file`. That is `KATAGLYPHIS_SCCACHE_S3_FILE`, else `${XDG_CONFIG_HOME:-~/.config}/kataglyphis/sccache-s3.env`. A key file that is not mode 600 fails the run. `--no-s3-level` or `KATAGLYPHIS_SCCACHE_S3=off` leaves it out, and `--secret-file` with `--no-s3-level` is refused. Through wslc the key file is skipped and the start line says why. With no caller volume at `SCCACHE_DIR` (default `/var/cache/sccache`), the named volume `<checkout directory, lowercased>-sccache` is mounted there. `--no-sccache-volume` leaves it out. Without a caller's `--env RUSTC_WRAPPER=…`, the container points `RUSTC_WRAPPER` at the guarded launcher. It takes the image's `/opt/scripts/core/sccache-launcher.sh`, else the checkout's `third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh`, else none. cc-rs wraps only a wrapper named `sccache`, so a build script's C compiles stay direct. `KATAGLYPHIS_IN_CONTAINER=1` reaches the run unless the caller passes its own. One stderr line names all of it, beginning `run-in-ci-image.sh: sccache: disk level …, S3 level on|off (<reason>)`. `tests/test-run-in-ci-image-defaults.sh` covers the defaults.
 
-`MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'` are exported by the script rather
-than documented for the reader: from Git Bash, MSYS rewrites anything that looks
-like a POSIX path into a Windows one, destroys every `-v`/`-w` argument, and
-fails with "expected an absolute path". A note nobody reads is how that keeps
-being rediscovered.
+The script exports `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'`: from Git Bash, MSYS rewrites
+POSIX-looking paths into Windows ones and breaks every `-v`/`-w` argument ("expected an absolute path").
 
 **On a Windows host the Linux images run in WSL containers.** Without `--engine`, Git Bash runs the image in
 wslc when `wslc.exe --version` answers; a WSL distro tries its own engine first
@@ -1468,21 +1465,20 @@ bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . \
   --volume myrepo-cargo-registry:/usr/local/cargo/registry -- cargo test --locked
 ```
 
-A new named volume belongs to root. When the run has another user (`--user`, or the image's own user
-when no `--user` is given), the helper first starts one short container as root that hands each
-volume's directory to that user; only the directory, not what an earlier run under another user left
-in it. Without `--user` it reads the image's user from the local copy and pulls the image first when
-there is none. A value that is not `NAME:/absolute/path`, or carries a comma or a mount option, is
+A new named volume belongs to root, so for a run under another user (`--user`, or the image's own)
+one short root container first hands each volume's directory, not its contents, to that user. The
+image's user comes from the local copy, pulled first when missing. A value that is not `NAME:/absolute/path`, or carries a comma or a mount option, is
 refused before any engine call, and so is an `--env` without `=`. `--privileged` is passed on as it
 is; the consumers' CI lanes run privileged, so a local run that should match them asks for it.
 
-**Under a rootless engine on Linux** the helper runs as root without being asked: when the engine's
-`info` reports `rootless` and no `--user` was given, it passes `--user 0:0` and
-`TAR_OPTIONS=--no-same-owner`
-([`linux-build-basics.md` § A lane under a rootless engine …](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root)
-has the two failures behind that). An explicit `--user` is kept, and so is a `TAR_OPTIONS` the caller
-passes with `--env`. Docker on a CI runner and wslc on Windows are not rootless in this sense.
-They keep the image's user.
+**Under a rootless engine on Linux the command runs as the image's user, as in CI.** Only the
+container's root maps to the host user, so only root can write the bind mount, and a refusal test
+never refuses for root. Without `--user` the container starts as root with the checkout at
+`/host-checkout`, copies it to `/workspace` for the image's user and runs the command as that user
+through `setpriv`. Every file whose ctime then changed goes back; deletions do not. A root image, or
+`--user 0:0`, runs as root on the bind mount with `TAR_OPTIONS=--no-same-owner`
+([why](linux-build-basics.md#a-lane-under-a-rootless-engine-on-a-linux-host-runs-as-root)). A caller's
+`--user` and `TAR_OPTIONS` are kept.
 
 `--memory SIZE` (`12g`) and `--cpus N` (`6`, `2.5`) cap the container. Without them, `RUN_IN_CI_IMAGE_MEMORY`
 and `RUN_IN_CI_IMAGE_CPUS` from the environment do. The swap limit equals the memory limit, so a container at its cap
@@ -1492,12 +1488,13 @@ A malformed value is refused before any engine call. The stderr line names the c
 The runner exits with the engine's status, so a run killed at its cap exits 137.
 
 **How old the image is.** Every run prints one line on stderr before the command starts:
-`run-in-ci-image.sh: image <ref>, local copy created <date>`, or `no local copy; the engine pulls it`.
+`run-in-ci-image.sh: image <ref>, local copy created <date>, digest <sha256>`, or `no local copy; the engine pulls it`.
 A month-old local `:latest` without GTK 4 once looked like broken code. The line is on stderr, so
-the command's stdout stays the command's. A local copy older than `RUN_IN_CI_IMAGE_MAX_AGE_DAYS` (default 7) is pulled
-again for the run's platform before the run, since a three-week-old copy once graded a branch with another toolchain
-than CI's. `0` keeps any local copy; a failed pull warns and runs the old copy, so an offline host still builds.
-`test-run-in-ci-image-age.sh` holds both over a fake engine.
+the command's stdout stays the command's. CI pulls the tag on every run, so the runner pulls when the
+registry's manifest (`manifest inspect`) no longer names the local digest. Without an answer, a copy
+older than `RUN_IN_CI_IMAGE_MAX_AGE_DAYS` (default 7) is pulled: a three-week-old copy once graded a
+branch with another toolchain. `0` asks nothing and keeps any local copy; a failed pull warns and runs
+the old copy. `test-run-in-ci-image-age.sh` holds it over a fake engine.
 
 Not covered: bind mounts beyond the checkout and the hub scripts, devices (`--device`), GPU flags and
 a network other than the default. Tests: `proof_workflow_tests.py` with an engine that records its

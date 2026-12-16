@@ -7,6 +7,8 @@ ARG BASE_IMAGE=local/kataglyphis:windows-media
 # '1' on the rocm lane only (Build-Buildkit.ps1): the last FROM then takes rocm-1, else rocm-0 = app.
 ARG TORCH_ROCM=0
 FROM ${BASE_IMAGE} AS app
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 # Synced by sync_versions.py; Build-Buildkit.ps1 passes the commit the ref points at now.
 ARG APP_REF=develop
@@ -32,6 +34,7 @@ ENV TORCH_APP_DIR="C:\opt\OrchestrANT"
 
 # rocm only, on BASE_IMAGE not app, so an APP_REF move never re-runs it; see docs/windows-rocm.md § PyTorch on the rocm lane (torch stage).
 FROM ${BASE_IMAGE} AS torch-rocm-wheels
+ARG FRESH_RUN_ID
 SHELL ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $PSNativeCommandUseErrorActionPreference = $false;"]
 # The cache endpoints are the RUNs' secret mounts, which no history records; see docs/windows-build-resources.md § What the published image carries.
 ARG SCCACHE_LOG="warn"
