@@ -316,7 +316,7 @@ function Get-ClangClToolsetEnvironment {
     [OutputType([hashtable])]
     param([Parameter(Mandatory)][string]$Label, [string]$ClangCl = (Get-Command clang-cl.exe -ErrorAction Stop).Source)
     $root = Split-Path (Split-Path $ClangCl -Parent) -Parent
-    $versions = @(Get-ChildItem -LiteralPath (Join-Path $root 'lib\clang') -Directory -ErrorAction SilentlyContinue)
+    $versions = @(Get-ChildItem -LiteralPath (Join-Path $root lib clang) -Directory -ErrorAction SilentlyContinue)
     if ($versions.Count -ne 1) { throw "${Label}: $ClangCl needs one resource directory under $root\lib\clang, found $($versions.Count)" }
     return @{ LLVMInstallDir = $root; LLVMToolsVersion = $versions[0].Name }
 }

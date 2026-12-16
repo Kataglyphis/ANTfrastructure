@@ -63,6 +63,7 @@
 - The owner accepted ml64 (MLAS amd64) and nvcc's host `cl` as the two MSVC tools left. `docs/windows-clang-cl.md § The two MSVC tools left` names the probe that reopens each.
 - Flutter builds the Flet client through CMake's Visual Studio generator with no toolset, so `flet.exe` and its plugins were MSVC's. A CMake `CMAKE_GENERATOR_TOOLSET` is ignored when the caller passes `-G`, and a `Directory.Build.props` loses to the generated project's own `PlatformToolset`. `Install-FletClient.ps1` now writes a `Directory.Build.rsp` with `/p:PlatformToolset=ClangCL`, a global property, and hands MSBuild the image's LLVM. A probe (`Test-VsGeneratorClangCl.ps1`) showed the plain build Rich and the rsp build Rich-free, compiled by the image's clang-cl and linked by lld-link. `Get-ClangClToolsetEnvironment`, CPython's LLVM lookup, moved to `WindowsTargetArch.Common.psm1` for it.
 - The media merge stage mounted `Build-TargetSdistWheel.ps1` without `WindowsSdistCompiler.Common.psm1`, which the cross-wheel change made it import. The module-closure suite caught it before a chain ran; `buildmods` now copies the module.
+- `Build.GstreamerSccacheShim` and `SourceBuild.ClangToolchainRouting` failed five tests on Linux, where the Linux mutation shards run them: they built paths with `\`. They use `Join-Path` now, and `Get-ClangClToolsetEnvironment` joins `lib` and `clang` as two parts; their 13 mutants bite on Linux.
 
 ## 2026-12-14 — clang-cl everywhere: cargo, meson and torchvision
 

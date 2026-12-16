@@ -48,27 +48,28 @@ exit 0
 
     It 'builds link and lib shims for lld-link and llvm-lib beside the named clang-cl, and refuses a half LLVM (mutation)' {
         Invoke-InTestDir { param($d)
-            $llvm = New-Item -ItemType Directory -Path "$d\llvm"
-            Set-Content -LiteralPath "$llvm\builder.ps1" -Value '[IO.File]::WriteAllText(("$args" -replace ''.*/Fe(\S+).*'', ''$1''), ''exe''); exit 0'
-            $null = New-Item -ItemType File -Path "$llvm\lld-link.exe", "$llvm\llvm-lib.exe"
-            New-LlvmLinkerShim -ClangCl "$llvm\builder.ps1" -OutDir "$d\shim" 6>$null
-            Assert-True ([IO.File]::ReadAllText("$d\shim\link-shim.c").Contains('command[] = L"\"' + ("$llvm\lld-link.exe" -replace '\\', '\\') + '\""')) 'link.exe runs lld-link'
-            Assert-True ([IO.File]::ReadAllText("$d\shim\lib-shim.c").Contains('command[] = L"\"' + ("$llvm\llvm-lib.exe" -replace '\\', '\\') + '\""')) 'lib.exe runs llvm-lib'
-            Assert-True ((Test-Path "$d\shim\link.exe") -and (Test-Path "$d\shim\lib.exe")) 'both shims built'
-            Remove-Item -LiteralPath "$llvm\llvm-lib.exe"
-            Assert-Throws -MessagePattern 'no llvm-lib\.exe beside' { New-LlvmLinkerShim -ClangCl "$llvm\builder.ps1" -OutDir "$d\shim2" 6>$null }
+            $llvm = (New-Item -ItemType Directory -Path (Join-Path $d llvm)).FullName
+            Set-Content -LiteralPath (Join-Path $llvm builder.ps1) -Value '[IO.File]::WriteAllText(("$args" -replace ''.*/Fe(\S+).*'', ''$1''), ''exe''); exit 0'
+            $null = New-Item -ItemType File -Path (Join-Path $llvm lld-link.exe), (Join-Path $llvm llvm-lib.exe)
+            New-LlvmLinkerShim -ClangCl (Join-Path $llvm builder.ps1) -OutDir (Join-Path $d shim) 6>$null
+            Assert-True ([IO.File]::ReadAllText((Join-Path $d shim link-shim.c)).Contains('command[] = L"\"' + ((Join-Path $llvm lld-link.exe) -replace '\\', '\\') + '\""')) 'link.exe runs lld-link'
+            Assert-True ([IO.File]::ReadAllText((Join-Path $d shim lib-shim.c)).Contains('command[] = L"\"' + ((Join-Path $llvm llvm-lib.exe) -replace '\\', '\\') + '\""')) 'lib.exe runs llvm-lib'
+            Assert-True ((Test-Path (Join-Path $d shim link.exe)) -and (Test-Path (Join-Path $d shim lib.exe))) 'both shims built'
+            Remove-Item -LiteralPath (Join-Path $llvm llvm-lib.exe)
+            Assert-Throws -MessagePattern 'no llvm-lib\.exe beside' { New-LlvmLinkerShim -ClangCl (Join-Path $llvm builder.ps1) -OutDir (Join-Path $d shim2) 6>$null }
         }
     }
 
     It 'fails a module MSVC''s linker wrote, and a build with no module (mutation)' {
         Invoke-InTestDir { param($d)
-            $lib = (New-Item -ItemType Directory -Path "$d\build\lib\pkg").FullName
-            Assert-Throws -MessagePattern 'X: no \*\.pyd under' { Assert-LldLinkedModule -BuildDir "$d\build" -Label X }
-            New-TestStubPeFile -Path "$lib\a.pyd"
-            New-TestStubPeFile -Path "$lib\b.pyd" -Rich
-            Assert-Throws -MessagePattern "X: MSVC's linker built b\.pyd" { Assert-LldLinkedModule -BuildDir "$d\build" -Label X 6>$null }
-            Remove-Item -LiteralPath "$lib\b.pyd"
-            Assert-LldLinkedModule -BuildDir "$d\build" -Label X 6>$null
+            $build = Join-Path $d build
+            $lib = (New-Item -ItemType Directory -Path (Join-Path $build lib pkg)).FullName
+            Assert-Throws -MessagePattern 'X: no \*\.pyd under' { Assert-LldLinkedModule -BuildDir $build -Label X }
+            New-TestStubPeFile -Path (Join-Path $lib a.pyd)
+            New-TestStubPeFile -Path (Join-Path $lib b.pyd) -Rich
+            Assert-Throws -MessagePattern "X: MSVC's linker built b\.pyd" { Assert-LldLinkedModule -BuildDir $build -Label X 6>$null }
+            Remove-Item -LiteralPath (Join-Path $lib b.pyd)
+            Assert-LldLinkedModule -BuildDir $build -Label X 6>$null
         }
     }
 
