@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
 # Fixture paths use ${D} so the doc-links gate does not read them as code pointers; see docs/writing-docs.md#how-the-gate-checks-it-doc-moves
 set -u
-TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${TESTS_DIR}/test-harness.sh"
-t_private_tmpdir
-PY="${PREFLIGHT_PYTHON:-python3}"
-D='docs/'
+source "$(dirname "${BASH_SOURCE[0]}")/doc-gate-fixture.sh"
 TODAY=2027-01-01
 # b.md moved into a.md: the stub keeps the one anchor consumers link and a date inside the window.
 STUB_OK='<!-- moved-to: a.md; until: 2027-02-01 -->\n# Moved\n\nSee [Alpha](a.md).\n\n| Old section | New home |\n| --- | --- |\n| <a id="sec"></a>Sec | [One](a.md#one) |\n'
@@ -17,7 +13,7 @@ _fixture() {
   # The gates find the hub as two levels above themselves, and import these beside them.
   for s in docs/scripts/verify_doc_moves.py docs/scripts/verify_doc_links.py docs/scripts/consumer_doc_links.py \
            linux/scripts/gate_scope.py linux/scripts/quality_allow.py; do
-    cp "${TESTS_DIR}/../../../${s}" "${d}/tools/gate/"
+    cp "${REPO_ROOT}/${s}" "${d}/tools/gate/"
   done
   printf '{"consumers": []}\n' > "${d}/.github/consumers.json"
   printf '%sb.md | Ant\n%sb.md#sec | Bee\n' "${D}" "${D}" > "${d}/tools/gate/consumer-doc-links.txt"

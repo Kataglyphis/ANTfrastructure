@@ -13,7 +13,7 @@ trap 'rm -rf "${_work}"' EXIT
 unset PREPUSH_MUTATION_JOBS
 _root="${_work}/root"
 _ARGV="${_work}/argv.txt"
-mkdir -p "${_root}/docs/scripts" "${_work}/bin"
+mkdir -p "${_root}/docs/scripts" "${_work}/bin" "${_work}/hooktmp"
 
 cat > "${_work}/bin/git" <<'STUB'
 #!/usr/bin/env bash
@@ -37,7 +37,7 @@ printf 'import os, sys\nopen(os.environ["HOOK_TEST_ARGV"] + ".cheap", "a").write
 _run_hook() {  # <staleness rc> <gate rc>; prints the hook's output then rc=<n>
   local _o _rc
   rm -f "${_ARGV}" "${_ARGV}.cheap"
-  _o="$(PATH="${_work}/bin:${PATH}" HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" \
+  _o="$(PATH="${_work}/bin:${PATH}" TMPDIR="${_work}/hooktmp" HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" \
         HOOK_TEST_STALE_RC="${1:-0}" HOOK_TEST_GATE_RC="${2:-0}" bash "${HOOK}" 2>&1 </dev/null)"; _rc=$?
   printf '%s\nrc=%s\n' "${_o}" "${_rc}"
 }
@@ -61,6 +61,7 @@ t_assert_eq "docnumbers comments" "$(tr '\n' ' ' < "${_ARGV}.cheap" | sed 's/ $/
 _out="$(HOOK_TEST_DOCS_RC=1 _run_hook 0 0)"
 t_assert_contains "${_out}" "rc=1"
 t_assert_contains "${_out}" "derived doc numbers are STALE"
+t_assert_eq "" "$(ls -A "${_work}/hooktmp")" "a refused push leaves no hook log behind"
 t_assert_eq "0" "$(_calls)" "no mutation runs after a cheap refusal"
 _out="$(HOOK_TEST_COMMENT_RC=1 _run_hook 0 0)"
 t_assert_contains "${_out}" "rc=1"
@@ -116,9 +117,11 @@ t_assert_contains "$(_call 2)" "--jobs 1"
 t_case "the gate grades each pushed ref from the tip git hands the hook"
 _zero=0000000000000000000000000000000000000000
 _push() {  # <remote sha> [<local sha>]: one pushed ref on stdin, as git writes it
-  rm -f "${_ARGV}"
-  printf 'refs/heads/develop %s refs/heads/develop %s\n' "${2:-abc123}" "$1" | PATH="${_work}/bin:${PATH}" \
-    HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" HOOK_TEST_STALE_RC=0 HOOK_TEST_GATE_RC=0 \
+  printf 'refs/heads/develop %s refs/heads/develop %s\n' "${2:-abc123}" "$1" | _push_refs
+}
+_push_refs() {  # stdin: the pushed refs, as git writes them
+  rm -f "${_ARGV}" "${_ARGV}.cheap"
+  PATH="${_work}/bin:${PATH}" HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" HOOK_TEST_STALE_RC=0 HOOK_TEST_GATE_RC=0 \
     bash "${HOOK}" 2>&1
 }
 _push 1282f76d >/dev/null
@@ -136,12 +139,18 @@ t_assert_contains "${_out}" "rc=1" "git rejects this push anyway, after the proo
 t_assert_contains "${_out}" "refused before any proof"
 t_assert_eq "0" "$(_calls)"
 
-t_case "a deleted ref proves nothing, and every other pushed ref is graded"
-_push 1282f76d "${_zero}" >/dev/null
-t_assert_eq "1" "$(_calls)" "only the staleness pass"
-rm -f "${_ARGV}"
-printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/b bbb refs/heads/b 2222bbbb\n' | PATH="${_work}/bin:${PATH}" \
-  HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" HOOK_TEST_STALE_RC=0 HOOK_TEST_GATE_RC=0 bash "${HOOK}" >/dev/null 2>&1
+t_case "a deletion-only push runs no gate, and a mixed push runs them all"
+_out="$(_push 1282f76d "${_zero}"; echo "rc=$?")"
+t_assert_contains "${_out}" "rc=0"
+t_assert_contains "${_out}" "deletes only, no gate to run"
+t_assert_eq "0" "$(_calls)" "a deletion ships no code, so a stale derived number must not block it"
+t_assert_fails test -e "${_ARGV}.cheap"
+printf 'refs/heads/gone %s refs/heads/gone 1282f76d\nrefs/heads/a aaa refs/heads/a 1282f76d\n' "${_zero}" | _push_refs >/dev/null
+t_assert_eq "docnumbers comments" "$(tr '\n' ' ' < "${_ARGV}.cheap" | sed 's/ $//')" "a deletion beside an update still runs the cheap checks"
+t_assert_eq "--push-range 1282f76d...aaa" "$(_call 2 | grep -o -e '--push-range [^ ]*')" "and grades only the updated ref"
+
+t_case "every pushed ref that is not a deletion is graded"
+printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/b bbb refs/heads/b 2222bbbb\n' | _push_refs >/dev/null
 t_assert_contains "$(_call 2)" "--push-range 1282f76d...aaa --push-range 2222bbbb...bbb" "the first ref alone would leave the second unproved"
 
 t_case "git's hook environment never reaches a gate"

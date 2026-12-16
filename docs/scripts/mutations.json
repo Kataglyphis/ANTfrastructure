@@ -2146,8 +2146,8 @@
  {
   "id": "mutations.workspace-cleanup",
   "target": "docs/scripts/mutation_workspace.py",
-  "find": "            for root in roots:\n                shutil.rmtree(root, ignore_errors=True)",
-  "replace": "            for root in roots:\n                pass",
+  "find": "            shutil.rmtree(run, ignore_errors=True)",
+  "replace": "            run.exists()",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k copies",
   "why": "one leaked ~130MB copy per invocation, and the gate runs from a pre-commit hook"
  },
@@ -4562,8 +4562,8 @@
  {
   "id": "mutations.push-stale-check-aborts",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "  exit 1\n}\n\nif [ \"${#_ranges[@]}\" -eq 0 ]; then",
-  "replace": "  exit 0\n}\n\nif [ \"${#_ranges[@]}\" -eq 0 ]; then",
+  "find": "  echo \"pre-push: a recorded mutation no longer applies — re-point or delete it\" >&2\n  exit 1",
+  "replace": "  echo \"pre-push: a recorded mutation no longer applies — re-point or delete it\" >&2\n  exit 0",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a rotted manifest entry must STOP the push; printing and pushing anyway is the state this hook was written to end"
  },
@@ -19997,7 +19997,7 @@
  },
  {
   "id": "mutations.mirror-budget",
-  "target": "docs/scripts/verify_mutations.py",
+  "target": "docs/scripts/mutation_workspace.py",
   "find": "    return max(1, free_bytes // 4 // max(mirror_bytes, 1))",
   "replace": "    return max(1, free_bytes // max(mirror_bytes, 1))",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
@@ -81029,7 +81029,7 @@
  {
   "id": "release.hub-nightly-retried",
   "target": ".github/workflows/retry-disk-refusal.yml",
-  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly \u00b7 develop when it moved\"\n",
+  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly · develop when it moved\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "a disk refusal in the nightly docs lane would leave develop red until the next night"
@@ -82137,5 +82137,85 @@
   "replace": "case \"${_pa_arg}\" in *.[sS]) return 0 ;; esac",
   "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
   "why": "A preprocessed .S claims the color flag and keeps its warnings."
+ },
+ {
+  "id": "mutations.scratch-on-disk",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "root = Path(explicit) if explicit else Path(cache) / \"kataglyphis\" / \"scratch\"",
+  "replace": "root = Path(explicit) if explicit else Path(tempfile.gettempdir())",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "/tmp is tmpfs on the build host; 32 mirrors per push filled it and three pushes failed with No space left on device"
+ },
+ {
+  "id": "mutations.scratch-reaps-at-start",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "            reap_stale(place)",
+  "replace": "            place.exists()",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a SIGKILLed run skips its own cleanup; only the next run's reaper removes what it left"
+ },
+ {
+  "id": "mutations.scratch-reap-spares-live",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "or (hasattr(os, \"getuid\") and info.st_uid != os.getuid()) or _in_use(path)):",
+  "replace": "or (hasattr(os, \"getuid\") and info.st_uid != os.getuid())):",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a run longer than the age limit still holds its lock; reaping it deletes the tree its tests run in"
+ },
+ {
+  "id": "mutations.scratch-reap-spares-young",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "now - info.st_mtime < max_age",
+  "replace": "now - info.st_mtime < 0",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a lockless dir from a run of the older gate is live while it is young; age is its only guard"
+ },
+ {
+  "id": "mutations.scratch-legacy-cwd-guard",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "        return _cwd_inside(path)",
+  "replace": "        return False",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a lockless dir a process works in is a live run of the older gate"
+ },
+ {
+  "id": "mutations.scratch-abort-drains-queue",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "                for _left in _drain(todo):\n                    pass\n                while not all(f.done() for f in done):\n                    _kill_live_groups()\n                    time.sleep(0.1)\n                raise",
+  "replace": "                raise",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "on SIGTERM the pool's join waited for every queued entry, so the stop timeout's SIGKILL skipped cleanup and left 32 mirrors"
+ },
+ {
+  "id": "mutations.scratch-room-check",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "    if free // 4 >= size:\n        return True",
+  "replace": "    if True:\n        return True",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a scratch without room fails mid-copy with ENOSPC; the check names the dir and the knob first"
+ },
+ {
+  "id": "mutations.push-delete-only-skips-gates",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "if [ \"${#_ranges[@]}\" -eq 0 ]; then\n  echo \"pre-push: OK; deletes only, no gate to run\"",
+  "replace": "if false; then\n  echo \"pre-push: OK; deletes only, no gate to run\"",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a branch deletion ships no code, yet a stale derived number blocked it"
+ },
+ {
+  "id": "mutations.push-mixed-runs-gates",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "case \"${_lsha}\" in *[!0]*) ;; *) continue ;; esac",
+  "replace": "case \"${_lsha}\" in *[!0]*) ;; *) _ranges=(); break ;; esac",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a deletion beside an update must not let the update skip its gates"
+ },
+ {
+  "id": "mutations.push-logs-removed-on-exit",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "trap 'rm -f \"${_log}\" \"${_plog}\"' EXIT",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a refused push exits before any later rm; only the EXIT trap removes its logs"
  }
 ]

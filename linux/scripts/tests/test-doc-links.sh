@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
 # Fixture pointers use ${D} so the real gate does not scan them; see docs/code-quality-tooling.md#code-to-docs-pointers-doc-links
 set -u
-TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${TESTS_DIR}/test-harness.sh"
-t_private_tmpdir
-source "${TESTS_DIR}/gate-tree.sh"
-REPO_ROOT="$(cd "${TESTS_DIR}/../../.." && pwd)"
+source "$(dirname "${BASH_SOURCE[0]}")/doc-gate-fixture.sh"
 GATE="${REPO_ROOT}/docs/scripts/verify_doc_links.py"
-PY="${PREFLIGHT_PYTHON:-python3}"
-D='docs/'
 
 # _fixture <code> [subject]: one indexed page and a source file keep pointer verdicts independent of the real tree.
 _fixture() {
