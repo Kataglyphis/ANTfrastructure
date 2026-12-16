@@ -1,0 +1,630 @@
+From 2de852d82e7611894840bee6192a493d480ea103 Mon Sep 17 00:00:00 2001
+From: Jonas Heinle <jonasheinle@googlemail.com>
+Date: Wed, 16 Dec 2026 14:04:14 +0100
+Subject: [PATCH] compiler: support emcc as the compiler, and keep the server's
+ env out of detection
+
+With sccache as CMake's compiler launcher in front of Emscripten's em++,
+every compile failed with `Compiler not supported: ""`, and with
+EM_COMPILER_WRAPPER=sccache as well that was every compile of the build.
+
+Detection runs `em++ -E testfile.c`. emcc runs its clang through
+EM_COMPILER_WRAPPER, so a second sccache runs inside the probe. The probe
+layers the client's environment over the server's own, and the server's
+own holds SCCACHE_START_SERVER=1, which the nested sccache takes as the
+internal start-server command: it exits with "`SCCACHE_START_SERVER=1`
+can't be used with other commands", the probe prints no compiler_id, and
+detection gives up. The detection probes (the -E probe, both assembler
+probes and MSVC's -showIncludes probe) now start from the server's
+environment without SCCACHE_START_SERVER and SCCACHE_STARTUP_NOTIFY.
+#3016 moved the compile and preprocess commands to the client's
+environment and left the probes layered on purpose; this keeps that
+layering and drops only the two variables the server sets for itself.
+
+emcc is then detected as clang, which is right for its arguments but not
+for its cache key: em++ is a shell script that is the same in every
+Emscripten release, so two releases driving the same clang would share
+entries. The probe now identifies emcc and em++ by __EMSCRIPTEN__, reads
+Emscripten's version from <emscripten/version.h>, and keys them as clang
+with a version that names both clang's __VERSION__ and Emscripten's.
+EMCC_CFLAGS and EMCC_STRICT, which emcc applies to every compile, are
+hashed. emcc's own flags are parsed: `-s NAME=VALUE`, which emcc also
+takes with the value separate, was a second input and made the compile
+non-cacheable; ONNX Runtime Web passes `-s WASM_LEGACY_EXCEPTIONS=0` that
+way. `--em-config` hashes its file. A dist compile is not offered, since
+the toolchain packager cannot carry an Emscripten SDK. emcc never runs an
+external assembler, so the assembler probes are skipped.
+---
+ src/compiler/args.rs     |  25 +++++
+ src/compiler/c.rs        |   3 +
+ src/compiler/clang.rs    | 114 ++++++++++++++++++++
+ src/compiler/compiler.rs | 217 +++++++++++++++++++++++++++++++++++++--
+ src/compiler/msvc.rs     |   9 +-
+ 5 files changed, 353 insertions(+), 15 deletions(-)
+
+diff --git a/src/compiler/args.rs b/src/compiler/args.rs
+index 5e7a551..d18a385 100644
+--- a/src/compiler/args.rs
++++ b/src/compiler/args.rs
+@@ -570,6 +570,31 @@ impl<T: ArgumentValue> SearchableArgInfo<T> for (&'static [ArgInfo<T>], &'static
+     }
+ }
+ 
++/// Allow to search over three arrays of ArgInfo, each complementing or
++/// overriding the ones before it.
++impl<T: ArgumentValue> SearchableArgInfo<T>
++    for (
++        &'static [ArgInfo<T>],
++        &'static [ArgInfo<T>],
++        &'static [ArgInfo<T>],
++    )
++{
++    fn search(&self, key: &str) -> Option<&ArgInfo<T>> {
++        [self.0.search(key), self.1.search(key), self.2.search(key)]
++            .into_iter()
++            .flatten()
++            .fold(None, |best, info| match best {
++                Some(best) if best.flag_str() > info.flag_str() => Some(best),
++                _ => Some(info),
++            })
++    }
++
++    #[cfg(debug_assertions)]
++    fn check(&self) -> bool {
++        self.0.check() && self.1.check() && self.2.check()
++    }
++}
++
+ /// An `Iterator` for parsed arguments
+ pub struct ArgsIter<I, T, S>
+ where
+diff --git a/src/compiler/c.rs b/src/compiler/c.rs
+index 9b04efd..aa5d6a4 100644
+--- a/src/compiler/c.rs
++++ b/src/compiler/c.rs
+@@ -1579,6 +1579,9 @@ static CACHED_ENV_VARS: LazyLock<HashSet<&'static OsStr>> = LazyLock::new(|| {
+         "WATCHOS_DEPLOYMENT_TARGET",
+         "SDKROOT",
+         "CCC_OVERRIDE_OPTIONS",
++        // emcc appends EMCC_CFLAGS to its command line, and EMCC_STRICT sets -sSTRICT.
++        "EMCC_CFLAGS",
++        "EMCC_STRICT",
+         crate::dtlto::INPUTS_DIGEST_VAR,
+     ]
+     .iter()
+diff --git a/src/compiler/clang.rs b/src/compiler/clang.rs
+index 973bb8f..487067b 100644
+--- a/src/compiler/clang.rs
++++ b/src/compiler/clang.rs
+@@ -42,6 +42,8 @@ pub struct Clang {
+     pub clangplusplus: bool,
+     /// true iff this is Apple's clang(++).
+     pub is_appleclang: bool,
++    /// true iff this is Emscripten's emcc or em++, which take emcc's own flags.
++    pub is_emscripten: bool,
+     /// String from __VERSION__ macro.
+     pub version: Option<String>,
+     /// Identity of the assembler used with -fno-integrated-as.
+@@ -101,6 +103,15 @@ impl CCompilerImpl for Clang {
+         cwd: &Path,
+         _env_vars: &[(OsString, OsString)],
+     ) -> CompilerArguments<ParsedArguments> {
++        if self.is_emscripten {
++            return gcc::parse_arguments(
++                arguments,
++                cwd,
++                (&gcc::ARGS[..], &ARGS[..], &EMCC_ARGS[..]),
++                self.clangplusplus,
++                self.kind(),
++            );
++        }
+         gcc::parse_arguments(
+             arguments,
+             cwd,
+@@ -179,11 +190,31 @@ impl CCompilerImpl for Clang {
+             language_to_clang_arg,
+         )
+         .map(|(command, dist_command, cacheable)| {
++            // emcc is a script over a whole SDK, which a dist toolchain does not carry.
++            let dist_command = dist_command.filter(|_| !self.is_emscripten);
+             (CCompileCommand::new(command), dist_command, cacheable)
+         })
+     }
+ }
+ 
++// emcc's own flags, on top of clang's. `-s SETTING=VALUE` takes its value
++// separately as well as concatenated, and a setting can change the object.
++counted_array!(pub static EMCC_ARGS: [ArgInfo<gcc::ArgData>; _] = [
++    take_arg!("--cache", PathBuf, Separated, PassThroughPath),
++    take_arg!("--compiler-wrapper", OsString, Separated, PassThrough),
++    take_arg!("--em-config", PathBuf, Separated, ExtraHashFile),
++    take_arg!("--embed-file", OsString, Separated, PassThrough),
++    take_arg!("--exclude-file", OsString, Separated, PassThrough),
++    take_arg!("--extern-post-js", OsString, Separated, PassThrough),
++    take_arg!("--extern-pre-js", OsString, Separated, PassThrough),
++    take_arg!("--js-library", OsString, Separated, PassThrough),
++    take_arg!("--post-js", OsString, Separated, PassThrough),
++    take_arg!("--pre-js", OsString, Separated, PassThrough),
++    take_arg!("--preload-file", OsString, Separated, PassThrough),
++    take_arg!("--shell-file", OsString, Separated, PassThrough),
++    take_arg!("-s", OsString, CanBeSeparated, PassThrough),
++]);
++
+ pub fn language_to_clang_arg(lang: Language) -> Option<&'static str> {
+     lang.to_clang_arg()
+ }
+@@ -346,6 +377,7 @@ mod test {
+         Clang {
+             clangplusplus: false,
+             is_appleclang: false,
++            is_emscripten: false,
+             version: None,
+             assembler_digest: None,
+         }
+@@ -367,6 +399,7 @@ mod test {
+             Clang {
+                 clangplusplus: false,
+                 is_appleclang: false,
++                is_emscripten: false,
+                 version: Some("\"Ubuntu Clang 14.0.0\"".to_string()),
+                 assembler_digest: None,
+             }
+@@ -376,6 +409,7 @@ mod test {
+             !Clang {
+                 clangplusplus: false,
+                 is_appleclang: false,
++                is_emscripten: false,
+                 version: Some("\"Ubuntu Clang 13.0.0\"".to_string()),
+                 assembler_digest: None,
+             }
+@@ -384,12 +418,14 @@ mod test {
+         assert!(Clang {
+             clangplusplus: false,
+             is_appleclang: false,
++            is_emscripten: false,
+             version: Some("\"FreeBSD Clang 14.0.5 (https://github.com/llvm/llvm-project.git llvmorg-14.0.5-0-gc12386ae247c)\"".to_string()),
+             assembler_digest: None,
+         }.is_minversion(14));
+         assert!(!Clang {
+             clangplusplus: false,
+             is_appleclang: false,
++            is_emscripten: false,
+             version: Some("\"FreeBSD Clang 13.0.0 (git@github.com:llvm/llvm-project.git llvmorg-13.0.0-0-gd7b669b3a303)\"".to_string()),
+             assembler_digest: None,
+         }.is_minversion(14));
+@@ -397,6 +433,7 @@ mod test {
+         assert!(!Clang {
+             clangplusplus: false,
+             is_appleclang: true,
++            is_emscripten: false,
+             version: Some("\"FreeBSD Clang 14.0.5 (https://github.com/llvm/llvm-project.git llvmorg-14.0.5-0-gc12386ae247c)\"".to_string()),
+             assembler_digest: None,
+         }.is_minversion(14)); // is_appleclang wins
+@@ -767,6 +804,83 @@ mod test {
+         );
+     }
+ 
++    fn parse_emcc_arguments(arguments: &[&str]) -> CompilerArguments<ParsedArguments> {
++        let arguments = arguments.iter().map(OsString::from).collect::<Vec<_>>();
++        Clang {
++            clangplusplus: true,
++            is_appleclang: false,
++            is_emscripten: true,
++            version: None,
++            assembler_digest: None,
++        }
++        .parse_arguments(&arguments, &std::env::current_dir().unwrap(), &[])
++    }
++
++    #[test]
++    fn test_emcc_setting_takes_its_value() {
++        for setting in [
++            &["-s", "DISABLE_EXCEPTION_CATCHING=0"][..],
++            &["-sDISABLE_EXCEPTION_CATCHING=0"][..],
++        ] {
++            let mut args = vec!["-c", "foo.cc", "-o", "foo.o"];
++            args.extend_from_slice(setting);
++            let a = match parse_emcc_arguments(&args) {
++                CompilerArguments::Ok(a) => a,
++                o => panic!("Got unexpected parse result: {:?}", o),
++            };
++            assert_eq!(Some("foo.cc"), a.input.to_str());
++            // Both spellings reach emcc, and the key, as one argument.
++            assert_eq!(ovec!["-sDISABLE_EXCEPTION_CATCHING=0"], a.common_args);
++        }
++    }
++
++    #[test]
++    fn test_emcc_flags_keep_clang_meaning() {
++        // -std= and -shared start with -s, and stay what they are for clang.
++        let a = match parse_emcc_arguments(&["-c", "foo.cc", "-o", "foo.o", "-std=c++17"]) {
++            CompilerArguments::Ok(a) => a,
++            o => panic!("Got unexpected parse result: {:?}", o),
++        };
++        assert_eq!(ovec!["-std=c++17"], a.common_args);
++        assert_eq!(
++            CompilerArguments::NotCompilation,
++            parse_emcc_arguments(&["foo.o", "-o", "foo.wasm", "-shared"])
++        );
++    }
++
++    #[test]
++    fn test_emcc_config_file_is_hashed() {
++        let a = match parse_emcc_arguments(&[
++            "-c",
++            "foo.cc",
++            "-o",
++            "foo.o",
++            "--em-config",
++            "emscripten.cfg",
++        ]) {
++            CompilerArguments::Ok(a) => a,
++            o => panic!("Got unexpected parse result: {:?}", o),
++        };
++        assert_eq!(ovec!["--em-config", "emscripten.cfg"], a.common_args);
++        assert_eq!(
++            ovec![std::env::current_dir().unwrap().join("emscripten.cfg")],
++            a.extra_hash_files
++        );
++    }
++
++    #[test]
++    fn test_clang_has_no_emcc_settings() {
++        // For clang itself -s strips the output, so the setting is a second input.
++        assert!(matches!(
++            parses_or_err(&["-c", "foo.cc", "-o", "foo.o", "-s", "X=1"]),
++            CompilerArguments::CannotCache("multiple input files", _)
++        ));
++    }
++
++    fn parses_or_err(arguments: &[&str]) -> CompilerArguments<ParsedArguments> {
++        parse_arguments_(arguments.iter().map(|s| s.to_string()).collect())
++    }
++
+     #[test]
+     fn test_iwithsysroot() {
+         let a = parses!(
+diff --git a/src/compiler/compiler.rs b/src/compiler/compiler.rs
+index e86a0c6..753ed24 100644
+--- a/src/compiler/compiler.rs
++++ b/src/compiler/compiler.rs
+@@ -1489,6 +1489,8 @@ fn is_known_c_compiler<P: AsRef<Path>>(p: P) -> bool {
+                 | "nvc"
+                 | "nvc++"
+                 | "nvcc"
++                | "emcc"
++                | "em++"
+         )
+     )
+ }
+@@ -1732,6 +1734,41 @@ counted_array!(static ARGS: [ArgInfo<ArgData>; _] = [
+     take_arg!("-ccbin", OsString, CanBeSeparated(b'='), Detect_PassThrough),
+ ]);
+ 
++/// Variables the server process sets for itself when it is spawned.
++///
++/// The server must not hand these on: a compiler that runs `sccache` itself -
++/// emcc through `EM_COMPILER_WRAPPER`, say - would start that `sccache` with
++/// `SCCACHE_START_SERVER=1`, and it would refuse its command line.
++pub(crate) const SERVER_ONLY_ENV_VARS: &[&str] =
++    &["SCCACHE_START_SERVER", "SCCACHE_STARTUP_NOTIFY"];
++
++/// The environment a compiler detection probe runs with: the server's own,
++/// without [`SERVER_ONLY_ENV_VARS`], with the client's on top.
++pub(crate) fn detection_env<I>(
++    server_env: I,
++    client_env: &[(OsString, OsString)],
++) -> Vec<(OsString, OsString)>
++where
++    I: IntoIterator<Item = (OsString, OsString)>,
++{
++    server_env
++        .into_iter()
++        .filter(|(k, _)| !SERVER_ONLY_ENV_VARS.iter().any(|v| k == OsStr::new(v)))
++        .chain(client_env.iter().cloned())
++        .collect()
++}
++
++/// A command for a compiler detection probe, with [`detection_env`].
++pub(crate) fn new_detection_command<T: CommandCreatorSync>(
++    creator: &T,
++    executable: &Path,
++    client_env: &[(OsString, OsString)],
++) -> T::Cmd {
++    creator
++        .clone()
++        .new_command_with_env(executable, detection_env(env::vars_os(), client_env))
++}
++
+ /// Ask `executable` for the version of the assembler it would run.
+ ///
+ /// Going through the compiler rather than looking for `as` ourselves means the
+@@ -1745,11 +1782,10 @@ async fn assembler_version<T>(
+ where
+     T: CommandCreatorSync,
+ {
+-    let mut cmd = creator.clone().new_command_sync(executable);
++    let mut cmd = new_detection_command(creator, executable, env);
+     cmd.stdin(Stdio::null())
+         .stdout(Stdio::piped())
+         .stderr(Stdio::piped())
+-        .envs(env.iter().map(|s| (&s.0, &s.1)))
+         .args(extra_args)
+         .arg("-Wa,--version")
+         // Empty input from stdin and the object to stdout, so that asking for a
+@@ -1795,10 +1831,9 @@ async fn assembler_path<T>(
+ where
+     T: CommandCreatorSync,
+ {
+-    let mut cmd = creator.clone().new_command_sync(executable);
++    let mut cmd = new_detection_command(creator, executable, env);
+     cmd.stdout(Stdio::piped())
+         .stderr(Stdio::piped())
+-        .envs(env.iter().map(|s| (&s.0, &s.1)))
+         .args(extra_args)
+         .arg("-print-prog-name=as");
+     trace!("assembler_path: {:?}", cmd);
+@@ -1862,6 +1897,33 @@ where
+     Some(m.finish())
+ }
+ 
++/// The compiler for a detected emcc or em++.
++///
++/// emcc's entry point is a script that is the same in every release, so its
++/// version has to name both the clang it drives (`__VERSION__` first, as
++/// `Clang::is_minversion` reads it) and Emscripten: the object depends on each.
++fn emscripten_clang(
++    kind: &str,
++    emscripten_version: Option<String>,
++    clang_version: Option<String>,
++) -> Clang {
++    let emscripten_version = emscripten_version
++        .filter(|v| !v.contains("__EMSCRIPTEN_"))
++        .map(|v| v.split_whitespace().collect::<String>());
++    Clang {
++        clangplusplus: kind == "em++",
++        is_appleclang: false,
++        is_emscripten: true,
++        version: Some(format!(
++            "{} emscripten-{}",
++            clang_version.as_deref().unwrap_or("unknown-clang"),
++            emscripten_version.as_deref().unwrap_or("unknown")
++        )),
++        // emcc always assembles with clang's integrated assembler.
++        assembler_digest: None,
++    }
++}
++
+ async fn detect_c_compiler<T, P>(
+     creator: T,
+     executable: P,
+@@ -1883,11 +1945,24 @@ where
+     // difference between clang and clang-cl.
+     // NVHPC needs a custom version line since `__VERSION__` evaluates
+     // to the EDG version.
++    // Emscripten's emcc and em++ define __clang__ too, so they come first;
++    // their version line is Emscripten's, and `__VERSION__` follows it.
+     //
+     // We prefix the information we need with `compiler_id` and `compiler_version`
+     // so that we can support compilers that insert pre-amble code even in `-E` mode
+     let test = b"
+-#if defined(__NVCC__) && defined(__NVCOMPILER)
++#if defined(__EMSCRIPTEN__) && defined(__has_include)
++#if __has_include(<emscripten/version.h>)
++#include <emscripten/version.h>
++#endif
++#endif
++#if defined(__EMSCRIPTEN__) && defined(__cplusplus)
++compiler_id=em++
++compiler_version=__EMSCRIPTEN_major__.__EMSCRIPTEN_minor__.__EMSCRIPTEN_tiny__
++#elif defined(__EMSCRIPTEN__)
++compiler_id=emcc
++compiler_version=__EMSCRIPTEN_major__.__EMSCRIPTEN_minor__.__EMSCRIPTEN_tiny__
++#elif defined(__NVCC__) && defined(__NVCOMPILER)
+ compiler_id=nvcc-nvhpc
+ compiler_version=__CUDACC_VER_MAJOR__.__CUDACC_VER_MINOR__.__CUDACC_VER_BUILD__
+ #elif defined(__NVCC__) && defined(_MSC_VER)
+@@ -1931,10 +2006,8 @@ compiler_version=__VERSION__
+     let executable = executable.as_ref();
+     let resolved_executable = resolve_compiler_avoiding_wrapper(executable, &env);
+ 
+-    let mut cmd = creator.clone().new_command_sync(&resolved_executable);
+-    cmd.stdout(Stdio::piped())
+-        .stderr(Stdio::piped())
+-        .envs(env.iter().map(|s| (&s.0, &s.1)));
++    let mut cmd = new_detection_command(&creator, &resolved_executable, &env);
++    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+ 
+     // Iterate over all the arguments for compilation and extract
+     // any that are required for any valid execution of the compiler.
+@@ -1994,6 +2067,7 @@ compiler_version=__VERSION__
+                     Clang {
+                         clangplusplus: kind.ends_with("++"),
+                         is_appleclang: kind.starts_with("apple-"),
++                        is_emscripten: false,
+                         version: version.clone(),
+                         assembler_digest,
+                     },
+@@ -2003,6 +2077,20 @@ compiler_version=__VERSION__
+                 .await
+                 .map(|c| Box::new(c) as Box<dyn Compiler<T>>);
+             }
++            "emcc" | "em++" => {
++                debug!("Found {}", kind);
++                let clang_version = lines
++                    .next()
++                    .filter(|&line| line != "__VERSION__")
++                    .map(str::to_owned);
++                return CCompiler::new(
++                    emscripten_clang(kind, version, clang_version),
++                    executable,
++                    &pool,
++                )
++                .await
++                .map(|c| Box::new(c) as Box<dyn Compiler<T>>);
++            }
+             "diab" => {
+                 debug!("Found diab");
+                 return CCompiler::new(
+@@ -2436,6 +2524,117 @@ mod test {
+         assert_eq!(CompilerKind::C(CCompilerKind::Nvcc), c.kind());
+     }
+ 
++    #[test]
++    fn test_detection_env_drops_server_only_vars() {
++        let server = vec![
++            (OsString::from("SCCACHE_START_SERVER"), OsString::from("1")),
++            (
++                OsString::from("SCCACHE_STARTUP_NOTIFY"),
++                OsString::from("/x/sock"),
++            ),
++            (OsString::from("PATH"), OsString::from("/server/bin")),
++            (OsString::from("HOME"), OsString::from("/home/server")),
++        ];
++        let client = vec![(OsString::from("PATH"), OsString::from("/client/bin"))];
++        let env = detection_env(server, &client);
++        assert!(
++            !env.iter()
++                .any(|(k, _)| SERVER_ONLY_ENV_VARS.iter().any(|v| k == OsStr::new(v)))
++        );
++        assert!(env.contains(&(OsString::from("HOME"), OsString::from("/home/server"))));
++        // The client's value comes last, so it wins once the command applies them in order.
++        let last_path = env.iter().rev().find(|(k, _)| k == "PATH").unwrap();
++        assert_eq!(OsStr::new("/client/bin"), last_path.1);
++    }
++
++    #[test]
++    fn test_detect_compiler_kind_emcc() {
++        let f = TestFixture::new();
++        let emxx = f.mk_bin("em++").unwrap();
++        let creator = new_creator();
++        let runtime = single_threaded_runtime();
++        let pool = runtime.handle();
++        let client_env = vec![(OsString::from("EM_CACHE"), OsString::from("/emcache"))];
++        // em++ is a known C compiler, so there is no -vV probe, and emcc has no
++        // separate assembler, so the preprocessor run is the only command.
++        creator.lock().unwrap().next_command_inspects(|cmd| {
++            assert!(cmd.env_cleared, "the probe must not inherit the server's env");
++            assert!(
++                !cmd.env
++                    .iter()
++                    .any(|(k, _)| SERVER_ONLY_ENV_VARS.iter().any(|v| k == OsStr::new(v)))
++            );
++            assert!(cmd.env.contains(&(OsString::from("EM_CACHE"), OsString::from("/emcache"))));
++            Ok(MockChild::new(
++                exit_status(0),
++                "compiler_id=em++\ncompiler_version=4 . 0 . 23\ncompiler_version=\"Clang 22.0.0git\"\n",
++                "",
++            ))
++        });
++        let c = detect_compiler(
++            creator,
++            &emxx,
++            f.tempdir.path(),
++            &[],
++            &client_env,
++            pool,
++            None,
++        )
++        .wait()
++        .unwrap()
++        .0;
++        assert_eq!(CompilerKind::C(CCompilerKind::Clang), c.kind());
++        // ORT Web passes its settings as `-s NAME=VALUE`, which clang alone would read as a second input.
++        let args = ovec![
++            "-c",
++            "foo.cc",
++            "-o",
++            "foo.o",
++            "-s",
++            "WASM_LEGACY_EXCEPTIONS=0"
++        ];
++        assert!(matches!(
++            c.parse_arguments(&args, f.tempdir.path(), &[]),
++            CompilerArguments::Ok(_)
++        ));
++    }
++
++    #[test]
++    fn test_emscripten_clang_version_names_both() {
++        let clang = Some("\"Clang 22.0.0git (llvm 5243501)\"".to_owned());
++        let a = emscripten_clang("em++", Some("4 . 0 . 23".to_owned()), clang.clone());
++        assert!(a.clangplusplus && a.is_emscripten && a.assembler_digest.is_none());
++        assert_eq!(
++            Some("\"Clang 22.0.0git (llvm 5243501)\" emscripten-4.0.23".to_owned()),
++            a.version
++        );
++        let b = emscripten_clang("em++", Some("4 . 0 . 24".to_owned()), clang);
++        assert_ne!(
++            a.version, b.version,
++            "a new Emscripten must not share cache entries"
++        );
++        let c = emscripten_clang(
++            "emcc",
++            Some("4 . 0 . 23".to_owned()),
++            Some("\"Clang 23\"".to_owned()),
++        );
++        assert!(!c.clangplusplus);
++        assert_ne!(
++            a.version, c.version,
++            "nor a new clang under the same Emscripten"
++        );
++        // A header that did not expand leaves the version unknown, never the macro names.
++        let d = emscripten_clang(
++            "emcc",
++            Some("__EMSCRIPTEN_major__.__EMSCRIPTEN_minor__.__EMSCRIPTEN_tiny__".to_owned()),
++            None,
++        );
++        assert_eq!(
++            Some("unknown-clang emscripten-unknown".to_owned()),
++            d.version
++        );
++    }
++
+     #[test]
+     fn test_detect_compiler_kind_nvhpc() {
+         let f = TestFixture::new();
+diff --git a/src/compiler/msvc.rs b/src/compiler/msvc.rs
+index 3274af4..8b9efd7 100644
+--- a/src/compiler/msvc.rs
++++ b/src/compiler/msvc.rs
+@@ -16,7 +16,7 @@ use crate::compiler::args::*;
+ use crate::compiler::c::{ArtifactDescriptor, CCompilerImpl, CCompilerKind, ParsedArguments};
+ use crate::compiler::{
+     CCompileCommand, Cacheable, ColorMode, CompileCommand, CompilerArguments, Language,
+-    SingleCompileCommand, clang, gcc, write_temp_file,
++    SingleCompileCommand, clang, gcc, new_detection_command, write_temp_file,
+ };
+ use crate::mock_command::{CommandCreatorSync, RunCommand};
+ use crate::util::{OsStrExt, encode_path, env_var_name_matches, run_input_output};
+@@ -209,7 +209,7 @@ where
+         write_temp_file(pool, "test.c".as_ref(), b"#include \"test.h\"\n".to_vec()).await?;
+ 
+     let exe = exe.to_os_string();
+-    let mut creator = creator.clone();
++    let creator = creator.clone();
+     let pool = pool.clone();
+ 
+     let header = tempdir.path().join("test.h");
+@@ -222,7 +222,7 @@ where
+         .await?
+         .context("Failed to write temporary file")?;
+ 
+-    let mut cmd = creator.new_command_sync(&exe);
++    let mut cmd = new_detection_command(&creator, Path::new(&exe), &env);
+     // clang.exe on Windows reports the same set of built-in preprocessor defines as clang-cl,
+     // but it doesn't accept MSVC commandline arguments unless you pass --driver-mode=cl.
+     // clang-cl.exe will accept this argument as well, so always add it in this case.
+@@ -232,9 +232,6 @@ where
+     cmd.args(&["-nologo", "-showIncludes", "-c", "-Fonul", "-I.", "-E"])
+         .arg(&input)
+         .current_dir(tempdir.path());
+-    for (k, v) in env {
+-        cmd.env(k, v);
+-    }
+     trace!("detect_showincludes_prefix: {:?}", cmd);
+ 
+     let output = run_input_output(cmd, None).await?;
+-- 
+2.53.0
+
