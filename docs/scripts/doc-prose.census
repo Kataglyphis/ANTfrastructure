@@ -46,10 +46,10 @@ docs/branch-and-release-strategy.md | ids-per-k | 2.3
 docs/branch-and-release-strategy.md | bold-per-k | 10.3
 docs/branch-and-release-strategy.md | words | 3787
 docs/build-cache-tiers.md | avg-sentence | 20.5
-docs/build-cache-tiers.md | long-share | 18.3
+docs/build-cache-tiers.md | long-share | 18.0
 docs/build-cache-tiers.md | ids-per-k | 5.1
 docs/build-cache-tiers.md | bold-per-k | 7.7
-docs/build-cache-tiers.md | words | 22281
+docs/build-cache-tiers.md | words | 22273
 docs/build-parallelism-memory-tuning.md | avg-sentence | 19.1
 docs/build-parallelism-memory-tuning.md | long-share | 17.3
 docs/build-parallelism-memory-tuning.md | ids-per-k | 3.7
@@ -89,7 +89,7 @@ docs/cross-build-verification.md | avg-sentence | 21.0
 docs/cross-build-verification.md | long-share | 17.6
 docs/cross-build-verification.md | ids-per-k | 2.7
 docs/cross-build-verification.md | bold-per-k | 7.6
-docs/cross-build-verification.md | words | 23152
+docs/cross-build-verification.md | words | 23144
 docs/data-repositories.md | avg-sentence | 18.9
 docs/data-repositories.md | long-share | 10.5
 docs/data-repositories.md | ids-per-k | 7.4
@@ -183,8 +183,8 @@ docs/linux-cross-builds.md | avg-sentence | 18.5
 docs/linux-cross-builds.md | long-share | 11.5
 docs/linux-cross-builds.md | ids-per-k | 4.0
 docs/linux-cross-builds.md | bold-per-k | 8.7
-docs/linux-cross-builds.md | words | 18911
-docs/linux-cross-failures.md | words | 19880
+docs/linux-cross-builds.md | words | 18908
+docs/linux-cross-failures.md | words | 19871
 docs/linux-host-setup.md | avg-sentence | 17.0
 docs/linux-host-setup.md | long-share | 8.8
 docs/linux-host-setup.md | ids-per-k | 3.1
@@ -306,11 +306,11 @@ docs/windows-build-invariants.md | long-share | 16.5
 docs/windows-build-invariants.md | ids-per-k | 5.8
 docs/windows-build-invariants.md | bold-per-k | 8.5
 docs/windows-build-invariants.md | words | 14208
-docs/windows-build-lanes.md | avg-sentence | 26.4
-docs/windows-build-lanes.md | long-share | 32.3
+docs/windows-build-lanes.md | avg-sentence | 26.3
+docs/windows-build-lanes.md | long-share | 31.9
 docs/windows-build-lanes.md | ids-per-k | 7.9
 docs/windows-build-lanes.md | bold-per-k | 15.5
-docs/windows-build-lanes.md | words | 15856
+docs/windows-build-lanes.md | words | 15845
 docs/windows-build-matrix.md | words | 12019
 docs/windows-build-resources.md | avg-sentence | 20.1
 docs/windows-build-resources.md | long-share | 17.3

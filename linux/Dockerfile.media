@@ -17,7 +17,7 @@ ARG USE_SCCACHE=true
 # Base stage: only shared, rarely-changing files are COPY'd; per-library scripts are bind-mounted per RUN.
 ARG BASE_IMAGE=local/kataglyphis:sdk
 FROM ${BASE_IMAGE} AS base
-
+ARG FRESH_RUN_ID
 SHELL ["bash", "-lc"]
 
 ARG BUILD_MODE=native

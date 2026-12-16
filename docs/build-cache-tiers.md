@@ -1399,19 +1399,20 @@ The rules:
    looks like a bad key against that floor first. Tiers, figures and the two incidents:
    [`windows-build-resources.md` § The Windows cache, tier by tier](windows-build-resources.md#the-windows-cache-tier-by-tier).
 
+### The no-cache flag empties cache mounts
+
+BuildKit 0.35 gives each cache mount a `--no-cache` build touches a new, empty record
+for the same id, read-only mounts too. So no hub build passes the flag over a Dockerfile
+with a cache mount. Such a Dockerfile declares `ARG FRESH_RUN_ID`, without a default, in each
+root stage that leads to a RUN. Unset, it keys nothing. A fresh run sets it, so every RUN after
+it runs again; a COPY layer stays content-addressed. `append_fresh_run_args` and
+`Get-BkFreshRunArguments` choose the ARG or the flag per Dockerfile. The `no-cache-guard`
+gate holds both rules.
+
 ## The rules as AGENTS.md carried them, with their reasons
 
-Moved out of `AGENTS.md` on 2026-09-15. Apart from this heading, only its code
-pointers and counts have changed since. The
-RULES stay there, in four lines each; what is below is the evidence for them --
-which file lists, which commits, which measured failure -- and it belongs with
-the tiers rather than in a guardrails file.
-
-Full map: `docs/linux-build-basics.md` § Caching Layers. Toggles: `USE_CCACHE`,
-`USE_SCCACHE`, `USE_LLD` accept `0/false/no/off` to disable (since 2026-08-08 —
-previously ONLY the literal `false` worked and `USE_CCACHE=0` was silently
-ignored); `ENABLE_SCCACHE_RUST`/`ENABLE_SCCACHE_CUDA` are strict `0/1`.
-The rules: [§ Caching discipline](#caching-discipline). Their evidence:
+Moved out of `AGENTS.md` on 2026-09-15: the evidence for the rules in
+[§ Caching discipline](#caching-discipline):
 
 - `Dockerfile.base` mounts a traced per-file closure (A1, 52cd2d2). The verify layer of
   `Dockerfile.toolchain` still binds `01-core` and `02-toolchain` whole, so an edit there re-runs
@@ -1429,8 +1430,8 @@ The rules: [§ Caching discipline](#caching-discipline). Their evidence:
 
 | Knob | Default | Effect |
 |---|---|---|
-| `NO_CACHE=1` | unset | `--no-cache`; also disables T2 and T3 entirely |
-| `RUNTIME_NO_CACHE=1` | unset | `--no-cache` on just the runtime package + wrapper builds (and the `export` build below) |
+| `NO_CACHE=1` | unset | a [fresh run](#the-no-cache-flag-empties-cache-mounts); also disables T2 and T3 entirely |
+| `RUNTIME_NO_CACHE=1` | unset | a fresh run of just the runtime package + wrapper builds (and the `export` build below) |
 | `RUNTIME_WHEELS_SOURCE` | `auto` (= `image`) | `export`: the wrapper mounts a small directory staged from the android image before the package build, so it no longer needs the ~12.7 GB android snapshot in the BuildKit store; a prune after the package build then costs nothing. Only the torch RUN's key changes; the lib is outside every closure ([both paths](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)) |
 | `NO_CACHE_EXPORT=1` | unset | drops everything registry-facing (T3, and T4 when enabled); keeps T2 |
 | `CROSS_NO_LOCAL_CACHE_EXPORT=1` | unset (set by the disk guard) | stop *writing* T2; still read it |
@@ -1459,10 +1460,8 @@ The rules: [§ Caching discipline](#caching-discipline). Their evidence:
 | `WEB_LANE_TOOLS_CACHE` | `on` | `refresh` rebuilds past the web-lane tool cache and re-stores; `off` bypasses it (§ 1.2) |
 | `HAILO_NESTED_CACHE` | `carry` | `off` builds the protobuf that HailoRT's configure compiles under `env -i` without the cache, as before 2026-09-24 ([two switches](hailo-support.md#the-nested-build-cache-and-pyhailort-two-switches)) |
 
-`CROSS_REGISTRY_CACHE` is deliberately **not** in this table. The T4 pilot knob
-was written and reverted, nothing in `cross-stage-build.sh` reads it, and
-listing it beside live knobs is how an operator ends up setting a no-op. § 4.5
-keeps the design.
+`CROSS_REGISTRY_CACHE` is deliberately **not** in this table: the T4 pilot knob was
+reverted and nothing reads it. § 4.5 keeps the design.
 
 ---
 
@@ -2231,7 +2230,7 @@ Rules for the compiler-cache launchers, probes and fixtures. Each item is one ru
 - Compiler-cache activity probes count only aggregate integer counters. Rates, timings, error rows and language subtotals must not manufacture or erase activity. Preserve raw stats failures and keep diagnostic evidence separate from full compiler/image acceptance.
 - Standalone HailoRT starts its shared cache session before configure, prints stderr counters after compilation and drains before success cleanup. Wiring tests do not prove hits.
 - Torchvision ROCm wires only its build-venv host CXX through the reviewed PyTorch patch and an explicit launcher path. Keep CC/CXX as real compilers for ABI probes, leave the HIP compiler separate, and mount the patch only in the torchvision RUN.
-- Retained cache-log exports never use `--no-cache`, including read-only mounts: BuildKit can reset their cache associations before the copy. Consume a per-run ARG nonce instead. The standalone OpenCV GStreamer plugin reports its own sccache counters and completes the server before deleting its source. Do not start a truncating session over the preceding GStreamer log.
+- Retained cache-log exports never use `--no-cache` ([why](#the-no-cache-flag-empties-cache-mounts)). Consume a per-run ARG nonce instead. The standalone OpenCV GStreamer plugin reports its own sccache counters and completes the server before deleting its source. Do not start a truncating session over the preceding GStreamer log.
 - OpenCV's classic FindCUDA uses `opencv-cuda-cache.sh` through its executable and environment APIs. Keep the companion and reject a configured cache or generated CUDA object rule that bypasses it. Name the toolkit root through `CUDA_TOOLKIT_ROOT`, never `-DCUDA_TOOLKIT_ROOT_DIR`, and preserve the libcuda stub, the target host compiler and the architecture list.
 
 ## The CPython sysconfig names no launcher

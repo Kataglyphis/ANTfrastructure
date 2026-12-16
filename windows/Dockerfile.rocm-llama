@@ -7,6 +7,8 @@ ARG BASE_IMAGE=docker.io/local/kataglyphis:bk-windows-media-migraphx-rocm
 
 # The scripts' module closure, mounted as one directory (the buildmods pattern of the media lane).
 FROM ${BASE_IMAGE} AS llamamods
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 ARG WINDOWS_TARGET_ARCH=amd64
 COPY windows\scripts\modules\WindowsSourceBuild.Common.psm1 `
      windows\scripts\modules\WindowsScripts.Shared.psm1 `
@@ -22,6 +24,7 @@ COPY windows\scripts\modules\WindowsSourceBuild.Common.psm1 `
 RUN cmd /c exit 0
 
 FROM ${BASE_IMAGE} AS built
+ARG FRESH_RUN_ID
 
 SHELL ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $PSNativeCommandUseErrorActionPreference = $false;"]
 

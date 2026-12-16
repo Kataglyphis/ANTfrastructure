@@ -460,7 +460,7 @@ orphans its children.
 | Knob | What it actually does |
 |---|---|
 | `NO_CACHE=1` | disables ALL `--cache-from`, local **and** registry, for the whole chain |
-| `RUNTIME_NO_CACHE=1` | `--no-cache` on only the runtime package+wrapper builds (`runtime-build-fns.sh`) — a targeted guarantee against BuildKit worker-cache reuse of a stale `COPY /opt/ffmpeg` layer |
+| `RUNTIME_NO_CACHE=1` | re-runs every RUN of only the runtime package+wrapper builds (`runtime-build-fns.sh`), on `FRESH_RUN_ID` ([why not `--no-cache`](build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts)) |
 | `CROSS_NO_LOCAL_CACHE_EXPORT=1` | stops **writing** the local buildcache, but still **reads** the registry inline cache |
 
 The shipped-bytes rule that used to sit here is a RULE, so it stayed in
@@ -1314,8 +1314,8 @@ destroys it, and what replacing it costs is in
 
 | Knob | Effect |
 |---|---|
-| `NO_CACHE=1` | `--no-cache` across the whole chain. |
-| `RUNTIME_NO_CACHE=1` | `--no-cache` on just the runtime package + wrapper builds (use after a media toggle flip). |
+| `NO_CACHE=1` | A [fresh run](build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts) across the whole chain. |
+| `RUNTIME_NO_CACHE=1` | A fresh run of just the runtime package + wrapper builds (use after a media toggle flip). |
 | `RUNTIME_WHEELS_SOURCE=auto\|image\|export` | Where the wrapper's torch RUN gets `/opt/wheels`: a bind mount of the android image (`image`; `auto`, the default, means `image`), or a sealed directory exported from that same image before each package build (`export`). [Both paths](#the-wrappers-wheelhouse-two-deliveries). |
 | `RUNTIME_ASYNC_PUSH=1\|0` | Each wrapper uploads in a background queue while the next arch builds (`1`, default), or inline as before 2026-10-21 (`0`). [The pusher](#the-wrapper-push-runs-beside-the-next-build). |
 | `RUNTIME_GATE_JOBS=N` | Arches whose content gate and smoke run at once (default: all); `1` gates them in turn. |

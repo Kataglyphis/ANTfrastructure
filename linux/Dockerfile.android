@@ -4,6 +4,8 @@ ARG BASE_IMAGE=local/kataglyphis:media
 
 # android-sdk: shared base with the Android SDK/NDK
 FROM ${BASE_IMAGE} AS android-sdk
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 SHELL ["bash", "-lc"]
 

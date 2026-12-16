@@ -138,7 +138,7 @@ until its 90- or 300-second limit.
 
 **Cause.** Disk full from cached images/artifacts
 
-**Fix.** Use the [authorized cleanup controller](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches) and preserve compiler/source cachemounts and required images. During a live build retain at least 100 GB of regular layers. Specific obsolete published local images require an idle engine and fresh immutable registry/config verification; never use broad system/builder prune. If safe cleanup is insufficient, retain the failed run and measured resource gap. The ordinary ROCm runtime now requires at least 300 GiB before output or alias allocation because Runtime7 exhausted disk on FINAL import after its required serial smoke passed. The parent plan can require more; this never relaxes the shared minimum. Runtime smoke/wrapper overlap can multiply context storage: the explicit [serial host option](local-proof-workflows.md#ordinary-local-runtime) runs the same required smoke first without disabling gates.
+**Fix.** Use the [authorized cleanup controller](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches) and preserve compiler/source cachemounts and required images. During a live build retain at least 100 GB of regular layers. Specific obsolete published local images require an idle engine and fresh immutable registry/config verification; never use broad system/builder prune. If safe cleanup is insufficient, retain the failed run and measured resource gap. The ordinary ROCm runtime requires at least 300 GiB before output or alias allocation. The parent plan can require more; this never relaxes the shared minimum. Runtime smoke/wrapper overlap can multiply context storage: the explicit [serial host option](local-proof-workflows.md#ordinary-local-runtime) runs the same required smoke first without disabling gates.
 
 ### `No space left on device` in a Windows RUN while the host has space
 
@@ -150,6 +150,14 @@ tens of GB free on the build drive.
 
 **Fix.** Move the step's large tree onto a cache mount, as IREE's build tree is:
 [`windows-build-resources.md` § The 20 GB RUN scratch](windows-build-resources.md#the-20-gb-run-scratch).
+
+### A build that only read a cache mount leaves it empty
+
+**Symptom.** A filled `sccache-<arch>` mount is empty after a build that only read it.
+
+**Cause.** The build passed `--no-cache`.
+
+**Fix.** A per-run `FRESH_RUN_ID` instead ([why](build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts)).
 
 ### Stale downstream images
 
@@ -900,12 +908,11 @@ shipped 2 GB of dead x86_64 binaries at the front of `PATH`
 (`/usr/local/cargo/bin` precedes `/usr/bin`), so `cargo` was broken rather than
 falling back to Ubuntu's.
 
-**Why nothing caught it.** Three layers, each blind in its own way:
+**Why nothing caught it.** Three layers, each blind:
 
 - `wire_cargo_symlinks` checked `-x` (true for a foreign ELF) and kept the shims.
 - `report_rust_provenance`'s hard gate reads `RUST_VERSION`, which did not reach
-  the script until 497fd319 — the day it started running was the
-  day it failed. Before that: `NOTE: RUST_VERSION unset; cannot verify`.
+  the script, so it printed `NOTE: RUST_VERSION unset; cannot verify`.
 - The runtime smoke's ADV/HAVE table (`_advert_verdicts`) turned an *unreadable*
   actual value into `SKIP`, so `rustc --version` failing under `2>/dev/null` was
   reported as "could not read", not as a mismatch. That arm is fatal now (`UNREAD`); see docs/cross-build-verification.md, gate A.
@@ -924,9 +931,8 @@ toolchain stage uses, with `BUILD_MODE=native` and `RUST_INSTALL_CARGO_C=0`
 (compiling cargo-c under QEMU would cost an hour; the `cargo-c` apt package is
 what `wire_cargo_symlinks` links in that case — one minor version behind the
 pin, an accepted skew). amd64 is a no-op: the copied toolchain *is* native
-there. The native install downloads the pinned stable + clippy + rustfmt +
-`wasm32-unknown-unknown` and the pinned nightly, same set as amd64, so the
-three arches ship the same toolchain surface. Now `prune-host-payload.sh`
+there. The native install fetches the pinned set amd64 has (stable, clippy, rustfmt,
+`wasm32-unknown-unknown`, nightly). Now `prune-host-payload.sh`
 empties the foreign toolchain in `artifact-source`, before the COPY, so the 745 MB
 x86_64 layer no longer ships only to be deleted; this function then installs over
 an empty tree ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)).

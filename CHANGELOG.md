@@ -21,6 +21,19 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — No hub build passes `--no-cache` over a cache mount
+
+- BuildKit 0.35 resets every cache mount a `--no-cache` build touches; the sccache seed emptied the
+  chain's `sccache-amd64` and `sccache-arm64` that way. An audit found the same flag in `NO_CACHE=1`
+  (`cross-stage-build.sh`), `RUNTIME_NO_CACHE=1` (the package, wrapper and wheels-export builds),
+  `Build-Buildkit.ps1 -NoCache`/`-NoCacheStage` and `Test-CudaCache.ps1`.
+- Each now re-runs on a per-run `FRESH_RUN_ID` build arg where the Dockerfile has a cache mount
+  (`append_fresh_run_args`, `Get-BkFreshRunArguments`) and keeps the flag where it has none.
+  Every cache-mount Dockerfile declares `ARG FRESH_RUN_ID` without a default, so a normal build keys
+  nothing new. The CUDA cache probe takes a `PROBE_NONCE` instead.
+- New preflight gate `no-cache-guard` (commit hook's fast set) fails the flag over a cache-mount
+  Dockerfile or one it cannot name, and a cache-mount stage without the ARG. 29 new mutants.
+
 ## 2026-12-15 — The app venv's protobuf moves to 7.37.0, at a pin
 
 - Owner decision: the family moves to protobuf 7. `assemble-torch-app.sh` installed `protobuf>=6,<7` beside a chain ORT wheel, which would pull OrchestrANT's locked 7.37.0 back to 6 and fail a consumer's exact image-lock check.
