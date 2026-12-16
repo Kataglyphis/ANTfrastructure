@@ -46,6 +46,12 @@ gates_install_python_tools() {
   "${DEST}/cmake-format/bin/python" -I "${SRC}/linux/scripts/lib/cmakelang-py315.py" \
     || err "cmakelang-py315.py could not patch cmake-format in ${DEST}/cmake-format"
   ln -sf "${DEST}/cmake-format/bin/cmake-format" "${BIN_DIR}/cmake-format"
+  # lint-python-types.sh runs ruff and ty through uvx at their pins; this caches both tool environments.
+  # shellcheck source=linux/scripts/01-core/load-versions-env.sh
+  source "${CORE_DIR}/load-versions-env.sh"
+  load_versions_env "${CORE_DIR}/tool-pins.env"
+  uvx "ruff@${RUFF_VERSION:?}" --version
+  uvx "ty@${TY_VERSION:?}" --version
 }
 
 # No apt cache mount: the lists leave the layer, which is about its size.

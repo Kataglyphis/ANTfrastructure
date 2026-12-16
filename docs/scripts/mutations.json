@@ -84461,8 +84461,8 @@
  {
   "id": "packaging.gates-check-skip-list",
   "target": "linux/scripts/check-gates-image.sh",
-  "find": "T1_SKIP=\"mutations,script-tests\"",
-  "replace": "T1_SKIP=\"mutations,script-tests,shellcheck\"",
+  "find": "T1_SKIP=\"mutations,script-tests,cmake-presets\"",
+  "replace": "T1_SKIP=\"mutations,script-tests,cmake-presets,shellcheck\"",
   "test": "bash linux/scripts/tests/test-gates-image.sh",
   "why": "Only the T2 slugs may be skipped; every other gate must run in the image."
  },

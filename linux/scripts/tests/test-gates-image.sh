@@ -152,12 +152,12 @@ _check() {
 t_case "the in-image run is offline, skips only the T2 slugs and runs preflight over committed HEAD"
 t_assert_ok _check --platform linux/arm64 img:gates
 t_assert_grep "${_work}/args" '^none$'
-t_assert_grep "${_work}/args" '^PREFLIGHT_SKIP=mutations,script-tests$'
+t_assert_grep "${_work}/args" '^PREFLIGHT_SKIP=mutations,script-tests,cmake-presets$'
 t_assert_grep "${_work}/args" '^linux/arm64$'
 t_assert_grep "${_work}/args" '^linux/scripts/preflight.sh$'
 t_assert_grep "${_work}/tree" '^tracked.txt$'
 t_assert_no_grep "${_work}/tree" '^dirty.txt$'
-t_assert_eq 1 "$(tr -d ' ' < "${_work}/commits")"
+t_assert_eq 2 "$(tr -d ' ' < "${_work}/commits")"
 
 t_case "a red gate inside the image fails the check"
 t_assert_eq 3 "$(FAKE_RC=3 _check img:gates >/dev/null 2>&1; echo $?)"

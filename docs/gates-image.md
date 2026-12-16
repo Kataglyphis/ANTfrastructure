@@ -33,7 +33,8 @@ bare runner.
 
 1. The `gates` stage installs `jq` and runs `06-packaging/install-gates-tools.sh`. The installer
    calls the gates' own bootstraps: `lint_tool_ensure` for the three release binaries,
-   `lint-secrets.sh` for gitleaks, and `uv sync --locked` for both venvs. A tool therefore comes in
+   `lint-secrets.sh` for gitleaks, `uv sync --locked` for both venvs, and one `uvx` run of ruff
+   and ty at their pins, which `lint-python-types.sh` calls through `uvx`. A tool therefore comes in
    at the same pin and through the same checksum as on a host.
 2. The `gates-smoke` target must pass before the `gates` target is tagged.
 3. The builder then runs `check-gates-image.sh` on the tagged image ([below](#the-in-image-gate-run)).
@@ -67,8 +68,9 @@ The slim and gates smokes share their row helpers (`smoke_row`, `smoke_rows_verd
 
 The smoke proves that each tool is there. It cannot prove that the gates need nothing else.
 `check-gates-image.sh [--platform P] <image>` runs `preflight.sh` inside the image with
-`--network none`, over a fresh commit of the checkout's `HEAD`. It skips only `mutations` and
-`script-tests`, which are T2. A gate that needs a tool the image lacks then tries to download it
+`--network none` and `UV_OFFLINE=1`, over a fresh commit of the checkout's `HEAD` on an empty
+base. It skips `mutations` and `script-tests`, which are T2, and `cmake-presets`, whose reader is
+a PowerShell module: without pwsh that gate runs on the bare runner. A gate that needs a tool the image lacks then tries to download it
 and fails. Only `pkg-names` degrades to a loud SKIP offline, by its own design.
 
 The run uses `--user 0:0`: under rootless nerdctl, root in the container is the host user, the
