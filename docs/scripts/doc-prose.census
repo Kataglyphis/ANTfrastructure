@@ -98,7 +98,7 @@ docs/dependency-fleet-and-sources.md | words | 8441
 docs/dependency-pins-and-lockfiles.md | words | 8468
 docs/dependency-rewrite-driver.md | words | 8982
 docs/dependency-updates.md | avg-sentence | 12.2
-docs/dependency-updates.md | long-share | 6.6
+docs/dependency-updates.md | long-share | 5.9
 docs/dependency-updates.md | ids-per-k | 3.0
 docs/dependency-updates.md | bold-per-k | 5.0
 docs/docs-sites.md | avg-sentence | 14.4
