@@ -22,6 +22,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — The crash dump test runs on the build host only
+
+- `CrashDump.Native.Tests.ps1` builds its fixture in the local `bk-windows-toolchain` image, which a GitHub runner does not have, so the nightly Windows lane failed. On a runner it now prints why it is skipped; on any other Windows host a missing image still fails.
+
 ## 2026-12-16 — The pre-push hook refuses a push onto a red develop
 
 - Batch 2 was pushed to develop while #797, #815 and #831 were open: the WSL shell had no `gh` to ask with, so the AGENTS.md rule was skipped, not checked.

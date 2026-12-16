@@ -307,7 +307,7 @@ docs/windows-build-lanes.md | long-share | 31.9
 docs/windows-build-lanes.md | ids-per-k | 7.9
 docs/windows-build-lanes.md | bold-per-k | 15.5
 docs/windows-build-lanes.md | words | 15845
-docs/windows-build-matrix.md | words | 12019
+docs/windows-build-matrix.md | words | 11999
 docs/windows-build-resources.md | avg-sentence | 20.1
 docs/windows-build-resources.md | long-share | 17.3
 docs/windows-build-resources.md | ids-per-k | 9.0
