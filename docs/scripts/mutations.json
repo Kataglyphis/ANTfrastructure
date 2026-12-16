@@ -1352,6 +1352,14 @@
   "why": "git check-ignore never reports a TRACKED file and .gitignore re-admits dated run dirs, so trusting git alone puts 66 model-output files back in the scan -- which is how 28280c43 turned the gate red"
  },
  {
+  "id": "gate-registry.helper-imports-owned",
+  "target": "linux/scripts/verify_gate_registry.py",
+  "find": "    return files + [m for m in dict.fromkeys(nested) if m not in files]",
+  "replace": "    return files",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "a shell gate's Python helper splits into modules, and their mutants must still credit the gate"
+ },
+ {
   "id": "gate-registry.new-unproven",
   "target": "linux/scripts/quality_allow.py",
   "find": "    if new:\n        rc = 1",
@@ -1410,8 +1418,8 @@
  {
   "id": "gate-registry.imported-module-mutations",
   "target": "linux/scripts/verify_gate_registry.py",
-  "find": "    return [rel] + imported_modules(rel, text)",
-  "replace": "    return [rel]",
+  "find": "    files = [rel] + imported_modules(rel, text) + helpers",
+  "replace": "    files = [rel] + helpers",
   "test": "bash linux/scripts/tests/test-gate-registry.sh",
   "why": "a mutation on an imported sibling module can prove the importer, so the import scan must feed the attribution"
  },
@@ -3730,8 +3738,8 @@
  {
   "id": "gate-registry.shell-out-ownership",
   "target": "linux/scripts/verify_gate_registry.py",
-  "find": "    return [rel] + imported_modules(rel, text) + shelled_out(rel, text)",
-  "replace": "    return [rel] + imported_modules(rel, text)",
+  "find": "imported_modules(rel, text) + helpers + loaded(rel, text)",
+  "replace": "imported_modules(rel, text) + loaded(rel, text)",
   "test": "bash linux/scripts/tests/test-gate-registry.sh",
   "why": "a .sh gate imports nothing, so without the shell-out its helper -- extract_embedded_python.py under python-lint -- belongs to no row and its mutation is credited to nobody"
  },
@@ -4650,8 +4658,8 @@
  {
   "id": "gate-registry.loaded-files-owned",
   "target": "linux/scripts/verify_gate_registry.py",
-  "find": "shelled_out(rel, text) + loaded(rel, text)",
-  "replace": "shelled_out(rel, text)",
+  "find": "+ helpers + loaded(rel, text)",
+  "replace": "+ helpers",
   "test": "bash linux/scripts/tests/test-gate-registry.sh",
   "why": "a gate whose subject is a PowerShell module or a .json would own nothing it reads, so its recipes would credit no gate"
  },
@@ -36491,8 +36499,8 @@
  {
   "id": "workflow-lint.sha-pin-composite",
   "target": "linux/scripts/verify_workflow_conventions.py",
-  "find": "if is_action and name in (\"job-timeout\", \"permissions\", \"run-filter\"):",
-  "replace": "if is_action and name in (\"job-timeout\", \"permissions\", \"run-filter\", \"sha-pin\"):",
+  "find": "WORKFLOW_ONLY = frozenset({\"job-timeout\", \"permissions\", \"run-filter\", \"push-scope\", \"concurrency\"})",
+  "replace": "WORKFLOW_ONLY = frozenset({\"job-timeout\", \"permissions\", \"run-filter\", \"push-scope\", \"concurrency\", \"sha-pin\"})",
   "test": "bash linux/scripts/tests/test-workflow-sha-pin.sh",
   "why": "the hub's composite actions run inside every consumer job, so their uses: lines need the same pin"
  },
@@ -65696,6 +65704,62 @@
   "why": "a filter that matches no workflow name never triggers, and the retry it guards silently never ran"
  },
  {
+  "id": "workflow-lint.push-scope-checker",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "    \"push-scope\": check_push_scope,\n",
+  "replace": "    \"push-scope\": lambda rel, doc: [],\n",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "an unfiltered push runs every feature-branch commit twice beside its pull request"
+ },
+ {
+  "id": "workflow-lint.push-scope-paths-no-filter",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "PUSH_SCOPE_KEYS = (\"branches\", \"branches-ignore\", \"tags\", \"tags-ignore\")",
+  "replace": "PUSH_SCOPE_KEYS = (\"branches\", \"branches-ignore\", \"tags\", \"tags-ignore\", \"paths\")",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a paths filter still runs on every branch, so it does not scope the push"
+ },
+ {
+  "id": "workflow-lint.push-scope-scalar-trigger",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "        return {on: (None, num)}",
+  "replace": "        return {}",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "`on: push` is the commonest unfiltered spelling, so the scalar form must be read"
+ },
+ {
+  "id": "workflow-lint.concurrency-checker",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "    \"concurrency\": check_concurrency,\n",
+  "replace": "    \"concurrency\": lambda rel, doc: [],\n",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a superseded run without a group keeps a runner the saturated account queue needs"
+ },
+ {
+  "id": "workflow-lint.concurrency-every-job",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "    if jobs and all(isinstance(job, dict) and \"concurrency\" in job",
+  "replace": "    if jobs and any(isinstance(job, dict) and \"concurrency\" in job",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "one job without a group still queues every superseded run"
+ },
+ {
+  "id": "workflow-lint.concurrency-exempt-triggers",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "QUEUEING_EVENTS = (\"push\", \"pull_request\")",
+  "replace": "QUEUEING_EVENTS = (\"push\", \"pull_request\", \"workflow_call\", \"schedule\", \"workflow_dispatch\")",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a top-level group on a workflow_call-only workflow deadlocks with its caller"
+ },
+ {
+  "id": "workflow-lint.tier-checks-always-armed",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\"})",
+  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\"})",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "the two checks have no census, so unarmed they would report and pass for ever"
+ },
+ {
   "id": "lib.iwyu-skips-module-units",
   "target": "linux/scripts/lib/code-quality.sh",
   "find": "(module|import)[[:space:]]+[[:alnum:]_<\"]' \"${file}\" ||",
@@ -73344,6 +73408,30 @@
   "why": "every repository runs the lint gates; a tree with no lint-gates call must fail"
  },
  {
+  "id": "consumer-lanes.nightly-wires-tier-two",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    return set(EVENTS) <= got or (lane in NIGHTLY_LANES and name in nightly)",
+  "replace": "    return set(EVENTS) <= got",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
+  "why": "tier 2 runs mutation-gates and code-quality-report from the nightly run, not on push and pull_request"
+ },
+ {
+  "id": "consumer-lanes.nightly-tier-two-only",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    return set(EVENTS) <= got or (lane in NIGHTLY_LANES and name in nightly)",
+  "replace": "    return set(EVENTS) <= got or name in nightly",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
+  "why": "a tier-1 lane moved to the nightly run leaves pull requests ungated"
+ },
+ {
+  "id": "consumer-lanes.nightly-needs-schedule",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    if \"schedule\" not in flows.get(NIGHTLY, (set(), []))[0]:",
+  "replace": "    if NIGHTLY not in flows:",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
+  "why": "a nightly.yml with no schedule never runs, so it wires nothing"
+ },
+ {
   "id": "consumer-lanes.code-quality-report-always",
   "target": "linux/scripts/verify_consumer_lanes.py",
   "find": "need = {\"lint-gates\": \"every repository\", \"code-quality-report\": \"every repository\"}",
@@ -73466,8 +73554,8 @@
  {
   "id": "consumer-lanes.needs-push-and-pull-request",
   "target": "linux/scripts/verify_consumer_lanes.py",
-  "find": "good = sorted(name for name, got in found[lane].items() if set(EVENTS) <= got)",
-  "replace": "good = sorted(name for name, got in found[lane].items() if got & set(EVENTS))",
+  "find": "    return set(EVENTS) <= got or",
+  "replace": "    return bool(got & set(EVENTS)) or",
   "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
   "why": "a lane on push alone leaves every pull request ungated"
  },
@@ -73490,7 +73578,7 @@
  {
   "id": "consumer-lanes.allow-called-now-stale",
   "target": "linux/scripts/verify_consumer_lanes.py",
-  "find": "        elif any(set(EVENTS) <= got for got in found[lane].values()):\n",
+  "find": "        elif any(wired(lane, name, got, nightly) for name, got in found[lane].items()):\n",
   "replace": "        elif False:\n",
   "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k allow",
   "why": "a row whose lane is called now would hide that lane's removal later"

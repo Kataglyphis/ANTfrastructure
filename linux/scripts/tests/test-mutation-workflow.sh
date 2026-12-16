@@ -111,4 +111,35 @@ _bad="${_work}/artifact-warn.yml"
 sed 's/if-no-files-found: error/if-no-files-found: warn/' "${LANE}" > "${_bad}"
 t_assert_fails _mutated_workflow "${_bad}"
 
+# _artifact_name <workflow> <manifest> <shard>: the name its naming step writes for that call.
+_artifact_name() {
+  local out="${_work}/artifact-output"
+  : > "${out}"
+  awk '/id: artifact/{f=1} f&&/run: \|/{r=1;next} r&&/^ *$/{exit} r{sub(/^          /,"");print}' "$1" \
+    | MUTATION_MANIFEST="$2" MUTATION_SHARD="$3" GITHUB_RUN_ID=42 GITHUB_OUTPUT="${out}" bash
+  sed -n 's/^name=//p' "${out}"
+}
+
+# _distinct_names <workflow>: two manifests and two shards of one run get four names, each stable and slash-free.
+_distinct_names() {
+  local a b c d
+  a="$(_artifact_name "$1" docs/scripts/mutations.json '')"
+  b="$(_artifact_name "$1" quality/mutations.json '')"
+  c="$(_artifact_name "$1" quality/mutations.json 1/2)"
+  d="$(_artifact_name "$1" quality/mutations.json 2/2)"
+  [ -n "${a}" ] && [ "$(printf '%s\n' "${a}" "${b}" "${c}" "${d}" | sort -u | wc -l)" -eq 4 ] || return 1
+  [ "${a}" = "$(_artifact_name "$1" docs/scripts/mutations.json '')" ] || return 1
+  case "${a}${b}${c}${d}" in */*) return 1 ;; esac
+  [ "${a}" = mutation-gates-42-docs-scripts-mutations.json ] || return 1
+  return 0
+}
+
+t_case "two calls in one run upload under two names; one call keeps one stable name"
+t_assert_ok _distinct_names "${LANE}"
+t_assert_ok workflow_require_queries \
+  'any(V.value(s,"name") == "Upload mutation results" and V.value(V.value(s,"with"),"name") == "${{ steps.artifact.outputs.name }}" for s in steps)'
+_bad="${_work}/artifact-run-only.yml"
+sed 's/-\${suffix}"/"/' "${LANE}" > "${_bad}"
+t_assert_fails _distinct_names "${_bad}"
+
 t_summary

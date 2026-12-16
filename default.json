@@ -59,6 +59,18 @@
     },
     {
       "description": [
+        "The ANTfrastructure hub pin moves daily and merges itself: the PR runs tier 1 only, and a green tier 1 is the whole review. See docs/branch-and-release-strategy.md#the-rule",
+        "Matched on the submodule URL, which is the git-submodules packageName; the depName is the consumer's own path."
+      ],
+      "matchManagers": ["git-submodules"],
+      "matchPackageNames": ["/github\\.com[/:]Kataglyphis/ANTfrastructure(\\.git)?/?$/i"],
+      "schedule": ["before 6am"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    },
+    {
+      "description": [
         "A pubspec's `environment: flutter:` floor (`>=3.41.6`) is a range, but the flutter-version datasource defaults to exact semver, so Renovate skipped every such floor as invalid-value and never looked it up (NOT CHECKED in OmniAccelerANT's 2026-10-07 report). npm versioning reads the range the way pub does.",
         "Moved here from OmniAccelerANT's own config on 2026-10-07, so every Flutter consumer (ANThology, jotrockenmitlocken) gets it."
       ],

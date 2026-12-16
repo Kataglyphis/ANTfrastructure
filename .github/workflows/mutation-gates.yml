@@ -47,6 +47,15 @@ jobs:
       MUTATION_SHARD: ${{ inputs.shard }}
       MUTATION_IN_IMAGE: ${{ inputs.in-image }}
     steps:
+      # One run may call this lane once per manifest and shard, so the artifact name carries both.
+      - name: Name the results artifact
+        id: artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          suffix="$(printf '%s' "${MUTATION_MANIFEST}${MUTATION_SHARD:+-${MUTATION_SHARD}}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "name=mutation-gates-${GITHUB_RUN_ID}-${suffix}" >> "${GITHUB_OUTPUT}"
+
       - name: Check out caller
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,6 +134,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-gates-${{ github.run_id }}
+          name: ${{ steps.artifact.outputs.name }}
           path: logs/code-quality/mutations/
           if-no-files-found: error
