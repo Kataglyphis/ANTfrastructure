@@ -32,6 +32,10 @@ on:
           (docs/branch-and-release-strategy.md#collecting-the-release-files).
         type: string
         default: ''
+      source-only:
+        description: The release is the tag and its notes, for a repository that ships no files; nothing is collected.
+        type: boolean
+        default: false
       dry-run:
         description: Check and collect, list the release's files in the run summary, tag and publish nothing.
         type: boolean
@@ -111,6 +115,7 @@ jobs:
           persist-credentials: false
 
       - name: Download every lane's uploads
+        if: ${{ !inputs.source-only }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
@@ -118,6 +123,7 @@ jobs:
 
       # The options reach the script as a file, so no glob in them is expanded on the way.
       - name: Collect the release files
+        if: ${{ !inputs.source-only }}
         env:
           COLLECT: ${{ inputs.collect }}
           VERSION_FILE: ${{ inputs.version-file }}
@@ -134,7 +140,7 @@ jobs:
             "${lone[@]}" --version "${version}" artifacts release
 
       - name: Dry run, what the release would carry
-        if: inputs.dry-run
+        if: inputs.dry-run && !inputs.source-only
         run: |
           {
             echo "### Dry run: the release would carry these files"
@@ -153,7 +159,10 @@ jobs:
           RELEASE_NAME: ${{ inputs.name }}
           VERSION_FILE: ${{ inputs.version-file }}
           CHANGELOG: ${{ inputs.changelog }}
+          SOURCE_ONLY: ${{ inputs.source-only }}
         run: |
           [ "${GITHUB_REF}" = refs/heads/main ] || { echo "::error::a release is published from main only; dispatch a dry run elsewhere"; exit 1; }
+          files=(--assets release)
+          if [ "${SOURCE_ONLY}" = true ]; then files=(--source-only); fi
           bash antfrastructure-tools/linux/scripts/06-packaging/publish-github-release.sh \
-            --version-file "${VERSION_FILE}" --changelog "${CHANGELOG}" --name "${RELEASE_NAME}" --assets release
+            --version-file "${VERSION_FILE}" --changelog "${CHANGELOG}" --name "${RELEASE_NAME}" "${files[@]}"

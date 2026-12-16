@@ -97,13 +97,14 @@ docs_venv() {
 docs_venv
 uv_venv_activate "${VENV_DIR}"
 
-# DOCS_SOURCE_DIR and DOCS_HTML_DIR: another tree in the hub's docs stack, as the markdown builder stages one (docs/docs-sites.md#the-markdown-builder).
+# DOCS_SOURCE_DIR and DOCS_HTML_DIR: another tree in the hub's docs stack, as the markdown builder stages one (docs/docs-site-structure.md).
 if [ -n "${DOCS_SOURCE_DIR:-}" ]; then
   HTML_DIR="${DOCS_HTML_DIR:?DOCS_SOURCE_DIR needs DOCS_HTML_DIR, where the site goes}"
   # Warnings are errors: a staged tree starts strict, so a broken link fails the build, not the visitor.
   "${VENV_DIR}/bin/python" -m sphinx -W --keep-going -j auto -b html "${DOCS_SOURCE_DIR}" "${HTML_DIR}"
 else
   HTML_DIR="${REPO_ROOT}/docs/_build/html"
+  "${VENV_DIR}/bin/python" "${REPO_ROOT}/linux/scripts/stage_markdown_site.py" --beside --root "${REPO_ROOT}" "${REPO_ROOT}/docs"
   cd "${REPO_ROOT}/docs"
   # The venv's own interpreter, since the image's sphinx-build lacks the theme; -j auto as its extensions are parallel safe.
   make html SPHINXBUILD="${VENV_DIR}/bin/python -m sphinx" SPHINXOPTS="-j auto"

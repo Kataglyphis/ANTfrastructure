@@ -102,6 +102,15 @@ t_assert_eq 0 "$([ -e "${_tmp}/dart-plain/doc/api" ] && echo 1 || echo 0)" \
 t_assert_fails _build DOCS_BUILDER=nope
 t_assert_fails _build DOCS_COMMAND='exit 3'
 
+t_case "build <site>: the family menu goes in with the checkout's origin, before the sidebar check reads the pages"
+mkdir -p "${_tmp}/menu/.git" "${_tmp}/menu-bin"
+printf '[remote "origin"]\n\turl = https://github.com/K/one\n' > "${_tmp}/menu/.git/config"
+printf 'import sys\nprint("menu", *sys.argv[1:])\n' > "${FAKE}/linux/scripts/lib/docs-family-menu.py"
+printf '#!/bin/sh\necho "sidebars $2"\n' > "${_tmp}/menu-bin/node"
+chmod +x "${_tmp}/menu-bin/node"
+t_assert_eq "$(printf 'menu site https://github.com/K/one\nsidebars site')" \
+  "$(cd "${_tmp}/menu" && PATH="${_tmp}/menu-bin:${PATH}" DOCS_COMMAND=true DOCS_BUILDER='' bash "${FAKE}/linux/scripts/docs-site.sh" build site)"
+
 # Stub drivers that write what the real ones do: the markdown site with its API stub page, cargo doc's crate pages, dart doc's index.
 API_HUB="${_tmp}/api-hub"
 cp -R "${FAKE}" "${API_HUB}"

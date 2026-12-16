@@ -622,7 +622,7 @@ repo's ratchet inside the hub, where no consumer sees it in its own diff.
 `doc-dupes` and `code-dupes` resolved their root from `__file__` until then, so
 they graded the hub and nothing else. Each now takes `--root`, keeps its
 current behaviour exactly when the root *is* the hub — the curated page set,
-the hub's own budgets, the `docs/index.rst` coverage requirement — and under any
+the hub's own budgets, the `docs/INDEX.md` coverage requirement — and under any
 other root `doc-links` and `doc-dupes` read their scope from
 `gate_scope.tracked`, `code-dupes` still walks the root, and each reads its
 budget from `<root>/<gate>.allow`. Two consequences worth stating: a consumer is **not**

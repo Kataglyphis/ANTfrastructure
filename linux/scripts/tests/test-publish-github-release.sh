@@ -89,6 +89,21 @@ refused "states no version" rust --version-file CHANGELOG.md --changelog CHANGEL
 t_case "an empty directory"
 refused "no files in" flutter "${flutter_args[@]}" --assets "${work}/empty"
 
+t_case "a source-only release has the tag and the notes and no file"
+rm -f "${work}/gh-args"
+t_assert_ok run flutter "${flutter_args[@]}" --source-only
+t_assert_eq "release create v2.1.0" "$(sed -n 1,3p "${work}/gh-args" | tr '\n' ' ' | sed 's/ $//')"
+t_assert_fails grep -q SHA256SUMS "${work}/gh-args"
+t_assert_eq "Visit statistics." "$(grep -v '^$' "${work}/gh-notes")"
+
+t_case "files and --source-only together, or neither, are a usage error"
+rm -f "${work}/gh-args"
+run flutter "${flutter_args[@]}" --source-only --assets "${work}/pkgs"
+t_assert_eq "2" "$?"
+run flutter "${flutter_args[@]}"
+t_assert_eq "2" "$?"
+t_assert_fails test -e "${work}/gh-args"
+
 t_case "notes over GitHub's 125000 characters stop the check, not the release run's end"
 cp "${work}/rust/CHANGELOG.md" "${work}/rust/CHANGELOG.keep"
 { printf '# Changelog\n\n## [2.3.4]\n\n'; head -c 130000 /dev/zero | tr '\0' 'x'; printf '\n'; } > "${work}/rust/CHANGELOG.md"

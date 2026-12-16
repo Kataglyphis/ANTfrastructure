@@ -22,8 +22,8 @@ if [ "$venv_existed" -eq 0 ]; then
 fi
 uv_sync_project
 
-cp "$WORKSPACE_ROOT/README.md" "$WORKSPACE_ROOT/docs/source/README.md" 2>/dev/null || true
-cp "$WORKSPACE_ROOT/CHANGELOG.md" "$WORKSPACE_ROOT/docs/source/CHANGELOG.md" 2>/dev/null || true
+# The start page, the sidebar and the project pages come from the README. docs/docs-site-structure.md
+python3 "$SCRIPT_DIR/../../stage_markdown_site.py" --beside --root "$WORKSPACE_ROOT" "$WORKSPACE_ROOT/docs/source"
 
 SRC="$WORKSPACE_ROOT/logs/test-results"
 STATIC_DIR="$WORKSPACE_ROOT/docs/source/_static"

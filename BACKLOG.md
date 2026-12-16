@@ -43,7 +43,7 @@ Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
   receipt comparison on directory enumeration; its successful Windows quality
   proof remains scoped to that commit and platform. Preserve the original
   failure and require a new whole native result; targeted fixture checks do
-  not replace it. See [the diagnosed discrepancy](docs/failure-modes.md#qnn-query-receipts-differ-between-filesystems).
+  not replace it. See [the diagnosed discrepancy](docs/other-failures.md#qnn-query-receipts-differ-between-filesystems).
   Integrating newer develop changes requires complete native and Windows
   qualification of the resulting commit, including the isolated consumer-hook
   fixtures; no predecessor result transfers to that merged source.
@@ -90,7 +90,7 @@ Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
   cache IDs. Source now gives all five copied module stages their own final
   view layer. Structural/mutation checks and isolated reads do not complete
   producer, hardware, hosted CI or publication acceptance. Keep CON228 open
-  and retain the historical source-specific evidence. See the [diagnosis](docs/failure-modes.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none).
+  and retain the historical source-specific evidence. See the [diagnosis](docs/windows-stall-failures.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none).
       Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
 
 ## Next image build — GPU consumer findings
@@ -631,7 +631,7 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
       so a Linux runner that loads it ahead of libgcc_s aborts at its first C++ exception or Rust panic
       (develop-red #408 x64, #411 arm64; fixed in OmniAccelerANT 0393907c and d53bf654). The hub's
       `cmake/KataglyphisFlutterUnwinder.cmake` and `05-frameworks/flutter/check-flutter-unwinder-order.sh` set and
-      gate the order ([the failure](docs/failure-modes.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
+      gate the order ([the failure](docs/linux-cross-failures.md#a-flutter-350-linux-app-aborts-at-its-first-c-exception)).
       Upstream fixed it on master only (flutter/flutter#196451); the cherry-pick request in
       `linux/upstream/flutter-unwinder-cherry-pick/` is prepared, not posted.
       jotrockenmitlocken's `linux/CMakeLists.txt` calls `kataglyphis_flutter_unwinder_first` since 2026-11-27; no lane
@@ -2506,7 +2506,7 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `litert_external` unconditionally and has no installed-LiteRT switch.
 - [b] **CON86 — find why a bind of a branch image opens none of its files** [M, ★]. Since
       2026-10-09 the media fan-in binds `media-core-view` and `media-tvm-view`, which add one
-      empty `RUN` layer over each branch image ([failure mode](docs/failure-modes.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
+      empty `RUN` layer over each branch image ([failure mode](docs/windows-stall-failures.md#a-bind-mount-of-a-branch-image-lists-its-files-but-opens-none)).
       A `RUN --mount=type=bind,from=<media-tvm image>` lists the image's site-packages, but
       `cython.py` "does not exist" there. A view stage reads it, and so does a RUN on the image.
       The fault survived a no-cache rebuild of media-tvm and a restart of containerd and

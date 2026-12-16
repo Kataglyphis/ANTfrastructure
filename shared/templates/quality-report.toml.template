@@ -1,10 +1,10 @@
 # Repo specifics for the hub's quality-report.sh and agents-drift gate.
 schema_version = 1
 
-# The file that lists every docs/ page the site publishes: a toctree, a dartdoc guide list, or the
-# README when the repository has no docs site.
+# The file that lists every docs/ page the site publishes: the README, which the site's start page
+# and sidebar come from.
 [docs]
-build_list = "docs/source/index.rst"
+build_list = "README.md"
 source = "docs/source"
 
 # Optional: the pages that carry AGENTS.md's section 1 unit list and section 5 workflow and

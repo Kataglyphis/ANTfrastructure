@@ -289,11 +289,14 @@ def docs_pages(root: str, source: str) -> list[str]:
 
 
 def _listed(page: str, source: str, build_list: str) -> bool:
-    """The page's path anywhere, or its extension-free toctree entry on a line of its own."""
+    """The page's path anywhere, its address on the docs site, or its extension-free toctree entry on a line of its own."""
     below = posixpath.relpath(page, source)
     if names(page, build_list) or names(below, build_list):
         return True
     stem = os.path.splitext(below)[0]
+    # The page's address on the docs site, as a README that is also a package's description links it.
+    if re.search(rf"\]\(https://[^/)]+/{re.escape(stem)}\.html[#)]", build_list):
+        return True
     entry = re.compile(rf"^\s*(?:.*<)?{re.escape(stem)}>?\s*$", re.MULTILINE)
     return entry.search(build_list) is not None
 

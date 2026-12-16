@@ -22,6 +22,32 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — One docs structure, one versioning rule, a release badge
+
+- **One versioning rule, and the newest release in every README** ([versioning](docs/versioning.md)): tag `v<version>`,
+  title `<repository> <version>`, notes from the CHANGELOG. `readme_badge_table.py` writes the badge, so each consumer runs
+  it with `--write` when it takes this hub. `release-publish.yml` takes `source-only: true` for a repository without packages.
+- `stage_markdown_site.py --beside` writes the start page, the sidebar and the project pages next to the Sphinx
+  sources a repository tracks. `docs-build.sh`, `ci_build_docs.sh` and the hub's `build-docs.sh` call it; a site
+  that tracks an index page keeps it. The hub's hand-kept `docs/index.rst` is gone: `docs/INDEX.md` groups its sidebar.
+- `lib/graphviz-page.py` writes the page of Doxygen's graphs, in place of a copy in each C++ repository.
+- Four links in `BACKLOG.md` named sections that had moved to another page.
+- The markdown builder now lays out the whole site from the README: cards from its documentation table, a sidebar
+  in the table's order under Guides, Reference and Project, and no link from the start page to itself. A repository
+  with an API needs no docs code of its own any more (`api: rustdoc` or `api: dartdoc`).
+- A Markdown file nobody links to is no page. Images outside `images/` and HTML images are published. A `# comment`
+  in a code block no longer counts as the README's title, which kept AssetANT's logo and header on the page.
+- New page: [docs-site-structure.md](docs/docs-site-structure.md).
+- `docs-site.sh build <site>` puts the docs theme's family menu on every dartdoc and rustdoc page (OxidANT,
+  OmniAccelerANT, ANThology, jotrockenmitlocken). Until now only Sphinx sites had it. The new
+  `lib/docs-family-menu.py` renders the theme's own template, so the list of sites stays in `family.json`.
+- The menu's files sit once in `kataglyphis-family/`; a page gets one link and one script tag. Checked on real pages
+  of both generators at 1300 and 400 px; `check-docs-sidebars.js` finds every toggle free.
+- **`flutter-web-isolated.htaccess` sets `FileETag None`.** OmniAccelerANT's `/app/` sent its 1.7 MB `main.dart.wasm` again on every visit: Apache adds `-gzip` to the ETag and then never matches it. By date the answer is a 304.
+- **`05-frameworks/flutter/version-web-build.py`**, from jotrockenmitlocken: each file a web build starts from gets its hash into its address, because `flutter-web.htaccess` lets a browser keep `.js` and `.wasm` for a year. [How to use it](linux/webserver/README.md#versioned-addresses-for-a-web-build).
+- `shared/web/README.md` names the Kataglyphis greens. White on the old mint had a contrast of 1.4 on the cookie button.
+- `test-version-web-build.sh` is new and `test-flutter-web-isolated-htaccess.sh` gains a case; four mutations.
+
 ## 2026-12-16 — The PythonCiBuild and PythonWheel.Suite suites pass on Linux too
 
 - `PythonCiBuild` passed 1 of 5 cases on Linux and `PythonWheel.Suite` 2 of 6: the fake uv printed a `python.cmd`, `PATH` was joined with `;`, and expected paths were `\`-joined.

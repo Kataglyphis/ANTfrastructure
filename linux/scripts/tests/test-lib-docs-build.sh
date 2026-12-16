@@ -10,6 +10,7 @@ t_fixture_workspace_init _work || exit 1
 lc_init "${_work}" || exit 1
 LIB="${TESTS_DIR}/../lib/docs-build.sh"
 LOG="${_work}/argv.log"
+STAGER="$(cd "${TESTS_DIR}/.." && pwd)/stage_markdown_site.py"
 declare out rc
 
 mkdir -p "${_work}/proj/docs/source" "${_work}/svg"
@@ -41,6 +42,8 @@ install proj
 activated
 python3 gen.py
 gen-cwd source
+python3 ${STAGER} --beside --root ${_work}/proj ${_work}/proj/docs/source
+gen-cwd ${_work##*/}
 make html
 make-env docs|-W --keep-going -j auto
 make linkcheck
@@ -48,6 +51,15 @@ make-env docs|-W --keep-going -j auto" "$(lc_argv)"
 t_assert_ok test -f "${_work}/proj/docs/source/_static/flow.svg"
 t_assert_contains "${out}" "docs-site: sidebar check skipped: no CHROME_EXECUTABLE"
 t_assert_contains "${out}" "Documentation build completed successfully"
+
+t_case "with SVGs and no script of its own, a site gets the hub's page of them"
+lc_reset
+lc_call out rc "${LIB}" "${ENV} DOCS_BUILD_PYTHON=python3 DOCS_BUILD_SVG_SOURCE_DIR=$(printf '%q' "${_work}/svg"); docs_build_run_generator"
+t_assert_contains "$(lc_argv)" "/lib/graphviz-page.py
+gen-cwd source"
+(cd "${_work}/proj/docs/source" && touch _static/a__b_8cpp__dep__incl.svg && "${PREFLIGHT_PYTHON:-python3}" "${TESTS_DIR}/../lib/graphviz-page.py")
+t_assert_grep "${_work}/proj/docs/source/graphviz_files.rst" '<summary>a_b.cpp: who includes it</summary>'
+t_assert_grep "${_work}/proj/docs/source/graphviz_files.rst" 'src="_static/flow.svg"'
 
 t_case "DOCS_BUILD_TARGETS and an empty DOCS_BUILD_SPHINXOPTS are taken as given"
 lc_reset
@@ -81,7 +93,11 @@ mkdir -p "${_work}/badvenv/bin" "${_work}/nosvg"
 printf 'return 9\n' > "${_work}/badvenv/bin/activate"
 _assert_step_fails 9 "${ENV} DOCS_BUILD_VENV_DIR=$(printf '%q' "${_work}/badvenv") docs_build_main"
 _assert_step_fails 1 "${ENV} DOCS_BUILD_SVG_SOURCE_DIR=$(printf '%q' "${_work}/nosvg") docs_build_main"
-_assert_step_fails 1 "${ENV} DOCS_BUILD_GENERATOR_SCRIPT=gen.py DOCS_BUILD_PYTHON=false docs_build_main"
+# Two steps run Python, so each fails with a status of its own.
+printf '#!/bin/sh\ncase "$1" in gen.py) exit 3 ;; */stage_markdown_site.py) exit 5 ;; esac\n' > "${_work}/failing-python"
+chmod +x "${_work}/failing-python"
+_assert_step_fails 3 "${ENV} DOCS_BUILD_GENERATOR_SCRIPT=gen.py DOCS_BUILD_PYTHON=$(printf '%q' "${_work}/failing-python") docs_build_main"
+_assert_step_fails 5 "${ENV} DOCS_BUILD_PYTHON=$(printf '%q' "${_work}/failing-python") docs_build_main"
 
 t_case "a failed sidebar check stops the pipeline after make html"
 lc_reset

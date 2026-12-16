@@ -58,6 +58,7 @@ read on; everything else has a page of its own. In this order:
 1. Header: the repository's own ant logo (`images/logo.svg`, from DocumANTation's
    `scripts/make_repo_logos.py`), the name, and the tagline in one line.
 2. Badges: the CI lanes first; dependency, social and donate badges after them, in the same block.
+   The Release row starts with the [newest release](versioning.md).
    Every workflow but a `workflow_call`-only one has its badge, which the opt-in `readme-badges` gate
    checks ([`code-quality-tooling.md` § README badges](readme-and-docs-gates.md#readme-badges-readme-badges)).
    The block between the `readme-badges` markers is generated: run `readme_badge_table.py --root . --write`

@@ -62,6 +62,7 @@ PLATFORM = re.compile(r"(?i)^(linux|windows|macos|android|ios|web|ci)\b")
 BUILD_TAIL = re.compile(r"(?i)^(cross )?(build|tests?)( (\+|and) tests?)?$")
 SHIELD = "https://img.shields.io/github/actions/workflow/status"
 ENDPOINT = "https://img.shields.io/endpoint"
+RELEASE = "https://img.shields.io/github/v/release"
 KEYS = {"repo", "branch", "community", "workflows", "extra", "endpoints"}
 ENTRY_KEYS = {"label", "group", "branch"}
 ENDPOINT_KEYS = ENTRY_KEYS | {"url", "link"}
@@ -228,6 +229,13 @@ def endpoint_badges(config: dict) -> list[Badge]:
     return badges
 
 
+def release_badge(slug: str) -> Badge:
+    """The newest release GitHub calls latest, ahead of the release workflows."""
+    label = "Latest release"
+    return Badge("Release", -1, "", link(f"https://github.com/{slug}/releases/latest", label,
+                                         f"{RELEASE}/{slug}?label={quote(label)}&style=flat-square"))
+
+
 def community_badges(slug: str, config: dict) -> list[Badge]:
     if config.get("community") is False:
         return []
@@ -241,7 +249,7 @@ def community_badges(slug: str, config: dict) -> list[Badge]:
 def table(root: Path, repo: str | None = None, branch: str | None = None) -> str:
     config = load_config(root)
     slug = repo_slug(root, repo, config)
-    badges = (workflow_badges(root, slug, default_branch(root, branch, config), config)
+    badges = ([release_badge(slug)] + workflow_badges(root, slug, default_branch(root, branch, config), config)
               + extra_badges(slug, config) + endpoint_badges(config) + community_badges(slug, config))
     rows = ['<table align="center">']
     for group in GROUPS:

@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION_UTIL="${SCRIPT_DIR}/../02-toolchain/rust/version_util.sh"
 
 usage() {
-  printf 'usage: publish-github-release.sh --version-file FILE --changelog FILE --name NAME (--check | --assets DIR)\n' >&2
+  printf 'usage: publish-github-release.sh --version-file FILE --changelog FILE --name NAME (--check | --assets DIR | --source-only)\n' >&2
   exit 2
 }
 
@@ -39,35 +39,40 @@ refuse_released() {
 
 # The cameras' and installers' updaters check a download against SHA256SUMS before they use it.
 publish() {
-  local tag="$1" title="$2" notes="$3" dir="$4" notes_file packages
-  rm -f "${dir}/SHA256SUMS"
-  shopt -s nullglob
-  packages=("${dir}"/*)
-  if [ "${#packages[@]}" -eq 0 ]; then
-    printf 'no files in %s\n' "$dir" >&2
-    exit 1
+  local tag="$1" title="$2" notes="$3" dir="$4" notes_file packages=()
+  if [ -n "$dir" ]; then
+    rm -f "${dir}/SHA256SUMS"
+    shopt -s nullglob
+    packages=("${dir}"/*)
+    if [ "${#packages[@]}" -eq 0 ]; then
+      printf 'no files in %s\n' "$dir" >&2
+      exit 1
+    fi
+    (cd "$dir" && sha256sum -- * > SHA256SUMS)
+    packages+=("${dir}/SHA256SUMS")
   fi
-  (cd "$dir" && sha256sum -- * > SHA256SUMS)
   notes_file="$(mktemp)"
   printf '%s\n' "$notes" > "$notes_file"
   gh release create "$tag" --target "$(git rev-parse HEAD)" --title "$title" \
-    --notes-file "$notes_file" "${packages[@]}" "${dir}/SHA256SUMS"
+    --notes-file "$notes_file" "${packages[@]}"
   rm -f "$notes_file"
 }
 
-version_file="" changelog="" name="" assets="" check=0
+version_file="" changelog="" name="" assets="" source_only=0 check=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --version-file) version_file="${2:-}"; shift 2 ;;
     --changelog) changelog="${2:-}"; shift 2 ;;
     --name) name="${2:-}"; shift 2 ;;
     --assets) assets="${2:-}"; shift 2 ;;
+    --source-only) source_only=1; shift ;;
     --check) check=1; shift ;;
     *) usage ;;
   esac
 done
 [ -n "$version_file" ] && [ -n "$changelog" ] && [ -n "$name" ] || usage
-[ "$check" = 1 ] || [ -n "$assets" ] || usage
+# Files or none is said, never guessed: a release that lost its packages must not pass as a source-only one.
+[ "$check" = 1 ] || { [ -n "$assets" ] && [ "$source_only" = 0 ]; } || { [ -z "$assets" ] && [ "$source_only" = 1 ]; } || usage
 
 version="$(bash "$VERSION_UTIL" --file-version "$version_file" 2>/dev/null)" || {
   printf '%s states no version\n' "$version_file" >&2
