@@ -69,23 +69,10 @@ if command -v build_arch_oci >/dev/null 2>&1 && [ "$(build_arch_oci)" != "amd64"
   exit 0
 fi
 
+# shellcheck source=lib/emsdk-pin.sh
+source "${SCRIPT_DIR}/lib/emsdk-pin.sh"
 EMSDK_DIR="${ORT_SRC_DIR}/cmake/external/emsdk"
-if [ -d "${EMSDK_DIR}" ]; then
-  info "Setting up emsdk at ${EMSDK_DIR}"
-  cd "${EMSDK_DIR}"
-  if [ -f "emsdk_version.txt" ]; then
-    EMSDK_VERSION="$(cat emsdk_version.txt)"
-    ./emsdk install "${EMSDK_VERSION}" || ./emsdk install "${EMSDK_VERSION}"
-    ./emsdk activate "${EMSDK_VERSION}"
-  else
-    ./emsdk install latest || true
-    ./emsdk activate latest || true
-  fi
-  # shellcheck disable=SC1091
-  source ./emsdk_env.sh || true
-  cd "${ORT_SRC_DIR}"
-else
-  warn "emsdk directory not found at ${EMSDK_DIR}; WASM builds will fail without emsdk."
-fi
+info "Installing the pinned emsdk at ${EMSDK_DIR}"
+ort_emsdk_install "${EMSDK_DIR}" || err "emsdk install failed; ORT Web needs the pinned, verified emsdk"
 
 info "Fetch step complete (ORT_VERSION=${ORT_VERSION})"

@@ -29,6 +29,21 @@
 - The pull request job needs the `CONSUMER_INVENTORY_TOKEN` secret: a pull request the workflow token opens starts no checks. Without it the job fails before it pushes.
 - `test-consumer-doc-links.sh`, `test-consumer-inventory.sh` and eight new `consumer-inventory.doc-link*` mutants prove it.
 
+## 2026-12-16 — ORT Web's emsdk is pinned and its archives sha256-checked
+
+- `versions.env` pins emsdk for the Media stage's ORT Web build: `ORT_EMSDK_VERSION=4.0.23`, the submodule commit `c0bb220c…`, release `aaa43392…`, node `22.16.0`, and SHA256s of the two linux-x64 archives emsdk installs (owner decision 2026-12-16). Both hashes match an upstream digest: node's `SHASUMS256.txt`, and Google Cloud Storage's MD5 for the release binaries.
+- `lib/emsdk-pin.sh` checks the commit, version, release and node, fetches each archive through `download_verified_file`, and runs `emsdk install` with `EMSDK_KEEP_DOWNLOADS=1` behind a refused proxy. `20-fetch.sh` loses its unchecked `emsdk install latest || true` fallback; `40-build-wasm.sh` refuses to start without the pinned SDK and passes `--emsdk_version`.
+- `bump_versions.py` gains `spec_ort_emsdk`, held with `ONNXRUNTIME_VERSION`. New suite `test-emsdk-pin.sh`; 16 mutants bite.
+
+## 2026-12-16 — Android GenAI reads its ORT from the AAR layout
+
+- The first chain to reach `build-genai-android.sh` (riscv64 autopilot at `d1408c6`) stopped in GenAI's configure: on Android GenAI's `ortlib.cmake` reads `ORT_HOME/headers` and `ORT_HOME/jni/<ABI>`, and the script staged `include/` and `lib/`. `genai_android_stage_ort` now stages the AAR layout for `ANDROID_ABI`; `test-genai-android-ort-layout.sh` checks it, with two mutation entries.
+
+## 2026-12-16 — The Windows complexity gate is green again
+
+- `Invoke-FreeDiskSpace` in `Clear-DiskSpace.ps1` (17) and `Add-SpirvInvariantPosition` in `WindowsSlang.Common.psm1` (26) had grown past the cyclomatic limit of 15, so the nightly's `windows-x64 / lint-and-test` failed. The argument refusals and the SPIR-V instruction split, fact scan and decoration choice are now functions of their own; no limit moved.
+- `DiskCleanup.UserScope.Tests.ps1` no longer fails on a host with a live `buildctl` or a long `TEMP`: every run passes `-AllowDuringBuild`, and the report case reads full paths from `-PlanJson` instead of the cut table.
+
 ## 2026-12-16 — The consumer inventory files its issue again
 
 - The weekly inventory's report had grown to 90138 characters, past the 65536 an issue body holds, so filing the integrity issue crashed. `linux/scripts/issue_body.py` now writes the body: the checker's `FAIL` lines first, the report cut at a line, and the run that holds it whole.
@@ -42,6 +57,11 @@
 
 - `ESP_RUST_TOOLCHAIN_VERSION` goes from 1.97.0.0 to 1.100.0.0, by owner decision: the esp-hal crates a firmware
   lock now resolves (esp-sync 0.4, xtensa-lx-rt 0.24) need Rust 1.100. The SBOM and both licence pages follow.
+
+## 2026-12-16 — the rocm image's ORT and MIGraphX plugin name no image path on their run path
+
+- OrchestrANT's AMD bundle failed: the byte-graded chain ORT searched ORT's build tree for `libdnnl.so.3`, and the
+  plugin searched `/opt/rocm`. The DNNL staging now points those entries at `$ORIGIN`; the plugin links no RUNPATH.
 
 ## 2026-12-16 — Renovate clones submodules for every repository
 

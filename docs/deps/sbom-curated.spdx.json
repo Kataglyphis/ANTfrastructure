@@ -1445,7 +1445,7 @@
     {
       "SPDXID": "SPDXRef-Package-Linux-Images-Emscripten-emsdk-ONNX-Runtime-WASM-build-8213a7f5",
       "name": "Emscripten / emsdk (ONNX Runtime WASM build)",
-      "versionInfo": "pinned by ONNX Runtime",
+      "versionInfo": "4.0.23",
       "downloadLocation": "https://emscripten.org/",
       "filesAnalyzed": false,
       "supplier": "NOASSERTION",
