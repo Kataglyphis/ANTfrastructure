@@ -271,11 +271,13 @@ _cross_stage_build_impl() {
   local -a build_cmd=(
     "${NERDCTL_BIN:-nerdctl}" build
     "${pull_flag}"
-    ${NO_CACHE:+--no-cache}
     --platform "${CROSS_BUILD_PLATFORM}"
     -t "${tag}"
     -f "${dockerfile}"
   )
+  if [ -n "${NO_CACHE:-}" ]; then
+    append_fresh_run_args build_cmd "${dockerfile}" || return 1
+  fi
 
   _cross_build_append_push_output build_cmd "${tag}" "${push_flag}"
 

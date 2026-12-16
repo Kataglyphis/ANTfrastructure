@@ -5,6 +5,8 @@
 
 ARG BASE_IMAGE=local/kataglyphis:windows-base
 FROM ${BASE_IMAGE}
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 # Values: versions.env (self-measured SHA256 — AMD publishes none).
 ARG ROCM_WINDOWS_RELEASE=10.2.0

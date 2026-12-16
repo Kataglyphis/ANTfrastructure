@@ -2,6 +2,8 @@
 
 ARG BASE_IMAGE=local/kataglyphis:base
 FROM ${BASE_IMAGE}
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 SHELL ["bash", "-lc"]
 

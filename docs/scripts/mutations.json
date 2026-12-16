@@ -83169,5 +83169,245 @@
   "replace": "elif false; then",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
   "why": "CI has no S3 level, and a server the runner starts changes what a cache test sees."
+ },
+ {
+  "id": "lib.sccache-launcher-plain-asm-only-s",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "case \"${_pa_arg}\" in *.s) return 0 ;; esac",
+  "replace": "case \"${_pa_arg}\" in *.[sS]) return 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "A preprocessed .S claims the color flag and keeps its warnings."
+ },
+ {
+  "id": "no-cache-guard.cache-mount-fails",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    if hot:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "the flag over a Dockerfile with a cache mount must fail"
+ },
+ {
+  "id": "no-cache-guard.unknown-dockerfile-fails",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "\"FAIL\", \"over a Dockerfile this gate cannot name\"",
+  "replace": "\"ok\", \"over a Dockerfile this gate cannot name\"",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a Dockerfile the gate cannot name may hold a cache mount, so the flag over it fails"
+ },
+ {
+  "id": "no-cache-guard.guard-needs-the-check",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "            return any(\"mount=type=cache\" in code for code in body)",
+  "replace": "            return True",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "only a function that reads the Dockerfile for a cache mount may pass the flag"
+ },
+ {
+  "id": "no-cache-guard.comment-is-no-check",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "        if not line.lstrip().startswith(\"#\"):\n            body.append(line)",
+  "replace": "        body.append(line)",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a comment naming the mount is no check"
+ },
+ {
+  "id": "no-cache-guard.code-is-not-a-comment",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    return re.search(r\"(?:^|\\s)#\", line[:pos]) is not None",
+  "replace": "    return True",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a flag in code must not pass for a comment"
+ },
+ {
+  "id": "no-cache-guard.continued-statement",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "CONTINUED = (\"\\\\\", \"`\", \",\", \"(\", \"[\", \"+\", \"|\")",
+  "replace": "CONTINUED = ()",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a continued command names its Dockerfile on another line"
+ },
+ {
+  "id": "no-cache-guard.bracket-statement",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "        if opened > 0:\n            first = above",
+  "replace": "        if False:\n            first = above",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "an array literal is one command"
+ },
+ {
+  "id": "no-cache-guard.variable-names-dockerfile",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    return found.pop() if len(found) == 1 else None",
+  "replace": "    return None",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a variable assigned one literal names that Dockerfile"
+ },
+ {
+  "id": "no-cache-guard.stage-needs-arg",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "        if stage.ran and not (inherited or stage.early):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a cache-mount stage without the ARG cannot re-run without the flag"
+ },
+ {
+  "id": "no-cache-guard.arg-before-first-run",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "            found[-1].early = found[-1].early or not found[-1].ran",
+  "replace": "            found[-1].early = True",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "an ARG after a RUN leaves that RUN cached"
+ },
+ {
+  "id": "no-cache-guard.child-inherits",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "        inherited = covered.get(stage.parent.lower(), False)",
+  "replace": "        inherited = False",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a stage FROM a stage with the ARG has it too"
+ },
+ {
+  "id": "no-cache-guard.arg-default-refused",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "            if arg.group(2) is not None:\n                valued.append",
+  "replace": "            if False:\n                valued.append",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a default would key every build on the ARG"
+ },
+ {
+  "id": "no-cache-guard.help-block-is-comment",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "            block = \"#>\" not in raw",
+  "replace": "            block = False",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a PowerShell help block is no build"
+ },
+ {
+  "id": "no-cache-guard.empty-scope-refused",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    gate_scope.assert_non_empty(dockerfiles, str(root), [\"Dockerfile*\"], \"refuse\", \"no-cache-guard\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a checkout without a Dockerfile must not report green"
+ },
+ {
+  "id": "no-cache-guard.findings-fail",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    return 1 if problems else 0",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a finding must fail the run"
+ },
+ {
+  "id": "no-cache-guard.workflows-scanned",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "\".mk\", \".yml\", \".yaml\")",
+  "replace": "\".mk\")",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a workflow's build is a hub build"
+ },
+ {
+  "id": "no-cache-guard.tests-skipped",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    if \"tests\" in parts or \"fixtures\" in parts:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a test's flag is data, not a build"
+ },
+ {
+  "id": "lib.fresh-run-keeps-cache-mounts",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  if ! grep -q -e '--mount=type=cache' \"${dockerfile}\"; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "the flag over a cache-mount Dockerfile empties its mounts"
+ },
+ {
+  "id": "lib.fresh-run-needs-the-arg",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  if ! grep -q -E '^[[:space:]]*ARG[[:space:]]+FRESH_RUN_ID[[:space:]]*$' \"${dockerfile}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "without the ARG a fresh run silently replays the cache"
+ },
+ {
+  "id": "lib.fresh-run-one-id",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  : \"${_FRESH_RUN_ID:=$(date -u +%Y%m%dT%H%M%S%N)-$$}\"\n  _afra_out+=(--build-arg \"FRESH_RUN_ID=${_FRESH_RUN_ID}\")",
+  "replace": "  _afra_out+=(--build-arg \"FRESH_RUN_ID=$(date -u +%Y%m%dT%H%M%S%N)\")",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "one id per run, so a retried command hits its own cache"
+ },
+ {
+  "id": "lib.cross-stage-no-cache-is-fresh",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    append_fresh_run_args build_cmd \"${dockerfile}\" || return 1",
+  "replace": "    build_cmd+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "NO_CACHE=1 must not empty the chain's cache mounts"
+ },
+ {
+  "id": "lib.runtime-package-fresh",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  append_fresh_run_args_when \"${RUNTIME_NO_CACHE:-}\" _pkg_fresh \"${PACKAGE_DOCKERFILE_PATH}\" || return 1",
+  "replace": "  _pkg_fresh+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "RUNTIME_NO_CACHE=1 must not empty the package build's cache mounts"
+ },
+ {
+  "id": "lib.runtime-wrapper-fresh",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  append_fresh_run_args_when \"${RUNTIME_NO_CACHE:-}\" _wrap_fresh \"${WRAPPER_DOCKERFILE_PATH:-linux/Dockerfile.torch}\" || return 1",
+  "replace": "  _wrap_fresh+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "RUNTIME_NO_CACHE=1 must not empty the wrapper build's cache mounts"
+ },
+ {
+  "id": "lib.wheels-export-fresh",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  append_fresh_run_args_when \"${RUNTIME_NO_CACHE:-}\" fresh \"${WRAPPER_DOCKERFILE_PATH:-linux/Dockerfile.torch}\" || return 1",
+  "replace": "  fresh+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "the wheels export reads Dockerfile.torch, which has cache mounts"
+ },
+ {
+  "id": "lib.media-fresh-run-arg",
+  "target": "linux/Dockerfile.media",
+  "find": "AS base\nARG FRESH_RUN_ID\n",
+  "replace": "AS base\n",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "without the ARG a fresh media build replays every RUN from cache"
+ },
+ {
+  "id": "lib.cuda-cache-probe-nonce",
+  "target": "windows/scripts/diagnostics/Test-CudaCache.ps1",
+  "find": "--opt \"build-arg:PROBE_NONCE=$([guid]::NewGuid().ToString('N'))\" 2>&1 |",
+  "replace": "--no-cache 2>&1 |",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "the probe's Dockerfile is generated, so the gate cannot tell it has no cache mount"
+ },
+ {
+  "id": "lib.bk-no-cache-keeps-cache-mounts",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "    if ($text -notmatch '--mount=type=cache') { return @('--no-cache') }",
+  "replace": "    return @('--no-cache')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Driver.FreshRun.Tests.ps1",
+  "why": "-NoCache must not empty a stage's cache mounts"
+ },
+ {
+  "id": "lib.bk-no-cache-needs-the-arg",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "    if ($text -notmatch '(?m)^\\s*ARG\\s+FRESH_RUN_ID\\s*$') {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Driver.FreshRun.Tests.ps1",
+  "why": "without the ARG -NoCache silently replays the stage from cache"
+ },
+ {
+  "id": "lib.fresh-run-only-when-asked",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  if [ -z \"$1\" ]; then\n    return 0\n  fi\n  append_fresh_run_args \"$2\" \"$3\"",
+  "replace": "  if false; then\n    return 0\n  fi\n  append_fresh_run_args \"$2\" \"$3\"",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "an unset RUNTIME_NO_CACHE must leave every build cached"
  }
 ]

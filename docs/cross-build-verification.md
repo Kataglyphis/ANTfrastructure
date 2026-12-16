@@ -446,6 +446,7 @@ membership and run order**; the table below groups slugs by kind.
 | `knob-order` | `verify_knob_order.py` | a bare read that can run before the knob's in-file `${X:=...}` default, following call order |
 | `pester-lane` | `verify_pester_lane.py` | a Windows-only Pester test in an unmarked suite |
 | `apt-update-retry` | `verify_apt_update_routing.py` | an `apt-get update` under `linux/` outside `apt_update_retry` |
+| `no-cache-guard` | `verify_no_cache_guard.py` | `--no-cache` over a cache mount |
 | `comment-size` | inline | comment blocks over 10 lines, against a frozen baseline — prose belongs in `docs/` |
 | `code-size` | `verify_code_size.py` | shell/Python functions over 80 lines and shell/Python/Dockerfile files over 800, against `function-size.allow` / `file-size.allow` |
 | `code-complexity` | `verify_code_complexity.py` | cyclomatic complexity over 15 or nesting over 5 in the `code-size` scan set, against `code-complexity.allow` — the shell counter is heredoc-, comment- and quote-aware |

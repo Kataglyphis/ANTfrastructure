@@ -45,6 +45,7 @@ KNOWN_SLUGS=(crlf-guard shellcheck stdout-returns copy-coverage context-paths cr
              knob-order \
              pester-lane \
              apt-update-retry \
+             no-cache-guard \
              comment-size \
              code-size \
              code-complexity \
@@ -243,6 +244,8 @@ run_check knob-order "knob default order" ${PREFLIGHT_PYTHON} linux/scripts/veri
 run_check pester-lane "pester windows-lane marker" ${PREFLIGHT_PYTHON} linux/scripts/verify_pester_lane.py
 # One bare apt-get update against a syncing mirror fails a chain hours in.
 run_check apt-update-retry "apt update routing" ${PREFLIGHT_PYTHON} linux/scripts/verify_apt_update_routing.py
+# BuildKit empties every cache mount a no-cache build touches. See docs/build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts
+run_check no-cache-guard "no-cache flag over cache mounts" ${PREFLIGHT_PYTHON} linux/scripts/verify_no_cache_guard.py
 run_check comment-size "comment block size" ${PREFLIGHT_PYTHON} linux/scripts/verify_comment_size.py
 run_check code-size "code size (functions + files)" ${PREFLIGHT_PYTHON} linux/scripts/verify_code_size.py
 run_check code-complexity "cyclomatic complexity + nesting" ${PREFLIGHT_PYTHON} linux/scripts/verify_code_complexity.py

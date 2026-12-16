@@ -136,7 +136,7 @@ until its 90- or 300-second limit.
 
 **Cause.** Disk full from cached images/artifacts
 
-**Fix.** Use the [authorized cleanup controller](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches) and preserve compiler/source cachemounts and required images. During a live build retain at least 100 GB of regular layers. Specific obsolete published local images require an idle engine and fresh immutable registry/config verification; never use broad system/builder prune. If safe cleanup is insufficient, retain the failed run and measured resource gap. The ordinary ROCm runtime now requires at least 300 GiB before output or alias allocation because Runtime7 exhausted disk on FINAL import after its required serial smoke passed. The parent plan can require more; this never relaxes the shared minimum. Runtime smoke/wrapper overlap can multiply context storage: the explicit [serial host option](local-proof-workflows.md#ordinary-local-runtime) runs the same required smoke first without disabling gates.
+**Fix.** Use the [authorized cleanup controller](linux-host-setup.md#b7-reclaiming-disk-without-losing-the-compile-caches) and preserve compiler/source cachemounts and required images. During a live build retain at least 100 GB of regular layers. Specific obsolete published local images require an idle engine and fresh immutable registry/config verification; never use broad system/builder prune. If safe cleanup is insufficient, retain the failed run and measured resource gap. The ordinary ROCm runtime requires at least 300 GiB before output or alias allocation. The parent plan can require more; this never relaxes the shared minimum. Runtime smoke/wrapper overlap can multiply context storage: the explicit [serial host option](local-proof-workflows.md#ordinary-local-runtime) runs the same required smoke first without disabling gates.
 
 ### `No space left on device` in a Windows RUN while the host has space
 
@@ -148,6 +148,14 @@ tens of GB free on the build drive.
 
 **Fix.** Move the step's large tree onto a cache mount, as IREE's build tree is:
 [`windows-build-resources.md` § The 20 GB RUN scratch](windows-build-resources.md#the-20-gb-run-scratch).
+
+### A build that only read a cache mount leaves it empty
+
+**Symptom.** A filled `sccache-<arch>` mount is empty after a build that only read it.
+
+**Cause.** The build passed `--no-cache`.
+
+**Fix.** A per-run `FRESH_RUN_ID` instead ([why](build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts)).
 
 ### Stale downstream images
 
@@ -909,7 +917,7 @@ cross-compiler, unrunnable in a native arm64 image. Every arm64/riscv64 runtime 
 shipped 2 GB of dead x86_64 binaries ahead of `/usr/bin` on `PATH`, so `cargo` was
 broken rather than falling back to Ubuntu's.
 
-**Why nothing caught it.** Three layers, each blind in its own way:
+**Why nothing caught it.** Three layers, each blind:
 
 - `wire_cargo_symlinks` checked `-x` (true for a foreign ELF) and kept the shims.
 - `report_rust_provenance`'s hard gate reads `RUST_VERSION`, which did not reach

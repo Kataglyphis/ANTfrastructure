@@ -11,6 +11,8 @@ FROM scratch AS wheels-export
 COPY --link --from=wheels-source /opt/wheels /opt/wheels
 COPY --link --from=wheels-source /opt/wheels-free-threaded /opt/wheels-free-threaded
 FROM ${BASE_IMAGE} AS torch
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 SHELL ["bash", "-lc"]
 

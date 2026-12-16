@@ -166,6 +166,34 @@ append_common_build_args() {
   append_asset_mirror_secret _acba_out
 }
 
+# A forced rerun: the no-cache flag only where no cache mount is, since it empties each one it touches. See docs/build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts
+append_fresh_run_args() {
+  local -n _afra_out=$1
+  local dockerfile="$2"
+  if [ ! -r "${dockerfile}" ]; then
+    printf '[ERROR] fresh run: cannot read %s to decide how to re-run it\n' "${dockerfile}" >&2
+    return 1
+  fi
+  if ! grep -q -e '--mount=type=cache' "${dockerfile}"; then
+    _afra_out+=(--no-cache)
+    return 0
+  fi
+  if ! grep -q -E '^[[:space:]]*ARG[[:space:]]+FRESH_RUN_ID[[:space:]]*$' "${dockerfile}"; then
+    printf '[ERROR] fresh run: %s has cache mounts but no ARG FRESH_RUN_ID, so it cannot re-run without emptying them\n' "${dockerfile}" >&2
+    return 1
+  fi
+  : "${_FRESH_RUN_ID:=$(date -u +%Y%m%dT%H%M%S%N)-$$}"
+  _afra_out+=(--build-arg "FRESH_RUN_ID=${_FRESH_RUN_ID}")
+}
+
+# <switch value> <out-array> <dockerfile>: append_fresh_run_args only while an operator switch is set.
+append_fresh_run_args_when() {
+  if [ -z "$1" ]; then
+    return 0
+  fi
+  append_fresh_run_args "$2" "$3"
+}
+
 image_exists() {
   local nerdctl_bin image_ref
   image_ref_cli_args nerdctl_bin image_ref "$@"

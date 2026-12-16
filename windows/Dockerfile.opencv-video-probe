@@ -2,6 +2,8 @@
 # Diagnostic only: asks a built media image which video backends OpenCV really has.
 ARG BASE_IMAGE=local/kataglyphis:bk-windows-media-core-ffmpeg
 FROM ${BASE_IMAGE} AS probe
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 # Cache buster: a CACHED run replays an old verdict, and --no-cache would empty the cache mounts.
 ARG PROBE_NONCE="0"

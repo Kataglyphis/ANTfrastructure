@@ -22,6 +22,7 @@ _FNS+=$'\n'"$(rw_fns "${CTX}" runtime_pushes_wrapper_images runtime_pushes_inter
   runtime_use_local_artifact_context runtime_artifact_context_dir runtime_artifact_context_ref \
   _with_throwaway_container _export_cid_wheels runtime_wheels_context_dir)" || exit 1
 _FNS+=$'\n'"$(rw_fns "${SCRIPTS}/01-core/tag-naming.sh" runtime_artifact_platform)" || exit 1
+_FNS+=$'\n'"$(rw_fns "${SCRIPTS}/01-core/build-helpers.sh" append_fresh_run_args append_fresh_run_args_when)" || exit 1
 
 # Recorders below the wrapper build; EXPORT_WHEELS=0 exports an empty /opt/wheels, EXPORT_RC fails the export.
 _STUBS='log() { printf "%s\n" "$*"; }
