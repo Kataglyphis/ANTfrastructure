@@ -80909,8 +80909,8 @@
  {
   "id": "sccache.hub-build-id-names-the-rev",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm",
-  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot-plainasm",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot-plainasm-emcc",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "a release named for one rev but built from another hides which sccache the images run"
  },
@@ -80933,7 +80933,7 @@
  {
   "id": "sccache.linux-installs-the-hub-build",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
+  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
   "replace": "SCCACHE_LINUX_VERSION=0.21.0",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "mozilla's 0.21.0 refuses every emcc compile, so the wasm build would run uncached"
@@ -80941,16 +80941,16 @@
  {
   "id": "sccache.hub-build-id-names-each-patch",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
-  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm-emcc\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "a release whose id leaves out a patch hides that the images run it"
  },
  {
   "id": "sccache.hub-build-id-patch-order",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
-  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-plainasm-iwithsysroot\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-plainasm-iwithsysroot",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm-emcc\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-emcc-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-emcc-plainasm",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "the label words follow git am's patch order, so one id names one patch series"
  },
@@ -80961,6 +80961,38 @@
   "replace": "ColorMode::Auto => true,",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "clang leaves the colour flag unused on a plain .s, and emcc's -Werror system libraries then fail"
+ },
+ {
+  "id": "sccache.hub-emcc-detection-drops-start-server",
+  "target": "shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch",
+  "find": "+    &[\"SCCACHE_START_SERVER\", \"SCCACHE_STARTUP_NOTIFY\"];",
+  "replace": "+    &[\"SCCACHE_STARTUP_NOTIFY\"];",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "a nested sccache under emcc's EM_COMPILER_WRAPPER takes SCCACHE_START_SERVER=1 as a command, and every em++ compile behind the launcher bypasses the cache"
+ },
+ {
+  "id": "sccache.hub-emcc-setting-takes-its-value",
+  "target": "shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch",
+  "find": "take_arg!(\"-s\", OsString, CanBeSeparated, PassThrough),",
+  "replace": "flag!(\"-s\", PassThroughFlag),",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "ORT Web's `-s WASM_LEGACY_EXCEPTIONS=0` would read as a second input, and its compiles go uncached"
+ },
+ {
+  "id": "sccache.launcher-clears-emcc-wrapper",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  emcc | em++ | emcc.py | em++.py) export EM_COMPILER_WRAPPER= ;;",
+  "replace": "  emcc-never) export EM_COMPILER_WRAPPER= ;;",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "an em++ compile behind the launcher would cache its object twice, once more through emcc's own wrapper"
+ },
+ {
+  "id": "sccache.wasm-keeps-the-cmake-launcher",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "export EM_COMPILER_WRAPPER\n",
+  "replace": "export EM_COMPILER_WRAPPER\nunset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER\n",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "ORT Web's em++ compiles would leave the compiler cache's one path, and the build would stop proving the hub sccache's emcc patch"
  },
  {
   "id": "sccache.install-id-takes-a-label-per-patch",
