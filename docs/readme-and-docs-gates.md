@@ -355,11 +355,8 @@ the page ceiling and its `*` row, and the `run-lint-gates.sh` wiring.
 ## Code-to-docs pointers (`doc-links`)
 
 The comment rule above produces one artefact per shortened comment: a
-`docs/<page>.md#<anchor>` pointer in code. 286 of them in 131 files as of
-2026-09-03 — more than every Markdown link in `docs/` combined — and nothing
-rendered them, so nothing noticed when a page or heading moved. The first census
-found one dead page and five dead anchors, two of them written that same week
-under the very directive that created the convention.
+`docs/<page>.md#<anchor>` pointer in code. Nothing renders them, so nothing else
+notices when a page or heading moves.
 
 `docs/scripts/verify_doc_links.py` therefore scans code as well as docs (one
 owner for every kind of cross-reference): `linux/`, `docs/scripts/`, `.github/`
@@ -375,6 +372,12 @@ instead of the slug. `windows/` is not scanned: it is its own lane.
 Fixtures for both failure directions live in
 `linux/scripts/tests/test-doc-links.sh`; mutation `doc-links.code-pointers`
 proves the scan is still running.
+
+### Every page the site renders
+
+It reads `docs/`, `README.md`, `AGENTS.md`, `CHANGELOG.md` and `BACKLOG.md`: the site's pages,
+whose dead anchors the site build refuses. **Not covered:** a heading MyST slugs unlike GitHub.
+Recipe `doc-links.backlog-is-a-site-page`.
 
 ### A section number with prose after it
 
