@@ -454,7 +454,7 @@ def check_consumer_targets(findings: list[str]) -> int:
         findings.append(f"[consumer] {exc}")
         return 0
     for line in missing_consumer_targets(links, REPO_ROOT):
-        findings.append(f"[consumer] {line}  (keep a stub until the consumers move)")
+        findings.append(f"[consumer] {line}  (leave a stub at the old path: docs/writing-docs.md#moving-or-deleting-a-page)")
     return len(links)
 
 

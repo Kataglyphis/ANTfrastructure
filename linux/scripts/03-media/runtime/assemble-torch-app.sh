@@ -353,8 +353,8 @@ _install_wheel_groups() {
 if [ "${#_ow[@]}" -gt 0 ]; then
   # --no-deps, or uv floats numpy/protobuf off the lock.
   uv pip install --no-deps --force-reinstall "${_ow[@]}"
-  # --no-deps skipped the ORT wheel's own deps; protobuf is major-pinned so it cannot float.
-  uv pip install 'protobuf>=6,<7' flatbuffers || \
+  # --no-deps skipped the ORT wheel's own deps; protobuf is pinned so it cannot float off the app lock.
+  uv pip install "protobuf==${PY_PROTOBUF_VERSION:?assemble-torch-app.sh: PY_PROTOBUF_VERSION unset}" flatbuffers || \
     echo "WARNING: ORT runtime deps (protobuf/flatbuffers) not installed - the venv gate will name them"
 fi
 if [ "${#_tw[@]}" -gt 0 ]; then

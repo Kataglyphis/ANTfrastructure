@@ -193,7 +193,7 @@ hub breaks those links at the consumer's next pin, and its doc-link lint goes re
 the consumers that link it. The `doc-links` gate fails when a recorded target no
 longer exists in the hub.
 
-To rename a linked page, leave the old page or heading as a short stub that
+To rename a linked page, leave the old page or heading as a [stub](writing-docs.md#moving-or-deleting-a-page) that
 links the new place. Move the consumers, refresh the list, then delete the stub.
 Refresh the list from local checkouts:
 
