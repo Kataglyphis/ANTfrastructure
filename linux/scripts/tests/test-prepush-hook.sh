@@ -34,6 +34,7 @@ _stub_gate() { gate_stub_recorder "${_root}/docs/scripts/verify_mutations.py"; }
 mkdir -p "${_root}/linux/scripts/tests"
 printf 'echo docnumbers >> "${HOOK_TEST_ARGV}.cheap"; exit "${HOOK_TEST_DOCS_RC:-0}"\n' > "${_root}/linux/scripts/tests/test-doc-numbers.sh"
 printf 'import os, sys\nopen(os.environ["HOOK_TEST_ARGV"] + ".cheap", "a").write("comments\\n")\nsys.exit(int(os.environ.get("HOOK_TEST_COMMENT_RC", "0")))\n' > "${_root}/linux/scripts/verify_comment_size.py"
+printf 'import os, sys\nopen(os.environ["HOOK_TEST_ARGV"] + ".guard", "w").write(" ".join(sys.argv[1:]) + "\\n")\nsys.exit(int(os.environ.get("HOOK_TEST_GUARD_RC", "0")))\n' > "${_root}/linux/scripts/develop_red_guard.py"
 
 _run_hook() {  # <staleness rc> <gate rc>; prints the hook's output then rc=<n>
   local _o _rc
@@ -175,6 +176,19 @@ t_assert_eq "--push-range origin/develop...aaa" "$(_call 2 | grep -o -e '--push-
 t_case "every pushed ref that is not a deletion is graded"
 printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/develop ddd refs/heads/develop 2222bbbb\nrefs/heads/b bbb refs/heads/b 1282f76d\n' | _push_refs >/dev/null
 t_assert_contains "$(_call 2)" "--push-range origin/develop...aaa --push-range 2222bbbb...ddd --push-range origin/develop...bbb" "the first ref alone would leave the others unproved"
+
+t_case "the develop-red guard hears the push URL and every updated ref, and a refusal stops the push before any check"
+rm -f "${_ARGV}.guard"
+_out="$(printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/gone %s refs/heads/gone 1282f76d\nrefs/heads/develop ddd refs/heads/develop 2222bbbb\n' "${_zero}" \
+  | PATH="${_work}/bin:${PATH}" HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" HOOK_TEST_STALE_RC=0 HOOK_TEST_GATE_RC=0 \
+    bash "${HOOK}" origin https://github.com/Kataglyphis/Fam.git 2>&1; echo "rc=$?")"
+t_assert_contains "${_out}" "rc=0"
+t_assert_eq "--remote-url https://github.com/Kataglyphis/Fam.git --ref refs/heads/a --ref refs/heads/develop" "$(cat "${_ARGV}.guard")" \
+  "a deleted ref lands nothing, so only the updated ones are asked about"
+_out="$(HOOK_TEST_GUARD_RC=1 _push 1282f76d; echo "rc=$?")"
+t_assert_contains "${_out}" "rc=1" "a red develop stops the push"
+t_assert_fails test -e "${_ARGV}.cheap"
+t_assert_eq "0" "$(_calls)" "nothing is proved for a push that is refused anyway"
 
 t_case "git's hook environment never reaches a gate"
 # See docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense

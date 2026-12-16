@@ -1352,6 +1352,14 @@
   "why": "git check-ignore never reports a TRACKED file and .gitignore re-admits dated run dirs, so trusting git alone puts 66 model-output files back in the scan -- which is how 28280c43 turned the gate red"
  },
  {
+  "id": "gate-registry.helper-imports-owned",
+  "target": "linux/scripts/verify_gate_registry.py",
+  "find": "    return files + [m for m in dict.fromkeys(nested) if m not in files]",
+  "replace": "    return files",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "a shell gate's Python helper splits into modules, and their mutants must still credit the gate"
+ },
+ {
   "id": "gate-registry.new-unproven",
   "target": "linux/scripts/quality_allow.py",
   "find": "    if new:\n        rc = 1",
@@ -1410,8 +1418,8 @@
  {
   "id": "gate-registry.imported-module-mutations",
   "target": "linux/scripts/verify_gate_registry.py",
-  "find": "    return [rel] + imported_modules(rel, text)",
-  "replace": "    return [rel]",
+  "find": "    files = [rel] + imported_modules(rel, text) + helpers",
+  "replace": "    files = [rel] + helpers",
   "test": "bash linux/scripts/tests/test-gate-registry.sh",
   "why": "a mutation on an imported sibling module can prove the importer, so the import scan must feed the attribution"
  },
@@ -3730,8 +3738,8 @@
  {
   "id": "gate-registry.shell-out-ownership",
   "target": "linux/scripts/verify_gate_registry.py",
-  "find": "    return [rel] + imported_modules(rel, text) + shelled_out(rel, text)",
-  "replace": "    return [rel] + imported_modules(rel, text)",
+  "find": "imported_modules(rel, text) + helpers + loaded(rel, text)",
+  "replace": "imported_modules(rel, text) + loaded(rel, text)",
   "test": "bash linux/scripts/tests/test-gate-registry.sh",
   "why": "a .sh gate imports nothing, so without the shell-out its helper -- extract_embedded_python.py under python-lint -- belongs to no row and its mutation is credited to nobody"
  },
@@ -4650,8 +4658,8 @@
  {
   "id": "gate-registry.loaded-files-owned",
   "target": "linux/scripts/verify_gate_registry.py",
-  "find": "shelled_out(rel, text) + loaded(rel, text)",
-  "replace": "shelled_out(rel, text)",
+  "find": "+ helpers + loaded(rel, text)",
+  "replace": "+ helpers",
   "test": "bash linux/scripts/tests/test-gate-registry.sh",
   "why": "a gate whose subject is a PowerShell module or a .json would own nothing it reads, so its recipes would credit no gate"
  },
@@ -12238,7 +12246,7 @@
  {
   "id": "mutations.ci-same-setup",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        run: pip install --quiet pyyaml\n      # Pinned by hash:",
+  "find": "      - name: Install pytest (mutation-gate baselines)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pyyaml\n      # Pinned by hash:",
   "replace": "      # Pinned by hash:",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
   "why": "without pytest and PyYAML the baselines fail unmutated and every entry under them reads vacuous (2026-09-07)"
@@ -18906,6 +18914,54 @@
   "replace": "        except (urllib.error.URLError, TimeoutError) as error:\n            # One repository",
   "test": "bash linux/scripts/tests/test-develop-red.sh",
   "why": "A repository whose connection keeps dropping is named and the others still settle, rather than a traceback."
+ },
+ {
+  "id": "develop-red.guard-reads-only-its-repo",
+  "target": "linux/scripts/develop_red_guard.py",
+  "find": "            if mark is not None and mark[\"repo\"] == repo:",
+  "replace": "            if mark is not None:",
+  "test": "bash linux/scripts/tests/test-develop-red-guard.sh",
+  "why": "Another repository's red develop would block every push here, and the way out would name issues this push cannot answer."
+ },
+ {
+  "id": "develop-red.guard-ack-covers-every-issue",
+  "target": "linux/scripts/develop_red_guard.py",
+  "find": "    missing = sorted(set(issues) - acknowledged())",
+  "replace": "    missing = [] if acknowledged() else sorted(issues)",
+  "test": "bash linux/scripts/tests/test-develop-red-guard.sh",
+  "why": "Acknowledging one red lane would wave through a push onto a develop that is red in another."
+ },
+ {
+  "id": "develop-red.guard-acks-only-numbers",
+  "target": "linux/scripts/develop_red_guard.py",
+  "find": "        if not digits.isdigit():\n            raise SystemExit",
+  "replace": "        if not digits.isdigit():\n            continue\n            raise SystemExit",
+  "test": "bash linux/scripts/tests/test-develop-red-guard.sh",
+  "why": "A word like all must not read as an acknowledgement; only the numbers of the issues the push answers do."
+ },
+ {
+  "id": "develop-red.guard-guards-main",
+  "target": "linux/scripts/develop_red_guard.py",
+  "find": "GUARDED = (\"refs/heads/develop\", \"refs/heads/main\")",
+  "replace": "GUARDED = (\"refs/heads/develop\",)",
+  "test": "bash linux/scripts/tests/test-develop-red-guard.sh",
+  "why": "main deploys live, so a red develop must not reach it either."
+ },
+ {
+  "id": "develop-red.guard-unreadable-refuses",
+  "target": "linux/scripts/develop_red_guard.py",
+  "find": "        if not guarded:\n            print(f\"{SAY}: the hub's issues could not be read",
+  "replace": "        if True:\n            print(f\"{SAY}: the hub's issues could not be read",
+  "test": "bash linux/scripts/tests/test-develop-red-guard.sh",
+  "why": "A guard that lets the push through whenever GitHub does not answer is a guard that never asked."
+ },
+ {
+  "id": "mutations.push-asks-develop-red-first",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "${_PY} linux/scripts/develop_red_guard.py --remote-url \"${2:-}\" \"${_pushed[@]}\" || exit 1",
+  "replace": "${_PY} linux/scripts/develop_red_guard.py --remote-url \"${2:-}\" \"${_pushed[@]}\" || true",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "A refusal the hook ignores lets a push land on a red develop, which is the rule this step exists to hold."
  },
  {
   "id": "doc-links.link-roots-follow-root",
@@ -36491,8 +36547,8 @@
  {
   "id": "workflow-lint.sha-pin-composite",
   "target": "linux/scripts/verify_workflow_conventions.py",
-  "find": "if is_action and name in (\"job-timeout\", \"permissions\", \"run-filter\"):",
-  "replace": "if is_action and name in (\"job-timeout\", \"permissions\", \"run-filter\", \"sha-pin\"):",
+  "find": "WORKFLOW_ONLY = frozenset({\"job-timeout\", \"permissions\", \"run-filter\", \"push-scope\", \"concurrency\"})",
+  "replace": "WORKFLOW_ONLY = frozenset({\"job-timeout\", \"permissions\", \"run-filter\", \"push-scope\", \"concurrency\", \"sha-pin\"})",
   "test": "bash linux/scripts/tests/test-workflow-sha-pin.sh",
   "why": "the hub's composite actions run inside every consumer job, so their uses: lines need the same pin"
  },
@@ -39367,6 +39423,14 @@
   "replace": "-Filter 'llguidance*' -File | Out-Null",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
   "why": "the install would ship 38 MB of Corrosion outputs nothing imports, and the gate would then fail the stage"
+ },
+ {
+  "id": "sdist-compiler.empty-line-refused",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "[AllowEmptyString()][string[]]$SyncOutput",
+  "replace": "[string[]]$SyncOutput",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/code-quality/sdist-compiler-mutation.json",
+  "why": "uv's output has empty lines, and a mandatory string array refuses one"
  },
  {
   "id": "sdist-compiler.msvc-build-passes",
@@ -45346,8 +45410,8 @@
  {
   "id": "lib.native-worker-tools-ci-preflight",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      - name: Prepare mandatory native worker tests\n        uses: ./.github/actions/native-worker-test-tools\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
-  "replace": "      - name: Prepare mandatory native worker tests\n        run: echo tools-omitted\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
+  "find": "      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        uses: ./.github/actions/native-worker-test-tools\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
+  "replace": "      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        run: echo tools-omitted\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
   "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
   "why": "Both source-CI lanes must provision the real VM/cache before their mandatory tests.",
   "timeout": 30
@@ -65696,6 +65760,62 @@
   "why": "a filter that matches no workflow name never triggers, and the retry it guards silently never ran"
  },
  {
+  "id": "workflow-lint.push-scope-checker",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "    \"push-scope\": check_push_scope,\n",
+  "replace": "    \"push-scope\": lambda rel, doc: [],\n",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "an unfiltered push runs every feature-branch commit twice beside its pull request"
+ },
+ {
+  "id": "workflow-lint.push-scope-paths-no-filter",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "PUSH_SCOPE_KEYS = (\"branches\", \"branches-ignore\", \"tags\", \"tags-ignore\")",
+  "replace": "PUSH_SCOPE_KEYS = (\"branches\", \"branches-ignore\", \"tags\", \"tags-ignore\", \"paths\")",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a paths filter still runs on every branch, so it does not scope the push"
+ },
+ {
+  "id": "workflow-lint.push-scope-scalar-trigger",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "        return {on: (None, num)}",
+  "replace": "        return {}",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "`on: push` is the commonest unfiltered spelling, so the scalar form must be read"
+ },
+ {
+  "id": "workflow-lint.concurrency-checker",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "    \"concurrency\": check_concurrency,\n",
+  "replace": "    \"concurrency\": lambda rel, doc: [],\n",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a superseded run without a group keeps a runner the saturated account queue needs"
+ },
+ {
+  "id": "workflow-lint.concurrency-every-job",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "    if jobs and all(isinstance(job, dict) and \"concurrency\" in job",
+  "replace": "    if jobs and any(isinstance(job, dict) and \"concurrency\" in job",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "one job without a group still queues every superseded run"
+ },
+ {
+  "id": "workflow-lint.concurrency-exempt-triggers",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "QUEUEING_EVENTS = (\"push\", \"pull_request\")",
+  "replace": "QUEUEING_EVENTS = (\"push\", \"pull_request\", \"workflow_call\", \"schedule\", \"workflow_dispatch\")",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a top-level group on a workflow_call-only workflow deadlocks with its caller"
+ },
+ {
+  "id": "workflow-lint.tier-checks-always-armed",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\"})",
+  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\"})",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "the two checks have no census, so unarmed they would report and pass for ever"
+ },
+ {
   "id": "lib.iwyu-skips-module-units",
   "target": "linux/scripts/lib/code-quality.sh",
   "find": "(module|import)[[:space:]]+[[:alnum:]_<\"]' \"${file}\" ||",
@@ -73344,6 +73464,30 @@
   "why": "every repository runs the lint gates; a tree with no lint-gates call must fail"
  },
  {
+  "id": "consumer-lanes.nightly-wires-tier-two",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    return set(EVENTS) <= got or (lane in NIGHTLY_LANES and name in nightly)",
+  "replace": "    return set(EVENTS) <= got",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
+  "why": "tier 2 runs mutation-gates and code-quality-report from the nightly run, not on push and pull_request"
+ },
+ {
+  "id": "consumer-lanes.nightly-tier-two-only",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    return set(EVENTS) <= got or (lane in NIGHTLY_LANES and name in nightly)",
+  "replace": "    return set(EVENTS) <= got or name in nightly",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
+  "why": "a tier-1 lane moved to the nightly run leaves pull requests ungated"
+ },
+ {
+  "id": "consumer-lanes.nightly-needs-schedule",
+  "target": "linux/scripts/verify_consumer_lanes.py",
+  "find": "    if \"schedule\" not in flows.get(NIGHTLY, (set(), []))[0]:",
+  "replace": "    if NIGHTLY not in flows:",
+  "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
+  "why": "a nightly.yml with no schedule never runs, so it wires nothing"
+ },
+ {
   "id": "consumer-lanes.code-quality-report-always",
   "target": "linux/scripts/verify_consumer_lanes.py",
   "find": "need = {\"lint-gates\": \"every repository\", \"code-quality-report\": \"every repository\"}",
@@ -73466,8 +73610,8 @@
  {
   "id": "consumer-lanes.needs-push-and-pull-request",
   "target": "linux/scripts/verify_consumer_lanes.py",
-  "find": "good = sorted(name for name, got in found[lane].items() if set(EVENTS) <= got)",
-  "replace": "good = sorted(name for name, got in found[lane].items() if got & set(EVENTS))",
+  "find": "    return set(EVENTS) <= got or",
+  "replace": "    return bool(got & set(EVENTS)) or",
   "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k trigger",
   "why": "a lane on push alone leaves every pull request ungated"
  },
@@ -73490,7 +73634,7 @@
  {
   "id": "consumer-lanes.allow-called-now-stale",
   "target": "linux/scripts/verify_consumer_lanes.py",
-  "find": "        elif any(set(EVENTS) <= got for got in found[lane].values()):\n",
+  "find": "        elif any(wired(lane, name, got, nightly) for name, got in found[lane].items()):\n",
   "replace": "        elif False:\n",
   "test": "bash linux/scripts/tests/test-consumer-lanes.sh -k allow",
   "why": "a row whose lane is called now would hide that lane's removal later"
@@ -80909,8 +81053,8 @@
  {
   "id": "sccache.hub-build-id-names-the-rev",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm",
-  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot-plainasm",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot-plainasm-emcc",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "a release named for one rev but built from another hides which sccache the images run"
  },
@@ -80933,7 +81077,7 @@
  {
   "id": "sccache.linux-installs-the-hub-build",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
+  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
   "replace": "SCCACHE_LINUX_VERSION=0.21.0",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "mozilla's 0.21.0 refuses every emcc compile, so the wasm build would run uncached"
@@ -80941,16 +81085,16 @@
  {
   "id": "sccache.hub-build-id-names-each-patch",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
-  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm-emcc\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "a release whose id leaves out a patch hides that the images run it"
  },
  {
   "id": "sccache.hub-build-id-patch-order",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
-  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-plainasm-iwithsysroot\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-plainasm-iwithsysroot",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm-emcc\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm-emcc",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-emcc-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships all three fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-emcc-plainasm",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "the label words follow git am's patch order, so one id names one patch series"
  },
@@ -80961,6 +81105,38 @@
   "replace": "ColorMode::Auto => true,",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "clang leaves the colour flag unused on a plain .s, and emcc's -Werror system libraries then fail"
+ },
+ {
+  "id": "sccache.hub-emcc-detection-drops-start-server",
+  "target": "shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch",
+  "find": "+    &[\"SCCACHE_START_SERVER\", \"SCCACHE_STARTUP_NOTIFY\"];",
+  "replace": "+    &[\"SCCACHE_STARTUP_NOTIFY\"];",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "a nested sccache under emcc's EM_COMPILER_WRAPPER takes SCCACHE_START_SERVER=1 as a command, and every em++ compile behind the launcher bypasses the cache"
+ },
+ {
+  "id": "sccache.hub-emcc-setting-takes-its-value",
+  "target": "shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch",
+  "find": "take_arg!(\"-s\", OsString, CanBeSeparated, PassThrough),",
+  "replace": "flag!(\"-s\", PassThroughFlag),",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "ORT Web's `-s WASM_LEGACY_EXCEPTIONS=0` would read as a second input, and its compiles go uncached"
+ },
+ {
+  "id": "sccache.launcher-clears-emcc-wrapper",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  emcc | em++ | emcc.py | em++.py) export EM_COMPILER_WRAPPER= ;;",
+  "replace": "  emcc-never) export EM_COMPILER_WRAPPER= ;;",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "an em++ compile behind the launcher would cache its object twice, once more through emcc's own wrapper"
+ },
+ {
+  "id": "sccache.wasm-keeps-the-cmake-launcher",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "export EM_COMPILER_WRAPPER\n",
+  "replace": "export EM_COMPILER_WRAPPER\nunset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER\n",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "ORT Web's em++ compiles would leave the compiler cache's one path, and the build would stop proving the hub sccache's emcc patch"
  },
  {
   "id": "sccache.install-id-takes-a-label-per-patch",
@@ -82765,7 +82941,7 @@
  {
   "id": "linux-lane.pr-mutations-same-setup",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n",
+  "find": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n      - name: Install pytest (mutation-gate baselines)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pytest\n",
   "replace": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "without pytest the baselines fail unmutated and every selected entry reads vacuous"
@@ -84337,5 +84513,37 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a parentless receipt commit has no merge base with develop, so grading it fails every receipt push"
+ },
+ {
+  "id": "renovate.submodule-group-excludes-hub",
+  "target": "default.json",
+  "find": "\"matchPackageNames\": [\"!/github",
+  "replace": "\"matchPackageNames\": [\"/github",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "a group with other pins holds the hub pin back from the tier-1 automerge it has alone"
+ },
+ {
+  "id": "renovate.submodule-group-name",
+  "target": "default.json",
+  "find": "      \"groupName\": \"submodule digests\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "without a group every third_party digest opens its own pull request"
+ },
+ {
+  "id": "renovate.submodule-group-daily",
+  "target": "default.json",
+  "find": "      \"groupName\": \"submodule digests\",\n      \"schedule\": [\"before 6am\"]",
+  "replace": "      \"groupName\": \"submodule digests\"",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "the grouped digests then wait on the three-day schedule instead of moving daily"
+ },
+ {
+  "id": "renovate.submodule-group-third-party-only",
+  "target": "default.json",
+  "find": "      \"matchDepNames\": [\"third_party/**\"],\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "a submodule outside third_party was never asked to join the group"
  }
 ]

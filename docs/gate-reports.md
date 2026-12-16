@@ -124,12 +124,12 @@ They declare descriptive prefixes for implementation files no gate owns. At the
 time, 16 were declared, covering 43 ids. An undeclared prefix fails as NEW. A
 family no id carries any more is STALE. If a family name is ever adopted as a
 preflight slug, every id under it starts being judged by ownership, and the
-declaration goes stale in the same run. The file therefore holds three counts
+declaration goes stale in the same run. The file holds three counts
 (frozen slugs, `mutation-id:` freezes and `mutation-family:` declarations),
-which the gate prints live on every run.
+which the gate prints on every run.
 
 No `mutation-id:` row is left. The registry credits a gate's call sites
-(`calls_the_gate()`) and the helpers it shells out to (`shelled_out()`). A pin on
+(`calls_the_gate()`), the helpers it shells out to (`shelled_out()`) and their imports. A pin on
 a data file no ownership edge reaches belongs in a declared family, as
 `shared-assets.exact-mode-is-declared-in-the-manifest` does.
 

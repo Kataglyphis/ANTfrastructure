@@ -540,6 +540,63 @@ jobs:
 - Add the nightly workflow's name to the repository's `retry-disk-refusal.yml`, and its
   badge to the README.
 
+### Tier-1 triggers and the heavy jobs
+
+Why each line: [the tiers](ci-build-triggers.md#the-tiers).
+
+```yaml
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_call:
+  workflow_dispatch:
+
+concurrency:
+  group: linux-x64-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+jobs:
+  # Tier 2 and 3 only: a called workflow sees its caller's event.
+  sanitizers:
+    if: github.event_name != 'pull_request' && (github.event_name != 'push' || github.ref == 'refs/heads/main')
+  # Weekly inside a nightly-called lane: event_name is `schedule` every night.
+  fuzz:
+    if: github.event.schedule == '23 4 * * 0'
+```
+
+### The CodeQL caller
+
+The languages are what `gh api repos/Kataglyphis/<repo>/code-scanning/default-setup --jq .languages` lists:
+
+```yaml
+name: CodeQL
+
+on:
+  schedule:
+    - cron: '23 3 * * 0'   # the repository's own weekly minute
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  security-events: write
+  contents: read
+  actions: read
+
+concurrency:
+  group: codeql-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+jobs:
+  analyze:
+    uses: Kataglyphis/ANTfrastructure/.github/workflows/codeql.yml@develop
+    with:
+      languages: c-cpp rust python actions
+      config-file: .github/codeql/codeql-config.yml   # only where the repository has one
+```
+
 ### Workflow file names and display names
 
 Owner decision 2026-09-24, for every repository in the family, this one included.
@@ -562,37 +619,6 @@ Owner decision 2026-09-24, for every repository in the family, this one included
   `Container CI · Windows (reusable)`, new on 2026-09-25.
 - **Splitting a Python lane per arch** needs no copied job: `python-ci-linux.yml`'s `arches` input
   picks the rows ([`python-ci.md`](python-ci.md#one-arch-per-caller-the-arches-input)).
-
-The rename across the fleet, old name to new:
-
-| Repository | Before | After |
-|---|---|---|
-| ANTfrastructure | `ubuntu26.04.yml` | `linux-x64.yml` |
-| ANTfrastructure | `windows-scripts.yml` | `windows-x64.yml` |
-| OxidANT | `rust_ubuntu26_04.yml` | `linux-x64.yml` + `linux-arm64.yml`, sharing `reusable-linux.yml` |
-| OxidANT | `rust_windows2025.yml` | `windows-x64.yml` |
-| AccelerANTgine | `linux_run.yml` | `reusable-linux.yml` |
-| AccelerANTgine | `linux_run_x86.yml` | `linux-x64.yml` |
-| AccelerANTgine | `linux_run_arm.yml` | `linux-arm64.yml` |
-| AccelerANTgine | `windows_run.yml` | `windows-x64.yml` |
-| OmniAccelerANT | `dart_on_native_linux.yml` | `linux-x64.yml` + `linux-arm64.yml`, sharing `reusable-linux.yml` |
-| OmniAccelerANT | `dart_on_native_windows.yml` | `windows-x64.yml` |
-| OmniAccelerANT | `dart_build_android_app.yml` | `android.yml` |
-| OmniAccelerANT | `dart_on_web_linux.yml` | `web.yml` |
-| BeschleunigerBallett | `Linux.yml` | `reusable-linux.yml` |
-| BeschleunigerBallett | `Linux_x86.yml` | `linux-x64.yml` |
-| BeschleunigerBallett | `Linux_arm.yml` | `linux-arm64.yml` |
-| BeschleunigerBallett | `Windows.yml` | `windows-x64.yml` |
-| OrchestrANT, WebDavClient | `windows-2025.yml` | `windows-x64.yml` |
-| WebDavClient | `ubuntu-26.04-amd64-arm64.yml` | `linux-x64.yml` + `linux-arm64.yml` (2026-09-25, through `arches`) |
-| OrchestrANT | `ubuntu-26.04-amd64-arm64.yml` | kept for now; the same split is open to it (`arches`) |
-| jotrockenmitlocken | `dart.yml` | `web.yml` |
-| ANThology | `dart.yml` | `docs.yml` |
-| DocumANTation | `docs-pages.yml` | `docs.yml` |
-
-A hub page that cites a consumer workflow with a LINE number from before the rename (the table in
-[`ftp-deploys.md`](ftp-deploys.md)) is a dated record and keeps the old name; this table
-translates it.
 
 ## 7. Certificates / packaging (Windows)
 

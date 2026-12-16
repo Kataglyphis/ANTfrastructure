@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The hub's sccache build: its id names the pinned rev and each patch, each patch is a git am patch, both fixes are in them, and Linux installs this build.
+# The hub's sccache build: its id names the pinned rev and each patch, each patch is a git am patch, every fix is in them, and Linux installs this build.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -48,6 +48,19 @@ t_assert_contains "${ASM}" "plainasm"
 t_assert_contains "$(grep -e '^+++ ' "${ASM}")" "src/compiler/gcc.rs"
 t_assert_contains "$(grep -e '^+ *ColorMode::Auto =>' "${ASM}")" "parsed_args.language != Language::Assembler"
 t_assert_contains "$(grep -e '^+ *ColorMode::On =>' "${ASM}")" "true"
+
+t_case "sccache in front of em++: detection never hands the server's start-up variables to a nested sccache, and emcc keys as itself"
+EMCC="$(grep -l -e 'test_detect_compiler_kind_emcc' "${PATCHES}"/*.patch | head -n 1)"
+t_assert_contains "${EMCC}" "emcc"
+t_assert_contains "$(grep -e '^+ *&\["SCCACHE_START_SERVER", "SCCACHE_STARTUP_NOTIFY"\]' "${EMCC}")" "SCCACHE_START_SERVER"
+t_assert_contains "$(grep -e '^+ *\.filter(|(k, _)| !SERVER_ONLY_ENV_VARS' "${EMCC}")" "SERVER_ONLY_ENV_VARS"
+t_assert_eq 4 "$(grep -c -e '^+ *let mut cmd = new_detection_command(' "${EMCC}")" "the -E probe, both assembler probes and MSVC's -showIncludes probe"
+t_assert_contains "$(grep -e '^+ *| "em++"' "${EMCC}")" "em++"
+t_assert_contains "$(grep -e '^+compiler_id=em++' "${EMCC}")" "em++"
+t_assert_contains "$(grep -e '^+ *"{} emscripten-{}",' "${EMCC}")" "emscripten-"
+t_assert_contains "$(grep -e '^+ *take_arg!("-s",' "${EMCC}")" "OsString, CanBeSeparated, PassThrough"
+t_assert_contains "$(grep -e '^+ *"EMCC_CFLAGS",' "${EMCC}")" "EMCC_CFLAGS"
+t_assert_contains "$(grep -e '^+ *fn test_detection_env_drops_server_only_vars' "${EMCC}")" "test_detection_env"
 
 t_case "the Linux images install exactly this build: the hub's release base, at SCCACHE_BUILD_ID"
 t_assert_eq "https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v" "${SCCACHE_LINUX_DOWNLOAD_BASE:-}" "the Linux base is the hub's releases"
