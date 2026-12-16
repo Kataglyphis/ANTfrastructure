@@ -12222,10 +12222,10 @@
  {
   "id": "mutations.ci-shards-cover-the-manifest",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8]",
-  "replace": "        shard: [0, 1, 2, 3, 4, 5, 6, 7]",
+  "find": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]",
+  "replace": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
-  "why": "a matrix that stops short of N-1 leaves a ninth of the manifest proven by nobody, green"
+  "why": "a matrix that stops short of N-1 leaves a twelfth of the manifest proven by nobody, green"
  },
  {
   "id": "mutations.ci-preflight-skips-the-slug",
@@ -49880,7 +49880,7 @@
  {
   "id": "onnx-ep-amdgpu.build-tree-rpath-options",
   "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
-  "find": "    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON\n",
+  "find": "    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF\n",
   "replace": "",
   "why": "without the build-tree options CMake pads the module's RUNPATH with an empty entry, which glibc reads as the current directory",
   "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
@@ -73568,6 +73568,46 @@
   "why": "an output tree with the DNNL EP must get the libdnnl.so.3 it links"
  },
  {
+  "id": "onnx-ep-amdgpu.link-path-run-path",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF",
+  "replace": "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "the link path puts /opt/rocm and the ORT lib dir on the module's RUNPATH, which a relocatable bundle refuses for the byte-graded plugin"
+ },
+ {
+  "id": "onnx-ep-amdgpu.closure-without-ort-dir",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "plugin_ep_verify_library \"$1\" mgxep_closure_with_ort; }",
+  "replace": "plugin_ep_verify_library \"$1\" mgxep_closure_ok; }",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "with no RUNPATH the closure check must search the chain ORT's lib dir, as the image's 000-onnxruntime.conf does"
+ },
+ {
+  "id": "ort-chain.dnnl-installed-run-path-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "  onnx_dnnl_origin_run_paths \"${prefix}\" \"$3/lib\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "an installed ORT library must not keep the build tree's oneDNN dir on its RUNPATH"
+ },
+ {
+  "id": "ort-chain.dnnl-wheel-run-path-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "  onnx_dnnl_origin_run_paths \"$1\" \"$2/onnxruntime/capi\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the DNNL wheel's libraries must search $ORIGIN, never the build tree a bundle refuses"
+ },
+ {
+  "id": "ort-chain.dnnl-run-path-not-origin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "entry=\"\\$ORIGIN\" hit=0",
+  "replace": "entry=\"$1/lib\" hit=0",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the build tree's oneDNN entry must become $ORIGIN, where libdnnl.so.3 is staged"
+ },
+ {
   "id": "ort-chain.dnnl-texts-dropped",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
   "find": "install -m 0644 \"${texts}/LICENSE\" \"${texts}/THIRD-PARTY-PROGRAMS\" \"$3/\" || return $?",
@@ -81016,7 +81056,7 @@
   "find": "  mutations:\n    # A pull request proves only its own entries, in pr-mutations.\n    if: github.event_name != 'pull_request'\n",
   "replace": "  mutations:\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
-  "why": "nine mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
+  "why": "twelve mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
  },
  {
   "id": "linux-lane.hub-callable",
@@ -83841,6 +83881,38 @@
   "replace": "; }",
   "test": "bash linux/scripts/tests/test-chain-latest.sh",
   "why": "a running family unit owns the worktree; a :latest start must not reset it"
+ },
+ {
+  "id": "consumer-inventory.issue-body-oversized-report-cut",
+  "target": "linux/scripts/issue_body.py",
+  "find": "    if units(body) <= limit:\n        return body",
+  "replace": "    if True:\n        return body",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "an uncut 90k-character report made GitHub refuse the issue, so the reporter crashed and nobody heard of the failure"
+ },
+ {
+  "id": "consumer-inventory.issue-body-counts-utf16-units",
+  "target": "linux/scripts/issue_body.py",
+  "find": "return len(text.encode(\"utf-16-le\")) // 2",
+  "replace": "return len(text)",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "GitHub counts UTF-16 units; counting code points lets astral characters push a body past the limit"
+ },
+ {
+  "id": "consumer-inventory.issue-body-findings-lead",
+  "target": "linux/scripts/issue_body.py",
+  "find": "if line.startswith((\"FAIL\", \"CONSUMER INVENTORY FAILED\"))]",
+  "replace": "if False]",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "the FAIL lines are not in the report; a cut report without them hides why the run is red"
+ },
+ {
+  "id": "doc-links.backlog-is-a-site-page",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "\"CHANGELOG.md\", \"BACKLOG.md\")",
+  "replace": "\"CHANGELOG.md\")",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "the docs site renders BACKLOG.md and refuses its dead anchors; a source gate that skips it let five moved-section links through to a failed publish"
  },
  {
   "id": "gate-fixture.harness-isolates-global-gitconfig",
