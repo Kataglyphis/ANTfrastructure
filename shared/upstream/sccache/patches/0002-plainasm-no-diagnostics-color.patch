@@ -1,0 +1,107 @@
+From c0e3590f4fae35a3fbf68248b525af0d04576b73 Mon Sep 17 00:00:00 2001
+From: Jonas Heinle <jonasheinle@googlemail.com>
+Date: Tue, 15 Dec 2026 22:22:01 +0100
+Subject: [PATCH] compiler: don't add -fdiagnostics-color to plain assembler
+ compiles
+
+Since #2758 sccache appends -fdiagnostics-color=always to every gcc and
+clang compile whose colour mode is auto. clang does not use the flag for
+plain assembler input (a .s file or -x assembler) and warns "argument
+unused during compilation", which -Werror turns into an error. The same
+compile without sccache succeeds. Emscripten builds its system libraries
+with -Werror, including a .s file, so every emcc build through sccache
+failed. Preprocessed assembler (.S) is not affected.
+
+Only add the flag to a plain assembler compile when the user asked for
+colour explicitly, which keeps the command the user wrote.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/compiler/gcc.rs | 64 ++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 63 insertions(+), 1 deletion(-)
+
+diff --git a/src/compiler/gcc.rs b/src/compiler/gcc.rs
+index ef4abd7..8a4feee 100644
+--- a/src/compiler/gcc.rs
++++ b/src/compiler/gcc.rs
+@@ -1097,7 +1097,14 @@ where
+     arguments.extend_from_slice(&parsed_args.common_args);
+     arguments.extend_from_slice(&parsed_args.arch_args);
+ 
+-    if matches!(parsed_args.color_mode, ColorMode::On | ColorMode::Auto) {
++    // clang reports -fdiagnostics-color as unused on plain assembler input,
++    // which -Werror turns into an error, so only pass it there when asked to.
++    let wants_color = match parsed_args.color_mode {
++        ColorMode::On => true,
++        ColorMode::Auto => parsed_args.language != Language::Assembler,
++        ColorMode::Off => false,
++    };
++    if wants_color {
+         arguments.push("-fdiagnostics-color=always".into());
+     }
+     if parsed_args.double_dash_input {
+@@ -3347,6 +3354,61 @@ mod test {
+         assert_eq!(command.get_arguments(), expected_args);
+     }
+ 
++    #[test]
++    fn test_compile_plain_assembler_no_color() {
++        fn compile_args(args: Vec<String>) -> Vec<OsString> {
++            let parsed_args = match parse_arguments_clang(args, false) {
++                CompilerArguments::Ok(args) => args,
++                o => panic!("Got unexpected parse result: {:?}", o),
++            };
++            let f = TestFixture::new();
++            let compiler = &f.bins[0];
++            let mut path_transformer = dist::PathTransformer::new();
++            let (command, _, _) = generate_compile_commands(
++                &mut path_transformer,
++                compiler,
++                &parsed_args,
++                f.tempdir.path(),
++                &[],
++                CCompilerKind::Clang,
++                false,
++                language_to_gcc_arg,
++            )
++            .unwrap();
++            command.get_arguments()
++        }
++        let color: OsString = "-fdiagnostics-color=always".into();
++
++        let args = compile_args(stringvec!["-c", "foo.s", "-o", "foo.o", "-Werror"]);
++        assert_eq!(
++            args,
++            ovec!["-x", "assembler", "-c", "-o", "foo.o", "-Werror", "foo.s"]
++        );
++        let args = compile_args(stringvec![
++            "-x",
++            "assembler",
++            "-c",
++            "foo.asm",
++            "-o",
++            "foo.o"
++        ]);
++        assert!(!args.contains(&color));
++
++        // An explicit request is still passed through, as the user wrote it.
++        let args = compile_args(stringvec![
++            "-c",
++            "foo.s",
++            "-o",
++            "foo.o",
++            "-fdiagnostics-color=always"
++        ]);
++        assert!(args.contains(&color));
++
++        // Assembler that goes through the preprocessor keeps the flag.
++        let args = compile_args(stringvec!["-c", "foo.S", "-o", "foo.o"]);
++        assert!(args.contains(&color));
++    }
++
+     #[test]
+     fn test_parse_arguments_plusplus() {
+         let args = stringvec!["-c", "foo.c", "-o", "foo.o"];
+-- 
+2.53.0
+

@@ -30,7 +30,7 @@ load_pins() {
   SCCACHE_LINUX_VERSION="${ver}" SCCACHE_LINUX_DOWNLOAD_BASE="${base}"
   SCCACHE_LINUX_X86_64_SHA256="${sha_x86}" SCCACHE_LINUX_AARCH64_SHA256="${sha_arm}" SCCACHE_LINUX_RISCV64_SHA256="${sha_rv}"
   export SCCACHE_LINUX_VERSION SCCACHE_LINUX_DOWNLOAD_BASE SCCACHE_LINUX_X86_64_SHA256 SCCACHE_LINUX_AARCH64_SHA256 SCCACHE_LINUX_RISCV64_SHA256
-  pin_format_ok SCCACHE_LINUX_VERSION '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-f]{7}-[a-z0-9]+)?$' "a dotted version, or a hub build id" || return 1
+  pin_format_ok SCCACHE_LINUX_VERSION '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-f]{7}(-[a-z0-9]+)+)?$' "a dotted version, or a hub build id" || return 1
   pin_format_ok SCCACHE_LINUX_DOWNLOAD_BASE '^https://.+/(sccache-)?v$' "an https release base ending in /v or /sccache-v" || return 1
   pin_format_ok SCCACHE_LINUX_X86_64_SHA256 '^[0-9a-f]{64}$' "a sha256" || return 1
   pin_format_ok SCCACHE_LINUX_AARCH64_SHA256 '^[0-9a-f]{64}$' "a sha256" || return 1

@@ -393,11 +393,10 @@ there, because the index is already pushed: `MANIFEST_FRESHNESS_STRICT=1` makes 
 fatal and `MANIFEST_FRESHNESS_GATE=0` skips it. preflight does not run it.
 **`:latest-cross` was re-shipped 2026-08-16** (fresh amd64
 `509027696e16` / arm64 `bdb46c953954` / riscv64 `28e3ded96f72`) carrying the
-Batch-2 fixes; that full-media rebuild flushed out two bugs the runtime-lane
-validations miss because they skip smoke-media — (1) smoke-media's native cv2
-import must be gated on numpy being importable (numpy is a `/opt/venv`
-packaging dep, absent in the media BUILD sandbox → defer to the runtime smoke,
-like onnxruntime), and (2) `configure-runtime.sh` runs a SECOND time in the
+Batch-2 fixes; that rebuild found two bugs the runtime-lane validations miss
+— (1) smoke-media's native cv2 import must be gated on numpy being importable
+(numpy is absent in the media BUILD sandbox, so the runtime smoke checks it),
+and (2) `configure-runtime.sh` runs a SECOND time in the
 package stage, so its gstreamer-multiarch resolver must drop/skip the
 pre-existing `lib/multiarch` symlink before resolving or it re-points it at
 itself — and its dev-surface check must be a WARN, not a fail-loud exit (a
@@ -405,9 +404,9 @@ script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
 `preflight.sh` keeps its check list in one place — the `KNOWN_SLUGS` array
-(`preflight.sh:37-62`, 49 slugs), which is also the vocabulary
+(`preflight.sh:37-62`, 50 slugs), which is also the vocabulary
 `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=` accept. **That array is the authority for
-both membership and run order**; the table below groups them by kind.
+membership and run order**; the table below groups slugs by kind.
 
 | Slug | Script | Catches |
 |------|--------|---------|
@@ -424,6 +423,7 @@ both membership and run order**; the table below groups them by kind.
 | `advert-keys` | `verify_advertised_keys.py` | a version-shaped `ENV`/`ARG` the runtime image advertises that the smoke neither checks nor excuses with a written reason |
 | `doc-links` | `docs/scripts/verify_doc_links.py` | broken relative links, dead anchors, `file.md § Heading` refs, missing `INDEX.md`/toctree coverage |
 | `doc-dupes` | `docs/scripts/verify_doc_dupes.py` | a passage copied into a second page; deliberate overlap is budgeted in `docs/scripts/doc-dupes.allow`, which itself fails when an entry goes stale |
+| `doc-moves` | `verify_doc_moves.py` | a stub that expired or broke ([rule](writing-docs.md#moving-or-deleting-a-page)) |
 | `doc-prose` | `verify_doc_prose.py` | a page whose prose rates grew past its `docs/scripts/doc-prose.census` row or fell without lowering it, a new page over the fixed limits, an `AGENTS.md` over its word count; `run-lint-gates.sh` runs it over every consumer, report-only until seeded |
 | `sbom` | `docs/scripts/generate_sbom.py --check` | the committed curated SBOM drifting from `deps.json` + `versions.env` |
 | `env-knobs` | `lint-env-knobs.sh` | a consumed `${VAR:-}` knob with no owner; advisory unless `KNOB_GATE=1` — stale allow rows always fail |
@@ -464,7 +464,7 @@ both membership and run order**; the table below groups them by kind.
 Every check with a script is runnable standalone (same command); `crlf-guard`
 and `stage-graph` are inline in `preflight.sh` and have no separate entry point.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
-whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 24 fast slugs in
+whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 25 fast slugs in
 `_FAST_SLUGS` (`:155-158`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
 plus the warning ratchet on staged `.sh` files (`:169-186`, the binary resolved

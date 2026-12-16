@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
 # The scan reads git-tracked files only, so every fixture consumer commits its links; see docs/consumer-inventory.md#hub-pages-consumers-link
 set -u
-TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${TESTS_DIR}/test-harness.sh"
-t_private_tmpdir
-REPO_ROOT="$(cd "${TESTS_DIR}/../../.." && pwd)"
-PY="${PREFLIGHT_PYTHON:-python3}"
+source "$(dirname "${BASH_SOURCE[0]}")/doc-gate-fixture.sh"
 P='ANTfrastructure/'
-D='docs/'
 
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT

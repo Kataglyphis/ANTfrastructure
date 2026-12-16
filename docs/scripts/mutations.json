@@ -706,10 +706,34 @@
  {
   "id": "wheels.ort-dangling-edges",
   "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
-  "find": "uv pip install 'protobuf>=6,<7' flatbuffers",
+  "find": "uv pip install \"protobuf==${PY_PROTOBUF_VERSION:?assemble-torch-app.sh: PY_PROTOBUF_VERSION unset}\" flatbuffers",
   "replace": "true",
   "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
   "why": "the ORT wheel's own requirements are skipped by --no-deps"
+ },
+ {
+  "id": "wheels.protobuf-at-pin",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "\"protobuf==${PY_PROTOBUF_VERSION:?assemble-torch-app.sh: PY_PROTOBUF_VERSION unset}\"",
+  "replace": "'protobuf>=7,<8'",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "a major range floats the image's protobuf off the app lock that check-image-lock compares exactly"
+ },
+ {
+  "id": "wheels.protobuf-pin-required",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "PY_PROTOBUF_VERSION=\"$(_stv_pin PY_PROTOBUF_VERSION \"${STV_CORE_DIR:-/opt/scripts/core}/tool-pins.env\")\" || return 1",
+  "replace": "PY_PROTOBUF_VERSION=\"$(_stv_pin PY_PROTOBUF_VERSION \"${STV_CORE_DIR:-/opt/scripts/core}/tool-pins.env\")\" || true",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "a package image without the pin must stop the venv, not reach the :? with an empty pin later"
+ },
+ {
+  "id": "wheels.protobuf-pin-exported",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "export ONNX_PACKAGE PYTORCH_EXTRA SKIP_TORCH_TEST_EXTRAS PY_PROTOBUF_VERSION",
+  "replace": "export ONNX_PACKAGE PYTORCH_EXTRA SKIP_TORCH_TEST_EXTRAS",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "assemble-torch-app.sh runs as a child process and sees only exported pins"
  },
  {
   "id": "probe.all-parts-concatenated",
@@ -2122,8 +2146,8 @@
  {
   "id": "mutations.workspace-cleanup",
   "target": "docs/scripts/mutation_workspace.py",
-  "find": "            for root in roots:\n                shutil.rmtree(root, ignore_errors=True)",
-  "replace": "            for root in roots:\n                pass",
+  "find": "            shutil.rmtree(run, ignore_errors=True)",
+  "replace": "            run.exists()",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k copies",
   "why": "one leaked ~130MB copy per invocation, and the gate runs from a pre-commit hook"
  },
@@ -4570,8 +4594,8 @@
  {
   "id": "mutations.push-stale-check-aborts",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "  exit 1\n}\n\nif [ \"${#_ranges[@]}\" -eq 0 ]; then",
-  "replace": "  exit 0\n}\n\nif [ \"${#_ranges[@]}\" -eq 0 ]; then",
+  "find": "  echo \"pre-push: a recorded mutation no longer applies — re-point or delete it\" >&2\n  exit 1",
+  "replace": "  echo \"pre-push: a recorded mutation no longer applies — re-point or delete it\" >&2\n  exit 0",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a rotted manifest entry must STOP the push; printing and pushing anyway is the state this hook was written to end"
  },
@@ -19757,7 +19781,7 @@
  },
  {
   "id": "mutations.mirror-budget",
-  "target": "docs/scripts/verify_mutations.py",
+  "target": "docs/scripts/mutation_workspace.py",
   "find": "    return max(1, free_bytes // 4 // max(mirror_bytes, 1))",
   "replace": "    return max(1, free_bytes // max(mirror_bytes, 1))",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
@@ -37738,11 +37762,67 @@
  },
  {
   "id": "lib.litecore-verified-download",
-  "target": "linux/scripts/03-media/build/litert/android/build-android.sh",
-  "find": "download_verified_file \"${litecore_url}\" \"${LITECORE_SHA256}\" \"${litecore_root}/litecore.tar.gz\" \\\n",
-  "replace": "download_file \"${litecore_url}\" \"${litecore_root}/litecore.tar.gz\" \\\n",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "    download_verified_file \"${url}\" \"${LITECORE_SHA256}\" \"${root}/litecore.tar.gz\" 2>\"${root}/fetch.err\" || rc=$?\n",
+  "replace": "    download_file \"${url}\" \"${root}/litecore.tar.gz\" 2>\"${root}/fetch.err\" || rc=$?\n",
   "test": "bash linux/scripts/tests/test-litecore-pin.sh",
   "why": "an unverified fetch would accept Samsung's next silent re-pack and skip the mirror"
+ },
+ {
+  "id": "lib.litert-samsung-off-still-fetches",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "        0) _litert_samsung_dispatch_off \"$1\" \"$2\" ;;\n",
+  "replace": "        0) _litert_samsung_dispatch_on \"$2\" ;;\n",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "switch 0 would still fetch LiteCore from Samsung's 403 portal and fail the android stage"
+ },
+ {
+  "id": "lib.litert-samsung-off-args-enable",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "\"-DLITERT_ENABLE_SAMSUNG:BOOL=OFF\"",
+  "replace": "\"-DLITERT_ENABLE_SAMSUNG:BOOL=ON\"",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "switch 0 would configure the Samsung dispatch on with a stub header dir, and the build fails on graph_wrapper_api.h"
+ },
+ {
+  "id": "lib.litert-samsung-off-force-enable-live",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "    litert_vendors_branch_off \"${vendors}\" KATAGLYPHIS-NO-SAMSUNG-DISPATCH",
+  "replace": "    : litert_vendors_branch_off \"${vendors}\" KATAGLYPHIS-NO-SAMSUNG-DISPATCH",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "the stub LITECORE_HEADERS_DIR would force-enable the Samsung dispatch upstream turns on for any header dir"
+ },
+ {
+  "id": "lib.litert-samsung-on-download-failure-swallowed",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "2>\"${root}/fetch.err\" || rc=$?\n",
+  "replace": "2>\"${root}/fetch.err\" || :\n",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "switch 1 with a failed download would not say download failed and would die later in tar, the misleading message this switch replaced"
+ },
+ {
+  "id": "lib.litert-samsung-on-failure-says-checksum",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "        what=\"download failed: neither the asset mirror nor Samsung served the archive\"\n",
+  "replace": "        what=\"checksum failed: the archive does not match LITECORE_SHA256\"\n",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "a 403 would be reported as a hash mismatch again, sending the reader to re-pin a file nobody could download"
+ },
+ {
+  "id": "lib.litert-samsung-verify-off-ignores-library",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "    elif grep -qF -e 'LiteRtDispatch_Samsung' \"${ninja}\"; then\n",
+  "replace": "    elif false; then\n",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "switch 0 with the Samsung library still in the build graph would pass, so the switch could be silently ignored"
+ },
+ {
+  "id": "android-env.addon-samsung-switch-dropped",
+  "target": "linux/Dockerfile.android-addon",
+  "find": "    LITERT_SAMSUNG_DISPATCH=${LITERT_SAMSUNG_DISPATCH} \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "build-android.sh in the add-on would see an empty switch and fail with 'is not 0 or 1'"
  },
  {
   "id": "renovate.pin-sweep-rides-the-report",
@@ -44127,6 +44207,118 @@
   "replace": "num.group(1)",
   "test": "bash linux/scripts/tests/test-doc-links.sh",
   "why": "the number must name a numbered section of the page, or any digit after the sign makes a reference pass"
+ },
+ {
+  "id": "doc-moves.expiry-unchecked",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    if until < today:\n",
+  "replace": "    if until < today - dt.timedelta(days=1):\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a stub past its date must fail, so stubs fall away after the window"
+ },
+ {
+  "id": "doc-moves.expiry-last-day-passes",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    if until < today:\n",
+  "replace": "    if until <= today:\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "the until date is the stub's last valid day, not the first expired one"
+ },
+ {
+  "id": "doc-moves.window-unchecked",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    elif (until - today).days > MAX_DAYS:\n",
+  "replace": "    elif (until - today).days > MAX_DAYS + 1:\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a date far ahead would keep a stub forever; the window is 90 days, never extended"
+ },
+ {
+  "id": "doc-moves.expired-names-consumers",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    if who:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "an expired stub that consumers still link cannot just be deleted; the finding names who must move first"
+ },
+ {
+  "id": "doc-moves.linked-by-anchor-rows",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "if target.partition(\"#\")[0] == rel for n in names",
+  "replace": "if target == rel for n in names",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a consumer that links only a heading of the page still links the page"
+ },
+ {
+  "id": "doc-moves.list-is-read",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    links = load(LIST, bootstrap=True)\n",
+  "replace": "    links: Links = {}\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "the list is the only record of who still links a stub"
+ },
+ {
+  "id": "doc-moves.stub-is-first-line-only",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    return text.split(\"\\n\", 1)[0].strip().startswith(MARKER_LEAD)\n",
+  "replace": "    return MARKER_LEAD in text\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "only the first line makes a page a stub; a page quoting the marker is no stub"
+ },
+ {
+  "id": "doc-moves.target-missing",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    if key not in pages:\n        findings.append(f\"[target]  {rel} -> {target}  (no such page)\")\n",
+  "replace": "    if key not in pages:\n        pass\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a stub pointing at no page sends consumers nowhere"
+ },
+ {
+  "id": "doc-moves.target-is-stub",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    elif is_stub_text(pages[key]):\n",
+  "replace": "    elif False:\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a chain of stubs expires link by link; a stub points at the live page"
+ },
+ {
+  "id": "doc-moves.target-unlinked",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    if target not in {m.group(1).partition(\"#\")[0] for m in MD_LINK.finditer(text)}:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "the marker is invisible on a rendered page; the reader needs the link"
+ },
+ {
+  "id": "doc-moves.relative-target",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "    key = posixpath.normpath(posixpath.join(posixpath.dirname(rel), target))\n",
+  "replace": "    key = posixpath.join(posixpath.dirname(rel), target)\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a target in a parent directory (../page.md) must resolve, not read as missing"
+ },
+ {
+  "id": "doc-moves.malformed-marker",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "        return [f\"[marker]  {rel}: first line is not '{MARKER_FORMAT}'\"]\n",
+  "replace": "        return []\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a marker that does not parse leaves a stub with no date and no target"
+ },
+ {
+  "id": "doc-moves.bad-date",
+  "target": "docs/scripts/verify_doc_moves.py",
+  "find": "        return [f\"[marker]  {rel}: until {until_text} is no date\"]\n",
+  "replace": "        return []\n",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a date that does not exist never expires"
+ },
+ {
+  "id": "doc-links.consumer-hint-names-stub-rule",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "(leave a stub at the old path: docs/writing-docs.md#moving-or-deleting-a-page)",
+  "replace": "(keep it)",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a vanished consumer target is fixed by a stub in the agreed shape; the finding must say where that shape is written"
  },
  {
   "id": "bench-history.failed-download-retried",
@@ -80429,8 +80621,8 @@
  {
   "id": "sccache.hub-build-id-names-the-rev",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot",
-  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-965c019-iwithsysroot-plainasm",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "a release named for one rev but built from another hides which sccache the images run"
  },
@@ -80453,10 +80645,42 @@
  {
   "id": "sccache.linux-installs-the-hub-build",
   "target": "linux/scripts/01-core/versions.env",
-  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot",
+  "find": "SCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
   "replace": "SCCACHE_LINUX_VERSION=0.21.0",
   "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
   "why": "mozilla's 0.21.0 refuses every emcc compile, so the wasm build would run uncached"
+ },
+ {
+  "id": "sccache.hub-build-id-names-each-patch",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "a release whose id leaves out a patch hides that the images run it"
+ },
+ {
+  "id": "sccache.hub-build-id-patch-order",
+  "target": "linux/scripts/01-core/versions.env",
+  "find": "SCCACHE_BUILD_ID=0.21.0-3d067ce-iwithsysroot-plainasm\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-iwithsysroot-plainasm",
+  "replace": "SCCACHE_BUILD_ID=0.21.0-3d067ce-plainasm-iwithsysroot\n# Linux installs the hub release, so emcc compiles through sccache; it moves by hand until mozilla ships both fixes.\nSCCACHE_LINUX_DOWNLOAD_BASE=https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v\nSCCACHE_LINUX_VERSION=0.21.0-3d067ce-plainasm-iwithsysroot",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "the label words follow git am's patch order, so one id names one patch series"
+ },
+ {
+  "id": "sccache.hub-plain-asm-no-color",
+  "target": "shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch",
+  "find": "ColorMode::Auto => parsed_args.language != Language::Assembler,",
+  "replace": "ColorMode::Auto => true,",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "clang leaves the colour flag unused on a plain .s, and emcc's -Werror system libraries then fail"
+ },
+ {
+  "id": "sccache.install-id-takes-a-label-per-patch",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "(-[0-9a-f]{7}(-[a-z0-9]+)+)?$",
+  "replace": "(-[0-9a-f]{7}-[a-z0-9]+)?$",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "a hub build with two patches has two label words, and the host installer must take its pin"
  },
  {
   "id": "sccache.linux-base-is-its-own-key",
@@ -80469,7 +80693,7 @@
  {
   "id": "sccache.host-accepts-the-hub-id",
   "target": "linux/host-config/install-sccache.sh",
-  "find": "'^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9a-f]{7}-[a-z0-9]+)?$'",
+  "find": "'^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9a-f]{7}(-[a-z0-9]+)+)?$'",
   "replace": "'^[0-9]+\\.[0-9]+\\.[0-9]+$'",
   "test": "bash linux/scripts/tests/test-install-sccache.sh",
   "why": "the host installer would refuse the pin every Linux image installs"
@@ -80581,7 +80805,7 @@
  {
   "id": "release.hub-nightly-retried",
   "target": ".github/workflows/retry-disk-refusal.yml",
-  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly \u00b7 develop when it moved\"\n",
+  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly · develop when it moved\"\n",
   "replace": "",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "a disk refusal in the nightly docs lane would leave develop red until the next night"
@@ -82577,5 +82801,85 @@
   "replace": ": run_check pester-lane \"pester windows-lane marker\"",
   "test": "bash linux/scripts/tests/test-pester-lane.sh -k wiring",
   "why": "a gate preflight never runs guards nothing"
+ },
+ {
+  "id": "mutations.scratch-on-disk",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "root = Path(explicit) if explicit else Path(cache) / \"kataglyphis\" / \"scratch\"",
+  "replace": "root = Path(explicit) if explicit else Path(tempfile.gettempdir())",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "/tmp is tmpfs on the build host; 32 mirrors per push filled it and three pushes failed with No space left on device"
+ },
+ {
+  "id": "mutations.scratch-reaps-at-start",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "            reap_stale(place)",
+  "replace": "            place.exists()",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a SIGKILLed run skips its own cleanup; only the next run's reaper removes what it left"
+ },
+ {
+  "id": "mutations.scratch-reap-spares-live",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "or (hasattr(os, \"getuid\") and info.st_uid != os.getuid()) or _in_use(path)):",
+  "replace": "or (hasattr(os, \"getuid\") and info.st_uid != os.getuid())):",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a run longer than the age limit still holds its lock; reaping it deletes the tree its tests run in"
+ },
+ {
+  "id": "mutations.scratch-reap-spares-young",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "now - info.st_mtime < max_age",
+  "replace": "now - info.st_mtime < 0",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a lockless dir from a run of the older gate is live while it is young; age is its only guard"
+ },
+ {
+  "id": "mutations.scratch-legacy-cwd-guard",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "        return _cwd_inside(path)",
+  "replace": "        return False",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a lockless dir a process works in is a live run of the older gate"
+ },
+ {
+  "id": "mutations.scratch-abort-drains-queue",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "                for _left in _drain(todo):\n                    pass\n                while not all(f.done() for f in done):\n                    _kill_live_groups()\n                    time.sleep(0.1)\n                raise",
+  "replace": "                raise",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "on SIGTERM the pool's join waited for every queued entry, so the stop timeout's SIGKILL skipped cleanup and left 32 mirrors"
+ },
+ {
+  "id": "mutations.scratch-room-check",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "    if free // 4 >= size:\n        return True",
+  "replace": "    if True:\n        return True",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a scratch without room fails mid-copy with ENOSPC; the check names the dir and the knob first"
+ },
+ {
+  "id": "mutations.push-delete-only-skips-gates",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "if [ \"${#_ranges[@]}\" -eq 0 ]; then\n  echo \"pre-push: OK; deletes only, no gate to run\"",
+  "replace": "if false; then\n  echo \"pre-push: OK; deletes only, no gate to run\"",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a branch deletion ships no code, yet a stale derived number blocked it"
+ },
+ {
+  "id": "mutations.push-mixed-runs-gates",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "case \"${_lsha}\" in *[!0]*) ;; *) continue ;; esac",
+  "replace": "case \"${_lsha}\" in *[!0]*) ;; *) _ranges=(); break ;; esac",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a deletion beside an update must not let the update skip its gates"
+ },
+ {
+  "id": "mutations.push-logs-removed-on-exit",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "trap 'rm -f \"${_log}\" \"${_plog}\"' EXIT",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a refused push exits before any later rm; only the EXIT trap removes its logs"
  }
 ]

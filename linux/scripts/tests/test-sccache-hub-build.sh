@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The hub's sccache build: its id names the pinned source rev, each patch is a git am patch, -iwithsysroot reaches the cache key, and Linux installs this build.
+# The hub's sccache build: its id names the pinned rev and each patch, each patch is a git am patch, both fixes are in them, and Linux installs this build.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -26,12 +26,28 @@ for p in "${PATCHES}"/*.patch; do
 done
 t_assert_eq 1 "$([ "${n}" -ge 1 ] && echo 1 || echo 0)" "patches/ holds at least one patch"
 
+t_case "the build id's label names each patch, in order, so a release says which patches it carries"
+IFS=- read -r -a id_words <<< "${id_label}"
+mapfile -t patch_files < <(cd "${PATCHES}" && LC_ALL=C ls -1 -- *.patch)
+t_assert_eq "${#patch_files[@]}" "${#id_words[@]}" "one label word per patch: ${id_label} vs ${patch_files[*]}"
+for i in "${!patch_files[@]}"; do
+  words="-$(basename "${patch_files[$i]}" .patch)-"
+  t_assert_contains "${words}" "-${id_words[$i]:-<none>}-" "label word $((i + 1)) names ${patch_files[$i]}"
+done
+
 t_case "-iwithsysroot is a clang preprocessor path argument, so its directory is part of the cache key"
 IWS="$(grep -l -e '-iwithsysroot' "${PATCHES}"/*.patch | head -n 1)"
 t_assert_contains "${IWS}" "iwithsysroot"
 t_assert_contains "$(grep -e '^+ *take_arg!("-iwithsysroot"' "${IWS}")" "PathBuf, CanBeSeparated, PreprocessorArgumentPath"
 t_assert_contains "$(grep -e '^+++ ' "${IWS}")" "src/compiler/clang.rs"
 t_assert_contains "$(grep -e '^+ *fn test_iwithsysroot' "${IWS}")" "test_iwithsysroot"
+
+t_case "clang gets no -fdiagnostics-color on a plain assembler input unless asked, so emcc's -Werror .s builds pass"
+ASM="$(grep -l -e 'test_compile_plain_assembler_no_color' "${PATCHES}"/*.patch | head -n 1)"
+t_assert_contains "${ASM}" "plainasm"
+t_assert_contains "$(grep -e '^+++ ' "${ASM}")" "src/compiler/gcc.rs"
+t_assert_contains "$(grep -e '^+ *ColorMode::Auto =>' "${ASM}")" "parsed_args.language != Language::Assembler"
+t_assert_contains "$(grep -e '^+ *ColorMode::On =>' "${ASM}")" "true"
 
 t_case "the Linux images install exactly this build: the hub's release base, at SCCACHE_BUILD_ID"
 t_assert_eq "https://github.com/Kataglyphis/ANTfrastructure/releases/download/sccache-v" "${SCCACHE_LINUX_DOWNLOAD_BASE:-}" "the Linux base is the hub's releases"

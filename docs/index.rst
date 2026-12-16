@@ -290,6 +290,7 @@ Common development targets:
    refactoring-backlog
    build-watch-list
    windows-refactor-backlog
+   changelog-archive-2026-12-13
    changelog-archive-2026-12-08
    backlog-archive-2026-12-02
    changelog-archive-2026-12-06

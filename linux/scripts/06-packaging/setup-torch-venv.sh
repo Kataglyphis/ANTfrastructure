@@ -289,7 +289,8 @@ apply_torch_app_env_defaults() {
   : "${ONNX_PACKAGE:=onnxruntime}"
   : "${PYTORCH_EXTRA:=pytorch-cpu}"
   : "${SKIP_TORCH_TEST_EXTRAS:=true}"
-  export ONNX_PACKAGE PYTORCH_EXTRA SKIP_TORCH_TEST_EXTRAS
+  PY_PROTOBUF_VERSION="$(_stv_pin PY_PROTOBUF_VERSION "${STV_CORE_DIR:-/opt/scripts/core}/tool-pins.env")" || return 1
+  export ONNX_PACKAGE PYTORCH_EXTRA SKIP_TORCH_TEST_EXTRAS PY_PROTOBUF_VERSION
 }
 
 setup_torch_app() {
