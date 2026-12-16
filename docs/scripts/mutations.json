@@ -83851,6 +83851,30 @@
   "why": "a running family unit owns the worktree; a :latest start must not reset it"
  },
  {
+  "id": "consumer-inventory.issue-body-oversized-report-cut",
+  "target": "linux/scripts/issue_body.py",
+  "find": "    if units(body) <= limit:\n        return body",
+  "replace": "    if True:\n        return body",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "an uncut 90k-character report made GitHub refuse the issue, so the reporter crashed and nobody heard of the failure"
+ },
+ {
+  "id": "consumer-inventory.issue-body-counts-utf16-units",
+  "target": "linux/scripts/issue_body.py",
+  "find": "return len(text.encode(\"utf-16-le\")) // 2",
+  "replace": "return len(text)",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "GitHub counts UTF-16 units; counting code points lets astral characters push a body past the limit"
+ },
+ {
+  "id": "consumer-inventory.issue-body-findings-lead",
+  "target": "linux/scripts/issue_body.py",
+  "find": "if line.startswith((\"FAIL\", \"CONSUMER INVENTORY FAILED\"))]",
+  "replace": "if False]",
+  "test": "bash linux/scripts/tests/test-issue-body.sh",
+  "why": "the FAIL lines are not in the report; a cut report without them hides why the run is red"
+ },
+ {
   "id": "doc-links.backlog-is-a-site-page",
   "target": "docs/scripts/verify_doc_links.py",
   "find": "\"CHANGELOG.md\", \"BACKLOG.md\")",
