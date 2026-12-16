@@ -33,6 +33,49 @@
 - `verify_consumer_lanes.py` counts `mutation-gates` and `code-quality-report` as called when a scheduled `nightly.yml` reaches them; three `consumer-lanes.nightly-*` mutants.
 - `mutation-gates.yml` names its upload `mutation-gates-<run id>-<manifest>[-<shard>]`, so a nightly run can call it once per manifest; `test-mutation-workflow.sh` proves two calls get two names.
 
+## 2026-12-16 — A risky pull request is one that touches a gate, a hook, a workflow or a Dockerfile
+
+- `pr_risk.py` follows the owner's list (decision D1 of the test-tiering plan): a suite or fixture under `linux/scripts/tests/`, `mutations.json`, a `*.census` or an `*.allow` no longer makes a pull request risky. The gate scripts (`linux/scripts/verify*`, `lint-*.sh`, `lib/code-quality.sh`, `docs/scripts/mutation_*.py`) and the harness (`run-tests.sh`, `test-harness.sh`) are named instead, since the old `tests/*` pattern had covered them only by accident. `test-pr-risk.sh` checks both sides, with three new mutants.
+
+## 2026-12-16 — ORT Web's emsdk is pinned and its archives sha256-checked
+
+- `versions.env` pins emsdk for the Media stage's ORT Web build: `ORT_EMSDK_VERSION=4.0.23`, the submodule commit `c0bb220c…`, release `aaa43392…`, node `22.16.0`, and SHA256s of the two linux-x64 archives emsdk installs (owner decision 2026-12-16). Both hashes match an upstream digest: node's `SHASUMS256.txt`, and Google Cloud Storage's MD5 for the release binaries.
+- `lib/emsdk-pin.sh` checks the commit, version, release and node, fetches each archive through `download_verified_file`, and runs `emsdk install` with `EMSDK_KEEP_DOWNLOADS=1` behind a refused proxy. `20-fetch.sh` loses its unchecked `emsdk install latest || true` fallback; `40-build-wasm.sh` refuses to start without the pinned SDK and passes `--emsdk_version`.
+- `bump_versions.py` gains `spec_ort_emsdk`, held with `ONNXRUNTIME_VERSION`. New suite `test-emsdk-pin.sh`; 16 mutants bite.
+
+## 2026-12-16 — Android GenAI reads its ORT from the AAR layout
+
+- The first chain to reach `build-genai-android.sh` (riscv64 autopilot at `d1408c6`) stopped in GenAI's configure: on Android GenAI's `ortlib.cmake` reads `ORT_HOME/headers` and `ORT_HOME/jni/<ABI>`, and the script staged `include/` and `lib/`. `genai_android_stage_ort` now stages the AAR layout for `ANDROID_ABI`; `test-genai-android-ort-layout.sh` checks it, with two mutation entries.
+
+## 2026-12-16 — The Windows complexity gate is green again
+
+- `Invoke-FreeDiskSpace` in `Clear-DiskSpace.ps1` (17) and `Add-SpirvInvariantPosition` in `WindowsSlang.Common.psm1` (26) had grown past the cyclomatic limit of 15, so the nightly's `windows-x64 / lint-and-test` failed. The argument refusals and the SPIR-V instruction split, fact scan and decoration choice are now functions of their own; no limit moved.
+- `DiskCleanup.UserScope.Tests.ps1` no longer fails on a host with a live `buildctl` or a long `TEMP`: every run passes `-AllowDuringBuild`, and the report case reads full paths from `-PlanJson` instead of the cut table.
+
+## 2026-12-16 — The consumer inventory files its issue again
+
+- The weekly inventory's report had grown to 90138 characters, past the 65536 an issue body holds, so filing the integrity issue crashed. `linux/scripts/issue_body.py` now writes the body: the checker's `FAIL` lines first, the report cut at a line, and the run that holds it whole.
+- The failure it tried to file: consumers had added links to six hub anchors that `consumer-doc-links.txt` did not record. The list is regenerated from every family consumer's `develop`.
+
+## 2026-12-16 — The docs-links gate reads BACKLOG.md
+
+- The site renders `BACKLOG.md`, but the source gate `verify_doc_links.py` did not read it. Its moved-section links therefore failed only in the site build, after the merge. The gate now reads it, and two cross-repository section names in it are written out in words.
+
+## 2026-12-16 — `:latest-esp` installs Xtensa Rust 1.100.0.0
+
+- `ESP_RUST_TOOLCHAIN_VERSION` goes from 1.97.0.0 to 1.100.0.0, by owner decision: the esp-hal crates a firmware
+  lock now resolves (esp-sync 0.4, xtensa-lx-rt 0.24) need Rust 1.100. The SBOM and both licence pages follow.
+
+## 2026-12-16 — the rocm image's ORT and MIGraphX plugin name no image path on their run path
+
+- OrchestrANT's AMD bundle failed: the byte-graded chain ORT searched ORT's build tree for `libdnnl.so.3`, and the
+  plugin searched `/opt/rocm`. The DNNL staging now points those entries at `$ORIGIN`; the plugin links no RUNPATH.
+
+## 2026-12-16 — Renovate clones submodules for every repository
+
+- The shared preset (`default.json`) sets `cloneSubmodules`, by owner decision: a consumer lock that reads a package by path from a submodule (OmniAccelerANT's `pubspec.lock` from ANThology, its firmware `Cargo.lock` files from OxidANT) failed Renovate's artifact update without it. The hub's own `.github/renovate.json` drops its copy and takes the preset's.
+- `test-renovate-submodule-locks.sh` asserts the preset clones; the `renovate.hub-clones-the-docs-submodule` mutant now removes the preset's line.
+
 ## 2026-12-16 — A risky pull request merges only after its preflight ran
 
 - Three pull requests merged red the night before: their base predated the commit that runs `preflight` on a pull request, so it showed as skipped. `linux/scripts/pr_risk.py` now holds the risky path set: Dockerfiles, hooks, gates, script tests, quality lists and workflows.
@@ -84,6 +127,10 @@
 ## 2026-12-16 — Two image steps mount what their apt retry needs
 
 - `Dockerfile.slim` and `Dockerfile.nvidia` mounted `ubuntu-mirror.sh` without `platform.sh`, so `is_truthy` was undefined there and the fast-mirror switch did nothing. `test-layer-order.sh` is green again, and with it four mutation entries of the nightly.
+
+## 2026-12-16 — The mutation gate runs in twelve shards
+
+- Shards 4 and 5 of nine hit their 30-minute limit in nightly run 49778992787; shard 5 had proved 1,119 of its 1,124 entries. Five others took 27 to 29 minutes. `linux-x64.yml` now splits the same plan twelve ways, which brings a job back under the 24 minutes [the gate's page](docs/mutation-gate.md#the-shard-plan) asks for.
 
 ## 2026-12-16 — The launcher drops its plain-assembler waiver
 

@@ -114,6 +114,14 @@ t_assert_eq 1 "${rc}" "a failed ldd cannot prove a resolved closure"
 t_assert_contains "${out}" 'closure inspection failed (status 42)'
 t_assert_contains "$(mgxep_verify_library "${_T}/absent.so" 2>&1)" "is missing"
 
+t_case "the closure finds the chain ORT through its lib dir, as 000-onnxruntime.conf does in the image, since the module has no RUNPATH"
+cat > "${_T}/bin/ldd" <<'EOF'
+#!/usr/bin/env bash
+case ":${LD_LIBRARY_PATH:-}:" in *":${FAKE_ORT_LIB}:"*) printf '\tlibonnxruntime.so.1 => %s/libonnxruntime.so.1 (0x1)\n' "${FAKE_ORT_LIB}" ;; *) printf '\tlibonnxruntime.so.1 => not found\n' ;; esac
+EOF
+t_assert_eq "" "$(MGXEP_ORT_DIR="${_T}/ortdir" FAKE_ORT_LIB="${_T}/ortdir/lib" _v 'CreateEpFactories ReleaseEpFactory' '')"
+t_assert_contains "$(PATH="${_T}/bin:${PATH}" FAKE_ORT_LIB="${_T}/ortdir/lib" mgxep_closure_ok "${_T}/libmigraphx-ep.so" 2>&1)" "cannot resolve: libonnxruntime.so.1" "control: without the ORT lib dir the fake ldd misses the core"
+
 t_case "the real source phase applies node ownership before seeding and retains patch failures under conditionals"
 _mgx_sources_fixture() (
   local node_tree="${_T}/node-${1:-ok}" seed_calls=0 code fixture_source
@@ -219,9 +227,9 @@ t_assert_eq 1 "${_mgx_prefix_status}" "missing HIP must fail before configure"
 t_assert_contains "${_mgx_prefix_error}" "no hip-config.cmake"
 t_assert_ok test ! -e "${_T}/separate-missing/actual-arguments"
 
-t_case "the configure asks for a build-tree RUNPATH without CMake's padding (an empty entry reads as the cwd)"
+t_case "the configure asks for no RUNPATH: no CMake padding (an empty entry reads as the cwd) and no image path a relocatable bundle refuses"
 t_assert_contains "$(cat "${_T}/separate-core/actual-arguments")" "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON" "the build links the install RPATH, so there is no install rewrite to pad for"
-t_assert_contains "$(cat "${_T}/separate-core/actual-arguments")" "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON" "the install RPATH keeps the link directories"
+t_assert_contains "$(cat "${_T}/separate-core/actual-arguments")" "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF" "the install RPATH takes no link directory"
 
 # <empty RUNPATH entries>: how many ":"-separated fields of a RUNPATH are empty.
 _rp_empty_entries() { awk -F: -v s="$1" 'BEGIN { n = split(s, f, ":"); for (i = 1; i <= n; i++) if (f[i] == "") e++; print e + 0 }'; }
@@ -244,13 +252,15 @@ CM
   readelf -d -W "${dir}/build/libmigraphx-ep.so" | sed -nE 's/.*\((RUNPATH|RPATH)\).*\[(.*)\].*/\2/p'
 }
 
-t_case "a module with an install rule keeps its RUNPATH directories and carries no empty entry under the plugin's options"
+t_case "a module with an install rule carries no RUNPATH under the plugin's options, so no build or image path reaches a bundle"
 t_needs cmake command -v cmake
 t_needs c++ command -v c++
 t_needs readelf command -v readelf
-rp_fixed="$(_rp_module fixed -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON)"
-t_assert_eq 0 "$(_rp_empty_entries "${rp_fixed}")" "no empty RUNPATH entry (an empty one is read as the cwd)"
-t_assert_contains "${rp_fixed}" "${_T}/rpath-fixed/dep" "the dependency's directory stays on the RUNPATH"
+rp_fixed="$(_rp_module fixed -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF)"
+t_assert_eq "" "${rp_fixed}" "no RUNPATH at all, so neither an empty entry nor an absolute one"
+rp_link="$(_rp_module link -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON)"
+t_assert_eq 0 "$(_rp_empty_entries "${rp_link}")" "control: the link-path build carries no empty entry either"
+t_assert_contains "${rp_link}" "${_T}/rpath-link/dep" "control: with the link path on, the dependency's absolute directory lands on the RUNPATH"
 rp_default="$(_rp_module default)"
 t_assert_eq 1 "$(_rp_empty_entries "${rp_default}")" "control: a default build pads the RUNPATH with one empty entry, so the fixture reaches the padding"
 

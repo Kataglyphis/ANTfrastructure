@@ -29,10 +29,10 @@ _path_sources_in_submodules() {
 # _clones <config>: yes when the Renovate config clones submodules.
 _clones() { python3 -I -c 'import json,sys; print("yes" if json.load(open(sys.argv[1])).get("cloneSubmodules") is True else "no")' "$1"; }
 
-t_case "the hub's docs lock reads a submodule, so the hub's Renovate config clones submodules (mutation)"
+t_case "the hub's docs lock reads a submodule, so the shared preset clones submodules for the hub and every consumer (mutation)"
 _hits="$(_path_sources_in_submodules "${ROOT}")"
 t_assert_contains "${_hits}" "docs/pyproject.toml -> third_party/DocumANTation/" "the case this rule exists for is still detected"
-t_assert_eq "yes" "$(_clones "${ROOT}/.github/renovate.json")"
+t_assert_eq "yes" "$(_clones "${ROOT}/default.json")"
 
 t_case "the detector: a path inside a submodule counts, a path beside it does not"
 _w="$(t_mktemp -d)"
@@ -41,8 +41,5 @@ mkdir -p "${_w}/a" "${_w}/b"
 printf 'x = { path = "../third_party/sub/pkg" }\n' > "${_w}/a/pyproject.toml"; : > "${_w}/a/uv.lock"
 printf 'y = { path = "../third_party/subway/pkg" }\n' > "${_w}/b/pyproject.toml"; : > "${_w}/b/uv.lock"
 t_assert_eq "a/pyproject.toml -> third_party/sub/pkg" "$(_path_sources_in_submodules "${_w}")"
-
-t_case "the shared preset leaves consumers' submodules alone"
-t_assert_eq "no" "$(_clones "${ROOT}/default.json")" "a consumer would clone its large submodules for nothing"
 
 t_summary

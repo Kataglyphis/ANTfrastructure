@@ -82,7 +82,7 @@ consumer's, since the consumers call the hub at `develop`. It differs from the
 
 - It calls `./.github/workflows/nightly-gate.yml` and `./.github/actions/nightly-verdict`
   from its own commit, not from `develop`.
-- Its lanes are `linux-x64.yml` (preflight, the nine mutation shards, `submodule-cycles`),
+- Its lanes are `linux-x64.yml` (preflight, the twelve mutation shards, `submodule-cycles`),
   `docs.yml` (the type check, the site and its publish) and `windows-x64.yml`. The Windows
   lane builds nothing: it runs the PowerShell lint, the Pester suites and the patch drift.
 - `linux-x64.yml` and `docs.yml` keep `pull_request`. The mutation shards and the site skip

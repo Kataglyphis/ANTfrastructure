@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10474 entries** over **1292 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10507 entries** over **1296 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`).
 
 If a baseline times out, its failure reports whether the test leader was still running or
@@ -281,9 +281,9 @@ is one). The timeout is not raised, and these nightly jobs do not sample.
 | job | runs | timeout |
 | --- | --- | --- |
 | `preflight` | `PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh` — every other slug | 45 min |
-| `mutations` × 9 (`shard: [0, 1, 2, 3, 4, 5, 6, 7, 8]`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/9 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/9 --shard-costs …` to `verify_mutations.py` | 30 min each |
+| `mutations` × 12 (shards `0`–`11`, `fail-fast: false`) | `PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD=K/12 PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh`, which passes `--shard K/12 --shard-costs …` to `verify_mutations.py` | 30 min each |
 
-The nine jobs prove shard K of one deterministic plan, so they prove every entry exactly
+The twelve jobs prove shard K of one deterministic plan, so they prove every entry exactly
 once. Suites pin that the plan partitions the manifest and that the matrix lists `0..N-1`
 for the `N` its jobs pass. Every `mutations` job repeats the preflight job's setup (uv,
 pytest, PyYAML). Without them the baselines fail unmutated, as they once did. Each job
@@ -536,7 +536,7 @@ actually run, and the abort on a surviving mutation. Their recipes are
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 147 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 148 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the
