@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(sys.argv[2], "docs", "scripts"))
-from merge_append_only import TOTALS  # noqa: E402
+from merge_append_only import TOTALS
 
 MANIFEST = "docs/scripts/mutations.json"
 HOOK = "linux/host-config/git-hooks/pre-commit"

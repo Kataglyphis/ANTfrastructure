@@ -17,11 +17,16 @@ chmod 0755 "${R}/linux/host-config/git-hooks/pre-merge-commit"
 # The stub checks only the authority line, the same TOTALS the real suite reads.
 install -D -m 0644 /dev/stdin "${R}/linux/scripts/tests/test-doc-numbers.sh" <<'EOF'
 python3 - <<'PY'
-import json, sys
+import json
+import sys
+
 sys.path.insert(0, "docs/scripts")
 from merge_append_only import TOTALS
-entries = json.load(open("docs/scripts/mutations.json", encoding="utf-8"))
-got = tuple(int(n) for n in TOTALS.search(open("docs/mutation-gate.md", encoding="utf-8").read()).groups())
+
+with open("docs/scripts/mutations.json", encoding="utf-8") as f:
+    entries = json.load(f)
+with open("docs/mutation-gate.md", encoding="utf-8") as f:
+    got = tuple(int(n) for n in TOTALS.search(f.read()).groups())
 sys.exit(0 if got == (len(entries), len({e["test"] for e in entries})) else print("FAIL totals", got) or 1)
 PY
 EOF
@@ -140,10 +145,12 @@ t_assert_grep "${R}/docs/scripts/mutations.json" '^<<<<<<<'
 _add_key() {
   python3 - "${R}/docs/scripts/mutations.json" "$1" <<'PY'
 import sys
+
 p, key = sys.argv[1:]
-s = open(p, encoding="utf-8", newline="").read()
-open(p, "w", encoding="utf-8", newline="").write(
-    s.replace('\n  "test": "bash t1"\n }\n]', f'\n  "{key}": 1,\n  "test": "bash t1"\n }}\n]'))
+with open(p, encoding="utf-8", newline="") as f:
+    s = f.read()
+with open(p, "w", encoding="utf-8", newline="") as f:
+    f.write(s.replace('\n  "test": "bash t1"\n }\n]', f'\n  "{key}": 1,\n  "test": "bash t1"\n }}\n]'))
 PY
 }
 

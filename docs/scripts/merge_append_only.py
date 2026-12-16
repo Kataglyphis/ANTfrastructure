@@ -10,7 +10,7 @@ import tempfile
 from collections.abc import Callable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import strict_json  # noqa: E402
+import strict_json
 
 TOTALS = re.compile(r"\*\*(\d+) entries\*\* over \*\*(\d+) distinct test commands\*\*")
 MASK = "**# entries** over **# distinct test commands**"
