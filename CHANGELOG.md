@@ -22,6 +22,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — `registry_pin_ref` pins an index, not its first child
+
+- `registry-digest.py` took the first entry of `nerdctl manifest inspect --verbose`, which for an index is a child, so `build-addon-image.sh --addon esp --push` pinned `:latest`'s arm64 manifest and stopped with `has no linux/amd64 child`. An index's own digest now comes from the registry, checked against the bytes and the children nerdctl saw; a single manifest pins as before ([failure](docs/addon-images.md#has-no-linuxamd64-child)).
+- The add-on dry run prints the pinned index and each arch's child. `test-registry-digest.sh` drives a loopback registry; six `lib.registry-*` mutants prove it.
+
 ## 2026-12-16 — `:latest-esp` installs Xtensa Rust 1.100.0.0
 
 - `ESP_RUST_TOOLCHAIN_VERSION` goes from 1.97.0.0 to 1.100.0.0, by owner decision: the esp-hal crates a firmware

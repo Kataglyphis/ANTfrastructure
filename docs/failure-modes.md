@@ -203,6 +203,7 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 - [Stale downstream images](linux-cross-failures.md#stale-downstream-images)
 - [`no active session` / `grpc: the client connection is closing` mid-chain](linux-cross-failures.md#no-active-session--grpc-the-client-connection-is-closing-mid-chain)
 - [`registry_pin_ref` fails on a fresh push](linux-cross-failures.md#registry_pin_ref-fails-on-a-fresh-push)
+- [`has no linux/amd64 child`](addon-images.md#has-no-linuxamd64-child)
 - [Terminal freeze during a long build](linux-cross-failures.md#terminal-freeze-during-a-long-build)
 - [LiteRT configure: `fatal: expected flush after ref listing`](linux-cross-failures.md#litert-configure-fatal-expected-flush-after-ref-listing)
 - [`logging.sh: line NNN: action: unbound variable` instead of the real error](linux-cross-failures.md#loggingsh-line-nnn-action-unbound-variable-instead-of-the-real-error)
