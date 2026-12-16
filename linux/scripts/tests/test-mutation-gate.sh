@@ -347,7 +347,8 @@ t_case "CI proves every entry once: preflight skips the slug, the mutations jobs
 _wf="${REPO}/.github/workflows/linux-x64.yml"
 t_assert_contains "$(cat "${REPO}/linux/scripts/preflight.sh")" '${PREFLIGHT_MUTATION_SHARD:+--shard "${PREFLIGHT_MUTATION_SHARD}"}' \
   "the slug must hand its shard to the gate, or every CI job proves the whole manifest"
-t_assert_contains "$(cat "${_wf}")" "PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh"
+t_assert_contains "$(cat "${_wf}")" "run: bash linux/scripts/preflight-ci.sh"
+t_assert_contains "$(cat "${REPO}/linux/scripts/preflight-ci.sh")" 'PREFLIGHT_SKIP=mutations exec bash "${_DIR}/preflight.sh"' "the preflight job's entry point must skip the slug the shards prove"
 _n="$(sed -n 's|.*PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD="${{ matrix.shard }}/\([0-9]*\)" PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh.*|\1|p' "${_wf}")"
 t_assert_contains "$(cat "${REPO}/linux/scripts/preflight.sh")" '${PREFLIGHT_MUTATION_COSTS:+--shard-costs "${PREFLIGHT_MUTATION_COSTS}"}' \
   "the slug must hand the cost table to the gate, or every job falls back to the round-robin slice"
@@ -358,8 +359,7 @@ printf '  shard: [0, 1]\n' > "${_tmp}/matrix-newlines"
 t_assert_eq "0, 1" "$(_matrix_shards "${_tmp}/matrix-newlines")" "the LF workflow shape must remain readable"
 printf '  shard: [0, 1]\r\n' > "${_tmp}/matrix-newlines"
 t_assert_eq "0, 1" "$(_matrix_shards "${_tmp}/matrix-newlines")" "a Windows CRLF checkout must keep the same shard proof"
-t_assert_eq "3 3" "$(grep -c -e 'pip install --quiet pytest' "${_wf}") $(grep -c -e 'pip install --quiet pyyaml' "${_wf}")" \
-  "preflight, the shards and the pull request's gate need the same setup, or the baselines go vacuous"
+t_assert_eq "4 4" "$(grep -c -e 'pip install --quiet pytest' "${_wf}") $(grep -c -e 'pip install --quiet pyyaml' "${_wf}")" "preflight, the shards, the integration job and the pull request's gate need the same setup, or the baselines go vacuous"
 }
 _section_twice() {
 t_case "a find string that matches TWICE is an error, not a silent partial edit"

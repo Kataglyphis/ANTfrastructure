@@ -42,8 +42,17 @@ _verdict_job() {
 _base_diff_job() {
   t_assert_eq "\${{ github.base_ref }}" "$(_w "${WF}/linux-x64.yml" "V.value(V.value(job('$1', 'steps')[-1], 'env'), 'BASE_REF')")" \
     "$1: the range starts at the branch the pull request merges into"
+  _full_history "$1"
+}
+# _full_history <job>: a shallow merge commit has no merge base with the base branch, and the diff fails.
+_full_history() {
   t_assert_eq "0" "$(_w "${WF}/linux-x64.yml" "V.value(V.value(job('$1', 'steps')[0], 'with'), 'fetch-depth')")" \
     "$1: a shallow merge commit has no merge base with the base branch, and the diff fails"
+}
+# _shard_setup <job>: the job sets the runner up as the mutation shards do.
+_shard_setup() {
+  t_assert_eq "True" "$(_w "${WF}/linux-x64.yml" "plain(job('$1', 'steps'))[1:-1] == plain(job('mutations', 'steps'))[1:-1]")" \
+    "$1: without the shards' setup a suite fails on the runner, not on its subject"
 }
 
 t_case "linux-x64.yml: develop runs it nightly; a pull request runs preflight and its own mutants"
@@ -56,18 +65,24 @@ t_assert_eq "None" "$(_w "${WF}/linux-x64.yml" "job('preflight', 'if')")" \
   "preflight grades the pull request before it merges, and the nightly run too"
 t_assert_eq "github.event_name != 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('mutations', 'if')")" \
   "the twelve shards belong to the nightly run"
+t_assert_eq "github.event_name != 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('integration', 'if')")" \
+  "a real browser or engine suite runs nightly, never on a pull request"
 t_assert_eq "github.event_name == 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('pr-mutations', 'if')")" \
   "the scoped gate is the pull request's; the nightly run proves every entry"
 t_assert_eq "None" "$(_w "${WF}/linux-x64.yml" "job('submodule-cycles', 'if')")" \
   "submodule-cycles is a required check on develop and must run on the pull request"
+t_assert_eq "bash linux/scripts/preflight-ci.sh|RUN_TESTS_TIER=integration bash linux/scripts/tests/run-tests.sh" \
+  "$(_w "${WF}/linux-x64.yml" "V.value(job('preflight', 'steps')[-2], 'run') + '|' + V.value(job('integration', 'steps')[-1], 'run')")" \
+  "preflight-ci.sh picks T1 or the full run from pr_risk.py; the integration job runs the other tier"
+_full_history preflight
+_shard_setup integration
 
-t_case "pr-mutations: the pre-push hook's selection over the base branch, nothing delegated, the shards' setup"
 L="${WF}/linux-x64.yml"
+t_case "pr-mutations: the pre-push hook's selection over the base branch, nothing delegated, the shards' setup"
 t_assert_eq "python3 docs/scripts/verify_mutations.py --push-range \"origin/\${BASE_REF}...HEAD\"" \
   "$(_w "${L}" "V.value(job('pr-mutations', 'steps')[-1], 'run')")" "a range the hook already selects with, and no --delegate-webgpu: CI has the adapter"
 _base_diff_job pr-mutations
-t_assert_eq "True" "$(_w "${L}" "plain(job('pr-mutations', 'steps'))[1:-1] == plain(job('mutations', 'steps'))[1:-1]")" \
-  "without the shards' setup the baselines fail unmutated and every entry reads vacuous"
+_shard_setup pr-mutations
 t_assert_eq "30" "$(_w "${L}" "job('pr-mutations', 'timeout-minutes')")"
 
 t_case "PR verdict: never skipped on a pull request, needs every job a pull request runs"

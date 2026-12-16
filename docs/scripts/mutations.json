@@ -12228,10 +12228,10 @@
   "why": "a matrix that stops short of N-1 leaves a twelfth of the manifest proven by nobody, green"
  },
  {
-  "id": "mutations.ci-preflight-skips-the-slug",
-  "target": ".github/workflows/linux-x64.yml",
-  "find": "run: PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh",
-  "replace": "run: bash linux/scripts/preflight.sh",
+  "id": "linux-lane.ci-preflight-skips-the-slug",
+  "target": "linux/scripts/preflight-ci.sh",
+  "find": "PREFLIGHT_SKIP=mutations exec bash \"${_DIR}/preflight.sh\"",
+  "replace": "exec bash \"${_DIR}/preflight.sh\"",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
   "why": "the whole gate inside the preflight job is what hit its 45-minute timeout on 2026-09-23"
  },
@@ -84329,5 +84329,61 @@
   "replace": "    :",
   "test": "bash linux/scripts/tests/test-test-impact.sh -k runner",
   "why": "RUN_TESTS_TIER splits the suites by the marker, so the nightly integration job runs the browser suites"
+ },
+ {
+  "id": "linux-lane.ci-safe-pr-runs-selection",
+  "target": "linux/scripts/preflight-ci.sh",
+  "find": "  if [ \"${rc}\" = 1 ]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-preflight-ci.sh",
+  "why": "a pull request pr_risk.py calls safe runs only its selected unit suites, which is the point of T1"
+ },
+ {
+  "id": "linux-lane.ci-risky-pr-runs-everything",
+  "target": "linux/scripts/preflight-ci.sh",
+  "find": "  if [ \"${rc}\" = 1 ]; then\n",
+  "replace": "  if true; then\n",
+  "test": "bash linux/scripts/tests/test-preflight-ci.sh",
+  "why": "a risky or unreadable pull request keeps every suite of both tiers, the owner's full preflight"
+ },
+ {
+  "id": "linux-lane.ci-nightly-unit-tier",
+  "target": "linux/scripts/preflight-ci.sh",
+  "find": "  export RUN_TESTS_TIER=unit\nfi\n",
+  "replace": "fi\n",
+  "test": "bash linux/scripts/tests/test-preflight-ci.sh",
+  "why": "off a pull request preflight runs the unit tier, so the integration suites run once, in their own job"
+ },
+ {
+  "id": "script-tests.push-runs-selected-suites",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "RUN_TESTS_RANGE=\"${_suite_ranges[*]}\" RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh >\"${_log}\" 2>&1 || {",
+  "replace": "true || {",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "the pre-push hook runs the unit suites the push can break, so a red suite never reaches a pull request"
+ },
+ {
+  "id": "script-tests.push-suites-every-range",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "for ((_i = 1; _i < ${#_ranges[@]}; _i += 2)); do",
+  "replace": "for ((_i = 1; _i < 2; _i += 2)); do",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "every pushed ref is a range the selector reads, or a second branch in one push goes untested"
+ },
+ {
+  "id": "script-tests.ci-integration-off-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  integration:\n    if: github.event_name != 'pull_request'\n",
+  "replace": "  integration:\n    if: always()\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the real-browser and engine suites leave the pull request tier for the nightly job"
+ },
+ {
+  "id": "script-tests.ci-preflight-through-selector",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        run: bash linux/scripts/preflight-ci.sh\n",
+  "replace": "        run: PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "preflight reaches the tier choice only through preflight-ci.sh"
  }
 ]

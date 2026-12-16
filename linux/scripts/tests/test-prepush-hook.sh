@@ -33,6 +33,7 @@ chmod +x "${_work}/bin/fake-runner"
 _stub_gate() { gate_stub_recorder "${_root}/docs/scripts/verify_mutations.py"; }
 mkdir -p "${_root}/linux/scripts/tests"
 printf 'echo docnumbers >> "${HOOK_TEST_ARGV}.cheap"; exit "${HOOK_TEST_DOCS_RC:-0}"\n' > "${_root}/linux/scripts/tests/test-doc-numbers.sh"
+printf 'printf "%%s|%%s\\n" "${RUN_TESTS_RANGE:-}" "${RUN_TESTS_TIER:-}" > "${HOOK_TEST_ARGV}.suites"\necho "test-impact: selected by 1 changed path(s); 3 of 9 suites, tier unit" >&2\nexit "${HOOK_TEST_SUITES_RC:-0}"\n' > "${_root}/linux/scripts/tests/run-tests.sh"
 printf 'import os, sys\nopen(os.environ["HOOK_TEST_ARGV"] + ".cheap", "a").write("comments\\n")\nsys.exit(int(os.environ.get("HOOK_TEST_COMMENT_RC", "0")))\n' > "${_root}/linux/scripts/verify_comment_size.py"
 
 _run_hook() {  # <staleness rc> <gate rc>; prints the hook's output then rc=<n>
@@ -167,6 +168,18 @@ t_assert_eq "--push-range origin/develop...aaa" "$(_call 2 | grep -o -e '--push-
 t_case "every pushed ref that is not a deletion is graded"
 printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/develop ddd refs/heads/develop 2222bbbb\nrefs/heads/b bbb refs/heads/b 1282f76d\n' | _push_refs >/dev/null
 t_assert_contains "$(_call 2)" "--push-range origin/develop...aaa --push-range 2222bbbb...ddd --push-range origin/develop...bbb" "the first ref alone would leave the others unproved"
+
+t_case "the unit suites of every pushed range run before the mutation gate"
+printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/develop ddd refs/heads/develop 2222bbbb\n' | _push_refs >/dev/null
+t_assert_eq "origin/develop...aaa 2222bbbb...ddd|unit" "$(cat "${_ARGV}.suites")" "the selector reads the same ranges the mutation gate grades"
+_out="$(_run_hook 0 0)"
+t_assert_contains "${_out}" "test-impact: selected by 1 changed path(s)" "the selector's reason reaches the pusher"
+
+t_case "a failing selected suite stops the push before any mutation"
+_out="$(HOOK_TEST_SUITES_RC=1 _run_hook 0 0)"
+t_assert_contains "${_out}" "rc=1"
+t_assert_contains "${_out}" "a selected suite failed"
+t_assert_eq "1" "$(_calls)" "only the staleness pass ran; the mutation gate did not"
 
 t_case "git's hook environment never reaches a gate"
 # See docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense

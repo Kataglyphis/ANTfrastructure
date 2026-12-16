@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What a commit hook cannot see: the rebased tree's cheap gates, then the mutation proof of this push; see docs/mutation-gate.md#the-pre-push-hook
+# What a commit hook cannot see: the rebased tree's cheap gates, the suites this push can break, then its mutation proof; see docs/mutation-gate.md#the-pre-push-hook
 set -euo pipefail
 
 # See docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense
@@ -91,6 +91,16 @@ ${_PY} docs/scripts/verify_mutations.py --stale-check || {
   echo "pre-push: a recorded mutation no longer applies — re-point or delete it" >&2
   exit 1
 }
+
+_suite_ranges=()
+for ((_i = 1; _i < ${#_ranges[@]}; _i += 2)); do _suite_ranges+=("${_ranges[_i]}"); done
+echo "pre-push: the unit suites this push can break…"
+RUN_TESTS_RANGE="${_suite_ranges[*]}" RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh >"${_log}" 2>&1 || {
+  tail -n 30 "${_log}" >&2
+  echo "pre-push: a selected suite failed -- docs/test-tiers.md#run-a-selection-by-hand" >&2
+  exit 1
+}
+grep -e '^test-impact: ' "${_log}" || true
 
 echo "pre-push: mutation gate over this push (${_ranges[*]})…"
 _prc=0

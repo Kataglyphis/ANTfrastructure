@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10528 entries** over **1302 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10535 entries** over **1303 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`). A full uncapped run took 5m58s at 180 entries, a one-off
 figure.
 
@@ -537,7 +537,7 @@ actually run, and the abort on a surviving mutation. Their recipes are
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 148 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 147 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the
@@ -585,18 +585,19 @@ target, a `find` string that matches zero times or more than once, and a no-op `
 It does NOT ask whether a test can fail: the suite pins that a manifest whose mutation the
 tests SURVIVE passes `--stale-check` and fails the gate.
 
-`linux/host-config/git-hooks/pre-push` runs four steps, cheapest first, and stops at
+`linux/host-config/git-hooks/pre-push` runs five steps, cheapest first, and stops at
 the first red:
 
 1. **The remote's tip.** Git hands the hook the tip it saw at connect time. A tip this
    clone has not fetched means another push landed since the last fetch. Git rejects that
    push after the hook, so the hook refuses at once and says to rebase.
 2. **`test-doc-numbers.sh` and `verify_comment_size.py`** over the whole tree, about
-   10 s. A rebase changes both with no commit hook firing: a doc-number mismatch and a
-   two-line comment each reached `develop` that way.
-3. **`--stale-check` over the WHOLE manifest**, the only thing in the repo, outside CI,
-   that reads every entry: under a second.
-4. **The mutation gate with `--push-range <base>...<local> --delegate-webgpu`**, one
+   10 s. A rebase changes both with no commit hook firing.
+3. **`--stale-check` over the WHOLE manifest**, the only reader of every entry outside
+   CI: under a second.
+4. **The unit suites the push can break**: `run-tests.sh` over these ranges, unit tier
+   ([tiers](test-tiers.md#where-each-tier-runs)).
+5. **The mutation gate with `--push-range <base>...<local> --delegate-webgpu`**, one
    range per pushed ref. If its only failures are baselines already red on this host, and
    the clone sets `kataglyphis.imageRunner`, the hook proves those ids again through that
    command. That run decides (`linux/scripts/lib/hook-host-red.sh`). The pre-commit sample
