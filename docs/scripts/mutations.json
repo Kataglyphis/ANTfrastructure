@@ -38891,8 +38891,8 @@
  {
   "id": "mutations.push-new-ref-counts-from-develop",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "then echo origin/develop; else echo origin/main; fi",
-  "replace": "then echo origin/main; else echo origin/main; fi",
+  "find": "  echo origin/develop\n}",
+  "replace": "  echo origin/main\n}",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a new ref graded from main re-proves hundreds of entries it did not add"
  },
@@ -83569,5 +83569,45 @@
   "replace": "if EOL_WARNING=",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "Only a Windows-drive clone pays for the scan."
+ },
+ {
+  "id": "mutations.push-branch-counts-from-develop",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "refs/heads/develop:*[!0]*) _ranges",
+  "replace": "*:*[!0]*) _ranges",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "A branch graded from its old tip after merging develop re-proves every develop commit the merge brought in."
+ },
+ {
+  "id": "mutations.push-missing-develop-never-main",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "    echo \"pre-push: origin/develop is missing and could not be fetched; refused before any proof -- git fetch origin develop\" >&2\n    return 1",
+  "replace": "    echo origin/main\n    return 0",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "Counting from main selects thousands of entries the push never touched."
+ },
+ {
+  "id": "mutations.push-missing-develop-fetched",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "    && ! git fetch -q origin \"+refs/heads/develop:refs/remotes/origin/develop\" >&2; then",
+  "replace": "    && true; then",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "A clone made from a worktree has no origin/develop until the hook fetches it."
+ },
+ {
+  "id": "mutations.push-no-base-stops",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "_base=\"$(_develop_base)\" || exit 1",
+  "replace": "_base=\"$(_develop_base)\" || true",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "Without a base the range has no left end, so no gate may run."
+ },
+ {
+  "id": "mutations.push-every-ref-from-develop",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "  _ranges+=(\"--push-range\" \"${_base}...$1\")",
+  "replace": "  _ranges=(\"--push-range\" \"${_base}...$1\")",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "A push of several branches must grade each of them."
  }
 ]

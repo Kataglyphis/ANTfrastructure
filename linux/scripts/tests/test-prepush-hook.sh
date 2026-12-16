@@ -19,6 +19,7 @@ cat > "${_work}/bin/git" <<'STUB'
 #!/usr/bin/env bash
 [[ "$*" == *"cat-file -e 1111"* ]] && exit 1
 [[ "$*" == *"--verify origin/develop"* ]] && exit "${HOOK_TEST_NO_DEVELOP:-0}"
+[[ "$*" == *"fetch -q origin +refs/heads/develop:refs/remotes/origin/develop"* ]] && { echo fetch >> "${HOOK_TEST_ARGV}.fetch"; exit "${HOOK_TEST_FETCH_RC:-0}"; }
 [[ "$*" == *kataglyphis.imageRunner* ]] && { echo "${HOOK_TEST_RUNNER:-}"; exit 0; }
 case "$*" in
   *"rev-parse --show-toplevel"*) printf '%s\n' "${HOOK_TEST_ROOT}" ;;
@@ -116,11 +117,11 @@ t_assert_contains "$(_call 2)" "--jobs 1"
 
 t_case "the gate grades each pushed ref from the tip git hands the hook"
 _zero=0000000000000000000000000000000000000000
-_push() {  # <remote sha> [<local sha>]: one pushed ref on stdin, as git writes it
-  printf 'refs/heads/develop %s refs/heads/develop %s\n' "${2:-abc123}" "$1" | _push_refs
+_push() {  # <remote sha> [<local sha>] [<ref>]: one pushed ref on stdin, as git writes it
+  printf '%s %s %s %s\n' "${3:-refs/heads/develop}" "${2:-abc123}" "${3:-refs/heads/develop}" "$1" | _push_refs
 }
 _push_refs() {  # stdin: the pushed refs, as git writes them
-  rm -f "${_ARGV}" "${_ARGV}.cheap"
+  rm -f "${_ARGV}" "${_ARGV}.cheap" "${_ARGV}.fetch"
   PATH="${_work}/bin:${PATH}" HOOK_TEST_ROOT="${_root}" HOOK_TEST_ARGV="${_ARGV}" HOOK_TEST_STALE_RC=0 HOOK_TEST_GATE_RC=0 \
     bash "${HOOK}" 2>&1
 }
@@ -128,9 +129,23 @@ _push 1282f76d >/dev/null
 t_assert_contains "$(_call 2)" "--push-range 1282f76d...abc123" "develop is what the push updates; main lags it by hundreds of entries"
 _push "${_zero}" >/dev/null
 t_assert_contains "$(_call 2)" "--push-range origin/develop...abc123" "a new ref grades what it adds to develop"
+
+t_case "a branch counts from develop, not its old tip, so a merged develop is not proved again"
+_push 1282f76d abc123 refs/heads/feat >/dev/null
+t_assert_eq "--push-range origin/develop...abc123 --delegate-webgpu" "$(_call 2)" "its old tip would count every develop commit the merge brought in"
+_push 1282f76d abc123 refs/heads/main >/dev/null
+t_assert_contains "$(_call 2)" "--push-range origin/develop...abc123" "main moves to develop's commits, which develop proved"
+
+t_case "a missing develop is fetched, and never replaced by main"
 export HOOK_TEST_NO_DEVELOP=1
 _push "${_zero}" >/dev/null
-t_assert_contains "$(_call 2)" "--push-range origin/main...abc123" "and main only where no develop exists"
+t_assert_eq "fetch" "$(cat "${_ARGV}.fetch")" "a clone made from a worktree has no origin/develop"
+t_assert_contains "$(_call 2)" "--push-range origin/develop...abc123"
+_out="$(HOOK_TEST_FETCH_RC=1 _push "${_zero}"; echo "rc=$?")"
+t_assert_contains "${_out}" "rc=1" "main would select thousands of entries the push never touched"
+t_assert_contains "${_out}" "origin/develop is missing and could not be fetched"
+t_assert_eq "0" "$(_calls)" "no gate runs without a base"
+t_assert_eq "0" "$(grep -c origin/main <<< "${_out}")"
 unset HOOK_TEST_NO_DEVELOP
 
 t_case "a remote tip this clone has not fetched refuses before any proof"
@@ -147,11 +162,11 @@ t_assert_eq "0" "$(_calls)" "a deletion ships no code, so a stale derived number
 t_assert_fails test -e "${_ARGV}.cheap"
 printf 'refs/heads/gone %s refs/heads/gone 1282f76d\nrefs/heads/a aaa refs/heads/a 1282f76d\n' "${_zero}" | _push_refs >/dev/null
 t_assert_eq "docnumbers comments" "$(tr '\n' ' ' < "${_ARGV}.cheap" | sed 's/ $//')" "a deletion beside an update still runs the cheap checks"
-t_assert_eq "--push-range 1282f76d...aaa" "$(_call 2 | grep -o -e '--push-range [^ ]*')" "and grades only the updated ref"
+t_assert_eq "--push-range origin/develop...aaa" "$(_call 2 | grep -o -e '--push-range [^ ]*')" "and grades only the updated ref"
 
 t_case "every pushed ref that is not a deletion is graded"
-printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/b bbb refs/heads/b 2222bbbb\n' | _push_refs >/dev/null
-t_assert_contains "$(_call 2)" "--push-range 1282f76d...aaa --push-range 2222bbbb...bbb" "the first ref alone would leave the second unproved"
+printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/develop ddd refs/heads/develop 2222bbbb\nrefs/heads/b bbb refs/heads/b 1282f76d\n' | _push_refs >/dev/null
+t_assert_contains "$(_call 2)" "--push-range origin/develop...aaa --push-range 2222bbbb...ddd --push-range origin/develop...bbb" "the first ref alone would leave the others unproved"
 
 t_case "git's hook environment never reaches a gate"
 # See docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense
