@@ -34,7 +34,7 @@ export PYTHONUTF8=1
 : "${PREFLIGHT_ONLY:=}"
 : "${PREFLIGHT_SKIP:=}"
 
-KNOWN_SLUGS=(crlf-guard shellcheck stdout-returns copy-coverage context-paths critical-fixes patch-integrity code-dupes artifact-parity \
+KNOWN_SLUGS=(crlf-guard crlf-blobs shellcheck stdout-returns copy-coverage context-paths critical-fixes patch-integrity code-dupes artifact-parity \
              arg-consistency version-snapshot mirror-consistency runtime-paths env-knobs \
              dockerfile-lint workflow-lint python-lint python-types secret-scan android-parity script-tests acl-pin stage-graph \
              pkg-names \
@@ -45,6 +45,7 @@ KNOWN_SLUGS=(crlf-guard shellcheck stdout-returns copy-coverage context-paths cr
              knob-order \
              pester-lane \
              apt-update-retry \
+             no-cache-guard \
              comment-size \
              code-size \
              code-complexity \
@@ -156,6 +157,8 @@ check_crlf_guard() {
   bash linux/scripts/verify-shell-eol.sh . --shebang-attrs
 }
 run_check crlf-guard "working-tree CRLF guard"    check_crlf_guard
+# 0b. Committed blobs, not the worktree, so CI grades it too. See docs/line-endings.md#the-crlf-blobs-gate
+run_check crlf-blobs "committed-blob CRLF guard" ${PREFLIGHT_PYTHON} linux/scripts/verify_blob_eol.py
 
 # 1. Shell lint gate (shellcheck -S error across all scripts).
 run_check shellcheck "shellcheck gate"            bash linux/scripts/lint-shell.sh
@@ -243,6 +246,8 @@ run_check knob-order "knob default order" ${PREFLIGHT_PYTHON} linux/scripts/veri
 run_check pester-lane "pester windows-lane marker" ${PREFLIGHT_PYTHON} linux/scripts/verify_pester_lane.py
 # One bare apt-get update against a syncing mirror fails a chain hours in.
 run_check apt-update-retry "apt update routing" ${PREFLIGHT_PYTHON} linux/scripts/verify_apt_update_routing.py
+# BuildKit empties every cache mount a no-cache build touches. See docs/build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts
+run_check no-cache-guard "no-cache flag over cache mounts" ${PREFLIGHT_PYTHON} linux/scripts/verify_no_cache_guard.py
 run_check comment-size "comment block size" ${PREFLIGHT_PYTHON} linux/scripts/verify_comment_size.py
 run_check code-size "code size (functions + files)" ${PREFLIGHT_PYTHON} linux/scripts/verify_code_size.py
 run_check code-complexity "cyclomatic complexity + nesting" ${PREFLIGHT_PYTHON} linux/scripts/verify_code_complexity.py

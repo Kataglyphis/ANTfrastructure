@@ -25,6 +25,7 @@ FROM_STAGE="base"
 TO_STAGE="runtime"
 VERIFY_CHAIN_ONLY=0
 DESCRIBE_CHAIN=0
+DISK_CHECK_ONLY=0
 MAX_PARALLEL_ARCHS="${MAX_PARALLEL_ARCHS:-$(nproc 2>/dev/null || echo 4)}"
 # PARALLEL_STAGES=csv limits which stages go parallel (default: all).
 PARALLEL_STAGES="${PARALLEL_STAGES:-all}"
@@ -111,6 +112,8 @@ EOF
                            to build on a parent that was re-pushed after the child
                            it would inherit. Env: CROSS_VERIFY_ANCESTRY=0
   --describe-chain          Print the full stage graph with tag names (no builds)
+  --disk-check              Exit 0 when free disk covers what this run's preflight
+                            asks, 3 when not; reclaims and builds nothing
   --dry-run                 Print build commands without executing them
   --push                    Push every stage, the wrappers and the manifest.
                             A build run needs --push or --no-push.
@@ -193,8 +196,8 @@ _chain_addon_image() {
   if [ "${!knob:-0}" != 1 ] || [ -n "$(cross_variant)" ]; then
     return 0
   fi
-  if [ "${CROSS_NO_PUSH:-0}" = 1 ]; then
-    log "[stage runtime] no ${addon} image: --no-push promotes no :latest to derive it from"
+  if [ "${CROSS_NO_PUSH:-0}" = 1 ] || [ "${CROSS_RUNTIME_DEFER_PUBLISH:-0}" = 1 ]; then
+    log "[stage runtime] no ${addon} image: this run promotes no :latest to derive it from"
     return 0
   fi
   run bash "${REPO_ROOT}/linux/scripts/build-addon-image.sh" --addon "${addon}" "$@" --push
@@ -222,6 +225,7 @@ _chain_extra_arg() {
     --log-dir) orchestrator_consume_log_dir "$@" ;;
     --verify-chain) VERIFY_CHAIN_ONLY=1; _OARG_SHIFT=1 ;;
     --describe-chain) DESCRIBE_CHAIN=1; _OARG_SHIFT=1 ;;
+    --disk-check) DISK_CHECK_ONLY=1; _OARG_SHIFT=1 ;;
     --no-push) CROSS_NO_PUSH=1; export CROSS_NO_PUSH; _OARG_SHIFT=1
       # Inform only; _chain_no_push_guard decides at run time.
       log "--no-push: full chains use the local OCI-layout stage handoff; mid-chain runs (--from-stage after base) are refused unless CROSS_NO_PUSH_FORCE=1." ;;
@@ -254,6 +258,7 @@ _chain_resolve_final_image() {
 
 # Pushing is opt-in: a run that forgets --no-push must not publish a dev host's stage tags.
 _chain_require_push_choice() {
+  [ "${DISK_CHECK_ONLY}" -eq 0 ] || return 0
   if [ "${DESCRIBE_CHAIN}" -eq 1 ] || [ "${VERIFY_CHAIN_ONLY}" -eq 1 ]; then
     return 0
   fi
@@ -302,6 +307,12 @@ _chain_validate_stages() {
     else
       exit 2
     fi
+  fi
+
+  if [ "${DISK_CHECK_ONLY}" -eq 1 ]; then
+    local rc=0
+    _chain_disk_check || rc=$?
+    exit "${rc}"
   fi
 }
 

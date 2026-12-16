@@ -392,6 +392,10 @@ Housekeeping and sharing:
   .\windows\Build-Buildkit.ps1 -Gpu -Stages sdk -NoCache   # the affected stage ONLY
   ```
 
+  A Dockerfile with a cache mount re-runs on `FRESH_RUN_ID`, as `--no-cache` would empty the
+  mount: its RUN layers get new digests, its COPY layers do not
+  ([why](build-cache-tiers.md#the-no-cache-flag-empties-cache-mounts)).
+
   That works for a top-level stage because `-Stages sdk` already narrows the
   run. It does NOT work inside `media`: `-Stages media -NoCache` re-does every
   media-core sub-stage plus litert plus tvm plus merge, so a single
@@ -410,13 +414,10 @@ Housekeeping and sharing:
   `ARG` for it to do anything — BuildKit warns when it does not.
 
   Chain-wide `-NoCache` still overrides it. Each matched stage announces itself
-  (`-NoCacheStage match -> --no-cache for THIS stage only`), and an entry that
-  matched **no** stage **fails the run at the end** — printing only on a match
-  would have meant a typo printed nothing at all while every stage built from
-  cache and the owner believed a poisoned snapshot had been busted. Under
-  `-ConcurrentAux` the flag is forwarded to the child drivers, since litert and
-  tvm are built by those children and a parent-only flag would be a silent
-  no-op for exactly the branches it targets.
+  (`-NoCacheStage match -> a fresh run of THIS stage only`), and an entry that
+  matched **no** stage **fails the run at the end**, so a typo cannot pass for a
+  busted snapshot. Under `-ConcurrentAux` the flag is forwarded to the child
+  drivers, since those build litert and tvm.
 
   Re-running the RUN produces a new layer digest (its output is not
   bit-identical), so every chain ID beneath it is fresh and the poisoned

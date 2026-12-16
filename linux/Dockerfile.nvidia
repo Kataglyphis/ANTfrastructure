@@ -4,6 +4,8 @@
 
 ARG BASE_IMAGE=local/kataglyphis:sdk
 FROM ${BASE_IMAGE}
+# Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
+ARG FRESH_RUN_ID
 
 # Pins come from versions.env and are shared with windows/Dockerfile.nvidia.
 ARG CUDA_VERSION=13.5.0

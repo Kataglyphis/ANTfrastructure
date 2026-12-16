@@ -393,10 +393,11 @@ git config core.longpaths true                          # deep vendored trees; h
   building images** — it is only needed for `cd docs && make html`. A plain
   clone builds the Windows chain fine.
 - **Line endings:** `.gitattributes` pins the load-bearing files, so
-  `core.autocrlf=true` (the Windows default, and what the reference host uses)
-  is tolerated. The preflight `crlf-guard` check catches any `*.sh` that went
-  CRLF in the working tree; after editing media `.psm1`/`.ps1` files confirm
-  `git diff` shows only your change, not a whole-file EOL flip
+  `core.autocrlf=true` (the Windows default) is tolerated in your clone.
+  Agent clones are LF ([`line-endings.md`](line-endings.md#agent-clones-are-lf)).
+  `crlf-guard` catches any `*.sh` that went CRLF in the working tree.
+  After editing media `.psm1`/`.ps1` files, confirm `git diff` shows only your
+  change, not a whole-file EOL flip
   ([`windows-build-invariants.md`](windows-build-invariants.md#preserve-committed-line-endings-when-editing-a-copyd-psm1ps1)).
 
 Verify: `git config core.hooksPath` prints `linux/host-config/git-hooks`;

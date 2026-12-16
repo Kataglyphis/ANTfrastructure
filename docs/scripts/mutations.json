@@ -3634,7 +3634,7 @@
  {
   "id": "pre-commit.doc-span-staged-shell",
   "target": "docs/cross-build-verification.md",
-  "find": "(`:169-186`, the binary resolved",
+  "find": "(`:179-196`, the binary resolved",
   "replace": "(`:169-185`, the binary resolved",
   "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
   "why": "the staged-shell block offset quoted in prose is re-derived from the hook, not trusted"
@@ -38891,8 +38891,8 @@
  {
   "id": "mutations.push-new-ref-counts-from-develop",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "then echo origin/develop; else echo origin/main; fi",
-  "replace": "then echo origin/main; else echo origin/main; fi",
+  "find": "  echo origin/develop\n}",
+  "replace": "  echo origin/main\n}",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a new ref graded from main re-proves hundreds of entries it did not add"
  },
@@ -40315,7 +40315,7 @@
  {
   "id": "host.run-image-user-from-local-copy",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "  RUN_USER=\"$(image_field Config.User)\"",
+  "find": "  RUN_USER=\"$(image_user)\"",
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-proof-workflows.sh",
   "why": "Without --user the image's own user runs, and a volume must be handed to that user."
@@ -40683,8 +40683,8 @@
  {
   "id": "host.run-image-empty-workspace",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "bash -lc \"${EMPTY_CHECK}; git config",
-  "replace": "bash -lc \"git config",
+  "find": "bash -lc \"${EMPTY_CHECK}; ${INNER}\"",
+  "replace": "bash -lc \"${INNER}\"",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
   "why": "An engine that cannot see the checkout binds an empty /workspace without an error, and the run tests nothing."
  },
@@ -40710,7 +40710,7 @@
   "find": "  SECRET_FILE=\"${S3_KEY_FILE}\"\n",
   "replace": "  :\n",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
-  "why": "A host with the S3 key file must get the level in every local run without a consumer passing --secret-file."
+  "why": "KATAGLYPHIS_SCCACHE_S3=on must mount the host key file without a consumer passing --secret-file."
  },
  {
   "id": "host.run-image-s3-opt-out",
@@ -40723,7 +40723,7 @@
  {
   "id": "host.run-image-s3-env-opt-out",
   "target": "linux/scripts/run-in-ci-image.sh",
-  "find": "elif [[ \"${KATAGLYPHIS_SCCACHE_S3:-on}\" =~ ^(0|off|false|no)$ ]]; then",
+  "find": "elif [[ \"${KATAGLYPHIS_SCCACHE_S3}\" =~ ^(0|off|false|no)$ ]]; then",
   "replace": "elif false; then",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
   "why": "KATAGLYPHIS_SCCACHE_S3=off is the hub's one host opt-out, so the runner must honour it too."
@@ -40766,7 +40766,7 @@
   "find": "elif [ \"${WSLC}\" -eq 1 ]; then",
   "replace": "elif false; then",
   "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
-  "why": "wslc cannot pass the host key file; the auto default must skip it there instead of failing every run."
+  "why": "wslc cannot pass the host key file; an asked-for level must be skipped there instead of failing every run."
  },
  {
   "id": "host.run-image-sccache-status-line",
@@ -66778,32 +66778,32 @@
  {
   "id": "lib.windows-module-view-arch-shared",
   "target": "windows/Dockerfile.media-builder",
-  "find": "FROM ${BASE_IMAGE} AS buildmods\nARG WINDOWS_TARGET_ARCH=amd64\nCOPY ",
-  "replace": "FROM ${BASE_IMAGE} AS buildmods\nCOPY ",
+  "find": "ARG FRESH_RUN_ID\nARG WINDOWS_TARGET_ARCH=amd64\nCOPY ",
+  "replace": "ARG FRESH_RUN_ID\nCOPY ",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
   "why": "An external shared module view now RUNs and must keep the target architecture argument in its own scope."
  },
  {
   "id": "lib.windows-module-view-arch-merge",
   "target": "windows/Dockerfile.media-merge-builder",
-  "find": "FROM ${BASE_IMAGE} AS buildmods\nARG WINDOWS_TARGET_ARCH=amd64\nCOPY ",
-  "replace": "FROM ${BASE_IMAGE} AS buildmods\nCOPY ",
+  "find": "ARG FRESH_RUN_ID\nARG WINDOWS_TARGET_ARCH=amd64\nCOPY ",
+  "replace": "ARG FRESH_RUN_ID\nCOPY ",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
   "why": "An external merge module view now RUNs and must keep the target architecture argument in its own scope."
  },
  {
   "id": "lib.windows-module-view-arch-migraphx",
   "target": "windows/Dockerfile.rocm-migraphx",
-  "find": "FROM ${BASE_IMAGE} AS migraphxmods\nARG WINDOWS_TARGET_ARCH=amd64\nCOPY ",
-  "replace": "FROM ${BASE_IMAGE} AS migraphxmods\nCOPY ",
+  "find": "ARG FRESH_RUN_ID\nARG WINDOWS_TARGET_ARCH=amd64\nCOPY ",
+  "replace": "ARG FRESH_RUN_ID\nCOPY ",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
   "why": "An external migraphx module view now RUNs and must keep the target architecture argument in its own scope."
  },
  {
   "id": "lib.windows-module-view-arch-llama",
   "target": "windows/Dockerfile.rocm-llama",
-  "find": "FROM ${BASE_IMAGE} AS llamamods\nARG WINDOWS_TARGET_ARCH=amd64\nCOPY ",
-  "replace": "FROM ${BASE_IMAGE} AS llamamods\nCOPY ",
+  "find": "ARG FRESH_RUN_ID\nARG WINDOWS_TARGET_ARCH=amd64\nCOPY ",
+  "replace": "ARG FRESH_RUN_ID\nCOPY ",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
   "why": "An external llama module view now RUNs and must keep the target architecture argument in its own scope."
  },
@@ -82597,7 +82597,7 @@
  {
   "id": "lib.chain-latest-opts-in-push",
   "target": "linux/scripts/chain-latest.sh",
-  "find": "--from-stage \"${CHAIN_FROM_STAGE}\" --push \\",
+  "find": "--from-stage \"${CHAIN_FROM_STAGE}\" \"${CHAIN_PUSH}\" \\",
   "replace": "--from-stage \"${CHAIN_FROM_STAGE}\" \\",
   "test": "bash linux/scripts/tests/test-chain-latest.sh",
   "why": "the :latest unit publishes, so it must pass --push or the chain refuses to start"
@@ -83121,5 +83121,637 @@
   "replace": ":",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a refused push exits before any later rm; only the EXIT trap removes its logs"
+ },
+ {
+  "id": "host.run-image-rootless-runs-image-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  CI_USER=\"$(image_user)\"\n",
+  "replace": "  CI_USER=\"\"\n",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "CI runs as the image's user, and a test of a refusal never refuses for root."
+ },
+ {
+  "id": "host.run-image-root-image-keeps-bind",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  case \"${CI_USER}\" in ''|0|0:*|root|root:*) CI_USER=\"\" ;; esac\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "An image whose user is root needs no copy; it runs on the bind mount as before."
+ },
+ {
+  "id": "host.run-image-copy-drops-to-image-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "HOME=\"$h\" setpriv --reuid=\"$u\" --regid=\"$g\" --init-groups bash -lc \"$2\"",
+  "replace": "HOME=\"$h\" bash -lc \"$2\"",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "The copy exists so the command runs as the image's user; without setpriv it runs as root."
+ },
+ {
+  "id": "host.run-image-copy-writes-back-by-ctime",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "find . -cnewer /tmp/run-in-ci-image.copied",
+  "replace": "find . -newer /tmp/run-in-ci-image.copied",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A tool that restores old mtimes still changes ctime, so only ctime finds every file the run wrote."
+ },
+ {
+  "id": "host.run-image-registry-digest-pull",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "grep -qxF \"${LOCAL_DIGEST}\" <<<\"${REGISTRY_DIGESTS}\" \\\n",
+  "replace": "true \\\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "CI pulls the tag on every run, so a local copy the registry no longer names must be pulled however new it is."
+ },
+ {
+  "id": "host.run-image-registry-not-asked-at-zero",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\" -eq 0 ] || REGISTRY_DIGESTS=",
+  "replace": "REGISTRY_DIGESTS=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "A limit of 0 keeps any local copy, so an offline host asks no registry."
+ },
+ {
+  "id": "host.run-image-digest-on-status-line",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${LOCAL_DIGEST}\" ] || AGE+=\", digest ${LOCAL_DIGEST}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "Every run names the digest it ran, so a local verdict can be matched to CI's image."
+ },
+ {
+  "id": "host.run-image-s3-off-as-in-ci",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [ -z \"${KATAGLYPHIS_SCCACHE_S3:-}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "CI has no S3 level, and a server the runner starts changes what a cache test sees."
+ },
+ {
+  "id": "no-cache-guard.cache-mount-fails",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    if hot:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "the flag over a Dockerfile with a cache mount must fail"
+ },
+ {
+  "id": "no-cache-guard.unknown-dockerfile-fails",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "\"FAIL\", \"over a Dockerfile this gate cannot name\"",
+  "replace": "\"ok\", \"over a Dockerfile this gate cannot name\"",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a Dockerfile the gate cannot name may hold a cache mount, so the flag over it fails"
+ },
+ {
+  "id": "no-cache-guard.guard-needs-the-check",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "            return any(\"mount=type=cache\" in code for code in body)",
+  "replace": "            return True",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "only a function that reads the Dockerfile for a cache mount may pass the flag"
+ },
+ {
+  "id": "no-cache-guard.comment-is-no-check",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "        if not line.lstrip().startswith(\"#\"):\n            body.append(line)",
+  "replace": "        body.append(line)",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a comment naming the mount is no check"
+ },
+ {
+  "id": "no-cache-guard.code-is-not-a-comment",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    return re.search(r\"(?:^|\\s)#\", line[:pos]) is not None",
+  "replace": "    return True",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a flag in code must not pass for a comment"
+ },
+ {
+  "id": "no-cache-guard.continued-statement",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "CONTINUED = (\"\\\\\", \"`\", \",\", \"(\", \"[\", \"+\", \"|\")",
+  "replace": "CONTINUED = ()",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a continued command names its Dockerfile on another line"
+ },
+ {
+  "id": "no-cache-guard.bracket-statement",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "        if opened > 0:\n            first = above",
+  "replace": "        if False:\n            first = above",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "an array literal is one command"
+ },
+ {
+  "id": "no-cache-guard.variable-names-dockerfile",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    return found.pop() if len(found) == 1 else None",
+  "replace": "    return None",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a variable assigned one literal names that Dockerfile"
+ },
+ {
+  "id": "no-cache-guard.stage-needs-arg",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "        if stage.ran and not (inherited or stage.early):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a cache-mount stage without the ARG cannot re-run without the flag"
+ },
+ {
+  "id": "no-cache-guard.arg-before-first-run",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "            found[-1].early = found[-1].early or not found[-1].ran",
+  "replace": "            found[-1].early = True",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "an ARG after a RUN leaves that RUN cached"
+ },
+ {
+  "id": "no-cache-guard.child-inherits",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "        inherited = covered.get(stage.parent.lower(), False)",
+  "replace": "        inherited = False",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a stage FROM a stage with the ARG has it too"
+ },
+ {
+  "id": "no-cache-guard.arg-default-refused",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "            if arg.group(2) is not None:\n                valued.append",
+  "replace": "            if False:\n                valued.append",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a default would key every build on the ARG"
+ },
+ {
+  "id": "no-cache-guard.help-block-is-comment",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "            block = \"#>\" not in raw",
+  "replace": "            block = False",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a PowerShell help block is no build"
+ },
+ {
+  "id": "no-cache-guard.empty-scope-refused",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    gate_scope.assert_non_empty(dockerfiles, str(root), [\"Dockerfile*\"], \"refuse\", \"no-cache-guard\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a checkout without a Dockerfile must not report green"
+ },
+ {
+  "id": "no-cache-guard.findings-fail",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    return 1 if problems else 0",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a finding must fail the run"
+ },
+ {
+  "id": "no-cache-guard.workflows-scanned",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "\".mk\", \".yml\", \".yaml\")",
+  "replace": "\".mk\")",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a workflow's build is a hub build"
+ },
+ {
+  "id": "no-cache-guard.tests-skipped",
+  "target": "linux/scripts/verify_no_cache_guard.py",
+  "find": "    if \"tests\" in parts or \"fixtures\" in parts:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "a test's flag is data, not a build"
+ },
+ {
+  "id": "lib.fresh-run-keeps-cache-mounts",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  if ! grep -q -e '--mount=type=cache' \"${dockerfile}\"; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "the flag over a cache-mount Dockerfile empties its mounts"
+ },
+ {
+  "id": "lib.fresh-run-needs-the-arg",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  if ! grep -q -E '^[[:space:]]*ARG[[:space:]]+FRESH_RUN_ID[[:space:]]*$' \"${dockerfile}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "without the ARG a fresh run silently replays the cache"
+ },
+ {
+  "id": "lib.fresh-run-one-id",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  : \"${_FRESH_RUN_ID:=$(date -u +%Y%m%dT%H%M%S%N)-$$}\"\n  _afra_out+=(--build-arg \"FRESH_RUN_ID=${_FRESH_RUN_ID}\")",
+  "replace": "  _afra_out+=(--build-arg \"FRESH_RUN_ID=$(date -u +%Y%m%dT%H%M%S%N)\")",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "one id per run, so a retried command hits its own cache"
+ },
+ {
+  "id": "lib.cross-stage-no-cache-is-fresh",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    append_fresh_run_args build_cmd \"${dockerfile}\" || return 1",
+  "replace": "    build_cmd+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "NO_CACHE=1 must not empty the chain's cache mounts"
+ },
+ {
+  "id": "lib.runtime-package-fresh",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  append_fresh_run_args_when \"${RUNTIME_NO_CACHE:-}\" _pkg_fresh \"${PACKAGE_DOCKERFILE_PATH}\" || return 1",
+  "replace": "  _pkg_fresh+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "RUNTIME_NO_CACHE=1 must not empty the package build's cache mounts"
+ },
+ {
+  "id": "lib.runtime-wrapper-fresh",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  append_fresh_run_args_when \"${RUNTIME_NO_CACHE:-}\" _wrap_fresh \"${WRAPPER_DOCKERFILE_PATH:-linux/Dockerfile.torch}\" || return 1",
+  "replace": "  _wrap_fresh+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "RUNTIME_NO_CACHE=1 must not empty the wrapper build's cache mounts"
+ },
+ {
+  "id": "lib.wheels-export-fresh",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  append_fresh_run_args_when \"${RUNTIME_NO_CACHE:-}\" fresh \"${WRAPPER_DOCKERFILE_PATH:-linux/Dockerfile.torch}\" || return 1",
+  "replace": "  fresh+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "the wheels export reads Dockerfile.torch, which has cache mounts"
+ },
+ {
+  "id": "lib.media-fresh-run-arg",
+  "target": "linux/Dockerfile.media",
+  "find": "AS base\nARG FRESH_RUN_ID\n",
+  "replace": "AS base\n",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "without the ARG a fresh media build replays every RUN from cache"
+ },
+ {
+  "id": "lib.cuda-cache-probe-nonce",
+  "target": "windows/scripts/diagnostics/Test-CudaCache.ps1",
+  "find": "--opt \"build-arg:PROBE_NONCE=$([guid]::NewGuid().ToString('N'))\" 2>&1 |",
+  "replace": "--no-cache 2>&1 |",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "the probe's Dockerfile is generated, so the gate cannot tell it has no cache mount"
+ },
+ {
+  "id": "lib.bk-no-cache-keeps-cache-mounts",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "    if ($text -notmatch '--mount=type=cache') { return @('--no-cache') }",
+  "replace": "    return @('--no-cache')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Driver.FreshRun.Tests.ps1",
+  "why": "-NoCache must not empty a stage's cache mounts"
+ },
+ {
+  "id": "lib.bk-no-cache-needs-the-arg",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "    if ($text -notmatch '(?m)^\\s*ARG\\s+FRESH_RUN_ID\\s*$') {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Driver.FreshRun.Tests.ps1",
+  "why": "without the ARG -NoCache silently replays the stage from cache"
+ },
+ {
+  "id": "lib.fresh-run-only-when-asked",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  if [ -z \"$1\" ]; then\n    return 0\n  fi\n  append_fresh_run_args \"$2\" \"$3\"",
+  "replace": "  if false; then\n    return 0\n  fi\n  append_fresh_run_args \"$2\" \"$3\"",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "an unset RUNTIME_NO_CACHE must leave every build cached"
+ },
+ {
+  "id": "crlf-blobs.verdict-neutered",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "return lf_text(old) and b\"\\0\" not in new[:SNIFF] and b\"\\r\" in new",
+  "replace": "return False",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A blob that gained CR over an LF base is the damage this gate exists to refuse."
+ },
+ {
+  "id": "crlf-blobs.base-cr-counts-as-lf",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "return b\"\\0\" not in data[:SNIFF] and b\"\\r\" not in data",
+  "replace": "return b\"\\0\" not in data[:SNIFF]",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A base blob that already had CR is not autocrlf damage."
+ },
+ {
+  "id": "crlf-blobs.new-binary-graded",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "lf_text(old) and b\"\\0\" not in new[:SNIFF] and",
+  "replace": "lf_text(old) and",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A blob that became binary may hold CR bytes."
+ },
+ {
+  "id": "crlf-blobs.base-binary-graded",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "return b\"\\0\" not in data[:SNIFF] and b\"\\r\" not in data",
+  "replace": "return b\"\\r\" not in data",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A binary base blob is not an LF one."
+ },
+ {
+  "id": "crlf-blobs.text-unset-graded",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "((\"text\", \"unset\"), (\"eol\", \"crlf\"))",
+  "replace": "((\"eol\", \"crlf\"),)",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A -text path asks git to keep its bytes, CR included."
+ },
+ {
+  "id": "crlf-blobs.eol-crlf-graded",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "((\"text\", \"unset\"), (\"eol\", \"crlf\"))",
+  "replace": "((\"text\", \"unset\"),)",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "An eol=crlf path asks for CR."
+ },
+ {
+  "id": "crlf-blobs.renames-lost",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "\"--no-abbrev\", \"-M\",",
+  "replace": "\"--no-abbrev\", \"--no-renames\",",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A renamed file would read as new, and a new file is not graded."
+ },
+ {
+  "id": "crlf-blobs.staged-reads-head",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "against, diff, source = \"HEAD\", [\"--cached\", \"HEAD\"], [\"--cached\"]",
+  "replace": "against, diff, source = \"HEAD\", [\"HEAD\", \"HEAD\"], [\"--cached\"]",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "The commit carries the index's bytes."
+ },
+ {
+  "id": "crlf-blobs.staged-attrs-from-head",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "against, diff, source = \"HEAD\", [\"--cached\", \"HEAD\"], [\"--cached\"]",
+  "replace": "against, diff, source = \"HEAD\", [\"--cached\", \"HEAD\"], [\"--source\", \"HEAD\"]",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A .gitattributes staged with the file decides for that commit."
+ },
+ {
+  "id": "crlf-blobs.offenders-exit-zero",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "        print(FIX)\n        return 1",
+  "replace": "        print(FIX)\n        return 0",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "Printing the offenders is not enough; the gate must fail."
+ },
+ {
+  "id": "crlf-blobs.no-parent-fallback",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "    parent = rev(root, \"HEAD^1\")\n    if parent:\n        return parent\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "On develop the merge-base is HEAD, so only the parent sees what the last commit brought."
+ },
+ {
+  "id": "crlf-blobs.merge-base-ignored",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "        if merged != head:\n            return merged",
+  "replace": "        if False:\n            return merged",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "A branch is graded from where it left develop, not from its last commit."
+ },
+ {
+  "id": "crlf-blobs.no-base-passes",
+  "target": "linux/scripts/verify_blob_eol.py",
+  "find": "    raise GateError(f\"no base to grade HEAD against",
+  "replace": "    return head or \"\"\n    raise GateError(f\"no base to grade HEAD against",
+  "test": "bash linux/scripts/tests/test-blob-eol.sh",
+  "why": "No base must be a loud failure, not an empty diff that passes."
+ },
+ {
+  "id": "crlf-blobs.hook-reads-plain-index",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "GIT_INDEX_FILE=\"${_index:-$(git rev-parse --git-path index)}\" ${_PY}",
+  "replace": "GIT_INDEX_FILE=\"$(git rev-parse --git-path index)\" ${_PY}",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "git commit -a builds its index in a file the plain index path does not name."
+ },
+ {
+  "id": "crlf-blobs.hook-ignores-verdict",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "linux/scripts/verify_blob_eol.py --staged || {",
+  "replace": "linux/scripts/verify_blob_eol.py --staged || true || {",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "A refused blob must stop the commit."
+ },
+ {
+  "id": "host.clone-eol-bytes-blind",
+  "target": "linux/scripts/lib/clone-eol.sh",
+  "find": "$1 ~ /^i\\/lf +w\\/crlf / && $1 !~ /eol=crlf/",
+  "replace": "$1 ~ /never-matches/",
+  "test": "bash linux/scripts/tests/test-dev-doctor.sh",
+  "why": "WSL's git cannot see the Windows config, so only the bytes on disk tell."
+ },
+ {
+  "id": "host.clone-eol-crlf-attr-counted",
+  "target": "linux/scripts/lib/clone-eol.sh",
+  "find": " && $1 !~ /eol=crlf/",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dev-doctor.sh",
+  "why": "An eol=crlf file asks for CRLF on disk."
+ },
+ {
+  "id": "host.clone-eol-config-blind",
+  "target": "linux/scripts/lib/clone-eol.sh",
+  "find": "if [ \"${setting}\" = true ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-dev-doctor.sh",
+  "why": "core.autocrlf=true writes CRLF at the next checkout, before any file shows it."
+ },
+ {
+  "id": "host.run-image-eol-warning-dropped",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  printf 'run-in-ci-image.sh: WARNING: %s\\n' \"${EOL_WARNING}\" >&2",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "The container grades the CRLF bytes, so the caller must hear about them."
+ },
+ {
+  "id": "host.run-image-eol-scans-ext4",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -n \"$(win_path \"${REPO_ROOT}\")\" ] && EOL_WARNING=",
+  "replace": "if EOL_WARNING=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "Only a Windows-drive clone pays for the scan."
+ },
+ {
+  "id": "mutations.push-branch-counts-from-develop",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "refs/heads/develop:*[!0]*) _ranges",
+  "replace": "*:*[!0]*) _ranges",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "A branch graded from its old tip after merging develop re-proves every develop commit the merge brought in."
+ },
+ {
+  "id": "mutations.push-missing-develop-never-main",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "    echo \"pre-push: origin/develop is missing and could not be fetched; refused before any proof -- git fetch origin develop\" >&2\n    return 1",
+  "replace": "    echo origin/main\n    return 0",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "Counting from main selects thousands of entries the push never touched."
+ },
+ {
+  "id": "mutations.push-missing-develop-fetched",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "    && ! git fetch -q origin \"+refs/heads/develop:refs/remotes/origin/develop\" >&2; then",
+  "replace": "    && true; then",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "A clone made from a worktree has no origin/develop until the hook fetches it."
+ },
+ {
+  "id": "mutations.push-no-base-stops",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "_base=\"$(_develop_base)\" || exit 1",
+  "replace": "_base=\"$(_develop_base)\" || true",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "Without a base the range has no left end, so no gate may run."
+ },
+ {
+  "id": "mutations.push-every-ref-from-develop",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "  _ranges+=(\"--push-range\" \"${_base}...$1\")",
+  "replace": "  _ranges=(\"--push-range\" \"${_base}...$1\")",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "A push of several branches must grade each of them."
+ },
+ {
+  "id": "lib.family-run-build-holds-lock",
+  "target": "linux/scripts/family-run.sh",
+  "find": "CHAIN_LOG=\"${FR_STATE}/build-${v}.log\" flock \"${FR_STATE}/heavy.lock\" bash",
+  "replace": "CHAIN_LOG=\"${FR_STATE}/build-${v}.log\" bash",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the index step runs consumer builds; without the build's lock it runs beside a build the memory divisor never counted"
+ },
+ {
+  "id": "lib.family-run-upload-failure-red",
+  "target": "linux/scripts/family-run.sh",
+  "find": "      fr_fail \"upload ${v} rc=${rc} (log ${FR_STATE}/upload-${v}.log)\"",
+  "replace": "      fr_note upload-red \"${v}\" \"rc=${rc}\"",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a failed upload must make the verdict red, even after later green builds"
+ },
+ {
+  "id": "lib.family-run-failure-stops",
+  "target": "linux/scripts/family-run.sh",
+  "find": "    if [ -n \"${FR_FAILED}\" ]; then\n      fr_note stop",
+  "replace": "    if false; then\n      fr_note stop",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "after a red build or upload no further variant starts; its upload would publish beside a red family"
+ },
+ {
+  "id": "lib.family-run-waits-for-uploads",
+  "target": "linux/scripts/family-run.sh",
+  "find": "  done\n  fr_wait_uploads\n  fr_verdict",
+  "replace": "  done\n  fr_verdict",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the verdict must wait for every upload, or a late failure is never seen"
+ },
+ {
+  "id": "lib.family-run-disk-gate",
+  "target": "linux/scripts/family-run.sh",
+  "find": "  if fr_upload_pending && ! fr_overlap_fits \"${v}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a build the disk check cannot prove must wait for the upload, not overlap it"
+ },
+ {
+  "id": "lib.family-run-pins-digest",
+  "target": "linux/scripts/family-run.sh",
+  "find": "      [ \"${now}\" = \"${want}\" ] || {",
+  "replace": "      true || {",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a retried upload ships only the wrapper the chain gated"
+ },
+ {
+  "id": "lib.family-run-env-gate",
+  "target": "linux/scripts/family-run.sh",
+  "find": "    runtime_image_env_gate \"${image}-${arch}\" \"${arch}\" || {",
+  "replace": "    true || {",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a wrapper whose ENV carries a build-host setting must not be pushed"
+ },
+ {
+  "id": "lib.family-run-defers-publish",
+  "target": "linux/scripts/family-run.sh",
+  "find": "CROSS_RUNTIME_DEFER_PUBLISH=\"${FR_PUSH}\" CROSS_RUN_ID",
+  "replace": "CROSS_RUNTIME_DEFER_PUBLISH=0 CROSS_RUN_ID",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "without the deferral each chain pushes inside its own build, and nothing overlaps"
+ },
+ {
+  "id": "lib.family-run-no-push-needs-force",
+  "target": "linux/scripts/family-run.sh",
+  "find": "    [ \"${v}\" = latest ] || err \"--no-push:",
+  "replace": "    [ \"${v}\" = latest ] || : \"--no-push:",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a --no-push variant builds on the registry's sdk; only CROSS_NO_PUSH_FORCE=1 accepts that"
+ },
+ {
+  "id": "lib.family-run-resume",
+  "target": "linux/scripts/family-run.sh",
+  "find": "fr_selected() { printf '%s\\n' \"${FR_ORDER[@]:$(fr_index \"${FR_FROM}\")}\"; }",
+  "replace": "fr_selected() { printf '%s\\n' \"${FR_ORDER[@]}\"; }",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "--from-variant must skip the variants already built"
+ },
+ {
+  "id": "lib.family-run-keeps-ancestry",
+  "target": "linux/scripts/family-run.sh",
+  "find": "[ \"${CROSS_VERIFY_ANCESTRY:-1}\" = 1 ] || err \"family-run.sh keeps",
+  "replace": "[ \"${CROSS_VERIFY_ANCESTRY:-1}\" = 1 ] || : \"family-run.sh keeps",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a resume must keep the chain's stale-ancestor refusal"
+ },
+ {
+  "id": "lib.family-run-index-locked",
+  "target": "linux/scripts/family-run.sh",
+  "find": "  flock \"${FR_STATE}/heavy.lock\" bash \"${FR_MANIFEST}\"",
+  "replace": "  bash \"${FR_MANIFEST}\"",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the index step waits for the lock a build holds"
+ },
+ {
+  "id": "lib.chain-runtime-defer-publish",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "  elif [ \"${CROSS_RUNTIME_DEFER_PUBLISH:-0}\" = \"1\" ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "a deferred run must not push the wrappers or the index from inside the chain"
+ },
+ {
+  "id": "lib.chain-disk-check-verdict",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  [ \"${free:-0}\" -ge \"${need}\" ] || return 3",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a disk check that cannot say no lets an upload hold the disk the next build needs"
+ },
+ {
+  "id": "lib.chain-disk-check-no-push-choice",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  [ \"${DISK_CHECK_ONLY}\" -eq 0 ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the read-only disk check builds nothing, so it needs no push choice"
+ },
+ {
+  "id": "lib.chain-latest-profile-pushes",
+  "target": "linux/scripts/chain-latest.env",
+  "find": ": \"${CHAIN_PUSH:=--push}\"",
+  "replace": ": \"${CHAIN_PUSH:=--no-push}\"",
+  "test": "bash linux/scripts/tests/test-chain-latest.sh",
+  "why": "the :latest unit publishes, so its profile opts in to the push"
+ },
+ {
+  "id": "lib.chain-latest-family-unit-guard",
+  "target": "linux/scripts/chain-latest.sh",
+  "find": " || systemctl --user is-active --quiet \"${CHAIN_FAMILY_UNIT}\"; }",
+  "replace": "; }",
+  "test": "bash linux/scripts/tests/test-chain-latest.sh",
+  "why": "a running family unit owns the worktree; a :latest start must not reset it"
  }
 ]

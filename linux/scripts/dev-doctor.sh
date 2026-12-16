@@ -3,6 +3,8 @@
 set -uo pipefail
 
 _DOCTOR_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=linux/scripts/lib/clone-eol.sh
+source "${_DOCTOR_DIR}/lib/clone-eol.sh"
 DOCTOR_FINDINGS=0
 DOCTOR_IMAGE_MAX_DAYS="${DOCTOR_IMAGE_MAX_DAYS:-7}"
 
@@ -37,7 +39,7 @@ _doctor_behind() {
 
 # <root>: every submodule at the commit its gitlink records, and the hub's hooks wired by an absolute path.
 _doctor_checkout() {
-  local root="$1" line hooks
+  local root="$1" line hooks eol
   while IFS= read -r line; do
     case "${line:0:1}" in
       -) _finding "submodule ${line#* } is not checked out: git submodule update --init -- ${line#* }" ;;
@@ -51,6 +53,7 @@ _doctor_checkout() {
     /*) _ok "core.hooksPath is ${hooks}" ;;
     *) _finding "core.hooksPath ${hooks} is relative, so a linked worktree without the hub runs no hook: set it absolute" ;;
   esac
+  if eol="$(clone_eol_crlf "${root}")"; then _finding "${eol}"; else _ok "tracked text is LF on disk"; fi
 }
 
 # The local copy of the family CI image, which a month-old pull turns into a hunt for a fixed bug.

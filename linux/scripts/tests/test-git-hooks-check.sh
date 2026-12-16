@@ -15,7 +15,7 @@ unset CI KATAGLYPHIS_IN_CONTAINER
 
 # A hub copy: the runner finds its hub two levels above itself, so only a copy can be the hub without hooks.
 HUB="${w}/hub"
-for f in run-in-ci-image.sh preflight.sh lib/cli-value-options.sh lib/log-bootstrap.sh lib/git-hooks-check.sh \
+for f in run-in-ci-image.sh preflight.sh lib/cli-value-options.sh lib/log-bootstrap.sh lib/git-hooks-check.sh lib/clone-eol.sh \
   01-core/sccache-s3-level.sh 01-core/logging.sh; do
   mkdir -p "$(dirname "${HUB}/linux/scripts/${f}")"
   cp "${SCRIPTS}/${f}" "${HUB}/linux/scripts/${f}"
