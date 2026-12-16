@@ -21,6 +21,7 @@ The chain builds an add-on after the manifest lane when its opt-in knob is set: 
 
 - amd64 and arm64 only: esp-rs publishes no riscv64 build.
 - The installer builds ESP-IDF's `hello_world` for esp32s3 offline before the image is tagged.
+- `:latest` ends as the runtime user, who cannot write `/opt`, so the install RUN switches to root and the stage switches back.
 - `esp-smoke` runs `smoke-esp-image.sh` as the runtime user (uid 1001, `kataglyphis`), not root, because a firmware lane runs its tools as that user.
 
 ## The Android add-on (`:latest-android`)

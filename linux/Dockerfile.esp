@@ -11,6 +11,8 @@ ARG FRESH_RUN_ID
 LABEL org.kataglyphis.build-script-closure=esp-addon
 ARG HUB_SCRIPTS_KEY
 
+# :latest ends as the runtime user, who cannot write /opt; the install runs as root and the image ships the runtime user again.
+USER root
 # espup's Xtensa Rust, espflash, ESP-IDF and ESP-WHO, so a firmware lane downloads no toolchain (CON309).
 LABEL kataglyphis.step=esp32-toolchain
 RUN --mount=type=bind,from=esp-scripts,source=/${HUB_SCRIPTS_KEY}/files,target=/esp-scripts,ro \
@@ -20,6 +22,7 @@ RUN --mount=type=bind,from=esp-scripts,source=/${HUB_SCRIPTS_KEY}/files,target=/
     TMPDIR=/tmp/esp-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes \
       bash /esp-scripts/06-packaging/install-esp32-toolchain.sh
 ENV ESP32_ENV=/opt/esp32/env.sh
+USER kataglyphis
 
 LABEL org.opencontainers.image.title="kataglyphis_beschleuniger esp" \
       org.opencontainers.image.description="The ESP32-S3 firmware toolchains on :latest: espup's Xtensa Rust, espflash and ESP-IDF" \
