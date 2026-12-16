@@ -706,10 +706,34 @@
  {
   "id": "wheels.ort-dangling-edges",
   "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
-  "find": "uv pip install 'protobuf>=6,<7' flatbuffers",
+  "find": "uv pip install \"protobuf==${PY_PROTOBUF_VERSION:?assemble-torch-app.sh: PY_PROTOBUF_VERSION unset}\" flatbuffers",
   "replace": "true",
   "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
   "why": "the ORT wheel's own requirements are skipped by --no-deps"
+ },
+ {
+  "id": "wheels.protobuf-at-pin",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "\"protobuf==${PY_PROTOBUF_VERSION:?assemble-torch-app.sh: PY_PROTOBUF_VERSION unset}\"",
+  "replace": "'protobuf>=7,<8'",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "a major range floats the image's protobuf off the app lock that check-image-lock compares exactly"
+ },
+ {
+  "id": "wheels.protobuf-pin-required",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "PY_PROTOBUF_VERSION=\"$(_stv_pin PY_PROTOBUF_VERSION \"${STV_CORE_DIR:-/opt/scripts/core}/tool-pins.env\")\" || return 1",
+  "replace": "PY_PROTOBUF_VERSION=\"$(_stv_pin PY_PROTOBUF_VERSION \"${STV_CORE_DIR:-/opt/scripts/core}/tool-pins.env\")\" || true",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "a package image without the pin must stop the venv, not reach the :? with an empty pin later"
+ },
+ {
+  "id": "wheels.protobuf-pin-exported",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "export ONNX_PACKAGE PYTORCH_EXTRA SKIP_TORCH_TEST_EXTRAS PY_PROTOBUF_VERSION",
+  "replace": "export ONNX_PACKAGE PYTORCH_EXTRA SKIP_TORCH_TEST_EXTRAS",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "assemble-torch-app.sh runs as a child process and sees only exported pins"
  },
  {
   "id": "probe.all-parts-concatenated",
