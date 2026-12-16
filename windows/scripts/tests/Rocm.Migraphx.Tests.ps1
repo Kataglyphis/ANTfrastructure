@@ -685,7 +685,7 @@ Describe 'rocm-checks\MIGraphX.ps1' {
             }
             Assert-Equal 0 @(Get-MigraphxCheckLicenseFinding -MigraphxRoot $mgx -EpRoot $ep).Count 'all staged'
             Remove-Item -LiteralPath (Join-Path $ep 'licenses\absl\LICENSE')
-            Assert-Match 'licenses\\absl\\LICENSE is missing' (@(Get-MigraphxCheckLicenseFinding -MigraphxRoot $mgx -EpRoot $ep) -join '|') 'one text gone'
+            Assert-Match 'licenses[\\/]absl[\\/]LICENSE is missing' (@(Get-MigraphxCheckLicenseFinding -MigraphxRoot $mgx -EpRoot $ep) -join '|') 'one text gone'
         }
         $text = [System.IO.File]::ReadAllText((Join-Path $script:MgxRepo $script:MgxCheck))
         Assert-Match '(?m)^Get-MigraphxCheckLicenseFinding -MigraphxRoot \$env:MIGRAPHX_ROOT -EpRoot \$epRoot' $text 'called at script level'

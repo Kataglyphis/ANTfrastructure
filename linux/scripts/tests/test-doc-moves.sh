@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
 # Fixture paths use ${D} so the doc-links gate does not read them as code pointers; see docs/writing-docs.md#how-the-gate-checks-it-doc-moves
 set -u
-TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${TESTS_DIR}/test-harness.sh"
-t_private_tmpdir
-REPO_ROOT="$(cd "${TESTS_DIR}/../../.." && pwd)"
-PY="${PREFLIGHT_PYTHON:-python3}"
-D='docs/'
+source "$(dirname "${BASH_SOURCE[0]}")/doc-gate-fixture.sh"
 TODAY=2027-01-01
 # b.md moved into a.md: the stub keeps the one anchor consumers link and a date inside the window.
 STUB_OK='<!-- moved-to: a.md; until: 2027-02-01 -->\n# Moved\n\nSee [Alpha](a.md).\n\n| Old section | New home |\n| --- | --- |\n| <a id="sec"></a>Sec | [One](a.md#one) |\n'
