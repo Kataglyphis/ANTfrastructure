@@ -1161,7 +1161,7 @@ The targets whose recommendation needs more than a table cell.
 
 #### **rustc** (gst-plugins-rs, the monorepo's Rust)
 
-**The one genuine win — and it was taken on 2026-08-27.** It is also the one that broke: sccache's server died mid-compile in three separate rounds ("Failed to send/receive data from server", "No such file or directory" on trivial crates), each time killing an otherwise-green gstreamer build at 99 %. That signature was root-caused on 2026-08-26 and it was never about Rust: the server is located by a fixed TCP port, which is not container-local, so concurrent BuildKit steps reached each *other's* server — one that cannot see their files. `SCCACHE_SERVER_UDS` took the media stage from 2359 sccache faults to zero (it then regressed on 2026-08-30 and was re-fixed on 2026-09-05 — [why](#the-server-address-must-be-exported-where-the-compiles-run)), so Rust caching came back, pointed at the guarded launcher rather than bare sccache (`build-gstreamer-monorepo.sh:647-659`); a server hiccup now costs hits, not a build at 99 %. The preconditions this section used to prescribe are already unconditional in code: `SCCACHE_IDLE_TIMEOUT=0` (`compiler-cache.sh:129`, `common.sh:390` — the Windows-lane forensics traced all-zero end-of-vertex stats to the server idle-exiting at 600 s), `SCCACHE_ERROR_LOG` (`compiler-cache.sh:135`, `common.sh:434`), and `sccache --show-stats` printed **to stderr**, the stream buildkit's 2 MiB step-log clip never cuts. **What is still open is the measurement:** two consecutive green cross-arch media runs with a non-zero *Rust* hit rate. Until those are on the board the re-enable is shipped but unproven — judge it by the stats line, not by the flag (§ 7).
+**The one genuine win, and it is taken.** It is also the one that broke: the server died mid-compile ("Failed to send/receive data from server") because concurrent BuildKit steps reached each other's server on the fixed TCP port, which cannot see their files. `SCCACHE_SERVER_UDS` ended that ([why](#the-server-address-must-be-exported-where-the-compiles-run)). Rust now points at the guarded launcher, so a server hiccup costs hits, not a build. `SCCACHE_IDLE_TIMEOUT=0`, `SCCACHE_ERROR_LOG` and `sccache --show-stats` on stderr are unconditional in code. **Still open is the measurement:** two consecutive green cross-arch media runs with a non-zero Rust hit rate. Judge it by the stats line, not by the flag (§ 7).
 
 #### **nvcc / hipcc**
 
@@ -2103,13 +2103,10 @@ whose compiles never reached sccache shows a request count far below its compile
 level-1 write failed, it prints the last level, S3 or write lines of `SCCACHE_ERROR_LOG`, or says
 the log names no reason.
 
-**emcc goes through sccache like every other compiler.** emcc passes
-`-Xclang -iwithsysroot/include/fakesdl` on every compile, and mozilla's sccache refuses that
-argument, so each call was non-cacheable. The images install the hub's build, which parses it
-([`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)). `40-build-wasm.sh` sets
-`EM_COMPILER_WRAPPER` to `compiler_cache_launcher`'s answer, so the objects go to the disk level and
-the shared S3 level, and the drain's `sccache-stats|` line measures the RUN. The earlier ccache
-archive in the bucket (`ccache/onnxruntime-web-<ORT_VERSION>.tar.gz`) is no longer read.
+**emcc goes through sccache like every other compiler.** The images install the hub's build
+([`shared/upstream/sccache/`](../shared/upstream/sccache/README.md)), whose patches let sccache
+cache emcc ([layering](#emcc-and-em-behind-the-launcher)). The objects go to the disk level and the
+shared S3 level, and the drain's `sccache-stats|` line measures the RUN.
 
 **A failed write is re-put from the disk level.** sccache does not retry a level-1 write, so a
 failed one stays on the disk mount alone, where the next `nerdctl system prune` drops it. The drain reads the paths the server log names
@@ -2133,6 +2130,23 @@ objects never failed. When the log names fewer writes than the stats' `write_fai
 prints `the server log names <n> of <m> failed write(s)` and the S3 check fails, even if every
 named one went up. sccache 0.21's S3 operator has no retry layer, so one transient error (a 503,
 a timeout, a reset connection) under a compile burst loses the write for good.
+
+### emcc and em++ behind the launcher
+
+ORT Web reaches the cache two ways, and each covers compiles the other cannot:
+
+- **The CMake launcher in front of em++**, exported by `compiler_cache_launcher_env` as for every
+  build. The hub sccache's patch `0003` detects em++ and keys it by both Emscripten's and its clang's
+  version, so the media stage also proves that patch.
+- **`EM_COMPILER_WRAPPER` under emcc.** It alone caches the system libraries emcc builds when it
+  links, on the fresh emscripten cache each media build starts with.
+
+`sccache-launcher.sh` clears `EM_COMPILER_WRAPPER` for an emcc or em++ it wraps. Otherwise a cold
+compile stores its object twice, and a warm one runs the inner sccache for the outer key's `-E`.
+
+emcc batches a system library's files into one clang call, which sccache does not cache. Unbatched
+(`EMCC_BATCH_BUILD=0`) they all hit, yet run slower, so batching stays on. Neither is a
+[bypass](#what-counts-as-a-bypass).
 
 ### Seeding the bucket from a Linux host
 

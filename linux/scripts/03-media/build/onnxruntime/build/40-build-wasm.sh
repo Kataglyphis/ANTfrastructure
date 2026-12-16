@@ -9,7 +9,7 @@ source "${SCRIPT_DIR}/lib/common.sh"
 parse_common_args "$@"
 detect_jobs
 
-# Emscripten puts this in front of every clang call (config.COMPILER_WRAPPER); the hub sccache parses emcc's -iwithsysroot (shared/upstream/sccache/README.md).
+# The CMake launcher caches each em++ compile; this wrapper caches the clang calls emcc makes itself, its system libraries: docs/build-cache-tiers.md#emcc-and-em-behind-the-launcher
 compiler_cache_launcher_env || exit $?
 EM_COMPILER_WRAPPER="$(compiler_cache_launcher)" || exit $?
 export EM_COMPILER_WRAPPER

@@ -22,7 +22,7 @@ cat > "${work}/lib/common.sh" <<'STUB'
 parse_common_args() { :; }
 detect_jobs() { JOBS=3; }
 git() { printf '%040d\n' 1; }
-compiler_cache_launcher_env() { printf 'launcher-env\n' >> "$FIXTURE_ROOT/events"; }
+compiler_cache_launcher_env() { printf 'launcher-env\n' >> "$FIXTURE_ROOT/events"; export CMAKE_C_COMPILER_LAUNCHER=env-c CMAKE_CXX_COMPILER_LAUNCHER=env-cxx; }
 compiler_cache_launcher() { [ "${FIXTURE_NO_CACHE:-0}" != 1 ] || return 1; printf '%s' "$FIXTURE_ROOT/core/sccache-launcher.sh"; }
 source "$(dirname "${BASH_SOURCE[0]}")/logging.sh"
 err() { _log_emit ERROR 2 "$@"; exit 87; }
@@ -38,6 +38,7 @@ for arg in "$@"; do
 done
 printf 'build:%s\n' "$pass" >> "$FIXTURE_ROOT/events"
 printf 'wrapper:%s\n' "${EM_COMPILER_WRAPPER:-unset}" >> "$FIXTURE_ROOT/events"
+printf 'cmake-launcher:%s\n' "${CMAKE_C_COMPILER_LAUNCHER:-unset},${CMAKE_CXX_COMPILER_LAUNCHER:-unset}" >> "$FIXTURE_ROOT/events"
 printf '<%s>' "$@" > "$FIXTURE_ROOT/args.$pass"
 [ "$FIXTURE_FAIL_PASS" != "$pass" ] || exit 9
 mkdir -p "$BUILD_DIR/$WASM_CONFIG/nested space"
@@ -98,7 +99,9 @@ t_assert_eq 0 "${status}" "${output}"
 t_assert_eq $'build:simd\nbuild:jsep\nbuild:asyncify\nbuild:jspi' "$(grep '^build:' "${work}/events")"
 t_assert_eq "wrapper:${work}/core/sccache-launcher.sh" "$(grep '^wrapper:' "${work}/events" | sort -u)" \
   "every pass runs emcc with EM_COMPILER_WRAPPER set to the one resolver's launcher"
-t_assert_eq "launcher-env" "$(grep -v -e '^build:' -e '^wrapper:' -e '^copy$' "${work}/events" | sort -u)" "the server address is exported in this shell first"
+t_assert_eq "cmake-launcher:env-c,env-cxx" "$(grep '^cmake-launcher:' "${work}/events" | sort -u)" \
+  "every pass keeps the CMake launcher in front of em++, as for every other compiler"
+t_assert_eq "launcher-env" "$(grep -v -e '^build:' -e '^wrapper:' -e '^cmake-launcher:' -e '^copy$' "${work}/events" | sort -u)" "the server address is exported in this shell first"
 common="<--build_dir><${work}/build tree><--config><Release><--build_wasm><--parallel><3><--cmake_extra_defines><CMAKE_POLICY_VERSION_MINIMUM=3.5><--skip_tests><--disable_wasm_exception_catching><--disable_rtti><--allow_running_as_root>"
 simd='<--enable_wasm_simd><--enable_wasm_threads>'
 reduced="<--disable_ml_ops><--disable_generation_ops><--disable_types><string><float4><float8><optional><sparsetensor><--include_ops_by_config><${work}/source tree/onnxruntime/wasm/reduced_types.config><--enable_reduced_operator_type_support>"

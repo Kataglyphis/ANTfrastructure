@@ -29,6 +29,14 @@
 - `test-pr-risk.sh` and nine `linux-lane.pr-risk-*`/`pr-verdict-*` mutants prove it.
 - Develop's red gates on the way: `lib/clone-eol.sh` sources `log-bootstrap.sh`, two Python scripts get the executable bit their shebang needs, and the cmake-format uv export follows the PyYAML 6.0.5 lock.
 
+## 2026-12-16 — The hub's sccache caches em++ behind the launcher
+
+- `shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch`: with the launcher in front of em++, sccache probed it with `em++ -E`, whose `EM_COMPILER_WRAPPER` sccache inherited the server's `SCCACHE_START_SERVER=1` and exited, so every ORT Web compile failed with `Compiler not supported: ""` and the bypass gate failed media. The detection probes now drop the server's two start-up variables. emcc and em++ key as clang with a version naming clang and Emscripten, `-s NAME=VALUE` is an argument rather than a second input, and `EMCC_CFLAGS` and `EMCC_STRICT` are hashed. No upstream change covered either part; the upstream text is drafted, not filed.
+- The CMake launcher stays in front of em++; PR #837's unset is not taken. `sccache-launcher.sh` clears `EM_COMPILER_WRAPPER` for an emcc or em++ it wraps, so each object is cached once; emcc's link-time system-library builds keep the wrapper. `EMCC_BATCH_BUILD=0` measured slower and stays off.
+- `SCCACHE_BUILD_ID` and `SCCACHE_LINUX_VERSION` move to `0.21.0-3d067ce-iwithsysroot-plainasm-emcc`.
+- Tests: seven sccache library tests in the patch (757 pass), `test-sccache-hub-build.sh` checks the fix is in `0003`, `test-sccache-launcher.sh` the cleared wrapper, `test-onnx-wasm-passes.sh` that every pass keeps the CMake launcher. Four new mutants, four re-pointed.
+- Proven here with emsdk 4.0.23: a CMake project of two library sources, one with `-s DISABLE_EXCEPTION_CATCHING=0`, and an executable failed every em++ compile behind the launcher on the two-patch build; with `0003` its 3 compiles miss, then hit. ORT Web 1.31.1's pass-1 configure plus `onnxruntime_common` and `onnxruntime_mlas`, each pass on a fresh build tree and emscripten cache: 410 misses cold, 410 hits warm, no bypass; 158 batched system-library calls stay not cacheable either way.
+
 ## 2026-12-16 — Batch 2: five branches merged onto develop
 
 - Merged: `run-in-ci-image.sh` runs as the image user, `FRESH_RUN_ID` replaces `--no-cache` over cache mounts (`no-cache-guard`), the `crlf-blobs` commit gate, the pre-push range from develop's merge-base, and `family-run.sh`.
