@@ -22,6 +22,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — Renovate clones submodules for every repository
+
+- The shared preset (`default.json`) sets `cloneSubmodules`, by owner decision: a consumer lock that reads a package by path from a submodule (OmniAccelerANT's `pubspec.lock` from ANThology, its firmware `Cargo.lock` files from OxidANT) failed Renovate's artifact update without it. The hub's own `.github/renovate.json` drops its copy and takes the preset's.
+- `test-renovate-submodule-locks.sh` asserts the preset clones; the `renovate.hub-clones-the-docs-submodule` mutant now removes the preset's line.
+
 ## 2026-12-16 — Batch 2: five branches merged onto develop
 
 - Merged: `run-in-ci-image.sh` runs as the image user, `FRESH_RUN_ID` replaces `--no-cache` over cache mounts (`no-cache-guard`), the `crlf-blobs` commit gate, the pre-push range from develop's merge-base, and `family-run.sh`.
