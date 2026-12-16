@@ -39,9 +39,11 @@ checks; a file that exists can still reject arguments or produce the wrong resul
 | The weekly run that produces the report | `.github/workflows/consumer-inventory.yml` |
 
 A failed weekly run **files or updates a GitHub issue** titled
-`consumer-inventory: integrity failure`, labelled `documentation`, with
-`logs/reports/consumer-inventory.md` as the body (the issue-filing step in that workflow,
-`if: failure()`, job-scoped `issues: write`). It updates the open issue instead
+`consumer-inventory: integrity failure`, labelled `documentation` (the issue-filing step in that workflow,
+`if: failure()`, job-scoped `issues: write`). `linux/scripts/issue_body.py` writes the body. The
+checker's `FAIL` lines come first, then `logs/reports/consumer-inventory.md`. A report past GitHub's
+65536-character limit is cut at a line. A note names the run; its `consumer-inventory` artifact holds the
+whole report. An uncut report once made GitHub refuse the issue. It updates the open issue instead
 of opening a second one, and it does not suppress the failure: the run is still
 red. This exists because the answer changes when a *consumer* changes, which this
 repository never sees — so the only reader of a Monday-morning red run would

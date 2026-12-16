@@ -421,3 +421,7 @@ Moved to the Windows topic pages listed at the top of this page.
 ## The docs lock check asks for setuptools
 
 Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#the-docs-lock-check-asks-for-setuptools).
+
+## `~/.gitconfig` holds thousands of `safe.directory` temp paths
+
+Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#gitconfig-holds-thousands-of-safedirectory-temp-paths).

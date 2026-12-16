@@ -673,7 +673,7 @@ owner carries the breakage that costs.
       Linux client is in source (`$FLET_VIEW_PATH`). Windows waits on CON102's Windows client, riscv64
       on CON70's engine.
       OrchestrANT's packages carry its `app` extra only, so `yolo-monitor --ui auto` falls back
-      to OpenCV's window there (OrchestrANT `AGENTS.md` § 4). With CON102:
+      to OpenCV's window there (section 4 of OrchestrANT's `AGENTS.md`). With CON102:
       1. A `packaging/app.json` key that copies the client into the bundle and sets
          `FLET_VIEW_PATH` in the launchers (`docs/python-app-bundles.md`). Not flet_desktop's own
          lookup: it starts any `.exe` under `<cwd>/build/windows` (or `build/linux`) before
@@ -3242,7 +3242,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
 ## Open — OmniAccelerANT target parity (owner plan 2026-11-30)
 
 The hub's and ModelANT's share of OmniAccelerANT's target-parity plan; the IDs in brackets are that plan's, and the
-app's rows are in its `BACKLOG.md` § *Open — target parity*. Owner decisions that bind here: the agent loop is Rust
+app's rows are in its `BACKLOG.md`, section *Open — target parity*. Owner decisions that bind here: the agent loop is Rust
 in OxidANT; Qwen3-0.6B is the baseline model ([LAI-M4](docs/language-ai.md#milestone-0-groundwork-in-the-hub-and-modelant));
 no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (Hailo-10H); MIGraphX on Windows wanted.
 
@@ -3250,7 +3250,7 @@ no MCP; GPU proof by scripted hand receipts; Hailo proven on a Pi 5 AI HAT+ 2 (H
       `firmware/esp32-s3` with a host espup (`scripts/linux/lib/espup-env.sh`, pins in `tool-pins.env`) and the
       ESP32-S3-EYE app in a separate `espressif/idf` image; neither is in the family image (the owner rule "everything in the image" is superseded for ESP on 2026-12-08). Done when `:latest-esp` builds all three firmware trees offline and a smoke gate builds one. In source 2026-12-08 the install is the add-on `Dockerfile.esp`, built by `build-addon-image.sh --addon esp` (`docs/addon-images.md`); `CROSS_ESP_IMAGE=1` builds it in the chain.
       **In source 2026-12-08, unproved in an image:** `install-esp32-toolchain.sh` in the add-on `Dockerfile.esp` installs
-      the pinned espup with Xtensa Rust 1.97.0.0, espflash, ESP-IDF v5.5.6 at its commit and ESP-WHO
+      the pinned espup with Xtensa Rust 1.100.0.0, espflash, ESP-IDF v5.5.6 at its commit and ESP-WHO
       at OmniAccelerANT's commit. `ESP32_ENV=/opt/esp32/env.sh` puts them on `PATH`. The install and the `esp32`
       contract row build ESP-IDF's `hello_world` for esp32s3 offline. Crates and managed components still come from
       their registries. The installer ran to its end in a container from `:latest` on amd64, `hello_world` included:

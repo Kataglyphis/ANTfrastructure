@@ -12,6 +12,8 @@ on:
       - 'linux/scripts/verify_consumer_inventory.py'
       - 'linux/scripts/consumer_doc_links_pr.py'
       - 'docs/scripts/consumer_doc_links.py'
+      - 'linux/scripts/issue_body.py'
+      - 'linux/scripts/tests/test-issue-body.sh'
       - 'linux/scripts/verify_consumer_quality_wiring.py'
       - 'docs/scripts/verify_fleet_reuse.py'
       - 'docs/scripts/verify_hub_reuse.py'
@@ -27,6 +29,8 @@ on:
       - 'linux/scripts/verify_consumer_inventory.py'
       - 'linux/scripts/consumer_doc_links_pr.py'
       - 'docs/scripts/consumer_doc_links.py'
+      - 'linux/scripts/issue_body.py'
+      - 'linux/scripts/tests/test-issue-body.sh'
       - 'linux/scripts/verify_consumer_quality_wiring.py'
       - 'docs/scripts/verify_fleet_reuse.py'
       - 'docs/scripts/verify_hub_reuse.py'
@@ -97,7 +101,8 @@ jobs:
             --report logs/reports/consumer-inventory.md \
             --owned-list logs/reports/owned-active-repos.txt \
             --reuse-report logs/reports/consumer-reuse.md \
-            --doc-links-refresh logs/reports/consumer-doc-links.txt
+            --doc-links-refresh logs/reports/consumer-doc-links.txt \
+            2> >(tee logs/reports/consumer-inventory-findings.txt >&2)
 
       # The report is written before the verdict, so a red run still hands it over.
       - name: Publish the report to the run summary
@@ -142,6 +147,17 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      # A report past GitHub's body limit once crashed the reporter; the body is cut, the artifact keeps it whole.
+      - name: Compose the consumer-integrity issue body
+        if: failure()
+        run: |
+          python3 linux/scripts/issue_body.py \
+            --intro 'The weekly consumer inventory failed. Either a declared consumer could not be cloned, a consumer names a missing hub entry point or a hub docs page or heading that does not exist, or a detected CI quality call has disabled its ratchets or failure verdict.' \
+            --report logs/reports/consumer-inventory.md \
+            --findings logs/reports/consumer-inventory-findings.txt \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --out logs/reports/consumer-inventory-issue.md
+
       # One reused issue: a fresh one every Monday trains everyone to close them unread.
       - name: File or update the consumer-integrity issue
         if: failure()
@@ -151,21 +167,7 @@ jobs:
             const fs = require('fs');
             const title = 'consumer-inventory: integrity failure';
             const legacyTitle = 'consumer-inventory: dangling hub references';
-            const path = 'logs/reports/consumer-inventory.md';
-            const report = fs.existsSync(path)
-              ? fs.readFileSync(path, 'utf8')
-              : '_No report was produced - the run failed before any consumer was graded._';
-            const body = [
-              'The weekly consumer inventory failed. Either a declared consumer could',
-              'not be cloned, a consumer names a missing hub entry point, or a',
-              'detected CI quality call has disabled its ratchets or failure verdict.',
-              '',
-              `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
-              '',
-              '---',
-              '',
-              report,
-            ].join('\n');
+            const body = fs.readFileSync('logs/reports/consumer-inventory-issue.md', 'utf8');
             const { data: issues } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
               repo: context.repo.repo,
