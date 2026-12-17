@@ -206,5 +206,13 @@
   "replace": "${_PY} linux/scripts/develop_red_guard.py --remote-url \"${2:-}\" \"${_pushed[@]}\" || true",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "A refusal the hook ignores lets a push land on a red develop, which is the rule this step exists to hold."
+ },
+ {
+  "id": "mutations.push-proof-refs-skipped",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "    case \"${_rref}\" in refs/proofs/*) continue ;; esac\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a parentless receipt commit has no merge base with develop, so grading it fails every receipt push"
  }
 ]

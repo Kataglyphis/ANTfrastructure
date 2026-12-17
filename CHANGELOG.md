@@ -66,6 +66,13 @@ The first release of the hub itself. From here on a tag names a state of the hub
 - **One versioning rule** with a release badge in every README ([versioning](docs/versioning.md)).
 - `release.yml` publishes this and every later version. The sections below are the changes by date.
 
+## 2026-12-16 — A signed local proof receipt stands in for a pull request's preflight and pr-mutations jobs
+
+- A passing `preflight.sh` run on a clean tree, and `prove-locally.sh`, sign a receipt for the exact git tree with the owner's SSH key and keep it at `refs/proofs/<tree>/<id>` ([proof-receipts.md](docs/proof-receipts.md)).
+- `linux-x64.yml`'s `preflight` and `pr-mutations` run `ci-proof-receipt.sh` first, as the base commit has it. On the owner's own pull request into `develop`, with no `.github/` change, a receipt that verifies against the owner's GitHub signing keys, names the merge tree and covers the job's gates skips the remaining steps; the summary says "Proved locally by receipt". Everything else runs as before, and the nightly run and promotion to `main` never read a receipt.
+- `preflight.sh --list-gates` prints the gate list before any host check. The pre-push hook skips `refs/proofs/*`.
+- `test-proof-receipt.sh` proves each fallback red; 17 new mutants cover the checks, the workflow guard and the hook.
+
 ## 2026-12-16 — The reaping suite leaves no fixture runner behind
 
 - 34 orphaned processes in 16 trees, up to 25 hours old, were `test-run-tests-reaping.sh`'s nested fixture. Its `setsid` runners sit outside every group a runner kills. A broken fixture runner (`ordered-jobs.reap-job-group`) or a failed `_require_*` check left them alive, and `t_summary` deleted the pid and group records before the EXIT trap read them ([failure](docs/linux-cross-failures.md#a-reaping-fixtures-runner-tree-lives-on-under-pid-1)).

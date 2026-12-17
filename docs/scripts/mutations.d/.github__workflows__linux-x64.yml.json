@@ -26,7 +26,7 @@
  {
   "id": "mutations.ci-same-setup",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        run: pip install --quiet pyyaml\n      # Pinned by hash:",
+  "find": "      - name: Install pytest (mutation-gate baselines)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pyyaml\n      # Pinned by hash:",
   "replace": "      # Pinned by hash:",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
   "why": "without pytest and PyYAML the baselines fail unmutated and every entry under them reads vacuous (2026-09-07)"
@@ -42,8 +42,8 @@
  {
   "id": "lib.native-worker-tools-ci-preflight",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      - name: Prepare mandatory native worker tests\n        uses: ./.github/actions/native-worker-test-tools\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
-  "replace": "      - name: Prepare mandatory native worker tests\n        run: echo tools-omitted\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
+  "find": "      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        uses: ./.github/actions/native-worker-test-tools\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
+  "replace": "      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        run: echo tools-omitted\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
   "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
   "why": "Both source-CI lanes must provision the real VM/cache before their mandatory tests.",
   "timeout": 30
@@ -124,7 +124,7 @@
  {
   "id": "linux-lane.pr-mutations-same-setup",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n",
+  "find": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n      - name: Install pytest (mutation-gate baselines)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pytest\n",
   "replace": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "without pytest the baselines fail unmutated and every selected entry reads vacuous"
@@ -160,5 +160,21 @@
   "replace": "        run: bash linux/scripts/pr-verdict.sh\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "without the base the verdict cannot classify the pull request"
+ },
+ {
+  "id": "linux-lane.proof-receipt-step-guard",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        if: steps.receipt.outputs.proved != 'true'\n        run: PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh",
+  "replace": "        if: steps.receipt.outputs.proved == 'false'\n        run: PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "with no receipt step, as on the nightly run, a test for 'false' skips the preflight"
+ },
+ {
+  "id": "linux-lane.proof-receipt-wrapper-from-base",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        run: git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh' > \"${RUNNER_TEMP}/receipt.sh\" && bash \"${RUNNER_TEMP}/receipt.sh\" preflight",
+  "replace": "        run: cp linux/scripts/ci-proof-receipt.sh \"${RUNNER_TEMP}/receipt.sh\" && bash \"${RUNNER_TEMP}/receipt.sh\" preflight",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the pull request's own copy of the receipt check could wave itself through"
  }
 ]
