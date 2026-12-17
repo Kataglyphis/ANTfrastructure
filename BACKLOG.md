@@ -2740,14 +2740,6 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       consumers' rows of `gpl-windows-installers.md` name the hook functions and the hub step; `windows-cross-builds.md`
       says the consumers run the driver, names their `Bundle.RequireCompleteInstall` and their run jobs' `debug_crt`
       entries in place of the debug CRT they put on PATH.
-- [ ] **CON343 — the hub's FuzzTest module for the C++ consumers** [M, ★★]. PR #620 shipped `KataglyphisFuzzTest.cmake`.
-      AccelerANTgine #20 is closed and BeschleunigerBallett #63 is superseded. In source 2026-12-13:
-      `kataglyphis_add_fuzztest` fails the configure below FuzzTest's `absl_TAG`, defines `NOMINMAX` on FuzzTest's
-      Windows targets, and the IWYU runner reads compiler-rt's headers, so an ASan fuzz unit stays readable
-      (`test-cmake-fuzztest.sh`, the `lib.fuzztest-*` recipes). Left: one new AccelerANTgine PR and one new
-      BeschleunigerBallett PR adopt the module. Each pins the hub develop commit that carries the Abseil floor and
-      FuzzTest `main` `9a8a0332`, with `branch = main`; BeschleunigerBallett's `release.yml` waits on its `fuzz.yml`. A
-      last hub PR then updates the BeschleunigerBallett riscv64 row. Done when both consumer PRs merge on develop.
 - [ ] **CON348 — the C++ consumers adopt what the hub already has** [S, ★]. **In the hub since 2026-12-13:** the
       `vulkan-loader` input of `container-ci-windows.yml` installs the hub's pinned arm64 Vulkan loader in the run
       job (`Install-LavapipeHost.ps1 -LoaderOnly`; `test-container-ci-windows-vulkan-loader.sh`,
