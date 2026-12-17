@@ -75,12 +75,11 @@ Describe 'CON229: every named Windows compile site routes through sccache' {
         Assert-True ($restore -gt $build) 'restored after it'
     }
 
-    It 'maps GENAI_CUDA_LAUNCHER onto SCCACHE_CUDA_LAUNCHER inside the GenAI RUN only (mutation)' {
+    It 'keys no stage on a CUDA launcher switch: the module always wraps nvcc (mutation)' {
         $df = (& $script:ReadRepo 'windows/Dockerfile.media-builder').Replace("`r", '')
-        $stage = [regex]::Match($df, '(?s)\nFROM \$\{MEDIA_CORE_HAILO_IMAGE\} AS media-core-built\n.*?(?=\n# Direct module files|\nFROM )').Value
-        Assert-Match 'ARG GENAI_CUDA_LAUNCHER="1"' $stage 'on by default, like OpenCV''s'
-        Assert-Match "\`$env:SCCACHE_CUDA_LAUNCHER = \`$env:GENAI_CUDA_LAUNCHER; ``\r?\n\s*& 'C:\\bkmnt\\Build-MediaCoreAll\.ps1' -ResumeFrom 'ONNX GenAI'" $stage 'Get-SourceCmakeLauncherArgs reads the shared name'
-        Assert-Equal 1 ([regex]::Matches($df, 'GENAI_CUDA_LAUNCHER').Count - 1) 'declared once, mapped once: no other stage re-keys on it'
+        Assert-Equal 0 ([regex]::Matches($df, 'CUDA_LAUNCHER').Count) 'an opt-in ARG would leave a stage''s nvcc bare again'
+        $module = & $script:ReadRepo 'windows/scripts/modules/WindowsSourceBuild.Common.psm1'
+        Assert-False $module.Contains('SCCACHE_CUDA_LAUNCHER') 'Get-SourceCmakeLauncherArgs reads no opt-in'
     }
 
     It 'starts, reports and drains its own server around the arm64 Vulkan layer dependencies (mutation)' {

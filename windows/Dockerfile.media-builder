@@ -164,7 +164,6 @@ ENV ONNXRUNTIME_VERSION="${ONNXRUNTIME_VERSION}" `
     ORT_DNNL_WINDOWS_VERSION="${ORT_DNNL_WINDOWS_VERSION}" `
     ORT_DNNL_WINDOWS_COMMIT="${ORT_DNNL_WINDOWS_COMMIT}"
 # ARG only: an ENV would leak the value into every downstream stage; see docs/windows-build-resources.md § Persistent compile cache (sccache).
-ARG SCCACHE_CUDA_LAUNCHER="1"
 ARG SCCACHE_REPRO_CUDA_LLM=""
 # Valueless, so the cpu/nvidia RUN env gains nothing; see docs/windows-rocm.md § ONNX Runtime WebGPU EP (rocm lane, spike).
 ARG ORT_WEBGPU
@@ -285,8 +284,6 @@ ARG WINDOWS_TARGET_ARCH=amd64
 ENV WINDOWS_TARGET_ARCH=${WINDOWS_TARGET_ARCH}
 # OpenCV links the chain's FFmpeg; declared here, not in `common`, so a flip re-runs only opencv and genai.
 ARG OPENCV_LINK_CHAIN_FFMPEG="1"
-# Not SCCACHE_CUDA_LAUNCHER: -BuildArg is global, so the shared name would re-key ONNX; mapped inside the RUN only.
-ARG OPENCV_CUDA_LAUNCHER="1"
 # Experiment knob: no CUDA response files, which sccache passes through uncached.
 ARG OPENCV_CUDA_NO_RSP=""
 # OpenCV's own version keys.
@@ -316,7 +313,6 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=bind,source=windows/scripts/modules/WindowsTargetArch.Common.psm1,target=C:\bkmnt\modules\WindowsTargetArch.Common.psm1 `
     --mount=type=bind,source=windows/scripts/patches/opencv,target=C:\bkmnt\patches\opencv `
     --mount=type=bind,source=windows/scripts/patches/opencv_contrib,target=C:\bkmnt\patches\opencv_contrib `
-    $env:SCCACHE_CUDA_LAUNCHER = $env:OPENCV_CUDA_LAUNCHER; `
     & 'C:\bkmnt\Build-MediaCoreAll.ps1' -ResumeFrom 'OpenCV' -Until 'OpenCV' -ScriptDir 'C:\bkmnt' -ScrubAfter
 
 # HailoRT, called directly: it shares only the module closure with the other phases; see docs/hailo-support.md.
@@ -360,8 +356,6 @@ ARG ONNXRUNTIME_GENAI_VERSION=v0.19.0
 ARG ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT
 ENV ONNXRUNTIME_GENAI_VERSION="${ONNXRUNTIME_GENAI_VERSION}" `
     ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT="${ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT}"
-# GenAI's .cu kernels through sccache; not SCCACHE_CUDA_LAUNCHER, for OPENCV_CUDA_LAUNCHER's reason.
-ARG GENAI_CUDA_LAUNCHER="1"
 # tool-pins.env, through the driver: our mirror, the first fallback when Microsoft's repository is gone (CON280).
 ARG ONNXRUNTIME_GENAI_MIRROR_REPO
 ARG ONNXRUNTIME_EXTENSIONS_MIRROR_REPO
@@ -395,7 +389,6 @@ RUN --mount=type=cache,target=C:\sccache,id=sccache-winamd64-2,sharing=shared `
     --mount=type=bind,source=windows/scripts/modules/WindowsSourceBuild.Patches.psm1,target=C:\bkmnt\modules\WindowsSourceBuild.Patches.psm1 `
     --mount=type=bind,source=windows/scripts/modules/WindowsTargetArch.Common.psm1,target=C:\bkmnt\modules\WindowsTargetArch.Common.psm1 `
     --mount=type=bind,source=windows/qnn-sdk,target=C:\temp\qnn-sdk --mount=type=cache,target=C:\qnn-sdk-cache,id=qnn-sdk-winamd64,sharing=shared `
-    $env:SCCACHE_CUDA_LAUNCHER = $env:GENAI_CUDA_LAUNCHER; `
     & 'C:\bkmnt\Build-MediaCoreAll.ps1' -ResumeFrom 'ONNX GenAI' -Until 'ONNX GenAI' -ScriptDir 'C:\bkmnt' -ScrubAfter
 
 # Direct module files avoid unreadable cached views without widening the closure.

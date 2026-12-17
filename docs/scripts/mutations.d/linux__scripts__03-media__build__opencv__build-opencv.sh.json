@@ -150,5 +150,29 @@
   "replace": ": \"${OPENCV_VERSION:=5.x}\"",
   "test": "bash linux/scripts/tests/test-opencv-version-pin.sh",
   "why": "a literal fallback builds a stale OpenCV ref green whenever the pin is not forwarded"
+ },
+ {
+  "id": "probe.opencv-complex-h-guard-fatal",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "_opencv_assert_no_cxx_complex_h \"${OPENCV_SRC%/}\" || die \"OpenCV ${OPENCV_VERSION} brought back a C++ <complex.h> include\"",
+  "replace": "_opencv_assert_no_cxx_complex_h \"${OPENCV_SRC%/}\" || true",
+  "test": "bash linux/scripts/tests/test-opencv-riscv64-seams.sh",
+  "why": "the complex.h shim is gone, so a C++ <complex.h> include that returns must stop the cross configure, not warn"
+ },
+ {
+  "id": "probe.opencv-complex-h-guard-scans-contrib",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "  if [ -d \"${src}/opencv_contrib/modules\" ]; then dirs+=(\"${src}/opencv_contrib/modules\"); fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-opencv-riscv64-seams.sh",
+  "why": "contrib modules compile under the same shadowed -isystem as the core ones"
+ },
+ {
+  "id": "probe.opencv-complex-h-guard-missing-tree",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "  [ -d \"${src}/modules\" ] || { echo \"ERROR: ${src}/modules is missing; cannot scan OpenCV for <complex.h>\" >&2; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-opencv-riscv64-seams.sh",
+  "why": "a scan of a tree that is not there finds nothing and would pass"
  }
 ]

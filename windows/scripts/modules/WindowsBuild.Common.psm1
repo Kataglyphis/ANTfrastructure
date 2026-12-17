@@ -1073,21 +1073,6 @@ function Sync-BuildArtifacts {
     $global:LASTEXITCODE = 0
 }
 
-<#
-.SYNOPSIS
-    $true when this sccache keys a clang-cl C++20 module importer on the interfaces it imports (mozilla/sccache#2876).
-.DESCRIPTION
-    0.18.0 and older serve stale importer objects, so a cache kept across CI runs is safe only on the hub's build
-    (0.18.0+<rev>.<patches>, shared/upstream/sccache/README.md) or a release cut after the fix, 0.19.0 on.
-#>
-function Test-SccacheModuleSafe {
-    [OutputType([bool])]
-    param([AllowEmptyString()][string]$VersionText)
-    if ($VersionText -notmatch '(\d+)\.(\d+)\.(\d+)(\+\S+)?') { return $false }
-    if ($Matches[4]) { return $true }
-    return ([version]"$($Matches[1]).$($Matches[2]).$($Matches[3])" -ge [version]'0.19.0')
-}
-
 # robocopy /MOVE of a cache tree; a missing source is an empty cache, and exit codes below 8 are success.
 function Move-CiCacheTree([string]$From, [string]$To, [string[]]$ExcludeDirs = @()) {
     if (-not (Test-Path -LiteralPath $From)) { return }
@@ -1112,13 +1097,13 @@ function Stop-SccacheServerQuietly {
     Moves the caches CI_COMPILER_CACHE holds into container-local directories and points SCCACHE_DIR / CARGO_HOME there.
 .DESCRIPTION
     sccache stores nothing on a mounted directory (docs/build-cache-tiers.md § Windows container lanes); Save-CiCompilerCache
-    moves them back. Returns $null, and touches nothing, when -CacheRoot is empty or -RequireModuleSafeSccache refuses this sccache.
+    moves them back. Returns $null, and touches nothing, when -CacheRoot is empty.
 .PARAMETER Cache
     The CI_COMPILER_CACHE subdirectories to restore: sccache, cargo.
 .PARAMETER LocalRoot
     Where they go; empty is GLOBAL_CACHE_DIR, else <KATAGLYPHIS_FAST_BUILD_DIR or C:\kataglyphis_fast_build>\.cache.
 .PARAMETER RequireModuleSafeSccache
-    For a clang-cl C++20 module build: neither use nor fill the cache unless Test-SccacheModuleSafe passes.
+    Obsolete and ignored, kept so a caller that still passes it binds: mozilla/sccache#2876 ships in 0.19.0 and later.
 .PARAMETER VersionText
     Test seam: sccache --version's output.
 #>
@@ -1147,27 +1132,21 @@ function Restore-CiCompilerCache {
         [ValidateSet('sccache', 'cargo')][string[]]$Cache = @('sccache'),
         [AllowEmptyString()][string]$CacheRoot = $env:CI_COMPILER_CACHE,
         [string]$LocalRoot = '',
+        [Obsolete('Every pinned sccache keys a clang-cl module importer on its interfaces; drop the switch.')]
         [switch]$RequireModuleSafeSccache,
         [pscustomobject]$Context,
         [AllowEmptyString()][string]$VersionText
     )
-    $say = { param([string]$Message, [switch]$Warn)
-        if ($Context -and $Warn) { Write-BuildLogWarning -Context $Context -Message $Message }
-        elseif ($Context) { Write-BuildLog -Context $Context -Message $Message }
-        elseif ($Warn) { Write-Warning $Message } else { Write-Host $Message } }
     if (-not $CacheRoot) { return $null }
     if (-not $PSBoundParameters.ContainsKey('VersionText')) {
         $VersionText = Get-CiCacheRestoreVersion
-    }
-    if ($RequireModuleSafeSccache -and -not (Test-SccacheModuleSafe $VersionText)) {
-        & $say -Warn "sccache: '$VersionText' serves stale clang-cl module importers (mozilla/sccache#2876); this run neither uses nor fills the CI cache"
-        return $null
     }
     if (-not $LocalRoot) { $LocalRoot = Get-CiCacheRestoreLocalRoot }
     Stop-SccacheServerQuietly
     foreach ($name in $Cache) { Move-CiCacheTree -From (Join-Path $CacheRoot $name) -To (Join-Path $LocalRoot $name) }
     Set-CiCacheRestoreEnvironment -Cache $Cache -LocalRoot $LocalRoot
-    & $say "CI compiler cache: $($Cache -join ', ') restored from $CacheRoot into $LocalRoot$(if ($VersionText) { " ($VersionText)" })"
+    $message = "CI compiler cache: $($Cache -join ', ') restored from $CacheRoot into $LocalRoot$(if ($VersionText) { " ($VersionText)" })"
+    if ($Context) { Write-BuildLog -Context $Context -Message $message } else { Write-Host $message }
     return [pscustomobject]@{ CacheRoot = $CacheRoot; LocalRoot = $LocalRoot; Cache = @($Cache); Context = $Context }
 }
 
@@ -1201,6 +1180,6 @@ function Save-CiCompilerCache {
 }
 
 Export-ModuleMember -Function Initialize-BuildCacheEnvironment, Enable-SccacheCompilerWrapper, Set-SccacheMaxJobsDefault, Clear-UnreachableSccacheEndpoint, Remove-BuildRoot, Show-SccacheStats, Assert-FlutterPluginsBuilt, Invoke-BuildArtifactCopy, Sync-BuildArtifacts,
-    Test-SccacheModuleSafe, Restore-CiCompilerCache, Save-CiCompilerCache
+    Restore-CiCompilerCache, Save-CiCompilerCache
 
 

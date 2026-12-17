@@ -105,8 +105,8 @@ mozilla/sccache#2808 by setting `SCCACHE_REPRO_CUDA_LLM=1`, which made `Build-On
 skip patch 006 so the sccache CUDA launcher stayed on for `onnxruntime_providers_cuda_llm`. Patch 006
 and that knob were retired: the fused_moe family goes through the launcher on every
 build, and the ARG stays declared in `Dockerfile.media-builder` only so old commands do not silently
-no-op; nothing reads it. #2808 is closed, fixed in the sccache 0.18.0 release this lane pins
-([`upstream-windows-patches.md`](upstream-windows-patches.md)). A run today is an ordinary `-Gpu`
+no-op; nothing reads it. #2808 is closed: its deadlock was a broken cache mount, not an sccache
+defect, so `Start-SccacheStallGuard` stays ([`upstream-windows-host.md`](upstream-windows-host.md#mozillasccache)). A run today is an ordinary `-Gpu`
 media-core rebuild. It still refuses to start while another `buildctl` is running.
 
 ## `Test-GeniexNpuDriver.ps1`

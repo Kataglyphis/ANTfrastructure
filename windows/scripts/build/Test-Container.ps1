@@ -1648,16 +1648,17 @@ function Assert-PythonWheelStore {
         }.GetNewClosure() -FailMessage "no $wheelPattern found in $wheelStore"
     }
 
-    # A win32 tag means the shim was missing at build time; win_amd64 on arm64 means a host-built wheel leaked in.
+    # A win32 tag means the interpreter misnamed its platform; win_amd64 on arm64 means a host-built wheel leaked in.
     $pyWheelTag = Get-PythonWheelTag
     $pyPlatformName = Get-PythonPlatformName
     Assert-Test -Name "all staged wheels are $pyWheelTag-tagged" -Condition {
         @(Get-ChildItem -Path $wheelStore -Filter '*.whl' | Where-Object { $_.Name -notmatch ($pyWheelTag + '|any\.whl$') }).Count -eq 0
-    } -FailMessage "wheel(s) with a non-$pyWheelTag platform tag in $wheelStore (platform-tag shim missing at build time?)"
+    } -FailMessage "wheel(s) with a non-$pyWheelTag platform tag in $wheelStore (EXT_SUFFIX shim missing, or the interpreter misnames its platform)"
 
-    Assert-Test -Name "python platform tag is $pyPlatformName (sitecustomize shim)" -Condition {
+    # No shim patches get_platform() any more; see docs/upstream-windows-native.md § Shader, Vulkan and Python tools.
+    Assert-Test -Name "python platform tag is $pyPlatformName, natively" -Condition {
         (& python -c "import sysconfig; print(sysconfig.get_platform())" 2>&1 | Out-String) -match $pyPlatformName
-    } -FailMessage "sysconfig.get_platform() is not $pyPlatformName (shim missing -- pip resolves 32-bit wheels)"
+    } -FailMessage "sysconfig.get_platform() is not ${pyPlatformName}: the pinned CPython lost its native platform name, so pip resolves 32-bit wheels"
 }
 
 # Build-OnnxFromSource.ps1 builds XNNPACK and oneDNN on amd64 only; a session must load each, not just list it.

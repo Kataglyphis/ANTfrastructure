@@ -58,9 +58,9 @@ Windows uses mozilla's release zip at `SCCACHE_WINDOWS_VERSION`. The source patc
 | --- | --- | --- | --- |
 | wait for uploads to drain before `--stop-server` | `modules/WindowsSourceBuild.Common.psm1:2670-2720` | not filed | file issue: a stopping server drops pending uploads |
 | failed S3 writes re-uploaded from the log | same module, :2780-2890 | not filed | file issue: failed writes are only counted |
-| the nvcc launcher stays opt-in | same module, :382 | fixed upstream in 0.18.0 (#2808, #2811) | re-test, then make it the default |
-| a version gate for C++20 modules | `modules/WindowsBuild.Common.psm1:1076-1164` | fixed upstream: [#2876](https://github.com/mozilla/sccache/issues/2876) closed | drop the gate |
-| a stall watchdog | `modules/WindowsSourceBuild.Common.psm1:2074-2130` | fixed upstream with #2808 | re-test, then drop |
+| the nvcc launcher stays opt-in | `Get-SourceCmakeLauncherArgs`, same module | removed: #2811 ships in 0.18.0, so every CMake configure wraps nvcc | none; `Build.CiCompilerCache.Tests.ps1` holds the pin at 0.19.0 or later |
+| a version gate for C++20 modules | `Restore-CiCompilerCache` in `modules/WindowsBuild.Common.psm1` | removed: [#2876](https://github.com/mozilla/sccache/pull/2876) ships in 0.19.0; `-RequireModuleSafeSccache` is obsolete and ignored | consumers drop the switch |
+| a stall watchdog | `modules/WindowsSourceBuild.Common.psm1:2066-2122` | kept: #2808 was closed as a broken cache mount, not fixed in sccache; 0.21.0's stall fix (#3047) is rustc's jobserver tokens | keep; drop only after a chain survives a deliberately broken local tier |
 
 ## Host tools
 

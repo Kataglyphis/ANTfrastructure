@@ -18,10 +18,12 @@ function script:New-CiCacheFixture([string]$Dir) {
         CI_COMPILER_CACHE = (Join-Path $Dir 'ci'); GLOBAL_CACHE_DIR = (Join-Path $Dir 'local'); KATAGLYPHIS_FAST_BUILD_DIR = $null }
 }
 
-Describe 'Test-SccacheModuleSafe' {
-    It 'keeps a CI cache only on an sccache that keys clang-cl module importers right' {
-        foreach ($stale in 'sccache 0.18.0', 'sccache 0.17.3', '') { Assert-False (Test-SccacheModuleSafe $stale) "'$stale'" }
-        foreach ($keyed in 'sccache 0.18.0+1bd7432.pr2809', 'sccache 0.19.0') { Assert-True (Test-SccacheModuleSafe $keyed) "'$keyed'" }
+Describe 'The pinned Windows sccache' {
+    It 'carries the fixes the removed workarounds waited for: nvcc quoting (#2811, 0.18.0) and clang-cl module keys (#2876, 0.19.0)' {
+        $pins = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
+        Assert-True ($pins -match '(?m)^SCCACHE_WINDOWS_VERSION=(\d+\.\d+\.\d+)\r?$') 'SCCACHE_WINDOWS_VERSION is a plain release'
+        Assert-True ([version]$Matches[1] -ge [version]'0.19.0') "SCCACHE_WINDOWS_VERSION=$($Matches[1]) predates #2876: stale module importers would reach the CI cache"
+        Assert-Null (Get-Command Test-SccacheModuleSafe -ErrorAction SilentlyContinue) 'the gate is gone; restore the floor instead'
     }
 }
 
@@ -50,16 +52,17 @@ Describe 'Restore-CiCompilerCache and Save-CiCompilerCache' {
         }
     }
 
-    It 'does nothing without CI_COMPILER_CACHE, nor on an sccache that serves stale module importers' {
+    It 'does nothing without CI_COMPILER_CACHE, and restores whatever sccache reports under the obsolete switch' {
         Invoke-InTestDir { param($d)
             Invoke-WithEnv (New-CiCacheFixture $d) {
                 Assert-Null (Restore-CiCompilerCache -CacheRoot '')
-                $restored = Restore-CiCompilerCache -RequireModuleSafeSccache -VersionText 'sccache 0.18.0' 3>$null
-                Assert-Null $restored 'refused'
-                Assert-True (Test-Path -LiteralPath (Join-Path $d 'ci\sccache\a\obj')) 'the cache stays where it was'
-                Assert-Null $env:SCCACHE_DIR 'and SCCACHE_DIR unset'
+                Assert-Null $env:SCCACHE_DIR 'SCCACHE_DIR stays unset'
                 Assert-True (Save-CiCompilerCache $null) 'nothing to save is a success'
-                Assert-NotNull (Restore-CiCompilerCache -RequireModuleSafeSccache 6>$null) 'the stand-in reports 0.19.0, which is safe'
+                $warnings = $null
+                $restored = Restore-CiCompilerCache -RequireModuleSafeSccache -VersionText 'sccache 0.18.0' -WarningVariable warnings -WarningAction SilentlyContinue 6>$null
+                Assert-NotNull $restored 'a caller that still passes the switch keeps its cache'
+                Assert-Match 'RequireModuleSafeSccache.*obsolete' (@($warnings) -join ' ') 'and is told to drop it'
+                Assert-Equal (Join-Path $d 'local\sccache') $env:SCCACHE_DIR
             }
         }
     }
