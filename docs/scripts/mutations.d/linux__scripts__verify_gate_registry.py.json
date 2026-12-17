@@ -10,10 +10,10 @@
  {
   "id": "gate-registry.registry-stale",
   "target": "linux/scripts/verify_gate_registry.py",
-  "find": "    if current != text:\n        rc = 1",
-  "replace": "    if current != text:\n        rc = 0",
+  "find": "    if current != STUB:\n        rc = 1",
+  "replace": "    if current != STUB:\n        rc = 0",
   "test": "bash linux/scripts/tests/test-gate-registry.sh",
-  "why": "a stale docs/code-quality-gates.md must fail the gate, not just print"
+  "why": "a committed table in docs/code-quality-gates.md must fail the gate: every new recipe would change it and conflict"
  },
  {
   "id": "gate-registry.basename-is-the-contract",
@@ -246,5 +246,13 @@
   "replace": "",
   "test": "python3 linux/scripts/verify_gate_registry.py",
   "why": "verify_mutations reaches strict_json only through mutation_manifest, and its recipe needs an owner"
+ },
+ {
+  "id": "gate-registry.print-is-the-table",
+  "target": "linux/scripts/verify_gate_registry.py",
+  "find": "        sys.stdout.write(render(table))\n",
+  "replace": "        sys.stdout.write(\"\")\n",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "--print is what the docs build puts in the page; empty, the registry page shows no table"
  }
 ]
