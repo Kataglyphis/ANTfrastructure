@@ -113,7 +113,7 @@ function Initialize-UvVenvPython {
     # Empty: Initialize-UvVenv takes the pin.
     [string]$PythonVersion = '',
     [string]$EnvName = '.venv',
-    # Default <workspace>/requirements.txt if present; cmake-format alone needs only linux/scripts/cmake-format.requirements.txt.
+    # Default <workspace>/requirements.txt if present; cmake-format comes from -UvProjectPath on the hub's quality/cmake-format instead.
     [string]$RequirementsPath = '',
     [string]$UvProjectPath = ''
   )

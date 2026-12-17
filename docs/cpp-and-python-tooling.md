@@ -44,11 +44,9 @@ with `uv` at `CODE_QUALITY_VENV_DIR` and installs the hash-locked
 `quality/cmake-format` project through `01-core/python_uv.sh`. The installer
 exports the lock and installs its packages without removing unrelated venv content.
 `CODE_QUALITY_UV_VENV_CREATE_SCRIPT` and `CODE_QUALITY_UV_INSTALL_REQUIREMENTS_SCRIPT`
-override it. Missing uv, project files or a stale lock fail. The old
-`linux/scripts/cmake-format.requirements.txt` remains a compatibility export while
-existing consumers migrate; it must not be removed before the consumer inventory permits it.
-CI runs `bash linux/scripts/verify-uv-exports.sh` to compare both legacy exports
-byte for byte against their locked projects; Renovate regenerates them during updates.
+override it. Missing uv, project files or a stale lock fail. No requirements
+file is committed beside the lock: a reader that wants one runs
+`01-core/uv-lock-export.sh` ([uv exports are made, not committed](dependency-pins-and-lockfiles.md#uv-exports-are-made-not-committed)).
 
 ### clang-format
 

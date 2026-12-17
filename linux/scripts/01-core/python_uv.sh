@@ -223,15 +223,12 @@ uv_pip_install_locked_project() {
   # shellcheck source=linux/scripts/01-core/uv-image-overlay.sh
   source "${_MODULE_DIR}/uv-image-overlay.sh" || { printf 'ERROR: uv-image-overlay.sh is missing\n' >&2; return 1; }
   declare -F uv_image_overlay_cleanup >/dev/null || { printf 'ERROR: uv-image-overlay cleanup is missing\n' >&2; return 1; }
+  # shellcheck source=linux/scripts/01-core/uv-lock-export.sh
+  source "${_MODULE_DIR}/uv-lock-export.sh" && declare -F uv_lock_export >/dev/null || { printf 'ERROR: uv-lock-export.sh is missing\n' >&2; return 1; }
   venv_python="$(python_venv_executable "$venv_path")" || return 1
   [ -f "${project}/pyproject.toml" ] && [ -f "${project}/uv.lock" ] || return 1
   output="$(mktemp)" || return 1
-  env -u UV_PYTHON -u UV_PROJECT_ENVIRONMENT -u UV_WORKING_DIR -u UV_PROJECT uv export --project "$project" --python "$venv_python" \
-    --locked --no-dev --no-emit-project --format requirements-txt --output-file "$output" >/dev/null || status=$?
-  if [ "$status" -eq 0 ] && ! grep -qE '^[[:space:]]*[[:alnum:]][[:alnum:]_.-]*(\[[^]]+\])?==' "$output"; then
-    printf 'ERROR: locked project exported no pinned packages\n' >&2
-    status=1
-  fi
+  uv_lock_export --locked --python "$venv_python" "$project" "$output" || status=$?
   if [ "$status" -eq 0 ] && [ -n "${ORT_CHAIN_WHEEL_DIR:-}" ] && grep -qiE '^[[:space:]]*onnxruntime([_.-][[:alnum:]._-]+)?(\[[^]]+\])?==' "$output"; then
     printf 'ERROR: locked tool project would replace chain ONNX Runtime\n' >&2
     status=1

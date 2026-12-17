@@ -37,7 +37,7 @@
   "find": "    if entry[\"root_file\"]:",
   "replace": "    if False:",
   "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
-  "why": "a suffix like cmake-format.requirements.txt or another project's generated requirements file is not a caller of the hub root file"
+  "why": "a suffix like tool.requirements.txt or another project's requirements file is not a caller of the hub root file"
  },
  {
   "id": "consumer-inventory.external-is-not-self",

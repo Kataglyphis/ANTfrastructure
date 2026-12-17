@@ -7,12 +7,6 @@
   "extends": ["github>Kataglyphis/ANTfrastructure"],
   "packageRules": [
     {
-      "description": "The requirements files are generated from the cmake-format and dartdoc uv locks for existing consumers; update their PEP 621 projects and locks instead.",
-      "matchManagers": ["pip_requirements"],
-      "matchFileNames": ["linux/scripts/cmake-format.requirements.txt", "linux/scripts/lib/dartdoc-guides.requirements.txt"],
-      "enabled": false
-    },
-    {
       "description": "The dartdoc guide renderer's markdown-it-py is baked into the family image, and docs builds run offline against it (check-python-runtime.sh DARTDOC-PARSER). A bump without an image rebuild breaks every guide-rendering docs site (OxidANT, 2026-12-04 #527), so it waits for approval and lands with the rebuild.",
       "matchFileNames": ["quality/dartdoc/pyproject.toml"],
       "matchDepNames": ["markdown-it-py", "mdurl"],

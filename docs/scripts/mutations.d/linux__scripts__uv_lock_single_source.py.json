@@ -1,0 +1,50 @@
+[
+ {
+  "id": "python.uv-lock-guard-committed-export",
+  "target": "linux/scripts/uv_lock_single_source.py",
+  "find": "            if pins and all(",
+  "replace": "            if False and all(",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a committed export is exactly the second copy this guard exists to refuse"
+ },
+ {
+  "id": "python.uv-lock-guard-retired-name",
+  "target": "linux/scripts/uv_lock_single_source.py",
+  "find": "                if retired in line:",
+  "replace": "                if False:",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a reader of a retired export points at a file that no longer exists"
+ },
+ {
+  "id": "python.uv-lock-guard-history-only",
+  "target": "linux/scripts/uv_lock_single_source.py",
+  "find": "        if HISTORY.match(f) or f in SELF:",
+  "replace": "        if f in SELF:",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "the changelogs record the removal and must not fail the guard"
+ },
+ {
+  "id": "python.uv-lock-guard-requirement-path",
+  "target": "linux/scripts/uv_lock_single_source.py",
+  "find": "            if \"$\" not in match.group(1) and match.group(1) not in self.tracked:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a requirements path that is not tracked fails only where it is installed"
+ },
+ {
+  "id": "python.uv-lock-guard-export-project",
+  "target": "linux/scripts/uv_lock_single_source.py",
+  "find": "            elif not in_tests:",
+  "replace": "            elif False:",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "an export of a directory without a uv project fails only where it runs"
+ },
+ {
+  "id": "python.uv-lock-guard-dockerfile-copy",
+  "target": "linux/scripts/uv_lock_single_source.py",
+  "find": "            if not _project_ok(self.root, match.group(1)):",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a Dockerfile copy of a missing project fails only in the image build"
+ }
+]
