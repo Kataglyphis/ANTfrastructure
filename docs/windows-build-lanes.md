@@ -1066,20 +1066,11 @@ steps; the remaining work is the Dockerfile surgery):
   build-arg:SCCACHE_WEBDAV_ENDPOINT=<endpoint>` (plus the standard --local/
   --opt image-resolve-mode=local flags). Clean export = that class is safe;
   `ExportLayer 0x3` at "exporting layers" = defect present, keep
-  warm/materialize. **Stale as a command (noted 2026-09-25):**
-  `media-core-warm-opencv` is gone, OpenCV now builds FROM
-  `MEDIA_CORE_FFMPEG_IMAGE` (#94), and `MEMORY_LIMIT_GB` is no longer a
-  build-arg (#51) — aim a canary at the live `media-core-built-opencv` target.
-  **The live command** is the driver's canary mode, which solves only that
-  target, from the existing stage images, to a `diag-` tag, and skips every
-  other solve, so no stage tag is replaced:
-  `pwsh -File windows\Build-Buildkit.ps1 -Stages media -MediaBranches media-core
-  -NoCacheStage opencv -CanaryTarget media-core-built-opencv
-  -CanaryTag docker.io/local/kataglyphis:diag-shim-canary-opencv`
-  (add `-SkipHostChecks` only when the stock shim is installed on purpose, as
-  in a test of whether the shim patch is still needed). Run it three times.
-  A clean export each time = that class is safe; `ExportLayer 0x3` = defect
-  present. `Assert-BkCanaryArgs` refuses a canary tag outside `diag-`.
+  warm/materialize. That command is stale; the live one is
+  `Build-Buildkit.ps1 -Stages media -MediaBranches media-core -NoCacheStage
+  opencv -CanaryTarget media-core-built-opencv -CanaryTag
+  docker.io/local/kataglyphis:diag-shim-canary-opencv`, three times. It needs
+  a built FFmpeg stage image.
   Historical writeup below preserved for diagnosis value.
 - **IN-CONTAINER MITIGATIONS EXHAUSTED (2026-08-05 late night, two more
   OpenCV canaries).** The shim injects `WaitToKillServiceTimeout=2147483647`
