@@ -195,7 +195,7 @@
     "rc": 0,
     "out": "",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -203,7 +203,7 @@
     "rc": 0,
     "out": "",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -211,7 +211,7 @@
     "rc": 0,
     "out": "STATUS:0\n",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -219,7 +219,7 @@
     "rc": 0,
     "out": "STATUS:0\n",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -243,7 +243,7 @@
     "rc": 0,
     "out": "STATUS:0\n",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -251,7 +251,7 @@
     "rc": 0,
     "out": "STATUS:0\n",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -259,7 +259,7 @@
     "rc": 23,
     "out": "",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": "partial"
   },
@@ -267,7 +267,7 @@
     "rc": 23,
     "out": "",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": "partial"
   },
@@ -275,7 +275,7 @@
     "rc": 0,
     "out": "STATUS:0\n",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -283,7 +283,7 @@
     "rc": 0,
     "out": "STATUS:0\n",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -291,7 +291,7 @@
     "rc": 1,
     "out": "",
     "err": "ERROR: rustup-init script does not match pinned RUSTUP_INIT_SHA256 (upstream rotated it, or tampering)\n",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsha256sum\n-c\n-\npin  WORK/fixture path\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsha256sum\n-c\n-\npin  WORK/fixture path\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -299,7 +299,7 @@
     "rc": 0,
     "out": "",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -307,7 +307,7 @@
     "rc": 1,
     "out": "",
     "err": "ERROR: rustup-init script does not match pinned RUSTUP_INIT_SHA256 (upstream rotated it, or tampering)\n",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsha256sum\n-c\n-\npin  WORK/fixture path\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsha256sum\n-c\n-\npin  WORK/fixture path\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -315,7 +315,7 @@
     "rc": 0,
     "out": "STATUS:0\n",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -323,7 +323,7 @@
     "rc": 23,
     "out": "",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": "partial"
   },
@@ -331,7 +331,7 @@
     "rc": 23,
     "out": "",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": "partial"
   },
@@ -339,7 +339,7 @@
     "rc": 0,
     "out": "STATUS:0\n",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -347,7 +347,7 @@
     "rc": 0,
     "out": "STATUS:0\n",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": null
   },
@@ -355,7 +355,7 @@
     "rc": 23,
     "out": "",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": "partial"
   },
@@ -363,7 +363,7 @@
     "rc": 23,
     "out": "",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": "partial"
   },
@@ -371,7 +371,7 @@
     "rc": 0,
     "out": "STATUS:23\n",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsha256sum\n-c\n-\npin  WORK/fixture path\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": "partial"
   },
@@ -379,7 +379,7 @@
     "rc": 0,
     "out": "STATUS:23\n",
     "err": "",
-    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://sh.rustup.rs\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
+    "trace": "mktemp\n/tmp/rustup-init-XXXXXX.sh\ncurl\n--proto\n=https\n--tlsv1.2\n-fsSL\n--retry\n3\n-o\nWORK/fixture path\nhttps://raw.githubusercontent.com/rust-lang/rustup/1.29.fixture/rustup-init.sh\nsh\nWORK/fixture path\n-y\n--profile\nminimal\n--default-toolchain\n1 fixture\nrm\n-f\nWORK/fixture path\n",
     "state": "declare -- rustup_init=\"WORK/fixture path\"\n",
     "remaining": "partial"
   }

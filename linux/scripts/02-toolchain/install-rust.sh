@@ -45,6 +45,9 @@ fi
 
 # Download to a file, never curl | sh (a truncated stream runs half a script); RUSTUP_INIT_SHA256 pins it.
 load_raw_pin_if_empty RUSTUP_INIT_SHA256 RUSTUP_INIT_SHA256 /opt/scripts/core/versions.env
+# The tag URL, never sh.rustup.rs: that one moves under the pin. See docs/linux-cross-failures.md#rustup-init-script-does-not-match-pinned-rustup_init_sha256
+load_raw_pin_if_empty RUSTUP_VERSION RUSTUP_VERSION /opt/scripts/core/versions.env
+: "${RUSTUP_VERSION:?install-rust.sh: RUSTUP_VERSION unset}"
 # shellcheck source=../01-core/verified-script-install.sh
 source /opt/scripts/core/verified-script-install.sh
 _rust_installer_source_status=$?
@@ -60,8 +63,9 @@ _rust_install_hash_failure() {
   exit 1
 }
 rustup_init="$(mktemp "${TMPDIR:-/tmp}/rustup-init-XXXXXX.sh")"
+export RUSTUP_VERSION
 verified_script_install "${rustup_init}" \
-  https://sh.rustup.rs "${RUSTUP_INIT_SHA256:-}" _rust_install_hash_failure \
+  "https://raw.githubusercontent.com/rust-lang/rustup/${RUSTUP_VERSION}/rustup-init.sh" "${RUSTUP_INIT_SHA256:-}" _rust_install_hash_failure \
   -y --profile minimal --default-toolchain "${RUST_VERSION}"
 rustc --version
 cargo --version

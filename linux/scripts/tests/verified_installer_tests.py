@@ -85,6 +85,7 @@ def receipt(
     installed: bool = False,
     uv_version: str = "0.0.fixture",
     installed_version: str = "",
+    shell_prefix: str = "RUSTUP_VERSION=1.29.fixture\n",
 ) -> InstallerReceipt:
     with tempfile.TemporaryDirectory(prefix="ant-installer-receipt-") as directory:
         work = Path(directory)
@@ -121,7 +122,7 @@ def receipt(
                 }[stage]
             ] = "23"
         body = installer_code(scripts, caller)
-        driver = "set -euo pipefail\n" + STUB + "\n"
+        driver = "set -euo pipefail\n" + STUB + "\n" + shell_prefix
         if context == "conditional":
             driver += (
                 "test_case() {\n"
@@ -219,7 +220,7 @@ def import_receipt(
             capture_output=True,
             timeout=5,
             check=False,
-            env=dict(os.environ, BUILD_MODE="native", RUST_VERSION="1 fixture", CARGO_C_VERSION="fixture"),
+            env=dict(os.environ, BUILD_MODE="native", RUST_VERSION="1 fixture", CARGO_C_VERSION="fixture", RUSTUP_VERSION="1.29.fixture"),
         )
         return (
             result.returncode,
@@ -302,6 +303,24 @@ class VerifiedInstallers(unittest.TestCase):
         )
         self.assertEqual(1, drifted["rc"])
         self.assertIn("did not leave uv 1.2.3", drifted["err"])
+
+    def test_rust_fetches_the_pinned_rustup_tag(self) -> None:
+        tag = "https://raw.githubusercontent.com/rust-lang/rustup/9.9.fixture/rustup-init.sh\n"
+        # An unexported shell pin, as load_raw_pin_if_empty leaves it; the sh stub records what rustup-init would see.
+        prefix = (
+            "RUSTUP_VERSION=9.9.fixture; export -n RUSTUP_VERSION\n"
+            'sh() { record sh "$@" "seen=$(printenv RUSTUP_VERSION || :)"; return "$SH_STATUS"; }\n'
+        )
+        good = receipt(SCRIPTS, "rust", "success", "strict", "pin", shell_prefix=prefix)
+        self.assertEqual(0, good["rc"])
+        self.assertIn(tag, good["trace"])
+        self.assertNotIn("sh.rustup.rs", good["trace"])
+        self.assertIn("seen=9.9.fixture\n", good["trace"])
+        bad = receipt(SCRIPTS, "rust", "hash", "strict", "pin", shell_prefix=prefix)
+        self.assertEqual(1, bad["rc"])
+        self.assertIn("does not match pinned RUSTUP_INIT_SHA256", bad["err"])
+        self.assertIn(tag, bad["trace"])
+        self.assertNotIn("\nsh\n", bad["trace"])
 
     def test_composite_action_uses_the_pinned_installer(self) -> None:
         action = (ROOT / ".github/actions/install-deps/action.yml").read_text()

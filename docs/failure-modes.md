@@ -198,6 +198,7 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 - [Interrupted test run leaves a child alive](linux-cross-failures.md#interrupted-test-run-leaves-a-child-alive)
 - [A reaping fixture's runner tree lives on under PID 1](linux-cross-failures.md#a-reaping-fixtures-runner-tree-lives-on-under-pid-1)
 - [`exec format error` on a foreign-arch build](linux-cross-failures.md#exec-format-error-on-a-foreign-arch-build)
+- [`rustup-init script does not match pinned RUSTUP_INIT_SHA256`](linux-cross-failures.md#rustup-init-script-does-not-match-pinned-rustup_init_sha256)
 - [`no space left on device`](linux-cross-failures.md#no-space-left-on-device)
 - [`No space left on device` in a Windows RUN while the host has space](linux-cross-failures.md#no-space-left-on-device-in-a-windows-run-while-the-host-has-space)
 - [`env: 'vpython3': No such file or directory` in the riscv64 engine checkout](linux-cross-failures.md#env-vpython3-no-such-file-or-directory-in-the-riscv64-engine-checkout)

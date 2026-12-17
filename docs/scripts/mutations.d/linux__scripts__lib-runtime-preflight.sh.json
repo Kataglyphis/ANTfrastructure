@@ -42,9 +42,25 @@
  {
   "id": "runtime-gates.preflight-checks-only-executed-installers",
   "target": "linux/scripts/lib-runtime-preflight.sh",
-  "find": "  \"RUSTUP_INIT_SHA256 https://sh.rustup.rs\"\n)",
-  "replace": "  \"RUSTUP_INIT_SHA256 https://sh.rustup.rs\"\n  \"UV_INSTALL_SH_SHA256 https://astral.sh/uv/install.sh\"\n)",
+  "find": "  \"RUSTUP_INIT_SHA256 RUSTUP_VERSION https://raw.githubusercontent.com/rust-lang/rustup/@VERSION@/rustup-init.sh\"\n)",
+  "replace": "  \"RUSTUP_INIT_SHA256 RUSTUP_VERSION https://raw.githubusercontent.com/rust-lang/rustup/@VERSION@/rustup-init.sh\"\n  \"UV_INSTALL_SH_SHA256 UV_VERSION https://astral.sh/uv/@VERSION@/install.sh\"\n)",
   "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
   "why": "a check on an installer no runtime stage runs refused the 2026-10-27 lane over uv's rotation"
+ },
+ {
+  "id": "runtime-gates.preflight-rustup-pinned-tag",
+  "target": "linux/scripts/lib-runtime-preflight.sh",
+  "find": "https://raw.githubusercontent.com/rust-lang/rustup/@VERSION@/rustup-init.sh",
+  "replace": "https://sh.rustup.rs",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "the preflight must hash the tag install-rust.sh fetches, not the moving sh.rustup.rs"
+ },
+ {
+  "id": "runtime-gates.preflight-empty-version-fails",
+  "target": "linux/scripts/lib-runtime-preflight.sh",
+  "find": "      rc=1; continue\n",
+  "replace": "      continue\n",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "a pinned hash with no release to fetch must refuse the lane, not pass it unchecked"
  }
 ]

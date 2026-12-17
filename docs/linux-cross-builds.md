@@ -427,7 +427,7 @@ is fetched, so the mirror can add availability and nothing else.
   <sha256> <url> <file|stream>` for one fetched upstream, which is the line the fill script
   reads; `asset-mirror| <base> unreachable (curl N)` once per shell, after which that shell
   stops asking.
-- **Not covered.** `sh.rustup.rs` and uv's `install.sh` run through `verified_script_install`
+- **Not covered.** rustup's and uv's `install.sh` run through `verified_script_install`
   and fetch their payloads from upstream themselves, so mirroring the scripts would buy
   nothing. `download_file` callers without a pin, git clones and apt are not mirrored.
 
@@ -919,12 +919,11 @@ side) after the QEMU binfmt check and before any arch builds. It runs on every b
   image's own sources (`-updates` and `-security` included), then `apt-get install --simulate
   --no-install-recommends` over the set `select_dev_packages` computes: the package stage's strict
   install, where the xvfb skew failed. A conflict prints apt's own lines and refuses the lane.
-- **The pinned installer.** `sh.rustup.rs` is downloaded again and hashed against
-  `RUSTUP_INIT_SHA256`: the package stage reinstalls Rust natively on a foreign arch through it. A
-  mismatch refuses the lane and names the pin; an empty pin is the documented skip and says so. The
-  uv installer is not checked: the base ships uv's release binary, so no runtime stage runs
-  uv's installer. The check had been there, and on 2026-10-27 it refused a lane when the unused
-  installer's moving URL rotated.
+- **The pinned installer.** `rustup-init.sh` at rust-lang/rustup's `RUSTUP_VERSION` tag, the
+  one `install-rust.sh` runs, is downloaded again and hashed against `RUSTUP_INIT_SHA256`. A
+  mismatch refuses the lane. So does an empty `RUSTUP_VERSION`. An empty hash is the documented
+  skip, and says so. uv's installer is not checked: no runtime stage runs it
+  ([rotation](linux-cross-failures.md#rustup-init-script-does-not-match-pinned-rustup_init_sha256)).
 - `RUNTIME_INPUT_PREFLIGHT=0` builds without it, as before; `--dry-run` only reports what it would
   check.
 

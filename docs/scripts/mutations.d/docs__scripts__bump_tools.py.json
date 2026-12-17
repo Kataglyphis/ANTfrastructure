@@ -102,5 +102,13 @@
   "replace": "    if key == \"FLUTTER_RISCV64_MAIN_COMMIT\" and latest.startswith(\"stable-\") and not latest:\n",
   "test": "bash linux/scripts/tests/test-bump-versions.sh",
   "why": "the held main pin would outlive the stable release that holds riscv64, with no row saying so"
+ },
+ {
+  "id": "version-bump.rustup-hashes-pinned-tag",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "f\"https://raw.githubusercontent.com/rust-lang/rustup/{v}/rustup-init.sh\")",
+  "replace": "\"https://sh.rustup.rs\")",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a bump must hash the tag install-rust.sh fetches, not whatever sh.rustup.rs serves that day"
  }
 ]

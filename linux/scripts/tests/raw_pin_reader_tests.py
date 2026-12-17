@@ -40,7 +40,8 @@ def block(source: pathlib.Path, key: str) -> str:
         ending = '\n  fi' if source.name == 'android-sdk.sh' else '\nfi'
         end = text.index(ending, start) + len(ending)
         return text[start:end].replace('/opt/scripts/core/versions.env', '"$PIN_FILE"')
-    calls = [line.strip() for line in text.splitlines() if line.strip().startswith('load_raw_pin_if_empty ')]
+    calls = [line.strip() for line in text.splitlines()
+             if line.strip().startswith('load_raw_pin_if_empty ') and line.split()[1] == key]
     if len(calls) != 1:
         raise ValueError(f'{source}: missing unique raw pin call')
     return calls[0].replace('/opt/scripts/core/versions.env', '"$PIN_FILE"')

@@ -300,6 +300,13 @@ t_assert_contains "${_out}" "'UV_INSTALL_SH_SHA256': '${_e64}'" "--write moves U
 t_assert_contains "${_out}" "('astral-sh/uv', '0.14.0', 'uv-installer.sh')" "the digest is that release's uv-installer.sh, which no later release rotates"
 t_assert_contains "${_out}" "same ('0.14.0', {}) []" "an up-to-date pin drags no SHA"
 
+t_case "spec_rustup: RUSTUP_INIT_SHA256 moves with RUSTUP_VERSION, hashed from that tag's rustup-init.sh (offline)"
+_out="$(_bv_spec_runs '["1.29.3", "1.29.4"]' spec_rustup 1.29.3 1.29.4 'bv.sha256_of_url = lambda url: hashed.append(url) or "e" * 64')"
+t_assert_contains "${_out}" "report ('1.29.4', {}) []" "a report run downloads nothing"
+t_assert_contains "${_out}" "bump ('1.29.4', {'RUSTUP_INIT_SHA256': '${_e64}'}) ['https://raw.githubusercontent.com/rust-lang/rustup/1.29.4/rustup-init.sh']" \
+  "--write hashes the new tag's immutable script, never sh.rustup.rs"
+t_assert_contains "${_out}" "same ('1.29.4', {}) []" "an up-to-date pin drags no SHA"
+
 t_case "spec_flutter: the release's commit moves with its version and tarball sha (offline)"
 _out="$(_bv_offline <<'PY'
 bv.http_json = lambda url: {"current_release": {"stable": "c" * 40}, "releases": [

@@ -430,6 +430,16 @@ def spec_rust(cur: str) -> SpecResult:
     return bv.gh_latest("rust-lang/rust").lstrip("v"), {}
 
 
+def spec_rustup(cur: str) -> SpecResult:
+    """rust-lang/rustup's newest tag; its immutable rustup-init.sh is hashed, never the moving sh.rustup.rs."""
+    v = bv.gh_latest("rust-lang/rustup")
+    extras = {}
+    if v != cur and bv.WRITE_MODE:
+        extras["RUSTUP_INIT_SHA256"] = bv.sha256_of_url(
+            f"https://raw.githubusercontent.com/rust-lang/rustup/{v}/rustup-init.sh")
+    return v, extras
+
+
 def spec_cargo_c(cur: str) -> SpecResult:
     return bv.gh_latest("lu-zero/cargo-c").lstrip("v"), {}
 
