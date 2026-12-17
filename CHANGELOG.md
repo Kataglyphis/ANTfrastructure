@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — The changelog archiver cuts interleaved dates
+
+- `archive-changelog-date.py` no longer needs contiguous date sections. It takes every `## YYYY-MM-DD` section on or before `--through`, wherever parallel merges put it, and writes the archive newest date first, in file order within a date. `## [x.y.z]` release sections stay in the root for `publish-github-release.sh`. Relative links are rebased as before ([local proof](docs/local-proof-workflows.md)).
+- Before and after writing, it checks that every section is in the root or the archive with only link targets changed, that the root keeps no archived date, and that the archive is ordered. Replayed on the pre-#896 `CHANGELOG.md`, it rebuilds #896's root byte for byte.
+- `test-local-proof-tools.sh` gains an interleaved fixture, the refusals and the check's own failure cases.
+
 ## 2026-12-17 — The LLVM assembler probe fetches only pinned, verified sources
 
 - `Test-LlvmAssemblers.ps1` no longer downloads ORT's and KleidiAI's tarballs unchecked. It clones ORT through `Invoke-OrtSourceClone` at `ONNXRUNTIME_WINDOWS_SOURCE_COMMIT`, and takes KleidiAI through the new `Save-OrtKleidiaiArchive`, which checks the SHA1 in that tree's `cmake/deps.txt`. `Dockerfile.probe` mounts `tool-pins.env` for the mirror fallback ([probe](docs/windows-diagnostic-probes.md#test-llvmassemblersps1)).
