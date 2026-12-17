@@ -12246,7 +12246,7 @@
  {
   "id": "mutations.ci-same-setup",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        run: pip install --quiet pyyaml\n      # Pinned by hash:",
+  "find": "      - name: Install pytest (mutation-gate baselines)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pyyaml\n      # Pinned by hash:",
   "replace": "      # Pinned by hash:",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
   "why": "without pytest and PyYAML the baselines fail unmutated and every entry under them reads vacuous (2026-09-07)"
@@ -45428,8 +45428,8 @@
  {
   "id": "lib.native-worker-tools-ci-preflight",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      - name: Prepare mandatory native worker tests\n        uses: ./.github/actions/native-worker-test-tools\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
-  "replace": "      - name: Prepare mandatory native worker tests\n        run: echo tools-omitted\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
+  "find": "      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        uses: ./.github/actions/native-worker-test-tools\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
+  "replace": "      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        run: echo tools-omitted\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
   "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
   "why": "Both source-CI lanes must provision the real VM/cache before their mandatory tests.",
   "timeout": 30
@@ -82959,7 +82959,7 @@
  {
   "id": "linux-lane.pr-mutations-same-setup",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n      - name: Install pytest (mutation-gate baselines)\n        run: pip install --quiet pytest\n",
+  "find": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n      - name: Install pytest (mutation-gate baselines)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pytest\n",
   "replace": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "without pytest the baselines fail unmutated and every selected entry reads vacuous"
@@ -84111,8 +84111,8 @@
  {
   "id": "consumer-inventory.doc-links-pr-token-required",
   "target": "linux/scripts/consumer_doc_links_pr.py",
-  "find": "    if not os.environ.get(\"GH_TOKEN\"):",
-  "replace": "    if False:",
+  "find": "    if not token:\n        print(f\"::error::{TOKEN_ENV} is not set",
+  "replace": "    if False:\n        print(f\"::error::{TOKEN_ENV} is not set",
   "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
   "why": "a pull request the workflow token opens starts no checks, so it can never merge past the required PR verdict"
  },
@@ -84349,6 +84349,70 @@
   "why": "a recipe's test command runs outside run-tests.sh, so the mutation runner isolates the global config itself"
  },
  {
+  "id": "consumer-inventory.ghcr-token-scope-check",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    if scopes is not None and not scopes & any_of:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "a classic GHCR_TOKEN without repo lists and clones only public repos, a partial view that passes green"
+ },
+ {
+  "id": "consumer-inventory.ghcr-token-scope-header-read",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if name.strip().lower() == \"x-oauth-scopes\":",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "a classic token read as fine-grained skips the scope check it needs"
+ },
+ {
+  "id": "consumer-inventory.ghcr-token-checked-before-clone",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if token and not args.offline:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "the scope check must run before the owned list is trusted and the first clone starts"
+ },
+ {
+  "id": "consumer-inventory.clone-redacts-ghcr-token",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "str(exc).replace(token, '***')",
+  "replace": "str(exc)",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "the findings file becomes an issue body, which GitHub's log masking never reaches"
+ },
+ {
+  "id": "consumer-inventory.clone-names-ghcr-token",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if not token:\n            raise\n",
+  "replace": "        raise\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "an unclonable consumer must name the secret and the read access it lacks"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-scopes-checked",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "        require_scopes(token, {\"repo\", \"public_repo\"}",
+  "replace": "        (token, {\"repo\", \"public_repo\"}",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a classic GHCR_TOKEN without repo or public_repo must fail naming the scope before any push"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-push-names-contents-write",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "f\"HEAD:refs/heads/{args.branch}\"], needs=CONTENTS_WRITE)",
+  "replace": "f\"HEAD:refs/heads/{args.branch}\"])",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a refused push must name GHCR_TOKEN and contents: write, not only git's error"
+ },
+ {
+  "id": "consumer-inventory.doc-links-pr-create-names-pr-write",
+  "target": "linux/scripts/consumer_doc_links_pr.py",
+  "find": "capture=True, needs=PR_WRITE))",
+  "replace": "capture=True))",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a refused pull request must name GHCR_TOKEN and pull-requests: write, not only gh's error"
+ },
+ {
   "id": "lib.registry-digest-first-child",
   "target": "linux/scripts/01-core/registry-digest.py",
   "find": "    if len(entries) == 1 and not descriptors[0].get(\"platform\"):\n        print(children[0])",
@@ -84395,6 +84459,142 @@
   "replace": "      :",
   "test": "bash linux/scripts/tests/test-registry-digest.sh",
   "why": "the dry run shows the pinned child each arch builds from, so a wrong pin shows before a build"
+ },
+ {
+  "id": "linux-lane.proof-receipt-signature",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if proc.returncode != 0:\n        raise Refused(f\"{folder.name}: signature",
+  "replace": "    if False:\n        raise Refused(f\"{folder.name}: signature",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a receipt anyone with push access wrote must not skip a job: only the owner's signing key counts"
+ },
+ {
+  "id": "linux-lane.proof-receipt-tree",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if body.get(\"tree\") != tree:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a receipt proves one tree; any other tree, a merge of a moved develop included, runs in full"
+ },
+ {
+  "id": "linux-lane.proof-receipt-gate-list",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if body.get(\"gate_list_sha256\") != digest:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a receipt recorded against another gate list proves nothing about the gates this tree defines"
+ },
+ {
+  "id": "linux-lane.proof-receipt-missing-gates",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    missing = sorted(required_gates(args.job, gates) - proven)",
+  "replace": "    missing = []",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a PREFLIGHT_ONLY run proves only its own gates, never the whole job"
+ },
+ {
+  "id": "linux-lane.proof-receipt-pr-mutations-base",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "and body.get(\"base_tree\") == base_tree)",
+  "replace": "and True)",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "the pull request's mutant selection depends on its base; another base selects other mutants"
+ },
+ {
+  "id": "linux-lane.proof-receipt-shard",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "        ran = [g for g in ran if g != \"mutations\"]",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "one shard of the mutation gate is a sample, and a receipt is a full run"
+ },
+ {
+  "id": "linux-lane.proof-receipt-dirty-tree",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if dirty:\n        raise Refused",
+  "replace": "    if False:\n        raise Refused",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "gates that read uncommitted files proved a tree nobody pushed"
+ },
+ {
+  "id": "linux-lane.proof-receipt-moved-tree",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if tree != args.start_tree:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a commit during the run means the gates read two trees, so neither is proved"
+ },
+ {
+  "id": "linux-lane.proof-receipt-owner-actor",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "    [ \"${who}\" = \"${OWNER}\" ] || _refuse",
+  "replace": "    [ -n \"${who}\" ] || _refuse",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "Renovate, a bot or a collaborator must never skip a job, receipt or not"
+ },
+ {
+  "id": "linux-lane.proof-receipt-fork",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "  [ \"${HEAD_REPO:-}\" = \"${REPOSITORY:-}\" ] || _refuse",
+  "replace": "  true || _refuse",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a fork's pull request runs in full"
+ },
+ {
+  "id": "linux-lane.proof-receipt-main",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "  [ \"${BASE_REF:-}\" = develop ] || _refuse",
+  "replace": "  true || _refuse",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "promotion to main is never skipped"
+ },
+ {
+  "id": "linux-lane.proof-receipt-event",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "  [ \"${EVENT_NAME:-}\" = pull_request ] || _refuse",
+  "replace": "  true || _refuse",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a push or the nightly run is never skipped"
+ },
+ {
+  "id": "linux-lane.proof-receipt-workflow-change",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "  [ -z \"${touched}\" ] || _refuse",
+  "replace": "  true || _refuse",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a change to a workflow or action can break the job's own setup, which no local run proves"
+ },
+ {
+  "id": "linux-lane.proof-receipt-base-verifier",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "git show 'HEAD^1:linux/scripts/proof_receipt.py'",
+  "replace": "git show 'HEAD:linux/scripts/proof_receipt.py'",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a pull request could loosen its own verifier and wave itself through"
+ },
+ {
+  "id": "linux-lane.proof-receipt-step-guard",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        if: steps.receipt.outputs.proved != 'true'\n        run: PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh",
+  "replace": "        if: steps.receipt.outputs.proved == 'false'\n        run: PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "with no receipt step, as on the nightly run, a test for 'false' skips the preflight"
+ },
+ {
+  "id": "linux-lane.proof-receipt-wrapper-from-base",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        run: git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh' > \"${RUNNER_TEMP}/receipt.sh\" && bash \"${RUNNER_TEMP}/receipt.sh\" preflight",
+  "replace": "        run: cp linux/scripts/ci-proof-receipt.sh \"${RUNNER_TEMP}/receipt.sh\" && bash \"${RUNNER_TEMP}/receipt.sh\" preflight",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the pull request's own copy of the receipt check could wave itself through"
+ },
+ {
+  "id": "mutations.push-proof-refs-skipped",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "    case \"${_rref}\" in refs/proofs/*) continue ;; esac\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a parentless receipt commit has no merge base with develop, so grading it fails every receipt push"
  },
  {
   "id": "addon-closure.core-dir-required",
