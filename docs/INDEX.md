@@ -137,6 +137,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Branches, CI rounds, releases, `release-publish.yml` | [`branch-and-release-strategy.md`](branch-and-release-strategy.md) |
 | Version numbers, tags, release titles, the latest-release badge | [`versioning.md`](versioning.md) |
 | Which lanes run when, per repository | [`ci-build-triggers.md`](ci-build-triggers.md) |
+| Signed local proof receipts that stand in for a pull request's preflight and mutation jobs | [`proof-receipts.md`](proof-receipts.md) |
 | Reading pipeline status with `gh`; the `develop-red` issues | [`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md) |
 | Hub references in consumer workflows, the `@develop` exemption | [`consumer-workflow-refs.md`](consumer-workflow-refs.md) |
 | Who calls which hub entry point | [`consumer-inventory.md`](consumer-inventory.md) |

@@ -22,6 +22,13 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — The consumer inventory uses GHCR_TOKEN
+
+- Both jobs of the consumer-inventory workflow read the existing `GHCR_TOKEN` secret instead of a dedicated one that was never created (owner decision). The pull request job no longer has a fallback to the workflow token.
+- A classic token without the `repo` scope (inventory) or `repo`/`public_repo` (pull request job) fails before any clone or push, naming `GHCR_TOKEN` and the scope. With a fine-grained token, a refused clone, push or pull request call names `GHCR_TOKEN` and the permission it needs ([permissions](docs/consumer-inventory.md#hub-pages-consumers-link)).
+- A failed clone no longer prints the token spliced into its URL, which reached the integrity issue's body.
+- `test-consumer-doc-links.sh` and `test-consumer-inventory.sh -k token` prove it, with eight new mutants.
+
 ## 2026-12-16 — An add-on runs this checkout's libraries, not `:latest`'s
 
 - `build-addon-image.sh --addon esp` died with `installer_pin_defaults: command not found`: `Dockerfile.esp` mounted the installer alone, so it sourced the libraries and `tool-pins.env` baked into `:latest`, three weeks older. The esp RUN and both `Dockerfile.android-addon` installer RUNs now mount the `esp-addon` and `android-addon` script-closure plans, which `build-addon-image.sh` stages as `hub-scripts` in the checkout's layout, so each installer finds this checkout's `01-core` beside it; the android add-on no longer copies `versions.env` over `:latest`'s. The first build past that then stopped with `mkdir: Permission denied`: `:latest` ends as uid 1001, so the esp install now runs as root and the image ships the runtime user ([failure](docs/addon-images.md#installer_pin_defaults-command-not-found)).
@@ -98,6 +105,13 @@ The first release of the hub itself. From here on a tag names a state of the hub
 - **One docs structure and look** for every repository ([docs site structure](docs/docs-site-structure.md)).
 - **One versioning rule** with a release badge in every README ([versioning](docs/versioning.md)).
 - `release.yml` publishes this and every later version. The sections below are the changes by date.
+
+## 2026-12-16 — A signed local proof receipt stands in for a pull request's preflight and pr-mutations jobs
+
+- A passing `preflight.sh` run on a clean tree, and `prove-locally.sh`, sign a receipt for the exact git tree with the owner's SSH key and keep it at `refs/proofs/<tree>/<id>` ([proof-receipts.md](docs/proof-receipts.md)).
+- `linux-x64.yml`'s `preflight` and `pr-mutations` run `ci-proof-receipt.sh` first, as the base commit has it. On the owner's own pull request into `develop`, with no `.github/` change, a receipt that verifies against the owner's GitHub signing keys, names the merge tree and covers the job's gates skips the remaining steps; the summary says "Proved locally by receipt". Everything else runs as before, and the nightly run and promotion to `main` never read a receipt.
+- `preflight.sh --list-gates` prints the gate list before any host check. The pre-push hook skips `refs/proofs/*`.
+- `test-proof-receipt.sh` proves each fallback red; 17 new mutants cover the checks, the workflow guard and the hook.
 
 ## 2026-12-16 — The reaping suite leaves no fixture runner behind
 

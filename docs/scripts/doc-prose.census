@@ -67,7 +67,7 @@ docs/build-watch-list.md | avg-sentence | 17.6
 docs/build-watch-list.md | long-share | 7.9
 docs/build-watch-list.md | ids-per-k | 9.0
 docs/build-watch-list.md | bold-per-k | 17.0
-docs/ci-build-triggers.md | avg-sentence | 13.1
+docs/ci-build-triggers.md | avg-sentence | 13.0
 docs/ci-build-triggers.md | long-share | 1.2
 docs/ci-build-triggers.md | ids-per-k | 2.7
 docs/ci-build-triggers.md | bold-per-k | 2.7
@@ -80,10 +80,10 @@ docs/consumer-image-contract.md | long-share | 12.0
 docs/consumer-image-contract.md | ids-per-k | 5.5
 docs/consumer-image-contract.md | bold-per-k | 5.8
 docs/consumer-image-contract.md | words | 20712
-docs/consumer-inventory.md | avg-sentence | 15.5
-docs/consumer-inventory.md | long-share | 0.9
+docs/consumer-inventory.md | avg-sentence | 15.1
+docs/consumer-inventory.md | long-share | 0.8
 docs/consumer-inventory.md | ids-per-k | 0.0
-docs/consumer-inventory.md | bold-per-k | 6.5
+docs/consumer-inventory.md | bold-per-k | 6.2
 docs/cpp-and-python-tooling.md | words | 5565
 docs/cross-build-verification.md | avg-sentence | 20.9
 docs/cross-build-verification.md | long-share | 17.3
