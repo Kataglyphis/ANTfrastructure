@@ -149,6 +149,7 @@ t_assert_eq "  http: 1.1.0" "$(_pub "${H4C}" 3)" "nothing written"
 # (H5) newValue is another program's text; a `"` in it injects a key no pre-flight can see.
 t_case "(H5) a newValue carrying a quote injects a key, and the audit undoes it"
 H5="$(_npm_repo h5)"
+: "${H5:?a fixture repo came back empty}"
 H5_REPORT="${WORK}/h5.json"
 # JSON-escaped, so _report's printf carries the string `1.6.0", "evil": "yes` through.
 _report "${H5_REPORT}" npm package.json left-pad 1.1.0 '1.6.0\", \"evil\": \"yes'
@@ -274,6 +275,7 @@ PY
 # (H10) Deep nesting must be a bounded refusal, not a RecursionError that skips the rollback.
 t_case "(H10) a newValue nesting 1200 arrays is a REFUSAL, not a stack overflow"
 H10="$(_npm_repo h10)"
+: "${H10:?a fixture repo came back empty}"
 H10_PLAN="${WORK}/h10-plan.json"
 _deep_plan "${H10_PLAN}" 1200
 _apply_plan "${H10}" "${H10_PLAN}"
@@ -286,6 +288,7 @@ _assert_npm_unchanged "${H10}" "the hostile write is gone"
 # (H11) The rollback must not rest on the audit finishing: a copied auditor that raises is injected.
 t_case "(H11) an auditor that RAISES still puts every file back"
 H11="$(_npm_repo h11)"
+: "${H11:?a fixture repo came back empty}"
 H11_PLAN="${WORK}/h11-plan.json"
 # A CORRECT plan, so every pre-flight passes and the file really is written.
 printf '[{"file":"package.json","line":3,"old":"    \\"left-pad\\": \\"1.1.0\\"","new":"    \\"left-pad\\": \\"1.6.0\\"","manager":"npm","dep":"left-pad","cur":"1.1.0","next":"1.6.0"}]\n' \
@@ -330,6 +333,7 @@ serde = "1.1"
 # (H13) --dry-run audits the text it would write, so its reason must match --apply's word for word.
 t_case "(H13) --dry-run predicts the post-write refusal, in the same words"
 H13="$(_npm_repo h13)"
+: "${H13:?a fixture repo came back empty}"
 H13_REPORT="${WORK}/h13.json"
 _report "${H13_REPORT}" npm package.json left-pad 1.1.0 '1.6.0\", \"evil\": \"yes'
 _run "${H13}" "${H13_REPORT}" --apply --dry-run --managers npm

@@ -110,5 +110,13 @@
   "replace": "    return path in words",
   "test": "bash linux/scripts/tests/test-mutation-scope.sh",
   "why": "a suite names a fixture by its trailing parts, not by its repository path"
+ },
+ {
+  "id": "mutations.scope-selection-digest",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "selection_digest(scope.entries)",
+  "replace": "selection_digest(entries)",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "the digest names the ids a --push-range run proves, so a receipt of that run never matches a full scope's shards"
  }
 ]

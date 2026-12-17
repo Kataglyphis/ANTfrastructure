@@ -128,4 +128,17 @@ for _bad in 0 x -1; do
   t_assert_contains "$(_runner --timeout 10 RUN_TESTS_JOBS="${_bad}")" "RC=2"
 done
 
+t_case "a suite that changes the checkout the run started in fails the run, by name"
+_co="$(t_mktemp -d)"
+: "${_co:?}"
+command git -C "${_co}" init -q -b develop
+command git -C "${_co}" -c user.email=t@t -c user.name=t commit -q --allow-empty -m base
+printf '%s\n' '#!/usr/bin/env bash' 'source "$(dirname "$0")/test-harness.sh"' 't_case corrupt' \
+  'command git checkout -q -b main' 'command git config core.bare true' 't_assert_ok true' 't_summary' > "${_WORK}/tests/test-corrupt.sh"
+corrupt="$(cd "${_co}" && _runner RUN_TESTS_JOBS=1)"
+t_assert_contains "${corrupt}" "RC=1"
+t_assert_contains "${corrupt}" "REPO CHANGED: ${_co} went from false|refs/heads/develop|"
+t_assert_contains "${corrupt}" "1 suite(s) failed: test-corrupt.sh"
+rm -f "${_WORK}/tests/test-corrupt.sh"
+
 t_summary

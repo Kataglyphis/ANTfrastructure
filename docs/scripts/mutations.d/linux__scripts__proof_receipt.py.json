@@ -34,8 +34,8 @@
  {
   "id": "linux-lane.proof-receipt-pr-mutations-base",
   "target": "linux/scripts/proof_receipt.py",
-  "find": "and body.get(\"base_tree\") == base_tree)",
-  "replace": "and True)",
+  "find": "    if body.get(\"base_tree\") != base_tree:\n        return False\n",
+  "replace": "",
   "test": "bash linux/scripts/tests/test-proof-receipt.sh",
   "why": "the pull request's mutant selection depends on its base; another base selects other mutants"
  },
@@ -62,5 +62,37 @@
   "replace": "    if False:",
   "test": "bash linux/scripts/tests/test-proof-receipt.sh",
   "why": "a commit during the run means the gates read two trees, so neither is proved"
+ },
+ {
+  "id": "linux-lane.proof-receipt-full-scope-refused",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if scope != \"selected\" or \"pr-mutations\" not in body[\"gates\"]:",
+  "replace": "    if \"pr-mutations\" not in body[\"gates\"]:",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a full-scope pull request is proved only by the whole mutation gate; its own selection would skip the shards CI owes"
+ },
+ {
+  "id": "linux-lane.proof-receipt-selection-digest",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": " and body.get(\"selection_sha256\") == selection",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a pr-mutations receipt proves only the selection CI computes for the pull request, never a narrower one"
+ },
+ {
+  "id": "linux-lane.proof-receipt-record-selection",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if \"pr-mutations\" in ran:\n        body.update(selection_record(args))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a pr-mutations receipt records the scope and selection its run proved, or none is written"
+ },
+ {
+  "id": "linux-lane.proof-receipt-record-base",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if not args.base:\n        raise Refused(\"pr-mutations needs the --base",
+  "replace": "    if False:\n        raise Refused(\"pr-mutations needs the --base",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a selection means nothing without the base it ran against"
  }
 ]

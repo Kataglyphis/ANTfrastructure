@@ -23,6 +23,20 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — A test fixture can no longer run git in the real checkout
+
+- When `CB="$(_fam_repo ...)"` came back empty under load, `test-renovate-fleet.sh` ran `git -C ""` in the cwd, which is the real hub checkout under `run-tests.sh`. It made a local `main`, committed the deletion of every file, switched `HEAD`, and set `core.bare = true` in the config every worktree shares ([failure](docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
+- `test-harness.sh` puts a `git` shim first on `PATH`. The shim refuses an empty `-C` path, for the suite and its children alike, and `t_summary` fails the suite. A shim, not a function, because suites resolve git with `command -v`.
+- `run-tests.sh` records the starting checkout's `core.bare`, `HEAD` ref and `HEAD` commit, and fails the suite whose report finds them changed.
+- The renovate fixtures (`_init_repo`, `_repo`, `_fam_repo`) fail instead of printing an empty path, `t_git_commit` refuses an empty path, and every single-line fixture-repo assignment in the renovate suites is followed by a `:?` check.
+- `test-harness-guards.sh` runs `git -C ""` and the fleet's `_add_sub` with an empty `CB` inside a stand-in checkout and proves it untouched. `test-run-tests.sh` proves the state check. Recipes `gate-fixture.git-empty-path-refused` and `script-tests.repo-state-checked` drop each guard, and both cases go red.
+
+## 2026-12-17 — A pr-mutations receipt proves only the pull request's own scope
+
+- Since #868 a `pr-mutations` receipt recorded by hand could skip the mutation shards of a pull request whose scope is `full`: CI matched only the receipt's base tree. `--print-scope` now prints `selection_sha256`, the digest of the ids a `--push-range` run proves; `prove-locally.sh` records it with the scope, and `proof_receipt.py record` refuses a `pr-mutations` receipt without both or with a full scope.
+- `ci-proof-receipt.sh` computes the pull request's scope with the base branch's selector over `HEAD^1...HEAD`. On a `full` scope only a full mutation run counts, so the shards run; on `selected` the receipt's digest must match. [`proof-receipts.md` § What CI accepts](docs/proof-receipts.md#what-ci-accepts).
+- Proved with the suite's fixture keys: a matching receipt skips, a narrower receipt on a full-scope pull request and a loosened selector do not. Eight new mutants bite, and all 38 mutants of the four files were proved.
+
 ## 2026-12-17 — The sudo-policy suite runs in seconds
 
 - `test-sudo-policy.sh` took 35 s alone (28 s user CPU) on the build host, so its 24 mutation baselines hit the 300 s entry timeout under the pre-push hook's parallel jobs. Each of its 928 receipt cases loaded the whole `versions.env`; the fixture now copies only the pins its sourced scripts name, and the receipts and cold cases run on shared fixture trees in parallel. Alone it now takes about 2.4 s wall. Every assertion and receipt is kept; no timeout changed.
@@ -34,6 +48,17 @@
 - `linux/scripts/01-core/addon-images.txt` is the one list of add-ons: `build-addon-image.sh`, `ci-image-ref.sh --addon` and `verify_ci_image_refs.py` read it.
 - The `workflow-lint` gate accepts `:latest-<name>` for each listed add-on. It refuses a typo, an arch-suffixed add-on and any other tag, grades a literal `addon:` against the list, and reports a spelled-out add-on ref as a copy.
 - `test-resolve-ci-image.sh` is new, `test-ci-image-ref.sh` has the gate's add-on cases, and a mutant of each new rule bites.
+
+## 2026-12-17 — run-in-ci-image.sh hands a cache volume's whole tree to the run's user
+
+- `hand_volumes_to()` chowned only a named volume's mount root, so entries an earlier root run wrote stayed root-owned; a consumer's uv cache volume then failed with `failed to open file /uv-cache/sdists-v10/.git: Permission denied`. The root container now walks the tree with `find` and changes only what the run's user and group do not own yet, as `uid:gid` ([run-in-ci-image.sh](docs/shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)).
+- `test-proof-workflows.sh` runs the recorded hand-over against a nested tree and a symlink; two mutation recipes restore the root-only chown and drop the owner filter, and both are caught.
+- `test-sccache-pinned-install.sh` took its probes' first line with `head -n 1`; under load the probe's second write met the closed pipe and died before removing its work directory, so the runner failed the suite for a TMPDIR leftover. `sed -n 1p` reads every line.
+
+## 2026-12-17 — The fleet's per-repo budget case no longer races the host
+
+- `test-renovate-fleet.sh` case F16 ran the real `renovate-local.sh` for its two fast repos under a 5 s budget, and under host load a fast repo could outrun it (rc 124). It now runs the fleet beside a stub `renovate-local.sh`: the `slow` repo sleeps six times past the budget and only the budget ends it, while the others exit at once and record that they ran. The budget stays 5 s. The suite drops from about 67 s to 24 s, because an orphaned `sleep 20` no longer holds the captured output.
+- Five runs beside 64 `yes` CPU burners on 32 cores passed. A new recipe, `lib.fleet-per-repo-budget`, drops the `timeout` runner and the case goes red.
 
 ## 2026-12-17 — AccelerANTgine and BeschleunigerBallett build FuzzTest from the hub's module (CON343)
 

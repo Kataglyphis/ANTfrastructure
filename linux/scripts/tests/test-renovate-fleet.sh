@@ -35,7 +35,7 @@ mkdir -p "${FAM}" "${UP}"
 # _fam_repo <parent> <name> <origin url>: a checkout with a manifest the injected report updates.
 _fam_repo() {
   local d
-  d="$(_init_repo "$1/$2")"
+  d="$(_init_repo "$1/$2")" || return 1
   git -C "${d}" remote add origin "$3"
   _plant_file "${d}" pubspec.yaml 'name: fixture\ndependencies:\n  http: 1.1.0\n'
   printf '%s' "${d}"
@@ -44,7 +44,7 @@ _fam_repo() {
 # Same without `origin`, so the repo has no identity; an empty <remote> means no remotes at all.
 _fam_repo_norigin() {
   local d
-  d="$(_init_repo "$1/$2")"
+  d="$(_init_repo "$1/$2")" || return 1
   [ -z "${3:-}" ] || git -C "${d}" remote add "$3" "https://example.invalid/fam/$2.git"
   _plant_file "${d}" pubspec.yaml 'name: fixture\ndependencies:\n  http: 1.1.0\n'
   printf '%s' "${d}"
@@ -64,9 +64,12 @@ _fam_repo "${UP}" hub "${HUB_URL}" >/dev/null
 _fam_repo "${UP}" vendored-only "${ONLY_URL}" >/dev/null
 
 HUB="$(_fam_repo "${FAM}" hub "${HUB_URL}")"
+: "${HUB:?a fixture repo came back empty}"
 # https and ssh spellings of one hub: a fleet keyed on raw urls would count it twice.
 CA="$(_fam_repo "${FAM}" consumer-a "https://example.invalid/fam/consumer-a.git")"
+: "${CA:?a fixture repo came back empty}"
 CB="$(_fam_repo "${FAM}" consumer-b "git@example.invalid:fam/consumer-b.git")"
+: "${CB:?a fixture repo came back empty}"
 # Somebody else's repo in the same directory; (F1) asserts the fleet never runs it.
 _fam_repo "${FAM}" stranger "https://example.invalid/other/stranger.git" >/dev/null
 # ...and the two the fleet cannot PLACE at all.
@@ -81,7 +84,7 @@ _vendor "${CB}" third_party/hub "${UP}/hub" "git@example.invalid:fam/hub.git"
 _fleet() {
   local root="$1"
   shift
-  OUT="$(PATH="${RUN_FLEET_PATH:-${FLEET_PATH}}" PREFLIGHT_PYTHON="${PY_ABS}" \
+  OUT="$(PATH="${FLEET_PATH}" PREFLIGHT_PYTHON="${PY_ABS}" \
          RENOVATE_LOCAL_REPORT="${RUN_FLEET_REPORT:-${A_REPORT}}" \
          RENOVATE_LOCAL_CONFIG="${RUN_FLEET_CONFIG:-${CONFIG}}" \
          bash "${FLEET}" --managers "${RUN_FLEET_MANAGERS:-pub}" "$@" "${root}" 2>&1)"
@@ -363,6 +366,7 @@ DUP_URL="https://example.invalid/dup/hub.git"
 _fam_repo "${DUPFAM}" hub "${DUP_URL}" >/dev/null
 _fam_repo "${DUPFAM}" hub2 "${DUP_URL}" >/dev/null
 DCA="$(_fam_repo "${DUPFAM}" consumer "https://example.invalid/dup/consumer.git")"
+: "${DCA:?a fixture repo came back empty}"
 _fleet "${DCA}" --apply
 t_assert_eq "1" "${RC}" "the run is refused"
 t_assert_contains "${OUT}" "TWO OWN CHECKOUTS OF ONE REPOSITORY" "by name"
@@ -388,11 +392,14 @@ N_HUB="https://example.invalid/n/hub.git"
 N_ZDEP="https://example.invalid/n/zdep.git"
 _fam_repo "${NUP}" hub "${N_HUB}" >/dev/null
 NUZ="$(_fam_repo "${NUP}" zdep "${N_ZDEP}")"
+: "${NUZ:?a fixture repo came back empty}"
 _vendor "${NUZ}" tp/hub "${NUP}/hub" "${N_HUB}"
 _fam_repo "${NFAM}" hub "${N_HUB}" >/dev/null
 NZ="$(_fam_repo "${NFAM}" zdep "${N_ZDEP}")"
+: "${NZ:?a fixture repo came back empty}"
 _vendor "${NZ}" tp/hub "${NUP}/hub" "${N_HUB}"
 NAC="$(_fam_repo "${NFAM}" acon "https://example.invalid/n/acon.git")"
+: "${NAC:?a fixture repo came back empty}"
 _vendor "${NAC}" tp/zdep "${NUZ}" "${N_ZDEP}"
 git -C "${NAC}/tp/zdep" submodule deinit -f tp/hub >/dev/null 2>&1
 t_assert_fails test -e "${NAC}/tp/zdep/tp/hub/.git"
@@ -404,21 +411,30 @@ t_assert_contains "${OUT}" "acon/tp/zdep/tp/hub" "with the path that is missing"
 t_assert_contains "${OUT}" "submodule update --init --recursive" "and what fills it"
 
 t_case "(F16) a per-repo BUDGET, so one repo cannot hold the fleet"
-# `--timeout 5`, not 1, survives a loaded runner; `slow` sleeps 20s either way.
+# A stub renovate-local.sh: `slow` outlasts the 5s budget sixfold and only the budget ends it; the others exit at once.
 SFAM="${WORK}/sfam"
-mkdir -p "${SFAM}"
+SSTUB="${WORK}/fleet-stub"
+SRAN="${WORK}/fleet-stub-ran"
+mkdir -p "${SFAM}" "${SSTUB}"
 for _n in aaa slow zzz; do
   _fam_repo "${SFAM}" "${_n}" "https://example.invalid/s/${_n}.git" >/dev/null
 done
-_slow_git "${WORK}/slow-budget" /sfam/slow 20
-RUN_FLEET_PATH="${WORK}/slow-budget:${FLEET_PATH}" \
-  _fleet "${SFAM}/aaa" --apply --timeout 5
+for _f in "${TESTS_DIR}/.."/*; do
+  [ "${_f##*/}" = renovate-local.sh ] || ln -s "${_f}" "${SSTUB}/"
+done
+cat > "${SSTUB}/renovate-local.sh" <<STUB
+#!/usr/bin/env bash
+dir="\${!#}"
+case "\${dir}" in */slow) exec sleep 30 ;; esac
+printf '%s\n' "\${dir##*/}" >> '${SRAN}'
+STUB
+FLEET="${SSTUB}/renovate-fleet.sh" _fleet "${SFAM}/aaa" --apply --timeout 5
 t_assert_eq "1" "${RC}" "a repo that ran out of time is 'could not complete'"
 t_assert_eq "124" "$(_row_rc slow)" "and its row carries timeout's own rc"
 t_assert_contains "${OUT}" "budget" "said in words as well as a number"
 t_assert_eq "0" "$(_row_rc aaa)" "the repo before it still ran"
 t_assert_eq "0" "$(_row_rc zzz)" "and so did the one after -- the fleet went on"
-t_assert_eq "  http: 1.6.0" "$(_pub "${SFAM}/zzz" 3)" "really ran, not just a row"
+t_assert_eq "aaa zzz" "$(tr '\n' ' ' < "${SRAN}" | sed 's/ $//')" "both really ran, not just a row"
 
 t_case "(F16b) the budget is a number, and turning it off is something you TYPE"
 _fleet "${HUB}" --timeout abc

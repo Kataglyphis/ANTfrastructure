@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # proof_receipt.py and ci-proof-receipt.sh over throwaway repos and keys; not covered: GitHub's own API, runner or ref storage.
 set -u
+# test-deps: docs/scripts/*.py
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 SCRIPTS="${TESTS_DIR}/.."
@@ -50,10 +51,12 @@ _extract() {
   done
 }
 
-# _verify <dir> <receipts-dir> <job> [base-tree]
+# _verify <dir> <receipts-dir> <job> [base-tree] [scope] [selection]
 _verify() {
+  local scope=()
+  [ -z "${5:-}" ] || scope=(--scope "$5" --selection-sha256 "${6:-}")
   out="$(cd "$1" && python3 "${PR}" verify --tree "$(git rev-parse 'HEAD^{tree}')" --job "$3" --base-tree "${4:-}" \
-    --receipts "$2" --signers "${W}/signers" --principal owner 2>&1)"
+    "${scope[@]}" --receipts "$2" --signers "${W}/signers" --principal owner 2>&1)"
   rc=$?
 }
 
@@ -73,7 +76,7 @@ t_assert_eq 1 "$(printf '%s' "${out}" | wc -w)"
 t_case "the same receipt proves no pr-mutations job: it ran no mutant"
 _verify "${R}" "${W}/ok" pr-mutations "$(git -C "${R}" rev-parse 'HEAD^{tree}')"
 t_assert_eq 1 "${rc}"
-t_assert_contains "${out}" "mutations (full, or pr-mutations over this base tree)"
+t_assert_contains "${out}" "mutations (a full run: the pull request's mutation scope is full)"
 
 t_case "a wrong gate list: a PREFLIGHT_ONLY run lacks gates, so the job runs in full"
 P="${W}/partial"; _repo "${P}"
@@ -155,33 +158,61 @@ _extract "${M}" "${W}/mut-r"
 t_assert_no_grep "$(ls -d "${W}/mut-r"/*)/receipt.json" '"mutations"'
 t_assert_grep "$(ls -d "${W}/mut-r"/*)/receipt.json" '"shellcheck"'
 
-t_case "pr-mutations: a full mutation run or the selection over the same base tree proves it, another base does not"
+SEL="$(printf 'ab%.0s' {1..32})"
+t_case "record refuses pr-mutations without the selected scope, the selection digest and the base"
 B="${W}/base"; _repo "${B}"
 basetree="$(git -C "${B}" rev-parse 'HEAD^{tree}')"
 printf 'y\n' > "${B}/y.txt"; t_git_commit "${B}"
 _record "${B}" --gate=pr-mutations --base origin/develop
-_extract "${B}" "${W}/base-r"
-_verify "${B}" "${W}/base-r" pr-mutations "${basetree}"
-t_assert_eq 0 "${rc}"
-_verify "${B}" "${W}/base-r" pr-mutations "$(git -C "${B}" rev-parse 'HEAD^{tree}')"
 t_assert_eq 1 "${rc}"
-t_assert_contains "${out}" "mutations (full, or pr-mutations over this base tree)"
+t_assert_contains "${out}" "pr-mutations needs --scope selected and the --selection-sha256"
+_record "${B}" --gate=pr-mutations --base origin/develop --scope full --selection-sha256 "${SEL}"
+t_assert_eq 1 "${rc}" "a full scope is proved only by the whole mutation gate"
+_record "${B}" --gate=pr-mutations --scope selected --selection-sha256 "${SEL}"
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" "pr-mutations needs the --base"
+t_assert_eq "" "$(git -C "${B}" for-each-ref refs/proofs/)"
+
+t_case "pr-mutations: its selection over the same base tree proves a selected scope; another base, selection or a full scope does not"
+_record "${B}" --gate=pr-mutations --base origin/develop --scope selected --selection-sha256 "${SEL}"
+t_assert_eq 0 "${rc}" "${out}"
+_extract "${B}" "${W}/base-r"
+_verify "${B}" "${W}/base-r" pr-mutations "${basetree}" selected "${SEL}"
+t_assert_eq 0 "${rc}" "${out}"
+_verify "${B}" "${W}/base-r" pr-mutations "$(git -C "${B}" rev-parse 'HEAD^{tree}')" selected "${SEL}"
+t_assert_eq 1 "${rc}"
+t_assert_contains "${out}" "mutations (full, or pr-mutations of selection ababababab"
+_verify "${B}" "${W}/base-r" pr-mutations "${basetree}" selected "$(printf 'cd%.0s' {1..32})"
+t_assert_eq 1 "${rc}" "a narrower selection than the pull request's"
+_verify "${B}" "${W}/base-r" pr-mutations "${basetree}" full "${SEL}"
+t_assert_eq 1 "${rc}" "a full-scope pull request needs the whole mutation gate"
+t_assert_contains "${out}" "mutations (a full run: the pull request's mutation scope is full)"
+_verify "${B}" "${W}/base-r" pr-mutations "${basetree}"
+t_assert_eq 1 "${rc}" "no scope given is a full scope"
 _record "${B}" --gate=mutations
 rm -rf "${W}/base-r"; _extract "${B}" "${W}/base-r"
-_verify "${B}" "${W}/base-r" pr-mutations "$(git -C "${B}" rev-parse 'HEAD^{tree}')"
-t_assert_eq 0 "${rc}"
+_verify "${B}" "${W}/base-r" pr-mutations "$(git -C "${B}" rev-parse 'HEAD^{tree}')" full
+t_assert_eq 0 "${rc}" "a full mutation run proves a full scope"
 
 # --- the CI wrapper over GitHub's merge commit ---
 
-# _pr <dir> <path> [content]: develop with the scripts, a branch writing path, GitHub's merge commit checked out.
-_pr() {
-  _repo "$1"
-  local base head
-  base="$(git -C "$1" rev-parse HEAD)"
-  mkdir -p "$(dirname "$1/$2")"; printf '%s\n' "${3:-x}" > "$1/$2"; t_git_commit "$1"
-  head="$(git -C "$1" rev-parse HEAD)"
+# _merge <dir> <base>: check out GitHub's merge commit of HEAD into base.
+_merge() {
   git -C "$1" -c user.email=t@t -c user.name=t checkout -q --detach \
-    "$(git -C "$1" -c user.email=t@t -c user.name=t commit-tree "${head}^{tree}" -p "${base}" -p "${head}" -m merge)"
+    "$(git -C "$1" -c user.email=t@t -c user.name=t commit-tree 'HEAD^{tree}' -p "$2" -p HEAD -m merge)"
+}
+
+# _pr <dir> <path> [content] [<path> <content>]...: develop with the scripts, a branch writing each path, its merge commit checked out.
+_pr() {
+  local d="$1" base; shift
+  _repo "${d}"
+  base="$(git -C "${d}" rev-parse HEAD)"
+  while [ "$#" -gt 0 ]; do
+    mkdir -p "$(dirname "${d}/$1")"; printf '%s\n' "${2:-x}" > "${d}/$1"
+    shift; [ "$#" -eq 0 ] || shift
+  done
+  t_git_commit "${d}"
+  _merge "${d}" "${base}"
 }
 
 STUB="$(t_mktemp -d)"
@@ -240,8 +271,7 @@ _record "${SC}" "${ALL[@]}" "${EXTRAS[@]}"
 git -C "${SC}" push -q origin 'refs/proofs/*:refs/proofs/*'
 sbase="$(git -C "${SC}" rev-parse 'HEAD^1')"
 printf 'z\n' > "${SC}/z.txt"; t_git_commit "${SC}"
-git -C "${SC}" checkout -q --detach \
-  "$(git -C "${SC}" -c user.email=t@t -c user.name=t commit-tree 'HEAD^{tree}' -p "${sbase}" -p HEAD -m merge)"
+_merge "${SC}" "${sbase}"
 _wrap "${SC}" preflight
 t_assert_eq "proved=false" "$(cat "${W}/output")"
 t_assert_contains "${out}" "no receipt for tree"
@@ -269,6 +299,56 @@ git -C "${LC}" push -q origin 'refs/proofs/*:refs/proofs/*'
 _wrap "${LC}" preflight
 t_assert_eq "proved=false" "$(cat "${W}/output")"
 t_assert_contains "${out}" "gates without a valid receipt"
+
+DOCS="${TESTS_DIR}/../../../docs/scripts"
+# _selector_pr <dir> <path> <content>...: _pr whose develop carries the hub's mutation selector and one recipe on src/a.sh.
+_selector_pr() {
+  mkdir -p "$1/docs/scripts/mutations.d" "$1/src"
+  cp "${DOCS}"/*.py "$1/docs/scripts/"
+  printf 'GUARD=on\n' > "$1/src/a.sh"
+  printf 'grep -q GUARD=on src/a.sh\n' > "$1/src/test-a.sh"
+  printf '[{"id": "probe.a", "target": "src/a.sh", "find": "GUARD=on", "replace": "GUARD=off", "test": "bash src/test-a.sh", "why": "probe"}]\n' \
+    > "$1/docs/scripts/mutations.d/src__a.sh.json"
+  _pr "$@"
+}
+
+# _hand_receipt <dir>: a pr-mutations receipt recorded by hand from the selection the tree's own selector prints.
+_hand_receipt() {
+  local printed
+  printed="$(cd "$1" && PYTHONDONTWRITEBYTECODE=1 python3 docs/scripts/verify_mutations.py --root . \
+    --manifest docs/scripts/mutations.d --push-range 'HEAD^1...HEAD' --print-scope)"
+  _record "$1" --gate=pr-mutations --base 'HEAD^1' --scope selected \
+    --selection-sha256 "$(sed -n 's/^selection_sha256=//p' <<< "${printed}")"
+  git -C "$1" push -q origin 'refs/proofs/*:refs/proofs/*'
+}
+
+t_case "pr-mutations: a receipt of the pull request's own selection skips the job's steps"
+MS="${W}/ci-selected"; _selector_pr "${MS}" src/a.sh 'GUARD=on # edit'
+_hand_receipt "${MS}"
+t_assert_eq 0 "${rc}" "${out}"
+_wrap "${MS}" pr-mutations
+t_assert_eq "proved=true" "$(cat "${W}/output")" "${out}"
+
+t_case "pr-mutations: a narrower receipt on a full-scope pull request does not skip the shards"
+MF="${W}/ci-full"; _selector_pr "${MF}" src/a.sh 'GUARD=on # edit' unknown.toml x
+_hand_receipt "${MF}"
+t_assert_eq 0 "${rc}" "${out}"
+_wrap "${MF}" pr-mutations
+t_assert_eq "proved=false" "$(cat "${W}/output")"
+t_assert_contains "${out}" "the pull request's mutation scope is full"
+_record "${MF}" --gate=mutations
+git -C "${MF}" push -q origin 'refs/proofs/*:refs/proofs/*'
+_wrap "${MF}" pr-mutations
+t_assert_eq "proved=true" "$(cat "${W}/output")" "a full mutation run proves a full scope"
+
+t_case "pr-mutations: a pull request that loosens its selector is scoped by the base branch's copy"
+ML="${W}/ci-loose-scope"; _selector_pr "${ML}" src/a.sh 'GUARD=on # edit' docs/scripts/mutation_scope.py \
+  "$(sed "s/print(f\"scope={'full' if scope.full else 'selected'}\")/print(\"scope=selected\")/" "${DOCS}/mutation_scope.py")"
+t_assert_contains "$(cat "${ML}/docs/scripts/mutation_scope.py")" 'print("scope=selected")'
+_hand_receipt "${ML}"
+_wrap "${ML}" pr-mutations
+t_assert_eq "proved=false" "$(cat "${W}/output")"
+t_assert_contains "${out}" "the pull request's mutation scope is full"
 
 t_case "an owner with no signing key on GitHub falls back to the full run"
 : > "${W}/gh-keys"

@@ -161,6 +161,7 @@ t_assert_eq "# lock-before" "$(cat "${M11}/uv.lock")" "the lock keeps its bytes"
 
 t_case "(M12) report: cargo's dry run counts changed entries, not its index line"
 M12="$(_cargo_repo m12)"
+: "${M12:?a fixture repo came back empty}"
 M12_REPORT="${WORK}/m12.json"
 _lock_report "${M12_REPORT}" cargo Cargo.toml
 _dry "$(_dry_stubs m12 cargo 0 "${CARGO_DRY}")" "${M12}" "${M12_REPORT}" --managers cargo
