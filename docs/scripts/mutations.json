@@ -77708,8 +77708,8 @@
  {
   "id": "packaging.esp-addon-smoke-runtime-user",
   "target": "linux/Dockerfile.esp",
-  "find": "USER kataglyphis",
-  "replace": "USER root",
+  "find": "USER kataglyphis\nRUN bash /tmp/smoke/smoke-esp-image.sh",
+  "replace": "USER root\nRUN bash /tmp/smoke/smoke-esp-image.sh",
   "test": "bash linux/scripts/tests/test-addon-image.sh",
   "why": "A firmware lane runs its tools as the runtime user, so the smoke must prove that uid 1001 can run them."
  },
@@ -84397,6 +84397,126 @@
   "why": "the dry run shows the pinned child each arch builds from, so a wrong pin shows before a build"
  },
  {
+  "id": "addon-closure.core-dir-required",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "        if core_dir.startswith(BAKED):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "TR_CORE_DIR under /opt/scripts reads :latest's baked libraries, the exit 127 of :latest-esp"
+ },
+ {
+  "id": "addon-closure.lib-must-be-mounted",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "        if self.provided.get(path) == repo:\n",
+  "replace": "        if True:\n",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "a library or pin the script reads must be mounted from this checkout, under its own name"
+ },
+ {
+  "id": "addon-closure.transitive-libs",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "                self.script(f\"{core_dir}/{name}\", lib)",
+  "replace": "                pass",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "a pin file that a mounted library reads (versions.env) is part of the closure"
+ },
+ {
+  "id": "addon-closure.child-stage-inherits",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "parent.published if parent else",
+  "replace": "False if parent else",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "a smoke stage built FROM the add-on stage runs on the same stale parent"
+ },
+ {
+  "id": "addon-closure.comments-dropped",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": " and not line.lstrip().startswith(\"#\")",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "a file named only in a comment is not read, so the gate must not demand it"
+ },
+ {
+  "id": "addon-closure.baked-env",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "        if value.startswith(BAKED):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "an env value naming /opt/scripts points the script at the parent's baked copy"
+ },
+ {
+  "id": "addon-closure.baked-entry",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "        if entry.startswith(BAKED):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "running a script from /opt/scripts runs the parent's copy, not this checkout's"
+ },
+ {
+  "id": "addon-closure.baked-source",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "            if BAKED_SOURCE_RE.search(line):\n",
+  "replace": "            if False:\n",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "a literal source of /opt/scripts reads the parent's copy"
+ },
+ {
+  "id": "addon-closure.empty-refused",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "    if not total:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "a scan that grades no RUN proves nothing, so it refuses"
+ },
+ {
+  "id": "addon-closure.sibling-required",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "sibling.is_file() and self.need(f\"{here}/{name}\", sibling, str(rel))",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "a sibling library a script sources must be copied or mounted beside it"
+ },
+ {
+  "id": "addon-closure.only-latest",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "    return resolved.endswith(\":latest\")",
+  "replace": "    return True",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "a chain stage reads its own fresh /opt/scripts, so only the published :latest is in scope"
+ },
+ {
+  "id": "addon-closure.hub-scripts-bundle",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "        elif kv[\"from\"] in bundles:\n",
+  "replace": "        elif False:\n",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "the add-ons mount their installers from the staged hub-scripts closure, which the gate must follow"
+ },
+ {
+  "id": "addon-closure.unseen-entry-fails",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "            walk.problems.append(f\"{where}: runs {entry}, which no context or hub-scripts mount provides, so it cannot be followed\")\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "a script the gate cannot resolve is a script it cannot grade, so it fails loudly"
+ },
+ {
+  "id": "addon-closure.default-core-dir",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "path.rsplit(\"/\", 2)[0] + \"/01-core\"",
+  "replace": "\"/opt/unmounted\"",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "unset, the installer reads 01-core beside its own directory, which the gate must follow to the mounted files"
+ },
+ {
+  "id": "addon-closure.hub-scripts-alias",
+  "target": "linux/scripts/verify_addon_script_closure.py",
+  "find": "                bundles[frm[2]] = bundles[\"hub-scripts\"]\n",
+  "replace": "                pass\n",
+  "test": "bash linux/scripts/tests/test-addon-script-closure.sh",
+  "why": "the add-ons mount the closure through a FROM hub-scripts alias, as Dockerfile.sdk does"
+ },
+ {
   "id": "renovate.submodule-group-excludes-hub",
   "target": "default.json",
   "find": "\"matchPackageNames\": [\"!/github",
@@ -84427,5 +84547,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
   "why": "a submodule outside third_party was never asked to join the group"
+ },
+ {
+  "id": "lib.addon-esp-installs-as-root",
+  "target": "linux/Dockerfile.esp",
+  "find": "USER root\n# espup's",
+  "replace": "# espup's",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": ":latest ends as uid 1001, which cannot create /opt/esp32, so the install must switch to root"
  }
 ]

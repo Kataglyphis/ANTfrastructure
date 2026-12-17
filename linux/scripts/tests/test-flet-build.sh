@@ -252,12 +252,12 @@ t_assert_contains "$(cat "${_W}/root/android/.flet-build-off")" ".android-payloa
 # --- image wiring ---
 _ADDON_STAGE="$(sed -n '/^FROM \${SOURCE_IMAGE} AS android$/,/^FROM /p' "${ADDONF}")"
 
-t_case "the add-on runs the installer before the emulator, with every file it reads bound in"
-_FB_AT="$(grep -n 'install-flet-build.sh,target' <<< "${_ADDON_STAGE}" | head -1 | cut -d: -f1)"
-_EMU_AT="$(grep -n 'install-android-emulator.sh,target' <<< "${_ADDON_STAGE}" | head -1 | cut -d: -f1)"
+t_case "the add-on runs the installer before the emulator, with every file it reads in its script closure"
+_FB_AT="$(grep -n 'bash /android-scripts/06-packaging/install-flet-build.sh' <<< "${_ADDON_STAGE}" | head -1 | cut -d: -f1)"
+_EMU_AT="$(grep -n 'bash /android-scripts/06-packaging/install-android-emulator.sh' <<< "${_ADDON_STAGE}" | head -1 | cut -d: -f1)"
 t_assert_ok test "${_FB_AT:-99999}" -lt "${_EMU_AT:-0}"
-for _f in flet-build-toolchain.py flet-build-shim.py flet-build.requirements.txt flet-build-android-wheels.requirements.txt; do
-  t_assert_contains "${_ADDON_STAGE}" "source=linux/scripts/06-packaging/${_f},target=/tmp/fb/${_f},ro"
+for _f in install-flet-build.sh flet-build-toolchain.py flet-build-shim.py flet-build.requirements.txt flet-build-android-wheels.requirements.txt; do
+  t_assert_contains "$(cat "${TESTS_DIR}/../script-closures/android-addon.txt")" "06-packaging/${_f}|06-packaging/${_f}"
 done
 
 t_case "the image names the caches the warm build filled"

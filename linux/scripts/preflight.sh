@@ -34,7 +34,7 @@ export PYTHONUTF8=1
 : "${PREFLIGHT_ONLY:=}"
 : "${PREFLIGHT_SKIP:=}"
 
-KNOWN_SLUGS=(crlf-guard crlf-blobs shellcheck stdout-returns copy-coverage context-paths critical-fixes patch-integrity code-dupes artifact-parity \
+KNOWN_SLUGS=(crlf-guard crlf-blobs shellcheck stdout-returns copy-coverage addon-closure context-paths critical-fixes patch-integrity code-dupes artifact-parity \
              arg-consistency version-snapshot mirror-consistency runtime-paths env-knobs \
              dockerfile-lint workflow-lint python-lint python-types secret-scan android-parity script-tests acl-pin stage-graph \
              pkg-names \
@@ -166,6 +166,7 @@ run_check shellcheck "shellcheck gate"            bash linux/scripts/lint-shell.
 # 2. log() on fd 1 glues log lines onto a $(f) value; every /opt/scripts path is COPY'd into its image.
 run_check stdout-returns "stdout-as-return-value" ${PREFLIGHT_PYTHON} linux/scripts/verify_stdout_returns.py
 run_check copy-coverage "script COPY coverage"    ${PREFLIGHT_PYTHON} linux/scripts/verify_script_copy_coverage.py
+run_check addon-closure "add-on script closure"   ${PREFLIGHT_PYTHON} linux/scripts/verify_addon_script_closure.py
 # 2b. Every COPY/mount source still exists in its build context.
 run_check context-paths "Dockerfile context paths" ${PREFLIGHT_PYTHON} linux/scripts/verify_dockerfile_context_paths.py
 
