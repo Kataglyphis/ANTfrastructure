@@ -27,7 +27,7 @@ For an already closed direct owned-wrapper run, use `python3 linux/scripts/local
 | Preserve current producer states in handoffs | `local-proof/checkpoint-proof-runs.py` |
 | Extract and seal full preflight output | `local-proof/extract-preflight-mutator.py`, `seal-complete-preflight.py`, `complete-preflight-receipt.py`, `complete-direct-preflight.py`; these retain the canonical `seal-mutation-unit.py` boundary |
 | Validate, commit and seal an exact source patch | `local-proof/seal-source-proof.py`, `launch-source-commit.py`, `seal-source-commit.py`; `docs-commit-profile.py` handles Markdown-only changes |
-| Apply reviewed exact edits or archive whole changelog dates | `local-proof/apply-anchored-edits.py`, `archive-changelog-date.py` |
+| Apply reviewed edits or archive changelog through a date | `local-proof/apply-anchored-edits.py`, `archive-changelog-date.py` |
 | Preserve independent committed consumer trees | `preserve-consumer-sources.py --checkouts DIR --plan PLAN --directory NEW_DIR` |
 | Preserve exact staged consumer files and gitlinks over an explicit base | `preserve-consumer-sources.py --working-source ROOT --destination NEW_CHECKOUT --directory NEW_PROOF --revision FULL_SHA` |
 | Inspect frozen Git roots and failed source checks | `local-proof/inspect-preserved-roots.py`, `audit-failed-source-check.py` |

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "host.changelog-archive-newest-first",
+  "target": "linux/scripts/local-proof/archive-changelog-date.py",
+  "find": "    ordered = sorted(moved, key=section_date, reverse=True)\n",
+  "replace": "    ordered = moved\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k changelog_archive",
+  "why": "an interleaved cut would archive its sections in file order, not newest date first"
+ },
+ {
+  "id": "host.changelog-archive-release-stays",
+  "target": "linux/scripts/local-proof/archive-changelog-date.py",
+  "find": "    return date is not None and date <= through\n",
+  "replace": "    return (date or '0000') <= through\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k changelog_archive",
+  "why": "a `## [x.y.z]` release section would leave the root that publish-github-release.sh reads"
+ },
+ {
+  "id": "host.changelog-archive-verify-sections",
+  "target": "linux/scripts/local-proof/archive-changelog-date.py",
+  "find": "    if want != have:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k changelog_archive",
+  "why": "a lost or reworded section would pass the cut's own check"
+ },
+ {
+  "id": "host.changelog-archive-verify-root",
+  "target": "linux/scripts/local-proof/archive-changelog-date.py",
+  "find": "    if any(archived(section, through) for section in after_root):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k changelog_archive",
+  "why": "a section left behind in the root would pass the cut's own check"
+ },
+ {
+  "id": "host.changelog-archive-verify-order",
+  "target": "linux/scripts/local-proof/archive-changelog-date.py",
+  "find": "    if None in dates or max(dates) > through or dates != sorted(dates, reverse=True):\n",
+  "replace": "    if None in dates or max(dates) > through:\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k changelog_archive",
+  "why": "a misordered archive would pass the cut's own check"
+ }
+]
