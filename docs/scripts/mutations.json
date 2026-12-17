@@ -84755,5 +84755,13 @@
   "replace": "# espup's",
   "test": "bash linux/scripts/tests/test-addon-image.sh",
   "why": ":latest ends as uid 1001, which cannot create /opt/esp32, so the install must switch to root"
+ },
+ {
+  "id": "lib.addon-esp-native-build-mode",
+  "target": "linux/Dockerfile.esp",
+  "find": " BUILD_MODE=native \\\n",
+  "replace": " \\\n",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": ":latest ships ENV BUILD_MODE=cross, which makes the esp installer skip every toolchain"
  }
 ]
