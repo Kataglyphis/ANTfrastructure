@@ -3,6 +3,8 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# Git Bash resolves the real Windows pwsh.exe ahead of the suite's stub, so its interop cases fail there for the host's sake.
+t_skip_unless "a Linux shell, where the suite's pwsh.exe stub shadows the real one" sh -c '[ "$(uname -s)" = Linux ]'
 RUNNER="${TESTS_DIR}/../wsl-quality.sh"
 
 _expect_rejected() {

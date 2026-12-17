@@ -29,6 +29,7 @@
 - `Build-Buildkit.ps1 -CanaryTarget <target> -CanaryTag <diag- tag>` solves only that target, from the existing stage images, to a `diag-` tag. Every other solve is skipped, so no stage tag is replaced; publish gates still run. `Assert-BkCanaryArgs` refuses a target without a tag, a tag without a target, and a tag outside `docker.io/local/kataglyphis:diag-*`. This is the live form of the OpenCV teardown canary in `docs/windows-build-lanes.md`, whose old command named a target that no longer exists.
 - Fixed: `-NoCacheStage` crashed on every Dockerfile with cache mounts, such as `Dockerfile.media-builder`. `Get-BkFreshRunArguments` read `$script:BkFreshRunId` before anything set it, which StrictMode turns into an error, so a fresh run of one media stage never started. It now mints the id on first use.
 - `windows/scripts/tests/BuildKit.TeardownCanary.Tests.ps1` covers the routing, the guard and the fresh-run id; its three mutation cases each go red when their fix is reverted.
+- `test-wsl-quality.sh` now skips on Git Bash (`t_skip_unless` a Linux shell). There Windows resolves the real `pwsh.exe` ahead of the suite's stub, so its interop cases failed for the host's sake and blocked every pre-push from Git Bash that selected it. It still runs in full under WSL and Linux.
 - Not changed: the shim patch and its gate. The canary is how a later change proves whether they are still needed.
 
 
