@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — The LLVM assembler probe fetches only pinned, verified sources
+
+- `Test-LlvmAssemblers.ps1` no longer downloads ORT's and KleidiAI's tarballs unchecked. It clones ORT through `Invoke-OrtSourceClone` at `ONNXRUNTIME_WINDOWS_SOURCE_COMMIT`, and takes KleidiAI through the new `Save-OrtKleidiaiArchive`, which checks the SHA1 in that tree's `cmake/deps.txt`. `Dockerfile.probe` mounts `tool-pins.env` for the mirror fallback ([probe](docs/windows-diagnostic-probes.md#test-llvmassemblersps1)).
+- `Get-OrtDepsRow`, `Get-OrtKleidiaiDepsEntry` and `Assert-OrtDependencyArchiveSha1` move from `Build-OnnxFromSource.ps1` into `WindowsSourceBuild.Common.psm1`, so the build and the probe share one checked fetch.
+- `SourceBuild.OrtKleidiai.Tests.ps1` fails when the probe calls a raw downloader, skips either pinned helper, or keeps a mismatched archive.
+
 ## 2026-12-17 — AccelerANTgine and BeschleunigerBallett build FuzzTest from the hub's module (CON343)
 
 - AccelerANTgine #56 and BeschleunigerBallett #105 adopt `cmake/KataglyphisFuzzTest.cmake`: one ctest-registered `fuzzTestSuite` each, the consumers' own FuzzTest blocks, header overlays and force-includes gone, and `fuzz.yml` one `uses:` of the hub's reusable lane. Both pin a hub `develop` commit with the Abseil floor and FuzzTest `main` `9a8a0332`, with `branch = main` in `.gitmodules`.

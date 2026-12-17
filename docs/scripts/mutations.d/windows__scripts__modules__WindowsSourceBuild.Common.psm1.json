@@ -454,5 +454,13 @@
   "replace": "& { & cmd /c",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
   "why": "the ClangCL toolset then compiles and links with VS's own LLVM."
+ },
+ {
+  "id": "windows-lane.kleidiai-archive-sha1-checked",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    $sha1 = Assert-OrtDependencyArchiveSha1 -Path $Destination -Expected $entry.Sha1 -FailureMessage {",
+  "replace": "    $sha1 = $entry.Sha1; $null = {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtKleidiai.Tests.ps1 -ResultFile logs/code-quality/ort-kleidiai-fetch-mutation.json",
+  "why": "a KleidiAI tarball that is not ORT's pinned one would be built and probed unchecked"
  }
 ]
