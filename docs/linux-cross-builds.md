@@ -158,34 +158,38 @@ Standalone single-stage rebuild commands:
 
 ### `--no-push` full chains: FIXED 2026-08-30 via local OCI-layout handoff
 
-**History worth keeping:** on this host builds run on BuildKit's **OCI worker**,
-which has its own image store. `nerdctl build -t` loads results into
-**containerd's** store — which the next build's `FROM` never consults. The
-mutable parent tag resolved against the **registry**, so every downstream stage
-of a `--no-push` chain silently built on the last PUSHED parent, not the one
-just built (two full runs were lost to sdk stages compiled on a months-old
-compiler before the digest trail exposed it — the freshly built compiler had
-`/opt/gcc-16.2.0`, the sdk image it "inherited from" had `/opt/gcc-16.1.0`).
+BuildKit's OCI worker has its own image store, and `nerdctl build -t` loads
+results into containerd's, which the next `FROM` never reads. A `--no-push`
+child built on the last pushed parent, which lost two full runs.
 
-**The fix (cross-stage-build.sh, 2026-08-30), mirroring the runtime lane's
-proven mechanism:** on `--no-push` chains every stage built locally is exported
-to an OCI layout (`export_image_to_oci_layout` from context-management.sh) at
-`${CROSS_CONTEXT_ROOT:-~/.cache/opencode/cross-stage-contexts}/cross-flow.*/<stage>-<arch>`,
-and each child's parent resolution appends
-`--build-context <parent-tag>=oci-layout://<dir>` so its FROM resolves to the
-image THIS RUN built. The android image is additionally exported to
-`<workdir>/android-artifacts-<arch>` and handed to the runtime lane as
-`ARTIFACT_CONTEXT_ROOT` (mode `oci`), so the no-push package build copies from
-the locally-built android, not the registry. The workdir is minted once per run
-and reclaimed on exit (age-based sweep for killed runs). The multi-stage
-refusal guard now allows full chains (from base) and only refuses mid-chain
-resumes (`--from-stage` after base), which cannot serve the missing prefix.
-Opt-outs: `CROSS_LOCAL_CONTEXT_HANDOFF=0` (reverts to the refusal) and
-`CROSS_NO_PUSH_FORCE=1`. Mechanism proven on the live host 2026-08-30 with a
-two-stage test build: stage B's FROM resolved from the exported layout
-(`--pull=false`, content marker verified), never the registry.
-`CROSS_CONTEXT_ROOT` is free space ~= the built stages' aggregate size (media +
-android are multi-GB) — transient, deleted at chain exit.
+So each stage of a `--no-push` chain is exported as an OCI layout to
+`${CROSS_CONTEXT_ROOT:-~/.cache/opencode/cross-stage-contexts}/cross-flow.*/<stage>[-<arch>]`.
+The child gets `--build-context <parent-tag>=oci-layout://<dir>`. The runtime
+lane reads android's layout as `ARTIFACT_CONTEXT_ROOT=<workdir>/android`. The
+workdir is removed on exit, or swept after a killed run.
+A mid-chain resume (`--from-stage` after base) is refused, as it has no prefix
+to serve. Opt-outs: `CROSS_LOCAL_CONTEXT_HANDOFF=0` and `CROSS_NO_PUSH_FORCE=1`.
+
+#### The handoff layouts' lifetime
+
+A layout weighs its image's blobs, not the unpacked size `nerdctl images` shows.
+`01-core/cross-handoff-lifetime.sh` keeps it only while a stage of the run reads it:
+
+- Its readers are the enabled children whose parent edge names it: every target
+  arch's for a shared parent, its own arch's for a per-arch one. The runtime
+  lane reads android's.
+- A stage marks its build done, then removes its parent's layout once no reader
+  is left, before its own export.
+- A layout nobody reads is not written. riscv64's flutter is one: the package
+  build takes its engine by tag (`FLUTTER_ENGINE_FROM`).
+- `build-cross-stage.sh` has no stage range, so every layout counts as read.
+
+Two checks refuse instead of failing mid-`tar`. Before a no-push build, free
+space plus the parent layout it releases must cover the parent's blobs, the
+floor of the child's export (`FORCE_LOW_DISK=1` builds anyway). Before the
+export, free space must cover the child's blobs. Neither sizes the build's own
+growth; the [pre-stage gate](build-cache-tiers.md#323-the-pre-stage-gate-aims-at-the-measured-need)
+does.
 
 ### The flow that is correct today: push mode, manifest last
 

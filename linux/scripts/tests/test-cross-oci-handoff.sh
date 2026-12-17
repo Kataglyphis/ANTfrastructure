@@ -148,14 +148,18 @@ _ctx_producer="$(sed -n '/^cross_stage_context_dir() {/,/^}/p' \
   "${TESTS_DIR}/../01-core/cross-stage-build.sh")"
 _ctx_consumer="$(sed -n '/^runtime_artifact_context_dir() {/,/^}/p' \
   "${TESTS_DIR}/../01-core/context-management.sh")"
+# The runtime lane's root as build-cross-chain.sh composes it, so a second android copy cannot creep back.
+_art_root_line="$(grep -m1 -e '_art_root="${CROSS_CONTEXT_WORKDIR}' "${CHAIN}" | sed 's/^ *//')"
+t_assert_contains "${_art_root_line}" '_art_root="${CROSS_CONTEXT_WORKDIR}/android"'
 _both="$(bash -c '
   set -u
   cross_ensure_local_context_workdir() { return 0; }
   CROSS_CONTEXT_WORKDIR=/wd
   '"${_ctx_producer}"'
   '"${_ctx_consumer}"'
-  ARTIFACT_CONTEXT_ROOT="${CROSS_CONTEXT_WORKDIR}/android-artifacts"
-  printf "%s\n%s\n" "$(cross_stage_context_dir android-artifacts arm64)" \
+  '"${_art_root_line}"'
+  ARTIFACT_CONTEXT_ROOT="${_art_root}"
+  printf "%s\n%s\n" "$(cross_stage_context_dir android arm64)" \
                     "$(runtime_artifact_context_dir arm64)"' 2>/dev/null)"
 t_assert_eq "$(printf '%s' "${_both}" | head -1)" "$(printf '%s' "${_both}" | tail -1)" \
   "producer and consumer must name the same directory"
