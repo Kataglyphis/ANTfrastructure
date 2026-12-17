@@ -90,7 +90,7 @@ every clang-cl build of the chain uses.
 
 | Upstream | Change | Local file | Status | Next step |
 | --- | --- | --- | --- | --- |
-| [ROCm/AMDMIGraphX](https://github.com/ROCm/AMDMIGraphX), `MIGRAPHX_WINDOWS_COMMIT` | explicit zero pads kept before max pooling | `shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch` (fatal) | not filed, grade A; `develop` still folds pads into max pooling | draft PR first: a silent wrong result |
+| [ROCm/AMDMIGraphX](https://github.com/ROCm/AMDMIGraphX), `MIGRAPHX_WINDOWS_COMMIT` | explicit zero pads kept before max pooling | `shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch` (fatal) | fixed upstream: merged as [#5537](https://github.com/ROCm/AMDMIGraphX/pull/5537) after the `rocm-10.2` tag. The Linux copy matches #5537; this copy has older test hunks | drop after the ROCm bump that carries #5537; until then, take the Linux copy's test hunks |
 | MIGraphX | a `CMakeLists.txt` for the sqlite amalgamation | `build/Build-MigraphxFromSource.ps1:66-76` | local | keep local |
 | [ROCm/TheRock](https://github.com/ROCm/TheRock), `ROCM_WINDOWS_RELEASE` | `nlohmann_jsonConfig.cmake` shim drops a missing `.natvis` | `modules/WindowsMigraphx.Common.psm1:338-360` | not filed | file issue: packaging bug |
 | TheRock | rocm-cmake from source; MLIR and CK off | `build/Build-MigraphxFromSource.ps1:85-152` | not filed | file issue: the dist lacks `rocm_add_version_resource` and rocMLIR |
