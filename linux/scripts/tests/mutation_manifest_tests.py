@@ -14,7 +14,7 @@ from pathlib import Path
 HUB = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(HUB / "docs/scripts"))
 M = importlib.import_module("mutation_manifest")
-PUSH = importlib.import_module("mutation_push")
+SCOPE = importlib.import_module("mutation_scope")
 
 
 def recipe(rid: str, target: str) -> dict[str, str]:
@@ -130,14 +130,15 @@ class ManifestTests(unittest.TestCase):
         legacy = [recipe("x.a", "a.sh"), recipe("x.b", "b.sh")]
         self.split_repo(legacy)
         rows = M.load(str(self.frag))
-        self.assertEqual(PUSH.select_push(rows, ["base...HEAD"], str(self.tree), str(self.frag)), [])
+        split = SCOPE.push_scope(rows, ["base...HEAD"], str(self.tree), str(self.frag))
+        self.assertEqual((split.entries, split.full_reason), ([], ""), "a fragment is the manifest, not an unknown path")
         self.git("branch", "-f", "base", "HEAD")
         M.save(str(self.frag), [*legacy, recipe("x.b2", "b.sh")])
         self.git("add", "-A")
         self.git("commit", "-qm", "new recipe")
         rows = M.load(str(self.frag))
-        picked = PUSH.select_push(rows, ["base...HEAD"], str(self.tree), str(self.frag))
-        self.assertEqual([e["id"] for e in picked], ["x.b2"])
+        picked = SCOPE.push_scope(rows, ["base...HEAD"], str(self.tree), str(self.frag))
+        self.assertEqual(([e["id"] for e in picked.entries], picked.full_reason), (["x.b2"], ""))
 
     def test_the_real_manifest_loads_and_counts(self) -> None:
         rows = M.load(M.default_manifest())

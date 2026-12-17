@@ -108,8 +108,9 @@ jobs:
 
   # The mutations slug (docs/scripts/verify_mutations.py) in twelve shards. See docs/mutation-gate.md#the-mutation-gate-in-ci-sharded
   mutations:
-    # A pull request proves only its own entries, in pr-mutations.
-    if: github.event_name != 'pull_request'
+    # On a pull request only when its scope fails open: docs/mutation-gate.md#the-pull-request-check
+    needs: [pr-mutations]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-mutations.outputs.scope == 'full') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -159,6 +160,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    outputs:
+      scope: ${{ steps.receipt.outputs.proved == 'true' && 'receipt' || steps.scope.outputs.scope }}
     steps:
       # The range below needs the base branch and its history beside the merge commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -193,6 +196,14 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ steps.python.outputs.version }}
+      # A failed selection prints scope=full, like a core file or an unknown path: the shards then prove every entry.
+      - name: Mutation scope of the pull request
+        id: scope
+        if: steps.receipt.outputs.proved != 'true'
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 docs/scripts/verify_mutations.py --push-range "origin/${BASE_REF}...HEAD" --print-scope | tee -a "${GITHUB_OUTPUT}"
       # The shards' setup step for step, held equal by test-hub-nightly.sh.
       - name: Install uv (provides uvx for the python-lint gate)
         if: steps.receipt.outputs.proved != 'true'
@@ -219,7 +230,7 @@ jobs:
         if: steps.receipt.outputs.proved != 'true'
         run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
       - name: Mutation gate over the pull request's changes
-        if: steps.receipt.outputs.proved != 'true'
+        if: steps.scope.outputs.scope == 'selected' && steps.receipt.outputs.proved != 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: python3 docs/scripts/verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"
@@ -240,7 +251,7 @@ jobs:
   # Never skipped on a pull request: a skipped required check counts as passed.
   pr-verdict:
     name: PR verdict
-    needs: [preflight, pr-mutations, submodule-cycles]
+    needs: [preflight, pr-mutations, mutations, submodule-cycles]
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 5

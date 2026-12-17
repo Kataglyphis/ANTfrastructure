@@ -60,8 +60,8 @@
  {
   "id": "linux-lane.hub-mutations-not-on-pr",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "  mutations:\n    # A pull request proves only its own entries, in pr-mutations.\n    if: github.event_name != 'pull_request'\n",
-  "replace": "  mutations:\n",
+  "find": "    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-mutations.outputs.scope == 'full') }}\n",
+  "replace": "    if: ${{ !cancelled() }}\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "twelve mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
  },
@@ -100,16 +100,16 @@
  {
   "id": "linux-lane.pr-mutations-range",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "--push-range \"origin/${BASE_REF}...HEAD\"",
-  "replace": "--push-range \"HEAD...HEAD\"",
+  "find": "--push-range \"origin/${BASE_REF}...HEAD\"\n",
+  "replace": "--push-range \"HEAD...HEAD\"\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "an empty range selects nothing and the gate passes green on any pull request"
  },
  {
   "id": "linux-lane.pr-mutations-no-delegation",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "--push-range \"origin/${BASE_REF}...HEAD\"",
-  "replace": "--push-range \"origin/${BASE_REF}...HEAD\" --delegate-webgpu",
+  "find": "--push-range \"origin/${BASE_REF}...HEAD\"\n",
+  "replace": "--push-range \"origin/${BASE_REF}...HEAD\" --delegate-webgpu\n",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
   "why": "CI is where delegated entries are proved; a CI job that delegates proves them nowhere"
  },
@@ -140,8 +140,8 @@
  {
   "id": "linux-lane.pr-verdict-needs-scoped-mutants",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "    needs: [preflight, pr-mutations, submodule-cycles]\n",
-  "replace": "    needs: [preflight, submodule-cycles]\n",
+  "find": "    needs: [preflight, pr-mutations, mutations, submodule-cycles]\n",
+  "replace": "    needs: [preflight, mutations, submodule-cycles]\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "a verdict that does not need the scoped gate is green while its survivors fail"
  },
@@ -176,5 +176,45 @@
   "replace": "        run: cp linux/scripts/ci-proof-receipt.sh \"${RUNNER_TEMP}/receipt.sh\" && bash \"${RUNNER_TEMP}/receipt.sh\" preflight",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "the pull request's own copy of the receipt check could wave itself through"
+ },
+ {
+  "id": "mutations.pr-mutations-receipt-scope",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "      scope: ${{ steps.receipt.outputs.proved == 'true' && 'receipt' || steps.scope.outputs.scope }}",
+  "replace": "      scope: ${{ steps.scope.outputs.scope }}",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a skipped scope step leaves the output empty, and the verdict reads none:skipped as red"
+ },
+ {
+  "id": "linux-lane.shards-on-full-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "needs.pr-mutations.outputs.scope == 'full') }}",
+  "replace": "needs.pr-mutations.outputs.scope == 'never') }}",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a scope that failed open must start the shards"
+ },
+ {
+  "id": "linux-lane.pr-mutations-selected-only",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        if: steps.scope.outputs.scope == 'selected' && steps.receipt.outputs.proved != 'true'\n",
+  "replace": "        if: steps.receipt.outputs.proved != 'true'\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a full scope would try every entry in one 30-minute job"
+ },
+ {
+  "id": "linux-lane.pr-mutations-scope-output",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "|| steps.scope.outputs.scope }}\n",
+  "replace": "|| 'selected' }}\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the shards and the verdict read the scope from the job outputs"
+ },
+ {
+  "id": "linux-lane.pr-mutations-scope-pipefail",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        if: steps.receipt.outputs.proved != 'true'\n        shell: bash\n",
+  "replace": "        if: steps.receipt.outputs.proved != 'true'\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "without pipefail a crashed scope step reads green through tee"
  }
 ]

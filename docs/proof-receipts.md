@@ -17,8 +17,8 @@ flock ~/.cache/kataglyphis/preflight.lock nice -n 10 bash linux/scripts/prove-lo
 `prove-locally.sh` refuses a work tree that differs from `HEAD` and a branch that does not contain
 `origin/develop`. It runs the preflight job's two extra steps, `PREFLIGHT_SKIP=mutations
 preflight.sh`, and the `pr-mutations` selection over `origin/develop...HEAD`. Each passing run signs
-one receipt; `--push` sends them to `origin`. With `--full-mutations` it runs the whole mutation gate
-instead of the selection. Push the branch after the receipts, so the jobs find them.
+one receipt; `--push` sends them to `origin`. With `--full-mutations`, or when `--print-scope` is not
+`selected`, it runs the whole mutation gate instead of the selection, as CI's shards would. Push the branch after the receipts, so the jobs find them.
 
 `preflight.sh` itself writes a receipt after every full pass of the gates it ran, so `make preflight`
 on a clean tree is a receipt too. A sharded mutation run proves no `mutations`. Receipts of one tree

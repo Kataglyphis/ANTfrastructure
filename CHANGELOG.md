@@ -22,6 +22,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — A pull request's mutation scope fails open to the twelve shards
+
+- `docs/scripts/mutation_scope.py` is the one selection behind the pre-push hook and `pr-mutations`. An entry is in scope when the diff changes its target, a file its test command names, or its recipe. A Windows suite passed to `-Only` now counts as named, which the old substring match missed. Selection is deterministic from the diff, so CI still never samples ([the pull request check](docs/mutation-gate.md#the-pull-request-check)).
+- `pr-mutations` prints its scope first (`verify_mutations.py --push-range … --print-scope`). A core file, an unknown path or a failed selection sets `scope=full`; the `mutations` shards then run on the pull request, and `PR verdict` needs them green. On a `selected` scope it needs them skipped. The hook prints why CI goes full and still proves only the selection.
+- Unread workflows, test fixtures, Pester suites and compose files select nothing instead of failing open. Unread is proved per path on every run: no test command, nor a suite one names (`-Only` included), spells the file name. A member a recipe reads is an unknown path again. Over the plan's 40 merged pull requests, full runs fall from 24 to 21; the remaining unknown paths are Dockerfiles, `quality/` locks, `.allow` lists, `Makefile`, the docs submodule and code no recipe names.
+- A [proof receipt](docs/proof-receipts.md) sets `scope=receipt`, and `PR verdict` accepts its skipped shards. `prove-locally.sh` reads `--print-scope` and runs the whole manifest unless the scope is `selected`, so a receipt never stands in for the shards a full scope owes (`test-prove-locally.sh`).
+- A changed fragment under `docs/scripts/mutations.d/` selects only its changed recipes; it no longer reads as an unknown path that sends every recipe change to the shards (`test-mutation-manifest.sh`).
+- `test-mutation-scope.sh` drives each class over real git ranges; `test-pr-verdict.sh` and `test-hub-nightly.sh` hold the verdict and the wiring.
+
 ## 2026-12-16 — `:latest-gates`, the T0 and T1 gate image
 
 - New profile `:latest-gates` (decision D11 of the test-tiering plan): `:latest-slim` plus shellcheck, actionlint, hadolint, gitleaks, the locked `quality` venv (ruff, ty, pytest, PyYAML, markdown-it-py) and cmake-format, all at the hub's pins, and no pwsh. `linux/Dockerfile.gates` builds it from the published `:latest-slim` with `build-addon-image.sh --addon gates`, for amd64 and arm64; `CROSS_GATES_IMAGE=1` builds it in the chain after slim.
