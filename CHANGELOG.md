@@ -24,6 +24,12 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-17 — The consumer upstream inventory is tracked, and MIGraphX's zero-pad fix is merged
+
+- `docs/upstream-consumer-patches.md` takes the consumer audit out of the ignored `logs/`: one table of the 21 local changes the consumer repositories make to non-family upstream code (tract, burn, llguidance, cargokit, ONNX Runtime, opencv-python, mlflow, corrosion, nlohmann/json, Abseil, fmt, esp-who, GenieX), graded like the Linux page, with the send-first order and one detail section each. `docs/INDEX.md` lists it beside the chain registers.
+- The Windows register said no MIGraphX pull request existed for the zero-pad max-pooling patch. Upstream merged it as ROCm/AMDMIGraphX#5537, 46 commits after the `rocm-10.2` tag, so the row and the send-first list now say drop at the ROCm bump. The Linux copy matches #5537; the shared copy the Windows lane applies has the same source change and older test hunks.
+- Not changed: no build script, patch or upstream tracker; nothing was filed.
+
 ## 2026-12-17 — The rm deny rules name exact targets
 
 - `.claude/settings.json` no longer denies every `rm -rf` under `/` or home: it denies the roots,

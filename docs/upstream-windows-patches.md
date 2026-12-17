@@ -56,18 +56,16 @@ says why each fix has the form it has:
 
 A wrong result with no error comes first, then a fix that is already in upstream's shape.
 
-1. MIGraphX: explicit zero pads before max pooling. A silent wrong result; the patch carries its
-   own upstream tests ([native](upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp)).
-2. ONNX Runtime: the DirectML MatMul with a 1-D right input reads one row for all rows
+1. ONNX Runtime: the DirectML MatMul with a 1-D right input reads one row for all rows
    ([ORT](upstream-windows-onnxruntime.md#microsoftonnxruntime)).
-3. onnxruntime-ep-amdgpu: the two lifetime patches, a missing virtual destructor and an
+2. onnxruntime-ep-amdgpu: the two lifetime patches, a missing virtual destructor and an
    unguarded kernel registry ([ORT](upstream-windows-onnxruntime.md#plugin-execution-providers)).
-4. The ready drafts: ORT `softmax.cc` and `tunable.h`, OpenCV `FindONNX` and the NEON probes,
+3. The ready drafts: ORT `softmax.cc` and `tunable.h`, OpenCV `FindONNX` and the NEON probes,
    the GStreamer SSE and mediafoundation gates, and the two IREE fixes
    ([drafts](../windows/upstream/README.md)).
-5. ONNX Runtime: the pybind free-threaded define and the CUDA plugin force-include test.
-6. HailoRT: the four clang-cl and ARM64 patches, as one issue.
-7. The issue drafts for the Windows container host: the lost shutdown notification and the LSM
+4. ONNX Runtime: the pybind free-threaded define and the CUDA plugin force-include test.
+5. HailoRT: the four clang-cl and ARM64 patches, as one issue.
+6. The issue drafts for the Windows container host: the lost shutdown notification and the LSM
    boot hang ([host](upstream-windows-host.md)).
 
 ## Drop on the next bump
@@ -83,6 +81,7 @@ Upstream already has these fixes. Each goes when its pin moves past the fix:
 - sccache: the C++20 module gate, the nvcc opt-in and the stall watchdog.
 - LiteRT-LM: the Highway pin rewrite, once its WORKSPACE names Highway 1.4.0.
 - The RDNA4 GPU gate, after the host's AMD driver update.
+- MIGraphX: the zero-pad patch, with the ROCm bump ([#5537](upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp)).
 
 ## Already filed
 
