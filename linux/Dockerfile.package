@@ -11,6 +11,8 @@ ARG BUILD_MODE=native
 ARG TARGETPLATFORM
 ARG ARTIFACT_PLATFORM=${TARGETPLATFORM}
 ARG PACKAGE_BASE_STAGE=package-image
+# riscv64's chain passes its flutter stage for the engine store (CON70); other arches keep the empty default.
+ARG FLUTTER_ENGINE_FROM=flutter-engine-none
 ARG ENABLE_NVIDIA=false
 ARG ENABLE_AMD=false
 ARG ENABLE_TENSORRT=false
@@ -79,6 +81,9 @@ FROM artifact-source AS flutter-engine-none
 LABEL kataglyphis.step=flutter-engine-none-dir
 RUN mkdir -p /opt/flutter-engine
 
+# COPY --from cannot expand a variable, so a global-ARG stage names the selected engine store.
+FROM ${FLUTTER_ENGINE_FROM} AS flutter-engine-src
+
 
 FROM ${BASE_IMAGE} AS package-image
 ARG FRESH_RUN_ID
@@ -101,9 +106,6 @@ ARG ENABLE_ROCM_ASAN
 ARG ENABLE_DEEPSTREAM
 # Copies TensorRT's runtime .so files out of the artifact; false leaves them behind.
 ARG ENABLE_TENSORRT TENSORRT_VERSION
-# riscv64's chain passes its flutter stage for the engine store (CON70); other arches keep the empty default.
-ARG FLUTTER_ENGINE_FROM=flutter-engine-none
-
 SHELL ["bash", "-lc"]
 
 COPY --link --from=artifact-source ${ONNXRUNTIME_OUTPUT_DIR} ${ONNXRUNTIME_OUTPUT_DIR}
@@ -118,10 +120,8 @@ COPY --link --from=artifact-source /opt/acl /opt/acl
 COPY --link --from=artifact-source /opt/openvino /opt/openvino
 # Runtime-user owned: `flutter` writes its own bin/cache. docs/artifact-copy-completeness.md#bootstrapping-flutter-in-the-package-stage
 COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /opt/flutter /opt/flutter
-# The engine store the riscv64 Flet client builds against; empty elsewhere (install-flet-client.sh, CON70). The stage is ARG-selected, which DL3022 cannot model.
-
-# hadolint ignore=DL3022
-COPY --link --from=${FLUTTER_ENGINE_FROM} /opt/flutter-engine /opt/flutter-engine
+# The engine store the riscv64 Flet client builds against; empty elsewhere (install-flet-client.sh, CON70).
+COPY --link --from=flutter-engine-src /opt/flutter-engine /opt/flutter-engine
 # /opt/wheels is deliberately not baked here: Dockerfile.torch bind-mounts it into the one RUN that reads it.
 COPY --link --from=artifact-source /opt/vulkan /opt/vulkan
 COPY --link --from=artifact-source /opt/gcc-${GCC_VERSION} /opt/gcc-${GCC_VERSION}
