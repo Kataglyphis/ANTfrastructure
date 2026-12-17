@@ -2,10 +2,12 @@
 # Metadata, wrapper and archive checksum fixtures do not fetch, extract or build upstream KleidiAI.
 
 $script:ortScript = 'windows\scripts\build\Build-OnnxFromSource.ps1'
+$script:sourceModule = 'windows\scripts\modules\WindowsSourceBuild.Common.psm1'
+$script:asmProbe = 'windows\scripts\diagnostics\Test-LlvmAssemblers.ps1'
 
 Describe 'ORT dependency archive SHA1 pin' {
     It 'returns the computed lowercase digest and rejects a mismatched pin through the caller diagnostic (mutation)' {
-        Invoke-TestFunctionMutations -ScriptPath $script:ortScript -FunctionName Assert-OrtDependencyArchiveSha1 -IncludeControl `
+        Invoke-TestFunctionMutations -ScriptPath $script:sourceModule -FunctionName Assert-OrtDependencyArchiveSha1 -IncludeControl `
             -Find 'if ($actual -ne $Expected)' -Replace 'if ($false)' -Expected 'expected an exception but none was thrown' -Body {
                 Invoke-InTestDir -Files @{ 'archive.zip' = 'abc' } -Body { param($dir)
                     $path = Join-Path $dir archive.zip
@@ -21,7 +23,7 @@ Describe 'ORT dependency archive SHA1 pin' {
 }
 
 Describe 'Get-OrtKleidiaiDepsEntry' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:ortScript -FunctionName 'Get-OrtDepsRow', 'Get-OrtKleidiaiDepsEntry')
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:sourceModule -FunctionName 'Get-OrtDepsRow', 'Get-OrtKleidiaiDepsEntry')
     $script:row = 'kleidiai;https://github.com/ARM-software/kleidiai/archive/refs/tags/v1.30.0.tar.gz;36aebdd5bd28c40b1943eb93498ae42e703510e5'
 
     It 'reads the one kleidiai row (the real v1.31.0 line), not the qmx fork beside it' {
@@ -65,5 +67,46 @@ Describe 'Edit-KleidiaiMarmasmRule' {
         Assert-Throws { Edit-KleidiaiMarmasmRule -CMakeText ($script:cml + $script:cml) -WrapperPath 'C:\w.cmd' } -MessagePattern 'has 2 enable_language\(ASM_MARMASM\)'
         $once = Edit-KleidiaiMarmasmRule -CMakeText $script:cml -WrapperPath 'C:\w.cmd'
         Assert-Throws { Edit-KleidiaiMarmasmRule -CMakeText $once -WrapperPath 'C:\w.cmd' } -MessagePattern 'already sets CMAKE_ASM_MARMASM_COMPILE_OBJECT'
+    }
+}
+
+Describe 'Save-OrtKleidiaiArchive' {
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:sourceModule -FunctionName 'Get-OrtDepsRow', 'Get-OrtKleidiaiDepsEntry', 'Assert-OrtDependencyArchiveSha1', 'Save-OrtKleidiaiArchive')
+    function Invoke-DownloadWithRetry { param($Url, $DestinationPath, $Description) [IO.File]::WriteAllText($DestinationPath, 'abc') }
+    $script:kaiUrl = 'https://github.com/ARM-software/kleidiai/archive/refs/tags/v1.30.0.tar.gz'
+
+    It 'keeps the archive whose SHA1 is the ORT tree''s deps.txt pin, and refuses any other (mutation)' {
+        Invoke-InTestDir -Files @{ 'ort/cmake/deps.txt' = "kleidiai;$script:kaiUrl;a9993e364706816aba3e25717850c26c9cd0d89d" } -Body { param($dir)
+            $kai = Save-OrtKleidiaiArchive -OrtSourceDir (Join-Path $dir ort) -Destination (Join-Path $dir kai.tar.gz)
+            Assert-Equal $script:kaiUrl $kai.Url
+            Assert-Equal 'a9993e364706816aba3e25717850c26c9cd0d89d' $kai.Sha1
+            Assert-Equal (Join-Path $dir kai.tar.gz) $kai.Archive
+            Set-Content -LiteralPath (Join-Path $dir 'ort/cmake/deps.txt') -Value "kleidiai;$script:kaiUrl;$('0' * 40)"
+            Assert-Throws { Save-OrtKleidiaiArchive -OrtSourceDir (Join-Path $dir ort) -Destination (Join-Path $dir kai.tar.gz) } `
+                -MessagePattern "KleidiAI archive SHA1 a9993e364706816aba3e25717850c26c9cd0d89d is not ORT's deps.txt pin 0{40}"
+        }
+    }
+}
+
+Describe 'Test-LlvmAssemblers fetches only pinned sources' {
+    $script:probeAst = Get-TestScriptAst -ScriptPath $script:asmProbe
+    $script:probeCalls = @($script:probeAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))
+
+    It 'never downloads past a verifying helper (mutation)' {
+        $raw = @($script:probeCalls | Where-Object { $_.GetCommandName() -in @('Invoke-WebRequest', 'iwr', 'Invoke-RestMethod', 'irm', 'Start-BitsTransfer', 'curl', 'curl.exe', 'wget') })
+        Assert-Equal 0 $raw.Count "unverified fetch: $(($raw | ForEach-Object { $_.Extent.Text }) -join '; ')"
+    }
+
+    It 'clones ORT by its full commit pin and takes KleidiAI by deps.txt''s SHA1 (mutation)' {
+        $clone = @($script:probeCalls | Where-Object { $_.GetCommandName() -eq 'Invoke-OrtSourceClone' })
+        Assert-Equal 1 $clone.Count 'ORT comes from Invoke-OrtSourceClone'
+        Assert-Match '-ExpectedCommit \$commit' $clone[0].Extent.Text
+        Assert-Match "\['ONNXRUNTIME_WINDOWS_SOURCE_COMMIT'\]" $script:probeAst.Extent.Text
+        Assert-Equal 1 @($script:probeCalls | Where-Object { $_.GetCommandName() -eq 'Save-OrtKleidiaiArchive' }).Count 'KleidiAI comes from Save-OrtKleidiaiArchive'
+    }
+
+    It 'gets the mirror pin it reads from Dockerfile.probe' {
+        Assert-Match "C:\\bkmnt\\tool-pins\.env" $script:probeAst.Extent.Text
+        Assert-Match 'source=linux/scripts/01-core/tool-pins\.env,target=C:\\bkmnt\\tool-pins\.env' (Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows/Dockerfile.probe'))
     }
 }

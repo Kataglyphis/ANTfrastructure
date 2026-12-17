@@ -14,6 +14,7 @@ param([string]$Nonce = '')
 $ErrorActionPreference = 'Stop'
 Import-Module 'C:\bkmnt\modules\WindowsScripts.Shared.psm1' -Force -DisableNameChecking
 Import-Module 'C:\bkmnt\modules\WindowsToolchainProbe.Common.psm1' -Force -DisableNameChecking
+Import-Module 'C:\bkmnt\modules\WindowsSourceBuild.Common.psm1' -Force -DisableNameChecking
 Write-Host "LLVM assembler probe, nonce $Nonce"
 
 $llvmBin = Split-Path (Get-Command clang-cl.exe -ErrorAction Stop).Source -Parent
@@ -38,14 +39,12 @@ function Invoke-AsmPair([string]$Group, [string]$Name, [scriptblock]$Msvc, [scri
     return $verdict
 }
 
-function Get-Tarball([string]$Url, [string]$Name, [string[]]$Pattern = @()) {
-    $archive = Join-Path $work "$Name.tar.gz"
-    Invoke-WebRequest -Uri $Url -OutFile $archive -UseBasicParsing
-    $dest = [IO.Directory]::CreateDirectory((Join-Path $work $Name)).FullName
-    # GNU tar on PATH reads C: as a remote host; Windows' bsdtar does not.
-    & (Join-Path $env:SystemRoot 'System32\tar.exe') -xzf $archive -C $dest @Pattern
-    if ($LASTEXITCODE -ne 0) { throw "tar failed on $Url" }
-    return @(Get-ChildItem -LiteralPath $dest -Directory)[0].FullName
+# KleidiAI by the SHA1 the commit-pinned ORT tree's deps.txt carries.
+function Get-KleidiaiSource([string]$OrtRoot) {
+    $kai = Save-OrtKleidiaiArchive -OrtSourceDir $OrtRoot -Destination (Join-Path $work 'kleidiai.tar.gz')
+    $dest = [IO.Directory]::CreateDirectory((Join-Path $work 'kleidiai')).FullName
+    Invoke-SystemTarExtract -Archive $kai.Archive -Destination $dest -StripComponents 1
+    return $dest
 }
 
 function Test-MlasAmd64([string]$OrtRoot) {
@@ -99,12 +98,14 @@ function Test-MlasArm64([string]$OrtRoot) {
     }
 }
 
-$commit = (ConvertFrom-VersionsEnv -Path 'C:\bkmnt\versions.env')['ONNXRUNTIME_WINDOWS_SOURCE_COMMIT']
+$pins = ConvertFrom-VersionsEnv -Path 'C:\bkmnt\versions.env'
+$commit = $pins['ONNXRUNTIME_WINDOWS_SOURCE_COMMIT']
 Write-Host "ORT $commit; llvm $llvmBin; msvc $msvcBin"
-$ort = Get-Tarball "https://github.com/microsoft/onnxruntime/archive/$commit.tar.gz" 'ort' @('*/onnxruntime/core/mlas/*', '*/cmake/deps.txt')
+$env:ONNXRUNTIME_MIRROR_REPO = (ConvertFrom-VersionsEnv -Path 'C:\bkmnt\tool-pins.env')['ONNXRUNTIME_MIRROR_REPO']
+$ort = Join-Path $work 'ort'
+$null = Invoke-OrtSourceClone -SourceDir $ort -Version $pins['ONNXRUNTIME_VERSION'].TrimStart('v') -ExpectedCommit $commit
 $verdicts = [ordered]@{ 'mlas-amd64' = @(Test-MlasAmd64 $ort) }
-$row = @(Get-Content (Join-Path $ort 'cmake\deps.txt') | Where-Object { $_ -match '^kleidiai;' })[0].Trim() -split ';'
-$verdicts['kleidiai'] = @(Test-KleidiaiArm64 (Get-Tarball $row[1] 'kleidiai'))
+$verdicts['kleidiai'] = @(Test-KleidiaiArm64 (Get-KleidiaiSource $ort))
 $verdicts['mlas-arm64'] = @(Test-MlasArm64 $ort)
 $verdicts.GetEnumerator() | ForEach-Object { Write-Host (Format-VerdictSummary -Tag 'ASM-SUMMARY' -Group $_.Key -Verdict $_.Value) }
 $global:LASTEXITCODE = 0

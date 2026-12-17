@@ -8,6 +8,7 @@ ENV_REL="linux/scripts/01-core/versions.env"
 
 # One allowlisted dep and one approval-gated, so both verdicts come from one file and one config.
 ENV_REPO="$(_repo env-manifest)"
+: "${ENV_REPO:?a fixture repo came back empty}"
 mkdir -p "${ENV_REPO}/linux/scripts/01-core"
 cat > "${ENV_REPO}/${ENV_REL}" <<'ENV'
 # renovate: datasource=github-tags depName=rust-lang/rust
@@ -48,6 +49,7 @@ _apply_regex() { RUN_CONFIG="${ENV_CONFIG}" _run "$1" "$2" --apply --managers cu
 
 t_case "a custom-only tree is included by the default one-call manager set"
 CUSTOM_ONLY="$(_repo env-custom-only)"
+: "${CUSTOM_ONLY:?a fixture repo came back empty}"
 mkdir -p "${CUSTOM_ONLY}/linux/scripts/01-core"
 printf '# renovate: datasource=github-tags depName=rust-lang/rust\nRUST_VERSION=1.98.0\n' > "${CUSTOM_ONLY}/${ENV_REL}"
 _commit "${CUSTOM_ONLY}"
@@ -83,6 +85,7 @@ t_assert_eq "NODE_VERSION=26.8.1" "$(_line "${ENV_REPO}/${ENV_REL}" 6)" \
 
 t_case "a hint with no readable KEY= line is refused, never guessed"
 BARE_REPO="$(_repo env-bare-hint)"
+: "${BARE_REPO:?a fixture repo came back empty}"
 mkdir -p "${BARE_REPO}/linux/scripts/01-core"
 printf '%s\n' '# renovate: datasource=github-tags depName=rust-lang/rust' \
   > "${BARE_REPO}/${ENV_REL}"

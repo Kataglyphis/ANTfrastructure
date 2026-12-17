@@ -295,6 +295,45 @@ function Invoke-OrtSourceClone {
     return $true
 }
 
+# One row of ORT's cmake/deps.txt (Name;URL;SHA1): exactly one, pinned by a SHA1. The callers judge the URL.
+function Get-OrtDepsRow {
+    param([Parameter(Mandatory)][AllowEmptyString()][string[]]$DepsLine, [Parameter(Mandatory)][string]$Name)
+    $rows = @($DepsLine | Where-Object { $_ -match "^$([regex]::Escape($Name));" })
+    if ($rows.Count -ne 1) { throw "ORT's cmake/deps.txt has $($rows.Count) '$Name;' rows, expected exactly one" }
+    $null, $url, $sha1 = $rows[0].Trim() -split ';'
+    if ($sha1 -notmatch '^[0-9a-f]{40}$') { throw "ORT's cmake/deps.txt pins $Name by '$sha1', not a SHA1" }
+    return [pscustomobject]@{ Url = $url; Sha1 = $sha1 }
+}
+
+# ORT's cmake/deps.txt kleidiai row: the tarball ORT itself pins for onnxruntime_USE_KLEIDIAI.
+function Get-OrtKleidiaiDepsEntry {
+    param([Parameter(Mandatory)][AllowEmptyString()][string[]]$DepsLine)
+    $entry = Get-OrtDepsRow -DepsLine $DepsLine -Name 'kleidiai'
+    if ($entry.Url -notmatch '^https://github\.com/ARM-software/kleidiai/archive/refs/tags/v[\d.]+\.tar\.gz$') { throw "ORT's cmake/deps.txt fetches KleidiAI from '$($entry.Url)', not an ARM-software/kleidiai release tag" }
+    return $entry
+}
+
+function Assert-OrtDependencyArchiveSha1 {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingBrokenHashAlgorithms', '', Justification = 'SHA1 is the pin ORT''s own deps.txt carries')]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Expected,
+        [Parameter(Mandatory)][scriptblock]$FailureMessage)
+    $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA1).Hash.ToLowerInvariant()
+    if ($actual -ne $Expected) { throw (& $FailureMessage $actual $Expected) }
+    return $actual
+}
+
+# The KleidiAI tarball an ORT tree's deps.txt names, held to that row's SHA1: the tree's commit pin vouches for the row.
+function Save-OrtKleidiaiArchive {
+    param([Parameter(Mandatory)][string]$OrtSourceDir, [Parameter(Mandatory)][string]$Destination)
+    $entry = Get-OrtKleidiaiDepsEntry -DepsLine @(Get-Content -LiteralPath (Join-Path $OrtSourceDir 'cmake' 'deps.txt'))
+    Invoke-DownloadWithRetry -Url $entry.Url -DestinationPath $Destination -Description 'KleidiAI (ORT deps.txt)'
+    $sha1 = Assert-OrtDependencyArchiveSha1 -Path $Destination -Expected $entry.Sha1 -FailureMessage {
+        param($actual, $expected)
+        "KleidiAI archive SHA1 $actual is not ORT's deps.txt pin $expected"
+    }
+    return [pscustomobject]@{ Url = $entry.Url; Sha1 = $sha1; Archive = $Destination }
+}
+
 function Get-CMakeRocmIsolationArgs {
     # TheRock's bin is on PATH on the rocm lane, so CMake would take its flatbuffers/zlib for non-HIP builds.
     if ($env:GPU_TYPE -ne 'rocm') { return @() }
@@ -3192,6 +3231,10 @@ Export-ModuleMember -Function @(
     'Invoke-PinnedSourceClone',
     'Assert-OrtSourcePin',
     'Assert-OrtSourceIdentity',
+    'Get-OrtDepsRow',
+    'Get-OrtKleidiaiDepsEntry',
+    'Assert-OrtDependencyArchiveSha1',
+    'Save-OrtKleidiaiArchive',
     'Reset-SourceBuildDirectory',
     'Invoke-CmakeConfigure',
     'Get-SourceCmakeIsaArgs',

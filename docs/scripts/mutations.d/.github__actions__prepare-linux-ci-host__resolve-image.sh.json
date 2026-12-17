@@ -1,0 +1,18 @@
+[
+ {
+  "id": "actions.addon-resolver-reads-addon",
+  "target": ".github/actions/prepare-linux-ci-host/resolve-image.sh",
+  "find": "if [ -n \"${addon}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-resolve-ci-image.sh",
+  "why": "the action's `addon:` input must change the image; ignored, a firmware lane pulls :latest, which has no ESP toolchain, and fails at its first idf.py"
+ },
+ {
+  "id": "actions.addon-image-and-addon-refused",
+  "target": ".github/actions/prepare-linux-ci-host/resolve-image.sh",
+  "find": "  if [ \"${image}\" != \"$(bash \"${ref_sh}\")\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-resolve-ci-image.sh",
+  "why": "a caller that sets both image and addon has one of them silently ignored; the step must refuse the pair"
+ }
+]

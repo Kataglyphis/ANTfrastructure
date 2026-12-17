@@ -181,6 +181,7 @@ _apply() {
   CM_N=$((CM_N + 1))
   local report="${WORK}/cm-${CM_N}.json"
   CM_REPO="$(_cmake_repo "cm-${CM_N}" "$1")"
+  : "${CM_REPO:?a fixture repo came back empty}"
   _report "${report}" regex "${CM_REL}" "$2" "$3" "$4"
   _run "${CM_REPO}" "${report}" --apply --managers custom.regex
 }
@@ -239,6 +240,7 @@ t_assert_eq "$(cat "${COMMENTED}")" "$(cat "${CM_REPO}/${CM_REL}")" "nothing was
 
 t_case "one regex report over versions.env and a CMake file: each file is read in its own syntax"
 MIXED_REPO="$(_cmake_repo cm-mixed "${BB}")"
+: "${MIXED_REPO:?a fixture repo came back empty}"
 mkdir -p "${MIXED_REPO}/linux/scripts/01-core"
 printf '%s\n' '# renovate: datasource=github-tags depName=rust-lang/rust' 'RUST_VERSION=1.98.0' \
   > "${MIXED_REPO}/linux/scripts/01-core/versions.env"
@@ -256,6 +258,7 @@ _moved "${BB}" 's/GIT_TAG v0.5.2)/GIT_TAG v0.6.0)/'
 
 t_case "a plan that rewrites the WRONG pin is written, caught by the CMake reader, put back"
 WRONG_REPO="$(_cmake_repo cm-wrong "${ACC}")"
+: "${WRONG_REPO:?a fixture repo came back empty}"
 WRONG_PLAN="${WORK}/cm-wrong-plan.json"
 WRONG_LINE="$(grep -n -e 'GIT_TAG master)' "${ACC}" | cut -d: -f1)"
 WRONG_CMD="$(grep -n -e '^  FetchContent_Declare($' "${ACC}" | cut -d: -f1)"

@@ -21,7 +21,7 @@ _run_action() {
   awk '/^      run: \|$/ {on = 1; next} on && /^        / {print substr($0, 9); next} on && NF {exit} on {print ""}' "$1" \
     | sed -e "s|\${{ inputs.log-file }}|$2|g" -e "s|\${{ inputs.extra-args }}|$3|g" \
       -e "s|\${{ github.workspace }}|${_work}/ws|g" -e 's|\${{ inputs.workdir }}|/workspace|g' \
-      -e 's|\${{ inputs.image }}|fixture-image:tag|g' -e 's|\${{ inputs.script }}|bash -lc true|g' > "${body}"
+      -e 's|\${{ steps.image.outputs.ref }}|fixture-image:tag|g' -e 's|\${{ inputs.script }}|bash -lc true|g' > "${body}"
   if grep -q '\${{' "${body}"; then echo "an input this suite does not fill: $(grep '\${{' "${body}")"; return 3; fi
   : > "${DOCKER_ARGV}"
   (cd "${_work}" && PATH="${_work}/bin:${PATH}" bash -o pipefail -e "${body}") >/dev/null 2>&1

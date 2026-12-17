@@ -4,7 +4,7 @@ An add-on is an image built FROM the published `:latest` index, pinned by digest
 
 ## How it is built
 
-`linux/scripts/build-addon-image.sh --addon <name>`:
+`linux/scripts/build-addon-image.sh --addon <name>` takes a name from `linux/scripts/01-core/addon-images.txt`, one per line. That file is the one list of add-ons: the CI gate and the container actions read it too ([a CI lane in an add-on](#a-ci-lane-in-an-add-on)). The builder:
 
 1. pins the published `:latest` index by its own digest, which `--dry-run` prints with each arch's child;
 2. builds the add-on's Dockerfile once per arch, from that arch's child of the index: `linux/Dockerfile.<name>`, or `linux/Dockerfile.android-addon` for android, since `linux/Dockerfile.android` is the chain's Android stage;
@@ -14,6 +14,31 @@ An add-on is an image built FROM the published `:latest` index, pinned by digest
 `--addon slim` is the same builder, through `build-slim-image.sh` ([slim-image.md](slim-image.md)). `--addon gates` derives from the published `:latest-slim` instead ([gates-image.md](gates-image.md)). A variant chain (`CROSS_VARIANT`) refuses to derive an add-on.
 
 The chain builds an add-on after the manifest lane when its opt-in knob is set: `CROSS_SLIM_IMAGE=1` for slim, `CROSS_GATES_IMAGE=1` for gates (after slim), `CROSS_ESP_IMAGE=1` for ESP, `CROSS_ANDROID_IMAGE=1` for android. Each stays opt-in until its first published run.
+
+## A CI lane in an add-on
+
+A Linux lane runs in an add-on by passing `addon: <name>` to `prepare-linux-ci-host` and `run-in-linux-container`, and omitting `image:`:
+
+```yaml
+- uses: Kataglyphis/ANTfrastructure/.github/actions/prepare-linux-ci-host@develop
+  with:
+    addon: esp
+- uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop
+  with:
+    addon: esp
+    script: bash scripts/linux/build_firmware.sh
+```
+
+- `resolve-image.sh`, in `prepare-linux-ci-host`, asks `ci-image-ref.sh --addon <name>` for `${IMAGE_REGISTRY_PREFIX}:latest-<name>`, the tag this builder publishes. `prepare-linux-ci-host` reports it as its `image` output.
+- The step fails on a name not in `addon-images.txt`, and on an `image` other than the default beside it, since one of the two would be ignored.
+- The ref is a tag, as the `image` default is. The add-on pins its `:latest` parent by digest when it is built.
+- The Windows actions have no add-ons.
+
+The `workflow-lint` gate, `verify_ci_image_refs.py`, accepts `:latest-<name>` for each listed add-on, so a lane needs no EXCUSED row. It refuses a typo (`:latest-espp`), an arch-suffixed child (`:latest-esp-amd64`) and an unlisted name. It also grades a literal `addon:` at a call site against the list. A spelled-out add-on ref handed to `image:` or written into a script is a copy, and the finding names `addon:` or `ci-image-ref.sh --addon` instead. `test-ci-image-ref.sh` holds the gate's cases, `test-resolve-ci-image.sh` the actions'.
+
+It does not cover an `addon:` set from an expression, which the action refuses at run time, or an add-on that is listed but not yet published, which fails at the pull.
+
+A new add-on is a line in `addon-images.txt`, with its Dockerfile and its `<name>-smoke` target. A lane can name it once the first `--push` has published `:latest-<name>`.
 
 ## The ESP add-on (`:latest-esp`)
 

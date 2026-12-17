@@ -168,6 +168,7 @@ t_assert_eq "  http: 1.1.0" "$(_pub "${P}" 3)" "--dry-run wrote nothing"
 # cargo, npm and pep621: the shapes the fleet's manifests actually use
 t_case "cargo: a bare string, an inline table and a [dependencies.<dep>] table"
 K="$(_repo k)"
+: "${K:?a fixture repo came back empty}"
 printf '[package]\nname = "fixture"\n\n[dependencies]  # trailing comment on the header\nserde = "=1.0.100"\nserde_json = "=1.0.100"\ntokio = { version = "=1.0.100", features = ["full"] }\n\n[dev-dependencies.anyhow]\nversion = "=1.0.100"\n' \
   > "${K}/Cargo.toml"
 printf '# placeholder\n' > "${K}/Cargo.lock"
@@ -222,6 +223,7 @@ t_assert_eq "3" "$(tr -cd '\r' < "${R}/pubspec.yaml" | wc -c | tr -d ' ')" \
 # Lockfiles: refused up front when the tool is missing, run when it is there
 t_case "a missing lock tool refuses BEFORE anything is written"
 L="$(_cargo_repo l)"
+: "${L:?a fixture repo came back empty}"
 L_REPORT="${WORK}/l.json"
 _report "${L_REPORT}" cargo Cargo.toml serde =1.0.100 =1.0.229
 t_assert_eq "" "$(PATH="${BARE_PATH}" bash -c 'command -v cargo' || true)" \
@@ -249,6 +251,7 @@ t_assert_contains "${OUT}" "none of the edited manifests has a lockfile" "and it
 
 t_case "--dry-run names the lockfile that would be refreshed, and runs nothing"
 L2="$(_cargo_repo l2)"
+: "${L2:?a fixture repo came back empty}"
 : > "${ARGV_LOG}"
 _run_stubbed "${L2}" "${L_REPORT}" --apply --dry-run --managers cargo
 t_assert_contains "${OUT}" "Cargo.lock via cargo" "the lock job is in the plan"
@@ -268,6 +271,7 @@ t_assert_eq "  http: 1.1.0" "$(_pub "${DZ}" 3)" "nothing written"
 # Manager detection from the tree, and the report table
 t_case "with no --managers the tree's own files pick the managers"
 T="$(_repo t)"
+: "${T:?a fixture repo came back empty}"
 printf 'name: fixture\ndependencies:\n  http: 1.1.0\n' > "${T}/pubspec.yaml"
 printf 'ruff==0.9.0\n' > "${T}/requirements.txt"
 _commit "${T}"
@@ -368,6 +372,7 @@ t_assert_eq "" "$(find "${BM}" -maxdepth 1 -name '.renovate*')" "no temp file le
 
 t_case "(B2) a manifest whose DIRECTORY cannot be written is refused, not written"
 BD="$(_repo bd)"
+: "${BD:?a fixture repo came back empty}"
 mkdir -p "${BD}/app"
 printf 'name: fixture\ndependencies:\n  http: 1.1.0\n' > "${BD}/app/pubspec.yaml"
 _commit "${BD}"
@@ -410,6 +415,7 @@ t_assert_eq "  http: 1.1.0" "$(_pub "${CP}" 3)" "--dry-run wrote nothing"
 
 t_case "(C3) a plan spanning a gitlink and an unwritable manifest moves NO gitlink"
 CS="$(_sub_repo cs)"
+: "${CS:?a fixture repo came back empty}"
 _run_in_mode "${CS}/pubspec.yaml" 444 644 "${CS}" "${SUB_REPORT}" --apply --managers pub,git-submodules
 t_assert_eq "1" "${RC}" "the run must FAIL"
 t_assert_eq "  http: 1.1.0" "$(_pub "${CS}" 3)" "the manifest is untouched"
@@ -417,6 +423,7 @@ t_assert_ok git -C "${CS}" diff --quiet HEAD -- sub
 
 t_case "(C4) with that manifest writable the same plan does BOTH"
 CS2="$(_sub_repo cs2)"
+: "${CS2:?a fixture repo came back empty}"
 _run_apply_verdict "${CS2}" "${SUB_REPORT}" pub,git-submodules 0 "apply must succeed"
 t_assert_eq "  http: 1.6.0" "$(_pub "${CS2}" 3)" "the manifest moved"
 t_assert_fails git -C "${CS2}" diff --quiet HEAD -- sub
@@ -424,6 +431,7 @@ t_assert_fails git -C "${CS2}" diff --quiet HEAD -- sub
 # (D) A lock tool that EXISTS can still fail; the pre-flight cannot see that.
 t_case "(D) a lock tool that FAILS puts every manifest and lock back"
 DF="$(_repo df)"
+: "${DF:?a fixture repo came back empty}"
 mkdir -p "${DF}/a" "${DF}/b"
 printf '[package]\nname = "a"\n\n[dependencies]\nserde = "=1.0.100"\n' > "${DF}/a/Cargo.toml"
 printf '# lock-a\n' > "${DF}/a/Cargo.lock"
@@ -462,6 +470,7 @@ _report "${EP_REPORT}" pep621 pyproject.toml ruff ==0.9.0 ==0.16.6
 
 t_case "(E) a pyproject beside a poetry.lock needs poetry, not the hardcoded uv"
 EP="$(_pep_repo ep poetry.lock)"
+: "${EP:?a fixture repo came back empty}"
 _run "${EP}" "${EP_REPORT}" --apply --managers pep621
 t_assert_eq "1" "${RC}" "the run must FAIL: poetry is not on the fixture PATH"
 t_assert_contains "${OUT}" "needs 'poetry', which is not on this PATH" "it names the real tool"
@@ -478,6 +487,7 @@ t_assert_eq "poetry | lock | ep" "$(cat "${ARGV_LOG}")" \
 
 t_case "(E3) a pyproject beside TWO lockfiles is refused, never guessed"
 EA="$(_pep_repo ea uv.lock poetry.lock)"
+: "${EA:?a fixture repo came back empty}"
 _run_stubbed "${EA}" "${EP_REPORT}" --apply --managers pep621
 t_assert_eq "1" "${RC}" "the run must FAIL even with every tool present"
 t_assert_contains "${OUT}" "sits beside uv.lock, poetry.lock" "it names both"
@@ -521,6 +531,7 @@ t_assert_eq "  http: 1.1.0" "$(_pub "${FD}" 9)" "and so is the dependency_overri
 # (F3) cargo: a table whose LAST segment is `dependencies` is not one.
 t_case "(F3) cargo: [package.metadata.dependencies] is not a dependency table"
 FE="$(_repo fe)"
+: "${FE:?a fixture repo came back empty}"
 printf '[package]\nname = "fixture"\n\n[package.metadata.dependencies]\nserde = "=1.0.100"\n\n[dependencies]\nserde = "=1.0.100"\n' > "${FE}/Cargo.toml"
 printf '# placeholder\n' > "${FE}/Cargo.lock"
 _commit "${FE}"
@@ -533,6 +544,7 @@ t_assert_eq 'serde = "=1.0.229"' "$(_cargo_line "${FE}" 8)" "the real dependency
 
 t_case "(F3b) a dep named ONLY under [package.metadata] is refused by name"
 FF="$(_repo ff)"
+: "${FF:?a fixture repo came back empty}"
 printf '[package]\nname = "fixture"\n\n[package.metadata.dependencies]\nserde = "=1.0.100"\n' \
   > "${FF}/Cargo.toml"
 _commit "${FF}"
@@ -551,6 +563,7 @@ t_assert_eq '{"name":"fixture","scripts":{"left-pad":"1.1.0"},"dependencies":{"l
 # (G) cargo workspace inheritance: `{ workspace = true }` states no version.
 t_case "(G) cargo: a workspace-inherited crate re-applies as DONE, not as a refusal"
 GW="$(_repo gw)"
+: "${GW:?a fixture repo came back empty}"
 printf '[workspace]\nmembers = []\n\n[workspace.dependencies]\nclap = { version = "4.0.0", features = ["derive"] }\n\n[package]\nname = "fixture"\n\n[dependencies]\nclap = { workspace = true }\n' > "${GW}/Cargo.toml"
 printf '# placeholder\n' > "${GW}/Cargo.lock"
 _commit "${GW}"
@@ -570,6 +583,7 @@ t_assert_contains "${OUT}" "already applied" "and report DONE, structurally"
 # (G2) old == new is a lockfile-only update: the manifest stays and the lock tool must still run.
 t_case "(G2) cargo: a range moving to itself refreshes the lock, not the file"
 GP="$(_repo gp)"
+: "${GP:?a fixture repo came back empty}"
 printf '[package]\nname = "fixture"\n\n[dependencies]\ncxx = "1.0"\n' > "${GP}/Cargo.toml"
 printf '# placeholder\n' > "${GP}/Cargo.lock"
 _commit "${GP}"
@@ -588,6 +602,7 @@ _report "${H_REPORT}" git-submodules .gitmodules sub main main
 
 t_case "(H1) a dirty NESTED submodule does not refuse the parent's gitlink"
 H1="$(_deep_repo h1)"
+: "${H1:?a fixture repo came back empty}"
 printf 'scribbled\n' >> "${H1}/sub/deep/d.txt"
 _run "${H1}" "${H_REPORT}" --apply --dry-run --managers git-submodules
 t_assert_eq "0" "${RC}" "the run must reach the plan, not a refusal"
@@ -599,6 +614,7 @@ t_assert_contains "${OUT}" "gitlink(s), moved to their remote default branch HEA
 
 t_case "(H2) the submodule's OWN tracked file, edited, still refuses"
 H2="$(_deep_repo h2)"
+: "${H2:?a fixture repo came back empty}"
 printf 'edited by hand\n' > "${H2}/sub/f.txt"
 _run "${H2}" "${H_REPORT}" --apply --dry-run --managers git-submodules
 t_assert_eq "1" "${RC}" "a real local change must still stop the run"
@@ -607,6 +623,7 @@ t_assert_contains "${OUT}" "sub" "naming the path"
 
 t_case "(H3) a nested gitlink at another COMMIT still refuses -- =dirty, not =all"
 H3="$(_deep_repo h3)"
+: "${H3:?a fixture repo came back empty}"
 printf 'deep two\n' > "${WORK}/deepstream-h3/d.txt"
 _commit "${WORK}/deepstream-h3"
 git -C "${H3}/sub/deep" fetch -q origin main
@@ -619,6 +636,7 @@ t_assert_contains "${OUT}" "these paths have local changes" "and say why"
 
 t_case "(H4) the apply runs, and the nested submodule's uncommitted work survives"
 H4="$(_deep_repo h4)"
+: "${H4:?a fixture repo came back empty}"
 printf 'scribbled\n' >> "${H4}/sub/deep/d.txt"
 H4_BEFORE="$(_sub_at "${H4}")"
 _run_apply_verdict "${H4}" "${H_REPORT}" git-submodules 0 "the apply must succeed"

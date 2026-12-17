@@ -6,6 +6,11 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/lib-ordered-jobs.sh
 source "${TESTS_DIR}/../lib-ordered-jobs.sh"
 
+# A fixture that misses its temp repo acts on the checkout the run started in: docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense
+_repo_state() {
+  printf '%s|%s|%s' "$(git config --bool core.bare 2>/dev/null)" "$(git symbolic-ref -q HEAD 2>/dev/null)" "$(git rev-parse -q --verify HEAD 2>/dev/null)"
+}
+_REPO_STATE="$(_repo_state)"
 FAILED=()
 SKIPPED=()
 SUITES=0
@@ -61,12 +66,18 @@ done
 
 # <i> <rc> <log>: one suite's block and verdict; ordered-jobs calls it in name order.
 _report() {
-  local name="${SUITE_NAMES[$1]}" _out _n _left
+  local name="${SUITE_NAMES[$1]}" _out _n _left _now
   _out="$(cat "$3")"
   printf '== %s ==\n' "${name}"
   SUITES=$((SUITES + 1))
   printf '%s\n' "${_out}"
   [ "$2" -ne 124 ] || printf '  TIMEOUT: killed after %ss (RUN_TESTS_SUITE_TIMEOUT)\n' "${OJ_TIMEOUT}"
+  _now="$(_repo_state)"
+  if [ "${_now}" != "${_REPO_STATE}" ]; then
+    printf '  REPO CHANGED: %s went from %s to %s (core.bare|HEAD ref|HEAD commit) by this report\n' "${PWD}" "${_REPO_STATE}" "${_now}"
+    FAILED+=("${name}")
+    _REPO_STATE="${_now}"
+  fi
   if [ "$2" -eq 77 ] && [ "${SKIP_OK}" -eq 1 ]; then
     SKIPPED+=("${name}")
   elif [ "$2" -ne 0 ]; then
