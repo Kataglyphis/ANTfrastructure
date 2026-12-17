@@ -40,6 +40,11 @@
 - `test-proof-workflows.sh` runs the recorded hand-over against a nested tree and a symlink; two mutation recipes restore the root-only chown and drop the owner filter, and both are caught.
 - `test-sccache-pinned-install.sh` took its probes' first line with `head -n 1`; under load the probe's second write met the closed pipe and died before removing its work directory, so the runner failed the suite for a TMPDIR leftover. `sed -n 1p` reads every line.
 
+## 2026-12-17 — The fleet's per-repo budget case no longer races the host
+
+- `test-renovate-fleet.sh` case F16 ran the real `renovate-local.sh` for its two fast repos under a 5 s budget, and under host load a fast repo could outrun it (rc 124). It now runs the fleet beside a stub `renovate-local.sh`: the `slow` repo sleeps six times past the budget and only the budget ends it, while the others exit at once and record that they ran. The budget stays 5 s. The suite drops from about 67 s to 24 s, because an orphaned `sleep 20` no longer holds the captured output.
+- Five runs beside 64 `yes` CPU burners on 32 cores passed. A new recipe, `lib.fleet-per-repo-budget`, drops the `timeout` runner and the case goes red.
+
 ## 2026-12-17 — AccelerANTgine and BeschleunigerBallett build FuzzTest from the hub's module (CON343)
 
 - AccelerANTgine #56 and BeschleunigerBallett #105 adopt `cmake/KataglyphisFuzzTest.cmake`: one ctest-registered `fuzzTestSuite` each, the consumers' own FuzzTest blocks, header overlays and force-includes gone, and `fuzz.yml` one `uses:` of the hub's reusable lane. Both pin a hub `develop` commit with the Abseil floor and FuzzTest `main` `9a8a0332`, with `branch = main` in `.gitmodules`.

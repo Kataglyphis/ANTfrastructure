@@ -78,5 +78,13 @@
   "replace": "    for want in ${SKIP//,/ }; do :; done\n",
   "test": "bash linux/scripts/tests/test-ifs-safety.sh",
   "why": "under the scripts' IFS=$'\\n\\t' a ${list//,/ } loop runs once with the whole list as one item"
+ },
+ {
+  "id": "lib.fleet-per-repo-budget",
+  "target": "linux/scripts/renovate-fleet.sh",
+  "find": "    runner=(timeout --foreground --kill-after=\"${BUDGET_GRACE}s\" \"${BUDGET}s\")\n",
+  "replace": "    runner=()\n",
+  "test": "bash linux/scripts/tests/test-renovate-fleet.sh",
+  "why": "one repo that never finishes would hold the whole fleet (F16)"
  }
 ]

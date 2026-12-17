@@ -81,7 +81,7 @@ _vendor "${CB}" third_party/hub "${UP}/hub" "git@example.invalid:fam/hub.git"
 _fleet() {
   local root="$1"
   shift
-  OUT="$(PATH="${RUN_FLEET_PATH:-${FLEET_PATH}}" PREFLIGHT_PYTHON="${PY_ABS}" \
+  OUT="$(PATH="${FLEET_PATH}" PREFLIGHT_PYTHON="${PY_ABS}" \
          RENOVATE_LOCAL_REPORT="${RUN_FLEET_REPORT:-${A_REPORT}}" \
          RENOVATE_LOCAL_CONFIG="${RUN_FLEET_CONFIG:-${CONFIG}}" \
          bash "${FLEET}" --managers "${RUN_FLEET_MANAGERS:-pub}" "$@" "${root}" 2>&1)"
@@ -404,21 +404,30 @@ t_assert_contains "${OUT}" "acon/tp/zdep/tp/hub" "with the path that is missing"
 t_assert_contains "${OUT}" "submodule update --init --recursive" "and what fills it"
 
 t_case "(F16) a per-repo BUDGET, so one repo cannot hold the fleet"
-# `--timeout 5`, not 1, survives a loaded runner; `slow` sleeps 20s either way.
+# A stub renovate-local.sh: `slow` outlasts the 5s budget sixfold and only the budget ends it; the others exit at once.
 SFAM="${WORK}/sfam"
-mkdir -p "${SFAM}"
+SSTUB="${WORK}/fleet-stub"
+SRAN="${WORK}/fleet-stub-ran"
+mkdir -p "${SFAM}" "${SSTUB}"
 for _n in aaa slow zzz; do
   _fam_repo "${SFAM}" "${_n}" "https://example.invalid/s/${_n}.git" >/dev/null
 done
-_slow_git "${WORK}/slow-budget" /sfam/slow 20
-RUN_FLEET_PATH="${WORK}/slow-budget:${FLEET_PATH}" \
-  _fleet "${SFAM}/aaa" --apply --timeout 5
+for _f in "${TESTS_DIR}/.."/*; do
+  [ "${_f##*/}" = renovate-local.sh ] || ln -s "${_f}" "${SSTUB}/"
+done
+cat > "${SSTUB}/renovate-local.sh" <<STUB
+#!/usr/bin/env bash
+dir="\${!#}"
+case "\${dir}" in */slow) exec sleep 30 ;; esac
+printf '%s\n' "\${dir##*/}" >> '${SRAN}'
+STUB
+FLEET="${SSTUB}/renovate-fleet.sh" _fleet "${SFAM}/aaa" --apply --timeout 5
 t_assert_eq "1" "${RC}" "a repo that ran out of time is 'could not complete'"
 t_assert_eq "124" "$(_row_rc slow)" "and its row carries timeout's own rc"
 t_assert_contains "${OUT}" "budget" "said in words as well as a number"
 t_assert_eq "0" "$(_row_rc aaa)" "the repo before it still ran"
 t_assert_eq "0" "$(_row_rc zzz)" "and so did the one after -- the fleet went on"
-t_assert_eq "  http: 1.6.0" "$(_pub "${SFAM}/zzz" 3)" "really ran, not just a row"
+t_assert_eq "aaa zzz" "$(tr '\n' ' ' < "${SRAN}" | sed 's/ $//')" "both really ran, not just a row"
 
 t_case "(F16b) the budget is a number, and turning it off is something you TYPE"
 _fleet "${HUB}" --timeout abc
