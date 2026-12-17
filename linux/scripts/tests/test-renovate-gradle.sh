@@ -16,6 +16,7 @@ _script_repo() {
 # _planted <name> <manager> <file> <dep> <old> <new>, script on stdin: sets REPO to its checkout, REPORT to one update.
 _planted() {
   REPO="$(_script_repo "$1" "$3")"
+  : "${REPO:?a fixture repo came back empty}"
   REPORT="${WORK}/$1.json"
   _report "${REPORT}" "$2" "$3" "$4" "$5" "$6"
 }

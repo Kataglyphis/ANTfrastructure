@@ -35,7 +35,7 @@ mkdir -p "${FAM}" "${UP}"
 # _fam_repo <parent> <name> <origin url>: a checkout with a manifest the injected report updates.
 _fam_repo() {
   local d
-  d="$(_init_repo "$1/$2")"
+  d="$(_init_repo "$1/$2")" || return 1
   git -C "${d}" remote add origin "$3"
   _plant_file "${d}" pubspec.yaml 'name: fixture\ndependencies:\n  http: 1.1.0\n'
   printf '%s' "${d}"
@@ -44,7 +44,7 @@ _fam_repo() {
 # Same without `origin`, so the repo has no identity; an empty <remote> means no remotes at all.
 _fam_repo_norigin() {
   local d
-  d="$(_init_repo "$1/$2")"
+  d="$(_init_repo "$1/$2")" || return 1
   [ -z "${3:-}" ] || git -C "${d}" remote add "$3" "https://example.invalid/fam/$2.git"
   _plant_file "${d}" pubspec.yaml 'name: fixture\ndependencies:\n  http: 1.1.0\n'
   printf '%s' "${d}"
@@ -64,9 +64,12 @@ _fam_repo "${UP}" hub "${HUB_URL}" >/dev/null
 _fam_repo "${UP}" vendored-only "${ONLY_URL}" >/dev/null
 
 HUB="$(_fam_repo "${FAM}" hub "${HUB_URL}")"
+: "${HUB:?a fixture repo came back empty}"
 # https and ssh spellings of one hub: a fleet keyed on raw urls would count it twice.
 CA="$(_fam_repo "${FAM}" consumer-a "https://example.invalid/fam/consumer-a.git")"
+: "${CA:?a fixture repo came back empty}"
 CB="$(_fam_repo "${FAM}" consumer-b "git@example.invalid:fam/consumer-b.git")"
+: "${CB:?a fixture repo came back empty}"
 # Somebody else's repo in the same directory; (F1) asserts the fleet never runs it.
 _fam_repo "${FAM}" stranger "https://example.invalid/other/stranger.git" >/dev/null
 # ...and the two the fleet cannot PLACE at all.
@@ -363,6 +366,7 @@ DUP_URL="https://example.invalid/dup/hub.git"
 _fam_repo "${DUPFAM}" hub "${DUP_URL}" >/dev/null
 _fam_repo "${DUPFAM}" hub2 "${DUP_URL}" >/dev/null
 DCA="$(_fam_repo "${DUPFAM}" consumer "https://example.invalid/dup/consumer.git")"
+: "${DCA:?a fixture repo came back empty}"
 _fleet "${DCA}" --apply
 t_assert_eq "1" "${RC}" "the run is refused"
 t_assert_contains "${OUT}" "TWO OWN CHECKOUTS OF ONE REPOSITORY" "by name"
@@ -388,11 +392,14 @@ N_HUB="https://example.invalid/n/hub.git"
 N_ZDEP="https://example.invalid/n/zdep.git"
 _fam_repo "${NUP}" hub "${N_HUB}" >/dev/null
 NUZ="$(_fam_repo "${NUP}" zdep "${N_ZDEP}")"
+: "${NUZ:?a fixture repo came back empty}"
 _vendor "${NUZ}" tp/hub "${NUP}/hub" "${N_HUB}"
 _fam_repo "${NFAM}" hub "${N_HUB}" >/dev/null
 NZ="$(_fam_repo "${NFAM}" zdep "${N_ZDEP}")"
+: "${NZ:?a fixture repo came back empty}"
 _vendor "${NZ}" tp/hub "${NUP}/hub" "${N_HUB}"
 NAC="$(_fam_repo "${NFAM}" acon "https://example.invalid/n/acon.git")"
+: "${NAC:?a fixture repo came back empty}"
 _vendor "${NAC}" tp/zdep "${NUZ}" "${N_ZDEP}"
 git -C "${NAC}/tp/zdep" submodule deinit -f tp/hub >/dev/null 2>&1
 t_assert_fails test -e "${NAC}/tp/zdep/tp/hub/.git"

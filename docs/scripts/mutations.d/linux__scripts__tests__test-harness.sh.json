@@ -303,5 +303,13 @@
   "test": "bash linux/scripts/tests/test-run-tests-reaping.sh",
   "timeout": 90,
   "why": "a session reaper that kills nothing reads green while every group it found lives on"
+ },
+ {
+  "id": "gate-fixture.git-empty-path-refused",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "        if [ -z \"\\${!i:-}\" ]; then\n",
+  "replace": "        if false; then\n",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "a fixture path that came back empty would let git -C \"\" commit, branch and set core.bare in the real checkout"
  }
 ]

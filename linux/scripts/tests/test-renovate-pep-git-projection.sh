@@ -4,7 +4,9 @@ set -u
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/renovate-fixtures.sh"
 
 PAIR_REPO="$(_repo pep-git-pair)"
+: "${PAIR_REPO:?a fixture repo came back empty}"
 PAIR_HUB="$(_init_repo "${WORK}/pep-git-hub")"
+: "${PAIR_HUB:?a fixture repo came back empty}"
 mkdir -p "${PAIR_HUB}/linux/scripts/01-core"
 cat > "${PAIR_HUB}/linux/scripts/01-core/versions.env" <<'ENV'
 PYTORCH_VERSION=v2.15.0
@@ -130,6 +132,7 @@ t_assert_eq 1 "$?" "the disabled append fails the same selection check"
 
 t_case "pep621 alone keeps its exact scope without tagged Torch Git sources"
 NO_PAIR_REPO="$(_repo pep-git-no-pair)"
+: "${NO_PAIR_REPO:?a fixture repo came back empty}"
 cat > "${NO_PAIR_REPO}/pyproject.toml" <<'TOML'
 [project]
 name = "fixture"

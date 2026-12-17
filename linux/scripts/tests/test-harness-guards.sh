@@ -145,4 +145,31 @@ for allocation in empty missing; do
   t_assert_eq "${expected}" "${output}"
 done
 
+# _stand_in: a scratch checkout standing in for the real one, as the cwd run-tests.sh gives a suite.
+_stand_in() {
+  local d
+  d="$(t_mktemp -d)" || return 1
+  command git -C "${d}" init -q -b develop || return 1
+  command git -C "${d}" -c user.email=t@t -c user.name=t commit -q --allow-empty -m base || return 1
+  printf '%s' "${d}"
+}
+_stand_in_state() { printf '%s|%s|%s' "$(command git -C "$1" config --bool core.bare)" "$(command git -C "$1" branch --list)" "$(command git -C "$1" rev-parse HEAD)"; }
+
+t_case "git -C with an empty path is refused, fails the suite, and leaves the checkout it would hit alone"
+_si="$(_stand_in)"
+: "${_si:?}"
+_before="$(_stand_in_state "${_si}")"
+_out="$(cd "${_si}" && _harness 'git -C "" checkout -q -b main; git -C "" config core.bare true; t_assert_ok true')"
+t_assert_contains "${_out}" 'refused git -C ""' "said in words"
+t_assert_contains "${_out}" "assertion(s) FAILED" "the suite fails although its one assertion passed"
+t_assert_eq "${_before}" "$(_stand_in_state "${_si}")" "no branch, no commit, no core.bare in the stand-in"
+t_assert_contains "$(cd "${_si}" && _harness 'git -C "$PWD" status --short >/dev/null; t_assert_ok true')" "1 assertion(s) passed" "a real -C path still runs"
+
+t_case "the fleet's fixture with an empty CB fails loudly and leaves the checkout alone"
+_out="$(cd "${_si}" && bash -c 'source "'"${TESTS_DIR}"'/renovate-fixtures.sh"; t_case inner
+  CB=""; _add_sub "${CB}" "${WORK}/none" third_party/hub; t_assert_ok true; t_summary' 2>&1)"
+t_assert_contains "${_out}" 'a fixture path came back empty' "even with the fixture's stderr sent to /dev/null"
+t_assert_contains "${_out}" "assertion(s) FAILED"
+t_assert_eq "${_before}" "$(_stand_in_state "${_si}")" "the stand-in kept its branches, HEAD and core.bare"
+
 t_summary

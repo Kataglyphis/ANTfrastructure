@@ -55,6 +55,7 @@ _cs_assert_staged_rollback() {
 # (K1) A tool that deletes a tracked file it was not asked about: the case the guard exists for.
 t_case "(K1) a lock tool that deletes a tracked file refuses the whole run"
 K1="$(_cs_repo k1)"
+: "${K1:?a fixture repo came back empty}"
 _cs_run "${K1}" 'rm -f lib/l10n/app_localizations.dart lib/l10n/app_localizations_de.dart'
 t_assert_eq "1" "${RC}" "the run must FAIL, not report success with files gone"
 t_assert_contains "${OUT}" "COLLATERAL" "the refusal says what kind of problem it is"
@@ -72,6 +73,7 @@ t_assert_eq "0" "$(t_rc git -C "${K1}" diff --quiet HEAD)" \
 # (K2) Catching only deletion would let a created file into the next `git add -A`.
 t_case "(K2) a lock tool that creates an untracked file refuses, and it is removed"
 K2="$(_cs_repo k2)"
+: "${K2:?a fixture repo came back empty}"
 _cs_run "${K2}" 'mkdir -p lib/gen && printf "x\n" > lib/gen/thing.dart'
 t_assert_eq "1" "${RC}" "the run must FAIL"
 t_assert_contains "${OUT}" "lib/gen/thing.dart" "the created path is named"
@@ -82,6 +84,7 @@ t_assert_eq "  http: 1.1.0" "$(_pub "${K2}" 3)" "the manifest is back"
 # (K3) A path already dirty at the start is never checked out over: that would destroy the human's work.
 t_case "(K3) collateral on an ALREADY dirty path is named and deliberately kept"
 K3="$(_cs_repo k3)"
+: "${K3:?a fixture repo came back empty}"
 printf 'my own work in progress\n' > "${K3}/lib/l10n/app_localizations.dart"
 _cs_run "${K3}" 'printf "the tool wrote this\n" > lib/l10n/app_localizations.dart'
 t_assert_eq "1" "${RC}" "the run must still FAIL"
@@ -96,6 +99,7 @@ t_assert_eq "  http: 1.1.0" "$(_pub "${K3}" 3)" "the manifest is still put back"
 # (K4) An ignored path cannot reach a commit, and refusing over `.dart_tool/` would make the guard unusable.
 t_case "(K4) a tool writing only into an IGNORED directory is not collateral"
 K4="$(_cs_repo k4)"
+: "${K4:?a fixture repo came back empty}"
 _cs_run "${K4}" 'mkdir -p build/cache && printf "junk\n" > build/cache/x && printf "packages: {}\n" > pubspec.lock'
 t_assert_eq "0" "${RC}" "the run must succeed"
 t_assert_eq "  http: 1.6.0" "$(_pub "${K4}" 3)" "and the update is applied"
@@ -105,6 +109,7 @@ t_assert_ok test -f "${K4}/build/cache/x"
 # (K5) The lock tool runs beside the audited manifest and can rewrite the file the proof was about.
 t_case "(K5) a lock tool that rewrites the audited manifest refuses the run"
 K5="$(_cs_repo k5)"
+: "${K5:?a fixture repo came back empty}"
 _cs_run "${K5}" 'printf "name: fixture\ndependencies:\n  http: 9.9.9\n" > pubspec.yaml'
 t_assert_eq "1" "${RC}" "the run must FAIL"
 t_assert_contains "${OUT}" "REWROTE a manifest this run had already audited" \
@@ -115,6 +120,7 @@ t_assert_eq "  http: 1.1.0" "$(_pub "${K5}" 3)" "the manifest is back at its ORI
 # (K6) A rewritten lockfile cannot be audited per value, but present, non-empty and parseable can be checked.
 t_case "(K6) a lock tool that truncates its lockfile refuses the run"
 K6="$(_cs_repo k6)"
+: "${K6:?a fixture repo came back empty}"
 _cs_run "${K6}" ': > pubspec.lock'
 t_assert_eq "1" "${RC}" "the run must FAIL"
 t_assert_contains "${OUT}" "this is what the tool" "framed as the TOOL's doing, not the tree's"
@@ -124,6 +130,7 @@ t_assert_eq "# placeholder" "$(cat "${K6}/pubspec.lock")" "and so is the lockfil
 
 t_case "(K6b) a lock tool that leaves unparseable YAML behind refuses the run"
 K6B="$(_cs_repo k6b)"
+: "${K6B:?a fixture repo came back empty}"
 _cs_run "${K6B}" 'printf "packages: {oops\n" > pubspec.lock'
 t_assert_eq "1" "${RC}" "the run must FAIL"
 t_assert_contains "${OUT}" "it does not read as yaml" \
@@ -133,6 +140,7 @@ t_assert_eq "# placeholder" "$(cat "${K6B}/pubspec.lock")" "the lockfile is back
 # (K7) The lockfile is also read before the run, so a failure after it means the tool broke it.
 t_case "(K7) a lockfile that was ALREADY unreadable refuses before anything is written"
 K7="$(_cs_repo k7)"
+: "${K7:?a fixture repo came back empty}"
 printf 'packages: {already broken\n' > "${K7}/pubspec.lock"
 _commit "${K7}"
 _cs_run "${K7}" 'printf "packages: {}\n" > pubspec.lock'
@@ -146,6 +154,7 @@ t_assert_contains "$(cat "${K7}/pubspec.lock")" "already broken" \
 # (K8) A guard that passes silently cannot be told apart from one that checked nothing.
 t_case "(K8) a well-behaved tool applies, and the run says what it proved"
 K8="$(_cs_repo k8)"
+: "${K8:?a fixture repo came back empty}"
 _cs_run "${K8}" 'printf "packages:\n  http:\n    version: \"1.6.0\"\n" > pubspec.lock'
 t_assert_eq "0" "${RC}" "the run must succeed"
 t_assert_eq "  http: 1.6.0" "$(_pub "${K8}" 3)" "the update is applied"
@@ -156,6 +165,7 @@ t_assert_contains "${OUT}" "pubspec.lock: parses as yaml, and names 'http'" \
 
 t_case "(K8b) a lockfile the tool did not put the dep in is REPORTED, not refused"
 K8B="$(_cs_repo k8b)"
+: "${K8B:?a fixture repo came back empty}"
 _cs_run "${K8B}" 'printf "packages: {}\n" > pubspec.lock'
 t_assert_eq "0" "${RC}" "an unproveable claim is not a refusal"
 t_assert_contains "${OUT}" "does NOT name 'http'" "but it is said out loud"
@@ -163,6 +173,7 @@ t_assert_contains "${OUT}" "does NOT name 'http'" "but it is said out loud"
 # (K9) --dry-run runs no ecosystem tool, so there is no collateral; the pre-flight lock read still runs.
 t_case "(K9) --dry-run runs no tool, so it finds no collateral and changes nothing"
 K9="$(_cs_repo k9)"
+: "${K9:?a fixture repo came back empty}"
 _cs_run "${K9}" 'rm -f lib/l10n/app_localizations.dart' --dry-run
 t_assert_eq "0" "${RC}" "the plan must print"
 t_assert_fails grep -q COLLATERAL <<<"${OUT}"
@@ -172,6 +183,7 @@ t_assert_eq "  http: 1.1.0" "$(_pub "${K9}" 3)" "and nothing is written"
 # (K10) The boundary is the rollback's reach, so a second manifest this run edits is expected.
 t_case "(K10) a file this run legitimately writes is never called collateral"
 K10="$(_cs_repo k10)"
+: "${K10:?a fixture repo came back empty}"
 mkdir -p "${K10}/app"
 printf 'name: app\ndependencies:\n  http: 1.1.0\n' > "${K10}/app/pubspec.yaml"
 _commit "${K10}"
@@ -188,6 +200,7 @@ t_assert_eq "  http: 1.6.0" "$(_line "${K10}/app/pubspec.yaml" 3)" "and so did t
 # (K11) The re-read after a restore must call a path that did not go back stuck, and keep the only copies.
 t_case "(K11) a path that will NOT go back is called stuck, and the copies are kept"
 K11="$(_cs_repo k11)"
+: "${K11:?a fixture repo came back empty}"
 K11_TMP="${WORK}/k11-tmp"; mkdir -p "${K11_TMP}"
 _cs_tool 'rm -f lib/l10n/app_localizations.dart && chmod 555 lib/l10n'
 STUB_PATH="${CS_PATH}" RUN_TMPDIR="${K11_TMP}" \
@@ -204,12 +217,14 @@ t_assert_ok test -f "${K11}/.git/renovate-local-inflight"
 # (K12)-(K13) The restore checks out HEAD, not the index, so a tool that stages its change is undone too.
 t_case "(K12) a STAGED deletion is put back and unstaged, not left gone"
 K12="$(_cs_repo k12)"
+: "${K12:?a fixture repo came back empty}"
 _cs_run "${K12}" 'git rm -q -f lib/l10n/app_localizations.dart'
 _cs_assert_staged_rollback "${K12}" "the file is back with the bytes it had" \
   "and nothing is left staged: checkout HEAD rewrites the index too"
 
 t_case "(K13) a STAGED modification is put back, not accepted as already correct"
 K13="$(_cs_repo k13)"
+: "${K13:?a fixture repo came back empty}"
 _cs_run "${K13}" 'printf "the tool wrote this\n" > lib/l10n/app_localizations.dart && git add lib/l10n/app_localizations.dart'
 _cs_assert_staged_rollback "${K13}" \
   "a checkout from the INDEX would have been a no-op and left the tool's bytes" "and nothing is staged"
@@ -266,6 +281,7 @@ t_assert_eq "a tracked file called one/pubspec.lock" "$(cat "${K16}/one/pubspec.
 # (K17) The guard watches only the repo, and a passing run must say so.
 t_case "(K17) a passing run states what it watched, and what it did not"
 K17="$(_cs_repo k17)"
+: "${K17:?a fixture repo came back empty}"
 _cs_run "${K17}" 'printf "packages:\n  http:\n    version: \"1.6.0\"\n" > pubspec.lock'
 t_assert_eq "0" "${RC}" "the run must succeed"
 t_assert_contains "${OUT}" "WHAT WAS WATCHED" "the scope has a heading of its own"
@@ -275,6 +291,7 @@ t_assert_contains "${OUT}" "pub-cache" "naming where an ecosystem tool really wr
 # (K18) An ignored path is not committable, but losing it is still the human's loss, so it is named.
 t_case "(K18) an ignored path a tool DELETED is named, even though it is not refused"
 K18="$(_cs_repo k18)"
+: "${K18:?a fixture repo came back empty}"
 printf 'build/\nsecrets.env\n' > "${K18}/.gitignore"
 _commit "${K18}"
 printf 'API_TOKEN=the content a human would lose\n' > "${K18}/secrets.env"
@@ -342,6 +359,7 @@ t_assert_contains "$(cat "${ARGV_LOG}")" "cargo | update -p serde@1.0.100 | k22"
 
 t_case "(K23) a nested manifest with NO workspace declaration still gets no lock job"
 K23="$(_cs_repo k23)"
+: "${K23:?a fixture repo came back empty}"
 mkdir -p "${K23}/app"
 printf 'name: app\ndependencies:\n  http: 1.1.0\n' > "${K23}/app/pubspec.yaml"
 _commit "${K23}"

@@ -1956,24 +1956,23 @@ on the published android images at the wrapper smoke. Mechanism, gates and cost:
 
 ### A push leaves the repo bare: `core.bare and core.worktree do not make sense`
 
-After a `git push`, every git command in the checkout prints
-`warning: core.bare and core.worktree do not make sense`, `git status` stops with
+Every git command prints the warning above, `git status` stops with
 `fatal: unable to set up work tree using invalid config`, and `git check-attr` finds
-nothing, so `Dockerfile.EolAttributes.Tests.ps1` fails and lists ~64 files that
-`.gitattributes` plainly covers. The gitdir's `[core]` section now ends in `bare = true`.
+nothing. The gitdir's `[core]` section ends in `bare = true`.
 
-**Cause.** Git exports `GIT_DIR` (and `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_PREFIX`)
-to hooks. The pre-push hook ran the mutation gate, whose fixtures call
-`git -C <tmp> init` with that variable still set, so each init re-initialised the REAL
-gitdir instead of the temp one. For a gitdir whose path does not end in `/.git` —
-every submodule's `.git/modules/<name>` — git guesses "bare" and writes
-`core.bare = true`. The pre-commit hook already cleared these variables; pre-push did
-not. Seen on this repo checked out as a submodule: the config changed
-mid-push, while the branches and the index stayed untouched.
+**Cause 1: hook variables.** Git exports `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and
+`GIT_PREFIX` to hooks. Pre-push mutation fixtures ran `git -C <tmp> init` with them set
+and re-initialised the real gitdir, guessed bare when its path does not end in `/.git`.
+Pre-push now clears them, mutation-tested as `mutations.push-clears-git-env`.
 
-**Fix.** `git config --file <gitdir>/config core.bare false`, where `<gitdir>` is the
-path in the checkout's `.git` file. The pre-push hook now clears the same four
-variables as pre-commit, mutation-tested as `mutations.push-clears-git-env`.
+**Cause 2: an empty fixture path.** A loaded host left `CB="$(_fam_repo ...)"` empty, so
+`git -C ""` acted on the real checkout: a local `main`, a commit deleting every file, a
+switched `HEAD`, `core.bare = true`. A `git` shim the harness puts
+on `PATH` refuses `-C ""` and fails the suite, renovate fixtures fail on an empty path, and
+`run-tests.sh` fails a suite whose report finds `core.bare` or `HEAD` changed.
+
+**Fix.** `git config --file <gitdir>/config core.bare false` (`<gitdir>` from the checkout's
+`.git` file), then switch back and delete any stray branch.
 
 ### A push stalls on a Chrome suite, then fails with a vacuous bite
 
