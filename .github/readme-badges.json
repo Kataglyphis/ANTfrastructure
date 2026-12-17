@@ -13,6 +13,7 @@
   "ort-web-parity.yml": {"label": "ORT Web parity"},
   "python-refactor.yml": {"label": "Refactor preview"},
   "python-static.yml": {"label": "Python static"},
+  "release.yml": {"label": "Release"},
   "renovate-entrypoint.yml": {"label": "Renovate"},
   "retry-disk-refusal.yml": {"label": "Disk retry"},
   "riscv64-sysroot-probe.yml": {"label": "riscv64 sysroot", "group": "Tools"},

@@ -1,21 +1,19 @@
 #!/usr/bin/env bash
-# Detect stale compatibility exports; this does not validate package runtime behavior.
+# No committed uv export, and every lock a reader exports from agrees with its pyproject.toml: readers export --frozen, which would ship a lock a manifest bump left behind.
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "${1:-${script_dir}/../..}" && pwd)"
-source "${script_dir}/renovate-uv-exports.sh"
-source "${script_dir}/01-core/uv-image-overlay.sh"
-rows="$(python3 "${script_dir}/renovate_planner.py" uv-exports "${root}")"
-[ -n "${rows}" ] || { echo 'No uv compatibility exports configured' >&2; exit 1; }
+# PREFLIGHT_PYTHON may be a command line.
+read -r -a python <<< "${PREFLIGHT_PYTHON:-python3}"
+"${python[@]}" "${script_dir}/uv_lock_single_source.py" check "${root}"
+projects="$("${python[@]}" "${script_dir}/uv_lock_single_source.py" projects "${root}")"
+[ -n "${projects}" ] || { echo 'No reader exports a uv lock; the guard found nothing to check' >&2; exit 1; }
+# shellcheck source=linux/scripts/01-core/uv-lock-export.sh
+source "${script_dir}/01-core/uv-lock-export.sh"
 tmp="$(mktemp -d)"
-trap 'uv_image_overlay_exit "$?" "${tmp}"' EXIT
-while IFS=$'\t' read -r project output; do
-  [ -n "${project}" ] || continue
-  uv_export_locked_to_file "${root}" "${project}" "${tmp}/requirements.txt"
-  [ -s "${tmp}/requirements.txt" ] || { echo "Empty uv export: ${project}" >&2; exit 1; }
-  if ! cmp -s "${tmp}/requirements.txt" "${root}/${output}"; then
-    echo "Stale uv compatibility export: ${output}" >&2
-    exit 1
-  fi
-  echo "Verified uv compatibility export: ${output}"
-done <<< "${rows}"
+trap 'rm -rf -- "${tmp}"' EXIT
+while IFS= read -r project; do
+  # --locked, not the readers' --frozen: it refuses a lock that no longer matches its manifest.
+  uv_lock_export --locked "${root}/${project}" "${tmp}/requirements.txt"
+  echo "Verified uv lock: ${project}/uv.lock"
+done <<< "${projects}"

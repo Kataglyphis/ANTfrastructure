@@ -58,24 +58,24 @@
  {
   "id": "lib.dartdoc-python-image-by-hash",
   "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
-  "find": "  uv pip install --python \"${VENV}/bin/python\" --require-hashes \\\n",
-  "replace": "  uv pip install --python \"${VENV}/bin/python\" \\\n",
+  "find": "--require-hashes -r \"${req}\" || rc=$?",
+  "replace": "-r \"${req}\" || rc=$?",
   "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
   "why": "without hash checking the image takes whatever an index serves as markdown-it-py 4.2.0, not the files the lock reviewed"
  },
  {
-  "id": "lib.dartdoc-python-image-from-requirements",
+  "id": "lib.dartdoc-python-image-from-lock",
   "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
-  "find": "--require-hashes \\\n    -r /opt/scripts/packaging/dartdoc-guides.requirements.txt\n",
-  "replace": "--require-hashes \\\n    markdown-it-py\n",
+  "find": "  uv_lock_export /opt/scripts/packaging/dartdoc \"${req}\" \\\n    && uv pip install",
+  "replace": "  uv pip install",
   "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
-  "why": "an install not read from the requirements file drifts from the pin the renderer and the smoke read"
+  "why": "an install not read from the copied lock drifts from the pin the renderer and the smoke read"
  },
  {
   "id": "lib.dartdoc-python-image-fails-loud",
   "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
-  "find": "    -r /opt/scripts/packaging/dartdoc-guides.requirements.txt\n",
-  "replace": "    -r /opt/scripts/packaging/dartdoc-guides.requirements.txt || true\n",
+  "find": "  [ \"${rc}\" -eq 0 ] || { echo \"ERROR: the dartdoc guide parser",
+  "replace": "  true || { echo \"ERROR: the dartdoc guide parser",
   "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
   "why": "a failed install would ship the image with myst-parser's markdown-it-py, and only the smoke would notice"
  },
@@ -238,5 +238,21 @@
   "replace": "    *) pw=",
   "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
   "why": "riscv64 has no Playwright wheel, so asking for one fails its torch stage"
+ },
+ {
+  "id": "lib.dartdoc-python-image-export-removed",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  rm -f -- \"${req}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the export is a build input of one install; left behind it is a second copy of the lock in the image"
+ },
+ {
+  "id": "lib.dartdoc-python-image-sources-helper",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "source_required_symbol uv_lock_export 'FATAL: uv-lock-export.sh (uv_lock_export) not found' \\\n  /opt/scripts/core/uv-lock-export.sh",
+  "replace": "source_required_symbol uv_lock_export 'FATAL: uv-lock-export.sh (uv_lock_export) not found' \\\n  /opt/scripts/core/uv-lock-exporter.sh",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the helper must be sourced from the path Dockerfile.torch copies it to, or the RUN fails on the first image build"
  }
 ]

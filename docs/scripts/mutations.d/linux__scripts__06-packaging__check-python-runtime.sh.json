@@ -46,5 +46,13 @@
   "replace": "]]",
   "test": "bash linux/scripts/tests/test-python-relocate.sh",
   "why": "a FAIL line from the relocation check would pass the runtime smoke"
+ },
+ {
+  "id": "lib.dartdoc-smoke-pin-from-lock",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "_dartdoc_build_locked_pin' _ \"${_PYRT_DARTDOC_LIB}/dartdoc-build.sh\"",
+  "replace": "_dartdoc_build_parser_pin /dev/null' _ \"${_PYRT_DARTDOC_LIB}/dartdoc-build.sh\"",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the smoke must hold /opt/venv to the lock the image installed from, or it checks nothing"
  }
 ]
