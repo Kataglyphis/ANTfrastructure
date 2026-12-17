@@ -85,8 +85,7 @@ _report_mixed() {
 # _repo <name> -> a throwaway checkout; the caller plants files, then _commit.
 _repo() {
   local d="${WORK}/$1"
-  mkdir -p "${d}/.github/workflows"
-  git -C "${d}" init -q
+  mkdir -p "${d}/.github/workflows" && git -C "${d}" init -q || { echo "_repo: no fixture repo at ${d}" >&2; return 1; }
   printf '%s' "${d}"
 }
 
@@ -104,9 +103,8 @@ _cargo_repo() {
 
 # protocol.file.allow on every checkout: the default-HEAD fetch uses the submodule's own config.
 _init_repo() {
-  mkdir -p "$1"
-  git -C "$1" init -q -b main
-  git -C "$1" config protocol.file.allow always
+  mkdir -p "${1:?_init_repo needs a path}" && git -C "$1" init -q -b main && git -C "$1" config protocol.file.allow always \
+    || { echo "_init_repo: no fixture repo at $1" >&2; return 1; }
   printf '%s' "$1"
 }
 

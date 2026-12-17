@@ -161,6 +161,7 @@ _sc_tree() {  # <lint-shell.sh body>
   local d; d="$(_pin_tree "$(cat "${SCRIPTS}/01-core/tool-pins.env")")"
   # The CI-image-ref half reads its tags from versions.env, the actionlint pin from tool-pins.env.
   install -D -m 0644 "${SCRIPTS}/01-core/versions.env" "${d}/linux/scripts/01-core/versions.env"
+  install -D -m 0644 "${SCRIPTS}/01-core/addon-images.txt" "${d}/linux/scripts/01-core/addon-images.txt"
   install -D -m 0644 "${SCRIPTS}/verify_ci_image_refs.py" \
     "${d}/linux/scripts/verify_ci_image_refs.py"
   # verify_ci_image_refs.py imports gate_scope.py; without it the fixture yields a traceback.

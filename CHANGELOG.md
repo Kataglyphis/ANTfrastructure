@@ -29,6 +29,14 @@
 - `Get-OrtDepsRow`, `Get-OrtKleidiaiDepsEntry` and `Assert-OrtDependencyArchiveSha1` move from `Build-OnnxFromSource.ps1` into `WindowsSourceBuild.Common.psm1`, so the build and the probe share one checked fetch.
 - `SourceBuild.OrtKleidiai.Tests.ps1` fails when the probe calls a raw downloader, skips either pinned helper, or keeps a mismatched archive.
 
+## 2026-12-17 — A test fixture can no longer run git in the real checkout
+
+- When `CB="$(_fam_repo ...)"` came back empty under load, `test-renovate-fleet.sh` ran `git -C ""` in the cwd, which is the real hub checkout under `run-tests.sh`. It made a local `main`, committed the deletion of every file, switched `HEAD`, and set `core.bare = true` in the config every worktree shares ([failure](docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
+- `test-harness.sh` puts a `git` shim first on `PATH`. The shim refuses an empty `-C` path, for the suite and its children alike, and `t_summary` fails the suite. A shim, not a function, because suites resolve git with `command -v`.
+- `run-tests.sh` records the starting checkout's `core.bare`, `HEAD` ref and `HEAD` commit, and fails the suite whose report finds them changed.
+- The renovate fixtures (`_init_repo`, `_repo`, `_fam_repo`) fail instead of printing an empty path, `t_git_commit` refuses an empty path, and every single-line fixture-repo assignment in the renovate suites is followed by a `:?` check.
+- `test-harness-guards.sh` runs `git -C ""` and the fleet's `_add_sub` with an empty `CB` inside a stand-in checkout and proves it untouched. `test-run-tests.sh` proves the state check. Recipes `gate-fixture.git-empty-path-refused` and `script-tests.repo-state-checked` drop each guard, and both cases go red.
+
 ## 2026-12-17 — A pr-mutations receipt proves only the pull request's own scope
 
 - Since #868 a `pr-mutations` receipt recorded by hand could skip the mutation shards of a pull request whose scope is `full`: CI matched only the receipt's base tree. `--print-scope` now prints `selection_sha256`, the digest of the ids a `--push-range` run proves; `prove-locally.sh` records it with the scope, and `proof_receipt.py record` refuses a `pr-mutations` receipt without both or with a full scope.
@@ -39,6 +47,13 @@
 
 - `test-sudo-policy.sh` took 35 s alone (28 s user CPU) on the build host, so its 24 mutation baselines hit the 300 s entry timeout under the pre-push hook's parallel jobs. Each of its 928 receipt cases loaded the whole `versions.env`; the fixture now copies only the pins its sourced scripts name, and the receipts and cold cases run on shared fixture trees in parallel. Alone it now takes about 2.4 s wall. Every assertion and receipt is kept; no timeout changed.
 - Two new mutants, `lib.sudo-policy-pin-subset-kept` and `lib.sudo-policy-receipt-tree-carries-policy`, bite. All 41 `lib.sudo-policy-*` mutants were proved with `--jobs 4` in 77 s under a load average of about 100. A slow suite is fixed at its source: [`mutation-gate.md` § The mutation gate in CI, sharded](docs/mutation-gate.md#the-mutation-gate-in-ci-sharded).
+
+## 2026-12-17 — A CI lane asks for an add-on image with `addon:`
+
+- `prepare-linux-ci-host` and `run-in-linux-container` take `addon: <name>` and run `:latest-<name>`. A lane that needs the ESP toolchain no longer runs `:latest`, which has none, and needs no EXCUSED row ([add-on images](.github/actions/README.md#add-on-images)).
+- `linux/scripts/01-core/addon-images.txt` is the one list of add-ons: `build-addon-image.sh`, `ci-image-ref.sh --addon` and `verify_ci_image_refs.py` read it.
+- The `workflow-lint` gate accepts `:latest-<name>` for each listed add-on. It refuses a typo, an arch-suffixed add-on and any other tag, grades a literal `addon:` against the list, and reports a spelled-out add-on ref as a copy.
+- `test-resolve-ci-image.sh` is new, `test-ci-image-ref.sh` has the gate's add-on cases, and a mutant of each new rule bites.
 
 ## 2026-12-17 — run-in-ci-image.sh hands a cache volume's whole tree to the run's user
 

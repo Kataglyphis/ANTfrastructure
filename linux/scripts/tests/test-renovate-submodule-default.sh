@@ -59,9 +59,11 @@ _prepare_rollback_repo() {
   local name="$1" shape="$2"
   if [ "${shape}" = absent ]; then
     ROLLBACK_REPO="$(_absent_second_repo "${name}")"
+    : "${ROLLBACK_REPO:?a fixture repo came back empty}"
     ROLLBACK_SECOND_AT=absent
   else
     ROLLBACK_REPO="$(_default_sub_repo "${name}")"
+    : "${ROLLBACK_REPO:?a fixture repo came back empty}"
     ROLLBACK_SECOND_AT="$(_module_at "${ROLLBACK_REPO}" second)"
   fi
   ROLLBACK_FIRST_AT="$(_module_at "${ROLLBACK_REPO}" first)"
@@ -192,6 +194,7 @@ _report_mixed "${MIXED_REPORT}" \
 
 t_case "the fixture has two sibling gitlinks, only one Renovate row, and three missing default-branch commits"
 REPO="$(_default_sub_repo default-dry)"
+: "${REPO:?a fixture repo came back empty}"
 FIRST_UP="${WORK}/up-default-dry-first"
 SECOND_UP="${WORK}/up-default-dry-second"
 t_assert_fails git -C "${REPO}" config -f .gitmodules --get submodule.first.branch
@@ -250,6 +253,7 @@ _apply_selected_first() {
 
 t_case "an isolated fixture apply moves only the selected gitlink"
 SELECT_REPO="$(_default_sub_repo default-selected)"
+: "${SELECT_REPO:?a fixture repo came back empty}"
 SELECT_OTHER="$(_module_at "${SELECT_REPO}" second)"
 _apply_selected_first "${SELECT_REPO}" 'selected fixture apply succeeds'
 t_assert_eq "$(git -C "${WORK}/up-default-selected-first" rev-parse trunk)" "$(git -C "${SELECT_REPO}/first" rev-parse HEAD)"
@@ -257,12 +261,14 @@ t_assert_eq "${SELECT_OTHER}" "$(_module_at "${SELECT_REPO}" second)"
 
 t_case "an excluded absent gitlink stays absent during an isolated selected apply"
 SELECT_ABSENT="$(_absent_second_repo default-selected-absent)"
+: "${SELECT_ABSENT:?a fixture repo came back empty}"
 _apply_selected_first "${SELECT_ABSENT}" 'the selected initialized module can move alone'
 t_assert_eq "$(git -C "${WORK}/up-default-selected-absent-first" rev-parse trunk)" "$(git -C "${SELECT_ABSENT}/first" rev-parse HEAD)"
 t_assert_fails test -e "${SELECT_ABSENT}/second"
 
 t_case "a dirty excluded submodule is preserved during an isolated selected apply"
 SELECT_DIRTY="$(_default_sub_repo default-selected-dirty)"
+: "${SELECT_DIRTY:?a fixture repo came back empty}"
 printf 'local work\n' >> "${SELECT_DIRTY}/second/revision.txt"
 SELECT_DIRTY_AT="$(_module_at "${SELECT_DIRTY}" second)"
 SELECT_DIRTY_BYTES="$(cat "${SELECT_DIRTY}/second/revision.txt")"
@@ -294,6 +300,7 @@ t_assert_ok git -C "${REPO}" diff --cached --quiet HEAD
 
 t_case "a report with no git-submodules row still updates every initialized direct module"
 NO_ROW="$(_default_sub_repo default-no-row)"
+: "${NO_ROW:?a fixture repo came back empty}"
 PUB_REPORT="${WORK}/default-pub-only.json"
 _report "${PUB_REPORT}" pub pubspec.yaml http 1.1.0 1.6.0
 _run "${NO_ROW}" "${PUB_REPORT}" --apply --managers pub,git-submodules
@@ -306,6 +313,7 @@ t_assert_eq '  http: 1.6.0' "$(_pub "${NO_ROW}" 3)" "the reported manifest also 
 
 t_case "dry-run leaves an uninitialized direct module absent; apply initializes it at remote default HEAD"
 INIT="$(_absent_second_repo default-init)"
+: "${INIT:?a fixture repo came back empty}"
 t_assert_fails test -e "${INIT}/second"
 INIT_FIRST_AT="$(_module_at "${INIT}" first)"
 _assert_absent_dry_run "${INIT}" second "$(git -C "${WORK}/up-default-init-second" rev-parse trunk)" \
@@ -321,6 +329,7 @@ t_assert_eq "$(git -C "${WORK}/up-default-init-second" rev-parse trunk)" \
 
 t_case "a never-initialized relative URL resolves against parent origin without cloning in dry-run"
 REL="$(_relative_sub_repo)"
+: "${REL:?a fixture repo came back empty}"
 REL_TIP="$(git -C "${WORK}/up-relative-source" rev-parse trunk)"
 t_assert_eq ../sibling.git "$(git -C "${REL}" config -f .gitmodules --get submodule.relative/child.url)"
 t_assert_fails test -e "${REL}/relative/child"
@@ -337,6 +346,7 @@ t_assert_eq '  http: 1.6.0' "$(_pub "${REL}" 3)" "the reported manifest also mov
 
 t_case "an ignored local file colliding with the new tip is not overwritten and the run rolls back"
 COLLISION="$(_default_sub_repo default-collision)"
+: "${COLLISION:?a fixture repo came back empty}"
 COLLISION_UP="${WORK}/up-default-collision-second"
 printf 'tracked at remote tip\n' > "${COLLISION_UP}/collision.txt"
 _commit "${COLLISION_UP}"
@@ -434,6 +444,7 @@ _report_pair "${UV_MIXED_REPORT}" pep621 demo ==1.0 ==2.0 quality/one/pyproject.
 UV_MIXED_STUBS="${WORK}/uv-submodule-stubs"
 t_uv_fixture_write "${UV_MIXED_STUBS}"
 UV_SUCCESS="$(_uv_sub_repo uv-submodule-success)"
+: "${UV_SUCCESS:?a fixture repo came back empty}"
 STUB_PATH="${UV_MIXED_STUBS}:${BARE_PATH}" _run "${UV_SUCCESS}" "${UV_MIXED_REPORT}" --apply --managers pep621,git-submodules
 t_assert_eq 0 "${RC}" "combined update succeeds: ${OUT}"
 _assert_uv_sub_files "${UV_SUCCESS}" '2.0' 'fixture==1'
@@ -442,6 +453,7 @@ t_assert_eq "$(git -C "${WORK}/up-uv-submodule-success-second" rev-parse trunk)"
 
 t_case 'submodule failure rolls back both completed uv exports and locks'
 UV_FAIL="$(_uv_sub_repo uv-submodule-failure)"
+: "${UV_FAIL:?a fixture repo came back empty}"
 UV_FAIL_FIRST="$(_module_at "${UV_FAIL}" first)"
 UV_FAIL_SECOND="$(_module_at "${UV_FAIL}" second)"
 UV_OBSERVED="${WORK}/uv-submodule-observed"
@@ -508,6 +520,7 @@ source "${TESTS_DIR}/../renovate-say.sh" git-choice-test
 # shellcheck source=linux/scripts/renovate-tree.sh
 source "${TESTS_DIR}/../renovate-tree.sh"
 WIN_CHOICE="$(_absent_second_repo default-win-choice)"
+: "${WIN_CHOICE:?a fixture repo came back empty}"
 WIN_STUBS="${WORK}/win-choice-stubs"
 WIN_LOG="${WORK}/win-choice-git.log"
 mkdir -p "${WIN_STUBS}"
@@ -539,6 +552,7 @@ _check_windows_git_choice "${WIN_CHOICE}" false git "${WIN_CHOICE}" 'Linux-owned
 
 t_case "an initialized-only hub still uses Windows Git when autocrlf owns the checkout"
 WIN_INITIAL="$(_default_sub_repo default-win-initialized)"
+: "${WIN_INITIAL:?a fixture repo came back empty}"
 _check_windows_git_choice "${WIN_INITIAL}" true git.exe 'C:\Fixture\Repo' 'initialized module'
 t_assert_contains "$(cat "${WIN_LOG}")" 'config --get core.autocrlf' "the choice checks ownership without a missing module"
 
@@ -551,6 +565,7 @@ t_assert_eq git.exe "${GIT_BIN}" "EOL evidence still selects the Windows Git che
 
 t_case "an initialized gitlink symlinked to a sibling is refused before any update"
 LINKED="$(_default_sub_repo default-linked)"
+: "${LINKED:?a fixture repo came back empty}"
 _remove_second_checkout "${LINKED}"
 ln -s first "${LINKED}/second"
 t_assert_ok test -L "${LINKED}/second"
@@ -558,6 +573,7 @@ _assert_symlink_refusal "${LINKED}" 'submodule second is a symlink' second
 
 t_case "an absent nested gitlink beneath an inside-root symlinked parent is refused"
 PARENT_LINK="$(_default_sub_repo default-parent-link)"
+: "${PARENT_LINK:?a fixture repo came back empty}"
 PARENT_INITIAL="$(git -C "${PARENT_LINK}/first" rev-parse HEAD)"
 _commit_missing_gitlink "${PARENT_LINK}" nested/child nested/child \
   "${WORK}/up-default-parent-link-first" "${PARENT_INITIAL}"
