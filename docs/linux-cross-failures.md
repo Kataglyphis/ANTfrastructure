@@ -1627,7 +1627,7 @@ loads and works.
 
 **Fix.** `patches/gstreamer/007-validate-ssim-register-outside-validate.patch` returns TRUE
 there instead, registering nothing, like the gapplication plugin already does
-([`upstreamable-patches.md` § 22](upstreamable-patches.md#22-gst-devtools-the-ssim-validate-plugin-fails-init-outside-gst-validate)).
+([`upstream-patches-gstreamer.md` § 22](upstream-patches-gstreamer.md#22-gst-devtools-the-ssim-validate-plugin-fails-init-outside-gst-validate)).
 The runtime smoke's plugin-health check now fails on any blacklisted plugin that
 `_PARITY_GST_KNOWN_BROKEN` does not document, and `check_gst_validate_ssim` runs the override
 under gst-validate on amd64.

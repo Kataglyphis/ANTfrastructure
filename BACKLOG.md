@@ -1800,7 +1800,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       `Compute` passes a null `QuantBScale`. In source since 2026-12-07:
       `linux/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch`, applied by the CPU build of every
       arch, checked against the pinned file by `test-onnx-mlas-scale-guard.sh`
-      ([upstreamable-patches.md § 27](docs/upstreamable-patches.md#27-onnxruntime-matmulnbits-marks-unfolded-4-bit-scales-as-packed)).
+      ([upstream-patches-onnxruntime.md § 27](docs/upstream-patches-onnxruntime.md#27-onnxruntime-matmulnbits-marks-unfolded-4-bit-scales-as-packed)).
       OxidANT's lane still forces scalar MLAS for that one test (`63828b5`). Done when a riscv64 media build with the
       patch passes the test on RVV and OxidANT drops the override; an image chain is an owner decision.
 
