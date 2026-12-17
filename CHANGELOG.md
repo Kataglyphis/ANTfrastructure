@@ -22,6 +22,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — AccelerANTgine and BeschleunigerBallett build FuzzTest from the hub's module (CON343)
+
+- AccelerANTgine #56 and BeschleunigerBallett #105 adopt `cmake/KataglyphisFuzzTest.cmake`: one ctest-registered `fuzzTestSuite` each, the consumers' own FuzzTest blocks, header overlays and force-includes gone, and `fuzz.yml` one `uses:` of the hub's reusable lane. Both pin a hub `develop` commit with the Abseil floor and FuzzTest `main` `9a8a0332`, with `branch = main` in `.gitmodules`.
+- BeschleunigerBallett's `release.yml` waits for its `fuzz.yml`, as AccelerANTgine's does, so a fuzz finding stops a release.
+- BeschleunigerBallett's riscv64 Debug tree has no sanitizer, so it now builds the fuzz suite and runs its seeds under QEMU in unit mode; its row in [`riscv64-cross-test-lanes.md`](docs/riscv64-cross-test-lanes.md#status) says so.
+
 ## 2026-12-16 — One selector picks the script suites a change can break
 
 - `linux/scripts/test_impact.py` (decision D2 of the test-tiering plan) maps changed paths to the suites that reach them, through names, `source` chains, imports and the new `# test-deps:` / `# test-scope:` declarations. It runs every suite for a core file, an unknown path, an empty diff or any error of its own.
