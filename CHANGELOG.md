@@ -24,6 +24,13 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-17 — uv.lock is the only copy of its pins: the committed uv exports are gone
+
+- `linux/scripts/cmake-format.requirements.txt` and `linux/scripts/lib/dartdoc-guides.requirements.txt` are deleted. The hosted Renovate App bumps a `uv.lock` but cannot regenerate an export, so every lock bump turned `verify-uv-exports.sh` red. A reader now makes the hashed file where it reads it with `linux/scripts/01-core/uv-lock-export.sh <project> <output>` (`uv export --frozen`, overrides cleared, every pin hashed).
+- Readers moved: `Dockerfile.torch` copies `quality/dartdoc/` and the helper, and `setup-torch-venv.sh` installs a temporary export with `--require-hashes`. `dartdoc-build.sh` and the runtime smoke read the parser pin from such an export. The four `linux-x64.yml` installs export into `RUNNER_TEMP`, and setup-uv installs the `versions.env` uv. `uv_pip_install_locked_project` exports through the same helper (`--locked --python <venv>`), so one function runs `uv export`, and an export's own exit code reaches the caller. cmake-format already installed from `quality/cmake-format` on both platforms; no consumer read either file by path.
+- Retired with the exports: `.github/renovate-uv-exports.json`, `renovate-uv-exports.sh`, `renovate_uv_exports.py`, the planner's `uv-exports` mode, the `--apply` regeneration step and its suite, and the `pip_requirements` exclusion in `.github/renovate.json`.
+- `verify-uv-exports.sh` keeps its gate name. It now runs `uv_lock_single_source.py check`, which fails on a committed export of any tracked lock, a live file that names a retired export, or a reader of a path that is gone. Then it exports each lock a reader names with `--locked`. `tests/test-uv-lock-single-source.sh` covers the helper and the guard. The torch image takes effect at its next rebuild.
+
 ## 2026-12-17 — The consumer upstream inventory is tracked, and MIGraphX's zero-pad fix is merged
 
 - `docs/upstream-consumer-patches.md` takes the consumer audit out of the ignored `logs/`: one table of the 21 local changes the consumer repositories make to non-family upstream code (tract, burn, llguidance, cargokit, ONNX Runtime, opencv-python, mlflow, corrosion, nlohmann/json, Abseil, fmt, esp-who, GenieX), graded like the Linux page, with the send-first order and one detail section each. `docs/INDEX.md` lists it beside the chain registers.
