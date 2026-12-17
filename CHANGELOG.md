@@ -28,6 +28,10 @@
 - BeschleunigerBallett's `release.yml` waits for its `fuzz.yml`, as AccelerANTgine's does, so a fuzz finding stops a release.
 - BeschleunigerBallett's riscv64 Debug tree has no sanitizer, so it now builds the fuzz suite and runs its seeds under QEMU in unit mode; its row in [`riscv64-cross-test-lanes.md`](docs/riscv64-cross-test-lanes.md#status) says so.
 
+## 2026-12-17 — The compiler-cache suite ignores the host's S3 key
+
+- On a host with `~/.config/kataglyphis/sccache-s3.env`, `test-compiler-cache.sh` let its fake sccache 0.17 find that key, so the S3 level recorded `degraded` in `sccache-s3-<uid>.state` inside the suite's TMPDIR. `run-tests.sh` counts such a leftover as a failed suite, so every local preflight and every push that runs the unit suites went red there; CI has no key. The suite now points both S3 key paths into its own scratch directory.
+
 ## 2026-12-16 — One selector picks the script suites a change can break
 
 - `linux/scripts/test_impact.py` (decision D2 of the test-tiering plan) maps changed paths to the suites that reach them, through names, `source` chains, imports and the new `# test-deps:` / `# test-scope:` declarations. It runs every suite for a core file, an unknown path, an empty diff or any error of its own.
