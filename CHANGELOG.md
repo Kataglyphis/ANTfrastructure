@@ -23,6 +23,12 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — A pr-mutations receipt proves only the pull request's own scope
+
+- Since #868 a `pr-mutations` receipt recorded by hand could skip the mutation shards of a pull request whose scope is `full`: CI matched only the receipt's base tree. `--print-scope` now prints `selection_sha256`, the digest of the ids a `--push-range` run proves; `prove-locally.sh` records it with the scope, and `proof_receipt.py record` refuses a `pr-mutations` receipt without both or with a full scope.
+- `ci-proof-receipt.sh` computes the pull request's scope with the base branch's selector over `HEAD^1...HEAD`. On a `full` scope only a full mutation run counts, so the shards run; on `selected` the receipt's digest must match. [`proof-receipts.md` § What CI accepts](docs/proof-receipts.md#what-ci-accepts).
+- Proved with the suite's fixture keys: a matching receipt skips, a narrower receipt on a full-scope pull request and a loosened selector do not. Eight new mutants bite, and all 38 mutants of the four files were proved.
+
 ## 2026-12-17 — The sudo-policy suite runs in seconds
 
 - `test-sudo-policy.sh` took 35 s alone (28 s user CPU) on the build host, so its 24 mutation baselines hit the 300 s entry timeout under the pre-push hook's parallel jobs. Each of its 928 receipt cases loaded the whole `versions.env`; the fixture now copies only the pins its sourced scripts name, and the receipts and cold cases run on shared fixture trees in parallel. Alone it now takes about 2.4 s wall. Every assertion and receipt is kept; no timeout changed.
