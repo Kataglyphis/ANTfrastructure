@@ -24,6 +24,14 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-17 — The BuildKit driver runs a teardown canary, and -NoCacheStage works on cache-mount stages
+
+- `Build-Buildkit.ps1 -CanaryTarget <target> -CanaryTag <diag- tag>` solves only that target, from the existing stage images, to a `diag-` tag. Every other solve is skipped, so no stage tag is replaced; publish gates still run. `Assert-BkCanaryArgs` refuses a target without a tag, a tag without a target, and a tag outside `docker.io/local/kataglyphis:diag-*`. This is the live form of the OpenCV teardown canary in `docs/windows-build-lanes.md`, whose old command named a target that no longer exists.
+- Fixed: `-NoCacheStage` crashed on every Dockerfile with cache mounts, such as `Dockerfile.media-builder`. `Get-BkFreshRunArguments` read `$script:BkFreshRunId` before anything set it, which StrictMode turns into an error, so a fresh run of one media stage never started. It now mints the id on first use.
+- `windows/scripts/tests/BuildKit.TeardownCanary.Tests.ps1` covers the routing, the guard and the fresh-run id; its three mutation cases each go red when their fix is reverted.
+- Not changed: the shim patch and its gate. The canary is how a later change proves whether they are still needed.
+
+
 ## 2026-12-17 — uv.lock is the only copy of its pins: the committed uv exports are gone
 
 - `linux/scripts/cmake-format.requirements.txt` and `linux/scripts/lib/dartdoc-guides.requirements.txt` are deleted. The hosted Renovate App bumps a `uv.lock` but cannot regenerate an export, so every lock bump turned `verify-uv-exports.sh` red. A reader now makes the hashed file where it reads it with `linux/scripts/01-core/uv-lock-export.sh <project> <output>` (`uv export --frozen`, overrides cleared, every pin hashed).
