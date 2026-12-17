@@ -1,0 +1,42 @@
+[
+ {
+  "id": "flet-build.shim-flutter-version",
+  "target": "linux/scripts/06-packaging/flet-build-shim.py",
+  "find": "flet.version.flutter_version = config[\"flutter_version\"]",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "Flet then rejects Flutter 3.50 and installs its own 3.47 SDK"
+ },
+ {
+  "id": "flet-build.shim-jdk-major",
+  "target": "linux/scripts/06-packaging/flet-build-shim.py",
+  "find": "jdk.JDK_MAJOR_VER = int(config[\"jdk_major\"])",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "Flet then rejects JDK 21 and downloads Temurin 17"
+ },
+ {
+  "id": "flet-build.shim-sdk-packages",
+  "target": "linux/scripts/06-packaging/flet-build-shim.py",
+  "find": "f\"platforms;android-{config['compile_sdk']}\",",
+  "replace": "\"platforms;android-35\",",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "Flet then runs sdkmanager for API 35 against the read-only SDK"
+ },
+ {
+  "id": "flet-build.shim-offline-pub",
+  "target": "linux/scripts/06-packaging/flet-build-shim.py",
+  "find": "_run(self, [self.flutter_exe, \"pub\", \"get\", \"--offline\"], cwd, env, capture_output)",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "serious_python's dart run resolves the shell's packages online even with a warm pub cache"
+ },
+ {
+  "id": "flet-build.shim-wheelhouse",
+  "target": "linux/scripts/06-packaging/flet-build-shim.py",
+  "find": "os.environ.setdefault(\"PIP_FIND_LINKS\", wheels)",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "without the wheelhouse serious_python's pip needs PyPI for flet's own Android wheels"
+ }
+]

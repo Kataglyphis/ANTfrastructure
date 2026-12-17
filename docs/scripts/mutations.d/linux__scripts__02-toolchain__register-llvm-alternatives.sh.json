@@ -1,0 +1,34 @@
+[
+ {
+  "id": "probe.compiler-defaults.complete-install",
+  "target": "linux/scripts/02-toolchain/register-llvm-alternatives.sh",
+  "find": "[ -x \"${prefix}/bin/${name}\" ] ||",
+  "replace": ": ||",
+  "test": "bash linux/scripts/tests/test-llvm-alternatives.sh",
+  "why": "All required source tools must exist before any alternatives update."
+ },
+ {
+  "id": "probe.compiler-defaults.manual-selection",
+  "target": "linux/scripts/02-toolchain/register-llvm-alternatives.sh",
+  "find": "  update-alternatives --set \"${name}\" \"${prefix}/bin/${name}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-llvm-alternatives.sh",
+  "why": "An installed high-priority distro alternative must not remain selected."
+ },
+ {
+  "id": "probe.compiler-defaults.raw-update-status",
+  "target": "linux/scripts/02-toolchain/register-llvm-alternatives.sh",
+  "find": "  update-alternatives --set \"${name}\" \"${prefix}/bin/${name}\"",
+  "replace": "  update-alternatives --set \"${name}\" \"${prefix}/bin/${name}\" || true",
+  "test": "bash linux/scripts/tests/test-llvm-alternatives.sh",
+  "why": "A failed alternative update cannot report a successful compiler stage."
+ },
+ {
+  "id": "probe.compiler-defaults.all-llvm-tools",
+  "target": "linux/scripts/02-toolchain/register-llvm-alternatives.sh",
+  "find": "tools=(clang clang++ llvm-ar llvm-ranlib)",
+  "replace": "tools=(clang clang++ llvm-ar)",
+  "test": "bash linux/scripts/tests/test-llvm-alternatives.sh",
+  "why": "The archive indexer must come from the same source tree as the compiler."
+ }
+]

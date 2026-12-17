@@ -1,0 +1,90 @@
+[
+ {
+  "id": "wheels-source.manifest-lane-setup",
+  "target": "linux/scripts/01-core/runtime-flow-common.sh",
+  "find": "  runtime_wheels_setup || exit $?",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "without setup the knob is never resolved and export mode silently runs as image"
+ },
+ {
+  "id": "wheels-source.artifacts-lane-setup",
+  "target": "linux/scripts/01-core/runtime-flow-common.sh",
+  "find": "  runtime_wheels_setup || exit $?",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "the artifacts lane must resolve the knob the same way the manifest lane does"
+ },
+ {
+  "id": "hailo.manifest-lane-check",
+  "target": "linux/scripts/01-core/runtime-flow-common.sh",
+  "find": "  runtime_wheels_setup || exit $?\n  hailo_validate_knobs || exit 2",
+  "replace": "  runtime_wheels_setup || exit $?",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the standalone runtime lane checks the switches before its first build too"
+ },
+ {
+  "id": "hailo.artifacts-lane-check",
+  "target": "linux/scripts/01-core/runtime-flow-common.sh",
+  "find": "  runtime_wheels_setup || exit $?\n  hailo_validate_knobs || exit 2",
+  "replace": "  runtime_wheels_setup || exit $?",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the artifacts lane checks the switches before its first build too"
+ },
+ {
+  "id": "lib.runtime-prep-dry-export",
+  "target": "linux/scripts/01-core/runtime-flow-common.sh",
+  "find": "  export DRY_RUN\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "DRY_RUN is exported before the first preparation operation, including unset and empty values."
+ },
+ {
+  "id": "lib.runtime-prep-prefix-quoted",
+  "target": "linux/scripts/01-core/runtime-flow-common.sh",
+  "find": "runtime_post_parse_setup TARGET_ARCHES \"$1\"",
+  "replace": "runtime_post_parse_setup TARGET_ARCHES $1",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "The caller prefix is a single raw argument even when it contains spaces."
+ },
+ {
+  "id": "lib.runtime-prep-target-binding",
+  "target": "linux/scripts/01-core/runtime-flow-common.sh",
+  "find": "runtime_post_parse_setup TARGET_ARCHES \"$1\"",
+  "replace": "runtime_post_parse_setup \"${TARGET_ARCHES}\" \"$1\"",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "Post-parse setup receives the target variable name and mutates the caller binding."
+ },
+ {
+  "id": "lib.runtime-prep-wheels-status",
+  "target": "linux/scripts/01-core/runtime-flow-common.sh",
+  "find": "runtime_wheels_setup || exit $?",
+  "replace": "runtime_wheels_setup || exit 2",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "Wheel setup retains its raw failure code rather than the validation code."
+ },
+ {
+  "id": "lib.runtime-prep-hailo-fatal",
+  "target": "linux/scripts/01-core/runtime-flow-common.sh",
+  "find": "hailo_validate_knobs || exit 2",
+  "replace": "hailo_validate_knobs || true",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "Hailo validation still stops before payload validation and provenance resolution."
+ },
+ {
+  "id": "lib.runtime-prep-payload-fatal",
+  "target": "linux/scripts/01-core/runtime-flow-common.sh",
+  "find": "runtime_host_payload_arches >/dev/null || exit 2",
+  "replace": "runtime_host_payload_arches >/dev/null || true",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "Payload validation failure remains fatal with code2 in both error contexts."
+ },
+ {
+  "id": "lib.runtime-prep-payload-quiet",
+  "target": "linux/scripts/01-core/runtime-flow-common.sh",
+  "find": "runtime_host_payload_arches >/dev/null || exit 2",
+  "replace": "runtime_host_payload_arches || exit 2",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "Payload validation stdout stays out of the orchestrator output."
+ }
+]

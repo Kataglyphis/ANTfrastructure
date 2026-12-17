@@ -1,0 +1,98 @@
+[
+ {
+  "id": "wheels.torch-rocm-lean",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "export USE_MAGMA=0 USE_KINETO=0 BUILD_TEST=0 USE_FLASH_ATTENTION=0 USE_MEM_EFF_ATTENTION=0",
+  "replace": "export USE_MAGMA=0 USE_KINETO=0 BUILD_TEST=0",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "the owner chose a lean first ROCm torch; flash and mem-efficient attention follow later"
+ },
+ {
+  "id": "wheels.torch-rocm-local-version",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "export MAX_JOBS=\"${MAX_JOBS}\" USE_CUDA=0 PYTORCH_BUILD_VERSION=\"${PYTORCH_VERSION}+${tag}\" PYTORCH_BUILD_NUMBER=0",
+  "replace": "export MAX_JOBS=\"${MAX_JOBS}\" USE_CUDA=0 PYTORCH_BUILD_VERSION=\"${PYTORCH_VERSION}\" PYTORCH_BUILD_NUMBER=0",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "without +rocm<ROCM_VERSION> or +openblas the gates cannot tell the chain torch from a PyPI one"
+ },
+ {
+  "id": "wheels.torch-rocm-hip-launcher",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    [ -z \"${hip_launcher}\" ] || _trca_ref+=(\"-DCMAKE_HIP_COMPILER_LAUNCHER=${hip_launcher}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "the HIP device passes are most of the build; uncached they cost hours each run"
+ },
+ {
+  "id": "wheels.torch-rocm-amd64-only",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    [ \"${TARGET_ARCH:-${TARGETARCH:-}}\" = amd64 ] || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "the chain torch flavors are amd64 only; any other arch must skip, not build"
+ },
+ {
+  "id": "wheels.rocm-gfx-targets-distinct",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    [ \"$(printf '%s\\n' \"${list[@]}\" | LC_ALL=C sort -u | wc -l)\" -eq \"${#list[@]}\" ] || return 1\n",
+  "replace": "    true\n",
+  "test": "bash linux/scripts/tests/test-rocm-gfx-targets-parity.sh",
+  "why": "the Linux check must reject what Windows' Get-RocmGpuTargetList rejects"
+ },
+ {
+  "id": "wheels.torch-rocm-driver-verifies-its-build",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    bash \"$(dirname \"${BASH_SOURCE[0]}\")/../../03-media/runtime/verify-media-artifacts.sh\" torch-chain-wheels \"${APP_WHEELHOUSE_DIR}\" \"${tag}\"\n",
+  "replace": "    true\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "the Dockerfile no longer calls the wheel gate, so a driver that skips it ships an unchecked chain torch"
+ },
+ {
+  "id": "wheels.torch-cpu-flavor-not-on-nvidia",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    elif [ \"${ENABLE_NVIDIA:-false}\" != true ]; then\n",
+  "replace": "    else\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "CON263: the nvidia image keeps download.pytorch.org's CUDA torch; a CPU chain torch there would replace it"
+ },
+ {
+  "id": "wheels.torch-cpu-openmp-openblas-env",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "export USE_ROCM=0 USE_XPU=0 USE_MKLDNN=1 USE_OPENMP=1 OpenBLAS_HOME=/usr/include/x86_64-linux-gnu/openblas-openmp ;;",
+  "replace": "export USE_ROCM=0 USE_XPU=0 ;;",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "CON263: without oneDNN the convolutions regress, and without OpenMP torch and OpenBLAS run two thread pools"
+ },
+ {
+  "id": "wheels.torch-cpu-configure-gate",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "        grep -qx -e \"${line}\" \"${cache}\" 2>/dev/null || { warn \"torch: ${cache} lacks ${line}\"; return 1; }\n",
+  "replace": "        :\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "CON263: a configure that found the pthread OpenBLAS or no oneDNN would ship green"
+ },
+ {
+  "id": "wheels.torch-cpu-build-selects-openmp",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "            openblas_select_openmp || err \"the build image cannot select the OpenMP OpenBLAS\" ;;\n",
+  "replace": "            : ;;\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "CON263: the import check would run the pthread OpenBLAS that Debian ranks first"
+ },
+ {
+  "id": "wheels.cpu-torch-onednn-needs-the-effective-value",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "    grep -qix -E 'USE_MKLDNN=(ON|1|TRUE|YES|Y)' \"${src_dir}/build/env_forwarded.txt\" 2>/dev/null && return 0\n",
+  "replace": "    return 0\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "a CPU torch whose dependent oneDNN option dropped would ship green without oneDNN"
+ },
+ {
+  "id": "wheels.cpu-torch-onednn-reads-the-build-record",
+  "target": "linux/scripts/05-frameworks/torch/build-torch-rocm-wheels.sh",
+  "find": "\"${src_dir}/build/env_forwarded.txt\" 2>/dev/null && return 0",
+  "replace": "\"${src_dir}/build/CMakeCache.txt\" 2>/dev/null && return 0",
+  "test": "bash linux/scripts/tests/test-torch-rocm-build.sh",
+  "why": "torch 2.15 keeps a forwarded USE_ as a STRING in the cache, stale once its dependent option drops"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "riscv64-cross.index-lookup-matches-arch",
+  "target": "linux/scripts/02-toolchain/registry-platform-digest.py",
+  "find": "        and m.get(\"platform\", {}).get(\"architecture\") == want_arch\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "matching on the OS alone takes whichever linux manifest comes first, and an amd64 sysroot under a riscv64 compiler fails only at link time"
+ }
+]

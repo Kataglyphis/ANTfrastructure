@@ -1,0 +1,50 @@
+[
+ {
+  "id": "host.sweep-wslc-refuses-platform",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "if ($Platform -and $Platform -ne $native) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "wslc has no --platform; running the host arch silently instead of the one asked is another container"
+ },
+ {
+  "id": "host.sweep-wslc-refuses-privileged",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "if ($Privileged) { throw 'wslc",
+  "replace": "if ($false) { throw 'wslc",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "wslc has no --privileged; the step would run unprivileged and fail somewhere less clear"
+ },
+ {
+  "id": "host.sweep-wslc-refuses-device",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "if (@($Device).Count -gt 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "wslc has no --device; a camera or /dev/dri step would run without the device"
+ },
+ {
+  "id": "host.sweep-wslc-engine-detected",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "[IO.Path]::GetFileNameWithoutExtension($Exe) -eq 'wslc'",
+  "replace": "[IO.Path]::GetFileNameWithoutExtension($Exe) -eq 'never'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "an undetected wslc gets --platform and refuses the run"
+ },
+ {
+  "id": "host.sweep-wslc-probe-no-platform",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "@(if (-not (Test-WslcEngine -Exe $DockerExe))",
+  "replace": "@(if ((Test-WslcEngine -Exe $DockerExe))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "the Linux-support probe must not pass --platform to wslc, or a working host reads as unsupported"
+ },
+ {
+  "id": "host.sweep-wslc-empty-splat",
+  "target": "windows/scripts/modules/WindowsBuildSweep.Common.psm1",
+  "find": "$platformArgs = @(Get-LinuxRunPlatformArgs",
+  "replace": "$platformArgs = (Get-LinuxRunPlatformArgs",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsBuildSweep.Common.Tests.ps1 -ResultFile logs/code-quality/sweep-wslc-mutation.json",
+  "why": "an empty result unrolls to $null, which splats as one empty argument into the engine call"
+ }
+]

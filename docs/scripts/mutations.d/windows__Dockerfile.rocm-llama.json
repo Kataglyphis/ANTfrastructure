@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.windows-module-view-llama",
+  "target": "windows/Dockerfile.rocm-llama",
+  "find": "     C:\\bkmods\\\n# The view keeps copied module files readable through Windows bind mounts.\nRUN cmd /c exit 0",
+  "replace": "     C:\\bkmods\\\n# The view keeps copied module files readable through Windows bind mounts.",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
+  "why": "A copied llama module closure must keep its own readable source view before a long compile can import it."
+ },
+ {
+  "id": "lib.windows-module-view-arch-llama",
+  "target": "windows/Dockerfile.rocm-llama",
+  "find": "ARG FRESH_RUN_ID\nARG WINDOWS_TARGET_ARCH=amd64\nCOPY ",
+  "replace": "ARG FRESH_RUN_ID\nCOPY ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
+  "why": "An external llama module view now RUNs and must keep the target architecture argument in its own scope."
+ },
+ {
+  "id": "lib.rocm-structure-llama-required-module",
+  "target": "windows/Dockerfile.rocm-llama",
+  "find": "     windows\\scripts\\modules\\WindowsTargetArch.Common.psm1 `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.Structure.Tests.ps1 -ResultFile logs/code-quality/rocm-structure-mutation.json",
+  "why": "The parsed closure must still reject a genuinely missing required module after an ARG precedes COPY."
+ },
+ {
+  "id": "lib.rocm-structure-llama-stage",
+  "target": "windows/Dockerfile.rocm-llama",
+  "find": "FROM ${BASE_IMAGE} AS llamamods",
+  "replace": "FROM ${BASE_IMAGE} AS missing-llamamods",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.Structure.Tests.ps1 -ResultFile logs/code-quality/rocm-structure-mutation.json",
+  "why": "A missing named source stage must fail before inspecting its module declarations."
+ }
+]

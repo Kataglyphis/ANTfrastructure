@@ -1,0 +1,66 @@
+[
+ {
+  "id": "windows-lane.uv-tool-lock-required",
+  "target": "windows/scripts/modules/WindowsUv.Common.psm1",
+  "find": "'--python', $VenvPython, '--locked', '--no-dev'",
+  "replace": "'--python', $VenvPython, '--no-dev'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Uv.LockedProject.Tests.ps1 -ResultFile logs/code-quality/uv-locked-project-mutation.json",
+  "why": "the Windows installer must export the existing lock"
+ },
+ {
+  "id": "windows-lane.uv-tool-hashes-required",
+  "target": "windows/scripts/modules/WindowsUv.Common.psm1",
+  "find": "'--no-deps', '--require-hashes', '--directory', (Get-Location).ProviderPath, '--project', $LockedProjectPath",
+  "replace": "'--no-deps', '--directory', (Get-Location).ProviderPath, '--project', $LockedProjectPath",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Uv.LockedProject.Tests.ps1 -ResultFile logs/code-quality/uv-locked-project-mutation.json",
+  "why": "Windows tool installs must verify lock hashes"
+ },
+ {
+  "id": "windows-lane.uv-tool-no-dependencies",
+  "target": "windows/scripts/modules/WindowsUv.Common.psm1",
+  "find": "'--no-deps', '--require-hashes', '--directory', (Get-Location).ProviderPath, '--project', $LockedProjectPath",
+  "replace": "'--require-hashes', '--directory', (Get-Location).ProviderPath, '--project', $LockedProjectPath",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Uv.LockedProject.Tests.ps1 -ResultFile logs/code-quality/uv-locked-project-mutation.json",
+  "why": "the locked tool install must not resolve or replace other packages"
+ },
+ {
+  "id": "windows-lane.uv-tool-empty-export",
+  "target": "windows/scripts/modules/WindowsUv.Common.psm1",
+  "find": "if ($requirements.Count -eq 0) { throw 'uv export produced an empty lock export' }",
+  "replace": "if ($false) { throw 'uv export produced an empty lock export' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Uv.LockedProject.Tests.ps1 -ResultFile logs/code-quality/uv-locked-project-mutation.json",
+  "why": "an empty or header-only export cannot pass as a locked tool install"
+ },
+ {
+  "id": "windows-lane.uv-tool-export-directory",
+  "target": "windows/scripts/modules/WindowsUv.Common.psm1",
+  "find": "'--no-emit-project', '--format', 'requirements-txt', '--directory', (Get-Location).ProviderPath, '--output-file', $exportPath",
+  "replace": "'--no-emit-project', '--format', 'requirements-txt', '--output-file', $exportPath",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Uv.LockedProject.Tests.ps1 -ResultFile logs/code-quality/uv-locked-project-mutation.json",
+  "why": "Windows lock export must preserve the caller's working directory"
+ },
+ {
+  "id": "windows-lane.uv-tool-install-directory",
+  "target": "windows/scripts/modules/WindowsUv.Common.psm1",
+  "find": "'--no-deps', '--require-hashes', '--directory', (Get-Location).ProviderPath",
+  "replace": "'--no-deps', '--require-hashes'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Uv.LockedProject.Tests.ps1 -ResultFile logs/code-quality/uv-locked-project-mutation.json",
+  "why": "Windows tool installation must preserve the caller's working directory"
+ },
+ {
+  "id": "windows-lane.uv-tool-install-project",
+  "target": "windows/scripts/modules/WindowsUv.Common.psm1",
+  "find": "'--no-deps', '--require-hashes', '--directory', (Get-Location).ProviderPath, '--project', $LockedProjectPath",
+  "replace": "'--no-deps', '--require-hashes', '--directory', (Get-Location).ProviderPath",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Uv.LockedProject.Tests.ps1 -ResultFile logs/code-quality/uv-locked-project-mutation.json",
+  "why": "Windows tool installation must override a foreign UV_PROJECT"
+ },
+ {
+  "id": "windows-lane.uv-tool-absolute-project",
+  "target": "windows/scripts/modules/WindowsUv.Common.psm1",
+  "find": "    $ProjectPath = (Resolve-Path -LiteralPath $ProjectPath).ProviderPath",
+  "replace": "    $null = $ProjectPath",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Uv.LockedProject.Tests.ps1 -ResultFile logs/code-quality/uv-locked-project-mutation.json",
+  "why": "relative Windows tool projects must resolve before uv reads inherited settings"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sdist-compiler.arm64-stage-clang-shim",
+  "target": "windows/scripts/python/New-Arm64PythonTestStage.ps1",
+  "find": "    $null = Enable-ClangClCrossShim -WorkDir $work\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonArm64Stage.Tests.ps1 -ResultFile logs/test-results/arm64-stage-mutation.json",
+  "why": "setuptools then compiles with VS's cl and links with link.exe."
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.armnn-patch-quotes-name",
+  "target": "linux/scripts/patches/armnn/001-quote-source-group-name.patch",
+  "find": "+        source_group(\"${source_path_backslashes}\" FILES ${source})",
+  "replace": "+        source_group( ${source_path_backslashes} FILES ${source})",
+  "test": "bash linux/scripts/tests/test-armnn-source-group-patch.sh",
+  "why": "an unquoted empty name expands to nothing"
+ }
+]

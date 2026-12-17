@@ -1,0 +1,26 @@
+[
+ {
+  "id": "slim.ldd-missing",
+  "target": "linux/scripts/06-packaging/slim-closure.py",
+  "find": "        problems += [f\"{elf}: {name} not found\" for name in missing]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A library ldd cannot find must fail the slim closure, or the slim image ships a broken CPython."
+ },
+ {
+  "id": "slim.unowned-system-lib",
+  "target": "linux/scripts/06-packaging/slim-closure.py",
+  "find": "                problems.append(f\"{elf}: {path} belongs to no package and to none of our prefixes\")",
+  "replace": "                pass",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A system library no package owns would be missing from the slim image."
+ },
+ {
+  "id": "slim.empty-closure",
+  "target": "linux/scripts/06-packaging/slim-closure.py",
+  "find": "    if problems or not packages:",
+  "replace": "    if problems:",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A closure that found no distro library proves nothing."
+ }
+]

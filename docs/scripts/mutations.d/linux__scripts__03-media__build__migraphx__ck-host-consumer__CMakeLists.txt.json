@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.mgx-ck-consumer-exact-version",
+  "target": "linux/scripts/03-media/build/migraphx/ck-host-consumer/CMakeLists.txt",
+  "find": "  EXACT\n",
+  "replace": "  \n",
+  "test": "python3 linux/scripts/tests/migraphx_ck_consumer_tests.py CKConsumerTests.test_real_cmake_refuses_inexact_version_or_missing_target",
+  "why": "A compatible but different CK package version cannot satisfy the recorded component pin."
+ },
+ {
+  "id": "lib.mgx-ck-consumer-no-fallback",
+  "target": "linux/scripts/03-media/build/migraphx/ck-host-consumer/CMakeLists.txt",
+  "find": "  NO_DEFAULT_PATH)",
+  "replace": "  )",
+  "test": "python3 linux/scripts/tests/migraphx_ck_consumer_tests.py CKConsumerTests.test_real_cmake_refuses_inexact_version_or_missing_target",
+  "why": "A missing supplied package cannot silently fall back to a different available prefix."
+ }
+]

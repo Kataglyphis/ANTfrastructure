@@ -1,0 +1,178 @@
+[
+ {
+  "id": "lib.dartdoc-tool-default",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "    doc_cmd=(_dartdoc_build_default_doc)",
+  "replace": "    doc_cmd=(dart doc)",
+  "test": "bash linux/scripts/tests/test-dartdoc-tool.sh",
+  "why": "the default must use the fixed pinned generator rather than the SDK's crashing bundled dartdoc"
+ },
+ {
+  "id": "lib.dartdoc-tool-cache-isolated",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  cache=\"${DARTDOC_BUILD_TOOL_CACHE:-$(_dartdoc_build_root)/.dart_tool/dartdoc-tool}/${DARTDOC_VERSION}\"",
+  "replace": "  cache=\"${PUB_CACHE}\"",
+  "test": "bash linux/scripts/tests/test-dartdoc-tool.sh",
+  "why": "resolving a documentation generator must not alter the app's or caller's global pub tool cache"
+ },
+ {
+  "id": "lib.dartdoc-tool-caller-command",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  if [[ ${#doc_cmd[@]} -eq 0 ]]; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-dartdoc-tool.sh",
+  "why": "a deliberate caller command must retain its arguments and bypass the default generator resolver"
+ },
+ {
+  "id": "lib.dartdoc-tool-exact-pin",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "      dart pub global activate dartdoc \"${DARTDOC_VERSION}\" --no-executables || return 1",
+  "replace": "      dart pub global activate dartdoc 0.0.0 --no-executables || return 1",
+  "test": "bash linux/scripts/tests/test-dartdoc-tool.sh",
+  "why": "the official package resolution must request the exact centrally declared version"
+ },
+ {
+  "id": "lib.dartdoc-tool-activation-verified",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  if ! PUB_CACHE=\"${cache}\" dart pub global list | grep -qxF \"dartdoc ${DARTDOC_VERSION}\"; then\n    err \"The docs tool cache does not contain dartdoc ${DARTDOC_VERSION} after activation.\"\n  fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-dartdoc-tool.sh",
+  "why": "a resolver claiming success with another version must not run a stale generator"
+ },
+ {
+  "id": "lib.dartdoc-tool-generation-failure",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  PUB_HOSTED_URL=https://pub.dev PUB_CACHE=\"${cache}\" dart pub global run dartdoc:dartdoc",
+  "replace": "  PUB_HOSTED_URL=https://pub.dev PUB_CACHE=\"${cache}\" dart pub global run dartdoc:dartdoc || true",
+  "test": "bash linux/scripts/tests/test-dartdoc-tool.sh",
+  "why": "documentation generation errors must propagate to the lane instead of producing a green incomplete site"
+ },
+ {
+  "id": "lib.dartdoc-tool-clean-failure",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "    ) || return 1",
+  "replace": "    )",
+  "test": "bash linux/scripts/tests/test-dartdoc-tool.sh",
+  "why": "a failed preparation must stop generation even when a gate calls the function with errexit disabled"
+ },
+ {
+  "id": "lib.dartdoc-guides-config-carries-source",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "    awk -F'\\t' 'NF { printf \"guide\\t%s\\t%s\\t%s\\n\", $2, $3, $1 }' >>\"${out}\"",
+  "replace": "    awk -F'\\t' 'NF { printf \"guide\\t%s\\t%s\\t\\n\", $2, $3 }' >>\"${out}\"",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "a relative link resolves from the guide's own directory, which only its source path says"
+ },
+ {
+  "id": "lib.dartdoc-python-image-parser",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  if [[ -n \"${python}\" ]] && _dartdoc_build_has_parser \"${python}\" \"${pin}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the image's python3 already carries the pinned parser; passing it over fails CI or downloads a copy"
+ },
+ {
+  "id": "lib.dartdoc-python-version-checked",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "sys.exit(markdown_it.__version__ != sys.argv[1])",
+  "replace": "sys.exit(0)",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the renderer is written against one parser version; any markdown_it that imports is not that version"
+ },
+ {
+  "id": "lib.dartdoc-python-ci-never-downloads",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  elif [[ \"${CI:-}\" == \"true\" || -d \"${_DARTDOC_BUILD_IMAGE_VENV}\" ]]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "everything a lane needs is in the image: CI and the image fail on a missing parser instead of fetching it from PyPI"
+ },
+ {
+  "id": "lib.dartdoc-python-image-without-ci",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  elif [[ \"${CI:-}\" == \"true\" || -d \"${_DARTDOC_BUILD_IMAGE_VENV}\" ]]; then",
+  "replace": "  elif [[ \"${CI:-}\" == \"true\" ]]; then",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a local lane runs the image without CI=true; it must fail like CI, not download what CI would not have"
+ },
+ {
+  "id": "lib.dartdoc-python-host-venv",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "    _dartdoc_build_host_venv \"${requirements}\" || return 1\n",
+  "replace": "    err \"no parser\"\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "A workstation without the pinned parser must provision the isolated host environment."
+ },
+ {
+  "id": "lib.dartdoc-python-pin-required",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  if [[ -z \"${pin}\" ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "without a pin every markdown_it version would be compared against an empty string"
+ },
+ {
+  "id": "lib.numeric-dartdoc-required-pin",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "    err \"No exact DARTDOC_VERSION in tool-pins.env.\"",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-numeric-version-policy.sh",
+  "why": "A malformed documentation-tool pin must fail before any pub action rather than become a successful empty generation."
+ },
+ {
+  "id": "lib.numeric-dartdoc-export-guard",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  declare -F version_has_numeric_parts >/dev/null || err 'Required version_has_numeric_parts missing from load-versions-env.sh.'",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-numeric-version-imports.sh",
+  "why": "A missing documentation validator must retain the required-export diagnostic, not be misreported as an invalid pin."
+ },
+ {
+  "id": "lib.numeric-dartdoc-source-status",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  if [ \"$loader_status\" -ne 0 ]; then return \"$loader_status\"; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-numeric-version-imports.sh",
+  "why": "Documentation generation must not run after a failed version-module source under conditional invocation."
+ },
+ {
+  "id": "python.dartdoc-locked-project",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "    uv_pip_install_locked_project \"${venv_dir}\" \"${_DARTDOC_BUILD_LIB_DIR}/../../../quality/dartdoc\" || return 1",
+  "replace": "    uv_pip_install_requirements \"${venv_dir}\" \"$1\" || return 1",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "dartdoc's default must install its shared locked project rather than an independent requirements pin"
+ },
+ {
+  "id": "python.dartdoc-locked-failure",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "    uv_pip_install_locked_project \"${venv_dir}\" \"${_DARTDOC_BUILD_LIB_DIR}/../../../quality/dartdoc\" || return 1",
+  "replace": "    uv_pip_install_locked_project \"${venv_dir}\" \"${_DARTDOC_BUILD_LIB_DIR}/../../../quality/dartdoc\" || true",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a failed dartdoc lock install cannot produce a successful build"
+ },
+ {
+  "id": "lib.dartdoc-theme-marker",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "    xargs -0 -r sh -c 'grep -LZ -- data-kataglyphis-theme \"$@\"; [ \"$?\" -le 1 ]' _ |\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-theme.sh",
+  "why": "a rebuild must not add a second theme script"
+ },
+ {
+  "id": "lib.dartdoc-theme-light-base",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "-e 's/class=\"dark-theme\"/class=\"light-theme\"/'",
+  "replace": "-e 's/x/x/'",
+  "test": "bash linux/scripts/tests/test-dartdoc-theme.sh",
+  "why": "a page must not start forced dark"
+ },
+ {
+  "id": "lib.dartdoc-theme-require",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  api_dir=\"$(_dartdoc_build_require_api_dir)\" || return 1\n  info \"Making the browser's",
+  "replace": "  api_dir=\"$(_dartdoc_build_require_api_dir)\"\n  info \"Making the browser's",
+  "test": "bash linux/scripts/tests/test-dartdoc-theme.sh",
+  "why": "a missing tree must fail without errexit"
+ }
+]

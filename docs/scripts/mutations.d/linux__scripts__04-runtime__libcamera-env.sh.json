@@ -1,0 +1,106 @@
+[
+ {
+  "id": "lib.libcamera-report-availability",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "if command -v \"$1\" >/dev/null 2>&1; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "Unavailable tools remain silent and never execute component probes."
+ },
+ {
+  "id": "lib.libcamera-report-quiet-probe",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "if \"$2\" \"${@:5}\" >/dev/null 2>&1; then",
+  "replace": "if \"$2\" \"${@:5}\"; then",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "Both stdout and stderr from existence probes stay out of the diagnostic report."
+ },
+ {
+  "id": "lib.libcamera-report-probe-verdict",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "if \"$2\" \"${@:5}\" >/dev/null 2>&1; then",
+  "replace": "if \"$2\" \"${@:5}\" >/dev/null 2>&1 || true; then",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "A failed component probe must report missing instead of success."
+ },
+ {
+  "id": "lib.libcamera-report-success-callback",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "      \"$3\" \"${@:5}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "Successful component probes execute the original report and version lookup."
+ },
+ {
+  "id": "lib.libcamera-report-missing-message",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "      echo \"$4\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "Missing components retain their exact independent diagnostic messages."
+ },
+ {
+  "id": "lib.libcamera-report-version-fallback",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "pkg-config --modversion libcamera 2>/dev/null || echo \"<version unknown>\"",
+  "replace": "pkg-config --modversion libcamera 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "Failed version queries retain partial output plus the original unknown-version fallback."
+ },
+ {
+  "id": "lib.libcamera-report-pkg-binding",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "  pkg-config --exists libcamera",
+  "replace": "  command pkg-config --exists libcamera",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "The pkg-config probe preserves source-time function and alias binding."
+ },
+ {
+  "id": "lib.libcamera-report-gst-binding",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "  gst-inspect-1.0 libcamerasrc",
+  "replace": "  command gst-inspect-1.0 libcamerasrc",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "The GStreamer probe preserves source-time function and alias binding."
+ },
+ {
+  "id": "lib.libcamera-report-dynamic-scope",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "_libcamera_report_available_probe() {\n",
+  "replace": "_libcamera_report_available_probe() {\n  local tool=\"$1\" probe=\"$2\" success=\"$3\" missing=\"$4\"\n",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "Bound component wrappers retain caller locals and globals without new helper locals hiding their dynamic bindings."
+ },
+ {
+  "id": "lib.libcamera-report-probe-argv",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "if \"$2\" \"${@:5}\" >/dev/null 2>&1; then",
+  "replace": "if \"$2\" >/dev/null 2>&1; then",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "Both literal probe aliases retain env_show positional arguments."
+ },
+ {
+  "id": "lib.libcamera-report-success-argv",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "      \"$3\" \"${@:5}\"",
+  "replace": "      \"$3\"",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "The pkg-config version alias retains env_show positional arguments."
+ },
+ {
+  "id": "lib.libcamera-report-pkg-caller-argv",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "\"  pkg-config: libcamera NOT found in current PKG_CONFIG_PATH\" \"$@\"",
+  "replace": "\"  pkg-config: libcamera NOT found in current PKG_CONFIG_PATH\"",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "The pkg-config probe and version report carry original show argv into bound callbacks."
+ },
+ {
+  "id": "lib.libcamera-report-gst-caller-argv",
+  "target": "linux/scripts/04-runtime/libcamera-env.sh",
+  "find": "\"  gst-inspect-1.0: libcamerasrc plugin NOT found\" \"$@\"",
+  "replace": "\"  gst-inspect-1.0: libcamerasrc plugin NOT found\"",
+  "test": "bash linux/scripts/tests/test-libcamera-report.sh",
+  "why": "The GStreamer presence alias receives original show argv with spaces and empty arguments."
+ }
+]

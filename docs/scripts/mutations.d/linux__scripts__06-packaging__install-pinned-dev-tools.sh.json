@@ -1,0 +1,26 @@
+[
+ {
+  "id": "packaging.pinned-dev-tools-slangc-version-checked",
+  "target": "linux/scripts/06-packaging/install-pinned-dev-tools.sh",
+  "find": "  [ \"${got}\" = \"${version}\" ] || pdt_die \"slangc reports",
+  "replace": "  true || pdt_die \"slangc reports",
+  "test": "bash linux/scripts/tests/test-install-pinned-dev-tools.sh",
+  "why": "a Slang release that is not the pin must stop the package stage"
+ },
+ {
+  "id": "packaging.pinned-dev-tools-slang-source-required",
+  "target": "linux/scripts/06-packaging/install-pinned-dev-tools.sh",
+  "find": "  [ -f \"${stamp}\" ] || pdt_die \"Slang publishes no",
+  "replace": "  [ -f \"${stamp}\" ] || return 0; echo \"Slang publishes no",
+  "test": "bash linux/scripts/tests/test-install-pinned-dev-tools.sh",
+  "why": "a riscv64 package stage whose android image carries no source build must stop, not ship without slangc"
+ },
+ {
+  "id": "packaging.pinned-dev-tools-slang-stamp-checked",
+  "target": "linux/scripts/06-packaging/install-pinned-dev-tools.sh",
+  "find": "  [ \"${got}\" = \"${want}\" ] || pdt_die \"${stamp} says",
+  "replace": "  true || pdt_die \"${stamp} says",
+  "test": "bash linux/scripts/tests/test-install-pinned-dev-tools.sh",
+  "why": "a source build of another version, commit or arch must not be installed as the pin"
+ }
+]

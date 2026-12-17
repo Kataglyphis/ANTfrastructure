@@ -1,0 +1,218 @@
+[
+ {
+  "id": "mutations.push-stale-check-aborts",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "  echo \"pre-push: a recorded mutation no longer applies \u2014 re-point or delete it\" >&2\n  exit 1",
+  "replace": "  echo \"pre-push: a recorded mutation no longer applies \u2014 re-point or delete it\" >&2\n  exit 0",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a rotted manifest entry must STOP the push; printing and pushing anyway is the state this hook was written to end"
+ },
+ {
+  "id": "mutations.push-stale-check-whole-manifest",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "${_PY} docs/scripts/verify_mutations.py --stale-check ||",
+  "replace": "${_PY} docs/scripts/verify_mutations.py --stale-check --changed ||",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "scoping the staleness pass to the diff leaves every entry the push does not touch as invisible as it was before the hook existed"
+ },
+ {
+  "id": "mutations.push-runs-the-gate",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "${_PY} docs/scripts/verify_mutations.py \"${_ranges[@]}\"",
+  "replace": "true \"${_ranges[@]}\"",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "staleness alone never asks whether a test can fail; without this call the push hook proves only that the edits still apply"
+ },
+ {
+  "id": "mutations.push-clears-git-env",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX",
+  "replace": ": unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "with GIT_DIR inherited from git, a fixture's `git -C <tmp> init` re-inits the real repository as bare (2026-09-22, the hub's submodule gitdir)"
+ },
+ {
+  "id": "mutations.push-base-is-remote-tip",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "_ranges+=(\"--push-range\" \"${_rsha}...${_lsha}\") ;;",
+  "replace": "_ranges+=(\"--push-range\" \"origin/main...${_lsha}\") ;;",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "develop is what a push updates and main lags it by hundreds of entries; counting from origin/main made every hub push a 25-minute gate that ended in --no-verify"
+ },
+ {
+  "id": "mutations.push-unfetched-tip-refuses",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "if ! git cat-file -e \"${_rsha}^{commit}\" 2>/dev/null; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "git rejects a push over a tip it never fetched, so proving first spends the whole run on a rejected push"
+ },
+ {
+  "id": "mutations.push-passes-base",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "\"${_ranges[@]}\" --delegate-webgpu",
+  "replace": "--delegate-webgpu",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "--push-range is the hook's scope; without it the gate selects nothing or the whole manifest"
+ },
+ {
+  "id": "mutations.prepush-gate-default",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "${PREPUSH_MUTATION_JOBS:+--jobs \"${PREPUSH_MUTATION_JOBS}\"}",
+  "replace": "--jobs \"${PREPUSH_MUTATION_JOBS:-4}\"",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "the push gate takes the gate's own default, one per CPU; PREPUSH_MUTATION_JOBS only caps it"
+ },
+ {
+  "id": "mutations.push-delegates-webgpu",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "\"${_ranges[@]}\" --delegate-webgpu ${PREPUSH",
+  "replace": "\"${_ranges[@]}\" ${PREPUSH",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a pwsh suite on a host without pwsh, or a WebGPU-adapter suite, would fail the push; CI proves them"
+ },
+ {
+  "id": "mutations.push-doc-numbers-run",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "bash linux/scripts/tests/test-doc-numbers.sh >\"${_log}\" 2>&1 || {",
+  "replace": "true >\"${_log}\" 2>&1 || {",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a rebase changes the derived numbers with no commit hook firing; this landed a red develop"
+ },
+ {
+  "id": "mutations.push-doc-numbers-abort",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "  echo \"pre-push: derived doc numbers are STALE -- run: bash linux/scripts/tests/test-doc-numbers.sh --update\" >&2\n  exit 1",
+  "replace": "  echo \"pre-push: derived doc numbers are STALE -- run: bash linux/scripts/tests/test-doc-numbers.sh --update\" >&2\n  exit 0",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "printed and let through, a stale number reaches CI"
+ },
+ {
+  "id": "mutations.push-comment-size-runs",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "${_PY} linux/scripts/verify_comment_size.py || {",
+  "replace": "true || {",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a two-line comment landed past --no-verify; this is the cheap check that sees it"
+ },
+ {
+  "id": "mutations.push-comment-size-aborts",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "docs/code-quality-tooling.md#comment-size-comment-size\" >&2\n  exit 1",
+  "replace": "docs/code-quality-tooling.md#comment-size-comment-size\" >&2\n  exit 0",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "printed and let through, the block reaches CI"
+ },
+ {
+  "id": "mutations.push-every-ref",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "_ranges+=(\"--push-range\" \"${_rsha}...${_lsha}\") ;;",
+  "replace": "_ranges=(\"--push-range\" \"${_rsha}...${_lsha}\") ;;",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a push of two refs must grade both"
+ },
+ {
+  "id": "mutations.push-delete-proves-nothing",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "case \"${_lsha}\" in *[!0]*) ;; *) continue ;; esac",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a deleted ref has no local commits, and its all-zero sha makes the range fail"
+ },
+ {
+  "id": "mutations.push-new-ref-counts-from-develop",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "  echo origin/develop\n}",
+  "replace": "  echo origin/main\n}",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a new ref graded from main re-proves hundreds of entries it did not add"
+ },
+ {
+  "id": "mutations.push-names-uncommitted",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "if [ \"${_dirty}\" -gt 0 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "the checks read the working tree, so a run over uncommitted bytes must say so"
+ },
+ {
+  "id": "mutations.push-delete-only-skips-gates",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "if [ \"${#_ranges[@]}\" -eq 0 ]; then\n  echo \"pre-push: OK; deletes only, no gate to run\"",
+  "replace": "if false; then\n  echo \"pre-push: OK; deletes only, no gate to run\"",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a branch deletion ships no code, yet a stale derived number blocked it"
+ },
+ {
+  "id": "mutations.push-mixed-runs-gates",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "case \"${_lsha}\" in *[!0]*) ;; *) continue ;; esac",
+  "replace": "case \"${_lsha}\" in *[!0]*) ;; *) _ranges=(); break ;; esac",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a deletion beside an update must not let the update skip its gates"
+ },
+ {
+  "id": "mutations.push-logs-removed-on-exit",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "trap 'rm -f \"${_log}\" \"${_plog}\"' EXIT",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a refused push exits before any later rm; only the EXIT trap removes its logs"
+ },
+ {
+  "id": "mutations.push-branch-counts-from-develop",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "refs/heads/develop:*[!0]*) _ranges",
+  "replace": "*:*[!0]*) _ranges",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "A branch graded from its old tip after merging develop re-proves every develop commit the merge brought in."
+ },
+ {
+  "id": "mutations.push-missing-develop-never-main",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "    echo \"pre-push: origin/develop is missing and could not be fetched; refused before any proof -- git fetch origin develop\" >&2\n    return 1",
+  "replace": "    echo origin/main\n    return 0",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "Counting from main selects thousands of entries the push never touched."
+ },
+ {
+  "id": "mutations.push-missing-develop-fetched",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "    && ! git fetch -q origin \"+refs/heads/develop:refs/remotes/origin/develop\" >&2; then",
+  "replace": "    && true; then",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "A clone made from a worktree has no origin/develop until the hook fetches it."
+ },
+ {
+  "id": "mutations.push-no-base-stops",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "_base=\"$(_develop_base)\" || exit 1",
+  "replace": "_base=\"$(_develop_base)\" || true",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "Without a base the range has no left end, so no gate may run."
+ },
+ {
+  "id": "mutations.push-every-ref-from-develop",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "  _ranges+=(\"--push-range\" \"${_base}...$1\")",
+  "replace": "  _ranges=(\"--push-range\" \"${_base}...$1\")",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "A push of several branches must grade each of them."
+ },
+ {
+  "id": "mutations.push-asks-develop-red-first",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "${_PY} linux/scripts/develop_red_guard.py --remote-url \"${2:-}\" \"${_pushed[@]}\" || exit 1",
+  "replace": "${_PY} linux/scripts/develop_red_guard.py --remote-url \"${2:-}\" \"${_pushed[@]}\" || true",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "A refusal the hook ignores lets a push land on a red develop, which is the rule this step exists to hold."
+ },
+ {
+  "id": "mutations.push-proof-refs-skipped",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "    case \"${_rref}\" in refs/proofs/*) continue ;; esac\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "a parentless receipt commit has no merge base with develop, so grading it fails every receipt push"
+ }
+]

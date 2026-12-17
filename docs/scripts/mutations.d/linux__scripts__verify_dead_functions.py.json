@@ -1,0 +1,242 @@
+[
+ {
+  "id": "dead-functions.new-dead",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "if not seen[name]]",
+  "replace": "if False]",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k root",
+  "why": "an unfrozen function nothing names must fail"
+ },
+ {
+  "id": "dead-functions.comment-is-not-a-use",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "return HEAD.sub(\"\", COMMENT.sub(\"\", text))",
+  "replace": "return HEAD.sub(\"\", text)",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k basics",
+  "why": "a name mentioned only in a comment is still dead"
+ },
+ {
+  "id": "dead-functions.definition-is-not-a-use",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "return HEAD.sub(\"\", COMMENT.sub(\"\", text))",
+  "replace": "return COMMENT.sub(\"\", text)",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k defs",
+  "why": "its own head, or a second definition, must not count as a call"
+ },
+ {
+  "id": "dead-functions.comment-multiline",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "r\"(?:^|(?<=\\s))#.*$\", re.MULTILINE)",
+  "replace": "r\"(?:^|(?<=\\s))#.*$\")",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k basics",
+  "why": "without MULTILINE only a comment on the first line is stripped"
+ },
+ {
+  "id": "dead-functions.tab-indented-comment",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "r\"(?:^|(?<=\\s))#.*$\"",
+  "replace": "r\"(?:^|(?<= ))#.*$\"",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k basics",
+  "why": "a tab-indented comment is a comment; a space-only lookbehind counts it as a use"
+ },
+ {
+  "id": "dead-functions.head-multiline",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "HEAD = re.compile(r\"^\\s*\" + DEF_HEAD, re.MULTILINE)",
+  "replace": "HEAD = re.compile(r\"^\\s*\" + DEF_HEAD)",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k defs",
+  "why": "without MULTILINE only a definition head at byte 0 is stripped"
+ },
+ {
+  "id": "dead-functions.allow-file-is-not-a-use",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "SKIP_SUFFIXES = (\".md\", \".patch\", \".diff\", \".allow\")",
+  "replace": "SKIP_SUFFIXES = (\".md\", \".patch\", \".diff\")",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k defs",
+  "why": "a freeze row must not count as a use, or every freeze goes STALE"
+ },
+ {
+  "id": "dead-functions.patch-and-diff-skipped",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "SKIP_SUFFIXES = (\".md\", \".patch\", \".diff\", \".allow\")",
+  "replace": "SKIP_SUFFIXES = (\".md\", \".allow\")",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k basics",
+  "why": "a patch or diff quotes code, it never runs it"
+ },
+ {
+  "id": "dead-functions.patches-dir-skipped",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "\"__pycache__\", \"patches\",",
+  "replace": "\"__pycache__\",",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k basics",
+  "why": "vendored upstream source under patches/ is not a caller"
+ },
+ {
+  "id": "dead-functions.pytest-cache-skipped",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "\".pytest_cache\", \".dart_tool\"}",
+  "replace": "\".dart_tool\"}",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k basics",
+  "why": "a pytest cache records test node ids and would name functions nothing calls"
+ },
+ {
+  "id": "dead-functions.dart-tool-skipped",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "\".pytest_cache\", \".dart_tool\"}",
+  "replace": "\".pytest_cache\"}",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k basics",
+  "why": "the Flutter tool cache is generated, not source"
+ },
+ {
+  "id": "dead-functions.mutations-manifest-skipped",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "\"docs/scripts/mutations.d\"}",
+  "replace": "\"docs/scripts/mutations.d.none\"}",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k basics",
+  "why": "a mutation's find/replace text is prose about code, like an .allow row"
+ },
+ {
+  "id": "dead-functions.dist-is-not-corpus",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "\"linux/webserver/dist\"",
+  "replace": "\"linux/webserver/dist/none\"",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k basics",
+  "why": "a minified web bundle can name anything; letting it count would mask dead functions"
+ },
+ {
+  "id": "dead-functions.dist-skip-is-narrow",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "\"node_modules\",",
+  "replace": "\"node_modules\", \"dist\",",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k basics",
+  "why": "skipping every dist/ by name would silently drop a future linux/scripts/dist"
+ },
+ {
+  "id": "dead-functions.dockerfile-in-corpus",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "if not fn.endswith(SKIP_SUFFIXES) and _kept(path):",
+  "replace": "if not fn.endswith(SKIP_SUFFIXES) and _kept(path) and not fn.startswith(\"Dockerfile\"):",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k defs",
+  "why": "a Dockerfile RUN is how stages call helpers; dropping it would flag live code"
+ },
+ {
+  "id": "dead-functions.census-lists-the-masked",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "    return ([key for key in considered if _isolated(key[0], corpus_texts)],",
+  "replace": "    return ([],",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "--census is the only pass that sees a function another file's same name masks"
+ },
+ {
+  "id": "dead-functions.census-skips-sourcing-files",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "    if SOURCED.search(corpus_texts.get(rel, \"\")):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "a file that sources a library can be called back into by it"
+ },
+ {
+  "id": "dead-functions.census-skips-named-files",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "    return not any(base in text for other, text in corpus_texts.items() if other != rel)",
+  "replace": "    return True",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "a file another file names by basename can be sourced or run from there"
+ },
+ {
+  "id": "dead-functions.census-masked-tier",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "[key for key in considered if definers[key[1]] > 1]",
+  "replace": "[]",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "the census must list the (file, name) pairs whose verdict comes from another file's same-named definition"
+ },
+ {
+  "id": "dead-functions.census-masked-keyed-on-file",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "            [key for key in considered if definers[key[1]] > 1],",
+  "replace": "            [k for k in considered if definers[k[1]] > 1 and _isolated(k[0], corpus_texts)],",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "the masked tier is keyed on (file, name); re-adding the file-reachability filter makes it inert again"
+ },
+ {
+  "id": "dead-functions.self-mention-not-a-use",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "    seen.subtract(self_mentions())",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k defs",
+  "why": "a function that names itself in a printf, or calls only itself, must stay dead: string literals are not stripped from the corpus"
+ },
+ {
+  "id": "dead-functions.unlinked-arm-wired",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "found_keys | scoped, allow,",
+  "replace": "found_keys, allow,",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "the unlinked-definer arm must actually reach check_keys; dropping the union leaves the gate exactly as blind as before"
+ },
+ {
+  "id": "dead-functions.unlinked-own-file-mention",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "if not peers or text is None or re.search(rf\"\\b{name}\\b\", _code(text)):",
+  "replace": "if not peers or text is None or False:",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "a definition its own file names again was never a candidate; without this the arm fails live code"
+ },
+ {
+  "id": "dead-functions.unlinked-outside-caller",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "if any(o != rel and name in words and o not in definers[name]",
+  "replace": "if any(False and o != rel and name in words and o not in definers[name]",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "one mention from a file that does NOT define the name is a real caller and must stop the arm dead"
+ },
+ {
+  "id": "dead-functions.unlinked-shared-basename",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "if any(reads(rel) & reads(peer) for peer in peers):",
+  "replace": "if any(False and reads(rel) & reads(peer) for peer in peers):",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "the whole argument: a file naming both definers' basenames can load them into one shell, so the arm must stay quiet there"
+ },
+ {
+  "id": "dead-functions.unlinked-reads-self",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "readers[rel] = {rel} | {o for o, text",
+  "replace": "readers[rel] = {o for o, text",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "seeding the reader set with the file itself is what makes the link symmetric -- without it, the subject naming the peer (or the peer naming the subject) is not seen as a link"
+ },
+ {
+  "id": "dead-functions.unlinked-tag",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "+ (\"  [unlinked definer]\" if k in scoped else \"\"),",
+  "replace": "+ \"\",",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "the two arms ask for different fixes; an untagged row leaves the author guessing which one fired"
+ },
+ {
+  "id": "dead-functions.stale-row-names-its-disarmer",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "                    describe_stale=lambda k: k.replace(\"\\t\", \"  \") + _stale_note(k, corpus_texts))",
+  "replace": "                    )",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "the stale heading says 'the function is called again or gone'; for a disarmed unlinked row both halves are false, and the reader deletes a freeze that still holds"
+ },
+ {
+  "id": "dead-functions.disarmer-needs-both-basenames",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "            if base in text and pbase in text:",
+  "replace": "            if base in text or pbase in text:",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k mask",
+  "why": "the arm is disarmed only when ONE file could load BOTH definitions; either basename alone names a file that cannot mask anything, so 'or' explains rows that were never disarmed"
+ },
+ {
+  "id": "dead-functions.root-argument-is-the-tree",
+  "target": "linux/scripts/verify_dead_functions.py",
+  "find": "        GRADED = gate_scope.resolve_root(args.root, ROOT)",
+  "replace": "        GRADED = os.path.abspath(ROOT)",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k root",
+  "why": "the argument is the only thing that puts a consumer's tree in front of this gate; ignoring it grades ANTfrastructure -- which is clean and frozen -- and reports that verdict as the consumer's, which is a green run over a tree nobody looked at"
+ }
+]

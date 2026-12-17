@@ -1,0 +1,50 @@
+[
+ {
+  "id": "windows-lane.package-license-copies",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "  Copy-Item -LiteralPath $source -Destination $target -Force -ErrorAction Stop",
+  "replace": "  $null = $target",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PackageLicense.Portable.Tests.ps1 -ResultFile logs/code-quality/package-license-mutation.json",
+  "why": "Windows package staging must copy the complete project text."
+ },
+ {
+  "id": "windows-lane.msix-project-logo",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "  if ($GenerateTransparentLogos) {",
+  "replace": "  if ($true) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only MsixLogo.Portable.Tests.ps1 -ResultFile logs/code-quality/msix-logo-mutation.json",
+  "why": "A selected project logo must not be replaced with transparent placeholders."
+ },
+ {
+  "id": "windows-lane.wix-variable-forwarding",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "  $wixArgs += @(Get-WixVariableArguments -Variables $WixVariables)",
+  "replace": "  $null = $WixVariables",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WixVariables.Portable.Tests.ps1 -ResultFile logs/code-quality/wix-variables-mutation.json",
+  "why": "WiX must receive the selected project icon and other validated variables without losing argument boundaries."
+ },
+ {
+  "id": "windows-lane.icon-transparency-verdict",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "  if (-not $IsPng -or -not $IsVisible) { throw \"MSIX logo must be a visible PNG: $Path\" }",
+  "replace": "  if (-not $IsPng) { throw \"MSIX logo must be a visible PNG: $Path\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsIcon.Portable.Tests.ps1 -ResultFile logs/test-results/icon-validation-mutation.json",
+  "why": "A transparent image cannot satisfy the shared logo verdict."
+ },
+ {
+  "id": "windows-lane.icon-transparency-wiring",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "-IsVisible (Test-MsixImageVisible -Image $logo)",
+  "replace": "-IsVisible $true",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsIcon.Portable.Tests.ps1 -ResultFile logs/test-results/icon-validation-mutation.json",
+  "why": "The decoder must pass measured visibility into the shared verdict."
+ },
+ {
+  "id": "windows-lane.nsis-inputs-before-makensis",
+  "target": "windows/scripts/modules/WindowsMsix.Common.psm1",
+  "find": "    if (-not (Test-Path -LiteralPath $Inputs[$name] -PathType Leaf)) { throw \"$Kind input not found, ${name}: $($Inputs[$name])\" }",
+  "replace": "    if (-not (Test-Path -LiteralPath $Inputs[$name] -PathType Leaf)) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Common.Tests.ps1",
+  "why": "a setup without its main exe still compiles and installs a shortcut that points at nothing"
+ }
+]

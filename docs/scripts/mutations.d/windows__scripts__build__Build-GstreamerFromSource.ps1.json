@@ -1,0 +1,141 @@
+[
+ {
+  "id": "lib.gst-vpx-cpp-std",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "        '-Dvpx:cpp_std=c++17',\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/gst-vpx-cpp-std.json",
+  "why": "libwebm under the port's C++11 default fails on MSVC's STL 30 minutes into the merge stage"
+ },
+ {
+  "id": "provenance.libffi-identity-is-the-pin",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "        $libffi.Url = Get-GstLibffiArchiveUrl -Version $libffiVer\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/provenance.libffi-identity-is-the-pin.json",
+  "why": "the manifest would name the release of the bundled wrap, not the pinned port the build ships"
+ },
+ {
+  "id": "provenance.msvc-runtime-recorded",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "    foreach ($entry in @(Get-MsvcRuntimeProvenanceEntry -Root $resolvedInstallDir -NoticeDir $noticeDir -GetVsInstallDir { Get-VisualStudioInstallPath })) { $entries.Add($entry) }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/msvc-runtime-provenance.json",
+  "why": "the arm64 plugins import the runtime from bin, and the closure gate fails a DLL the manifest omits"
+ },
+ {
+  "id": "gst.webrtc-rs-patch-folder-wired",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "Invoke-GstRustPatchFolder -PatchDir (Join-Path $scriptAssetRoot 'patches\\gst-plugins-rs') -SourceDir $rsSrcDir",
+  "replace": "Write-Host 'gst-plugins-rs patches not applied'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/gstreamer-webrtc-mutation.json",
+  "why": "the patch folder must land after the gst-plugins-rs clone and before cargo, or the plugins ship without the keyframe, flow-return and signaller fixes"
+ },
+ {
+  "id": "gst.wayland-vulkan-windowing-x11",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "'-Dgst-plugins-bad:vulkan-windowing=x11',",
+  "replace": "'-Dgst-plugins-bad:vulkan-windowing=auto',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWayland.Tests.ps1 -ResultFile logs/test-results/mutation-gstwayland.json",
+  "why": "auto keeps the Vulkan wayland-protocols lookup, which forcefallback turns into an ERROR: line on Windows",
+  "timeout": 300
+ },
+ {
+  "id": "gst.wayland-va-disabled",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "'-Dgst-plugins-bad:va=disabled',",
+  "replace": "'-Dgst-plugins-bad:va=auto',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWayland.Tests.ps1 -ResultFile logs/test-results/mutation-gstwayland.json",
+  "why": "auto makes forcefallback build libva from source, which fails to configure on Windows on every run",
+  "timeout": 300
+ },
+ {
+  "id": "gst.cairo-good-cairo-disabled",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "'-Dgst-plugins-good:cairo=disabled',",
+  "replace": "'-Dgst-plugins-good:cairo=auto',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
+  "why": "auto lets cairo-gobject ask for cairo, whose win32 backend crashes clang-cl",
+  "timeout": 300
+ },
+ {
+  "id": "gst.cairo-base-pango-disabled",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "'-Dgst-plugins-base:pango=disabled',",
+  "replace": "'-Dgst-plugins-base:pango=auto',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
+  "why": "auto lets pangocairo ask for cairo",
+  "timeout": 300
+ },
+ {
+  "id": "gst.cairo-bad-analyticsoverlay-disabled",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "'-Dgst-plugins-bad:analyticsoverlay=disabled',",
+  "replace": "'-Dgst-plugins-bad:analyticsoverlay=auto',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
+  "why": "auto lets the analyticsoverlay plugin ask for pangocairo, and so for cairo",
+  "timeout": 300
+ },
+ {
+  "id": "gst.cairo-bad-rsvg-disabled",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "'-Dgst-plugins-bad:rsvg=disabled',",
+  "replace": "'-Dgst-plugins-bad:rsvg=auto',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
+  "why": "auto lets the rsvg plugin ask for cairo and librsvg",
+  "timeout": 300
+ },
+ {
+  "id": "gst.cairo-bad-ttml-disabled",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "'-Dgst-plugins-bad:ttml=disabled',",
+  "replace": "'-Dgst-plugins-bad:ttml=auto',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
+  "why": "auto lets the ttml plugin ask for pango and cairo",
+  "timeout": 300
+ },
+ {
+  "id": "gst.cairo-python-disabled",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "'-Dpython=disabled',",
+  "replace": "'-Dpython=auto',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
+  "why": "auto lets pygobject ask for pycairo, which asks for cairo",
+  "timeout": 300
+ },
+ {
+  "id": "gst.cairo-devtools-disabled",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "'-Ddevtools=disabled',",
+  "replace": "'-Ddevtools=auto',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
+  "why": "auto builds gst-devtools, whose GstValidateVideo asks for cairo",
+  "timeout": 300
+ },
+ {
+  "id": "gst.cairo-no-cairo-win32-arg",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "'-Dgst-plugins-bad:wayland=disabled',",
+  "replace": "'-Dgst-plugins-bad:wayland=disabled',\n        '-Dcairo:win32=disabled',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
+  "why": "cairo 1.18.4 has no win32 option; meson rejects it and the cairo requesters fail",
+  "timeout": 300
+ },
+ {
+  "id": "gst.cairo-no-devtools-dots-viewer-arg",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "'-Dgst-plugins-bad:wayland=disabled',",
+  "replace": "'-Dgst-plugins-bad:wayland=disabled',\n        '-Dgst-devtools:dots-viewer=disabled',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
+  "why": "gst-devtools has no dots-viewer option; the name is dots_viewer",
+  "timeout": 300
+ },
+ {
+  "id": "linker-select.meson-gst-ar-llvm-lib",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "    $env:AR  = 'llvm-lib'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "meson tries lib.exe before llvm-lib, so amd64 GStreamer archives its static libraries with MSVC's lib."
+ }
+]

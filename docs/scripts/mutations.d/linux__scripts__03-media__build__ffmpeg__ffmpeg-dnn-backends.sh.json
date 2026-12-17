@@ -1,0 +1,186 @@
+[
+ {
+  "id": "ort-chain.ffmpeg-missing-fatal",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "if [ ! -f \"${onnx_base}/lib/libonnxruntime.so\" ] || [ ! -f \"${onnx_base}/include/onnxruntime_c_api.h\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a missing chain must stop FFmpeg"
+ },
+ {
+  "id": "ort-chain.ffmpeg-synth-fatal",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "echo \"ERROR: the chain ONNX Runtime at ${onnx_base} does not compile and link for this target (probe detail above)\" >&2",
+  "replace": "return 1",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a chain the probe cannot link must stop FFmpeg, not build it without ORT"
+ },
+ {
+  "id": "ort-chain.ffmpeg-vendor-fallback",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "echo \"ERROR: the chain ONNX Runtime at ${onnx_base} does not compile and link for this target (probe detail above)\" >&2",
+  "replace": "ffmpeg_probe_pkg_config_feature \"libonnxruntime\" \"libonnxruntime\" \"onnxruntime_c_api.h\" \"OrtGetApiBase\" && return 0",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "the vendor pkg-config fallback must not come back"
+ },
+ {
+  "id": "ort-chain.ffmpeg-root-recorded",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "_FFMPEG_ONNX_ROOT=\"${onnx_base}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "the link gate needs the chain root the probe used"
+ },
+ {
+  "id": "ort-chain.ffmpeg-ldflags-first",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "if [ \"${_fol_placed}\" = 0 ] && [[ \"${_fol_o}\" == --extra-ldflags=* ]]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "the chain -L must precede the cross multiarch -L"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-order",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "for d in \"$@\"; do",
+  "replace": "for d in $(printf '%s\\n' \"$@\" | tac); do",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "the gate must take the FIRST -L dir holding ORT, as ld does"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-foreign",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "*) echo \"LIB ${t} -> '${real:-unresolved}' is not in the chain lib dir ${lib}\" ;;",
+  "replace": "*) ;;",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a -lonnxruntime resolving outside the chain must fail"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-static",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "\"${lib}\"/*.a) echo \"LIB ${t} -> '${real}' is a static ORT, not the chain's shared one\" ;;",
+  "replace": "\"${lib}\"/*.a) ;;",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a static ORT must fail"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-so-first",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "'libonnxruntime.so libonnxruntime.a'",
+  "replace": "'libonnxruntime.a libonnxruntime.so'",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "ld takes the .so before the .a in one dir"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-enabled",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "grep -qx -e 'CONFIG_LIBONNXRUNTIME=yes' \"${mak}\" || echo",
+  "replace": "true || echo",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "FFmpeg configured without libonnxruntime must fail"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-refs",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "[ \"${refs}\" -gt 0 ] || echo \"${mak}: no link variable names libonnxruntime\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a link naming no ORT is a finding, not a pass"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-vars",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "s/^(SHFLAGS|LDFLAGS|LDSOFLAGS|LDEXEFLAGS|EXTRALIBS(-[A-Za-z0-9_]+)?)=//p",
+  "replace": "s/^(SHFLAGS|LDFLAGS|LDSOFLAGS|LDEXEFLAGS)=//p",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "the EXTRALIBS lines carry -lonnxruntime and must be read"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-librarypath",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "IFS=':' read -r -a lpath <<< \"${LIBRARY_PATH:-}\"",
+  "replace": "lpath=()",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "LIBRARY_PATH is the tail of ld's walk"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-split-l",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "case \"${prev}\" in -L) d=\"${t}\" ;; esac",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a '-L dir' spelling must be walked"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-sysroot-eq",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "d=\"${d#=}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a '-L=dir' spelling must be walked"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-relative",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "*) printf '%s\\n' \"$1/${d}\" ;;",
+  "replace": "*) ;;",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a relative -L is read against FFmpeg's source top"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-path-ref",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "/*libonnxruntime*.so*|/*libonnxruntime*.a) readlink -f -- \"${t}\" 2>/dev/null || true ;;",
+  "replace": "/*libonnxruntime*.so*|/*libonnxruntime*.a) return 1 ;;",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "an ORT linked by path must be judged"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-l-colon",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "-l:libonnxruntime*) _ffmpeg_ort_ld_pick \"${t#-l:}\" \"$@\" ;;",
+  "replace": "-l:libonnxruntime*) _ffmpeg_ort_ld_pick libonnxruntime.so \"$@\" ;;",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "-l:<name> searches that exact file name"
+ },
+ {
+  "id": "ort-chain.tf-metadata-failure-not-stamped",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "        '-L${libdir} -ltensorflow' || return 1",
+  "replace": "        '-L${libdir} -ltensorflow'",
+  "test": "bash linux/scripts/tests/test-ffmpeg-dnn-contract.sh",
+  "why": "a failed pkg-config write must not leave a completion stamp that makes later builds trust an unusable TensorFlow SDK"
+ },
+ {
+  "id": "lib.media-file-set-tf-stamp",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "media_regular_files_present \"${tf_dir}/.complete-${tf_version}\" \\",
+  "replace": "media_regular_files_present \\",
+  "test": "bash linux/scripts/tests/test-media-file-sets.sh",
+  "why": "library and header presence without the current completion stamp cannot accept an interrupted TensorFlow extract"
+ },
+ {
+  "id": "lib.media-file-set-tf-api",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "if ! declare -F media_regular_files_present >/dev/null; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-media-file-sets.sh",
+  "why": "a selected TensorFlow probe with an old media owner fails closed before treating missing API as a stale cache"
+ },
+ {
+  "id": "intel-gpu.openvino-ffmpeg-ov-chain-only",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "[ -f \"${pc}/openvino.pc\" ] || {",
+  "replace": "true || {",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "without the chain prefix FFmpeg's check would find whatever OpenVINO pkg-config sees"
+ },
+ {
+  "id": "intel-gpu.openvino-ffmpeg-ov-symbol",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh",
+  "find": "\"openvino/c/openvino.h\" \"ov_core_create\"",
+  "replace": "\"openvino/c/openvino.h\" \"ov_get_openvino_version\"",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the probe passes only what FFmpeg's own configure check passes"
+ }
+]

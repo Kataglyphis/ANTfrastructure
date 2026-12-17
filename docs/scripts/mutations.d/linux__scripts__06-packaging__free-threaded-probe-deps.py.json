@@ -1,0 +1,226 @@
+[
+ {
+  "id": "probe.ft-deps-pins",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "if (version, python_tag) != (lock[\"numpy_version\"], lock[\"python_tag\"]):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Version and Python pin drift must fail before installation."
+ },
+ {
+  "id": "probe.ft-deps-artifact-path",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "not re.fullmatch(r\"numpy-[A-Za-z0-9_.-]+\", name)",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Locked artifact basenames cannot escape the pool."
+ },
+ {
+  "id": "probe.ft-deps-artifact-hash-format",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "not re.fullmatch(r\"[0-9a-f]{64}\", row[\"sha256\"])",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Artifact checksums must be complete SHA256 values."
+ },
+ {
+  "id": "probe.ft-deps-artifact-host",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "not row[\"url\"].startswith(\"https://files.pythonhosted.org/packages/\")",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Locked artifacts retain their official HTTPS origin."
+ },
+ {
+  "id": "probe.ft-deps-artifact-url-basename",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "row[\"url\"].rsplit(\"/\", 1)[-1] != name",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "The source URL must identify the recorded file."
+ },
+ {
+  "id": "probe.ft-deps-wheel-abi",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "if (name, have_version, py, abi) != (\"numpy\", version, python_tag, python_tag + \"t\"):",
+  "replace": "if (name, have_version, py) != (\"numpy\", version, python_tag):",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "The wheel must use the target FT ABI."
+ },
+ {
+  "id": "probe.ft-deps-wheel-arch",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "if any(not tag.endswith(\"_\" + machine) for tag in plat.split(\".\")):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "A foreign wheel filename cannot pass target selection."
+ },
+ {
+  "id": "probe.ft-deps-license",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "or not wheel.read(license_name).strip():",
+  "replace": "or False:",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "The wheel must retain the original nonempty license."
+ },
+ {
+  "id": "probe.ft-deps-metadata",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "if (meta[\"Name\"], meta[\"Version\"]) != (\"numpy\", version):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Wheel metadata must agree with the requested dependency."
+ },
+ {
+  "id": "probe.ft-deps-elf-machine",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "struct.unpack_from(\"<H\", header, 18)[0] != machine",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "A target-tagged wheel cannot contain a foreign ELF."
+ },
+ {
+  "id": "probe.ft-deps-native-code",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "if not binaries:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "A NumPy wheel must actually carry native code."
+ },
+ {
+  "id": "probe.ft-deps-pool-root",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "if pool.is_symlink() or not pool.is_dir():",
+  "replace": "if not pool.is_dir():",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "The probe pool itself cannot be a symlink."
+ },
+ {
+  "id": "probe.ft-deps-receipt-target",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "if (record[\"numpy_version\"], record[\"arch\"], record[\"python_tag\"], record[\"artifact\"]) != (version, arch, python_tag, row):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Receipt identity must bind the exact pin and target."
+ },
+ {
+  "id": "probe.ft-deps-wheel-path",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "    if Path(wheel_name).name != wheel_name or not wheel_name.endswith(\".whl\"):\n        raise ValueError(\"invalid probe dependency wheel basename\")\n    expected = {\"receipt.json\", row[\"filename\"], wheel_name}\n    if {p.name for p in pool.iterdir()} != expected or any(p.is_symlink() or not p.is_file() for p in pool.iterdir()):\n        raise ValueError(\"probe dependency pool has unexpected entries\")",
+  "replace": "    if any(p.is_symlink() or not p.is_file() for p in pool.iterdir()):\n        raise ValueError(\"probe dependency pool has unexpected entries\")",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Removing both path and roster defenses must expose the matching external-wheel escape control."
+ },
+ {
+  "id": "probe.ft-deps-pool-roster",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "{p.name for p in pool.iterdir()} != expected",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Unrecorded payloads cannot enter the private probe environment."
+ },
+ {
+  "id": "probe.ft-deps-pool-symlink",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "any(p.is_symlink() or not p.is_file() for p in pool.iterdir())",
+  "replace": "any(not p.is_file() for p in pool.iterdir())",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "A linked wheel cannot replace the checked regular input."
+ },
+ {
+  "id": "probe.ft-deps-original-bytes",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "digest(pool / row[\"filename\"]) != row[\"sha256\"]",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "The upstream artifact hash is independent of the produced-wheel receipt."
+ },
+ {
+  "id": "probe.ft-deps-wheel-bytes",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "digest(wheel) != record[\"wheel_sha256\"]",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "The wheel payload must match its receipt before install."
+ },
+ {
+  "id": "probe.ft-deps-offline",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "\"install\", \"--offline\", \"--no-index\", \"--no-deps\"",
+  "replace": "\"install\", \"--no-index\", \"--no-deps\"",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Acceptance cannot fetch from the network."
+ },
+ {
+  "id": "probe.ft-deps-no-index",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "\"install\", \"--offline\", \"--no-index\", \"--no-deps\"",
+  "replace": "\"install\", \"--offline\", \"--no-deps\"",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Installation selects only the checked local wheel."
+ },
+ {
+  "id": "probe.ft-deps-no-deps",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "\"install\", \"--offline\", \"--no-index\", \"--no-deps\"",
+  "replace": "\"install\", \"--offline\", \"--no-index\"",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Unpinned transitive resolution is forbidden in acceptance."
+ },
+ {
+  "id": "probe.ft-deps-normal-import",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "\"import numpy; assert numpy.__version__ == sys.argv[1]; assert not sys._is_gil_enabled()\"",
+  "replace": "\"pass; assert not sys._is_gil_enabled()\"",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "The probe executes a normal NumPy initializer and verifies its version."
+ },
+ {
+  "id": "probe.ft-deps-gil-after",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "numpy.__version__ == sys.argv[1]; assert not sys._is_gil_enabled()",
+  "replace": "numpy.__version__ == sys.argv[1]",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Import cannot silently re-enable the GIL."
+ },
+ {
+  "id": "probe.ft-deps-source-before-build",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "if digest(archive) != row[\"sha256\"]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Source bytes are checked before invoking the build backend."
+ },
+ {
+  "id": "probe.ft-deps-cached-import",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "        prove_import(wheel, args.numpy_version, work)",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Even a verified cache hit must execute a fresh target import."
+ },
+ {
+  "id": "probe.ft-deps-existing-output",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "if args.pool.exists() or args.pool.is_symlink():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "A replay must not overwrite existing proof output."
+ },
+ {
+  "id": "probe.ft-deps-raw-status",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "return error.returncode if error.returncode > 0 else 128 - error.returncode",
+  "replace": "return 1",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "A failed child retains its raw failure status."
+ },
+ {
+  "id": "probe.ft-deps-build-outside-pool",
+  "target": "linux/scripts/06-packaging/free-threaded-probe-deps.py",
+  "find": "dist = pool.with_name(f\"{pool.name}-dist\")",
+  "replace": "dist = pool",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "uv leaves its sdist extraction under --out-dir, and the pool check then refuses the riscv64 pool"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.gpu-check-actual-profile",
+  "target": ".github/actions/gpu-package-check/action.yml",
+  "find": "bash -c \"$GPU_PROFILE_COMMAND\"",
+  "replace": "true",
+  "test": "python3 shared/python/tests/test_clean_host_gpu_receipt.py",
+  "why": "the GPU action must execute its trusted hardware profile command"
+ }
+]

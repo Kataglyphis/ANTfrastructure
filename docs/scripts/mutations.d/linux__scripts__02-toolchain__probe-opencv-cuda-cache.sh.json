@@ -1,0 +1,10 @@
+[
+ {
+  "id": "probe.opencv-cuda-cache-launcher-env",
+  "target": "linux/scripts/02-toolchain/probe-opencv-cuda-cache.sh",
+  "find": "compiler_cache_launcher_env || exit $?",
+  "replace": "compiler_cache_launcher_env || true",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "The real compiler probe carries the required-policy environment setup immediately before resolving the launcher."
+ }
+]

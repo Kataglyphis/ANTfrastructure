@@ -1,0 +1,42 @@
+[
+ {
+  "id": "prune-safe.dup-opt-in",
+  "target": "linux/host-config/prune-safe.sh",
+  "find": "if [ \"${PRUNE_DUP_CACHEMOUNTS:-0}\" = \"1\" ] && [ -n \"${dups}\" ]; then",
+  "replace": "if [ -n \"${dups}\" ]; then",
+  "test": "bash linux/scripts/tests/test-prune-safe.sh",
+  "why": "a plain prune must never delete a cache-mount record"
+ },
+ {
+  "id": "prune-safe.dup-refuses-in-use",
+  "target": "linux/host-config/prune-safe.sh",
+  "find": "  if [ \"${in_use}\" -gt 0 ] || ",
+  "replace": "  if false || ",
+  "test": "bash linux/scripts/tests/test-prune-safe.sh",
+  "why": "a running build may fall back to the surplus record"
+ },
+ {
+  "id": "prune-safe.count-expects-removed-dups",
+  "target": "linux/host-config/prune-safe.sh",
+  "find": "n_expected=$(( n_before - ${#dup_ids[@]} ))",
+  "replace": "n_expected=$(( n_before ))",
+  "test": "bash linux/scripts/tests/test-prune-safe.sh",
+  "why": "a requested surplus removal is not a lost cache and must not fail the run"
+ },
+ {
+  "id": "prune-safe.keep-value-validated",
+  "target": "linux/host-config/prune-safe.sh",
+  "find": "case \"${PRUNE_KEEP_GB}\" in ''|*[!0-9]*) echo",
+  "replace": "case \"${PRUNE_KEEP_GB}\" in __never__) echo",
+  "test": "bash linux/scripts/tests/test-prune-safe.sh",
+  "why": "a garbage keep value must not reach buildctl arithmetic"
+ },
+ {
+  "id": "lib.prune-safe-refuses-arguments",
+  "target": "linux/host-config/prune-safe.sh",
+  "find": "  *) echo \"FATAL: prune-safe.sh takes no arguments",
+  "replace": "  *) : echo \"FATAL: prune-safe.sh takes no arguments",
+  "test": "bash linux/scripts/tests/test-prune-safe.sh",
+  "why": "`prune-safe.sh --help` went straight down the prune path; a flag that is not understood must stop it"
+ }
+]

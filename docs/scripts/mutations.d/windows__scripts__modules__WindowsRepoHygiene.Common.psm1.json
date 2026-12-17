@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.repo-hygiene-git-failure-throws",
+  "target": "windows/scripts/modules/WindowsRepoHygiene.Common.psm1",
+  "find": "  if ($code -ne 0 -and -not $AllowFailure) {\n",
+  "replace": "  if ($false) {\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsRepoHygiene.GitFailure.Tests.ps1",
+  "why": "a git that exits non-zero prints nothing on stdout, which the hygiene guards would read as clean; does not cover a git that exits 0 with wrong output"
+ },
+ {
+  "id": "lib.repo-hygiene-reachability-probe-may-fail",
+  "target": "windows/scripts/modules/WindowsRepoHygiene.Common.psm1",
+  "find": "Invoke-GitIn -AllowFailure -Path $SubmodulePath -Arguments @('rev-parse', 'HEAD')",
+  "replace": "Invoke-GitIn -Path $SubmodulePath -Arguments @('rev-parse', 'HEAD')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsRepoHygiene.GitFailure.Tests.ps1",
+  "why": "a failed reachability probe is the answer unreachable, not an error that hides which pin failed"
+ },
+ {
+  "id": "lib.repo-hygiene-consumer-root-missing-refused",
+  "target": "windows/scripts/modules/WindowsRepoHygiene.Common.psm1",
+  "find": "    if (-not (Test-Path -LiteralPath $candidate -PathType Container)) { throw \"${Label}: repo root '$candidate' does not exist.\" }",
+  "replace": "    if (-not (Test-Path -LiteralPath $candidate -PathType Container)) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsRepoHygiene.GitFailure.Tests.ps1",
+  "why": "a named repo root that does not exist must fail the shared suite, not let it grade the next candidate"
+ },
+ {
+  "id": "lib.repo-hygiene-consumer-root-cwd-fallback",
+  "target": "windows/scripts/modules/WindowsRepoHygiene.Common.psm1",
+  "find": "  $cwd = (Get-Location -PSProvider FileSystem).ProviderPath",
+  "replace": "  $cwd = $PSScriptRoot",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsRepoHygiene.GitFailure.Tests.ps1",
+  "why": "inside a consumer the suite's own directory is the hub submodule, so the fallback must be the cwd's work tree"
+ }
+]

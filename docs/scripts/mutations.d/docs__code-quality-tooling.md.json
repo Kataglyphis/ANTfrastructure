@@ -1,0 +1,10 @@
+[
+ {
+  "id": "doc-links.flutter-checks-anchor",
+  "target": "docs/code-quality-tooling.md",
+  "find": "#### Dart file enumeration",
+  "replace": "#### Finding the Dart files",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "05-frameworks/flutter/flutter_checks.sh now points at this section by anchor; renaming the heading must fail, which is the whole point of the anchor -- the bare page reference it used to carry always resolved and the gate could not see it"
+ }
+]

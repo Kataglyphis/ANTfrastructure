@@ -1,0 +1,58 @@
+[
+ {
+  "id": "lib.native-cxx-probe-cache-api",
+  "target": "linux/scripts/lib/native-cxx-probe.sh",
+  "find": "declare -F compiler_cache_guarded_launcher",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-native-cxx-probe.sh",
+  "why": "A missing selected compiler-cache API must refuse with the required diagnostic policy."
+ },
+ {
+  "id": "lib.native-cxx-probe-gcc-api",
+  "target": "linux/scripts/lib/native-cxx-probe.sh",
+  "find": "declare -F gcc_toolchain_resolve_prefix",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-native-cxx-probe.sh",
+  "why": "The selected GCC resolver must exist before compiler arguments can be published."
+ },
+ {
+  "id": "lib.native-cxx-probe-launcher",
+  "target": "linux/scripts/lib/native-cxx-probe.sh",
+  "find": "cache_launcher=\"$(compiler_cache_guarded_launcher \"$1\")\"",
+  "replace": "cache_launcher=\"/wrong launcher\"",
+  "test": "bash linux/scripts/tests/test-native-cxx-probe.sh",
+  "why": "Use the canonical cache resolver with its original core argument and raw failure."
+ },
+ {
+  "id": "lib.native-cxx-probe-gcc",
+  "target": "linux/scripts/lib/native-cxx-probe.sh",
+  "find": "probe_gcc_root=\"$(gcc_toolchain_resolve_prefix)\"",
+  "replace": "probe_gcc_root=\"/wrong gcc\"",
+  "test": "bash linux/scripts/tests/test-native-cxx-probe.sh",
+  "why": "The chosen GCC prefix and its raw failure must reach the caller."
+ },
+ {
+  "id": "lib.native-cxx-probe-flag-boundary",
+  "target": "linux/scripts/lib/native-cxx-probe.sh",
+  "find": "probe_toolchain+=(\"--gcc-toolchain=${probe_gcc_root}\")",
+  "replace": "probe_toolchain+=(--gcc-toolchain=${probe_gcc_root})",
+  "test": "bash linux/scripts/tests/test-native-cxx-probe.sh",
+  "why": "A GCC path containing spaces stays exactly one compiler argument."
+ },
+ {
+  "id": "lib.native-cxx-probe-reset-array",
+  "target": "linux/scripts/lib/native-cxx-probe.sh",
+  "find": "  probe_toolchain=()",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-native-cxx-probe.sh",
+  "why": "An existing caller flag array must be replaced with exactly the chosen one-argument GCC toolchain flag."
+ },
+ {
+  "id": "lib.full-preflight-native-bootstrap",
+  "target": "linux/scripts/lib/native-cxx-probe.sh",
+  "find": "source \"${BASH_SOURCE[0]%/*}/log-bootstrap.sh\" || return\n",
+  "replace": "true\n",
+  "test": "bash linux/scripts/tests/test-lib-modules.sh",
+  "why": "Standalone native C++ helpers retain their own required canonical logging bootstrap. Source/fixture contracts do not prove actual GPU/image acceptance."
+ }
+]

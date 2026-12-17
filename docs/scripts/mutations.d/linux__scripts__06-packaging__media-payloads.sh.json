@@ -1,0 +1,122 @@
+[
+ {
+  "id": "packaging.absl-headers-copied",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "/usr/local/include/absl|copy\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "707 of the 1322 LiteRT headers this loop copies include absl/; without absl a consumer compiling against the shipped prefix fails on the first include"
+ },
+ {
+  "id": "rocm-stack.runtime-migraphx-ld-path",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": " -o -name 'libmigraphx_c.so*'",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-rocm-packages.sh",
+  "why": "The runtime image's MIGraphX EP needs libmigraphx_c.so.3 outside every HIP directory; preserve the independent SQLite directory selector."
+ },
+ {
+  "id": "rocm-stack.runtime-asan-off-loader-path",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "    -path \"${rocm_image_root}/opt/rocm/core-asan-*\" -prune -o \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-rocm-packages.sh",
+  "why": "core-asan-10.1/lib holds libamdhip64 too; over a real 10.1 ASAN install the find listed it (2026-10-07)"
+ },
+ {
+  "id": "lib.media-payload-observation",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "/usr/local/include/tflite|observe",
+  "replace": "/usr/local/include/tflite|copy",
+  "test": "bash linux/scripts/tests/test-media-payload-inventory.sh",
+  "why": "the compiler smoke keeps its original five optional observations independently of the fourteen copied payloads"
+ },
+ {
+  "id": "lib.rocm-source-paths-source-first",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "  local -a rocm_paths=(/opt/rocm/migraphx/lib /opt/rocm/migraphx/lib/migraphx/lib /opt/rocm/migraphx/lib64)\n",
+  "replace": "  local -a rocm_paths=()\n",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "Source-prefix runtime paths retain priority,legacy HIP paths,ASAN exclusion,deduplication and raw failures; filesystem fixtures do not prove ELF ABI,real loader choice or image/GPU acceptance."
+ },
+ {
+  "id": "lib.rocm-source-paths-source-lib64",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "  local -a rocm_paths=(/opt/rocm/migraphx/lib /opt/rocm/migraphx/lib/migraphx/lib /opt/rocm/migraphx/lib64)\n",
+  "replace": "  local -a rocm_paths=(/opt/rocm/migraphx/lib /opt/rocm/migraphx/lib/migraphx/lib)\n",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "Source-prefix runtime paths retain priority,legacy HIP paths,ASAN exclusion,deduplication and raw failures; filesystem fixtures do not prove ELF ABI,real loader choice or image/GPU acceptance."
+ },
+ {
+  "id": "lib.rocm-source-paths-deduplicate",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "      rocm_seen[\"${rocm_library}\"]=1",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "Source-prefix runtime paths retain priority,legacy HIP paths,ASAN exclusion,deduplication and raw failures; filesystem fixtures do not prove ELF ABI,real loader choice or image/GPU acceptance."
+ },
+ {
+  "id": "lib.rocm-source-paths-root-symlink",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "find -H \"${rocm_image_root}/opt/rocm\"",
+  "replace": "find \"${rocm_image_root}/opt/rocm\"",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "Source-prefix runtime paths retain priority,legacy HIP paths,ASAN exclusion,deduplication and raw failures; filesystem fixtures do not prove ELF ABI,real loader choice or image/GPU acceptance."
+ },
+ {
+  "id": "lib.rocm-source-paths-discovery-failure",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "-printf '%h\\n')\" || return",
+  "replace": "-printf '%h\\n')\" || true",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "Source-prefix runtime paths retain priority,legacy HIP paths,ASAN exclusion,deduplication and raw failures; filesystem fixtures do not prove ELF ABI,real loader choice or image/GPU acceptance."
+ },
+ {
+  "id": "lib.rocm-source-paths-sort-failure",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "| LC_ALL=C sort -u)\" || return",
+  "replace": "| LC_ALL=C sort -u)\" || true",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "Source-prefix runtime paths retain priority,legacy HIP paths,ASAN exclusion,deduplication and raw failures; filesystem fixtures do not prove ELF ABI,real loader choice or image/GPU acceptance."
+ },
+ {
+  "id": "lib.rocm-source-paths-image-relative",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "rocm_paths+=(\"${rocm_library#\"${rocm_image_root}\"}\")",
+  "replace": "rocm_paths+=(\"${rocm_library}\")",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "Source-prefix runtime paths retain priority,legacy HIP paths,ASAN exclusion,deduplication and raw failures; filesystem fixtures do not prove ELF ABI,real loader choice or image/GPU acceptance."
+ },
+ {
+  "id": "lib.rocm-source-paths-publish-failure",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "  rocm_directories=\"$(media_rocm_library_paths \"${rocm_image_root}\")\" || return",
+  "replace": "  rocm_directories=\"$(media_rocm_library_paths \"${rocm_image_root}\")\"",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "Source-prefix runtime paths retain priority,legacy HIP paths,ASAN exclusion,deduplication and raw failures; filesystem fixtures do not prove ELF ABI,real loader choice or image/GPU acceptance."
+ },
+ {
+  "id": "lib.rocm-source-paths-write-failure",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "> \"${rocm_image_root}/etc/ld.so.conf.d/000-rocm.conf\" || return",
+  "replace": "> \"${rocm_image_root}/etc/ld.so.conf.d/000-rocm.conf\" || true",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "Source-prefix runtime paths retain priority,legacy HIP paths,ASAN exclusion,deduplication and raw failures; filesystem fixtures do not prove ELF ABI,real loader choice or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-install-private-loader",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": "  local -a rocm_paths=(/opt/rocm/migraphx/lib /opt/rocm/migraphx/lib/migraphx/lib /opt/rocm/migraphx/lib64)\n",
+  "replace": "  local -a rocm_paths=(/opt/rocm/migraphx/lib /opt/rocm/migraphx/lib64)\n",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "Exact CMake repeats and private-layout bindings need executable positive and negative controls; fixtures do not prove an image, complete licences or GPU inference."
+ },
+ {
+  "id": "lib.rocm-source-paths-sqlite-required",
+  "target": "linux/scripts/06-packaging/media-payloads.sh",
+  "find": " -o -name 'librocm_sysdeps_sqlite3.so*'",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "The original ROCm SQLite soname must be discovered for the real backend dependency; filesystem controls do not prove native ABI or GPU inference."
+ }
+]

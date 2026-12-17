@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.data-lock-member-only",
+  "target": "linux/scripts/lib/data-lock-member.sh",
+  "find": " --only \"$2\" >&2",
+  "replace": " >&2",
+  "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
+  "why": "the live check needs one photo, not the detector beside it in the lock"
+ },
+ {
+  "id": "lib.data-lock-member-stdout",
+  "target": "linux/scripts/lib/data-lock-member.sh",
+  "find": " --only \"$2\" >&2 ||",
+  "replace": " --only \"$2\" ||",
+  "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
+  "why": "the caller reads the member path from stdout, so the fetch log must not land in it"
+ }
+]

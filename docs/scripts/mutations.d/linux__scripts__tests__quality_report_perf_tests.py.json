@@ -1,0 +1,10 @@
+[
+ {
+  "id": "quality-report.perf-engine-security-option",
+  "target": "linux/scripts/tests/quality_report_perf_tests.py",
+  "find": "    --name|--platform|--security-opt) shift 2 ;;",
+  "replace": "    --name|--platform) shift 2 ;;",
+  "test": "bash linux/scripts/tests/test-quality-report-perf.sh",
+  "why": "The perf fixture must parse the real shared runner security pair before mapping its image command, without changing production AppArmor or uid behavior."
+ }
+]

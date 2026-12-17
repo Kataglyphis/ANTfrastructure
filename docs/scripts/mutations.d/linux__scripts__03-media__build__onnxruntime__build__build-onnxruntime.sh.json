@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.ort-web-mandatory-build-step-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh",
+  "find": "|| err \"${label} failed; ORT Web is mandatory on amd64\"",
+  "replace": "|| warn \"${label} failed; ORT Web is mandatory on amd64\"",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "A failed web step on amd64 fails the build."
+ }
+]

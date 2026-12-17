@@ -1,0 +1,722 @@
+[
+ {
+  "id": "image-acceptance.local-require-1",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(module.__file__ is not None and Path(module.__file__).resolve() == directory / (name + '.py'), 'Local producer API belongs to another checkout')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-2",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(result.returncode == 0, f'Local subject query failed ({result.returncode}): {result.stdout}{result.stderr}')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-3",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(isinstance(value, dict), 'Local producer evidence must be an object')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-4",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(LOCAL_REF.fullmatch(image) is not None, 'Local acceptance needs an immutable docker.io/ant-local/webgpu reference')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-5",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require({**plan, 'platform': canonical['platform']} == canonical, 'Local FINAL acceptance requires the complete canonical consumer contract')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-6",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(command[:2] == ['systemd-run', '--user'] and command[-11:] == expected, 'Local runtime driver differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-7",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require('--expand-environment=no' in command and '--unit=' + invocation['unit'] in command, 'Local runtime transport differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-8",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(invocation.get('image') == prefix + '-' + arch, 'Local subject is not the final runtime wrapper')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-9",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "        require([value for value in command if value.startswith(name + '=')] == [name + '=' + expected_value], 'Local runtime gate or pin differs: ' + name)\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-10",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require('--push' not in command and '--gates-only' not in command, 'Actual unpublished local runtime required')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-11",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require([value for value in command if value.startswith(key)] == [key + parent], 'Runtime Android pin differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-12",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(platform in {'linux/amd64', 'linux/arm64', 'linux/riscv64'} and invocation.get('target_arch') == arch, 'Local runtime platform differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-13",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(invocation.get('stage') == 'runtime' and isinstance(variant, str) and (variant, arch) in LANES, 'Local FINAL producer must be a supported ordinary Linux runtime lane')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-14",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(type(invocation.get('launch_status')) is int and invocation['launch_status'] == 0 and invocation.get('publication') is False, 'Actual unpublished producer launch required')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-15",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(Path(text(invocation, 'output')).resolve() == path.parent, 'Local runtime invocation directory differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-16",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(invocation.get('source_full_preflight_passed') is True and invocation.get('producer_source_unchanged') is True, 'Complete runtime source proof required')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-17",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(fingerprint(proof) == text(invocation, 'source_full_preflight_sha256', HASH), 'Runtime complete source proof changed')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-18",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(raw.isdigit() and int(raw) > 0, 'Local runtime never exited')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-19",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(wrapper.name == 'owned-nerdctl.py' and wrapper.parent.name == 'scripts' and wrapper.parent.parent.name == 'linux', 'Runtime engine wrapper layout differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-20",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(output(['git', '-C', str(host), 'rev-parse', 'HEAD']).strip() == text(invocation, 'host_tools_revision', SHA), 'Runtime host source revision differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-21",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(not output(['git', '-C', str(host), 'status', '--porcelain']).strip(), 'Runtime host source changed')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-22",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(invocation.get('selected_host_workers_sha256') == {str(path): fingerprint(path) for path in workers}, 'Runtime worker closure changed')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-23",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(fingerprint(android_path) == text(invocation, 'Android_invocation_sha256', HASH) and fingerprint(proof_path) == text(invocation, 'parent_OCI_proof_sha256', HASH), 'Original Android evidence changed')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-24",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(android.get('stage') == 'android' and android.get('target_arch') == platform.removeprefix('linux/') and android.get('variant') == invocation['variant'], 'Original Android lane differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-25",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(android.get('source_revision') == proof.get('source_revision') == text(invocation, 'parent_source_revision', SHA), 'Original Android source differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-26",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(proof.get('manifest') == text(invocation, 'parent_manifest', DIGEST) and proof.get('config') == text(invocation, 'parent_config', DIGEST), 'Original Android image differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-27",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(invocation.get('expected_runtime_run_id') == 'runtime-' + run_id and invocation.get('owner_label') == 'org.kataglyphis.normal-runtime', 'Runtime ownership differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-28",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(type(cleanup.get('exit_status')) is int and cleanup['exit_status'] == 0 and cleanup.get('run_id') == run_id and cleanup.get('owner_label') == invocation['owner_label'], 'Runtime cleanup did not succeed')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-29",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(not raw.strip(), 'Runtime still owns containers: ' + raw)\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-30",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(isinstance(values, list) and len(values) == 1 and isinstance(values[0], dict), 'Local engine query must select one image object')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-31",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require({value.rsplit('@', 1)[1] for value in actual.get('RepoDigests', [])} == {manifest}, 'Local runtime manifest differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-32",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(actual.get('Os') == 'linux' and actual.get('Architecture') == platform.removeprefix('linux/'), 'Local engine image platform differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-33",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(all(labels.get(key) == value for key, value in required.items()), 'Local runtime provenance or app label differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-34",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(resolved.get('Id') == config and {value.rsplit('@', 1)[1] for value in resolved.get('RepoDigests', [])} == {manifest}, 'Local immutable manifest/config differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-35",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(local_api('runtime_launch_profile').local_reference(subject) == image, 'Local reference belongs to another repository')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-36",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(len(rows) == 1 and rows[0].get('Digest') == subject['manifest'] and rows[0].get('Platform') == platform, 'Local digest alias differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-37",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(after == before, 'Local runtime identity or producer evidence changed during consumer checks')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-38",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(before.get('image') == image and before.get('platform') == platform, 'Local subject/platform differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-39",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(isinstance(variant, str) and (variant, platform.removeprefix('linux/')) in LANES, 'Local receipt runtime lane is unsupported')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-40",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(terminal.get('LoadState') == 'loaded' and terminal.get('ActiveState') == 'active' and terminal.get('SubState') == 'exited', 'Local receipt producer was not terminal')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-41",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(terminal.get('MainPID') == terminal.get('ExecMainStatus') == '0' and terminal.get('Result') == 'success', 'Local receipt producer failed or was live')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-42",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(type(before.get('exit_timestamp_monotonic')) is int and before['exit_timestamp_monotonic'] > 0, 'Local receipt producer never exited')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-require-43",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(Path(text(before, 'producer_invocation')).is_absolute(), 'Local producer invocation path must be absolute')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-refusal-subject-41",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    if not isinstance(result, str) or not result or (pattern is not None and not pattern.fullmatch(result)):\n        raise ValueError('Missing or invalid local producer field: ' + key)\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-refusal-subject-63",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    if not isinstance(command, list) or not all(isinstance(value, str) for value in command):\n        raise ValueError('Local runtime command is missing')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-refusal-subject-149",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(isinstance(config_data, dict) and isinstance(config_data.get('Labels'), dict), 'Local runtime image config labels are malformed')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-refusal-subject-204",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    if not isinstance(before, dict) or before != after or before.get('kind') != KIND:\n        raise ValueError('Local subject evidence is missing or changed')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-refusal-subject-216",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(isinstance(terminal, dict), 'Local receipt producer unit is malformed')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-prepare-observe-call",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    origin, subject = observe(engine, image, platform, Path(invocation))",
+  "replace": "    origin, subject = {}, {'image':'unused', 'manifest':image.rsplit('@', 1)[1], 'config':'sha256:' + 'a' * 64}",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-host-source-call",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    host_binding(invocation)\n    android, parent = parent_binding(invocation, platform)\n",
+  "replace": "    pass\n    android, parent = parent_binding(invocation, platform)\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-full-source-call",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "        local_api('normal_stage_launch').full_source(source, proof, text(invocation, 'source_revision', SHA))",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-loaded-terminal-call",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "        terminal = local_api('gpu_handoff_profile').terminal(unit)",
+  "replace": "        terminal = {}",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-command-call",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    command_binding(invocation, android, platform, parent)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-cleanup-call",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    cleanup = cleanup_binding(invocation, invocation_path.parent, engine)",
+  "replace": "    cleanup = 'a' * 64",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-shared-alias-call",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    local_api('runtime_launch_profile').prepare_local_alias(subject, workspace / 'local-image-alias.json', platform=platform, engine=engine)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-shared-alias-platform",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "platform=platform, engine=engine)",
+  "replace": "platform='linux/amd64', engine=engine)",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-shared-alias-engine",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "platform=platform, engine=engine)",
+  "replace": "platform=platform)",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-retained-observation",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    after, subject = observe(engine, image, platform, Path(invocation))",
+  "replace": "    after, subject = before, {'image':'unused', 'manifest':image.rsplit('@', 1)[1], 'config':before['config']}",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-post-alias-call",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    verify_alias(engine, image, platform, subject)\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-kind",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "KIND = 'local-runtime-final'",
+  "replace": "KIND = 'unbound-local-image'",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.terminal-before-import-host",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "        host_binding(invocation)\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-runtime-terminal.sh",
+  "why": "Independent sealed-observer and journal controls must reject a broken binding; no real runtime, consumer acceptance, licence closure or GPU inference is established."
+ },
+ {
+  "id": "image-acceptance.terminal-nonmissing-refusal",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "        if str(error) != 'Producer unit is missing':\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-runtime-terminal.sh",
+  "why": "Independent sealed-observer and journal controls must reject a broken binding; no real runtime, consumer acceptance, licence closure or GPU inference is established."
+ },
+ {
+  "id": "image-acceptance.terminal-receipt-companion",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    terminal_evidence.validate(before)\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-runtime-terminal.sh",
+  "why": "Independent sealed-observer and journal controls must reject a broken binding; no real runtime, consumer acceptance, licence closure or GPU inference is established."
+ },
+ {
+  "id": "image-acceptance.export-wheel-mode",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(wheels in [['RUNTIME_WHEELS_SOURCE=image'], ['RUNTIME_WHEELS_SOURCE=export']], 'Runtime wheelhouse delivery mode differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Synthetic producer and engine controls must reject invalid delivery, host or wrapper identity; no real FINAL consumers, image, hardware or legal acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.export-host-mapping",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(isinstance(selected, dict) and all(isinstance(path, str) for path in selected), 'Runtime worker mapping is malformed')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Synthetic producer and engine controls must reject invalid delivery, host or wrapper identity; no real FINAL consumers, image, hardware or legal acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.export-host-profile",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(len(profiles) == 1 and profiles[0].is_absolute() and len(profiles[0].parents) >= 4, 'Runtime host profile is missing or ambiguous')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Synthetic producer and engine controls must reject invalid delivery, host or wrapper identity; no real FINAL consumers, image, hardware or legal acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.export-wrapper-clean",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(not output(['git', '-C', str(wrapper.parents[2]), 'status', '--porcelain']).strip(), 'Runtime wrapper source changed')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Synthetic producer and engine controls must reject invalid delivery, host or wrapper identity; no real FINAL consumers, image, hardware or legal acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.export-wrapper-companions",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "            require(actual.is_file() and fingerprint(actual) == fingerprint(path), 'Runtime executed wrapper companion differs: ' + path.name)\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Synthetic producer and engine controls must reject invalid delivery, host or wrapper identity; no real FINAL consumers, image, hardware or legal acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.export-unit-lane",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    return re.compile(r'webgpu-normal-' + stage + r'-(?:' + (variant or 'default') + r'-)?' + arch + r'-[0-9-]+\\.service\\Z')\n",
+  "replace": "    return re.compile(r'webgpu-normal-' + stage + r'-(?:[a-z]+-)?' + arch + r'-[0-9-]+\\.service\\Z')\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent lane refusals reject a runtime unit whose explicit vendor differs from its declared variant; no actual runtime or consumer proof."
+ },
+ {
+  "id": "image-acceptance.android-command-lane",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(isinstance(variant, str) and (variant, arch) in LANES, 'Undeclared Android lane differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic Android command, source and parent controls must reject the broken binding; original receipt bytes remain untouched and no real FINAL, hardware or licence acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.android-command-command-shape",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(isinstance(command, list) and all(isinstance(value, str) for value in command), 'Undeclared Android command is missing')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic Android command, source and parent controls must reject the broken binding; original receipt bytes remain untouched and no real FINAL, hardware or licence acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.android-command-driver",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(repo.startswith('ant-local/webgpu-') and command[:2] == ['systemd-run', '--user'] and command[-10:] == expected, 'Undeclared Android driver differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic Android command, source and parent controls must reject the broken binding; original receipt bytes remain untouched and no real FINAL, hardware or licence acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.android-command-transport",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require('--expand-environment=no' in command and [value for value in command if value.startswith('--unit=')] == ['--unit=' + unit]\n            and '--push' not in command and '--gates-only' not in command, 'Undeclared Android transport differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic Android command, source and parent controls must reject the broken binding; original receipt bytes remain untouched and no real FINAL, hardware or licence acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.android-command-variant",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require([value for value in command if value.startswith('CROSS_VARIANT=')] == ['CROSS_VARIANT=' + cast(str, variant)], 'Undeclared Android variant flag differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic Android command, source and parent controls must reject the broken binding; original receipt bytes remain untouched and no real FINAL, hardware or licence acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.android-command-launch",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(type(android.get('launch_status')) is int and android['launch_status'] == 0 and android.get('publication') is False\n            and android.get('source_full_preflight_passed') is True and android.get('producer_source_unchanged') is True, 'Undeclared Android source or launch differs')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic Android command, source and parent controls must reject the broken binding; original receipt bytes remain untouched and no real FINAL, hardware or licence acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.android-command-source-hash",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    require(fingerprint(proof) == text(android, 'source_full_preflight_sha256', HASH), 'Undeclared Android complete source proof changed')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic Android command, source and parent controls must reject the broken binding; original receipt bytes remain untouched and no real FINAL, hardware or licence acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.android-command-source-call",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "        local_api('normal_stage_launch').full_source(source, proof, text(android, 'source_revision', SHA))\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic Android command, source and parent controls must reject the broken binding; original receipt bytes remain untouched and no real FINAL, hardware or licence acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.android-command-stage-call",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    android = android_input(android, platform)\n",
+  "replace": "    android = android\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic Android command, source and parent controls must reject the broken binding; original receipt bytes remain untouched and no real FINAL, hardware or licence acceptance is proved."
+ },
+ {
+  "id": "image-acceptance.android-command-dispatch",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    source = android_command(android, platform)\n",
+  "replace": "    source = Path(text(android, 'source'))\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent Android argv refusals must still execute after separating command and source validation; no actual FINAL, hardware or licence proof."
+ },
+ {
+  "id": "compiler-llvm-tools.default-runtime-final-parent",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    default_parent_binding(invocation, android, proof, android_path)\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Local FINAL retains the declared default Android provenance and checked scope."
+ },
+ {
+  "id": "compiler-llvm-tools.default-runtime-final-target",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "default_status('android', arch)",
+  "replace": "default_status('android', 'amd64')",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "An ARM64 local runtime must not consume an amd64-scoped Android receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.default-runtime-final-normalization",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "        android = {**android, 'variant': ''}\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Default Android invocation scope must map to the canonical default runtime variant."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-final-baked-command",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "        require_nvidia_transport(command, invocation['unit'], {**flags, 'RUNTIME_ANDROID_PIN_' + arch:parent})",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "NVIDIA FINAL requires real exact environment binding and the explicit NVIDIA unit."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-final-env-arity",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    environment = [value for option, value in pairwise(command[:-11]) if option == '-E']",
+  "replace": "    environment = command",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "A bare token cannot supply a selected systemd environment setting."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-final-parent",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "    nvidia_parent_binding(invocation, android, proof, android_path)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Local NVIDIA FINAL must consume its exact stopped Android and Media proof."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-final-context-index",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "and fingerprint(context / 'index.json') == proof['index_sha256']",
+  "replace": "and True",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Changes to the sealed Android OCI index must refuse before local consumers run."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-final-media-receipt",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "require(fingerprint(media) == text(android, 'parent_OCI_proof_sha256', HASH)",
+  "replace": "require(text(android, 'parent_OCI_proof_sha256', HASH)",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Local NVIDIA FINAL rechecks the original Media proof bytes."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-final-export-status",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "'MainPID':'0', 'Result':'success', 'ExecMainStatus':'0',",
+  "replace": "'MainPID':'0', 'Result':'success',",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "An Android export with a failing raw status cannot become local FINAL input."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-final-explicit-android",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "elif 'stage' in android and android.get('variant') != 'nvidia':",
+  "replace": "elif 'stage' in android:",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "An explicit NVIDIA Android stage still needs its actual command and exact source proof."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-final-current-workers",
+  "target": "linux/scripts/image_acceptance_local.py",
+  "find": "nvidia=invocation.get('variant') == 'nvidia')",
+  "replace": "nvidia=False)",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "The local NVIDIA check compares the entire original variant-specific worker closure."
+ }
+]

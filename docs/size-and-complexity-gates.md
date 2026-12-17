@@ -421,7 +421,7 @@ the pre-commit tier.
 | --- | --- |
 | `*.md` | prose about code is not a caller |
 | `*.patch`, `*.diff`, any `patches/` directory | quoted upstream source |
-| `*.allow`, `docs/scripts/mutations.json` | a gate's own baseline *describes* code; counting an `.allow` row as a use would send every freeze STALE, and a mutation's `find`/`replace` text is the same argument |
+| `*.allow`, `docs/scripts/mutations.d/` | a gate's own baseline *describes* code; counting an `.allow` row as a use would send every freeze STALE, and a mutation's `find`/`replace` text is the same argument |
 | `linux/webserver/dist` | the built Flutter bundle — minified output can name anything. Gitignored since 2026-09-15, but the exclusion stays: the gate WALKS the tree, so a working copy that still has the directory would otherwise be graded |
 | `.pytest_cache`, `.dart_tool`, `__pycache__`, `_build`, `.venv`, `node_modules`, `.git` | generated, not written by anyone |
 | `windows/`, `shared/` | other lanes (see below) |
@@ -592,7 +592,7 @@ that is the deliberate trade, not an oversight.
 gate plus the three modules it imports and plants a subject, callers and an allow file.
 34 mutations (`dead-functions.*`), every one proven to bite, cover the corpus boundaries
 one at a time. Dockerfiles are in the corpus. `.allow`, `.patch`, `.diff`, `patches/`,
-`linux/webserver/dist`, `.pytest_cache`, `.dart_tool` and `mutations.json` are out, and
+`linux/webserver/dist`, `.pytest_cache`, `.dart_tool` and `mutations.d/` are out, and
 `dist` is matched narrowly. Both `re.MULTILINE` flags are covered. Without them, only a
 comment or a definition head at byte 0 is stripped. Every fixture used to sit at byte 0,
 so the flags were previously proven only by the real tree. The `(?<=\s)` lookbehind that

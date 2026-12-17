@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # NOT covered: real codec build or Meson; both Meson commands are stubbed here.
 
 . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\modules\WindowsSourceBuild.Common.psm1' -FunctionName 'Find-TextLineIndexes')
@@ -33,8 +35,8 @@ Describe 'FFmpeg codec Meson compiler environment' {
     BeforeAll {
         $sharedEnvironment = (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\modules\WindowsScripts.Shared.psm1' -FunctionName 'Invoke-WithProcessEnvironment').ToString()
         $script:MesonEnvironmentPrelude = @"
-`$script:WorkDir = 'C:\codec-test'
-`$script:Prefix = 'C:\codec-prefix'
+`$script:WorkDir = Join-Path ([IO.Path]::GetTempPath()) 'codec-test'
+`$script:Prefix = Join-Path ([IO.Path]::GetTempPath()) 'codec-prefix'
 $sharedEnvironment
 function Test-SccacheRemoteConfigured { return `$false }
 function Get-WindowsTargetSimdFlags { param([string]`$Arch) return '/clang:-march=x86-64-v3' }
@@ -47,6 +49,7 @@ function meson {
         CXX = [Environment]::GetEnvironmentVariable('CXX')
         CFLAGS = [Environment]::GetEnvironmentVariable('CFLAGS')
         CXXFLAGS = [Environment]::GetEnvironmentVariable('CXXFLAGS')
+        AR = [Environment]::GetEnvironmentVariable('AR')
     })
     `$global:LASTEXITCODE = `$State.Code
 }
@@ -73,6 +76,7 @@ function meson {
                 Assert-True $during.CCSet
                 Assert-Equal 'clang-cl' $during.CXX
                 Assert-True $during.CXXSet
+                Assert-Equal 'llvm-lib' $during.AR 'meson archives with llvm-lib, not lib.exe'
                 Assert-Equal '/clang:-march=x86-64-v3' $during.CFLAGS 'meson sees the amd64 floor (CON265)'
                 Assert-Equal '/clang:-march=x86-64-v3' $during.CXXFLAGS
             }
@@ -95,7 +99,7 @@ function meson {
             $mutationModule = @{ ScriptPath = 'windows\scripts\build\Build-FfmpegCodecs.ps1'; FunctionName = @('Invoke-CodecMeson'); FixtureState = $mutationState; Prelude = $script:MesonEnvironmentPrelude }
             Invoke-WithEnv @{ CC = $null; CXX = '' } {
                 Invoke-TestFunctionMutations -ModuleArguments $mutationModule `
-                    -Find 'Invoke-WithProcessEnvironment -Environment @{ CC = $Compiler; CXX = $Compiler; CFLAGS = $isa; CXXFLAGS = $isa } -ScriptBlock {' -Replace '& {' `
+                    -Find 'Invoke-WithProcessEnvironment -Environment @{ CC = $Compiler; CXX = $Compiler; AR = ''llvm-lib''; CFLAGS = $isa; CXXFLAGS = $isa } -ScriptBlock {' -Replace '& {' `
                     -Expected 'expected \[clang-cl\] but got' -Body $exercise
             }
         }

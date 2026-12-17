@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.core-owner-caller-frame",
+  "target": "linux/scripts/01-core/modules.sh",
+  "find": "${BASH_SOURCE[2]}",
+  "replace": "${BASH_SOURCE[1]}",
+  "test": "bash linux/scripts/tests/test-core-owner-behavior.sh",
+  "why": "The shared resolver must retain the actual caller path rather than its owning module path."
+ },
+ {
+  "id": "lib.core-owner-caller-override",
+  "target": "linux/scripts/01-core/modules.sh",
+  "find": "  _mcd_output=\"$2\"",
+  "replace": "  _mcd_output=\"\"",
+  "test": "bash linux/scripts/tests/test-core-owner-behavior.sh",
+  "why": "Explicit script directory continues to take precedence over call-stack discovery."
+ }
+]

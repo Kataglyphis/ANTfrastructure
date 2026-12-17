@@ -11,7 +11,7 @@ the consumers copy them). The second half is this repository's OWN quality
 gates — the scripts under `linux/scripts/verify_*.py`, `docs/scripts/` and
 `lint-*.sh` that `preflight.sh` runs, the pre-commit hook runs in its fast tier,
 and CI runs in full. Every gate ships as a set: the script, its allowlist, a
-`linux/scripts/tests/test-*.sh` suite, a `mutations.json` entry that proves the
+`linux/scripts/tests/test-*.sh` suite, a mutation recipe that proves the
 suite can fail, a `preflight.sh` slug, and a section below. The table of all
 slugs with their proof status is generated, not hand-written — see
 `docs/code-quality-gates.md`.
@@ -104,7 +104,7 @@ places at once. Re-typing the digit is what failed; the fix is the same one
 `tests/test-preflight-slugs.sh` already applies to the slug count.
 
 `linux/scripts/tests/test-doc-numbers.sh` measures the truth from
-`docs/scripts/mutations.json`, from `_FAST_SLUGS` in the pre-commit hook, and from
+`docs/scripts/mutations.d/`, from `_FAST_SLUGS` in the pre-commit hook, and from
 `verify_dead_functions.py --census` run through its own CLI, and
 fails when this page, `cross-build-verification.md` or `AGENTS.md` disagrees.
 `bash linux/scripts/tests/test-doc-numbers.sh --update` rewrites the digits in

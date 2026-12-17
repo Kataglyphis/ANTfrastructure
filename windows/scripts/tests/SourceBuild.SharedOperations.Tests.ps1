@@ -33,7 +33,7 @@ Describe 'Shared source-build operations' {
 
     It 'keeps the exact Windows Meson tool section and appends caller compiler/rust policy verbatim' {
         $expected = @('[binaries]', "c = ['clang-cl', '--target=aarch64-pc-windows-msvc']", "cpp = ['clang-cl', '--target=aarch64-pc-windows-msvc']",
-            "ar = 'llvm-lib'", "strip = 'llvm-strip'", "windres = 'llvm-rc'", "pkg-config = 'pkg-config'", "cmake = 'cmake'", "rust = ['rustc', '--target=aarch64-pc-windows-msvc']") -join "`n"
+            "ar = 'llvm-lib'", "rust_ld = 'lld-link'", "strip = 'llvm-strip'", "windres = 'llvm-rc'", "pkg-config = 'pkg-config'", "cmake = 'cmake'", "rust = ['rustc', '--target=aarch64-pc-windows-msvc']") -join "`n"
         $actual = Format-MesonWindowsBinaries -C "'clang-cl', '--target=aarch64-pc-windows-msvc'" -Cpp "'clang-cl', '--target=aarch64-pc-windows-msvc'" -ExtraLine "rust = ['rustc', '--target=aarch64-pc-windows-msvc']"
         Assert-Equal $expected $actual
         $native = Format-MesonWindowsBinaries -C "'clang-cl'" -Cpp "'clang-cl'" -ExtraLine @("cl = 'C:/VS/cl.exe'", "ml64 = 'C:/VS/ml64.exe'", '')

@@ -1,0 +1,306 @@
+[
+ {
+  "id": "wheels-source.no-fallback",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    runtime_wheels_wrapper_args _awba_out \"${arch}\" || return 1",
+  "replace": "    _append_wheels_image_args _awba_out \"${arch}\" || return 1",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "in export mode the wrapper must mount the staged directory, never fall back to the android image"
+ },
+ {
+  "id": "wheels-source.timed-rc",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  log \"[runtime-timing] arch=${arch} step=${step} secs=$(( $(date +%s) - t0 )) rc=${rc}\"\n  return \"${rc}\"",
+  "replace": "  log \"[runtime-timing] arch=${arch} step=${step} secs=$(( $(date +%s) - t0 )) rc=${rc}\"\n  return 0",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "the timing wrapper must not turn a failed runtime step into success"
+ },
+ {
+  "id": "wheels-source.timed-steps",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  _runtime_timed wrapper \"${arch}\" runtime_build_wrapper_image \"${arch}\" || return 1",
+  "replace": "  runtime_build_wrapper_image \"${arch}\" || return 1",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "every runtime-lane step prints its [runtime-timing] line; the wrapper's is one the A/B measures"
+ },
+ {
+  "id": "packaging.host-payload-amd64-alone-by-default",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  local list=\"${HOST_PAYLOAD_ARCHES:-amd64}\" re=",
+  "replace": "  local list=\"${HOST_PAYLOAD_ARCHES:-amd64,arm64,riscv64}\" re=",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "the default is the whole saving: 3.4 GB compressed per arm64 and riscv64 child, which every arm64 lane pulls"
+ },
+ {
+  "id": "packaging.host-payload-artifact-without-sdk",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  [ \"${plat}\" = linux/amd64 ] || { printf '%s' off; return 0; }",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "a native arm64 artifact has no SDK (android-sdk.sh skips it off amd64); HOST_PAYLOAD=on there advertises ANDROID_HOME over an empty directory, which the contract row now fails"
+ },
+ {
+  "id": "runtime-push.wrapper-image-hook",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "_runtime_ship_image() {\n  local mode=\"$1\" tag=\"$2\" arch=\"$3\"\n  if [ \"${mode}\" = dry ]; then\n    log \"[DRY RUN] would push wrapper image ${tag}\"\n    return 0\n  fi\n  if runtime_pushes_wrapper_images; then\n    _runtime_push_wrapper_tag \"${tag}\" \"${arch}\" || return 1\n  fi\n}",
+  "replace": "_runtime_ship_image() {\n  local mode=\"$1\" tag=\"$2\" arch=\"$3\"\n  if [ \"${mode}\" = dry ]; then\n    log \"[DRY RUN] would push wrapper image ${tag}\"\n    return 0\n  fi\n  if runtime_pushes_wrapper_images; then\n    runtime_push_tag \"${tag}\" || return 1\n  fi\n}",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k wiring",
+  "why": "a wrapper build that pushes past the queue blocks its arch for the whole upload again"
+ },
+ {
+  "id": "runtime-smoke.overlap-default",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  if [ \"${RUNTIME_SMOKE_OVERLAP:-1}\" = \"0\" ] || is_dry_run; then",
+  "replace": "  if [ \"${RUNTIME_SMOKE_OVERLAP:-0}\" = \"0\" ] || is_dry_run; then",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "the gate beside the wrapper build is the default; it took 821-1265 s an arch in turn"
+ },
+ {
+  "id": "runtime-smoke.started-in-background",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    exit \"${PIPESTATUS[0]}\" ) &",
+  "replace": "    exit \"${PIPESTATUS[0]}\" )",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "the gate and the wrapper build overlap, or the arch pays both in turn"
+ },
+ {
+  "id": "runtime-smoke.verdict-kept",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    exit \"${PIPESTATUS[0]}\" ) &",
+  "replace": "    exit 0 ) &",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "the background gate's failure must reach the arch, through the prefixing pipe"
+ },
+ {
+  "id": "runtime-smoke.wait-before-push",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  # Nothing ships past a red wrapper-smoke gate.\n  _runtime_smoke_wait \"${arch}\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "a wrapper whose package failed its smoke would be pushed"
+ },
+ {
+  "id": "runtime-smoke.wait-before-export",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  _runtime_smoke_wait \"${arch}\" || return 1\n  \"${ship}\" ship \"${tag}\" \"${arch}\" \"$@\"",
+  "replace": "  \"${ship}\" ship \"${tag}\" \"${arch}\" \"$@\"",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "the rootfs path would export a wrapper whose package failed its smoke"
+ },
+ {
+  "id": "runtime-smoke.reaped-on-wrapper-failure",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  _runtime_timed wrapper-build \"${arch}\" _runtime_build_wrapper \"${arch}\" tag parent_image build_args || { _runtime_smoke_wait \"${arch}\" || true; return 1; }",
+  "replace": "  _runtime_timed wrapper-build \"${arch}\" _runtime_build_wrapper \"${arch}\" tag parent_image build_args || return 1",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-overlap.sh",
+  "why": "a failed wrapper build would leave its gate running into the next arch's lane"
+ },
+ {
+  "id": "runtime-smoke.package-artifact-pin",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    [ -z \"${android_pin}\" ] || _runtime_artifact_result=\"${android_pin}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-duplicate-build-helpers.sh",
+  "why": "registry artifacts must prefer their immutable android pin over a mutable tag"
+ },
+ {
+  "id": "probe.runtime-dry-run-no-heartbeat",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  if ! is_dry_run; then\n    parallel_require_child_stop || return $?\n    _runtime_heartbeat",
+  "replace": "  if true; then\n    parallel_require_child_stop || return $?\n    _runtime_heartbeat",
+  "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
+  "why": "a dry-run timer must preserve command status without creating or cleaning up a background heartbeat"
+ },
+ {
+  "id": "probe.runtime-heartbeat-child-pid",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  trap 'kill -KILL \"${!:-}\" 2>/dev/null || true; wait \"${!:-}\" 2>/dev/null || true; exit 0' TERM INT\n  sleep \"${RUNTIME_HEARTBEAT_FIRST_SECS:-900}\" & wait \"$!\" || exit 0",
+  "replace": "  trap 'kill \"${s:-}\" 2>/dev/null; exit 0' TERM INT\n  sleep \"${RUNTIME_HEARTBEAT_FIRST_SECS:-900}\" & s=$!; wait \"${s}\" || exit 0",
+  "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
+  "why": "termination between spawning sleep and assigning a PID must not leave an inherited output pipe open"
+ },
+ {
+  "id": "probe.runtime-heartbeat-force-reap",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  trap 'kill -KILL \"${!:-}\" 2>/dev/null || true; wait \"${!:-}\" 2>/dev/null || true; exit 0' TERM INT",
+  "replace": "  trap 'kill \"${!:-}\" 2>/dev/null || true; wait \"${!:-}\" 2>/dev/null || true; exit 0' TERM INT",
+  "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
+  "why": "a timer child that misses TERM during startup must be reaped before the heartbeat exits"
+ },
+ {
+  "id": "lib.runtime-sdk-exact-help-padding",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "padding=$((column - 2 - ${#key}))",
+  "replace": "padding=$((column - 1 - ${#key}))",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "shared help keeps the exact original caller-specific columns"
+ },
+ {
+  "id": "lib.runtime-sdk-sdk-specific-wording",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "description='Max concurrent arch builds (default: nproc)'",
+  "replace": "description='Max concurrent arch builds (default: nproc, 4 if unknown)'",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "SDK help retains its own documented default wording instead of adopting runtime text"
+ },
+ {
+  "id": "lib.runtime-sdk-runtime-env-delegation",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "runtime_usage_row NERDCTL_BIN 31 runtime",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "runtime help must retain every shared environment row after catalog extraction"
+ },
+ {
+  "id": "lib.runtime-sdk-unknown-help-row-status",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "return 1 ;;\n  esac\n  printf '%s' \"$description\"",
+  "replace": "return 0 ;;\n  esac\n  printf '%s' \"$description\"",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "unknown catalog keys must fail rather than render an invented successful help row"
+ },
+ {
+  "id": "lib.runtime-flow-help-base-step",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "1. clean per-architecture base images",
+  "replace": "1. reuse stale per-architecture base images",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Both runtime help pages retain the independently frozen clean-base stage description."
+ },
+ {
+  "id": "lib.runtime-flow-help-wrapper-suffix",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "scripts)%s\\n' \"$1\"",
+  "replace": "scripts)\\n'",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "The artifact help keeps its literal Dockerfile suffix while manifest help keeps its shorter third step."
+ },
+ {
+  "id": "lib.runtime-flow-help-section-order",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  runtime_shared_usage_options\n  cat\n  runtime_shared_usage_env_overrides",
+  "replace": "  runtime_shared_usage_env_overrides\n  cat\n  runtime_shared_usage_options",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Shared options, caller footer and shared environment rows retain their complete original output order."
+ },
+ {
+  "id": "lib.cross-cli-image-repo-help",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "description='Image repository (default: ghcr.io/kataglyphis/kataglyphis_beschleuniger)'",
+  "replace": "description='Image repository (default: invalid)'",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Both cross-lane help pages keep their independently frozen repository description and original padding."
+ },
+ {
+  "id": "lib.runtime-help-chain-arch-profile",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "runtime_usage_row '--target-arches LIST' 27 chain",
+  "replace": "runtime_usage_row '--target-arches LIST' 27 runtime",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Cross-chain help retains its historical arch-list wording through the shared renderer."
+ },
+ {
+  "id": "lib.runtime-help-chain-alias-row",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "runtime_usage_row '--architectures LIST' 27 chain",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Cross-chain help retains the independent alias row at its original position."
+ },
+ {
+  "id": "lib.child-stop-timed-owner",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    parallel_stop_child_advisory \"${hb}\"",
+  "replace": "    parallel_stop_child_advisory 999",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "timer cleanup targets its own heartbeat rather than an unrelated numeric PID"
+ },
+ {
+  "id": "lib.child-stop-timed-api",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  if ! is_dry_run; then\n    parallel_require_child_stop || return $?",
+  "replace": "  if ! is_dry_run; then",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "a selected timer cannot spawn a heartbeat without its required cleanup API"
+ },
+ {
+  "id": "chain-status.runtime-timed-uses-step-marker",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  runtime_step_run \"${arch}\" \"${step}\" \"$@\" || rc=$?\n",
+  "replace": "  \"$@\" || rc=$?\n",
+  "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
+  "why": "a timed runtime step is visible to the resource monitor while it runs"
+ },
+ {
+  "id": "runtime-smoke.gate-builds-wrapper-smoke",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    --target wrapper-smoke \\\n",
+  "replace": "    --target package-image \\\n",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
+  "why": "the gate must build the smoke target; the package target proves nothing about the shipped wrapper"
+ },
+ {
+  "id": "runtime-smoke.gate-failure-propagates",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    . || return 1\n\n  log \"[smoke] wrapper-smoke gate PASSED",
+  "replace": "    . || true\n\n  log \"[smoke] wrapper-smoke gate PASSED",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
+  "why": "a failed smoke must stop the arch before anything is pushed"
+ },
+ {
+  "id": "runtime-smoke.gate-skip-only-when-asked",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  if [ \"${WRAPPER_SMOKE_GATE:-1}\" = \"0\" ]; then\n    log \"[smoke] wrapper-smoke gate skipped",
+  "replace": "  if true; then\n    log \"[smoke] wrapper-smoke gate skipped",
+  "test": "bash linux/scripts/tests/test-runtime-smoke-gate.sh",
+  "why": "the gate is on unless WRAPPER_SMOKE_GATE=0 says otherwise"
+ },
+ {
+  "id": "handoff.runtime-wheels-stage-context",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    _awia_out+=(--build-arg WHEELS_IMAGE=runtime_wheels --build-context \"runtime_wheels=${_wheels_ctx}\")",
+  "replace": "    _awia_out+=(--build-arg \"WHEELS_IMAGE=${_wheels_image}\" --build-context \"${_wheels_image}=${_wheels_ctx}\")",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-context.sh",
+  "why": "a digest-pinned reference as the context key reaches the registry resolver and the no-push wrapper cannot find its android image"
+ },
+ {
+  "id": "packaging.riscv64-flutter-engine-from",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  if [ \"${arch}\" = riscv64 ]; then\n    _apba_out+=(--build-arg \"FLUTTER_ENGINE_FROM=$(cross_flutter_tag \"${arch}\")\")\n  fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "without the riscv64 engine build arg the package stage copies no engine store, and the client has nothing to serve"
+ },
+ {
+  "id": "gpu-runtime.backend-pair-needs-cuda-pin",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    if [ -z \"${PYTORCH_CUDA_INDEX:-}\" ]; then\n",
+  "replace": "    if false; then\n",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "without the pin the nvidia wrapper asked for an extra named pytorch- and resolved CPU torch"
+ },
+ {
+  "id": "hailo.wrapper-mem-divisor",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    --build-arg \"BUILD_MEM_DIVISOR=$(cross_build_mem_divisor)\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "concurrent wrapper builds that each size hailort by the whole RAM overcommit the host"
+ },
+ {
+  "id": "lib.runtime-package-fresh",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  append_fresh_run_args_when \"${RUNTIME_NO_CACHE:-}\" _pkg_fresh \"${PACKAGE_DOCKERFILE_PATH}\" || return 1",
+  "replace": "  _pkg_fresh+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "RUNTIME_NO_CACHE=1 must not empty the package build's cache mounts"
+ },
+ {
+  "id": "lib.runtime-wrapper-fresh",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "  append_fresh_run_args_when \"${RUNTIME_NO_CACHE:-}\" _wrap_fresh \"${WRAPPER_DOCKERFILE_PATH:-linux/Dockerfile.torch}\" || return 1",
+  "replace": "  _wrap_fresh+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "RUNTIME_NO_CACHE=1 must not empty the wrapper build's cache mounts"
+ }
+]

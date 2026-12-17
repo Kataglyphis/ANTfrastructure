@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.uv-conflict-fixture-layout-selection",
+  "target": "linux/scripts/tests/test-uv-conflict-extras.sh",
+  "find": "_p=\"$(\"$1\" \"ml-ai ml-ai-cuda\"",
+  "replace": "_p=\"$( _pyproject \"ml-ai ml-ai-cuda\"",
+  "test": "bash linux/scripts/tests/test-uv-conflict-extras.sh",
+  "why": "the inline layout case must actually construct an inline group, independently of parser verdicts"
+ },
+ {
+  "id": "lib.uv-conflict-fixture-independent-families",
+  "target": "linux/scripts/tests/test-uv-conflict-extras.sh",
+  "find": "\"$1\" \"ml-ai ml-ai-cuda\" \"pytorch-cpu pytorch-cu130\"",
+  "replace": "\"$1\" \"ml-ai ml-ai-cuda\" \"pytorch-cpu pytorch-cpu\"",
+  "test": "bash linux/scripts/tests/test-uv-conflict-extras.sh",
+  "why": "each layout fixture must retain the same two independent conflict families being asserted"
+ }
+]

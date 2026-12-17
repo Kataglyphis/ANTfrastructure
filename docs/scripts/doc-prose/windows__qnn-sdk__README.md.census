@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+windows/qnn-sdk/README.md | avg-sentence | 24.6
+windows/qnn-sdk/README.md | long-share | 30.8
+windows/qnn-sdk/README.md | ids-per-k | 3.0
+windows/qnn-sdk/README.md | bold-per-k | 3.0

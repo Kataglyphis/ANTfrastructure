@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.runtime-prep-artifacts-delegates",
+  "target": "linux/scripts/build-runtime-artifacts.sh",
+  "find": "  runtime_prepare_flow \"${IMAGE_PREFIX}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "Artifacts must execute the preparation lifecycle before resolving and building."
+ },
+ {
+  "id": "lib.runtime-prep-artifacts-errexit",
+  "target": "linux/scripts/build-runtime-artifacts.sh",
+  "find": "  runtime_prepare_flow \"${IMAGE_PREFIX}\"",
+  "replace": "  if runtime_prepare_flow \"${IMAGE_PREFIX}\"; then :; fi",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "Wrapping preparation in a condition must not disable the original direct-call errexit behavior."
+ },
+ {
+  "id": "lib.runtime-flow-help-artifacts-stages",
+  "target": "linux/scripts/build-runtime-artifacts.sh",
+  "find": "  runtime_usage_build_steps ' from linux/Dockerfile.torch'",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Each runtime entrypoint includes the shared stage description in its complete help receipt."
+ },
+ {
+  "id": "lib.runtime-flow-help-artifacts-sections",
+  "target": "linux/scripts/build-runtime-artifacts.sh",
+  "find": "  runtime_usage_shared_sections <<'EOF'",
+  "replace": "  cat <<'EOF'",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Each runtime entrypoint includes the common options and environment sections around its own footer."
+ }
+]

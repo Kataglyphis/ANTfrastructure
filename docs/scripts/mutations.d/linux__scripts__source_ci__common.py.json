@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.proof-source-workflow-identity",
+  "target": "linux/scripts/source_ci/common.py",
+  "find": "run[\"path\"].split(\"@\", 1)[0] == \".github/workflows/\" + workflow",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "successful metadata from a different workflow cannot satisfy the selected run"
+ }
+]

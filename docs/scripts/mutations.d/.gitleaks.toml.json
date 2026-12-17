@@ -1,0 +1,18 @@
+[
+ {
+  "id": "gitleaks.ignored-logs-excluded",
+  "target": ".gitleaks.toml",
+  "find": "paths = ['''^logs/''', '''(^|/)__pycache__/''', '''^quality/\\.venv/''']",
+  "replace": "paths = ['''(^|/)__pycache__/''', '''^quality/\\.venv/''']",
+  "test": "bash linux/scripts/tests/test-secret-scan.sh",
+  "why": "ignored test logs hold synthetic credentials and must not be mistaken for source"
+ },
+ {
+  "id": "gitleaks.python-bytecode-excluded",
+  "target": ".gitleaks.toml",
+  "find": "paths = ['''^logs/''', '''(^|/)__pycache__/''', '''^quality/\\.venv/''']",
+  "replace": "paths = ['''^logs/''', '''^quality/\\.venv/''']",
+  "test": "bash linux/scripts/tests/test-secret-scan.sh",
+  "why": "ignored Python bytecode caches can contain scanner-shaped bytes but are not source"
+ }
+]

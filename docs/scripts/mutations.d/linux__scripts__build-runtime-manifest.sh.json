@@ -1,0 +1,354 @@
+[
+ {
+  "id": "runtime-smoke.gates-only-exit",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  _manifest_exit_after_gates_if_requested\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-manifest-gates-only.sh",
+  "why": "gates-only must exit through the actual helper before any build or publication even with push flags"
+ },
+ {
+  "id": "runtime-smoke.gates-only-not-default",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  [ \"${GATES_ONLY}\" -eq 1 ] || return 0\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-manifest-gates-only.sh",
+  "why": "the extracted early-exit helper must leave ordinary build and publication runs reachable"
+ },
+ {
+  "id": "image-acceptance.manifest-bypass",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    runtime_step_phase acceptance _manifest_accept_and_promote \"${manifest_ref}\"",
+  "replace": "    : acceptance-bypassed",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "manifest publication must propagate acceptance failure"
+ },
+ {
+  "id": "handoff.manifest-missing-rid-refuses",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  [ \"${missing}\" -gt 0 ] && [ \"${BUILD_IMAGES}\" -eq 0 ] && refuse=1",
+  "replace": "  [ \"${missing}\" -gt 0 ] && [ \"${BUILD_IMAGES}\" -eq 2 ] && refuse=1",
+  "test": "bash linux/scripts/tests/test-manifest-wrapper-gate.sh",
+  "why": "ancestry_run_ids_coherent drops empty ids, so on the --repair/--manifest-only path unverifiable provenance MUST refuse rather than be assumed coherent"
+ },
+ {
+  "id": "handoff.manifest-build-region-is-guarded",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    _manifest_build_and_smoke\n  else",
+  "replace": "    :\n  else",
+  "test": "bash linux/scripts/tests/test-manifest-wrapper-gate.sh",
+  "why": "unguarded there is nothing left to build the wrappers or smoke them, and the index would go live over whatever happened to be tagged"
+ },
+ {
+  "id": "handoff.manifest-build-phases-stay-inside",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  if [ \"${BUILD_IMAGES}\" -eq 1 ]; then\n    log \"Building ${ARTIFACT_BUILD_MODE}",
+  "replace": "  ensure_foreign_binfmt \"${TARGET_ARCHES}\"\n  if [ \"${BUILD_IMAGES}\" -eq 1 ]; then\n    log \"Building ${ARTIFACT_BUILD_MODE}",
+  "test": "bash linux/scripts/tests/test-manifest-wrapper-gate.sh",
+  "why": "a build-only phase that drifts back into main() runs on --manifest-only and --repair, which exist precisely NOT to build"
+ },
+ {
+  "id": "image-env.manifest-reads-config",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "       || ! python3 \"${REPO_ROOT}/linux/scripts/verify_image_env.py\" --env-file \"${env_lines}\" --label \"${tag}\"; then",
+  "replace": "       ; then",
+  "test": "bash linux/scripts/tests/test-image-env.sh",
+  "why": "the manifest gate grades the config ENV it read, not merely that it could read one"
+ },
+ {
+  "id": "image-env.manifest-fails",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "      failed=\"${failed:+${failed} }${arch}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-image-env.sh",
+  "why": "a leaking or unreadable wrapper fails the index"
+ },
+ {
+  "id": "image-env.manifest-no-switch",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  _manifest_image_env_gate || err \"manifest image-env gate refused",
+  "replace": "  [ \"${RUNTIME_IMAGE_SMOKE}\" = \"1\" ] && _manifest_image_env_gate || err \"manifest image-env gate refused",
+  "test": "bash linux/scripts/tests/test-image-env.sh",
+  "why": "create_manifest runs the gate unconditionally; RUNTIME_IMAGE_SMOKE=0 once skipped it"
+ },
+ {
+  "id": "image-env.manifest-pull-if-missing",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    if ! image_exists \"${NERDCTL_BIN:-nerdctl}\" \"${tag}\"; then\n      run \"${NERDCTL_BIN:-nerdctl}\" pull -q --platform",
+  "replace": "    if true; then\n      run \"${NERDCTL_BIN:-nerdctl}\" pull -q --platform",
+  "test": "bash linux/scripts/tests/test-image-env.sh",
+  "why": "an existing wrapper tag is graded as it is, never re-pointed at the published image by a pull"
+ },
+ {
+  "id": "wheels-source.manifest-lane-loop",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "run_parallel_arch_loop runtime_wheels_arch_chain ",
+  "replace": "run_parallel_arch_loop runtime_build_chain ",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "looping runtime_build_chain directly would never stage the wheelhouse"
+ },
+ {
+  "id": "runtime-push.manifest-queues",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_push_queue_start || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k wiring",
+  "why": "without the pusher every wrapper push is inline and serial again"
+ },
+ {
+  "id": "runtime-push.manifest-drains",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  # The index lists every arch, so it waits for the last upload.\n  runtime_step_phase push-wait runtime_push_queue_finish\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k wiring",
+  "why": "the index would be created over wrappers still uploading, or never uploaded"
+ },
+ {
+  "id": "runtime-gates.no-bare-wait",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  for rc in \"${pids[@]}\"; do wait \"${rc}\" 2>/dev/null || true; done",
+  "replace": "  wait",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
+  "why": "a bare wait also waits for the background pusher, so the gates would hang until every upload ends"
+ },
+ {
+  "id": "runtime-gates.side-by-side",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "\"${dir}/${arch}.rc\" ) &",
+  "replace": "\"${dir}/${arch}.rc\" )",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
+  "why": "the arches' content gates and smokes run at once, not one after another"
+ },
+ {
+  "id": "runtime-gates.prints-each-arch",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    cat \"${dir}/${arch}.log\" 2>/dev/null || true",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
+  "why": "a parallel gate's output reaches the lane log whole, per arch"
+ },
+ {
+  "id": "runtime-gates.failure-named",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    [ \"${rc}\" = 0 ] || failed=\"${failed:+${failed} }${arch}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
+  "why": "one red arch fails the phase, so a broken wrapper never reaches the index"
+ },
+ {
+  "id": "runtime-gates.jobs-zero-refused",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    ''|*[!0-9]*|0)",
+  "replace": "    ''|*[!0-9]*)",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
+  "why": "RUNTIME_GATE_JOBS=0 is a typo, not a request to gate in turn"
+ },
+ {
+  "id": "runtime-gates.serial-stops-first",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    _manifest_gate_arch \"${label}\" \"${script}\" \"${arch}\" || return 1",
+  "replace": "    _manifest_gate_arch \"${label}\" \"${script}\" \"${arch}\" || true",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k gates",
+  "why": "RUNTIME_GATE_JOBS=1 is the old path, which stopped at the first failing arch"
+ },
+ {
+  "id": "runtime-gates.preflight-before-build",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_step_phase input-preflight runtime_input_preflight || return $?\n",
+  "replace": "  runtime_step_phase input-preflight runtime_input_preflight || true\n",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "a refused preflight must stop the lane before any arch builds"
+ },
+ {
+  "id": "lib.runtime-prep-manifest-delegates",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_prepare_flow \"${IMAGE_NAME}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "Manifest preparation must retain its own prefix and all validation steps."
+ },
+ {
+  "id": "lib.runtime-prep-manifest-errexit",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_prepare_flow \"${IMAGE_NAME}\"",
+  "replace": "  if runtime_prepare_flow \"${IMAGE_NAME}\"; then :; fi",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "Manifest post-parse failures must still abort under direct active errexit."
+ },
+ {
+  "id": "lib.runtime-flow-help-manifest-stages",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_usage_build_steps ''",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Each runtime entrypoint includes the shared stage description in its complete help receipt."
+ },
+ {
+  "id": "lib.runtime-flow-help-manifest-sections",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_usage_shared_sections <<'EOF'",
+  "replace": "  cat <<'EOF'",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Each runtime entrypoint includes the common options and environment sections around its own footer."
+ },
+ {
+  "id": "lib.binfmt-probe-old-owner-refusal",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  if ! grep -qx '# ANT_BINFMT_PROBE_SOURCE_API=1' \"$probe_owner\" 2>/dev/null; then\n    printf 'ERROR: binfmt probe owner lacks source API 1: %s\\n' \"$probe_owner\" >&2\n    exit 1\n  fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-binfmt-probes.sh",
+  "why": "An older installer must be rejected before sourcing can change globals or run install actions, even under conditional callers and CONFIRM=1."
+ },
+ {
+  "id": "lib.binfmt-probe-api-version",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "grep -qx '# ANT_BINFMT_PROBE_SOURCE_API=1'",
+  "replace": "grep -q 'ANT_BINFMT_PROBE_SOURCE_API='",
+  "test": "bash linux/scripts/tests/test-binfmt-probes.sh",
+  "why": "Wrong API versions cannot satisfy the functions-only source contract merely by mentioning its marker name."
+ },
+ {
+  "id": "lib.binfmt-probe-source-status",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  source \"$probe_owner\" --source-binfmt-probe || exit \"$?\"",
+  "replace": "  source \"$probe_owner\" --source-binfmt-probe",
+  "test": "bash linux/scripts/tests/test-binfmt-probes.sh",
+  "why": "Failed imports retain their raw status even when a caller predefines the probe and conditionally invokes verification."
+ },
+ {
+  "id": "lib.binfmt-probe-required-export",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  declare -F binfmt_handler_enabled >/dev/null || {\n    printf 'ERROR: binfmt probe owner does not provide binfmt_handler_enabled\\n' >&2\n    exit 1\n  }",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-binfmt-probes.sh",
+  "why": "A marked source must expose the required probe; an unrelated command-not-found or final handler warning cannot replace its exact missing-export refusal."
+ },
+ {
+  "id": "lib.binfmt-probe-resolved-empty-is-final",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    if binfmt_handler_enabled \"${handler}\" \"${tool}\"; then continue; fi",
+  "replace": "    if binfmt_handler_enabled \"${handler}\" \"${tool}\" discover-if-empty; then continue; fi",
+  "test": "bash linux/scripts/tests/test-binfmt-probes.sh",
+  "why": "The manifest retains its upfront cached lookup; a missing tool must not be rediscovered later and turn a failed verification green."
+ },
+ {
+  "id": "runtime-push.drop-called-after-index",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    runtime_step_phase freshness _manifest_check_freshness\n  fi\n  runtime_step_phase drop-pushed _manifest_drop_pushed_images\n}",
+  "replace": "    runtime_step_phase freshness _manifest_check_freshness\n  fi\n}",
+  "test": "bash linux/scripts/tests/test-runtime-drop-pushed.sh",
+  "why": "a helper with no call site frees nothing; pushed wrappers stayed local at ~50G each (CON141)"
+ },
+ {
+  "id": "chain-status.resource-monitor-gate-names-its-arch",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_step_mark \"$3\" \"${step}\" on\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-resource-monitor.sh",
+  "why": "a gate's peak must name the arch and the gate, which run side by side"
+ },
+ {
+  "id": "chain-status.resource-monitor-gate-keeps-its-status",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_step_mark \"$3\" \"${step}\" off\n  return \"${rc}\"\n",
+  "replace": "  runtime_step_mark \"$3\" \"${step}\" off\n",
+  "test": "bash linux/scripts/tests/test-resource-monitor.sh",
+  "why": "a failed content gate that returns the marker's status would pass an index over a stale wrapper"
+ },
+ {
+  "id": "chain-status.resource-monitor-main-marks-the-index",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    runtime_step_phase manifest create_manifest\n",
+  "replace": "    create_manifest\n",
+  "test": "bash linux/scripts/tests/test-resource-monitor.sh",
+  "why": "the index gates and the push ran after the arch loop with nothing naming them"
+ },
+ {
+  "id": "runtime-push.drop-no-push-keeps",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "[ \"${mode}\" = keep ] || [ \"${CROSS_NO_PUSH:-0}\" = \"1\" ] || ! runtime_pushes_wrapper_images || is_dry_run",
+  "replace": "[ \"${mode}\" = keep ] || is_dry_run",
+  "test": "bash linux/scripts/tests/test-runtime-drop-pushed.sh",
+  "why": "a --no-push run's local images are its only copy; removing them loses the build"
+ },
+ {
+  "id": "runtime-push.drop-knob-validated",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  _manifest_drop_mode >/dev/null || exit 2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-drop-pushed.sh",
+  "why": "a typo in RUNTIME_DROP_PUSHED_IMAGES must stop the lane at its start, not after hours of build"
+ },
+ {
+  "id": "runtime-push.drop-leftover-tag",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "\"${wrapper}-tmp-reduced-platform\" ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-drop-pushed.sh",
+  "why": "nerdctl push leaves <tag>-tmp-reduced-platform behind; it holds the same layers as the wrapper"
+ },
+ {
+  "id": "handoff.reuse-pull-skipped",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  runtime_step_phase reuse-pull runtime_reuse_pull || return 1",
+  "replace": "  : runtime_reuse_pull",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "the gates must read each reused child re-pulled by digest"
+ },
+ {
+  "id": "handoff.reuse-recheck-skipped",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    runtime_reuse_recheck || err",
+  "replace": "    true || err",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a reused child that moved after its gates must refuse the index"
+ },
+ {
+  "id": "handoff.reuse-index-by-tag",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "    if [ -z \"${RUNTIME_REUSED_REFS:-}\" ] || ! ref=\"$(runtime_reused_ref \"${arch}\")\"; then",
+  "replace": "    if true; then",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a reused child goes into the index by digest, never by its mutable tag"
+ },
+ {
+  "id": "handoff.reuse-gates-target-only",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  mapfile -t arches < <(arch_list_to_words \"${RUNTIME_INDEX_ARCHES:-${TARGET_ARCHES}}\" | sed '/^$/d')\n  jobs=",
+  "replace": "  mapfile -t arches < <(arch_list_to_words \"${TARGET_ARCHES}\" | sed '/^$/d')\n  jobs=",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "every gate must read every child of the index, reused ones included"
+ },
+ {
+  "id": "handoff.reuse-completeness-target-only",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "rc=0 index=\"${RUNTIME_INDEX_ARCHES:-${TARGET_ARCHES}}\"",
+  "replace": "rc=0 index=\"${TARGET_ARCHES}\"",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "the completeness gate must count the reused children of the index"
+ },
+ {
+  "id": "handoff.reuse-on-manifest-only",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  [ \"${BUILD_IMAGES}\" -eq 1 ] && [ \"${CREATE_MANIFEST}\" -eq 1 ] || return 0\n  runtime_reuse_plan",
+  "replace": "  [ \"${CREATE_MANIFEST}\" -eq 1 ] || return 0\n  runtime_reuse_plan",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a --manifest-only repair runs no gate, so it must not add older children"
+ },
+ {
+  "id": "dispatch-lanes.not-after-promote",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  bash \"${REPO_ROOT}/linux/scripts/dispatch-consumer-lanes.sh\" --tag \"${IMAGE_NAME##*:}\" \\\n",
+  "replace": "  false \\\n",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "After a promotion the consumers' lanes run on the new image (CON236), and a refused dispatch only warns."
+ },
+ {
+  "id": "dispatch-lanes.failed-promotion-stops-dispatch",
+  "target": "linux/scripts/build-runtime-manifest.sh",
+  "find": "  python3 \"${REPO_ROOT}/linux/scripts/image-acceptance.py\" promote --receipt \"${receipt}\" --target \"${IMAGE_NAME}\" || return 1\n",
+  "replace": "  python3 \"${REPO_ROOT}/linux/scripts/image-acceptance.py\" promote --receipt \"${receipt}\" --target \"${IMAGE_NAME}\"\n",
+  "test": "bash linux/scripts/tests/test-manifest-acceptance.sh",
+  "why": "A failed promotion must stop before consumer dispatch, including when a conditional caller disables errexit."
+ }
+]

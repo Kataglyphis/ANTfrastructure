@@ -1,0 +1,34 @@
+[
+ {
+  "id": "packaging.python-app-lock-ships-the-lock",
+  "target": "linux/scripts/06-packaging/python-app-data.py",
+  "find": "    for name in [lock.name, *lock_names(lock)]:\n",
+  "replace": "    for name in lock_names(lock):\n",
+  "test": "bash linux/scripts/tests/test-python-app-data.sh",
+  "why": "the app derives its model's file name from the shipped lock; a bundle without it cannot find the model"
+ },
+ {
+  "id": "packaging.python-app-lock-refuses-an-empty-lock",
+  "target": "linux/scripts/06-packaging/python-app-data.py",
+  "find": "    if not names:\n        sys.exit(f\"{lock} names no file\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-data.sh",
+  "why": "an empty lock would ship a bundle with no model and no error"
+ },
+ {
+  "id": "packaging.python-app-lock-refuses-a-path",
+  "target": "linux/scripts/06-packaging/python-app-data.py",
+  "find": "    if bad:\n        sys.exit(",
+  "replace": "    if False:\n        sys.exit(",
+  "test": "bash linux/scripts/tests/test-python-app-data.sh",
+  "why": "a lock row naming ../ would copy a file from outside the lock's directory into the bundle"
+ },
+ {
+  "id": "packaging.python-app-lock-row-dispatch",
+  "target": "linux/scripts/06-packaging/python-app-data.py",
+  "find": "        if \"lock\" in item:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-python-app-data.sh",
+  "why": "a lock row has no 'from'; treated as a plain row it copies nothing the lock names"
+ }
+]

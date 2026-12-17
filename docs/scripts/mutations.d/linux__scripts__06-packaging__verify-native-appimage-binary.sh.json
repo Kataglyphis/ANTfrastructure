@@ -1,0 +1,10 @@
+[
+ {
+  "id": "package.binary-native-appimage-call",
+  "target": "linux/scripts/06-packaging/verify-native-appimage-binary.sh",
+  "find": "appimage_verify_file \"${script_dir}/../verify_package_binary.py\" \"$@\"",
+  "replace": ": \"${script_dir}/../verify_package_binary.py\" \"$@\"",
+  "test": "bash linux/scripts/tests/test-verify-native-appimage-binary.sh",
+  "why": "Native extraction must reach the exact binary reader rather than certify an unchecked member."
+ }
+]

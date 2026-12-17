@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.opencv-warning-flags-not-cuda",
+  "target": "windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch",
+  "find": "+    add_compile_options($<$<NOT:$<COMPILE_LANGUAGE:CUDA>>:-Wimplicit-fallthrough>)",
+  "replace": "+    add_compile_options(-Wimplicit-fallthrough)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OpencvCudaFlags.Tests.ps1 -ResultFile logs/code-quality/opencv-cuda-flags-mutation.json",
+  "why": "nvcc forwards an unguarded clang warning flag to cl.exe, which fails every CUDA object with D8021"
+ }
+]

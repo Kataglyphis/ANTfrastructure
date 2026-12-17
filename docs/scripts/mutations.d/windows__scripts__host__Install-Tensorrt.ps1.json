@@ -1,0 +1,34 @@
+[
+ {
+  "id": "host.trt-url-tensorrt11-scheme",
+  "target": "windows/scripts/host/Install-Tensorrt.ps1",
+  "find": "zip/TensorRT-Enterprise-$Version-Windows-$Arch-cuda-$Cuda-Release-external.zip",
+  "replace": "tensorrt-$Version.Windows10.x86_64.cuda-$Cuda.zip",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json",
+  "why": "the pre-11 file names 404 on every run, so the lane never had TensorRT"
+ },
+ {
+  "id": "host.trt-missing-throws",
+  "target": "windows/scripts/host/Install-Tensorrt.ps1",
+  "find": "        throw \"TensorRT $Version ($Arch) could not be downloaded",
+  "replace": "        return $null\n        throw \"TensorRT $Version ($Arch) could not be downloaded",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json",
+  "why": "a failed download that returns quietly ships a CUDA-only nvidia image"
+ },
+ {
+  "id": "host.trt-arm64-sha-key",
+  "target": "windows/scripts/host/Install-Tensorrt.ps1",
+  "find": "        'arm64' { return 'TENSORRT_WINDOWS_ARM64_ZIP_SHA256' }\n",
+  "replace": "        'arm64' { return 'TENSORRT_ZIP_SHA256' }\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json",
+  "why": "the arm64 zip graded against the amd64 pin fails every cross chain, or passes an amd64 zip staged for arm64"
+ },
+ {
+  "id": "host.trt-staged-zip-arch",
+  "target": "windows/scripts/host/Install-Tensorrt.ps1",
+  "find": "        Where-Object { Test-TensorRtZipArch -Name $_.Name -Arch $Arch } |\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json",
+  "why": "a staged amd64 zip would be extracted into the arm64 sdk and the cross plugin would link x64 import libraries"
+ }
+]

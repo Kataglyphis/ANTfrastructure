@@ -1,0 +1,50 @@
+[
+ {
+  "id": "runtime-paths.missing-infra-fails",
+  "target": "linux/scripts/04-runtime/verify-runtime-paths.sh",
+  "find": "if [ \"${_infra_fail}\" -ne 0 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-paths.sh",
+  "why": "LOG31: this gate once never failed at all. A missing tracked file is a broken tree, not a heuristic mismatch"
+ },
+ {
+  "id": "runtime-paths.infra-loop-reports-all",
+  "target": "linux/scripts/04-runtime/verify-runtime-paths.sh",
+  "find": "  if [ ! -f \"${_req}\" ]; then\n    echo \"FAIL: required file missing: ${_req}\" >&2\n    _infra_fail=1\n  fi",
+  "replace": "  if [ ! -f \"${_req}\" ]; then\n    echo \"FAIL: required file missing: ${_req}\" >&2\n    _infra_fail=1\n    break\n  fi",
+  "test": "bash linux/scripts/tests/test-runtime-paths.sh",
+  "why": "stopping at the first missing file sends the reader back for a second run to find the next one"
+ },
+ {
+  "id": "runtime-paths.warn-is-advisory",
+  "target": "linux/scripts/04-runtime/verify-runtime-paths.sh",
+  "find": "echo \"Done: path-mismatch WARN lines above are advisory; infrastructure errors fail hard (LOG31).\"\nexit 0",
+  "replace": "echo \"Done: path-mismatch WARN lines above are advisory; infrastructure errors fail hard (LOG31).\"\nexit 1",
+  "test": "bash linux/scripts/tests/test-runtime-paths.sh",
+  "why": "the path extraction is heuristic and WARNs on a healthy tree; promoting that to an exit code makes the gate unusable, not stronger"
+ },
+ {
+  "id": "runtime-paths.warn-scope-is-narrow",
+  "target": "linux/scripts/04-runtime/verify-runtime-paths.sh",
+  "find": "        /opt/*|/usr/local/*)",
+  "replace": "        /*)",
+  "test": "bash linux/scripts/tests/test-runtime-paths.sh",
+  "why": "the WARN case list is narrow on purpose; widening it floods a healthy tree until nobody reads the output"
+ },
+ {
+  "id": "runtime-paths.canonical-paths-expanded",
+  "target": "linux/scripts/04-runtime/verify-runtime-paths.sh",
+  "find": "    | while IFS= read -r line; do _envsubst \"$line\"; done \\",
+  "replace": "    | while IFS= read -r line; do printf '%s\\n' \"$line\"; done \\",
+  "test": "bash linux/scripts/tests/test-runtime-paths.sh",
+  "why": "a canonical path holding ${GCC_VERSION} would never match a Dockerfile that spells the version out"
+ },
+ {
+  "id": "runtime-paths.needs-no-envsubst",
+  "target": "linux/scripts/04-runtime/verify-runtime-paths.sh",
+  "find": "    | while IFS= read -r line; do _envsubst \"$line\"; done \\",
+  "replace": "    | while IFS= read -r line; do envsubst <<<\"$line\"; done \\",
+  "test": "bash linux/scripts/tests/test-runtime-paths.sh",
+  "why": "the image ships no envsubst; leaning on it again turns the canonical list empty there, and the gate passes having compared nothing"
+ }
+]

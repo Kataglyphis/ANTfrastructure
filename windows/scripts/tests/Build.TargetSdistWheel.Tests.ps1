@@ -20,8 +20,8 @@ Describe 'Build-TargetSdistWheel: pinned sdists, clang-cl for the target' {
 
     It 'compiles for the target through the clang-cl shim and refuses an MSVC-linked member (mutation)' {
         $text = Get-Content -LiteralPath $script:tsPath -Raw
-        foreach ($needle in @('$env:CL = "--target=$((Get-WindowsTargetArchInfo).ClangTriple) /clang:-fcommon"',
-                "(Join-Path `$LlvmBin 'clang-cl.exe') -Destination (Join-Path `$shim 'cl.exe')", "carry MSVC's Rich header", '-Sha256 $sha')) {
+        foreach ($needle in @('$null = Enable-ClangClCrossShim -WorkDir $work -LlvmBin $LlvmBin',
+                'Invoke-CrossWheelBuild -Python $venv.Exe', '-Sha256 $sha')) {
             Assert-True $text.Contains($needle) "the script holds $needle"
         }
     }

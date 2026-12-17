@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.native-gcc-env-cppflags",
+  "target": "linux/scripts/01-core/native-gcc-system-paths.sh",
+  "find": "export CPPFLAGS=",
+  "replace": "export LOST_CPPFLAGS=",
+  "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
+  "why": "each compiler language retains its consumer flags and system-header injection"
+ },
+ {
+  "id": "lib.native-gcc-env-cflags",
+  "target": "linux/scripts/01-core/native-gcc-system-paths.sh",
+  "find": "export CFLAGS=",
+  "replace": "export LOST_CFLAGS=",
+  "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
+  "why": "each compiler language retains its consumer flags and system-header injection"
+ },
+ {
+  "id": "lib.native-gcc-env-cxxflags",
+  "target": "linux/scripts/01-core/native-gcc-system-paths.sh",
+  "find": "export CXXFLAGS=",
+  "replace": "export LOST_CXXFLAGS=",
+  "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
+  "why": "each compiler language retains its consumer flags and system-header injection"
+ },
+ {
+  "id": "lib.native-gcc-env-include-order",
+  "target": "linux/scripts/01-core/native-gcc-system-paths.sh",
+  "find": "${1:+$1:}/usr/include",
+  "replace": "/usr/include${1:+:$1}",
+  "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
+  "why": "multiarch includes keep their original precedence after existing paths"
+ },
+ {
+  "id": "lib.native-gcc-env-library-order",
+  "target": "linux/scripts/01-core/native-gcc-system-paths.sh",
+  "find": "${2:+$2:}/usr/lib",
+  "replace": "/usr/lib${2:+:$2}",
+  "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
+  "why": "multiarch library paths keep their original precedence after existing paths"
+ },
+ {
+  "id": "lib.native-gcc-env-cxx",
+  "target": "linux/scripts/01-core/native-gcc-system-paths.sh",
+  "find": "export CXXFLAGS=",
+  "replace": "export LOST_CXXFLAGS=",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "critical fix6 rejects a setter that only preserves C headers"
+ }
+]

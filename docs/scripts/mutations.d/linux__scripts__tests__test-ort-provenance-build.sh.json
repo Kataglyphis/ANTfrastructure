@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.g2-fixture-shell-body",
+  "target": "linux/scripts/tests/test-ort-provenance-build.sh",
+  "find": "body=\"$2\"; shift 2; eval \"${body}\"",
+  "replace": "body=\"$2\"; shift 2; : \"${body}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "shared isolated gate shells must execute both bare and same-session retry bodies with the original arguments"
+ }
+]

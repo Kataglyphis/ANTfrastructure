@@ -1,0 +1,18 @@
+[
+ {
+  "id": "doc-numbers.merge-hook-checks-numbers",
+  "target": "linux/host-config/git-hooks/pre-merge-commit",
+  "find": "if ! bash linux/scripts/tests/test-doc-numbers.sh >\"${_log}\" 2>&1; then",
+  "replace": "if ! true; then",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a driver-resolved merge must not commit stale manifest totals"
+ },
+ {
+  "id": "doc-numbers.merge-hook-sees-manifest-change",
+  "target": "linux/host-config/git-hooks/pre-merge-commit",
+  "find": "if git diff --cached --quiet HEAD -- docs/scripts/mutations.d; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a merge that changes the manifest must be checked, not skipped"
+ }
+]

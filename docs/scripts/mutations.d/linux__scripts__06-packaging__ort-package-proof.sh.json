@@ -1,0 +1,250 @@
+[
+ {
+  "id": "packaging.ort-package-proof-library-escape",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "case \"$resolved/\" in \"$1/\"*) return 0 ;; esac",
+  "replace": "return 0",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "a library or notice outside the package must not be proven through a symlink"
+ },
+ {
+  "id": "packaging.ort-package-proof-provider-link",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "[ ! -L \"$file\" ] || { printf 'ORT provider is a symlink",
+  "replace": "true || { printf 'ORT provider is a symlink",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "a provider alias can hide which provider the package loads"
+ },
+ {
+  "id": "packaging.ort-package-proof-core-alias",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "[[ \"${resolved##*/}\" =~ ^libonnxruntime\\.so(\\.[0-9]+)*$ ]] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "the core name must not resolve to another component"
+ },
+ {
+  "id": "packaging.ort-package-proof-required",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "[ -f \"$lib/$name\" ] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "a package without its selected provider must fail"
+ },
+ {
+  "id": "packaging.ort-package-proof-reject-invalid",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "[ \"$skip_invalid\" = 1 ] && continue",
+  "replace": "continue",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "the strict caller refuses a dangling ORT entry"
+ },
+ {
+  "id": "packaging.ort-package-proof-reject-links",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "[ \"$1\" = 1 ] || [ ! -L \"$2\" ] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "the no-link caller refuses a linked ORT library"
+ },
+ {
+  "id": "packaging.ort-package-proof-notice-bytes",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "cmp \"$notice\" \"$proof_dir/$name\" || return 1",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "a changed notice must not pass"
+ },
+ {
+  "id": "packaging.ort-package-proof-notice-link",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "[ -f \"$notice\" ] && [ ! -L \"$notice\" ] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "a linked or missing notice must not pass"
+ },
+ {
+  "id": "packaging.amdgpu-module-bytes",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  ort_assert_plugin_module \"$lib/${ORT_AMDGPU_EP_MODULE}\" || return 1",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "A separate plugin must match the original image module."
+ },
+ {
+  "id": "packaging.amdgpu-legacy-provider",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  if [ -e \"$lib/libonnxruntime_providers_migraphx.so\" ] || [ -L \"$lib/libonnxruntime_providers_migraphx.so\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "An AMD package cannot retain the removed in-tree provider."
+ },
+ {
+  "id": "packaging.amdgpu-complete-license-tree",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  diff --no-dereference -qr \"$image_licenses\" \"$licenses\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Every original transitive license and the exact tree inventory remain required."
+ },
+ {
+  "id": "packaging.amdgpu-license-source",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  [ -s \"$image_licenses/onnxruntime-ep-amdgpu/LICENSE\" ] || {",
+  "replace": "  true || {",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "A missing image plugin license must fail before staging, even under conditional calls."
+ },
+ {
+  "id": "packaging.amdgpu-license-destination",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "    mkdir \"$licenses\" || return",
+  "replace": "    mkdir -p \"$licenses\" || return",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Staging must not reuse an existing or linked license destination."
+ },
+ {
+  "id": "packaging.amdgpu-license-parent",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "    _ort_package_inside \"$root\" \"$(dirname \"$licenses\")\" 'Plugin license destination escapes package' || return 1",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Staging must refuse a destination whose existing parent is outside the package."
+ },
+ {
+  "id": "packaging.amdgpu-license-root",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  _ort_package_inside \"$root\" \"$licenses\" 'Plugin licenses escape package' || return 1",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "An extracted package license tree cannot resolve outside its root."
+ },
+ {
+  "id": "packaging.amdgpu-license-mkdir-status",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "    mkdir \"$licenses\" || return",
+  "replace": "    mkdir \"$licenses\" || :",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Failed allocation must retain its raw status and prevent later staging."
+ },
+ {
+  "id": "packaging.amdgpu-license-copy-status",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "    cp -a \"$image_licenses/.\" \"$licenses/\" || return",
+  "replace": "    cp -a \"$image_licenses/.\" \"$licenses/\" || :",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Failed copying must retain its raw status rather than become a later proof error."
+ },
+ {
+  "id": "packaging.amdgpu-program-mode",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  if [ ! -f \"$2\" ] || [ -L \"$2\" ] || [ ! -x \"$2\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Finished launchers and native helpers must remain executable regular files, never links."
+ },
+ {
+  "id": "packaging.amdgpu-program-root",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  _ort_package_inside \"$1\" \"$2\" 'Packaged program escapes package'",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "A regular helper reached through an escaping parent directory is not inside the package."
+ },
+ {
+  "id": "packaging.amdgpu-provenance-forward",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "    _ort_package_amdgpu_provenance \"$operation\" \"$root\" \"$licenses\" \"$5\" || return",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "An explicitly requested provenance file remains required."
+ },
+ {
+  "id": "packaging.amdgpu-provenance-source-present",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  [ -s \"$source\" ] && [ ! -L \"$source\" ] || {",
+  "replace": "  [ ! -L \"$source\" ] || {",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Empty provenance cannot be staged as an original text."
+ },
+ {
+  "id": "packaging.amdgpu-provenance-source-regular",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  [ -s \"$source\" ] && [ ! -L \"$source\" ] || {",
+  "replace": "  [ -s \"$source\" ] || {",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Linked image provenance cannot attest its bytes."
+ },
+ {
+  "id": "packaging.amdgpu-provenance-destination-inside",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  _ort_package_inside \"$root\" \"$parent\" 'Plugin provenance destination escapes package' || return 1",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Escaping parents refuse before any outside file is written."
+ },
+ {
+  "id": "packaging.amdgpu-provenance-license-separate",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  case \"$resolved/\" in \"$license_root/\"*)",
+  "replace": "  case \"$resolved/\" in /impossible-root/*)",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Provenance cannot contaminate the exact license inventory."
+ },
+ {
+  "id": "packaging.amdgpu-provenance-no-overwrite",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "    [ ! -e \"$destination\" ] && [ ! -L \"$destination\" ] || {",
+  "replace": "    true || {",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Existing provenance is not overwritten by a later stage."
+ },
+ {
+  "id": "packaging.amdgpu-provenance-copy-status",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "    cp \"$source\" \"$destination\" || return",
+  "replace": "    cp \"$source\" \"$destination\" || true",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Conditional callers retain a failed copy raw status."
+ },
+ {
+  "id": "packaging.amdgpu-provenance-destination-regular",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  [ -f \"$destination\" ] && [ ! -L \"$destination\" ] || {",
+  "replace": "  [ -f \"$destination\" ] || {",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "A linked packaged provenance file refuses even with matching text."
+ },
+ {
+  "id": "packaging.amdgpu-provenance-exact-bytes",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "  cmp \"$source\" \"$destination\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "Packaged provenance must match the original image bytes."
+ },
+ {
+  "id": "packaging.ort-appimage-amd-strip-fallback",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "    migraphx) printf '%s\\n' --strip strip ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-appimage-payload.sh",
+  "why": "the AMD image strips its CPU core, so an exact check rejects every AMD AppImage"
+ },
+ {
+  "id": "packaging.ort-appimage-nvidia-exact",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": "    *) printf '%s\\n' --require-unstripped --strip \"${STRIP:-strip}\" ;;\n",
+  "replace": "    *) printf '%s\\n' --strip \"${STRIP:-strip}\" ;;\n",
+  "test": "bash linux/scripts/tests/test-ort-appimage-payload.sh",
+  "why": "NVIDIA's GPU prefix ships unstripped, so a stripped or changed NVIDIA file must not pass by stripping the wheel"
+ },
+ {
+  "id": "packaging.ort-package-proof-genai-flavour",
+  "target": "linux/scripts/06-packaging/ort-package-proof.sh",
+  "find": " | libonnxruntime-genai-*.so* |",
+  "replace": " |",
+  "test": "bash linux/scripts/tests/test-ort-package-proof.sh",
+  "why": "a package carrying the CUDA GenAI would be graded as an ORT library no wheel holds, so the NVIDIA decode could never ship"
+ }
+]

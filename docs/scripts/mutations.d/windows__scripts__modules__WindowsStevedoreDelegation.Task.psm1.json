@@ -1,0 +1,122 @@
+[
+ {
+  "id": "windows-lane.delegation-hidden-task-instance",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "GetRunningTasks(1)",
+  "replace": "GetRunningTasks(0)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Instance.Tests.ps1",
+  "why": "The original hidden SYSTEM instance must remain observable."
+ },
+ {
+  "id": "windows-lane.delegation-task-unique-instance",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "if ($instances.Count -ne 1)",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Instance.Tests.ps1",
+  "why": "Ambiguous original instances must refuse without choosing one."
+ },
+ {
+  "id": "windows-lane.delegation-task-exact-path",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": " | Where-Object Path -CEQ $TaskPath",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Instance.Tests.ps1",
+  "why": "A foreign task cannot supply the maintenance receipt identity."
+ },
+ {
+  "id": "windows-lane.delegation-completion-ready",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "$task.State -eq 3 -and ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Instance.Tests.ps1",
+  "why": "A filtered hidden running task cannot look completed."
+ },
+ {
+  "id": "windows-lane.delegation-step-preflight",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "Assert-DelegatedPreservation -Plan $unchanged -Snapshot $fresh",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Flow.Tests.ps1 -ResultFile logs/test-results/delegation-flow-mutation.json",
+  "why": "a store that changed since the plan was made stops the step before it applies"
+ },
+ {
+  "id": "windows-lane.delegation-step-after",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "Assert-DelegatedPreservation -Plan $Plan -Snapshot $after",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Flow.Tests.ps1 -ResultFile logs/test-results/delegation-flow-mutation.json",
+  "why": "a step that touched anything outside its plan fails the run"
+ },
+ {
+  "id": "windows-lane.delegation-step-skip",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "if ($skip) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Flow.Tests.ps1 -ResultFile logs/test-results/delegation-flow-mutation.json",
+  "why": "a skipped step never reaches the reclaim script"
+ },
+ {
+  "id": "windows-lane.delegation-husk-step-apply",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "-HuskPath @($Plan.Husks | ForEach-Object Path) -Apply:$Apply",
+  "replace": "-HuskPath @($Plan.Husks | ForEach-Object Path)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Flow.Tests.ps1 -ResultFile logs/test-results/delegation-flow-mutation.json",
+  "why": "the husk step deletes only in the apply call, after its preview"
+ },
+ {
+  "id": "windows-lane.delegation-husk-step-exit",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "if ($LASTEXITCODE -ne 0) { throw 'Store husk reclaim refused or failed",
+  "replace": "if ($false) { throw 'Store husk reclaim refused or failed",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Flow.Tests.ps1 -ResultFile logs/test-results/delegation-flow-mutation.json",
+  "why": "a refused husk delete fails the run"
+ },
+ {
+  "id": "windows-lane.delegation-husk-outcome-wired",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "Assert-DelegatedHuskOutcome -Plan $Plan",
+  "replace": "$null = $Plan",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Flow.Tests.ps1 -ResultFile logs/test-results/delegation-flow-mutation.json",
+  "why": "a step whose reclaim left a selected husk, or removed a kept one, fails the run"
+ },
+ {
+  "id": "windows-lane.delegation-receipts-live",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "$Result.steps = $receipts",
+  "replace": "$null = $receipts",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Flow.Tests.ps1 -ResultFile logs/test-results/delegation-flow-mutation.json",
+  "why": "a run that fails part-way still records what it applied"
+ },
+ {
+  "id": "windows-lane.delegation-preview-target",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "$Result.target_met = $Result.before.FreeBytes -ge (Get-DelegatedFreeTargetGB) * 1GB",
+  "replace": "$null = $Result.before",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Flow.Tests.ps1 -ResultFile logs/test-results/delegation-flow-mutation.json",
+  "why": "a preview reports the target the way its ladder rows do"
+ },
+ {
+  "id": "windows-lane.delegation-leak-release",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "        if (-not $ReportOnly) { $result.buildkit_restarted = Invoke-DelegatedLeakRelease $manifest $logRoot }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Task.Tests.ps1 -ResultFile logs/test-results/delegation-leak-release-mutation.json",
+  "why": "leaked BuildKit holds block every reclaim until buildkitd restarts"
+ },
+ {
+  "id": "windows-lane.delegation-leak-apply-only",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "if (-not $ReportOnly) { $result.buildkit_restarted",
+  "replace": "if ($true) { $result.buildkit_restarted",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Task.Tests.ps1 -ResultFile logs/test-results/delegation-leak-release-mutation.json",
+  "why": "a read-only preview must never restart buildkitd"
+ },
+ {
+  "id": "windows-lane.delegation-keep-target",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1",
+  "find": "            KeepGB = Get-DelegatedFreeTargetGB",
+  "replace": "            KeepGB = 100",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Flow.Tests.ps1 -ResultFile logs/test-results/delegation-flow-keep-mutation.json",
+  "why": "the cache prune must aim at the same target the ladder reports"
+ }
+]

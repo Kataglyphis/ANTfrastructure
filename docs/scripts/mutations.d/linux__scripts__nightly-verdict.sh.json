@@ -1,0 +1,50 @@
+[
+ {
+  "id": "release.nightly-verdict-gate-result",
+  "target": "linux/scripts/nightly-verdict.sh",
+  "find": "if [ \"${gate_result}\" != success ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-nightly-verdict.sh",
+  "why": "a failed gate skips every lane, and skipped lanes read as a pass"
+ },
+ {
+  "id": "release.nightly-verdict-copies-red",
+  "target": "linux/scripts/nightly-verdict.sh",
+  "find": "    if [ \"${previous_conclusion}\" = success ]; then",
+  "replace": "    if true; then",
+  "test": "bash linux/scripts/tests/test-nightly-verdict.sh",
+  "why": "an unmoved develop after a red night must stay red"
+ },
+ {
+  "id": "release.nightly-verdict-cancelled-is-red",
+  "target": "linux/scripts/nightly-verdict.sh",
+  "find": "'.value.result != \"success\" and .value.result != \"skipped\"'",
+  "replace": "'.value.result == \"failure\"'",
+  "test": "bash linux/scripts/tests/test-nightly-verdict.sh",
+  "why": "a cancelled lane proves nothing about the commit"
+ },
+ {
+  "id": "release.nightly-verdict-run-is-boolean",
+  "target": "linux/scripts/nightly-verdict.sh",
+  "find": "  true) ;;",
+  "replace": "  ''|true) ;;",
+  "test": "bash linux/scripts/tests/test-nightly-verdict.sh",
+  "why": "a gate without a run output decided nothing"
+ },
+ {
+  "id": "release.nightly-verdict-needs-gate",
+  "target": "linux/scripts/nightly-verdict.sh",
+  "find": "if ! jq -e --arg g \"${gate}\" 'has($g)' <<<\"${NEEDS}\" >/dev/null; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-nightly-verdict.sh",
+  "why": "a verdict job that does not need the gate cannot tell an unmoved develop from a pass"
+ },
+ {
+  "id": "release.nightly-verdict-nothing-ran",
+  "target": "linux/scripts/nightly-verdict.sh",
+  "find": "if [ \"${passed}\" -eq 0 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-nightly-verdict.sh",
+  "why": "a moved develop whose every lane was skipped built nothing and must not pass"
+ }
+]

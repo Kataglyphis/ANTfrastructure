@@ -1,0 +1,90 @@
+[
+ {
+  "id": "env-knob-default.reader-owns-its-default",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": ": \"${MEDIA_STRIP:=1}\"",
+  "replace": ": \"${MEDIA_STRIP_UNSET:=1}\"",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "the thirteen build-window knobs must default where they are read, not in the registry"
+ },
+ {
+  "find": "  append_optional_build_arg \"$1\" ENABLE_DEEPSTREAM \"${ENABLE_DEEPSTREAM:-}\"\n",
+  "id": "deepstream.runtime-arg-forwarded",
+  "replace": "  true\n",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "without the build arg the package asserts the tree absent and fails"
+ },
+ {
+  "id": "lib.image-ref-build-helpers-import",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/image-ref-args.sh\" || exit 1",
+  "replace": "source \"$(dirname \"${BASH_SOURCE[0]}\")/image-ref-args.sh\" || return 1",
+  "test": "bash linux/scripts/tests/test-image-ref-cli.sh",
+  "why": "missing companions fail closed even inside conditional imports"
+ },
+ {
+  "id": "lib.asset-mirror-secret-private-file",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  if [ -n \"$(find \"${file}\" -perm /077 2>/dev/null)\" ]; then\n    printf 'is readable by others",
+  "replace": "  if false; then\n    printf 'is readable by others",
+  "test": "bash linux/scripts/tests/test-asset-mirror.sh",
+  "why": "a host secret file others can read is never handed to a build"
+ },
+ {
+  "id": "lib.asset-mirror-secret-needs-url",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "\"asset mirror\" \"\" ASSET_MIRROR_URL || return 0",
+  "replace": "\"asset mirror\" \"\" ASSET_MIRROR_URL || :",
+  "test": "bash linux/scripts/tests/test-asset-mirror.sh",
+  "why": "a mirror config without ASSET_MIRROR_URL is not passed to a build"
+ },
+ {
+  "id": "lib.asset-mirror-common-build-args",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  append_asset_mirror_secret _acba_out",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-asset-mirror.sh",
+  "why": "every cross stage and runtime build receives the mirror secret through append_common_build_args"
+ },
+ {
+  "id": "deepstream.chain-route-predicate",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "arm64) [ -f \"${dir}/libnvbufsurface.so.1.0.0\" ] && [ -f \"${dir}/libnvbufsurftransform.so.1.0.0\" ] && [ -f \"${dir}/libnvdsbufferpool.so\" ] && [ -f \"${dir}/libgstnvdsseimeta.so.1.0.0\" ] ;;",
+  "replace": "arm64) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "an arm64 media stage without the staged libraries must get ENABLE_DEEPSTREAM=false, or the build dies hours in"
+ },
+ {
+  "id": "lib.fresh-run-keeps-cache-mounts",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  if ! grep -q -e '--mount=type=cache' \"${dockerfile}\"; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "the flag over a cache-mount Dockerfile empties its mounts"
+ },
+ {
+  "id": "lib.fresh-run-needs-the-arg",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  if ! grep -q -E '^[[:space:]]*ARG[[:space:]]+FRESH_RUN_ID[[:space:]]*$' \"${dockerfile}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "without the ARG a fresh run silently replays the cache"
+ },
+ {
+  "id": "lib.fresh-run-one-id",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  : \"${_FRESH_RUN_ID:=$(date -u +%Y%m%dT%H%M%S%N)-$$}\"\n  _afra_out+=(--build-arg \"FRESH_RUN_ID=${_FRESH_RUN_ID}\")",
+  "replace": "  _afra_out+=(--build-arg \"FRESH_RUN_ID=$(date -u +%Y%m%dT%H%M%S%N)\")",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "one id per run, so a retried command hits its own cache"
+ },
+ {
+  "id": "lib.fresh-run-only-when-asked",
+  "target": "linux/scripts/01-core/build-helpers.sh",
+  "find": "  if [ -z \"$1\" ]; then\n    return 0\n  fi\n  append_fresh_run_args \"$2\" \"$3\"",
+  "replace": "  if false; then\n    return 0\n  fi\n  append_fresh_run_args \"$2\" \"$3\"",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "an unset RUNTIME_NO_CACHE must leave every build cached"
+ }
+]

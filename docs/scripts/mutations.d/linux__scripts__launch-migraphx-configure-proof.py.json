@@ -1,0 +1,242 @@
+[
+ {
+  "id": "lib.mgx-launcher-pull",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"--pull\", \"never\"",
+  "replace": "\"--pull\", \"always\"",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "A source proof reuses the exact local image without pulling a moving replacement."
+ },
+ {
+  "id": "lib.mgx-launcher-network",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"--network\", \"none\"",
+  "replace": "\"--network\", \"host\"",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "Configuration dependencies remain offline in the isolated proof."
+ },
+ {
+  "id": "lib.mgx-launcher-init",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"--init\", ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "The normal container uses an init to reap payload children."
+ },
+ {
+  "id": "lib.mgx-launcher-apparmor",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"apparmor=unconfined\"",
+  "replace": "\"apparmor=default\"",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "The existing approved snap-host AppArmor setting remains explicit."
+ },
+ {
+  "id": "lib.mgx-launcher-start-bound",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "f\"TimeoutStartSec={timeout}\"",
+  "replace": "\"TimeoutStartSec=0\"",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "Every preparation or selected vendor-build profile keeps its own finite start bound."
+ },
+ {
+  "id": "lib.mgx-launcher-stop-bound",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"TimeoutStopSec=180\"",
+  "replace": "\"TimeoutStopSec=0\"",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "Container cleanup has a finite stop bound."
+ },
+ {
+  "id": "lib.mgx-launcher-cleanup-owner",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"--owner-label\", LABEL",
+  "replace": "\"--owner-label\", \"org.kataglyphis.other\"",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "ExecStopPost cleanup names exactly this invocation's owner."
+ },
+ {
+  "id": "lib.mgx-launcher-raw-launch",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "return run_logged(command, args.output / \"launch.log\")",
+  "replace": "run_logged(command, args.output / \"launch.log\")\n    return 0",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "The unit submission's raw failure cannot become success."
+ },
+ {
+  "id": "lib.mgx-launcher-busy-unit",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "if state != \"not-found\":",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "An existing unit is preserved before source freezing or submission."
+ },
+ {
+  "id": "lib.mgx-launcher-unit-shape",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "if not re.fullmatch(",
+  "replace": "if not re.search(",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "The whole explicit service name must validate, not just a matching substring."
+ },
+ {
+  "id": "lib.mgx-sdk-launcher-mode",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "*([args.mode] if args.mode != \"configure\" else []),",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "The typed SDK selection reaches the preserved bounded container transport."
+ },
+ {
+  "id": "lib.mgx-ck-required-cmake",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"ck\": ((\"archive\", \"source.tar.gz\"), (\"rocm_cmake_archive\", \"rocm-cmake.tar.gz\")),",
+  "replace": "\"ck\": ((\"archive\", \"source.tar.gz\"),),",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_ck_mode_requires_its_two_archives_and_omits_msgpack",
+  "why": "CK mode requires and mounts both selected archives, with no unused msgpack input."
+ },
+ {
+  "id": "lib.mgx-ck-consumer-required-inputs",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "if args.mode in required:",
+  "replace": "if False:",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_consumer_prefix_and_original_header_are_required_and_readonly",
+  "why": "CK consumer mode requires both a real supplied prefix and original header input."
+ },
+ {
+  "id": "lib.mgx-ck-consumer-readonly-inputs",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "f\"{value}:{target}:ro\"",
+  "replace": "f\"{value}:{target}:rw\"",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_consumer_prefix_and_original_header_are_required_and_readonly",
+  "why": "External component and original-header inputs remain readonly mounts."
+ },
+ {
+  "id": "lib.mgx-ck-consumer-prefix-env",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"MIGRAPHX_DEPS_PREFIX=/deps-prefix\"",
+  "replace": "\"MIGRAPHX_DEPS_PREFIX=/wrong-prefix\"",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_consumer_prefix_and_original_header_are_required_and_readonly",
+  "why": "The supplied SDK prefix binding reaches the bounded child at its actual mounted path."
+ },
+ {
+  "id": "lib.mgx-rocmlir-launch-archives",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"rocmlir\": ((\"archive\", \"source.tar.gz\"), (\"rocm_cmake_archive\", \"rocm-cmake.tar.gz\")),",
+  "replace": "\"rocmlir\": (),",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_ck_mode_requires_its_two_archives_and_omits_msgpack",
+  "why": "rocMLIR requires its exact source and ROCm-CMake archives through read-only mounts; mode selection cannot discard them."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-original-source-required",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"original_source\": ((\"rocmlir-consumer\", \"python-consumer\"), (\"rocmlir-consumer\", \"python-consumer\")),",
+  "replace": "\"original_source\": ((\"rocmlir-consumer\", \"python-consumer\"), ()),",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_rocmlir_consumer_requires_both_readonly_inputs_without_archives",
+  "why": "The external consumer requires its selected original source tree before freezing or launching."
+ },
+ {
+  "id": "lib.mgx-selected-python-launcher-source-required",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "(\"rocmlir-consumer\", \"python-consumer\")),",
+  "replace": "(\"rocmlir-consumer\",)),",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_python_consumer_requires_one_readonly_source_without_archives",
+  "why": "The controlled launcher fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-launcher-source-readonly",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "target = \"/migraphx-original-source\"",
+  "replace": "target = \"/migraphx-foreign-source\"",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_python_consumer_requires_one_readonly_source_without_archives",
+  "why": "The controlled launcher fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-parser-build-exact-byte-floor",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "free < 193273528320",
+  "replace": "False",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_vendor_disk_uses_both_exact_bytes_and_canonical_free_probe",
+  "why": "Selected parser build transport retains normal resource admission,immutable inputs and bounded failure policy; protocol doubles are not real vendor or final image acceptance."
+ },
+ {
+  "id": "lib.mgx-parser-build-canonical-floor",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "int(canonical) < 180",
+  "replace": "False",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_vendor_disk_uses_both_exact_bytes_and_canonical_free_probe",
+  "why": "Selected parser build transport retains normal resource admission,immutable inputs and bounded failure policy; protocol doubles are not real vendor or final image acceptance."
+ },
+ {
+  "id": "lib.mgx-parser-build-disk-before-freeze",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "admission = require_build_disk(args.output.parent) if args.mode in BUILD_PROFILES else None",
+  "replace": "admission = None",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_vendor_disk_refusal_prevents_freezing_and_launch",
+  "why": "Selected parser build transport retains normal resource admission,immutable inputs and bounded failure policy; protocol doubles are not real vendor or final image acceptance."
+ },
+ {
+  "id": "lib.mgx-parser-build-admission-receipt",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"resource_admission\": admission",
+  "replace": "\"resource_admission\": None",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_parser_admission_is_recorded_with_the_actual_launch",
+  "why": "Selected parser build transport retains normal resource admission,immutable inputs and bounded failure policy; protocol doubles are not real vendor or final image acceptance."
+ },
+ {
+  "id": "lib.mgx-parser-build-bounded-build-profile",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"parsers\": (3600, \"2\", \"6g\")",
+  "replace": "\"parsers\": (0, \"2\", \"6g\")",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_parser_build_requires_exact_two_archives_and_long_bounded_transport",
+  "why": "Selected parser build transport retains normal resource admission,immutable inputs and bounded failure policy; protocol doubles are not real vendor or final image acceptance."
+ },
+ {
+  "id": "lib.mgx-parser-build-both-original-archives",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"parsers\": ((\"archive\", \"abseil.tar.gz\"), (\"protobuf_archive\", \"protobuf.tar.gz\")),",
+  "replace": "\"parsers\": ((\"archive\", \"abseil.tar.gz\"),),",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_parser_build_requires_exact_two_archives_and_long_bounded_transport",
+  "why": "Selected parser build transport retains normal resource admission,immutable inputs and bounded failure policy; protocol doubles are not real vendor or final image acceptance."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-finite-bound",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"rocmlir-build\": (7200, \"4\", \"12g\")",
+  "replace": "\"rocmlir-build\": (0, \"4\", \"12g\")",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "Selected rocMLIR build transport retains its real builder,raw failures,exact finite resource profile and normal disk admission; doubles do not prove a vendor build or image acceptance."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-cpu-profile",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"rocmlir-build\": (7200, \"4\", \"12g\")",
+  "replace": "\"rocmlir-build\": (7200, \"2\", \"12g\")",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "Selected rocMLIR build transport retains its real builder,raw failures,exact finite resource profile and normal disk admission; doubles do not prove a vendor build or image acceptance."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-memory-profile",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"rocmlir-build\": (7200, \"4\", \"12g\")",
+  "replace": "\"rocmlir-build\": (7200, \"4\", \"6g\")",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "Selected rocMLIR build transport retains its real builder,raw failures,exact finite resource profile and normal disk admission; doubles do not prove a vendor build or image acceptance."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-disk-required",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "if args.mode in BUILD_PROFILES else None",
+  "replace": "if args.mode == \"parsers\" else None",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "Selected rocMLIR build transport retains its real builder,raw failures,exact finite resource profile and normal disk admission; doubles do not prove a vendor build or image acceptance."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-cli-mode",
+  "target": "linux/scripts/launch-migraphx-configure-proof.py",
+  "find": "\"python-consumer\", \"parsers\", \"rocmlir-build\"), default=\"configure\"",
+  "replace": "\"python-consumer\", \"parsers\"), default=\"configure\"",
+  "test": "bash linux/scripts/tests/test-migraphx-configure-launcher.sh",
+  "why": "Selected rocMLIR build transport retains its real builder,raw failures,exact finite resource profile and normal disk admission; doubles do not prove a vendor build or image acceptance."
+ }
+]

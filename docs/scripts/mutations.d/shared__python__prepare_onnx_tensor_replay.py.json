@@ -1,0 +1,186 @@
+[
+ {
+  "id": "lib.onnx-tensor-model-file",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "path.is_symlink()\n        or not path.is_file()",
+  "replace": "False\n        or not path.is_file()",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Symbolic model links cannot masquerade as the preserved regular original."
+ },
+ {
+  "id": "lib.onnx-tensor-model-size",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "not 0 < path.stat().st_size <= 1024**3",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Preparation refuses excessive or empty model files before loading."
+ },
+ {
+  "id": "lib.onnx-tensor-model-hash",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "if hashlib.sha256(raw).hexdigest() != expected:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "The original model must match the caller-supplied exact hash."
+ },
+ {
+  "id": "lib.onnx-tensor-local-function-sparse",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "if model.functions or model.graph.sparse_initializer:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Unsupported functions and sparse initializers stay outside the diagnostic."
+ },
+ {
+  "id": "lib.onnx-tensor-nested-graphs",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "if attribute.type in (",
+  "replace": "if False and attribute.type in (",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Nested graphs and sparse attributes cannot silently escape tensor checks."
+ },
+ {
+  "id": "lib.onnx-tensor-external-data",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "    if any(\n        t.external_data",
+  "replace": "    if False and any(\n        t.external_data",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "No external tensor payload is accepted without binding its source."
+ },
+ {
+  "id": "lib.onnx-tensor-source-checker",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "    require_supported(model, api)\n    api.checker.check_model(model)",
+  "replace": "    require_supported(model, api)",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "The original ONNX checker remains required before inference."
+ },
+ {
+  "id": "lib.onnx-tensor-strict-inference",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "check_type=True, strict_mode=True, data_prop=True",
+  "replace": "check_type=True, strict_mode=False, data_prop=True",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Shape inference retains strict failure rather than an unchecked partial model."
+ },
+ {
+  "id": "lib.onnx-tensor-inference-bytes",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "if graph_bytes(inferred) != original:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Shape inference cannot silently replace nodes or initializer bytes."
+ },
+ {
+  "id": "lib.onnx-tensor-float-type",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "element == api.TensorProto.FLOAT",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "The native recorder only supports float32 outputs."
+ },
+ {
+  "id": "lib.onnx-tensor-rank",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "and 1 <= len(shape) <= 8",
+  "replace": "and True",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Unsupported scalar and excessive tensor ranks cannot be selected."
+ },
+ {
+  "id": "lib.onnx-tensor-dimensions",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "and all(d is None or d > 0 for d in shape)",
+  "replace": "and True",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Known zero or negative output dimensions cannot be declared replayable."
+ },
+ {
+  "id": "lib.onnx-tensor-unique-tensor",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "if len(matches) != 1 or not matches[0][\"replayable_float\"]:",
+  "replace": "if not matches or not matches[0][\"replayable_float\"]:",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Tensor selection must be unique at the top level."
+ },
+ {
+  "id": "lib.onnx-tensor-eligible-selection",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "if len(matches) != 1 or not matches[0][\"replayable_float\"]:",
+  "replace": "if len(matches) != 1:",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Exposure cannot bypass inventory type/rank eligibility."
+ },
+ {
+  "id": "lib.onnx-tensor-retain-outputs",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "retained = [v for v in model.graph.output if v.name != name]",
+  "replace": "retained = []",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Instrumented copies retain all original outputs while selecting an intermediate."
+ },
+ {
+  "id": "lib.onnx-tensor-selected-first",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "model.graph.output.extend([selected, *retained])",
+  "replace": "model.graph.output.extend([*retained, selected])",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "The canonical native replay must fetch the requested intermediate first."
+ },
+ {
+  "id": "lib.onnx-tensor-expose-checker",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "    model.graph.output.extend([selected, *retained])\n    api.checker.check_model(model)",
+  "replace": "    model.graph.output.extend([selected, *retained])",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "The changed output declarations must pass the actual ONNX checker."
+ },
+ {
+  "id": "lib.onnx-tensor-expose-bytes",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "if graph_bytes(model) != before:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Exposing an output cannot silently rewrite nodes or weights."
+ },
+ {
+  "id": "lib.onnx-tensor-diagnostic-hash",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "receipt[\"diagnostic_model_sha256\"] = hashlib.sha256(raw).hexdigest()",
+  "replace": "receipt[\"diagnostic_model_sha256\"] = \"0\" * 64",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "The manifest binds the actual serialized diagnostic model bytes."
+ },
+ {
+  "id": "lib.onnx-tensor-source-stability",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "!= receipt[\"original_model_sha256\"]",
+  "replace": "!= hashlib.sha256(args.model.read_bytes()).hexdigest()",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "A source model changed during preparation cannot produce a valid diagnostic."
+ },
+ {
+  "id": "lib.onnx-tensor-new-directory",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "    args.output.mkdir()",
+  "replace": "    args.output.mkdir(exist_ok=True)",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "A prepared output requires a genuinely new directory."
+ },
+ {
+  "id": "lib.onnx-tensor-new-payload",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "(args.output / \"model.onnx\").open(\"xb\")",
+  "replace": "(args.output / \"model.onnx\").open(\"wb\")",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Unexpected existing payload bytes cannot be replaced."
+ },
+ {
+  "id": "lib.onnx-tensor-no-acceptance",
+  "target": "shared/python/prepare_onnx_tensor_replay.py",
+  "find": "\"acceptance\": False,",
+  "replace": "\"acceptance\": True,",
+  "test": "bash linux/scripts/tests/test-onnx-tensor-preparation.sh",
+  "why": "Successful graph preparation never grants model or hardware acceptance."
+ }
+]

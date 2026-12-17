@@ -1,0 +1,34 @@
+[
+ {
+  "id": "linker-select.image-gate-own-wheel",
+  "target": "windows/scripts/modules/WindowsLinkerGate.Common.psm1",
+  "find": "$File -like $_['Path'] -and (-not $IsOwn -or $_['InOwnWheel'])",
+  "replace": "$File -like $_['Path']",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "the site-packages entry excuses a wheel the chain built"
+ },
+ {
+  "id": "linker-select.image-gate-arch-entry",
+  "target": "windows/scripts/modules/WindowsLinkerGate.Common.psm1",
+  "find": "Where-Object { -not $_['Arch'] -or $_['Arch'] -eq $Arch }",
+  "replace": "Where-Object { $true }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "the amd64 SDK copy excuses the arm64 layer the chain builds"
+ },
+ {
+  "id": "linker-select.image-gate-unreadable",
+  "target": "windows/scripts/modules/WindowsLinkerGate.Common.psm1",
+  "find": "catch { $findings.Add(\"${file}: unreadable as a PE ($($_.Exception.Message))\") }",
+  "replace": "catch { }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "a PE the reader cannot parse passes"
+ },
+ {
+  "id": "linker-select.image-gate-site-root",
+  "target": "windows/scripts/modules/WindowsLinkerGate.Common.psm1",
+  "find": "if ($at -ge 0) { [void]$roots.Add(",
+  "replace": "if ($at -lt 0) { [void]$roots.Add(",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "no site-packages is read, so an own wheel's file passes under the PyPI entry"
+ }
+]

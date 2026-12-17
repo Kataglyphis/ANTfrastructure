@@ -1,0 +1,338 @@
+[
+ {
+  "id": "version-forwarding.real-tree-dropped-arg-red",
+  "target": "linux/Dockerfile.media",
+  "find": "ARG ARMNN_VERSION=",
+  "replace": "ARG ARMNN_VERSION_DROPPED=",
+  "test": "bash linux/scripts/01-core/verify-arg-consistency.sh",
+  "why": "the Arm NN RUN mounts no versions.env, so its stage ARG is the only way the pin reaches build-armnn.sh"
+ },
+ {
+  "id": "ort-chain.genai-wired",
+  "target": "linux/Dockerfile.media",
+  "find": "      bash /opt/scripts/03-media/verify-genai-ort.sh --src-dir /opt/onnxruntime-genai \\\n",
+  "replace": "      true /opt/scripts/03-media/verify-genai-ort.sh --src-dir /opt/onnxruntime-genai \\\n",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "the genai verify RUN must run the gate"
+ },
+ {
+  "id": "ort-chain.genai-no-image-dir",
+  "target": "linux/Dockerfile.media",
+  "find": "COPY --chmod=755 linux/scripts/03-media/runtime /opt/scripts/03-media/runtime\n",
+  "replace": "COPY --chmod=755 linux/scripts/03-media /opt/scripts/03-media\n",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "a whole-dir COPY holding the build-only gate ships it and re-keys final on every edit"
+ },
+ {
+  "id": "ort-chain.genai-no-image-mount-dir",
+  "target": "linux/Dockerfile.media",
+  "find": "--mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly \\\n    --mount=type=bind,source=linux/scripts/patches/onnxruntime-genai,",
+  "replace": "--mount=type=bind,source=linux/scripts,target=/opt/scripts/all,readonly \\\n    --mount=type=bind,source=linux/scripts/patches/onnxruntime-genai,",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "a bind mount of a dir holding the gate re-keys that RUN on every gate edit"
+ },
+ {
+  "id": "ort-chain.g2-mount",
+  "target": "linux/Dockerfile.media",
+  "find": "verify-genai-ort.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly \\\n",
+  "replace": "verify-genai-ort.sh,readonly \\\n",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "every consumer RUN mounts G2 per file"
+ },
+ {
+  "id": "ort-chain.g2-genai-fetch-uv",
+  "target": "linux/Dockerfile.media",
+  "find": "ort-provenance.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "replace": "ort-provenance.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \\\n    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "GenAI's G2 RUN grades the uv cache the GenAI build RUN fetched into"
+ },
+ {
+  "id": "ort-chain.g2-genai-fetch-pip",
+  "target": "linux/Dockerfile.media",
+  "find": "    --mount=type=cache,target=/root/.cache/pip,id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "replace": "    --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,id=qnn-sdk-${TARGET_ARCH} \\\n    set -euo pipefail; \\\n    if [ \"${BUILD_GENAI:-true}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "GenAI's G2 RUN grades the pip cache the GenAI build RUN fetched into"
+ },
+ {
+  "id": "wheels.ft-table-mounted",
+  "target": "linux/Dockerfile.media",
+  "find": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/runtime,target=/opt/scripts/03-media/runtime,readonly \\\n    --mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=/opt/scripts/03-media/free-threaded-twins.txt,readonly \\\n",
+  "replace": "RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/03-media/runtime,target=/opt/scripts/03-media/runtime,readonly \\\n    --mount=type=bind,source=linux/scripts/03-media/free-threaded-wheels.sh,target=/opt/scripts/03-media/free-threaded-wheels.sh,readonly \\\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "the final RUN would source the library without its table and stop the store proof"
+ },
+ {
+  "id": "onnx-ep-qnn.merge-copy-present",
+  "target": "linux/Dockerfile.media",
+  "find": "COPY --link --from=onnxruntime /usr/local/lib/onnxruntime-ep-qnn /usr/local/lib/onnxruntime-ep-qnn\n",
+  "replace": "",
+  "why": "the plugin is built and verified in the onnxruntime branch; only this COPY carries it into the merged media image",
+  "test": "bash linux/scripts/tests/test-qnn-plugin-ep.sh"
+ },
+ {
+  "id": "onnx-ep-qnn.plugin-call-present",
+  "target": "linux/Dockerfile.media",
+  "find": "    bash /opt/scripts/03-media/build/onnxruntime/build/36-build-qnn-plugin-ep.sh build; \\\n",
+  "replace": "",
+  "why": "without the call no arch builds the plugin, and only the arm64 verify stage would notice, hours in",
+  "test": "bash linux/scripts/tests/test-qnn-plugin-ep.sh"
+ },
+ {
+  "id": "onnx-ep-amdgpu.merge-copy-present",
+  "target": "linux/Dockerfile.media",
+  "find": "COPY --link --from=onnxruntime /usr/local/lib/onnxruntime-ep-amdgpu /usr/local/lib/onnxruntime-ep-amdgpu\n",
+  "replace": "",
+  "why": "the plugin is built and verified in the onnxruntime stage; only this COPY carries it into the merged media image (the first rocm proof image shipped without it)",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
+ },
+ {
+  "id": "lib.cache-utils-media-copy",
+  "target": "linux/Dockerfile.media",
+  "find": " linux/scripts/01-core/compiler-cache-utils.sh linux/scripts/01-core/modules",
+  "replace": " linux/scripts/01-core/modules",
+  "test": "bash linux/scripts/tests/test-compiler-cache-companions.sh",
+  "why": "the copied CMake helper carries its cache utility in a media-only rebuild"
+ },
+ {
+  "id": "lib.log-fallback-media-copy",
+  "target": "linux/Dockerfile.media",
+  "find": "COPY --chmod=755 linux/scripts/lib/log-bootstrap.sh /opt/scripts/lib/log-bootstrap.sh",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-log-fallbacks.sh",
+  "why": "A partial media rebuild must carry the actual logger companion independently of the pinned SDK parent."
+ },
+ {
+  "id": "lib.path-containment-genai-mount",
+  "target": "linux/Dockerfile.media",
+  "find": "    --mount=type=bind,source=linux/scripts/03-media/verify-genai-ort.sh,target=/opt/scripts/03-media/verify-genai-ort.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/01-core/path-helpers.sh,target=/opt/scripts/01-core/path-helpers.sh,readonly \\\n",
+  "replace": "    --mount=type=bind,source=linux/scripts/03-media/verify-genai-ort.sh,target=/opt/scripts/03-media/verify-genai-ort.sh,readonly \\\n    --mount=type=bind,source=linux/scripts/03-media/ort-provenance.sh,target=/opt/scripts/03-media/ort-provenance.sh,readonly \\\n",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "The isolated GenAI verification RUN mounts the same path owner required by provenance."
+ },
+ {
+  "id": "lib.cross-active-media-closure",
+  "target": "linux/Dockerfile.media",
+  "find": "linux/scripts/01-core/cross-active-fallback.sh linux/scripts/01-core/python-host.sh",
+  "replace": "linux/scripts/01-core/python-host.sh",
+  "test": "bash linux/scripts/tests/test-cross-active-registration.sh",
+  "why": "Fresh dependency preambles carry their adjacent owner rather than assuming its presence in an SDK ancestor."
+ },
+ {
+  "id": "lib.iree-host-once-mount",
+  "target": "linux/Dockerfile.media",
+  "find": "--mount=type=cache,target=/var/cache/iree-host,id=iree-host ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-iree-host-once.sh -k wiring",
+  "why": "without the mount each lane has its own cache and compiles anyway"
+ },
+ {
+  "id": "onnx-ep-tensorrt.merge-copy-present",
+  "target": "linux/Dockerfile.media",
+  "find": "COPY --link --from=onnxruntime /usr/local/lib/onnxruntime-ep-tensorrt /usr/local/lib/onnxruntime-ep-tensorrt\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "the plugin is built and verified in the onnxruntime branch; only this COPY carries it into the merged media image"
+ },
+ {
+  "id": "onnx-ep-tensorrt.plugin-call-present",
+  "target": "linux/Dockerfile.media",
+  "find": "    bash /opt/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh build; bash /opt/scripts/03-media/runtime/verify-media-artifacts.sh onnxruntime-ep-tensorrt; \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "without the call no chain builds the plugin, and only the nvidia runtime gate would notice, hours in"
+ },
+ {
+  "id": "lib.onnx-webgpu-wasm-cache-epoch",
+  "target": "linux/Dockerfile.media",
+  "find": "id=onnxruntime-web-shared-${ONNXRUNTIME_VERSION}-${ONNXRUNTIME_WASM_BUILD_TYPE}-${ORT_WASM_WEBGPU_FLAVORS}-wgpu4,sharing=locked",
+  "replace": "id=onnxruntime-web-shared-${ONNXRUNTIME_VERSION}-${ONNXRUNTIME_WASM_BUILD_TYPE}-${ORT_WASM_WEBGPU_FLAVORS}-wgpu3,sharing=locked",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "Changing the compiled WebGPU ABI must not reuse already completed WASM assets from the legacy in-tree EP cache."
+ },
+ {
+  "id": "lib.onnx-webgpu-wasm-build-type-key",
+  "target": "linux/Dockerfile.media",
+  "find": "id=onnxruntime-web-shared-${ONNXRUNTIME_VERSION}-${ONNXRUNTIME_WASM_BUILD_TYPE}-${ORT_WASM_WEBGPU_FLAVORS}-wgpu4,sharing=locked",
+  "replace": "id=onnxruntime-web-shared-${ONNXRUNTIME_VERSION}-${ORT_WASM_WEBGPU_FLAVORS}-wgpu4,sharing=locked",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "Completed Debug and Release WASM assets must not share an artifact-cache identity."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-mount-build",
+  "target": "linux/Dockerfile.media",
+  "find": "    --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py,target=/opt/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py,readonly \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Every required canonical companion must reach the media rewrite RUN."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-mount-elf",
+  "target": "linux/Dockerfile.media",
+  "find": "    --mount=type=bind,source=linux/scripts/06-packaging/python-app-deb-depends.py,target=/opt/scripts/06-packaging/python-app-deb-depends.py,readonly \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Every required canonical companion must reach the media rewrite RUN."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-mount-symbols",
+  "target": "linux/Dockerfile.media",
+  "find": "--mount=type=bind,source=linux/scripts/06-packaging/python_app_deb_symbols.py,target=/opt/scripts/06-packaging/python_app_deb_symbols.py,readonly ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Every required canonical companion must reach the media rewrite RUN."
+ },
+ {
+  "id": "wheels.media-finalize-driver",
+  "target": "linux/Dockerfile.media",
+  "find": "    bash /opt/scripts/03-media/runtime/finalize-media.sh\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-media-finalize.sh",
+  "why": "The media RUN must execute the preserved complete finalization pipeline."
+ },
+ {
+  "id": "intel-gpu.openvino-media-merge",
+  "target": "linux/Dockerfile.media",
+  "find": "COPY --link --from=onnxruntime-ep-openvino /usr/local/lib/onnxruntime-ep-openvino /usr/local/lib/onnxruntime-ep-openvino\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "a plugin not merged into the media image never ships"
+ },
+ {
+  "id": "lib.onnx-wasm-proof-docker-policy",
+  "target": "linux/Dockerfile.media",
+  "find": "ORT_WEB_REQUIRED=\"${ORT_WEB_REQUIRED}\" ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\" \\\n        bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh;",
+  "replace": "ORT_WEB_REQUIRED=0 ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\" \\\n        bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh;",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "The Docker boundary retains the requested strict policy."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-docker-verification",
+  "target": "linux/Dockerfile.media",
+  "find": "web-wasm-cache.sh --verify-delivery;",
+  "replace": "web-wasm-cache.sh --verify-only;",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "Post-JS delivery runs both enabled factory probes instead of inspecting saved receipts only."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-docker-js-policy",
+  "target": "linux/Dockerfile.media",
+  "find": "ORT_WEB_REQUIRED=\"${ORT_WEB_REQUIRED}\" bash /opt/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh --step js;",
+  "replace": "ORT_WEB_REQUIRED=0 bash /opt/scripts/03-media/build/onnxruntime/build/build-onnxruntime.sh --step js;",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "Required JS failures retain their strict verdict."
+ },
+ {
+  "id": "lib.image-source-originals-media-companion-mount",
+  "target": "linux/Dockerfile.media",
+  "find": "    --mount=type=bind,source=linux/scripts/01-core/source_originals.py,target=/opt/scripts/01-core/source_originals.py,readonly \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "The producer's selected media RUN carries the required original-file module at its actual import location."
+ },
+ {
+  "id": "lib.image-source-originals-media-smoke-common-copy",
+  "target": "linux/Dockerfile.media",
+  "find": "COPY --chmod=755 linux/scripts/06-packaging/smoke-common.sh linux/scripts/06-packaging/smoke-media.sh /opt/scripts/packaging/",
+  "replace": "COPY --chmod=755 linux/scripts/06-packaging/smoke-media.sh /opt/scripts/packaging/",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "The merged smoke closure still ships its shared companion."
+ },
+ {
+  "id": "lib.image-source-originals-media-smoke-copy",
+  "target": "linux/Dockerfile.media",
+  "find": "COPY --chmod=755 linux/scripts/06-packaging/smoke-common.sh linux/scripts/06-packaging/smoke-media.sh /opt/scripts/packaging/",
+  "replace": "COPY --chmod=755 linux/scripts/06-packaging/smoke-common.sh /opt/scripts/packaging/",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "The merged smoke closure still ships its selected caller."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-docker-delivery-strict",
+  "target": "linux/Dockerfile.media",
+  "find": "ORT_WEB_REQUIRED=\"${ORT_WEB_REQUIRED}\" ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\" \\\n        bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh --verify-delivery;",
+  "replace": "ORT_WEB_REQUIRED=0 ORT_WASM_WEBGPU_FLAVORS=\"${ORT_WASM_WEBGPU_FLAVORS}\" \\\n        bash /opt/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh --verify-delivery;",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "The post-JS delivery gate gets the stage policy, so amd64 always verifies it."
+ },
+ {
+  "id": "rocm-stack.torch-mounts-whole-core",
+  "target": "linux/Dockerfile.media",
+  "find": "--mount=type=bind,from=torch-rocm-core,source=/opt/scripts/core,target=/opt/scripts/core,readonly",
+  "replace": "--mount=type=bind,source=linux/scripts/01-core,target=/opt/scripts/core,readonly",
+  "test": "bash linux/scripts/tests/test-torch-rocm-mounts.sh",
+  "why": "a whole 01-core bind re-runs the multi-hour ROCm torch build on any 01-core edit"
+ },
+ {
+  "id": "rocm-stack.torch-mounts-closure-file-dropped",
+  "target": "linux/Dockerfile.media",
+  "find": " linux/scripts/01-core/sudo-policy.sh ",
+  "replace": " ",
+  "test": "bash linux/scripts/tests/test-torch-rocm-mounts.sh",
+  "why": "a closure file left out of torch-rocm-core falls back to the sdk image's stale baked copy"
+ },
+ {
+  "id": "rocm-stack.torch-mounts-versions-env-unbound",
+  "target": "linux/Dockerfile.media",
+  "find": " --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/opt/scripts/core/versions.env,readonly",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-mounts.sh",
+  "why": "without its own versions.env bind the driver reads no pin, and verify_pin_fallbacks.py sees none reach it"
+ },
+ {
+  "id": "lib.ort-cpu-mounts-scale-guard",
+  "target": "linux/Dockerfile.media",
+  "find": " --mount=type=bind,source=linux/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch,target=/opt/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch,readonly",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-mlas-scale-guard.sh",
+  "why": "without its per-file mount the CPU RUN cannot find the patch"
+ },
+ {
+  "id": "cross-build.media-reset-keeps-gcc-hold",
+  "target": "linux/Dockerfile.media",
+  "find": " ! -name 000-cross-gcc-multiarch.pref -delete",
+  "replace": " -delete",
+  "test": "bash linux/scripts/tests/test-media-keeps-gcc-hold.sh",
+  "why": "the media reset dropped the hold, so libgfortran5 took the newer gcc build and broke Multi-Arch against the foreign libgcc"
+ },
+ {
+  "id": "cross-build.media-reset-drops-other-pins",
+  "target": "linux/Dockerfile.media",
+  "find": " ! -name 000-cross-gcc-multiarch.pref -delete",
+  "replace": " -name 000-cross-gcc-multiarch.pref -delete",
+  "test": "bash linux/scripts/tests/test-media-keeps-gcc-hold.sh",
+  "why": "inherited ROCm and LLVM pins cause the version conflicts the reset exists for"
+ },
+ {
+  "id": "cross-build.qnn-cache-mount-shared",
+  "target": "linux/Dockerfile.media",
+  "find": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=shared,",
+  "replace": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
+ },
+ {
+  "id": "lib.ort-web-mandatory-docker-default",
+  "target": "linux/Dockerfile.media",
+  "find": "ARG ORT_WEB_REQUIRED=\n",
+  "replace": "ARG ORT_WEB_REQUIRED=0\n",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "A default of 0 would refuse every amd64 media build; empty lets the scripts decide."
+ },
+ {
+  "id": "lib.armnn-run-fails-on-build",
+  "target": "linux/Dockerfile.media",
+  "find": "build-armnn.sh; \\\n",
+  "replace": "build-armnn.sh && \\\n",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "a failed Arm NN build must fail the RUN, not reach the drain and exit 0"
+ },
+ {
+  "id": "lib.media-fresh-run-arg",
+  "target": "linux/Dockerfile.media",
+  "find": "AS base\nARG FRESH_RUN_ID\n",
+  "replace": "AS base\n",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "without the ARG a fresh media build replays every RUN from cache"
+ }
+]

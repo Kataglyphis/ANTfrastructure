@@ -69,4 +69,19 @@ function New-SccacheCompilerShim {
     return New-ForwardShim -Command @($Sccache, $Compiler) -OutDir $OutDir -ExeName $ExeName -Builder $Builder
 }
 
-Export-ModuleMember -Function New-ForwardShim, New-SccacheCompilerShim
+function New-LlvmLinkerShim {
+    <#
+    .SYNOPSIS
+        Builds link.exe and lib.exe in -OutDir, which run lld-link and llvm-lib from -ClangCl's directory; setuptools takes both bare from PATH.
+    #>
+    param([Parameter(Mandatory)][string]$ClangCl, [Parameter(Mandatory)][string]$OutDir)
+    $llvmBin = Split-Path -Parent $ClangCl
+    foreach ($tool in ([ordered]@{ 'link.exe' = 'lld-link.exe'; 'lib.exe' = 'llvm-lib.exe' }).GetEnumerator()) {
+        $llvmTool = Join-Path $llvmBin $tool.Value
+        if (-not (Test-Path -LiteralPath $llvmTool -PathType Leaf)) { throw "no $($tool.Value) beside $ClangCl" }
+        $null = New-ForwardShim -Command @($llvmTool) -OutDir $OutDir -ExeName $tool.Key -Builder $ClangCl
+    }
+}
+
+
+Export-ModuleMember -Function New-ForwardShim, New-SccacheCompilerShim, New-LlvmLinkerShim

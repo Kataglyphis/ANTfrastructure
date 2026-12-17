@@ -65,9 +65,10 @@ Describe 'TVM-FFI source version and process environment' {
                 foreach ($remote in $false, $true) {
                     $state.Remote = $remote
                     $seen = Invoke-MutTvmFfiPythonBuild -Python @{ Exe = 'p' } -SourceDir s -Wheel -Build {
-                        [pscustomobject]@{ Generator = $env:CMAKE_GENERATOR; C = $env:CMAKE_C_COMPILER_LAUNCHER; Cxx = $env:CMAKE_CXX_COMPILER_LAUNCHER }
+                        [pscustomobject]@{ Generator = $env:CMAKE_GENERATOR; C = $env:CMAKE_C_COMPILER_LAUNCHER; Cxx = $env:CMAKE_CXX_COMPILER_LAUNCHER; Cc = $env:CC; CcPlus = $env:CXX }
                     }
                     Assert-Equal 'Ninja' $seen.Generator 'a launcher reaches Ninja, never a Visual Studio generator'
+                    Assert-Equal 'clang-cl|clang-cl' "$($seen.Cc)|$($seen.CcPlus)" 'Ninja alone would pick MSVC''s cl'
                     $want = if ($remote) { 'C:\fake\sccache.exe' } else { 'prior' }
                     Assert-Equal $want $seen.C 'the C compiles go through sccache with a remote backend'
                     Assert-Equal $(if ($remote) { 'C:\fake\sccache.exe' } else { $null }) $seen.Cxx 'and the C++ ones'
@@ -91,6 +92,11 @@ Describe 'TVM-FFI source version and process environment' {
                 Assert-Equal 'prior' $env:SETUPTOOLS_SCM_PRETEND_VERSION_FOR_APACHE_TVM_FFI
             }
         }
+    }
+
+    It 'configures a fresh TVM wheel tree with the clang-cl environment too (mutation)' {
+        $fallback = (Get-RepoText 'windows\scripts\build\Build-TvmFromSource.ps1') -split [regex]::Escape("retrying with a fresh scikit-build tree")
+        Assert-Match '^[^\n]*\n\s*#[^\n]*\n\s*Invoke-WithProcessEnvironment -Environment \(Get-TvmFfiCompilerEnvironment\) -ScriptBlock \{\s*\n\s*Invoke-CpythonPip' $fallback[1] 'the fallback configure'
     }
 
     It 'wraps the real GIL install and twin build while the cross path uses the same selector' {

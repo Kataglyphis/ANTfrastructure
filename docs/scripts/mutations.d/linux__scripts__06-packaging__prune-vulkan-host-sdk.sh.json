@@ -1,0 +1,34 @@
+[
+ {
+  "id": "packaging.vulkan-prune-host-arch-guard",
+  "target": "linux/scripts/06-packaging/prune-vulkan-host-sdk.sh",
+  "find": "  [ \"${arch_dir}\" != \"${prefix}\" ] || return 1",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-vulkan-host-sdk-prune.sh",
+  "why": "on amd64 the builder prefix IS the prefix the image runs; without this arm the prune deletes /opt/vulkan/<ver>/x86_64 out of the amd64 image and takes VULKAN_SDK, the loader and every host tool with it"
+ },
+ {
+  "id": "packaging.vulkan-prune-loader-precondition",
+  "target": "linux/scripts/06-packaging/prune-vulkan-host-sdk.sh",
+  "find": "  [ -e \"${version_dir}/${arch_dir}/lib/libvulkan.so.1\" ] || return 1",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-vulkan-host-sdk-prune.sh",
+  "why": "the target loader existing is the whole precondition for dropping the host one; without it a lane whose cross Vulkan build failed ships an image with no loader at all instead of keeping the host prefix and warning"
+ },
+ {
+  "id": "packaging.vulkan-prune-symlink-guard",
+  "target": "linux/scripts/06-packaging/prune-vulkan-host-sdk.sh",
+  "find": "  [ -d \"${version_dir}/${arch_dir}\" ] && [ ! -L \"${version_dir}/${arch_dir}\" ] || return 1",
+  "replace": "  [ -d \"${version_dir}/${arch_dir}\" ] || return 1",
+  "test": "bash linux/scripts/tests/test-vulkan-host-sdk-prune.sh",
+  "why": "setup-vulkan-symlinks.sh makes aarch64 -> x86_64 as a fallback; -d follows that link, so without the -L test the prune reads the loader THROUGH the link and then deletes the very tree the link points at"
+ },
+ {
+  "id": "packaging.vulkan-prune-arch-validation",
+  "target": "linux/scripts/06-packaging/prune-vulkan-host-sdk.sh",
+  "find": "  arch_deb_multiarch_triplet_for \"${target_arch}\" >/dev/null 2>&1 || {",
+  "replace": "  true || {",
+  "test": "bash linux/scripts/tests/test-vulkan-host-sdk-prune.sh",
+  "why": "arch_uname_name_for echoes an unknown arch straight back, so an unvalidated arch silently names a prefix that does not exist and the prune keeps 1.86 GB while reporting success; the triplet lookup is the only thing that returns non-zero on an arch platform.sh cannot map"
+ }
+]

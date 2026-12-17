@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.image-ref-copied-bundle",
+  "target": "linux/scripts/tests/test-arg-consistency.sh",
+  "find": " \"${CORE}/image-ref-args.sh\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "the isolated argument gate sources a complete core bundle"
+ }
+]

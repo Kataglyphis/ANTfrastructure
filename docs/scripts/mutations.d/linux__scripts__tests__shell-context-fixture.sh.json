@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.shell-context-conditional-status",
+  "target": "linux/scripts/tests/shell-context-fixture.sh",
+  "find": "conditional) if \"$@\"; then _sfrc_status=0; else _sfrc_status=$?; fi ;;",
+  "replace": "conditional) if \"$@\"; then _sfrc_status=0; else _sfrc_status=0; fi ;;",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "Conditional fixtures must retain the raw operation failure for caller verdicts."
+ },
+ {
+  "id": "lib.shell-context-direct-errexit",
+  "target": "linux/scripts/tests/shell-context-fixture.sh",
+  "find": "direct) \"$@\"; _sfrc_status=$? ;;",
+  "replace": "direct) if \"$@\"; then _sfrc_status=0; else _sfrc_status=$?; fi ;;",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "Direct strict fixtures must not suppress errexit by moving the operation under if."
+ },
+ {
+  "id": "lib.shell-context-direct-relaxed-status",
+  "target": "linux/scripts/tests/shell-context-fixture.sh",
+  "find": "direct) \"$@\"; _sfrc_status=$? ;;",
+  "replace": "direct) \"$@\"; _sfrc_status=0 ;;",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "Relaxed direct fixtures continue after an operation while retaining its failure status."
+ }
+]

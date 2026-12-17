@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lint-gates.hook-push-stops",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "or 'git push --no-verify' if you know why\" >&2\n  exit 1",
+  "replace": "or 'git push --no-verify' if you know why\" >&2\n  exit 0",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k push",
+  "why": "a failure that is printed and pushed anyway is the fault this hook was built for"
+ },
+ {
+  "id": "lint-gates.hook-push-prefers-the-wrapper",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "if [ -f scripts/linux/run-lint-gates.sh ]; then\n  _gates=(scripts/linux/run-lint-gates.sh)",
+  "replace": "if false; then\n  _gates=(scripts/linux/run-lint-gates.sh)",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k push",
+  "why": "the bare aggregator drops the wrapper's --ratchets and --agents-drift, so the push would check less than CI"
+ },
+ {
+  "id": "lint-gates.hook-push-delete-checks-nothing",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "  if [ \"${_live}\" -eq 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k push",
+  "why": "a deleted branch carries no commit; minutes of gates for it teach --no-verify"
+ },
+ {
+  "id": "lint-gates.hook-push-extension-runs",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "if [ -f \"${_extra}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k extension",
+  "why": "the extension point is how a repo runs its script suites before a push; unread, a red suite reaches CI"
+ },
+ {
+  "id": "lint-gates.hook-push-extension-stops",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "FAILED (exit ${_rc}), the push is stopped\" >&2\n    exit 1",
+  "replace": "FAILED (exit ${_rc}), the push is stopped\" >&2\n    exit 0",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k extension",
+  "why": "a failing extension must stop the push, not print and continue"
+ },
+ {
+  "id": "lint-gates.hook-push-clears-git-env",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX",
+  "replace": ": unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k extension",
+  "why": "with git's hook state inherited, a fixture's git call acts on the repository being pushed"
+ },
+ {
+  "id": "lint-gates.hook-push-container-wraps",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "if [ -f \"${_container}\" ]; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "replace": "if false; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "project tools run in the CI image; on the host the consumers' guarded wrapper refuses and every push stops"
+ },
+ {
+  "id": "lint-gates.hook-push-container-bare-branch",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "elif [ -f \"${_container}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "a host path to the aggregator names nothing inside the container"
+ },
+ {
+  "id": "lint-gates.hook-push-container-hub-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-push",
+  "find": "_rel=\"$(hook_repo_relative pre-push \"the hub\" \"${_hub}\")\" || exit 1",
+  "replace": "_rel=\"$(hook_repo_relative pre-push \"the hub\" \"${_hub}\")\" || _rel=\"${_hub}\"",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k container",
+  "why": "a hub outside the repository is not mounted; the push must stop by name, not fail inside the container"
+ }
+]

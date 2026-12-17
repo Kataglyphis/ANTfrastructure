@@ -1,0 +1,18 @@
+[
+ {
+  "id": "dead-code.cpython-wrapper-returns",
+  "target": "linux/scripts/01-core/cpython-dev-packages.sh",
+  "find": "cpython_ext_dev_packages_required() { _cpython_dev_pkgs_by_class required; }",
+  "replace": "cpython_ext_dev_packages_required() { _cpython_dev_pkgs_by_class required; }\ncpython_ext_dev_packages_optional() { _cpython_dev_pkgs_by_class optional; }",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k history",
+  "why": "a wrapper deleted as dead must not reappear"
+ },
+ {
+  "id": "python.ext-modules-ifs",
+  "target": "linux/scripts/01-core/cpython-dev-packages.sh",
+  "find": "    IFS=' ' read -r -a mod_words <<< \"${mods}\"",
+  "replace": "    read -r -a mod_words <<< \"${mods}\"",
+  "test": "bash linux/scripts/tests/test-cpython-ext-table.sh",
+  "why": "build_python.sh runs under IFS=$'\\n\\t', where an unpinned read leaves a two-module row as the single word '_ssl _hashlib' -- the exact trap the table header names"
+ }
+]

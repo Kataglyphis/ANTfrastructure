@@ -1,0 +1,146 @@
+[
+ {
+  "id": "packaging.appimagetool-readable",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "    chmod 0755 \"$tmpfile\"",
+  "replace": "    chmod +x \"$tmpfile\"",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "mktemp gives 0600, so +x yields 0711: the tool runs for root and dies for the image user with 'Cannot open /proc/self/exe'"
+ },
+ {
+  "id": "packaging.appimage-runtime-staged-when-present",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "        info \"appimagetool already present: $(command -v appimagetool)\"\n        ensure_appimagetool_runtime",
+  "replace": "        info \"appimagetool already present: $(command -v appimagetool)\"",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "the already-present arm is the one a cached layer takes on every rebuild, so dropping the stager there ships the common case without a runtime and every consumer AppImage build goes back to fetching it from GitHub"
+ },
+ {
+  "id": "packaging.appimage-runtime-staged-when-installed",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "    info \"appimagetool is now available: $dest\"\n    ensure_appimagetool_runtime",
+  "replace": "    info \"appimagetool is now available: $dest\"",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "the just-installed arm is the one a cold build takes; the stager has to be on BOTH success paths or the image that most needs it is the one that ships without it"
+ },
+ {
+  "id": "packaging.appimage-runtime-offset-validated",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "        ''|*[!0-9]*)",
+  "replace": "        'never-matches-this')",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "head -c with an empty or non-numeric offset writes a garbage runtime that appimagetool will happily prepend to every AppImage; the guard is what turns an unreadable offset into a WARN instead of a corrupt artifact"
+ },
+ {
+  "id": "packaging.appimage-runtime-not-downloaded",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "        head -c \"${offset}\" \"${tool}\" > \"${dir}/runtime-${arch_name}\"",
+  "replace": "        download_file \"https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-${arch_name}\" \"${dir}/runtime-${arch_name}\"",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "the runtime is only published under the moving `continuous` tag, which is exactly the mutable-asset trap TS1 recorded: taking it from appimagetool's own SHA-pinned bytes is what makes it pinned transitively and arch-correct by construction"
+ },
+ {
+  "id": "packaging.appimage-runtime-missing-tool-noop",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "    tool=\"$(command -v appimagetool 2>/dev/null)\" || return 0",
+  "replace": "    tool=\"$(command -v appimagetool 2>/dev/null)\"",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "riscv64 has no upstream appimagetool at all, so the stager must be a silent no-op there rather than a toolchain-stage failure over a runtime nobody on that arch can use"
+ },
+ {
+  "id": "packaging.flatpak-all-seven-refs",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "        \"org.freedesktop.Platform.Locale//${version}\" \\\n        \"org.freedesktop.Sdk.Locale//${version}\" \\",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "only Platform and Sdk were installed before; the other five were left to every consumer run and are most of the ~1.9 GB that made this the single largest download in their build"
+ },
+ {
+  "id": "packaging.flatpak-gl-extra-sibling",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "        \"org.freedesktop.Platform.GL.default//${version}-extra\" \\",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "the `extra` sibling is a SEPARATE ref on the same branch, not a variant of the base one -- resolving GL.default still fetches it, so dropping the row just moves that download back into the consumer's run"
+ },
+ {
+  "id": "packaging.flatpak-codecs-extra-branch",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "        \"org.freedesktop.Platform.codecs-extra//${version}-extra\"",
+  "replace": "        \"org.freedesktop.Platform.codecs-extra//${version}\"",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "codecs-extra (the runtime's FFmpeg, x264 and x265 since 25.08) is published only on the runtime's <ver>-extra branch; ${version} alone names a ref flathub does not have and the install 404s"
+ },
+ {
+  "id": "packaging.flatpak-gl-extra-hyphen",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "        \"org.freedesktop.Platform.GL.default//${version}-extra\" \\",
+  "replace": "        \"org.freedesktop.Platform.GL.default//${version}extra\" \\",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "24.08 spelled the GL sibling <ver>extra; 25.08 and 26.08 publish only <ver>-extra, so the old spelling 404s on every image build"
+ },
+ {
+  "id": "env-knob-default.flatpak-runtimes-on",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "INSTALL_FLATPAK_RUNTIMES=\"${INSTALL_FLATPAK_RUNTIMES:-true}\"",
+  "replace": "INSTALL_FLATPAK_RUNTIMES=\"${INSTALL_FLATPAK_RUNTIMES:-false}\"",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "off by default is what put ZERO refs in the shipped image; the default IS the fix, since no consumer sets this knob"
+ },
+ {
+  "id": "packaging.flatpak-failed-ref-is-diagnosed",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "            || { _flatpak_diagnose_ref \"${ref}\"",
+  "replace": "            || { :",
+  "test": "bash linux/scripts/tests/test-packaging-deps.sh",
+  "why": "a published branch whose extra-data payload would not download and a branch that does not exist read identically as 'did not install'; the remote is the only thing that tells them apart"
+ },
+ {
+  "id": "lib.packaging-execution-conditional-command",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "    \"$@\" || status=$?",
+  "replace": "    \"$@\"; status=$?",
+  "test": "bash linux/scripts/tests/test-packaging-execution.sh",
+  "why": "Commands retain their original conditional execution context, including internal failures before their final status."
+ },
+ {
+  "id": "lib.packaging-execution-success-fastpath",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "    if [ \"$status\" -eq 0 ]; then return 0; fi",
+  "replace": "    if [ \"$status\" -ne 0 ]; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-packaging-execution.sh",
+  "why": "A failed command must reach its independent failure policy and a successful command must not invoke fallback."
+ },
+ {
+  "id": "lib.packaging-execution-argv-preserved",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "    \"$_pe_failure_handler\" \"$status\" \"$@\"",
+  "replace": "    \"$_pe_failure_handler\" \"$status\" \"$*\"",
+  "test": "bash linux/scripts/tests/test-packaging-execution.sh",
+  "why": "Sudo fallback receives the original command and argument boundaries, including whitespace, empty arguments and literal globs."
+ },
+ {
+  "id": "lib.packaging-execution-advisory-mode",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "    if best_effort_mode; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-packaging-execution.sh",
+  "why": "Best-effort packaging steps retain their warning and successful outer verdict after the command fails."
+ },
+ {
+  "id": "lib.packaging-execution-sudo-status",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "        sudo \"$@\"",
+  "replace": "        sudo \"$@\" || true",
+  "test": "bash linux/scripts/tests/test-packaging-execution.sh",
+  "why": "A failed sudo retry preserves its raw status instead of becoming a successful packaging operation."
+ },
+ {
+  "id": "lib.command-callback-scope-failure_handler",
+  "target": "linux/scripts/02-toolchain/packaging-deps.sh",
+  "find": "_packaging_execute() {\n    local _pe_failure_handler=\"$1\" status=0\n    shift\n    \"$@\" || status=$?\n    if [ \"$status\" -eq 0 ]; then return 0; fi\n    \"$_pe_failure_handler\" \"$status\" \"$@\"\n}",
+  "replace": "_packaging_execute() {\n    local failure_handler=\"$1\" status=0\n    shift\n    \"$@\" || status=$?\n    if [ \"$status\" -eq 0 ]; then return 0; fi\n    \"$failure_handler\" \"$status\" \"$@\"\n}",
+  "test": "bash linux/scripts/tests/test-command-callback-scope.sh",
+  "why": "Actual wheel and packaging caller command functions retain user failure_handler configuration from global and caller-local scope."
+ }
+]

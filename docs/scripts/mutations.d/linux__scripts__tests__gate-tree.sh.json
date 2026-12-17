@@ -1,0 +1,58 @@
+[
+ {
+  "id": "gate-fixture.plants-the-subject",
+  "target": "linux/scripts/tests/gate-tree.sh",
+  "find": "  printf '%s\\n' \"${subject}\" > \"${dir}/linux/scripts/subject.sh\"",
+  "replace": "  : > \"${dir}/linux/scripts/subject.sh\"",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k defs",
+  "why": "one helper now plants the subject for two gate suites; a fixture that writes an EMPTY subject.sh makes every case in both pass against nothing -- exactly the vacuous-fixture failure this manifest exists to catch"
+ },
+ {
+  "id": "gate-fixture.plants-the-allow",
+  "target": "linux/scripts/tests/gate-tree.sh",
+  "find": "  [ -z \"${allow}\" ] || printf '%s\\n' \"${allow}\" > \"${dir}/linux/scripts/${allow_name}\"",
+  "replace": "  [ -n \"${allow}\" ] || printf '%s\\n' \"${allow}\" > \"${dir}/linux/scripts/${allow_name}\"",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "the shared fixture's allow arm inverted: every freeze case would then run with no allow file present and every allow-file assertion would prove nothing. Split across the other suite on purpose so both consumers of the shared helper carry a live mutation"
+ },
+ {
+  "id": "lib.copied-gate-freeze-truncates",
+  "target": "linux/scripts/tests/gate-tree.sh",
+  "find": "> \"$allow_file\"",
+  "replace": ">> \"$allow_file\"",
+  "test": "bash linux/scripts/tests/test-copied-gate-fixture.sh",
+  "why": "rewriting fixture freezes must drop old rows rather than retain stale exceptions"
+ },
+ {
+  "id": "lib.copied-gate-freeze-retains-all-rows",
+  "target": "linux/scripts/tests/gate-tree.sh",
+  "find": "printf '%s\\n' \"$@\" > \"$allow_file\"",
+  "replace": "printf '%s\\n' \"$1\" > \"$allow_file\"",
+  "test": "bash linux/scripts/tests/test-copied-gate-fixture.sh",
+  "why": "the shared freeze writer must preserve every requested row and its separators"
+ },
+ {
+  "id": "lib.copied-gate-argv-boundaries",
+  "target": "linux/scripts/tests/gate-tree.sh",
+  "find": "\"$tree/$relative_gate\" \"$@\"",
+  "replace": "\"$tree/$relative_gate\" $*",
+  "test": "bash linux/scripts/tests/test-copied-gate-fixture.sh",
+  "why": "copied-gate execution must retain whitespace inside one argument"
+ },
+ {
+  "id": "lib.copied-gate-stderr-capture",
+  "target": "linux/scripts/tests/gate-tree.sh",
+  "find": "  t_out \"$interpreter\" \"$tree/$relative_gate\" \"$@\"",
+  "replace": "  \"$interpreter\" \"$tree/$relative_gate\" \"$@\"",
+  "test": "bash linux/scripts/tests/test-copied-gate-fixture.sh",
+  "why": "gate diagnostics on stderr must stay in captured output"
+ },
+ {
+  "id": "lib.copied-gate-failure-verdict",
+  "target": "linux/scripts/tests/gate-tree.sh",
+  "find": "  t_out \"$interpreter\" \"$tree/$relative_gate\" \"$@\"",
+  "replace": "  t_out \"$interpreter\" \"$tree/$relative_gate\" \"$@\" || true",
+  "test": "bash linux/scripts/tests/test-copied-gate-fixture.sh",
+  "why": "a copied gate failure must propagate rather than produce an advisory pass"
+ }
+]

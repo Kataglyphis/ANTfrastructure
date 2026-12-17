@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.proof-source-windows-skips",
+  "target": "linux/scripts/source_ci/windows.py",
+  "find": "(\"Failed\", \"Skipped\", \"Broken\", \"CoverageFailures\")",
+  "replace": "(\"Failed\", \"Broken\", \"CoverageFailures\")",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "a formally passed summary must not hide skipped native tests"
+ },
+ {
+  "id": "lib.proof-source-windows-policy",
+  "target": "linux/scripts/source_ci/windows.py",
+  "find": "require(old == new, \"Previously audited",
+  "replace": "require(True, \"Previously audited",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "a prior coverage baseline cannot certify a changed policy"
+ },
+ {
+  "id": "lib.proof-source-windows-bytes",
+  "target": "linux/scripts/source_ci/windows.py",
+  "find": "digest == artifact[\"digest\"] and args.zip.stat().st_size == artifact[\"size_in_bytes\"]",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "a valid modified ZIP must still fail its published digest and size"
+ },
+ {
+  "id": "lib.proof-source-windows-xml",
+  "target": "linux/scripts/source_ci/windows.py",
+  "find": "xml.tag == \"coverage\" and valid > 0 and 0 < covered <= valid and abs(covered / valid - float(xml.attrib[\"line-rate\"])) < 1e-6",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "native XML coverage must contain a nonzero consistent result"
+ }
+]

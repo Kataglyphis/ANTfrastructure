@@ -1,0 +1,890 @@
+[
+ {
+  "id": "probe.all-parts-concatenated",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  _probe_advertised\n  _probe_actual_versions\n  _probe_venv_inventory\n  _probe_elf_and_sonames\n",
+  "replace": "  _probe_advertised\n  _probe_actual_versions\n  _probe_venv_inventory\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a dropped section leaves its printfs in the file, so no other gate notices"
+ },
+ {
+  "id": "boot.discriminating-assertion",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  elif ! grep -q \"gstma=yes\" <<<\"${out}\"; then",
+  "replace": "  elif ! grep -q \"gst=set\" <<<\"${out}\"; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the image ENV sets GST_PLUGIN_PATH, so gst=set answers yes without the entrypoint"
+ },
+ {
+  "id": "boot.vulkan-arch-neutral",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  elif ! grep -q \"vkarch=neutral\" <<<\"${out}\"; then",
+  "replace": "  elif ! grep -q \"vkarch=\" <<<\"${out}\"; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "setup-env.sh pins every Vulkan variable to /opt/vulkan/<ver>/<arch>, and the probe line exists either way (CON48)"
+ },
+ {
+  "id": "boot.vulkan-sourced",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  elif ! grep -q \"vkadd=yes\" <<<\"${out}\"; then",
+  "replace": "  elif ! grep -q \"vkadd=\" <<<\"${out}\"; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the image ENV sets VULKAN_SDK, so only VK_ADD_LAYER_PATH proves the entrypoint sourced setup-env.sh"
+ },
+ {
+  "id": "probe.genai-flavour-count",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    onnxruntime-genai) grep -cE '^onnxruntime-genai(-[a-z0-9-]+)?$' <<<\"${names}\" || true ;;",
+  "replace": "    onnxruntime-genai) grep -cxF -- \"${want}\" <<<\"${names}\" || true ;;",
+  "test": "bash linux/scripts/tests/test-smoke-genai-flavour.sh",
+  "why": "the census purges the lock's PyPI onnxruntime-genai, so an nvidia image carries only the flavoured chain GenAI; an exact name fails ARCH-PARITY and VENV-SET there"
+ },
+ {
+  "id": "probe.genai-flavour-anchored",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    onnxruntime-genai) grep -cE '^onnxruntime-genai(-[a-z0-9-]+)?$' <<<\"${names}\" || true ;;",
+  "replace": "    onnxruntime-genai) grep -cE '^onnxruntime-genai' <<<\"${names}\" || true ;;",
+  "test": "bash linux/scripts/tests/test-smoke-genai-flavour.sh",
+  "why": "a lookalike name (onnxruntime-genaix) is not a GenAI flavour and must not satisfy the gate"
+ },
+ {
+  "id": "probe.pkg-count-exact-elsewhere",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    *)                 grep -cxF -- \"${want}\" <<<\"${names}\" || true ;;",
+  "replace": "    *)                 grep -cF -- \"${want}\" <<<\"${names}\" || true ;;",
+  "test": "bash linux/scripts/tests/test-smoke-genai-flavour.sh",
+  "why": "only GenAI has flavours: torch_tensorrt is not torch and pandas-stubs is not pandas"
+ },
+ {
+  "id": "probe.parity-uses-pkg-count",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "        *)             present=\"$(_pkg_count \"${want}\" \"${wheels}\")\" ;;",
+  "replace": "        *)             present=\"$(printf '%s\n' \"${wheels}\"   | grep -cxF -- \"${want}\" || true)\" ;;",
+  "test": "bash linux/scripts/tests/test-smoke-genai-flavour.sh",
+  "why": "ARCH-PARITY must use the flavour-aware match, or every nvidia image reports onnxruntime_genai missing"
+ },
+ {
+  "id": "probe.venvset-uses-pkg-count",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      if [ \"$(_pkg_count \"${r}\" \"${pkgs}\")\" -gt 0 ]; then",
+  "replace": "      if printf '%s\n' \"${pkgs}\" | grep -qxF -- \"${r}\"; then",
+  "test": "bash linux/scripts/tests/test-smoke-genai-flavour.sh",
+  "why": "VENV-SET must use the flavour-aware match, or every nvidia image reports MISS ml-ai onnxruntime-genai"
+ },
+ {
+  "id": "probe.venv-metadata-error-fatal",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  status=\"$(printf '%s\\n' \"${_SHIPPED_TRUTH_PROBE}\" | sed -n 's/^VENV ERROR /ERROR /p' | head -1)\"",
+  "replace": "  status=\"\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a failed or malformed metadata probe must fail VENV-SET instead of passing with discarded requirement edges"
+ },
+ {
+  "id": "rust.smoke-host-triple",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "elif ! grep -qF -- \"-${triple}\" <<<\"${out}\"; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "without the host-triple read the smoke is the ADV/HAVE table again: a rustc that happens to run (QEMU host binaries, a future amd64 loader in the image) passes as native"
+ },
+ {
+  "id": "flutter.smoke-offline",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "out=\"$(_rt_run_optional --network none bash -lc '[ -x /opt/flutter/bin/flutter ]",
+  "replace": "out=\"$(_rt_run_optional bash -lc '[ -x /opt/flutter/bin/flutter ]",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "online, a bare SDK bootstraps itself during the smoke and passes; the shipped property is that it works without a network"
+ },
+ {
+  "id": "flutter.smoke-dart-arch",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "elif ! grep -qF \"${machine}\" <<<\"${out}\"; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an x86-64 Dart SDK in the arm64 image executes natively on this host, so running flutter proves nothing about the arch; only the ELF machine does"
+ },
+ {
+  "id": "probe.advert-unset-fatal",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "printf 'UNSET %s\\n' \"${key}\"",
+  "replace": "printf 'SKIP %s\\n' \"${key}\"",
+  "test": "bash linux/scripts/tests/test-advertised-keys.sh",
+  "why": "a key the image never advertises must be fatal, not a row that can only ever SKIP -- the hole that hid eleven ARG-only keys"
+ },
+ {
+  "id": "probe.advert-unread-fatal",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "printf 'UNREAD %s %s\\n' \"${key}\" \"${adv}\"",
+  "replace": "printf 'SKIP %s %s\\n' \"${key}\" \"${adv}\"",
+  "test": "bash linux/scripts/tests/test-advertised-keys.sh",
+  "why": "the rust defect's exact shape: rustc --version failed on arm64 for months and this arm reported SKIP"
+ },
+ {
+  "id": "probe.advert-unknown-verb",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    *)      _smoke_unknown_verdict bad advertised-version \"${verb}\" \"${key}\" \"${target_arch}\" \\\n              \" -- a verb no arm handles is a silently dropped row\" ;;",
+  "replace": "      *)      : ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a verb no arm handles is a silently dropped row -- the same class as the SKIP arms themselves"
+ },
+ {
+  "id": "probe.tree-arch-mismatch",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      BAD)     _tree_arch_bad_verdict ;;",
+  "replace": "      BAD)     : ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a builder-arch tree in a foreign image is the whole point of the gate; without this arm it reports OK on the 2 GB x86_64 rustup"
+ },
+ {
+  "id": "probe.tree-arch-machine-word",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "        machine_id = int.from_bytes(head[18:20], order)",
+  "replace": "        machine_id = int.from_bytes(head[16:18], order)",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "reading e_type instead of e_machine makes every tree read the same, so the fixture proves it is the machine word that is read"
+ },
+ {
+  "id": "probe.tree-arch-scan-sentinel",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  _smoke_probe_required marker \"${out}\" TREESCAN_DONE _tree_arch_probe_failure \\\n    \"${target_arch}\" \"${out}\" || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "exit status is not evidence: a scanner that never ran prints nothing, and without the sentinel the gate passes on empty output"
+ },
+ {
+  "id": "probe.tree-arch-arg-default",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      [ -n \"${val}\" ] || val=\"$(sed -n \"s/^ARG ${var}=\\(.*\\)$/\\1/p\" \"${dockerfile}\" | head -1)\"",
+  "replace": "      val=\"\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "ONNXRUNTIME_OUTPUT_DIR/OPENCV_OUTPUT_DIR are ARG-only, so without the Dockerfile default those trees resolve to nothing and the gate would scan and say nothing"
+ },
+ {
+  "id": "probe.tree-arch-relocation",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    /opt/llvm-target) printf '%s' /usr/local/llvm-target ;;",
+  "replace": "    /opt/llvm-target) printf '%s' /opt/llvm-target ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the manifest carries the COPY SOURCE path, which does not exist in the image; the suite reads ALLOWED_RELOCATIONS so the two owners of that fact cannot drift"
+ },
+ {
+  "id": "tree-arch.candidates-first",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "            (first if executable or \".so\" in name else rest).append(path)",
+  "replace": "            rest.append(path)",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "rust-src spends the cap before toolchains/*/bin/rustc: the objects an image EXECUTES must be read first"
+ },
+ {
+  "id": "tree-arch.capped-is-not-a-pass",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      CAPPED)  bad=$((bad + 1))\n               fail \"tree-arch: the walk of ${tree} hit the ${machine}-file cap, so everything past it was never read -- a partial scan is not a pass. Raise RT_TREE_CAP or narrow the tree\" ;;",
+  "replace": "      CAPPED)  : ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a walk that ran out of budget read only part of the tree; reporting that as OK is the silent false green"
+ },
+ {
+  "id": "probe.advert-empty-table-is-vacuous",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  if [ \"${ok}\" -eq 0 ] && [ \"${bad}\" -eq 0 ] && [ -n \"${empty_failure}\" ]; then fail \"${empty_failure}\"; fi",
+  "replace": "  if false; then fail \"${empty_failure}\"; fi",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a gate whose key list came back empty asserted nothing; printing PASS for it is the hole the gate exists to close"
+ },
+ {
+  "id": "flutter.smoke-sdk-writable",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "for d in /opt/flutter/bin/cache /opt/flutter/packages/flutter_tools/.dart_tool; do [ -w \"$d\" ] || printf \"UNWRITABLE %s\\n\" \"$d\"; done; ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "without the writability question the gate is back to proving flutter RUNS -- which it did, green, all through the ship in which flutter pub get could not open flutter_tools/.dart_tool/package_config.json"
+ },
+ {
+  "id": "flutter.smoke-root-owned",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "find /opt/flutter ! -user \"$(id -u)\" -printf \"FOREIGN %p\\n\" 2>/dev/null | head -3",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the 34 root-owned git internals write nothing today but are the same root-after-chown defect one command away from .dart_tool; only an ownership sweep of the whole SDK sees them"
+ },
+ {
+  "id": "probe.contract-real-write",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  if [ -n \"$2\" ] && [ -d \"$2\" ] && : > \"${_t}\" 2>/dev/null; then",
+  "replace": "  if [ -n \"$2\" ]; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a set variable is not a writable directory; the probe must actually create and remove a file, because access(2) answers yes for root and says nothing about a read-only overlay layer"
+ },
+ {
+  "id": "probe.contract-w-does-not-create",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  if [ -n \"$2\" ] && [ -d \"$2\" ] && : > \"${_t}\" 2>/dev/null; then",
+  "replace": "  if [ -n \"$2\" ] && mkdir -p \"$2\" 2>/dev/null && : > \"${_t}\" 2>/dev/null; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a probe that mkdir's its own target answers writable for a directory the consumer's [ -w ] calls false -- green here, red there"
+ },
+ {
+  "id": "probe.contract-gate-is-called",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_consumer_contract \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the gate can be perfect and never run: the call list is the other half of the guarantee"
+ },
+ {
+  "id": "probe.jdk-row-asserted",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "dropping the row ships an Android SDK with no JDK again: Gradle stops the whole lane and the gate says nothing"
+ },
+ {
+  "id": "probe.appimagetool-row-asserted",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "dropping the row lets an unreadable appimagetool ship again and the gate says nothing"
+ },
+ {
+  "id": "probe.flatpak-row-asserted",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner flatpak-runtimes appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": "_CONSUMER_CONTRACT_ROWS=\"ccache-dir sccache-dir rustup-tmp cargo-home android-home jdk appimagetool dart-tool flutter-owner appimage-runtime web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "dropping the row from the list is how a contract stops being asserted without anything looking broken: the gate still passes, and the seven missing runtimes cost every consumer run ~1.9 GB again"
+ },
+ {
+  "id": "tree-arch.cross-payload-exempt",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "            if _cross_payload(path):\n                continue",
+  "replace": "            if False:\n                continue",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a cross toolchain ships target runtimes by design; asserting them fails every correct cross image"
+ },
+ {
+  "id": "tree-arch.exemption-is-narrow",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "CROSS_PAYLOAD = (\n    \"/lib/rustlib/\",              # rustup: per-target std, one dir per --target\n    \"/lib/clang/\",                # clang: multilib sanitizer/builtins runtimes\n    \"/lib/gcc/\",                  # gcc: per-target crt objects, one dir per triple\n)",
+  "replace": "CROSS_PAYLOAD = (\"/\",)",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the exemption must cover the target payload and nothing else: widened to the whole tree it hides the builder-arch rustc HT1 exists for"
+ },
+ {
+  "id": "tree-arch.hexagon-skels-are-dsp-payload",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "-linux-[a-z0-9]+/|/hexagon-v[0-9]+/\")",
+  "replace": "-linux-[a-z0-9]+/\")",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "without the hexagon-v*/ filter the 107 QDSP6 skels of the QNN HTP backend red every arm64 runtime-image smoke"
+ },
+ {
+  "id": "tree-arch.hexagon-filter-is-narrow",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "-linux-[a-z0-9]+/|/hexagon-v[0-9]+/\")",
+  "replace": "-linux-[a-z0-9]+/|/\")",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the DSP exemption must cover the skeleton dirs and nothing else: widened, it hides a builder-arch object anywhere in the tree"
+ },
+ {
+  "id": "runtime-smoke.nvidia-gst-plugins-recorded",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "_PARITY_GST_KNOWN_BROKEN=\"amd64:libgstnvunixfd.so amd64:libgstnvvideo4linux2.so amd64:libgstnvvideoconvert.so amd64:libgstnvvideosinks.so arm64:libgstnvvideoconvert.so\"",
+  "replace": "_PARITY_GST_KNOWN_BROKEN=\"\"",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "unrecorded, the five NVIDIA gst plugins that need the driver's libcuda.so.1 warn as new drift on every nvidia runtime-image smoke"
+ },
+ {
+  "id": "tree-arch.frozen-table-empty",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "_RT_TREE_ARCH_FROZEN=\"\"",
+  "replace": "_RT_TREE_ARCH_FROZEN=\"arm64:/usr/local/llvm-target:X86-64:5\"",
+  "test": "bash linux/scripts/tests/test-llvm-target-prefix.sh",
+  "why": "the freeze list only ratchets down; a row that outlives its defect turns the gate's loudest arm into a note"
+ },
+ {
+  "id": "tree-arch.frozen-key-is-per-arch",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    case \"${entry}\" in \"${key}:\"*) printf '%s' \"${entry##*:}\"; return 0 ;; esac",
+  "replace": "    case \"${entry}\" in *) printf '%s' \"${entry##*:}\"; return 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-llvm-target-prefix.sh",
+  "why": "a freeze is <arch>:<tree>:<machine>:<count>; matched loosely, one arch's known finding silently waives the same tree on the other two"
+ },
+ {
+  "id": "tree-arch.machine-label-one-word",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "EM = {3: \"Intel-80386\"",
+  "replace": "EM = {3: \"Intel 80386\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the verdict is read with `read -r verb tree machine count sample`; a space in the label ate the count column in the 2026-09-04 run and would stop the frozen lookup matching"
+ },
+ {
+  "id": "smoke.check-flutter-riscv64-early-return",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  echo \"--- Functional: flutter SDK ---\"\n",
+  "replace": "  echo \"--- Functional: flutter SDK ---\"\n  if [ \"${target_arch}\" = \"riscv64\" ]; then\n    if _rt_run bash -lc 'command -v flutter >/dev/null 2>&1'; then\n      fail \"flutter present on riscv64: the image must not advertise it\"\n    else\n      pass \"flutter honestly absent on riscv64 (upstream unsupported)\"\n    fi\n    echo \"\"\n    return 0\n  fi\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the riscv64 arm returned early, so an SDK that was absent passed; the probe must fail it"
+ },
+ {
+  "id": "smoke.check-flutter-riscv64-pin-any-commit",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    if [ -n \"${pin}\" ] && grep -qF -- \"${pin}\" <<<\"${out}\"; then pin_ok=1; fi\n",
+  "replace": "    pin_ok=1\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an SDK at any commit passed the riscv64 pin, so a stale or foreign checkout would ship green"
+ },
+ {
+  "id": "probe.tree-arch-vulkan-narrowing-returns",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    /opt/llvm-target) printf '%s' /usr/local/llvm-target ;;",
+  "replace": "    /opt/vulkan)      printf '%s' /opt/vulkan/active ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "re-adding a /opt/vulkan arm to _rt_tree_probe_path restores the exemption HT5 removed -- the whole-tree walk is what turns 1 317 hidden X86-64 objects into a failure -- and dropping the llvm-target relocation at the same time breaks the arm the parity gate co-owns"
+ },
+ {
+  "id": "probe.vulkan-loader-path-asserted",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "        /opt/vulkan/*) echo \"  OK  libvulkan.so.1 loads from ${_vk_lib} (${target_arch})\" ;;",
+  "replace": "        *) echo \"  OK  libvulkan.so.1 loads from ${_vk_lib} (${target_arch})\" ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "Ubuntu's multiarch libvulkan.so.1 is in every image, so without the path arm a prune that removed the prefix the image actually runs still passes the load test on the distro loader -- the exact silent pass the tree-arch NOELF note leaves open"
+ },
+ {
+  "id": "probe.vulkan-loader-path-parsed",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  printf '%s' \"${1}\" | sed -n 's/^VKLIB //p' | head -1",
+  "replace": "  printf '%s' \"\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a reader that returns nothing sends every run down the non-fatal WARN arm, so the gate reports 'no path' forever and the assertion it exists to make never runs"
+ },
+ {
+  "id": "probe.ort-crate-env-row",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": " web-lane-tools ort-crate-env chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": " web-lane-tools chrome android-emulator cargo-qa-tools free-threaded-python lint-tools uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "G3 on the shipped Linux image: the row is the assertion"
+ },
+ {
+  "id": "probe.ort-crate-env-probe-spliced",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  _consumer_ort_env_probe; _consumer_test_runtimes_probe; _consumer_gnu_time_probe; _consumer_image_tools_probe; _consumer_app_tools_probe; printf '%s\\n' 'echo CCPROBE_DONE'",
+  "replace": "  _consumer_test_runtimes_probe; _consumer_gnu_time_probe; _consumer_image_tools_probe; _consumer_app_tools_probe; printf '%s\\n' 'echo CCPROBE_DONE'",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the facts must reach the probe the image runs"
+ },
+ {
+  "id": "probe.ort-crate-env-set-marker",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "\"${ORT_LIB_PATH-<unset>}\" \"${CARGO_NET_OFFLINE-<unset>}\"",
+  "replace": "\"${ORT_LIB_PATH:-<unset>}\" \"${CARGO_NET_OFFLINE:-<unset>}\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "only ${X-...} tells an unset variable from an empty one; ${X:-...} reads both as unset"
+ },
+ {
+  "id": "probe.consumer-verdict-verb-is-readable",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    ''|0|no) printf 'BAD %s absent' \"${row}\" ;;",
+  "replace": "    ''|0|no) printf 'FAIL %s absent' \"${row}\" ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "check_consumer_contract reads `verb row rest` through a case list of OK/EXEMPT/BAD/STALE/NOFACT/ASSERTED; any other verb falls to the catch-all and the row is reported as silently dropped. Emitting FAIL turned three healthy rows into one gate failure on 2026-09-06 and cost a whole runtime lane"
+ },
+ {
+  "id": "probe.vk-toolset-floor-below-fails",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  if [ \"${have}\" -lt \"${floor}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a prefix can keep every REQUIRED name and still lose tools; the frozen floor is the only thing that notices, and 2-of-52 is what that looks like"
+ },
+ {
+  "id": "probe.vk-toolset-frozen-row-required",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      fail \"no _VK_TOOLSET_FROZEN row for ${target_arch}",
+  "replace": "      echo \"  WARN no _VK_TOOLSET_FROZEN row for ${target_arch}",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an arch with no frozen row would inherit silence -- exactly the shape that let the foreign prefixes ship unasserted"
+ },
+ {
+  "id": "probe.vk-layer-manifest-is-fatal",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      || fail \"no validation layer manifest in the ${target_arch} SDK prefix",
+  "replace": "      || echo \"  WARN no validation layer manifest in the ${target_arch} SDK prefix",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the layers are what the foreign-arch SDK exercise was for; as a WARN their loss is invisible in a green run"
+ },
+ {
+  "id": "probe.llvm-target-startable-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_llvm_target_startable \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a gate main() never calls is the shape this repo keeps finding: liblldb shipped 3 unstartable binaries past every green run"
+ },
+ {
+  "id": "probe.llvm-target-broken-is-fatal",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    elif [ \"${broken:-1}\" -gt 0 ]; then",
+  "replace": "    elif false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the sdk stage resolved these sonames against the BUILDER's ldconfig cache; a binary that cannot start in the shipped image is a defect, not a warning"
+ },
+ {
+  "id": "probe.llvm-target-empty-walk-is-not-clean",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    if [ -z \"${total}\" ]; then\n      fail \"the ${target_arch} llvm-target walk printed no COUNT",
+  "replace": "    if false; then\n      fail \"the ${target_arch} llvm-target walk printed no COUNT",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a probe that never ran prints no COUNT, and without this arm that reads exactly like a prefix with zero broken binaries"
+ },
+ {
+  "id": "ort-census.smoke-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_ort_census \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the runtime smoke must run the census"
+ },
+ {
+  "id": "ort-census.smoke-fail-arm",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      *) bad=$((bad + 1)); fail \"ORT census:",
+  "replace": "      *) : \"ORT census:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "every non-EXEMPT verdict fails the smoke"
+ },
+ {
+  "id": "native-gcc-san.native-only-run",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "if [ \"${target_arch}\" = \"$(smoke_host_arch)\" ]; then _san_run=1; fi",
+  "replace": "if [ \"${target_arch}\" != \"$(smoke_host_arch)\" ]; then _san_run=1; fi",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "ASan must run natively only, never under qemu"
+ },
+ {
+  "id": "native-gcc-san.battery-run-gate",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "if [ \"$SAN_RUN\" = 1 ]; then",
+  "replace": "if [ \"$SAN_RUN\" = 0 ]; then",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the in-container RUN follows SAN_RUN: natively always, under qemu never"
+ },
+ {
+  "id": "native-gcc-san.battery-run-report",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "report \"C++ sanitizer RUN (native)\" $?",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "a failing sanitized RUN must fail the battery"
+ },
+ {
+  "id": "native-gcc-san.battery-flags",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "{ \"$cxx\" -O1 -fsanitize=address,undefined \"$d/s.cpp\"",
+  "replace": "{ \"$cxx\" -O1 \"$d/s.cpp\"",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the battery must compile and link with -fsanitize=address,undefined"
+ },
+ {
+  "id": "native-gcc-san.battery-header",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "printf \"#include <sanitizer/common_interface_defs.h>\\nalignas(8)",
+  "replace": "printf \"alignas(8)",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the battery TU must include the header the arm64 image lacked"
+ },
+ {
+  "id": "native-gcc-san.battery-ubsan-call",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "return (8>>c)==4?0:1;",
+  "replace": "return (c<<3)==8?0:1;",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "a constant shift exponent makes no UBSan call under C++20, so an --as-needed link drops libubsan"
+ },
+ {
+  "id": "native-gcc-san.battery-leaks",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "{ ASAN_OPTIONS=detect_leaks=0 \"$d/s\" 2>\"$d/e\"; }",
+  "replace": "{ \"$d/s\" 2>\"$d/e\"; }",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the RUN must turn LSan off: it needs ptrace, which a container may not allow"
+ },
+ {
+  "id": "native-gcc-san.battery-bare-c",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "{ env -u LIBRARY_PATH \"$cc\"",
+  "replace": "{ \"$cc\"",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the image's LIBRARY_PATH hid riscv64's missing -lgcc_s_asneeded from every other C case"
+ },
+ {
+  "id": "native-gcc-san.battery-bare-cxx",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "{ env -u LIBRARY_PATH \"$cxx\"",
+  "replace": "{ \"$cxx\"",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "a C++ link without LIBRARY_PATH must be proven too"
+ },
+ {
+  "id": "probe.vulkan-wsi-verdict-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      _vk_wsi_verdict \"${_vk_out}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "CON41: the WSI verdict is unreachable unless check_vulkan_loader calls it, and then a WSI-less loader ships green on every arch again"
+ },
+ {
+  "id": "probe.vulkan-wsi-required-set",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "_VK_WSI_REQUIRED=\"VK_KHR_surface VK_KHR_xcb_surface VK_KHR_xlib_surface VK_KHR_wayland_surface\"",
+  "replace": "_VK_WSI_REQUIRED=\"VK_KHR_surface\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "VK_KHR_surface alone is exactly what the WSI-less arm64/riscv64 loader listed; the platform surfaces are the assertion"
+ },
+ {
+  "id": "probe.vulkan-wsi-empty-list-fails",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    fail \"the ${2} Vulkan loader listed no instance extensions, so its window-system support is unproven\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a probe that printed no VKEXT line must not pass vacuously"
+ },
+ {
+  "id": "probe.vulkan-wsi-whole-word",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    case \" ${exts} \" in *\" ${e} \"*) ;; *) missing=\"${missing} ${e}\" ;; esac",
+  "replace": "    case \" ${exts} \" in *\" ${e}\"*) ;; *) missing=\"${missing} ${e}\" ;; esac",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "VK_KHR_surface_maintenance1 is listed by every loader, WSI or not; a prefix match would accept it as VK_KHR_surface"
+ },
+ {
+  "id": "packaging.gtk4-contract-row-listed",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": " uv-cache-seed gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": " uv-cache-seed gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "the shipped-image smoke would never check GTK 4 as uid 1001 (CON129)"
+ },
+ {
+  "id": "probe.gnu-time-row-listed",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": " gtk4-dev gnu-time auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "replace": " gtk4-dev auditwheel rust-codegen slangc vulkan-dev googletest playwright appimage-inspect libsecret mingw flet-build flet-client esp32\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "without the row the shipped-image smoke never runs /usr/bin/time -v as the image user"
+ },
+ {
+  "id": "probe.gnu-time-probe-spliced",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "_consumer_test_runtimes_probe; _consumer_gnu_time_probe; _consumer_image_tools_probe; _consumer_app_tools_probe; printf",
+  "replace": "_consumer_test_runtimes_probe; _consumer_image_tools_probe; _consumer_app_tools_probe; printf",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the fact must reach the probe the image runs, or every run is NOFACT"
+ },
+ {
+  "id": "lavapipe-width.smoke-width",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    if [ \"${width}\" != 256 ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-lavapipe-vector-width.sh",
+  "why": "an image without the variable must fail even where the CPU default hides it"
+ },
+ {
+  "id": "lavapipe-width.smoke-subgroup",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    elif [ \"${sub}\" != 8 ]; then",
+  "replace": "    elif false; then",
+  "test": "bash linux/scripts/tests/test-lavapipe-vector-width.sh",
+  "why": "4-lane subgroups are the cause; the knob alone is not proof"
+ },
+ {
+  "id": "lavapipe-width.smoke-no-icd",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      fail \"lavapipe's ICD (lvp_icd.json) is missing",
+  "replace": "      pass \"lavapipe's ICD (lvp_icd.json) is missing",
+  "test": "bash linux/scripts/tests/test-lavapipe-vector-width.sh",
+  "why": "no lavapipe means nothing was measured"
+ },
+ {
+  "id": "lavapipe-width.smoke-called",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_lavapipe_subgroup \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lavapipe-vector-width.sh",
+  "why": "an uncalled check guards nothing"
+ },
+ {
+  "id": "gst-blacklist.undocumented",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      undocumented=\"${undocumented} ${p}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-gst-validate-ssim.sh",
+  "why": "libgstvalidatessim.so sat blacklisted in :latest with the plugin-health check green"
+ },
+ {
+  "id": "gst-blacklist.unreadable",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "GST_BLACKLIST_DONE fail \\\n    \"the GStreamer registry blacklist could not be read",
+  "replace": "GST_BLACKLIST_DONE pass \\\n    \"the GStreamer registry blacklist could not be read",
+  "test": "bash linux/scripts/tests/test-gst-validate-ssim.sh",
+  "why": "an unread blacklist is not an empty one"
+ },
+ {
+  "id": "gst-blacklist.parse",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "/BLACKLISTED \\1/p\"",
+  "replace": "/LISTED \\1/p\"",
+  "test": "bash linux/scripts/tests/test-gst-validate-ssim.sh",
+  "why": "the probe must turn gst-inspect-1.0 -b's list into BLACKLISTED lines"
+ },
+ {
+  "id": "gst-blacklist.called",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    _gst_check_stale_exceptions \"${target_arch}\" \"${failed}\" \"${_gtk4_wl}\"\n    _gst_check_blacklist \"${target_arch}\"\n",
+  "replace": "    _gst_check_stale_exceptions \"${target_arch}\" \"${failed}\" \"${_gtk4_wl}\"\n",
+  "test": "bash linux/scripts/tests/test-gst-validate-ssim.sh",
+  "why": "the plugin-health check must fail on a blacklisted plugin, not only warn"
+ },
+ {
+  "id": "gst-blacklist.called-early",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      fi\n      _gst_check_blacklist \"${target_arch}\"\n",
+  "replace": "      fi\n",
+  "test": "bash linux/scripts/tests/test-gst-validate-ssim.sh",
+  "why": "a scanner pass that did not finish must not skip the blacklist"
+ },
+ {
+  "id": "gst-validate-ssim.frames",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    elif [ \"${frames:-0}\" -ge 1 ] 2>/dev/null; then",
+  "replace": "    elif true; then",
+  "test": "bash linux/scripts/tests/test-gst-validate-ssim.sh",
+  "why": "the SSIM override must write frames under gst-validate"
+ },
+ {
+  "id": "gst-validate-ssim.amd64-ships",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "        fail \"gst-validate-1.0 is missing from the amd64 image",
+  "replace": "        pass \"gst-validate-1.0 is missing from the amd64 image",
+  "test": "bash linux/scripts/tests/test-gst-validate-ssim.sh",
+  "why": "amd64 builds gst-devtools natively, so its absence is a regression"
+ },
+ {
+  "id": "no-libunwind.smoke-hits",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    if [ -n \"${hits}\" ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-no-libunwind.sh",
+  "why": "a shipped file that needs libunwind.so.8 must fail the image"
+ },
+ {
+  "id": "no-libunwind.smoke-done",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    _smoke_probe_required marker \"${out}\" UNWIND_SCAN_DONE fail \\\n      \"the libunwind scan did not complete in the ${target_arch} image: $(printf '%s\\n' \"${out}\" | tail -1)\" || return 0",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-no-libunwind.sh",
+  "why": "an unfinished scan is not a clean one"
+ },
+ {
+  "id": "no-libunwind.smoke-empty",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    elif ! [ \"${scanned:-0}\" -ge 1 ] 2>/dev/null; then",
+  "replace": "    elif false; then",
+  "test": "bash linux/scripts/tests/test-no-libunwind.sh",
+  "why": "a scan that read nothing proves nothing"
+ },
+ {
+  "id": "no-libunwind.smoke-called",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_no_libunwind_closure \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-no-libunwind.sh",
+  "why": "an uncalled check guards nothing"
+ },
+ {
+  "id": "chrome-emulator.smoke-headless",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "printf 'BAD %s headless chrome rendered no page as the image user'",
+  "replace": "printf 'OK %s headless chrome rendered no page as the image user'",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the runtime smoke must fail an image whose browser cannot render as uid 1001"
+ },
+ {
+  "id": "chrome-emulator.smoke-emulator-image",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  _consumer_version_matches \"${row}\" \"${got}\" \"${img}\" 'system image' none || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a system image off the pin must fail the row, not pass it"
+ },
+ {
+  "id": "probe.tree-arch-free-threaded-relocation",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    /opt/python-cross-ft/*/opt/python-freethreaded) printf '%s' /opt/python-freethreaded ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the manifest names the per-arch COPY source with a ${TARGET_ARCH:-...} the resolver cannot expand; without the relocation the tree-arch gate fails as UNRESOLVED or scans a path that is not in the image"
+ },
+ {
+  "id": "probe.ft-store-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_free_threaded_wheels \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "the shipped store would never be graded"
+ },
+ {
+  "id": "probe.gst-scan-marker-pipefail",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    if ! grep -q '^GST_SCAN_DONE$' <<< \"${scan}\"; then",
+  "replace": "    if ! printf '%s\\n' \"${scan}\" | grep -q '^GST_SCAN_DONE$'; then",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "a large trailing scanner transcript must not turn a completed scan into UNKNOWN under pipefail"
+ },
+ {
+  "id": "probe.gst-scan-absent-pipefail",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "      if grep -q '^GST_SCAN_ABSENT$' <<< \"${scan}\"; then",
+  "replace": "      if printf '%s\\n' \"${scan}\" | grep -q '^GST_SCAN_ABSENT$'; then",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "a large trailing scanner transcript must not hide the absent-tool marker under pipefail"
+ },
+ {
+  "id": "lib.runtime-probe-environment",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "_rt_run -e \"${variable}=${program}\" bash -lc \"${command}\"",
+  "replace": "_rt_run -e \"${variable}=\" bash -lc \"${command}\"",
+  "test": "bash linux/scripts/tests/test-runtime-probe-transport.sh",
+  "why": "probe scripts must cross the image environment boundary unchanged"
+ },
+ {
+  "id": "lib.runtime-probe-empty-marker",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "then echo \"%s\"; exit 4; fi",
+  "replace": "then echo \"mutated-%s\"; exit 4; fi",
+  "test": "bash linux/scripts/tests/test-runtime-probe-transport.sh",
+  "why": "empty probe transport preserves discriminating per-probe markers instead of silent stdin success"
+ },
+ {
+  "id": "lib.runtime-config-property",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": ".get('$1','')",
+  "replace": ".get('WorkingDir','')",
+  "test": "bash linux/scripts/tests/test-runtime-probe-transport.sh",
+  "why": "metadata reads must use the requested Config field; entrypoint and image USER are required independently of WORKDIR"
+ },
+ {
+  "id": "lib.runtime-config-missing-verdict",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  else\n    \"$3\" \"$4\"\n  fi\n  echo \"\"\n}",
+  "replace": "  else\n    echo \"$4\"\n  fi\n  echo \"\"\n}",
+  "test": "bash linux/scripts/tests/test-runtime-probe-transport.sh",
+  "why": "missing ENTRYPOINT must increment failures while missing WORKDIR and VOLUME remain informational"
+ },
+ {
+  "id": "lib.consumer-required-facts-first-match",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  printf '%s\\n' \"$1\" | sed -n \"s/^$2 $3 //p\" | head -1",
+  "replace": "  printf '%s\\n' \"$1\" | sed -n \"s/^$2 $3 //p\" | tail -1",
+  "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
+  "why": "The first matching report line wins, including an empty first fact followed by a later value."
+ },
+ {
+  "id": "probe.venvset-contract-holds-frontend",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "_VENV_CONTRACT_EXTRAS=\"ml-ai docs frontend\"",
+  "replace": "_VENV_CONTRACT_EXTRAS=\"ml-ai docs\"",
+  "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
+  "why": "VENV-SET must assert the frontend extra's packages on the arches whose markers want them"
+ },
+ {
+  "id": "probe.venvset-frontend-off-riscv64",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    riscv64) printf '%s\\n' \"${_VENV_CONTRACT_EXTRAS/ frontend/}\" ;;",
+  "replace": "    riscv64) printf '%s\\n' \"${_VENV_CONTRACT_EXTRAS}\" ;;",
+  "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
+  "why": "riscv64's markers drop every frontend edge, so asserting the extra there would fail a correct image as NOREQ"
+ },
+ {
+  "id": "probe.webgpu-main-call",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_webgpu_factories \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-webgpu-runtime-transport.sh",
+  "why": "The image smoke must execute the factory gate."
+ },
+ {
+  "id": "amd64-v3.gate-probe-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  _probe_amd64_baseline\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-amd64-isa-gate.sh",
+  "why": "a gate without its probe lines reads NONE on every image"
+ },
+ {
+  "id": "intel-gpu.probe-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "  _probe_intel_gpu_userspace\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "a gate without its probe lines reads NONE on every image"
+ },
+ {
+  "id": "lib.main-reconcile-platform-main-wiring",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_runtime_platform_baselines \"${image_tag}\" \"${target_arch}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "The grouped platform contract must remain executable from main and preserve all three ordered calls,argv and caller failure accounting; fixture checks do not prove an actual image or GPU."
+ },
+ {
+  "id": "smoke.cargo-qa-through-cargo",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "$(cargo \"${_t#cargo-}\" --version",
+  "replace": "$(\"${_t}\" --version",
+  "test": "bash linux/scripts/tests/test-runtime-probe-inputs.sh -k cargo_subcommands",
+  "why": "cargo-mutants rejects --version when called directly, so the probe must ask every tool through cargo"
+ },
+ {
+  "id": "probe.ort-run-path-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_ort_run_paths \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the runtime smoke must run the run-path check"
+ },
+ {
+  "id": "flet-build.client-contract-row-listed",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": " mingw flet-build flet-client esp32\"",
+  "replace": " mingw flet-build esp32\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the shipped image would carry no proof that its client is the pinned Flet on FLUTTER_VERSION"
+ },
+ {
+  "id": "runtime-smoke.soname-multiarch-dir",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": " /opt/gstreamer/lib/multiarch /opt/ffmpeg/lib",
+  "replace": " /opt/ffmpeg/lib",
+  "test": "bash linux/scripts/tests/test-soname-precedence.sh",
+  "why": "amd64's GTK 4 sits in /opt/gstreamer's multiarch dir; a scan of lib alone never sees a distro copy beat it"
+ },
+ {
+  "id": "runtime-smoke.soname-multiarch-read-once",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "done | sort -u); do",
+  "replace": "done); do",
+  "test": "bash linux/scripts/tests/test-soname-precedence.sh",
+  "why": "where multiarch is lib itself, the same sonames would be counted twice"
+ },
+ {
+  "id": "probe.genai-llguidance-wired",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    check_genai_llguidance_absent \"${image_tag}\" \"${target_arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
+  "why": "the runtime smoke must refuse a shared llguidance in the GenAI install"
+ }
+]

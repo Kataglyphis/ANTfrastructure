@@ -1,0 +1,58 @@
+[
+ {
+  "id": "riscv64-cross.llvm-needs-riscv64-backend",
+  "target": "linux/scripts/lib/riscv64-cross.sh",
+  "find": "grep -q -e ' riscv64 '",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "the image's own clang 23 is X86-only and newest; picked for its version, it fails every riscv64 compile with 'No available targets'"
+ },
+ {
+  "id": "riscv64-cross.wrapper-no-unused-arguments",
+  "target": "linux/scripts/lib/riscv64-cross.sh",
+  "find": " --start-no-unused-arguments -fuse-ld=lld",
+  "replace": " -fuse-ld=lld",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "link flags on every compile line warn 'argument unused during compilation', which a -Werror consumer turns into a failed build"
+ },
+ {
+  "id": "riscv64-cross.wrapper-gcc-runtime-dir",
+  "target": "linux/scripts/lib/riscv64-cross.sh",
+  "find": " -L${sysroot}/opt/gcc-16.2.0/lib",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "clang does not search a cross GCC's lib/ for libstdc++; every C++ link fails 'unable to find library -lstdc++'"
+ },
+ {
+  "id": "riscv64-cross.strip-host-triplet-dirs",
+  "target": "linux/scripts/lib/riscv64-cross.sh",
+  "find": "      /opt/*/lib/*-linux-gnu | /opt/*/lib/*-linux-gnu/*) continue ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "QEMU opens the host's amd64 dir when the sysroot lacks it; every riscv64 test then warns through ~300 amd64 plugins"
+ },
+ {
+  "id": "riscv64-cross.strip-keeps-riscv64-dirs",
+  "target": "linux/scripts/lib/riscv64-cross.sh",
+  "find": "      /opt/*/lib/riscv64-linux-gnu | /opt/*/lib/riscv64-linux-gnu/*) ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "the riscv64 dirs are the ones the sysroot does have; dropping them would hide the target's own plugins"
+ },
+ {
+  "id": "riscv64-cross.env-strips-runtime-lists",
+  "target": "linux/scripts/lib/riscv64-cross.sh",
+  "find": "  for var in GST_PLUGIN_PATH GI_TYPELIB_PATH LD_LIBRARY_PATH; do",
+  "replace": "  for var in GI_TYPELIB_PATH; do",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "the helper is only half the fix; riscv64_cross_env must apply it to the plugin and loader paths"
+ },
+ {
+  "id": "riscv64-cross.env-refuses-missing-sysroot",
+  "target": "linux/scripts/lib/riscv64-cross.sh",
+  "find": "if [ ! -e \"${sysroot}/lib/ld-linux-riscv64-lp64d.so.1\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "without a sysroot the lane would fail later and far from the cause, or compile against nothing it can run"
+ }
+]
