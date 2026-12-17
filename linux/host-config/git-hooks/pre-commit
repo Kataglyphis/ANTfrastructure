@@ -153,7 +153,7 @@ _staged_any="$(_staged_paths)" || {
 # The warning ratchet slug is NOT here: its whole-tree run is 22s, so the hook
 # runs it on the staged files only (0.2s each), below. (A comment must not START
 # with the tool's name -- that parses as a directive and errors out.)
-_FAST_SLUGS="crlf-guard,stdout-returns,copy-coverage,patch-integrity,code-dupes,\
+_FAST_SLUGS="crlf-guard,stdout-returns,copy-coverage,addon-closure,patch-integrity,code-dupes,\
 arg-consistency,masked-decls,comment-size,code-size,code-complexity,dead-functions,large-files,\
 artifact-parity,advert-keys,stage-graph,env-knobs,trailing-conditional,knob-order,pester-lane,apt-update-retry,\
 doc-links,doc-moves,doc-prose,gate-registry,readme-length,no-cache-guard"

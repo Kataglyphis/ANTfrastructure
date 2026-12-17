@@ -22,5 +22,13 @@
   "replace": "if ($false) { Assert-ClangClSdistBuild",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/code-quality/sdist-compiler-mutation.json",
   "why": "a lane that grades nothing cannot notice a bypassed shim"
+ },
+ {
+  "id": "sdist-compiler.empty-line-refused",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "[AllowEmptyString()][string[]]$SyncOutput",
+  "replace": "[string[]]$SyncOutput",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/code-quality/sdist-compiler-mutation.json",
+  "why": "uv's output has empty lines, and a mandatory string array refuses one"
  }
 ]

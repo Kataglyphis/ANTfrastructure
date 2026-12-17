@@ -35,6 +35,8 @@ _rig() {
   cp "${REPO}/docs/scripts/"{verify_mutations,mutation_parse,mutation_shards,mutation_push,mutation_workspace,mutation_manifest,strict_json}.py "${r}/docs/scripts/"
   cp "${REPO}/linux/scripts/"{verify_comment_size,gate_scope,quality_allow}.py "${REPO}/linux/scripts/comment-size.allow" "${r}/linux/scripts/"
   echo 'exit 0' > "${r}/linux/scripts/tests/test-doc-numbers.sh"
+  # The develop-red guard asks GitHub; test-develop-red-guard.sh proves it, this rig only needs it to pass.
+  echo 'raise SystemExit(0)' > "${r}/linux/scripts/develop_red_guard.py"
   echo 'GUARD=on' > "${r}/plain.sh"
   echo 'GUARD=on' > "${r}/chrome.sh"
   echo 'GUARD=on' > "${r}/other.sh"

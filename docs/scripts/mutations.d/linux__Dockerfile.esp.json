@@ -2,9 +2,17 @@
  {
   "id": "packaging.esp-addon-smoke-runtime-user",
   "target": "linux/Dockerfile.esp",
-  "find": "USER kataglyphis",
-  "replace": "USER root",
+  "find": "USER kataglyphis\nRUN bash /tmp/smoke/smoke-esp-image.sh",
+  "replace": "USER root\nRUN bash /tmp/smoke/smoke-esp-image.sh",
   "test": "bash linux/scripts/tests/test-addon-image.sh",
   "why": "A firmware lane runs its tools as the runtime user, so the smoke must prove that uid 1001 can run them."
+ },
+ {
+  "id": "lib.addon-esp-installs-as-root",
+  "target": "linux/Dockerfile.esp",
+  "find": "USER root\n# espup's",
+  "replace": "# espup's",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": ":latest ends as uid 1001, which cannot create /opt/esp32, so the install must switch to root"
  }
 ]

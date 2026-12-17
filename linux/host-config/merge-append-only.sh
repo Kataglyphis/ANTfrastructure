@@ -11,7 +11,7 @@ if [ "${1:-}" = --install ]; then
   # A checkout from before this script existed must still get git's own conflict, never ours unmarked.
   git -C "${_repo}" config merge.append-only.driver \
     "if [ -f ${_self} ]; then bash ${_self} %O %A %B %P %L; else git merge-file --marker-size=%L %A %O %B; fi"
-  echo "merge.append-only -> ${_self} (CHANGELOG.md, docs/scripts/mutations.json, docs/mutation-gate.md)"
+  echo "merge.append-only -> ${_self} (CHANGELOG.md, docs/scripts/mutations.d/*.json, docs/mutation-gate.md)"
   exit 0
 fi
 

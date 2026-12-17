@@ -62,5 +62,37 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-renovate-submodule-locks.sh",
   "why": "lock maintenance cannot lock docs/uv.lock, or a consumer lock that reads a submodule by path, without that submodule in the clone"
+ },
+ {
+  "id": "renovate.submodule-group-excludes-hub",
+  "target": "default.json",
+  "find": "\"matchPackageNames\": [\"!/github",
+  "replace": "\"matchPackageNames\": [\"/github",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "a group with other pins holds the hub pin back from the tier-1 automerge it has alone"
+ },
+ {
+  "id": "renovate.submodule-group-name",
+  "target": "default.json",
+  "find": "      \"groupName\": \"submodule digests\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "without a group every third_party digest opens its own pull request"
+ },
+ {
+  "id": "renovate.submodule-group-daily",
+  "target": "default.json",
+  "find": "      \"groupName\": \"submodule digests\",\n      \"schedule\": [\"before 6am\"]",
+  "replace": "      \"groupName\": \"submodule digests\"",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "the grouped digests then wait on the three-day schedule instead of moving daily"
+ },
+ {
+  "id": "renovate.submodule-group-third-party-only",
+  "target": "default.json",
+  "find": "      \"matchDepNames\": [\"third_party/**\"],\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
+  "why": "a submodule outside third_party was never asked to join the group"
  }
 ]

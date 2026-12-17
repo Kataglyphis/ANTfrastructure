@@ -294,5 +294,14 @@
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
   "why": "without the harness's private global config every suite that reaches a safe.directory write grows the host's ~/.gitconfig"
+ },
+ {
+  "id": "lib.t-kill-sessions-kills",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "      for group in ${groups}; do kill -KILL -- \"-${group}\" 2>/dev/null || true; done\n",
+  "replace": "      for group in ${groups}; do :; done\n",
+  "test": "bash linux/scripts/tests/test-run-tests-reaping.sh",
+  "timeout": 90,
+  "why": "a session reaper that kills nothing reads green while every group it found lives on"
  }
 ]

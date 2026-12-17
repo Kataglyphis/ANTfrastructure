@@ -198,5 +198,13 @@
   "replace": "  _ranges=(\"--push-range\" \"${_base}...$1\")",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "A push of several branches must grade each of them."
+ },
+ {
+  "id": "mutations.push-asks-develop-red-first",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "${_PY} linux/scripts/develop_red_guard.py --remote-url \"${2:-}\" \"${_pushed[@]}\" || exit 1",
+  "replace": "${_PY} linux/scripts/develop_red_guard.py --remote-url \"${2:-}\" \"${_pushed[@]}\" || true",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "A refusal the hook ignores lets a push land on a red develop, which is the rule this step exists to hold."
  }
 ]
