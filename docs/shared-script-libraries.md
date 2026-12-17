@@ -1429,8 +1429,7 @@ bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . -- bash scri
 [--privileged] [--secret-file FILE | --no-s3-level] [--no-sccache-volume] [--memory SIZE] [--cpus N] -- <command...>`.
 
 It replaces the hand-typed `docker run` that had drifted across consumer READMEs. The image comes
-from `ci-image-ref.sh`. The checkout is mounted at `/workspace`, and every directory is a git
-`safe.directory`. The engine is `nerdctl` when present, else `docker`; under nerdctl the run adds
+from `ci-image-ref.sh`. The checkout is mounted at `/workspace`. The engine is `nerdctl` when present, else `docker`; under nerdctl the run adds
 `--security-opt apparmor=unconfined`. `--image REF` replays an explicit image; record proof with a digest.
 
 `--secret-file FILE` (mode 600) mounts the sccache key file read-only at `/run/secrets/sccache_s3`, where the image's compile launcher reads it. The container first starts the sccache server with the level, since one the first compile autostarts has none. The command runs in a subshell and `/opt/scripts/core/sccache-s3-level.sh drain` ends the run, so queued uploads reach the bucket; a failed drain fails the run. `tests/test-run-in-ci-image-secret.sh` covers it over a fake engine.
@@ -1465,9 +1464,10 @@ bash third_party/ANTfrastructure/linux/scripts/run-in-ci-image.sh . \
   --volume myrepo-cargo-registry:/usr/local/cargo/registry -- cargo test --locked
 ```
 
-A new named volume belongs to root, so for a run under another user (`--user`, or the image's own)
-one short root container first hands each volume's directory, not its contents, to that user. The
-image's user comes from the local copy, pulled first when missing. A value that is not `NAME:/absolute/path`, or carries a comma or a mount option, is
+A new named volume belongs to root, and earlier root runs leave root-owned entries in it, so for a run
+under another user (`--user`, or the image's own) one short root container first hands each volume's
+tree to that user and group, changing only what they do not own yet. A user without a group gets its
+primary group, else 0. The image's user comes from the local copy, pulled first when missing. A value that is not `NAME:/absolute/path`, or carries a comma or a mount option, is
 refused before any engine call, and so is an `--env` without `=`. `--privileged` is passed on as it
 is; the consumers' CI lanes run privileged, so a local run that should match them asks for it.
 
@@ -1489,11 +1489,10 @@ The runner exits with the engine's status, so a run killed at its cap exits 137.
 
 **How old the image is.** Every run prints one line on stderr before the command starts:
 `run-in-ci-image.sh: image <ref>, local copy created <date>, digest <sha256>`, or `no local copy; the engine pulls it`.
-A month-old local `:latest` without GTK 4 once looked like broken code. The line is on stderr, so
+The line is on stderr, so
 the command's stdout stays the command's. CI pulls the tag on every run, so the runner pulls when the
 registry's manifest (`manifest inspect`) no longer names the local digest. Without an answer, a copy
-older than `RUN_IN_CI_IMAGE_MAX_AGE_DAYS` (default 7) is pulled: a three-week-old copy once graded a
-branch with another toolchain. `0` asks nothing and keeps any local copy; a failed pull warns and runs
+older than `RUN_IN_CI_IMAGE_MAX_AGE_DAYS` (default 7) is pulled. `0` asks nothing and keeps any local copy; a failed pull warns and runs
 the old copy. `test-run-in-ci-image-age.sh` holds it over a fake engine.
 
 Not covered: bind mounts beyond the checkout and the hub scripts, devices (`--device`), GPU flags and
