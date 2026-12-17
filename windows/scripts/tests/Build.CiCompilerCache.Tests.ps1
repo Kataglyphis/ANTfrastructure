@@ -1,4 +1,5 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # Real robocopy moves between temp directories, and an sccache stand-in first on PATH that records each call.
@@ -24,6 +25,14 @@ Describe 'The pinned Windows sccache' {
         Assert-True ($pins -match '(?m)^SCCACHE_WINDOWS_VERSION=(\d+\.\d+\.\d+)\r?$') 'SCCACHE_WINDOWS_VERSION is a plain release'
         Assert-True ([version]$Matches[1] -ge [version]'0.19.0') "SCCACHE_WINDOWS_VERSION=$($Matches[1]) predates #2876: stale module importers would reach the CI cache"
         Assert-Null (Get-Command Test-SccacheModuleSafe -ErrorAction SilentlyContinue) 'the gate is gone; restore the floor instead'
+    }
+}
+
+Describe 'Restore-CiCompilerCache -RequireModuleSafeSccache' {
+    It 'binds for a caller that still passes it, and tells that caller to drop it (mutation)' {
+        $warnings = $null
+        Assert-Null (Restore-CiCompilerCache -RequireModuleSafeSccache -CacheRoot '' -WarningVariable warnings -WarningAction SilentlyContinue)
+        Assert-Match 'RequireModuleSafeSccache is obsolete' (@($warnings) -join ' ') 'the caller''s -WarningVariable sees it'
     }
 }
 
@@ -61,7 +70,7 @@ Describe 'Restore-CiCompilerCache and Save-CiCompilerCache' {
                 $warnings = $null
                 $restored = Restore-CiCompilerCache -RequireModuleSafeSccache -VersionText 'sccache 0.18.0' -WarningVariable warnings -WarningAction SilentlyContinue 6>$null
                 Assert-NotNull $restored 'a caller that still passes the switch keeps its cache'
-                Assert-Match 'RequireModuleSafeSccache.*obsolete' (@($warnings) -join ' ') 'and is told to drop it'
+                Assert-Match 'RequireModuleSafeSccache is obsolete' (@($warnings) -join ' ') 'and is told to drop it'
                 Assert-Equal (Join-Path $d 'local\sccache') $env:SCCACHE_DIR
             }
         }

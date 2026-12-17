@@ -1132,11 +1132,12 @@ function Restore-CiCompilerCache {
         [ValidateSet('sccache', 'cargo')][string[]]$Cache = @('sccache'),
         [AllowEmptyString()][string]$CacheRoot = $env:CI_COMPILER_CACHE,
         [string]$LocalRoot = '',
-        [Obsolete('Every pinned sccache keys a clang-cl module importer on its interfaces; drop the switch.')]
         [switch]$RequireModuleSafeSccache,
         [pscustomobject]$Context,
         [AllowEmptyString()][string]$VersionText
     )
+    # Not [Obsolete]: the binder's warning bypasses the caller's -WarningVariable.
+    if ($RequireModuleSafeSccache) { Write-Warning 'Restore-CiCompilerCache: -RequireModuleSafeSccache is obsolete and ignored; every pinned sccache keys clang-cl module importers (mozilla/sccache#2876). Drop the switch.' }
     if (-not $CacheRoot) { return $null }
     if (-not $PSBoundParameters.ContainsKey('VersionText')) {
         $VersionText = Get-CiCacheRestoreVersion
