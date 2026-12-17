@@ -23,7 +23,7 @@ from verify_consumer_quality_wiring import inspect as inspect_quality_wiring
 HERE = Path(__file__).resolve().parent
 HUB_ROOT = HERE.parent.parent
 DEFAULT_INVENTORY = HUB_ROOT / ".github" / "consumers.json"
-TOKEN_ENV = "CONSUMER_INVENTORY_TOKEN"
+TOKEN_ENV = "GHCR_TOKEN"
 
 # Hits in these files or on these line heads are mentions, not calls; `.txt` is absent for CMakeLists.txt.
 DOC_SUFFIXES = {".md", ".rst", ".log", ".patch", ".diff", ".po", ".allow"}
@@ -412,6 +412,30 @@ def clone_url(spec: ConsumerSpec) -> str:
     return url
 
 
+def token_scopes(token: str) -> set[str] | None:
+    """A classic token's OAuth scopes, or None for a fine-grained token, which reports none."""
+    proc = subprocess.run(["gh", "api", "--include", "user"], capture_output=True, text=True,
+                          check=False, env={**os.environ, "GH_TOKEN": token})
+    if proc.returncode:
+        raise Failure(f"{TOKEN_ENV} cannot read its own user, so it cannot be used: "
+                      f"{(proc.stdout + proc.stderr).strip()}")
+    for line in proc.stdout.splitlines()[1:]:
+        if not line.strip():
+            break
+        name, _, value = line.partition(":")
+        if name.strip().lower() == "x-oauth-scopes":
+            return {scope.strip() for scope in value.split(",") if scope.strip()}
+    return None
+
+
+def require_scopes(token: str, any_of: set[str], purpose: str) -> None:
+    """Fail naming the secret and the scope when a classic token lacks every scope in any_of."""
+    scopes = token_scopes(token)
+    if scopes is not None and not scopes & any_of:
+        raise Failure(f"{TOKEN_ENV} lacks the {' or '.join(sorted(any_of))} scope, which {purpose} needs; "
+                      f"it has: {', '.join(sorted(scopes)) or 'no scope'}")
+
+
 def obtain(spec: ConsumerSpec, local: dict[str, Path], work: Path,
            offline: bool) -> Path:
     """A checkout of this consumer, or a hard failure. Never a skip."""
@@ -426,8 +450,16 @@ def obtain(spec: ConsumerSpec, local: dict[str, Path], work: Path,
                       "for it. Skipping it would make the inventory lie.")
     dest = work / name
     print(f"   cloning {name} ({spec['clone_url']} @ {spec['ref']})")
-    run_git(["git", "clone", "--depth", "1", "--single-branch",
-             "--branch", spec["ref"], clone_url(spec), str(dest)])
+    try:
+        run_git(["git", "clone", "--depth", "1", "--single-branch",
+                 "--branch", spec["ref"], clone_url(spec), str(dest)])
+    except Failure as exc:
+        token = os.environ.get(TOKEN_ENV, "").strip()
+        if not token:
+            raise
+        # The findings file becomes an issue body, which GitHub's log masking never reaches.
+        raise Failure(f"{str(exc).replace(token, '***')}; {TOKEN_ENV} needs read access to {name} "
+                      "(the repo scope, or contents: read)") from None
     return dest
 
 
@@ -696,6 +728,10 @@ def main() -> int:
     hub_root = Path(args.hub_root).resolve()
     try:
         data = load_inventory(Path(args.inventory).resolve())
+        token = os.environ.get(TOKEN_ENV, "").strip()
+        if token and not args.offline:
+            # Without repo a classic token lists and clones only public repos, a partial view that passes.
+            require_scopes(token, {"repo"}, "reading private consumers and the owned-repo list")
         entries = discover_entry_points(hub_root, data["entry_point_classes"])
         print(f"== consumer inventory: {len(entries)} entry points, "
               f"{len(data['consumers'])} consumers ==")
