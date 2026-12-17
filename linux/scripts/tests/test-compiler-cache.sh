@@ -9,6 +9,8 @@ CCSH="${1:-${TESTS_DIR}/../01-core/compiler-cache.sh}"
 CACHE_UTILS="${2:-${TESTS_DIR}/../01-core/compiler-cache-utils.sh}"
 CACHE_FIXTURE_WORK="$(mktemp -d)"
 trap 'rm -rf "${CACHE_FIXTURE_WORK}"' EXIT
+# A host with the S3 key would otherwise give the fixture's old fake sccache a level to degrade, and a state file in TMPDIR.
+export SCCACHE_S3_SECRET_FILE="${CACHE_FIXTURE_WORK}/no-s3-secret" KATAGLYPHIS_SCCACHE_S3_FILE="${CACHE_FIXTURE_WORK}/no-s3-host-key"
 
 # _mk_fakes <sccache: ok|dead|absent> <ccache: present|absent>: stub binaries first on PATH.
 _mk_fakes() {

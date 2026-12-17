@@ -29,6 +29,10 @@
 - The pre-push hook runs the unit suites its ranges can break before the mutation gate.
 - `test-preflight-ci.sh`, new cases in `test-prepush-hook.sh` and `test-hub-nightly.sh`, and seven `script-tests.ci-*` and `script-tests.push-*` mutants prove it.
 
+## 2026-12-17 — The compiler-cache suite ignores the host's S3 key
+
+- On a host with `~/.config/kataglyphis/sccache-s3.env`, `test-compiler-cache.sh` let its fake sccache 0.17 find that key, so the S3 level recorded `degraded` in `sccache-s3-<uid>.state` inside the suite's TMPDIR. `run-tests.sh` counts such a leftover as a failed suite, so every local preflight and every push that runs the unit suites went red there; CI has no key. The suite now points both S3 key paths into its own scratch directory.
+
 ## 2026-12-16 — One selector picks the script suites a change can break
 
 - `linux/scripts/test_impact.py` (decision D2 of the test-tiering plan) maps changed paths to the suites that reach them, through names, `source` chains, imports and the new `# test-deps:` / `# test-scope:` declarations. It runs every suite for a core file, an unknown path, an empty diff or any error of its own.
