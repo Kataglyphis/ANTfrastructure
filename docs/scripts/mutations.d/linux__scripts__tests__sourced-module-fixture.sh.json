@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.fixture-module-setup-before-import",
+  "target": "linux/scripts/tests/sourced-module-fixture.sh",
+  "find": "    printf '%s\\n' \"$setup\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "the setup must initialize values before the sourced module reads them"
+ },
+ {
+  "id": "lib.fixture-module-import-failure",
+  "target": "linux/scripts/tests/sourced-module-fixture.sh",
+  "find": "printf 'set -euo pipefail\\n'",
+  "replace": "printf 'set -uo pipefail\\n'",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "a failing import must stop the body and retain its failing status"
+ },
+ {
+  "id": "lib.fixture-module-pipeline-failure",
+  "target": "linux/scripts/tests/sourced-module-fixture.sh",
+  "find": "set -euo pipefail",
+  "replace": "set -eu",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "setup pipelines must fail when an earlier command fails"
+ },
+ {
+  "id": "lib.fixture-field-empty-boundaries",
+  "target": "linux/scripts/tests/sourced-module-fixture.sh",
+  "find": "    separator='|'",
+  "replace": "    separator=''",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "field receipts must preserve empty leading and trailing fields and embedded spaces"
+ },
+ {
+  "id": "lib.fixture-named-value-order",
+  "target": "linux/scripts/tests/sourced-module-fixture.sh",
+  "find": "values+=(\"${!name}\")",
+  "replace": "values=(\"${!name}\" \"${values[@]}\")",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "named field snapshots preserve caller ordering after importing the module"
+ },
+ {
+  "id": "lib.fixture-module-caller-stdin",
+  "target": "linux/scripts/tests/sourced-module-fixture.sh",
+  "find": "  )\"",
+  "replace": "  )\" </dev/null",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "isolated imports retain the input stream available to the original bash child"
+ }
+]

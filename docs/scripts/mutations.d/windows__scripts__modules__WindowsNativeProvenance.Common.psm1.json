@@ -1,0 +1,82 @@
+[
+ {
+  "id": "lib.qnn-ep-stage-dir",
+  "target": "windows/scripts/modules/WindowsNativeProvenance.Common.psm1",
+  "find": "    $null = New-Item -ItemType Directory -Force -Path $Root\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtQnnEp.Tests.ps1 -ResultFile logs/code-quality/qnn-ep-mutation.json",
+  "why": "the reset removes the plugin directory, and the copy then writes the DLL as a file named after it"
+ },
+ {
+  "id": "lib.trt-ep-stage-dir",
+  "target": "windows/scripts/modules/WindowsNativeProvenance.Common.psm1",
+  "find": "    if (Test-Path -LiteralPath $Root) { Remove-Item -LiteralPath $Root -Recurse -Force }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "a stage over the previous one keeps whatever the last build left beside the plugin"
+ },
+ {
+  "id": "provenance.meson-directory-from-record",
+  "target": "windows/scripts/modules/WindowsNativeProvenance.Common.psm1",
+  "find": "    $directory = Get-MesonSubprojectDirectory -Dll $Dll -SourceDir $SourceDir\n",
+  "replace": "    $directory = Join-Path $SourceDir \"subprojects\\\\$(if ($Wrap.ContainsKey($sub)) { $Wrap[$sub].Directory } else { $sub })\"\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/provenance.meson-directory-from-record.json",
+  "why": "provisioning extracts libffi away from its wrap's directory key, so the wrap's name fails the gate after a full GStreamer build"
+ },
+ {
+  "id": "provenance.defects-reported-together",
+  "target": "windows/scripts/modules/WindowsNativeProvenance.Common.psm1",
+  "find": "if ($files.Count -eq 0) { $defects.Add(\"$($origin.Key) ($($origin.Directory)) has no license or notice file; $($full) cannot ship without one\"); continue }",
+  "replace": "if ($files.Count -eq 0) { throw \"$($origin.Key) has no license or notice file\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/provenance.defects-reported-together.json",
+  "why": "each defect reported alone costs a further half-hour build"
+ },
+ {
+  "id": "provenance.msvc-runtime-needs-text",
+  "target": "windows/scripts/modules/WindowsNativeProvenance.Common.psm1",
+  "find": "    if ($texts.Count -eq 0) { throw \"no Licenses\\<lcid>\\Redist.txt under $vsDir, so the staged MSVC runtime cannot ship with its notice\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/msvc-runtime-provenance.json",
+  "why": "a runtime with no notice is what the manifest exists to refuse"
+ },
+ {
+  "id": "provenance.bytes-unchecked",
+  "target": "windows/scripts/modules/WindowsNativeProvenance.Common.psm1",
+  "find": "elseif ((Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash -ine $Entry.sha256) {",
+  "replace": "elseif ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/native-provenance-mutation.json",
+  "why": "a replaced DLL would keep its old license claim"
+ },
+ {
+  "id": "provenance.notice-optional",
+  "target": "windows/scripts/modules/WindowsNativeProvenance.Common.psm1",
+  "find": "if (@($Entry.notices).Count -eq 0) { $found += \"$name has no notice text\" }",
+  "replace": "if ($false) { $found += \"$name has no notice text\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/native-provenance-mutation.json",
+  "why": "a DLL with no license text is what the consumer gate rejects"
+ },
+ {
+  "id": "provenance.unsafe-path",
+  "target": "windows/scripts/modules/WindowsNativeProvenance.Common.psm1",
+  "find": "if (@($Path -split '[\\\\/]') -contains '..') { return 'climbs out of the root' }",
+  "replace": "if ($false) { return 'climbs out of the root' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/native-provenance-mutation.json",
+  "why": "a manifest must not vouch for a file outside its root"
+ },
+ {
+  "id": "provenance.closure-gap-ignored",
+  "target": "windows/scripts/modules/WindowsNativeProvenance.Common.psm1",
+  "find": "$seen.Keys | Where-Object { $_ -notin $listed } | Sort-Object",
+  "replace": "$seen.Keys | Where-Object { $false } | Sort-Object",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/native-provenance-mutation.json",
+  "why": "an unlisted imported DLL is the failure CON184 reports"
+ },
+ {
+  "id": "provenance.import-lib-listed",
+  "target": "windows/scripts/modules/WindowsNativeProvenance.Common.psm1",
+  "find": "if (\"$installed\" -imatch '\\.dll$') {",
+  "replace": "if ($true) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/native-provenance-mutation.json",
+  "why": "an import library is not a shipped runtime DLL"
+ }
+]

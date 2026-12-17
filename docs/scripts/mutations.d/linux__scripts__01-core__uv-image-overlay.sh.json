@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.uv-image-cleanup-forward",
+  "target": "linux/scripts/01-core/uv-image-overlay.sh",
+  "find": "  uv_image_overlay_cleanup \"${status}\" \"${path}\" || status=$?",
+  "replace": "  uv_image_overlay_cleanup \"${status}\" \"${path}\" || true",
+  "test": "bash linux/scripts/tests/test-uv-image-overlay.sh",
+  "why": "the EXIT handler must forward cleanup errors as its final status"
+ },
+ {
+  "id": "lib.uv-image-cleanup-status",
+  "target": "linux/scripts/01-core/uv-image-overlay.sh",
+  "find": "    [ \"${status}\" -ne 0 ] || status=1",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-uv-image-overlay.sh",
+  "why": "failed overlay removal must fail a previously successful build"
+ },
+ {
+  "id": "lib.uv-image-cleanup-receipt",
+  "target": "linux/scripts/01-core/uv-image-overlay.sh",
+  "find": "  if ! rm -rf -- \"${path}\" || [ -e \"${path}\" ] || [ -L \"${path}\" ]; then",
+  "replace": "  if ! rm -rf -- \"${path}\"; then",
+  "test": "bash linux/scripts/tests/test-uv-image-overlay.sh",
+  "why": "a successful removal command must not hide a temporary path that remains"
+ },
+ {
+  "id": "lib.uv-image-target-venv",
+  "target": "linux/scripts/01-core/uv-image-overlay.sh",
+  "find": "sys.exit(sys.prefix == sys.base_prefix)",
+  "replace": "sys.exit(0)",
+  "test": "bash linux/scripts/tests/test-uv-image-overlay.sh",
+  "why": "a system interpreter must fail before any package operation even under Python optimization"
+ },
+ {
+  "id": "python.overlay-working-directory-isolation",
+  "target": "linux/scripts/01-core/uv-image-overlay.sh",
+  "find": "env -u UV_WORKING_DIR -u UV_PROJECT uv \"$@\"",
+  "replace": "env -u UV_PROJECT uv \"$@\"",
+  "test": "bash linux/scripts/tests/test-uv-image-overlay.sh",
+  "why": "all overlay uv commands must use the caller's working directory"
+ },
+ {
+  "id": "python.overlay-project-isolation",
+  "target": "linux/scripts/01-core/uv-image-overlay.sh",
+  "find": "env -u UV_WORKING_DIR -u UV_PROJECT uv \"$@\"",
+  "replace": "env -u UV_WORKING_DIR uv \"$@\"",
+  "test": "bash linux/scripts/tests/test-uv-image-overlay.sh",
+  "why": "all overlay uv commands must use the caller's project"
+ }
+]

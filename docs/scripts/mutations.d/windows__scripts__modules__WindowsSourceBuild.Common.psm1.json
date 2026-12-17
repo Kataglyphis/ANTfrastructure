@@ -1,0 +1,458 @@
+[
+ {
+  "id": "sccache.level-hits-named",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "$(& $n $_ 'hits') hit(s)",
+  "replace": "$(& $n $_ 'writes') hit(s)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheLevelHits.Tests.ps1 -ResultFile logs/code-quality/sccache-level-hits-mutation.json",
+  "why": "the per-level line is the evidence that the shared S3 level served a compile, so each level's hits must be its own counter"
+ },
+ {
+  "id": "lib.text-line-indexes-accept-blank-lines",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "[Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Lines,",
+  "replace": "[Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Lines,",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TextLineIndexes.Tests.ps1 -ResultFile logs/code-quality/text-line-indexes-mutation.json",
+  "why": "a mandatory string array rejects an empty element, and x265.pc's blank line failed the FFmpeg branch of a chain"
+ },
+ {
+  "id": "lib.cpython-pip-output-off-the-return-value",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "-m pip $argLine 2>&1\" | Out-Host",
+  "replace": "-m pip $argLine 2>&1\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Pip.Tests.ps1 -ResultFile logs/code-quality/cpython-pip-output.json",
+  "why": "pip's lines turned the TVM python plan into an array, and the arm64 media-tvm stage died on a missing PythonModule property"
+ },
+ {
+  "id": "lib.iree-submodules-recursive",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "submodule update --init --depth 1 --jobs 4",
+  "replace": "submodule update --init --recursive --depth 1 --jobs 4",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GitCloneRetry.Tests.ps1 -ResultFile logs/code-quality/git-clone-mutation.json",
+  "why": "a recursive update pulls the nested LLVM the IREE build never reads"
+ },
+ {
+  "id": "lib.qnn-ep-home-full-chain",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    if ($hit.Count -eq 0) { throw \"the chain ORT at $OrtPrefix holds no $Name (Build-OnnxFromSource.ps1 runs first)\" }\n",
+  "replace": "    if ($hit.Count -eq 0) { return $null }\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtQnnEp.Tests.ps1 -ResultFile logs/code-quality/qnn-ep-mutation.json",
+  "why": "a partial --ort_home lets the fork's copy step fail or pick another ORT"
+ },
+ {
+  "id": "windows-lane.qnn-community-zip-fetched",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    & $Fetch (Get-QnnCommunityZipUrl -Version $Version) $dest $ExpectedSha256\n",
+  "replace": "    $null = $Fetch\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.QnnCommunityZip.Tests.ps1 -ResultFile logs/code-quality/qnn-community-zip-mutation.json",
+  "why": "without the fetch the cache dir stays empty and the lane silently builds the Windows image without the QNN EP"
+ },
+ {
+  "id": "lib.ort-plugin-ep-cxx-exceptions",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    $cxx = (@('/EHsc', '/WX-',",
+  "replace": "    $cxx = (@('/WX-',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1",
+  "why": "The shared plugin CMake policy replaces the platform flags, so it must retain exception handling required by the ORT C++ API."
+ },
+ {
+  "id": "windows-lane.qnn-scratch-remove",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "            Remove-Item -LiteralPath $qnnExtract -Recurse -Force -ErrorAction Stop",
+  "replace": "            Write-Verbose 'mutant: no SDK cleanup'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Scratch.Tests.ps1 -ResultFile logs/code-quality/qnn-sdk-scratch-mutation.json",
+  "why": "unused cross-platform SDK files must be removed before exporting the layer"
+ },
+ {
+  "id": "windows-lane.qnn-scratch-cache-root",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "        $qnnExtract = Join-Path $env:TEMP_DIR 'qnn-sdk-extract'",
+  "replace": "        $qnnExtract = Join-Path $env:TEMP_DIR 'qnn-sdk-cache'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Scratch.Tests.ps1 -ResultFile logs/code-quality/qnn-sdk-scratch-mutation.json",
+  "why": "the pinned download cache must never be selected as the extraction tree"
+ },
+ {
+  "id": "windows-lane.qnn-scratch-broad-root",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "        $qnnExtract = Join-Path $env:TEMP_DIR 'qnn-sdk-extract'",
+  "replace": "        $qnnExtract = $env:TEMP_DIR",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Scratch.Tests.ps1 -ResultFile logs/code-quality/qnn-sdk-scratch-mutation.json",
+  "why": "cleanup must preserve the source-built interpreter and all sibling caches"
+ },
+ {
+  "id": "windows-lane.qnn-scratch-unset-root",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    if (-not [string]::IsNullOrWhiteSpace($env:TEMP_DIR)) {",
+  "replace": "    if ($true) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Scratch.Tests.ps1 -ResultFile logs/code-quality/qnn-sdk-scratch-mutation.json",
+  "why": "an unknown temporary root must not create a relative cleanup target"
+ },
+ {
+  "id": "windows-lane.qnn-scratch-absolute-root",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "        if (-not [IO.Path]::IsPathFullyQualified($env:TEMP_DIR)) { throw 'TEMP_DIR must be absolute before scrubbing QNN SDK extraction.' }",
+  "replace": "        if ($false) { throw 'TEMP_DIR must be absolute before scrubbing QNN SDK extraction.' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Scratch.Tests.ps1 -ResultFile logs/code-quality/qnn-sdk-scratch-mutation.json",
+  "why": "relative roots must refuse before any filesystem cleanup"
+ },
+ {
+  "id": "windows-lane.qnn-scratch-reparse",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "                if ((Get-Item -LiteralPath $scratchPath -Force -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) {",
+  "replace": "                if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Scratch.Tests.ps1 -ResultFile logs/code-quality/qnn-sdk-scratch-mutation.json",
+  "why": "reparse metadata on the extraction root or its parent must refuse cleanup"
+ },
+ {
+  "id": "windows-lane.qnn-scratch-failure-status",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "            Remove-Item -LiteralPath $qnnExtract -Recurse -Force -ErrorAction Stop",
+  "replace": "            Remove-Item -LiteralPath $qnnExtract -Recurse -Force -ErrorAction SilentlyContinue",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Scratch.Tests.ps1 -ResultFile logs/code-quality/qnn-sdk-scratch-mutation.json",
+  "why": "a real SDK cleanup error must remain fatal with its original diagnostic"
+ },
+ {
+  "id": "windows-lane.qnn-scratch-postcondition",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "            if (Test-Path -LiteralPath $qnnExtract) { throw \"QNN SDK extraction remains after cleanup: $qnnExtract\" }",
+  "replace": "            Write-Verbose 'mutant: SDK removal unchecked'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Scratch.Tests.ps1 -ResultFile logs/code-quality/qnn-sdk-scratch-mutation.json",
+  "why": "a no-op removal must not report a successful scrub"
+ },
+ {
+  "id": "windows-lane.ort-source-commit-shape",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "$ExpectedCommit -cnotmatch '^[0-9a-f]{40}$'",
+  "replace": "$false",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "Malformed or abbreviated source pins must fail before the destination changes."
+ },
+ {
+  "id": "windows-lane.ort-source-version-shape",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "$Version -notmatch '^\\d+\\.\\d+\\.\\d+$'",
+  "replace": "$false",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "Malformed release names must fail before the destination changes."
+ },
+ {
+  "id": "windows-lane.ort-source-commit-identity",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "$actual[0] -cne $ExpectedCommit",
+  "replace": "$false",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "A primary tag resolving to another commit must refuse without a fallback override."
+ },
+ {
+  "id": "windows-lane.ort-source-version-identity",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "$actualVersion -cne $Version",
+  "replace": "$false",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The pinned root must contain the requested release version."
+ },
+ {
+  "id": "windows-lane.ort-source-fallback-status",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($fallback.ExitCode -eq 0) { return }",
+  "replace": "if ($true) { return }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "A failed recursive source transport cannot become a successful clone."
+ },
+ {
+  "id": "windows-lane.ort-source-fallback-loop",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "foreach ($url in $FallbackRepoUrl) {",
+  "replace": "foreach ($url in @($FallbackRepoUrl[0])) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "A missing mirror must not end the recovery while a later fallback still serves the pinned commit."
+ },
+ {
+  "id": "windows-lane.ort-source-mirror-first",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "return @($mirror, $spec.Fork)",
+  "replace": "return @($spec.Fork)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "Our mirror from tool-pins.env is the first fallback; without it the build never tries it."
+ },
+ {
+  "id": "windows-lane.ort-source-mirror-required",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ([string]::IsNullOrWhiteSpace($mirror)) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "A stage solved without the mirror key must fail, not clone with an empty URL."
+ },
+ {
+  "id": "windows-lane.extensions-mirror-fork",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "Fork = 'https://github.com/CodeLinaro/onnxruntime-extensions.git'",
+  "replace": "Fork = 'https://github.com/microsoft/onnxruntime-extensions.git'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "After our mirror the reviewed reachable fork follows, not the unavailable primary again."
+ },
+ {
+  "id": "windows-lane.ort-source-native-status",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "ExitCode = $code; Output = $output.ToArray()",
+  "replace": "ExitCode = 0; Output = $output.ToArray()",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "Preserve failed fetch and submodule exit codes."
+ },
+ {
+  "id": "windows-lane.ort-source-shallow-fetch",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "'fetch', '--depth=1', '--no-tags', 'origin', $Commit",
+  "replace": "'fetch', '--no-tags', 'origin', $Commit",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The exact-commit fallback must not download full history."
+ },
+ {
+  "id": "windows-lane.ort-source-recursive-fetch",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($Recursive) { $steps +=",
+  "replace": "if ($false) { $steps +=",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "A root checkout alone is incomplete when pinned submodules are required."
+ },
+ {
+  "id": "windows-lane.ort-source-primary-retries",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "[int]$MaxAttempts = 3, [int]$InitialDelaySeconds = 10",
+  "replace": "[int]$MaxAttempts = 2, [int]$InitialDelaySeconds = 10",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The source recovery retains all three canonical primary attempts before fallback."
+ },
+ {
+  "id": "windows-lane.ort-patch-identity-export",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    'Assert-OrtSourceIdentity',\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "The patch gate calls the shared identity API from a cold entry scope, so its export is required."
+ },
+ {
+  "id": "windows-lane.genai-source-version-file-forwarded",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "Assert-OrtSourceIdentity -SourceDir $SourceDir -Version $Version -ExpectedCommit $ExpectedCommit -VersionFile $VersionFile",
+  "replace": "Assert-OrtSourceIdentity -SourceDir $SourceDir -Version $Version -ExpectedCommit $ExpectedCommit",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "GenAI must pass its selected VERSION_INFO through the common identity check."
+ },
+ {
+  "id": "windows-lane.genai-source-version-file-read",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "(Join-Path $SourceDir $VersionFile)",
+  "replace": "(Join-Path $SourceDir 'VERSION_NUMBER')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "A GenAI checkout has VERSION_INFO rather than the core VERSION_NUMBER."
+ },
+ {
+  "id": "windows-lane.genai-source-selector-before-write",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "[ValidateSet('VERSION_NUMBER', 'VERSION_INFO')][string]$VersionFile = 'VERSION_NUMBER',",
+  "replace": "[string]$VersionFile = 'VERSION_NUMBER',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "An invalid clone selector must refuse before any destination reset."
+ },
+ {
+  "id": "windows-lane.genai-source-direct-selector",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "[ValidateSet('VERSION_NUMBER', 'VERSION_INFO')][string]$VersionFile = 'VERSION_NUMBER')",
+  "replace": "[string]$VersionFile = 'VERSION_NUMBER')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The direct source identity API must not accept an arbitrary matching payload as a release version file."
+ },
+ {
+  "id": "windows-lane.genai-source-mirror-owner",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "Fork = 'https://github.com/CodeLinaro/onnxruntime-genai.git'",
+  "replace": "Fork = 'https://github.com/microsoft/onnxruntime-genai.git'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "Recovery must use the reviewed reachable fork rather than repeat the unavailable primary transport."
+ },
+ {
+  "id": "windows-lane.genai-extensions-pin-before-write",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "$InitialDelaySeconds)\n    Assert-GitCommitPin -ExpectedCommit $ExpectedCommit\n",
+  "replace": "$InitialDelaySeconds)\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The shared generic clone must validate malformed pins before replacing an existing destination."
+ },
+ {
+  "id": "windows-lane.genai-extensions-generic-identity",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    Assert-GitSourceCommit -SourceDir $SourceDir -ExpectedCommit $ExpectedCommit\n    return $true\n",
+  "replace": "    return $true\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "A successful primary checkout at a different commit must refuse before fallback or build."
+ },
+ {
+  "id": "sccache.s3-check-throws",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    throw \"sccache-s3-check| FAIL:",
+  "replace": "    Write-Warning \"sccache-s3-check| FAIL:",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a failed S3 check that only warns is the silent degradation the check exists to end"
+ },
+ {
+  "id": "sccache.s3-check-no-per-level-stats",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($levels.Count -lt 2) { return @{ Status = 'fail'",
+  "replace": "if ($false) { return @{ Status = 'fail'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a server without a multi-level chain never asked the S3 level, which looked like a healthy RUN"
+ },
+ {
+  "id": "sccache.s3-check-unparseable-stats",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "return @{ Status = 'fail'; Message = 'the server stats do not parse' }",
+  "replace": "return @{ Status = 'idle'; Message = 'the server stats do not parse' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "stats that do not parse cannot prove the S3 level was used"
+ },
+ {
+  "id": "sccache.s3-check-level-without-s3",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($s3.Count -eq 0) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a chain without an S3 level must fail a RUN that was given one"
+ },
+ {
+  "id": "sccache.s3-check-silent-level-1",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($misses -gt 0 -and $activity -eq 0) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "level-0 misses that never reached level 1 mean the S3 level was not consulted"
+ },
+ {
+  "id": "sccache.s3-check-failed-writes",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($failed -gt 0) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "this lane re-uploads no failed S3 write, so each one stays on one host"
+ },
+ {
+  "id": "sccache.s3-check-not-configured",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if (-not $env:SCCACHE_BUCKET -and -not $drop) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a RUN without an S3 level keeps building on WebDAV with a note"
+ },
+ {
+  "id": "sccache.s3-check-opt-out",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    throw \"sccache-s3-check| FAIL: $($Check.Message)",
+  "replace": "    if (\"$env:KATAGLYPHIS_SCCACHE_S3_ENFORCE\" -in @('0', 'off', 'false', 'no')) { return }\n    throw \"sccache-s3-check| FAIL: $($Check.Message)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a former opt-out back in the check would return before the throw, and the RUN would pass on a failed level"
+ },
+ {
+  "id": "sccache.s3-check-drop-reason",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "        $verdict.Message = \"the server runs without the S3 level: $DropReason ($($verdict.Message))\"",
+  "replace": "        $verdict.Message = \"$($verdict.Message)\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a server the session restarted without its S3 level must say why it runs without it"
+ },
+ {
+  "id": "sccache.s3-check-drop-recorded",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "                $env:KATAGLYPHIS_SCCACHE_S3_DROPPED = 'the server did not start with it'",
+  "replace": "                $null = 'the server did not start with it'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "the dropped bucket is gone from the process, so only this record tells the check one was configured"
+ },
+ {
+  "id": "sccache.s3-check-wired",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    Assert-SccacheS3Check -Check $s3Check\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a check the session never asserts fails nothing"
+ },
+ {
+  "id": "sccache.s3-reupload-all-or-fail",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($result.Named -gt 0 -and $result.Recovered -eq $result.Named) {",
+  "replace": "if ($result.Named -gt 0) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "an object that stayed on webdav alone would pass the check and drop out of S3 at the next prune."
+ },
+ {
+  "id": "sccache.s3-reupload-none-named",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "if ($result.Named -gt 0 -and $result.Recovered",
+  "replace": "if ($result.Named -ge 0 -and $result.Recovered",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "a log that names no failed write recovers nothing, so it must not pass."
+ },
+ {
+  "id": "sccache.s3-reupload-wired",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    $s3Check = Resolve-SccacheS3WriteFailure -Check $s3Check -LogPath $errLog\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "without the call the RUN fails on every transient S3 reset again."
+ },
+ {
+  "id": "sccache.s3-sigv4-region",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "foreach ($part in $day, $region, 's3', 'aws4_request')",
+  "replace": "foreach ($part in $day, 's3', 'aws4_request')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "a signature Garage rejects re-uploads nothing."
+ },
+ {
+  "id": "sccache.s3-sigv4-body-digest",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "$digest = ConvertTo-LowerHex $sha::HashData($Body)",
+  "replace": "$digest = ConvertTo-LowerHex $sha::HashData([byte[]]@())",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "the signed payload hash must be the object's, or S3 rejects the PUT."
+ },
+ {
+  "id": "sccache.s3-reupload-bytes",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "-Method Put -Headers $request.Headers -Body $body",
+  "replace": "-Method Put -Headers $request.Headers -Body ([byte[]]@())",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "an empty object under the key is a poisoned cache entry."
+ },
+ {
+  "id": "sccache.s3-reupload-only-writes",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "-or -not $Check['WriteFailures']) { return $Check }",
+  "replace": ") { return $Check }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
+  "why": "a missing level or unparsable stats must not be retried into a pass."
+ },
+ {
+  "id": "sdist-compiler.cross-wheel-lld-gate",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "        if ($LldLinked) { Assert-LldLinkedModule",
+  "replace": "        if ($false) { Assert-LldLinkedModule",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonWheel.CrossFreeThreaded.Tests.ps1 -ResultFile logs/test-results/cross-ft-mutation.json",
+  "why": "a wheel setuptools linked with link.exe would pass."
+ },
+ {
+  "id": "sdist-compiler.cross-wheel-lld-gate-wired",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    Assert-WheelTargetArch -WheelPath $wheel.FullName -LldLinked\n",
+  "replace": "    Assert-WheelTargetArch -WheelPath $wheel.FullName\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonWheel.CrossFreeThreaded.Tests.ps1 -ResultFile logs/test-results/cross-ft-mutation.json",
+  "why": "every cross wheel must prove lld-link."
+ },
+ {
+  "id": "linker-select.cpython-image-llvm",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "Invoke-WithProcessEnvironment -Environment $llvm -ScriptBlock { & cmd /c",
+  "replace": "& { & cmd /c",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "the ClangCL toolset then compiles and links with VS's own LLVM."
+ }
+]

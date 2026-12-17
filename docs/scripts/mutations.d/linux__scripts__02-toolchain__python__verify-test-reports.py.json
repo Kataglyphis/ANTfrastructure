@@ -1,0 +1,10 @@
+[
+ {
+  "id": "python.test-reports-zero-package-coverage",
+  "target": "linux/scripts/02-toolchain/python/verify-test-reports.py",
+  "find": "if valid <= 0 or covered <= 0 or covered > valid:",
+  "replace": "if valid <= 0 or covered > valid:",
+  "test": "bash linux/scripts/tests/test-verify-test-reports.sh",
+  "why": "A test run with no covered package lines cannot certify that the requested package was measured."
+ }
+]

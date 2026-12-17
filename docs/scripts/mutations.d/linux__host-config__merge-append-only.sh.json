@@ -1,0 +1,18 @@
+[
+ {
+  "id": "doc-numbers.merge-missing-script-conflicts",
+  "target": "linux/host-config/merge-append-only.sh",
+  "find": "else git merge-file --marker-size=%L %A %O %B; fi",
+  "replace": "else true; fi",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a checkout without the driver must get git's conflict, not ours unmarked"
+ },
+ {
+  "id": "doc-numbers.merge-no-python-conflicts",
+  "target": "linux/host-config/merge-append-only.sh",
+  "find": "  exec git merge-file --marker-size=\"$5\" \"$2\" \"$1\" \"$3\"",
+  "replace": "  exit 0",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a host without Python must get git's conflict, not ours unmarked"
+ }
+]

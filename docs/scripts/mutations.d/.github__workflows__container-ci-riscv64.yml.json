@@ -1,0 +1,18 @@
+[
+ {
+  "id": "sccache.riscv64-lane-mounts-follow-the-action",
+  "target": ".github/workflows/container-ci-riscv64.yml",
+  "find": "default: 'sccache:/var/cache/sccache'",
+  "replace": "default: 'sccache:/var/cache/sccache ccache:/var/cache/ccache'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "the riscv64 lane's default must not drift from the action's"
+ },
+ {
+  "id": "sccache.riscv64-lane-caps-follow-the-action",
+  "target": ".github/workflows/container-ci-riscv64.yml",
+  "find": "default: 'SCCACHE_CACHE_SIZE=2G'",
+  "replace": "default: 'SCCACHE_CACHE_SIZE=2G CCACHE_MAXSIZE=2G'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "the riscv64 lane's default caps must not drift from the action's"
+ }
+]

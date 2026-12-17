@@ -1,0 +1,42 @@
+[
+ {
+  "id": "flet-build.client-enforce-lockfile",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  fc_flutter \"${work}\" pub get --enforce-lockfile\n",
+  "replace": "  fc_flutter \"${work}\" pub get\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "pub would re-resolve past the committed lock, its packages then hashed by nothing pinned here"
+ },
+ {
+  "id": "flet-build.client-elf-arch",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  assert_elf_arch \"${bundle}/flet\" \"${arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "an arm64 image could ship an x86-64 client that fails only when a consumer opens a window"
+ },
+ {
+  "id": "flet-build.engine-mirror-storage-url",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "export FLUTTER_STORAGE_BASE_URL=\"http://127.0.0.1:${port}\" ",
+  "replace": "export ",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "without FLUTTER_STORAGE_BASE_URL the flutter tool fetches its engine from Google, which hosts no riscv64 artifacts"
+ },
+ {
+  "id": "flet-build.engine-store-gates-the-record",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "  if [ \"$1\" = riscv64 ] && [ ! -f \"$(fc_engine_store)/dart-sdk-linux-riscv64.zip\" ]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "a riscv64 image without the pinned engine in its store would build a client against an engine it does not have"
+ },
+ {
+  "id": "flet-build.riscv64-client-on-the-mirror",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "    fc_with_engine \"${work}\" \"${arch}\"\n",
+  "replace": "    fc_build \"${work}\" \"${arch}\"\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "a riscv64 client built outside the loopback mirror asks for an engine the image does not serve"
+ }
+]

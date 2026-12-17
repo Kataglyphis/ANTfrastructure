@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.litert-eigen-prefetch-retries",
+  "target": "windows/scripts/build/Build-LitertFromSource.ps1",
+  "find": "[void](Invoke-GitClone -RepoUrl $repo -Tag $commit -SourceDir $Destination -MaxAttempts $MaxAttempts)",
+  "replace": "[void](Invoke-GitClone -RepoUrl $repo -Tag $commit -SourceDir $Destination)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.LitertEigen.Tests.ps1 -ResultFile logs/code-quality/litert-eigen-retries.json",
+  "why": "GitLab shed load for minutes on 2026-10-29 and CMake's own three quick clone tries failed the LiteRT build"
+ },
+ {
+  "id": "lib.litert-eigen-host-pass-override",
+  "target": "windows/scripts/build/Build-LitertFromSource.ps1",
+  "find": "'-DTFLITE_ENABLE_BENCHMARK_MODEL=OFF', $eigenSourceArg",
+  "replace": "'-DTFLITE_ENABLE_BENCHMARK_MODEL=OFF'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.LitertEigen.Tests.ps1 -ResultFile logs/code-quality/litert-eigen-host-pass.json",
+  "why": "the arm64 lane's host flatc pass configures the same tflite tree and would clone Eigen from GitLab on its own"
+ }
+]

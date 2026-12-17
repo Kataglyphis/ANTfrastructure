@@ -1,0 +1,154 @@
+[
+ {
+  "id": "packaging.license-verifier-full-text",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "and expected in content:",
+  "replace": "and True:",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "A named file containing different text cannot pass the verifier."
+ },
+ {
+  "id": "packaging.license-verifier-every-rule",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "return [pattern for (pattern, _), matched in zip(rules, found, strict=True) if not matched]",
+  "replace": "return []",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "Every declared project and dependency rule must pass."
+ },
+ {
+  "id": "packaging.license-verifier-zip-symlinks",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "and not stat.S_ISLNK(mode) and wanted(name, rules):",
+  "replace": "and wanted(name, rules):",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "A ZIP symlink cannot replace a delivered regular license file."
+ },
+ {
+  "id": "packaging.license-verifier-flatpak-dispatch",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "elif path.suffix.lower() == \".flatpak\":",
+  "replace": "elif path.suffix.lower() == \".flatpak-mutant\":",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "Flatpak inputs must reach the isolated artifact reader."
+ },
+ {
+  "id": "packaging.license-verifier-flatpak-import",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "subprocess.run([\"flatpak\", \"build-import-bundle\", str(repo), str(path.resolve())], check=True, capture_output=True)",
+  "replace": "subprocess.run([\"flatpak\", \"build-import-bundle\", str(repo), str(path.resolve())], check=False, capture_output=True)",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "A failed Flatpak import must not be treated as a valid package."
+ },
+ {
+  "id": "packaging.license-verifier-flatpak-unique-ref",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "if len(refs) != 1 or not refs[0].startswith(\"app/\"):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "A Flatpak must produce exactly one application reference."
+ },
+ {
+  "id": "package.msi-require-media-cabinet",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "            if len(cabinets) != 1:\n                raise ValueError(\"MSI with multiple cabinets requires a Media-table cabinet mapping\")",
+  "replace": "            if False:\n                raise ValueError(\"MSI with multiple cabinets requires a Media-table cabinet mapping\")",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "Preserve fail-closed File/Media cabinet selection and actual payload verification."
+ },
+ {
+  "id": "package.msi-require-existing-cabinet",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "            if cabinet not in cabinets or not member or \"::\" in member:",
+  "replace": "            if not member or \"::\" in member:",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "Preserve fail-closed File/Media cabinet selection and actual payload verification."
+ },
+ {
+  "id": "package.msi-compound-listing",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "    selected = msi_cabinet_checks(sevenzip_member_names(path, compound=True), rules)",
+  "replace": "    selected = msi_cabinet_checks(sevenzip_member_names(path), rules)",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "Preserve fail-closed File/Media cabinet selection and actual payload verification."
+ },
+ {
+  "id": "package.msi-cabinet-failure",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "        subprocess.run([\"7z\", \"e\", \"-tCompound\", \"-so\", \"-spd\", \"--\", str(path), cabinet], stdout=stream, check=True)",
+  "replace": "        subprocess.run([\"7z\", \"e\", \"-tCompound\", \"-so\", \"-spd\", \"--\", str(path), cabinet], stdout=stream, check=False)",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "Preserve fail-closed File/Media cabinet selection and actual payload verification."
+ },
+ {
+  "id": "package.msi-duplicate-member",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "        if name.casefold() in seen:\n            raise ValueError(f\"duplicate MSI cabinet member: {name}\")",
+  "replace": "        if False:\n            raise ValueError(f\"duplicate MSI cabinet member: {name}\")",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "Preserve fail-closed File/Media cabinet selection and actual payload verification."
+ },
+ {
+  "id": "package.binary-deb-transport-status",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "if status != 0:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-package-binary-linux.sh",
+  "why": "A complete payload with a failed dpkg reader remains a fatal result with its status visible."
+ },
+ {
+  "id": "package.binary-deb-reader-drain",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "            while proc.stdout.read(1024 * 1024):\n                pass",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-package-binary-linux.sh",
+  "why": "Drain unselected trailing transport bytes so closing the reader cannot replace the actual native failure with SIGPIPE."
+ },
+ {
+  "id": "packaging.nsis-read-as-nsis",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "*([\"-tNsis\"] if nsis else [])",
+  "replace": "*([] if nsis else [])",
+  "test": "python3 linux/scripts/tests/test_package_nsis_setup.py",
+  "why": "A setup is listed as NSIS, never by whatever format 7-Zip guesses."
+ },
+ {
+  "id": "packaging.nsis-internals-excluded",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "if not name.startswith(\"$\")]",
+  "replace": "if True]",
+  "test": "python3 linux/scripts/tests/test_package_nsis_setup.py",
+  "why": "An installer-internal $PLUGINSDIR entry can never satisfy a package rule."
+ },
+ {
+  "id": "packaging.nsis-case-duplicates",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "if count > 1)",
+  "replace": "if count > 2)",
+  "test": "python3 linux/scripts/tests/test_package_nsis_setup.py",
+  "why": "A setup that writes one path twice, in any case, is refused."
+ },
+ {
+  "id": "packaging.nsis-extraction-exact",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "if found != {name for _, name in selected}:",
+  "replace": "if not found:",
+  "test": "python3 linux/scripts/tests/test_package_nsis_setup.py",
+  "why": "An extraction with a missing or an extra file fails."
+ },
+ {
+  "id": "packaging.nsis-license-branch",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "elif path.suffix.lower() == \".exe\":\n        yield from nsis_entries(path, rules)",
+  "replace": "elif path.suffix.lower() == \".exe-off\":\n        yield from nsis_entries(path, rules)",
+  "test": "python3 linux/scripts/tests/test_package_nsis_setup.py",
+  "why": "The license verifier reads a -setup.exe as an NSIS setup."
+ },
+ {
+  "id": "package.license-gate-names-tool-stderr",
+  "target": "linux/scripts/verify_package_license.py",
+  "find": "        print(failure_text(exc), file=sys.stderr)",
+  "replace": "        print(f\"FAIL: {exc}\", file=sys.stderr)",
+  "test": "bash linux/scripts/tests/test-package-license-verifier.sh",
+  "why": "a failed flatpak, ostree or extractor names its own stderr; the bare command line left OxidANT's red Flatpak check unexplained"
+ }
+]

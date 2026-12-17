@@ -1,0 +1,114 @@
+[
+ {
+  "id": "mutations.scope-core-fails-open",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        if any(fnmatch.fnmatchcase(path, p) for p in CORE):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a runner or harness change can move every verdict, yet it names no entry"
+ },
+ {
+  "id": "mutations.scope-unknown-fails-open",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        reasons.append(f\"unknown path {path}: no entry's target or test command names it\")",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a path no entry names is a selection the diff cannot map, so CI must prove every entry"
+ },
+ {
+  "id": "mutations.scope-fragments-are-manifest",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "    for path in sorted(p for p in touched if not in_manifest(p, rel_manifest)):\n",
+  "replace": "    for path in sorted(touched - {rel_manifest}):\n",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "a recipe edit lands in a fragment under mutations.d; read as an unknown path it sends every recipe change to the twelve shards"
+ },
+ {
+  "id": "mutations.scope-failure-fails-open",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        return Scope(list(entries), f\"selection failed: {exc}\")",
+  "replace": "        return Scope([], \"\")",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a diff CI cannot take would read as nothing to prove"
+ },
+ {
+  "id": "mutations.scope-docs-scripts-not-prose",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        return path == \"docs/scripts/mutation-costs.json\"",
+  "replace": "        return True",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "docs/scripts holds code and data that suites read, not prose"
+ },
+ {
+  "id": "mutations.scope-prose-inert",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "INERT = (\"*.md\", ",
+  "replace": "INERT = (",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "without the prose list every docs-only pull request would run all twelve shards"
+ },
+ {
+  "id": "mutations.print-scope-full",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "    print(f\"scope={'full' if scope.full else 'selected'}\")",
+  "replace": "    print(\"scope=selected\")",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "CI reads this line to start the shards; a fixed selected would skip them"
+ },
+ {
+  "id": "mutations.print-scope-needs-range",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "    if not ranges:\n        sys.stderr.write(\"ERROR: --print-scope needs --push-range\\n\")\n        return 2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "without a range there is no diff to scope, and a silent full would hide the wiring fault"
+ },
+ {
+  "id": "mutations.hook-names-full-reason",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "    if scope.full:\n        say(",
+  "replace": "    if False:\n        say(",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "the hook says why CI will run every entry, so the author is not surprised by the shards"
+ },
+ {
+  "id": "mutations.scope-unread-category-inert",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        if category:\n            words =",
+  "replace": "        if False:\n            words =",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "an unread workflow, fixture, Pester suite or compose file would send every such pull request to the twelve shards"
+ },
+ {
+  "id": "mutations.scope-read-member-unknown",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "            if not read_by_recipes(path, words):\n",
+  "replace": "            if True:\n",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a member a recipe reads can move its verdict, so it must fail open again"
+ },
+ {
+  "id": "mutations.scope-reads-lane-suites",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "        named += [f\"{LANE_SUITES}/{n}\".replace(os.sep, \"/\") for n in lane_suites(test)]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a Pester suite another suite dot-sources is read, though only -Only names that other suite"
+ },
+ {
+  "id": "mutations.scope-fixture-category",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "    \"test fixture\": (\"*/fixtures/*\", \"*/testdata/*\"),\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "an unread fixture is a category the owner made inert; dropping it fails open on every fixture edit"
+ },
+ {
+  "id": "mutations.scope-read-by-file-name",
+  "target": "docs/scripts/mutation_scope.py",
+  "find": "    return path.rsplit(\"/\", 1)[-1] in words",
+  "replace": "    return path in words",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a suite names a fixture by its trailing parts, not by its repository path"
+ }
+]

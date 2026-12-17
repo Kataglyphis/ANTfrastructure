@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/geniex-local-ai-setup.md | avg-sentence | 14.0
+docs/geniex-local-ai-setup.md | long-share | 6.0
+docs/geniex-local-ai-setup.md | ids-per-k | 0.0
+docs/geniex-local-ai-setup.md | bold-per-k | 14.9
+docs/geniex-local-ai-setup.md | words | 5802

@@ -1,0 +1,66 @@
+[
+ {
+  "id": "dockerfile-lint.step-labels-heredoc-body-is-skipped",
+  "target": "linux/scripts/verify_dockerfile_env_order.py",
+  "find": "                heredoc = match.group(2) if match else \"\"\n",
+  "replace": "                heredoc = \"\"\n",
+  "test": "bash linux/scripts/tests/test-dockerfile-step-labels.sh",
+  "why": "a heredoc's body lines would be read as instructions of their own"
+ },
+ {
+  "id": "dockerfile-lint.env-order-same-instruction",
+  "target": "linux/scripts/verify_dockerfile_env_order.py",
+  "find": "            if ref in seen and ref != key and ref not in args:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "the whole finding: Dockerfile.android shipped an ENV whose ${ANDROID_HOME} expanded empty, and a gate that reports nothing is how it shipped"
+ },
+ {
+  "id": "dockerfile-lint.env-order-arg-excuse",
+  "target": "linux/scripts/verify_dockerfile_env_order.py",
+  "find": "            if ref in seen and ref != key and ref not in args:",
+  "replace": "            if ref in seen and ref != key:",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "GCC_PREFIX=/opt/gcc-${GCC_VERSION} beside ENV GCC_VERSION is correct because the ARG carries the value; without the excuse the gate reds every working Dockerfile"
+ },
+ {
+  "id": "dockerfile-lint.env-order-self-reference",
+  "target": "linux/scripts/verify_dockerfile_env_order.py",
+  "find": "        seen.append(key)\n    return bad",
+  "replace": "    return bad",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "PATH=\"/opt/bin:${PATH}\" reads the INHERITED PATH and is the documented idiom; a gate that flags it cannot be left on"
+ },
+ {
+  "id": "dockerfile-lint.env-order-arg-scope-leak",
+  "target": "linux/scripts/verify_dockerfile_env_order.py",
+  "find": "        if head == \"FROM\":\n            args = set()",
+  "replace": "        if head == \"FROM\":\n            pass",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "an ARG only excuses a reference in ITS OWN stage; leaking the scope across FROM excuses the next stage's real defect"
+ },
+ {
+  "id": "dockerfile-lint.env-order-interior-comment",
+  "target": "linux/scripts/verify_dockerfile_env_order.py",
+  "find": "            if line.lstrip().startswith(\"#\"):\n                continue",
+  "replace": "            if False:\n                continue",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "Dockerfile.package's ENV blocks carry comment lines mid-continuation; treating one as the end of the instruction hides every key set after it"
+ },
+ {
+  "id": "dockerfile-lint.env-order-empty-target-list",
+  "target": "linux/scripts/verify_dockerfile_env_order.py",
+  "find": "        sys.stderr.write(\"usage: verify_dockerfile_env_order.py <Dockerfile>...\\n\")\n        return 2",
+  "replace": "        return 0",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "a gate handed no files must not exit 0 -- that is the vacuous pass the whole registry exists to prevent"
+ },
+ {
+  "id": "dockerfile-lint.env-order-missing-target",
+  "target": "linux/scripts/verify_dockerfile_env_order.py",
+  "find": "            sys.stderr.write(f\"FAIL: not a file: {rel}\\n\")\n            bad += 1",
+  "replace": "            sys.stderr.write(f\"FAIL: not a file: {rel}\\n\")",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "a mistyped path that only prints scans nothing and still says ok -- the gate would silently cover fewer Dockerfiles every rename"
+ }
+]

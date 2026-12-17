@@ -275,8 +275,7 @@ _section_hub() {
   _sentences 300 10 > "${hub}/AGENTS.md"
   _commit "${hub}"
   t_assert_rc 2 _hub_gate "${hub}"
-  mkdir -p "${hub}/docs/scripts"
-  : > "${hub}/docs/scripts/doc-prose.census"
+  mkdir -p "${hub}/docs/scripts/doc-prose"
   t_assert_rc 0 _hub_gate "${hub}"
   printf 'Extra.\n' >> "${hub}/AGENTS.md"
   t_assert_contains "$(_hub_gate "${hub}" 2>&1)" "AGENTS.md: words is 3001, over the 3000"
@@ -287,10 +286,45 @@ _section_hub_words() {
   local hub
   t_case "the hub holds every page to 3000 words, with or without the all-pages row"
   hub="$(_hub)"
-  mkdir -p "${hub}/docs/scripts" && : > "${hub}/docs/scripts/doc-prose.census"
+  mkdir -p "${hub}/docs/scripts/doc-prose"
   _page_words "${hub}" page.md 3001 && _commit "${hub}"
   t_assert_rc 1 _hub_gate "${hub}"
   t_assert_contains "$(_hub_gate "${hub}" 2>&1)" "page.md: words is 3001, over the 3000"
+  rm -rf "${hub}"
+}
+
+_section_fragments() {
+  local hub frag
+  t_case "the hub's census is one file per page, and --write touches only the pages it lowers"
+  hub="$(_hub)"
+  frag="${hub}/docs/scripts/doc-prose"
+  mkdir -p "${frag}" "${hub}/guide"
+  _sentences 12 20 > "${hub}/guide/page.md"
+  _sentences 12 10 > "${hub}/other.md"
+  _commit "${hub}"
+  printf '* | words | 3000\n' > "${frag}/_all-pages.census"
+  printf 'guide/page.md | avg-sentence | 25.0\nguide/page.md | long-share | 0.0\nguide/page.md | ids-per-k | 0.0\nguide/page.md | bold-per-k | 0.0\n' \
+    > "${frag}/guide__page.md.census"
+  printf 'gone.md | avg-sentence | 9.0\n' > "${frag}/gone.md.census"
+  printf '%s\nother.md | avg-sentence | 10.0\nother.md | long-share | 0.0\nother.md | ids-per-k | 0.0\nother.md | bold-per-k | 0.0\n' \
+    "$(head -1 "${GATE%/*}/../../docs/scripts/doc-prose/_all-pages.census")" > "${frag}/other.md.census"
+  cp "${frag}/other.md.census" "${_work}/other-before"
+  t_assert_rc 0 "${PY}" "${hub}/linux/scripts/verify_doc_prose.py" --write
+  t_assert_grep "${frag}/guide__page.md.census" '^guide/page.md \| avg-sentence \| 20\.0$'
+  t_assert_ok cmp "${_work}/other-before" "${frag}/other.md.census"
+  t_assert_fails test -e "${frag}/gone.md.census"
+  t_assert_grep "${frag}/_all-pages.census" '^\* \| words \| 3000$'
+
+  t_case "a row in another page's file, a stray file or an empty file is refused, never skipped"
+  printf 'other.md | words | 4000\n' >> "${frag}/guide__page.md.census"
+  t_assert_rc 2 _hub_gate "${hub}"
+  t_assert_contains "$(_hub_gate "${hub}" 2>&1)" "a row for other.md, whose file is other.md.census"
+  sed -i '/^other.md/d' "${frag}/guide__page.md.census"
+  printf 'notes\n' > "${frag}/README"
+  t_assert_contains "$(_hub_gate "${hub}" 2>&1)" "README: not a census fragment"
+  rm "${frag}/README"
+  printf '# header only\n' > "${frag}/empty.md.census"
+  t_assert_contains "$(_hub_gate "${hub}" 2>&1)" "empty.md.census: no rows"
   rm -rf "${hub}"
 }
 
@@ -311,5 +345,5 @@ _section_wiring() {
 
 t_sections _section_split _section_records _section_ratchet _section_limits _section_agents _section_words \
   _section_seed_words _section_words_row _section_star _section_consumer _section_hub _section_hub_words \
-  _section_wiring -- "$@"
+  _section_fragments _section_wiring -- "$@"
 t_summary

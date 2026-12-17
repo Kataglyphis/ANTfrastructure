@@ -1,0 +1,146 @@
+[
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-01",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert value['Id'] == unit and value['LoadState'] == 'loaded', 'Producer unit is missing'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-02",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert value['ActiveState'] == 'active' and value['SubState'] == 'exited', 'Producer has not succeeded'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-03",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert value['MainPID'] == value['ExecMainStatus'] == '0' and value['Result'] == 'success', 'Producer failed or remains live'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-04",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert invocation['stage'] == 'gpu' and invocation['variant'] == 'rocm' and invocation['target_arch'] == 'amd64', 'Only ordinary ROCm amd64 is reviewed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-10",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert invocation['SDK_layers_rehashed'] == parent['layers'] and invocation['compiler_layers_rehashed'] == 26, 'GPU ancestry coverage differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-17",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert Path(invocation['output']) == invocation_path.resolve().parent, 'GPU output binding differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-18",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert sha(sdk_invocation) == invocation['SDK_invocation_sha256'] and sha(parent_path) == invocation['parent_OCI_proof_sha256'], 'GPU SDK receipt bytes changed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-19",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert str(source) == invocation['source'] and revision == invocation['source_revision'], 'GPU source differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-20",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert sha(full) == invocation['source_full_preflight_sha256'] and invocation['GPU_source_review'] == review, 'GPU source review differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-21",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert invocation['parent_source_revision'] == plan['source_revision'], 'GPU parent source differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-22",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert len(images) == 1, 'GPU engine query must select one image'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-23",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert len(digests) == 1, 'GPU image manifest is ambiguous'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-24",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert re.fullmatch(r'sha256:[0-9a-f]{64}', manifest), 'GPU manifest is malformed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-25",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert re.fullmatch(r'sha256:[0-9a-f]{64}', actual['Id']), 'GPU config is malformed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-local-selector-query-required",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "    resolved = json.loads(checked_run([engine, 'image', 'inspect', manifest]).stdout)",
+  "replace": "    resolved = [actual]",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "The immutable local selector needs its own successful real engine query; the tag lookup cannot substitute for it, and command doubles do not authenticate image bytes."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-local-selector-cardinality",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "len(resolved) == 1 and resolved[0]['Id'] == actual['Id']",
+  "replace": "resolved[0]['Id'] == actual['Id']",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Multiple local selector matches cannot pass by using the first config; wrong-cardinality fixtures are independent of native export and SDK ancestry."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-local-selector-config-binding",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "len(resolved) == 1 and resolved[0]['Id'] == actual['Id']",
+  "replace": "len(resolved) == 1",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "The separately resolved manifest must bind the same validated config as the tagged image; this does not prove runtime loading or inference."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-local-selector-manifest-binding",
+  "target": "linux/scripts/local-proof/gpu_handoff_profile.py",
+  "find": "assert {value.rsplit('@', 1)[1] for value in resolved[0]['RepoDigests']} == {manifest}, 'Local immutable manifest digest differs'",
+  "replace": "assert True, 'Local immutable manifest digest differs'",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "The local ID lookup must also retain the exact manifest identity; a matching config with another manifest cannot qualify this transport."
+ }
+]

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "renovate.gradle-audit-plugin-anchors",
+  "target": "linux/scripts/renovate_gradle.py",
+  "find": "    if not (_is(tokens, i, \"word\", \"id\") and _is(tokens, j, \"str\", dep)):",
+  "replace": "    if not (_is(tokens, i, \"word\", \"id\") and _is(tokens, j, \"str\")):",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit counts every plugin as the reported one, so a sibling at the same version refuses a correct edit"
+ },
+ {
+  "id": "renovate.gradle-audit-coordinate-anchors",
+  "target": "linux/scripts/renovate_gradle.py",
+  "find": "        if coord and f\"{coord.group(1)}:{coord.group(2)}\" == dep and _argument(tokens, i):",
+  "replace": "        if coord and coord.group(1) in dep:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit claims mockito-inline as mockito-core and refuses the correct single edit"
+ },
+ {
+  "id": "renovate.gradle-audit-line-comments",
+  "target": "linux/scripts/renovate_gradle.py",
+  "find": "    if text.startswith(\"//\", i):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a line comment's tokens become declarations, so the commented-out plugin is counted and the edit is refused"
+ }
+]

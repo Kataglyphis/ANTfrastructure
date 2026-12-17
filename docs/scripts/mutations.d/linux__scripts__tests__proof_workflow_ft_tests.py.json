@@ -1,0 +1,10 @@
+[
+ {
+  "id": "host.proof-ft-fixture-clears-selection",
+  "target": "linux/scripts/tests/proof_workflow_ft_tests.py",
+  "find": "            PREFLIGHT_SKIP=\"\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "CI runs preflight with PREFLIGHT_SKIP set; a fixture that inherits it makes the worker refuse before the FT probe"
+ }
+]

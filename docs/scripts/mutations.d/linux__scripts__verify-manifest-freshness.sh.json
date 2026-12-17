@@ -1,0 +1,10 @@
+[
+ {
+  "id": "handoff.reuse-freshness-key-unchecked",
+  "target": "linux/scripts/verify-manifest-freshness.sh",
+  "find": "    if got!=want:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "the post-push check must hold a reused child to this run's build key"
+ }
+]

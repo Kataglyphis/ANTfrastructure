@@ -1,0 +1,10 @@
+[
+ {
+  "id": "renovate.wrapper-windows-git-index-view",
+  "target": "shared/linux/templates/renovate-git-mode.sh",
+  "find": "    [ \"$autocrlf\" = true ] || return 1",
+  "replace": "    [ \"$autocrlf\" = false ] || return 1",
+  "test": "bash linux/scripts/tests/test-renovate-template-bootstrap.sh",
+  "why": "a Windows-authored WSL checkout can show a false .gitmodules modification under WSL Git, so bootstrap must use Windows Git for index checks, initialization and rollback"
+ }
+]

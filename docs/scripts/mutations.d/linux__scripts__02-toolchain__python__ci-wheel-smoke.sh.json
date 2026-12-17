@@ -1,0 +1,10 @@
+[
+ {
+  "id": "wheel-smoke.exactly-one-wheel",
+  "target": "linux/scripts/02-toolchain/python/ci-wheel-smoke.sh",
+  "find": "[ \"${#wheels[@]}\" -eq 1 ] \\",
+  "replace": "[ \"${#wheels[@]}\" -ge 0 ] \\",
+  "test": "bash linux/scripts/tests/test-wheel-smoke.sh",
+  "why": "a dist/ without the riscv64 wheel, or with two, would smoke whichever came first"
+ }
+]

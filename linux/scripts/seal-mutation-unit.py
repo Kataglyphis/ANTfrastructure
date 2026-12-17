@@ -4,10 +4,14 @@
 import argparse
 import collections
 import re
+import sys
 from pathlib import Path
 
 from host_commands import checked_output
-from source_ci.common import fingerprint, read, require, save, timestamp
+from source_ci.common import fingerprint, require, save, timestamp
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "docs" / "scripts"))
+from mutation_manifest import load
 
 FIELDS = "Id,LoadState,ActiveState,SubState,MainPID,ExecMainStatus,Result,ExecMainExitTimestampMonotonic"
 
@@ -18,7 +22,7 @@ def unit_state(unit: str) -> dict[str, str]:
 
 
 def mutation_ids(manifest: Path, log: Path, selected: bool) -> int:
-    entries = read(manifest)
+    entries = load(str(manifest))
     expected = collections.Counter(entry["id"] for entry in entries)
     text = log.read_text(encoding="utf-8")
     actual = collections.Counter(re.findall(r"^\[\d+/\d+\]\s+bites\s+(\S+)\s", text, re.MULTILINE))

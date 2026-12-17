@@ -1,0 +1,82 @@
+[
+ {
+  "id": "lib.fleet-dependency-word-boundaries",
+  "target": "linux/scripts/renovate-fleet.sh",
+  "find": "*\" $2 \"*",
+  "replace": "*\" $2\"*",
+  "test": "bash linux/scripts/tests/test-fleet-dependencies.sh",
+  "why": "dependency IDs retain both word boundaries rather than matching a longer repository name"
+ },
+ {
+  "id": "lib.fleet-dependency-literal-ids",
+  "target": "linux/scripts/renovate-fleet.sh",
+  "find": "*\" $2 \"*",
+  "replace": "*\" \"$2\" \"*",
+  "test": "bash linux/scripts/tests/test-fleet-dependencies.sh",
+  "why": "glob characters inside repository IDs remain literal membership text"
+ },
+ {
+  "id": "lib.fleet-dependency-caller-index",
+  "target": "linux/scripts/renovate-fleet.sh",
+  "find": "case \"${OWN_DEPS[$1]}\" in",
+  "replace": "case \"${OWN_DEPS[0]}\" in",
+  "test": "bash linux/scripts/tests/test-fleet-dependencies.sh",
+  "why": "membership reads the requested repository rather than the first member"
+ },
+ {
+  "id": "lib.fleet-dependency-absent-verdict",
+  "target": "linux/scripts/renovate-fleet.sh",
+  "find": "  case \"${OWN_DEPS[$1]}\" in *\" $2 \"*) return 0 ;; esac\n  return 1",
+  "replace": "  case \"${OWN_DEPS[$1]}\" in *\" $2 \"*) return 0 ;; esac\n  return 0",
+  "test": "bash linux/scripts/tests/test-fleet-dependencies.sh",
+  "why": "absent edges do not become mutual cycles or suppress new dependencies"
+ },
+ {
+  "id": "lib.fleet-dependency-present-verdict",
+  "target": "linux/scripts/renovate-fleet.sh",
+  "find": "  case \"${OWN_DEPS[$1]}\" in *\" $2 \"*) return 0 ;; esac",
+  "replace": "  case \"${OWN_DEPS[$1]}\" in *\" $2 \"*) return 1 ;; esac",
+  "test": "bash linux/scripts/tests/test-fleet-dependencies.sh",
+  "why": "present edges are recognized without duplicate dependency growth"
+ },
+ {
+  "id": "lib.fleet-dependency-append-binding",
+  "target": "linux/scripts/renovate-fleet.sh",
+  "find": "  fleet_has_dep \"$1\" \"$2\" && return 0",
+  "replace": "  fleet_has_dep \"$1\" \"$1\" && return 0",
+  "test": "bash linux/scripts/tests/test-fleet-dependencies.sh",
+  "why": "adding an edge checks its target identity and preserves existing entries"
+ },
+ {
+  "id": "lib.fleet-dependency-closure-binding",
+  "target": "linux/scripts/renovate-fleet.sh",
+  "find": "          fleet_has_dep \"${i}\" \"${d2}\" && continue",
+  "replace": "          fleet_has_dep \"${j}\" \"${d2}\" && continue",
+  "test": "bash linux/scripts/tests/test-fleet-dependencies.sh",
+  "why": "transitive closure checks whether the originating member already owns the inherited edge"
+ },
+ {
+  "id": "lib.fleet-dependency-cycle-forward",
+  "target": "linux/scripts/renovate-fleet.sh",
+  "find": "      fleet_has_dep \"${i}\" \"${OWN_IDS[$j]}\" || continue",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-fleet-dependencies.sh",
+  "why": "mutual pairs require the forward dependency as well as the reverse edge"
+ },
+ {
+  "id": "lib.fleet-dependency-cycle-reverse",
+  "target": "linux/scripts/renovate-fleet.sh",
+  "find": "      fleet_has_dep \"${j}\" \"${OWN_IDS[$i]}\" || continue",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-fleet-dependencies.sh",
+  "why": "a one-way edge is not reported as a mutual dependency cycle"
+ },
+ {
+  "id": "lint-gates.ifs-comma-split",
+  "target": "linux/scripts/renovate-fleet.sh",
+  "find": "    IFS=',' read -r -a want <<<\"${SKIP}\"\n",
+  "replace": "    for want in ${SKIP//,/ }; do :; done\n",
+  "test": "bash linux/scripts/tests/test-ifs-safety.sh",
+  "why": "under the scripts' IFS=$'\\n\\t' a ${list//,/ } loop runs once with the whole list as one item"
+ }
+]

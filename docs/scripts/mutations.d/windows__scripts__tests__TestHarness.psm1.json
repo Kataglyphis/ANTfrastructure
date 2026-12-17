@@ -1,0 +1,194 @@
+[
+ {
+  "id": "lib.harness-lifted-module-arguments",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "-ArgumentList $ArgumentList\n        try",
+  "replace": "-ArgumentList @()\n        try",
+  "test": "python3 -c \"import json,subprocess; subprocess.run(['pwsh','-NoProfile','-File','windows/scripts/tests/Invoke-Tests.ps1','-Only','Harness.Fixtures.Tests.ps1','-ResultFile','logs/code-quality/harness-lifted-module-arguments.json'],check=True); d=json.load(open('logs/code-quality/harness-lifted-module-arguments.json',encoding='utf-8-sig')); assert d['Total']>=9 and d['Total']==d['Passed'] and not d['Failed'] and not d['PesterFailures'] and not d['Skipped']\"",
+  "why": "Lifted module fixtures preserve constructor arguments, body arguments and module cleanup."
+ },
+ {
+  "id": "lib.harness-lifted-body-arguments",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "& $mutantBody @BodyArgumentList",
+  "replace": "& $mutantBody",
+  "test": "python3 -c \"import json,subprocess; subprocess.run(['pwsh','-NoProfile','-File','windows/scripts/tests/Invoke-Tests.ps1','-Only','Harness.Fixtures.Tests.ps1','-ResultFile','logs/code-quality/harness-lifted-body-arguments.json'],check=True); d=json.load(open('logs/code-quality/harness-lifted-body-arguments.json',encoding='utf-8-sig')); assert d['Total']>=9 and d['Total']==d['Passed'] and not d['Failed'] and not d['PesterFailures'] and not d['Skipped']\"",
+  "why": "Lifted module fixtures preserve constructor arguments, body arguments and module cleanup."
+ },
+ {
+  "id": "lib.harness-lifted-cleanup",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "finally { Remove-Module $m -Force }",
+  "replace": "finally { }",
+  "test": "python3 -c \"import json,subprocess; subprocess.run(['pwsh','-NoProfile','-File','windows/scripts/tests/Invoke-Tests.ps1','-Only','Harness.Fixtures.Tests.ps1','-ResultFile','logs/code-quality/harness-lifted-cleanup.json'],check=True); d=json.load(open('logs/code-quality/harness-lifted-cleanup.json',encoding='utf-8-sig')); assert d['Total']>=9 and d['Total']==d['Passed'] and not d['Failed'] and not d['PesterFailures'] and not d['Skipped']\"",
+  "why": "Lifted module fixtures preserve constructor arguments, body arguments and module cleanup."
+ },
+ {
+  "id": "lib.harness-batch-byte-verdict",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "    Assert-Equal ([Convert]::ToHexString([Text.Encoding]::ASCII.GetBytes($Expected))) ([Convert]::ToHexString([IO.File]::ReadAllBytes($Path)))",
+  "replace": "    $null = $Path",
+  "test": "python3 -c \"import json,subprocess; subprocess.run(['pwsh','-NoProfile','-File','windows/scripts/tests/Invoke-Tests.ps1','-Only','Harness.Fixtures.Tests.ps1','-ResultFile','logs/code-quality/harness-batch-byte-verdict.json'],check=True); d=json.load(open('logs/code-quality/harness-batch-byte-verdict.json',encoding='utf-8-sig')); assert d['Total']==47 and d['Passed']==47 and not d['Failed'] and not d['PesterFailures'] and not d['Skipped']\"",
+  "why": "The byte verdict must reject changed caller lines and requested exit codes rather than let writer mutants survive."
+ },
+ {
+  "id": "lib.harness-match-count-verdict",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "    Assert-Equal $Expected ([regex]::Matches($Actual, $Pattern).Count) $Message\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.TextFixtures.Tests.ps1",
+  "why": "A wrong expected count must fail; an assertion-free regex counter cannot pass."
+ },
+ {
+  "id": "lib.harness-match-count-pattern",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "[regex]::Matches($Actual, $Pattern).Count",
+  "replace": "[regex]::Matches($Actual, [regex]::Escape($Pattern)).Count",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.TextFixtures.Tests.ps1",
+  "why": "Callers select regular expressions, so the shared counter must not silently treat them as literals."
+ },
+ {
+  "id": "lib.harness-file-unchanged-comparison",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "    Assert-Equal $fileUnchangedBeforeHash (Get-FileHash -LiteralPath $FileUnchangedPath -Algorithm SHA256 -ErrorAction Stop).Hash $FileUnchangedReason",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.FileUnchanged.Tests.ps1",
+  "why": "Changed source bytes must fail even when the operation itself succeeds."
+ },
+ {
+  "id": "lib.harness-file-unchanged-operation",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "    $null = & $FileUnchangedAction",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.FileUnchanged.Tests.ps1",
+  "why": "The shared byte assertion executes its operation exactly once and preserves operation failures."
+ },
+ {
+  "id": "lib.harness-file-unchanged-literal-path",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "function Assert-FileUnchanged {\n    # Distinct local names preserve the callback's caller-visible bindings.\n    param(\n        [Parameter(Mandatory)][Alias('Path')][string]$FileUnchangedPath,\n        [Parameter(Mandatory)][Alias('Action')][scriptblock]$FileUnchangedAction,\n        [Alias('Reason')][string]$FileUnchangedReason = ''\n    )\n    $fileUnchangedBeforeHash = (Get-FileHash -LiteralPath $FileUnchangedPath -Algorithm SHA256 -ErrorAction Stop).Hash\n    $null = & $FileUnchangedAction\n    Assert-Equal $fileUnchangedBeforeHash (Get-FileHash -LiteralPath $FileUnchangedPath -Algorithm SHA256 -ErrorAction Stop).Hash $FileUnchangedReason\n}",
+  "replace": "function Assert-FileUnchanged {\n    # Distinct local names preserve the callback's caller-visible bindings.\n    param(\n        [Parameter(Mandatory)][Alias('Path')][string]$FileUnchangedPath,\n        [Parameter(Mandatory)][Alias('Action')][scriptblock]$FileUnchangedAction,\n        [Alias('Reason')][string]$FileUnchangedReason = ''\n    )\n    $fileUnchangedBeforeHash = (Get-FileHash -Path $FileUnchangedPath -Algorithm SHA256 -ErrorAction Stop).Hash\n    $null = & $FileUnchangedAction\n    Assert-Equal $fileUnchangedBeforeHash (Get-FileHash -Path $FileUnchangedPath -Algorithm SHA256 -ErrorAction Stop).Hash $FileUnchangedReason\n}",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.FileUnchanged.Tests.ps1",
+  "why": "Bracketed fixture names identify literal files; an unchanged wildcard sibling cannot mask changed bytes."
+ },
+ {
+  "id": "lib.harness-ast-function-name",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "FunctionDefinitionAst] -and $node.Name -eq $Name",
+  "replace": "FunctionDefinitionAst]",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.Ast.Tests.ps1",
+  "why": "The function query selects one name; every definition must not pass for it."
+ },
+ {
+  "id": "lib.harness-ast-function-nested",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "$node.Name -eq $Name\n    }, $true)",
+  "replace": "$node.Name -eq $Name\n    }, $false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.Ast.Tests.ps1",
+  "why": "A function defined inside another one is still a definition of that name."
+ },
+ {
+  "id": "lib.harness-ast-assignment-left",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "AssignmentStatementAst] -and $node.Left.Extent.Text -eq $Left",
+  "replace": "AssignmentStatementAst]",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.Ast.Tests.ps1",
+  "why": "The assignment query selects one left-hand side, scope prefix included."
+ },
+ {
+  "id": "lib.harness-ast-assignment-nested",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "$node.Left.Extent.Text -eq $Left\n    }, $true)",
+  "replace": "$node.Left.Extent.Text -eq $Left\n    }, $false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.Ast.Tests.ps1",
+  "why": "An assignment inside a function body still assigns that variable."
+ },
+ {
+  "id": "lib.harness-ast-query-export",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "Export-ModuleMember -Function Get-TestAstFunction, Get-TestAstAssignment",
+  "replace": "Export-ModuleMember -Function Get-TestAstFunction",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.Ast.Tests.ps1",
+  "why": "Consumer suites import both queries by name."
+ },
+ {
+  "id": "lib.harness-function-definition-first",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "@(Get-TestAstFunction -Ast $ast -Name $name) | Select-Object -First 1",
+  "replace": "@(Get-TestAstFunction -Ast $ast -Name $name) | Select-Object -Last 1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.Ast.Tests.ps1",
+  "why": "Get-ScriptFunctionDefinition lifts the first definition of a name, as it did before it shared the query."
+ },
+ {
+  "id": "windows-lane.call-assertions-source-order",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "        Assert-TestAstOrder -Before $commandMap[$Order[$mapOrderIndex - 1]] -After $commandMap[$Order[$mapOrderIndex]]",
+  "replace": "        Write-Verbose 'source order omitted'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.CallAssertions.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/call-assertions-mutation.json",
+  "why": "source call order assertions must reject a reversed sequence"
+ },
+ {
+  "id": "windows-lane.call-assertions-source-uniqueness",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "        Assert-Equal 1 $selectedCommands.Count ($CountReason -f $commandName)",
+  "replace": "        Write-Verbose 'call uniqueness omitted'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.CallAssertions.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/call-assertions-mutation.json",
+  "why": "a repeated selected source call must fail before source-order verification"
+ },
+ {
+  "id": "windows-lane.child-diagnostic-ansi",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "-replace '\\x1b\\[[0-9;]*m', ''",
+  "replace": "-replace 'NO_ANSI_MATCH', ''",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.CallAssertions.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/native-fixture-mutation.json",
+  "why": "captured child diagnostics must remove ANSI escapes without changing their words"
+ },
+ {
+  "id": "windows-lane.child-diagnostic-continuations",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "-replace '\\s*\\n\\s*(\\|\\s*)*', ' '",
+  "replace": "-replace 'NO_GUTTER_MATCH', ' '",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.CallAssertions.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/native-fixture-mutation.json",
+  "why": "wrapped PowerShell continuation gutters must not alter the expected refusal text"
+ },
+ {
+  "id": "windows-lane.ort-command-map-text-selection",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "if ($TextContains.ContainsKey($commandName))",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.Ast.Tests.ps1",
+  "why": "Shared source-command selection retains the caller-specific text filter before checking uniqueness."
+ },
+ {
+  "id": "windows-lane.ort-command-map-unconditional",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "foreach ($commandName in $UnconditionalText.Keys)",
+  "replace": "foreach ($commandName in @())",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.Ast.Tests.ps1",
+  "why": "Shared required command maps retain caller-selected unconditional execution assertions."
+ },
+ {
+  "id": "windows-lane.qnn-fixture-callback-arguments",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "        & $Body $d @FixtureArgumentList\n",
+  "replace": "        & $Body $d\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.Fixtures.Tests.ps1 -ResultFile logs/test-results/qnn-source-mutations/fixtures.json",
+  "why": "Shared directory fixture callbacks retain argument identity, boundaries and nested collections."
+ },
+ {
+  "id": "windows-lane.qnn-fixture-caller-bindings",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "function Invoke-InTestDir {\n    param([Parameter(Mandatory)][scriptblock]$Body, [Collections.IDictionary]$Files, [Alias('Prefix')][string]$DirectoryPrefix = 'wbt-', [object[]]$FixtureArgumentList = @())\n    $global:LASTEXITCODE = 0\n    $d = New-TestDir -Prefix $DirectoryPrefix -Files $Files\n    try {\n        & $Body $d @FixtureArgumentList\n    }\n    finally { Remove-TestDir -Path $d }\n}\n",
+  "replace": "function Invoke-InTestDir {\n    param([Parameter(Mandatory)][scriptblock]$Body, [Collections.IDictionary]$Files, [Alias('Prefix')][string]$DirectoryPrefix = 'wbt-', [Alias('FixtureArgumentList')][object[]]$BodyArgumentList = @())\n    $global:LASTEXITCODE = 0\n    $d = New-TestDir -Prefix $DirectoryPrefix -Files $Files\n    try {\n        & $Body $d @BodyArgumentList\n    }\n    finally { Remove-TestDir -Path $d }\n}\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.Fixtures.Tests.ps1 -ResultFile logs/test-results/qnn-source-mutations/fixtures.json",
+  "why": "Directory fixture argument transport must not hide the enclosing function-module callback bindings."
+ },
+ {
+  "id": "windows-lane.source-pin-context-branch",
+  "target": "windows/scripts/tests/TestHarness.psm1",
+  "find": "Get-MediaBranchVersionArg -Branch $Branch -VersionTable $versions",
+  "replace": "Get-MediaBranchVersionArg -Branch 'media-core' -VersionTable $versions",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "Shared pin fixtures retain the selected branch and keep compile-only source pins out of unrelated branches."
+ }
+]

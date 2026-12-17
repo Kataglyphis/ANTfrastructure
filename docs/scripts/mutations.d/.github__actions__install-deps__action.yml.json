@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.verified-installer-action-pinned",
+  "target": ".github/actions/install-deps/action.yml",
+  "find": "bash -c 'source \"$1\" && uv_ensure_installed' _ \"${GITHUB_ACTION_PATH}/../../../linux/scripts/01-core/python_uv.sh\"",
+  "replace": "curl -LsSf https://astral.sh/uv/install.sh | sh",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "the composite action must take the pinned installer, not pipe the moving URL into sh"
+ }
+]

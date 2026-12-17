@@ -47,9 +47,9 @@ Describe 'New-Arm64PythonTestStage: what windows-11-arm runs (CON113)' {
         Assert-Match '\$suite\.Extra -notin \$legExtras\) \{\s*throw' ([IO.File]::ReadAllText((Join-Path (Get-RepoRoot) $script:stagePath))) 'a leg without the extra fails the stage'
     }
 
-    It 'builds the wheels in a child, where VS''s cross environment ends, with clang-cl told the target through CL' {
+    It 'builds the wheels in a child, where VS''s cross environment ends, with the clang-cl shim told the target (mutation)' {
         Assert-TestScriptContains -ScriptPath $script:stagePath -ReasonPrefix 'the stage holds' -Literal @(
-            '& pwsh -NoProfile -File $PSCommandPath -RepoRoot $repo', '$env:CL = "--target=$((Get-WindowsTargetArchInfo).ClangTriple)"',
+            '& pwsh -NoProfile -File $PSCommandPath -RepoRoot $repo', '$null = Enable-ClangClCrossShim -WorkDir $work',
             'Invoke-CrossWheelBuild -Python $venv.Exe -Source $repo', 'Install-PythonCrossSite -HostPython $hostPython -SitePackages $site')
     }
 }

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "probe.wasm-webgpu-driver-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/run-wasm.mjs",
+  "find": "if (status !== 0)",
+  "replace": "if (false)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "Numeric zero is required; a nonzero or string status cannot pass the driver."
+ },
+ {
+  "id": "probe.wasm-webgpu-driver-enabled-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/run-wasm.mjs",
+  "find": "module._OrtWebGpuFactoryProbe(1)",
+  "replace": "module._OrtWebGpuFactoryProbe(0)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "The real driver invokes the enabled-factory control."
+ },
+ {
+  "id": "probe.wasm-webgpu-driver-jspi-capability",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/run-wasm.mjs",
+  "find": "if (flavor === 'jspi' && !jspiSupported)",
+  "replace": "if (false)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "A Node runtime without JSPI must refuse before importing the loader."
+ }
+]

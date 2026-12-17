@@ -1,0 +1,154 @@
+[
+ {
+  "id": "compiler-llvm-tools.preserved-parent-guard-01",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "    elif subject['cross_required']:\n        assert proof['cross_wrapper_checks_required'] and proof['cross_wrapper_CPU_checks_passed']\n        assert set(proof['cross_wrapper_modes']) == {'default','login'}\n        for mode,result in proof['cross_wrapper_modes'].items():\n            assert result['status'] == 'passed-baked-cross-Clang-wrappers-and-CPU-smokes-only' and result['mode'] == mode\n            assert result['native_backends'] == ['AArch64','AMDGPU','RISCV','X86'] and result['wrapper_count'] == 6\n            assert result['foreign_static_executions_required'] == 4 and result['native_languages'] == ['c','cxx']\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-parent-guard-02",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "        assert proof['cross_wrapper_checks_required'] and proof['cross_wrapper_CPU_checks_passed']\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-parent-guard-03",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "        assert set(proof['cross_wrapper_modes']) == {'default','login'}\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-parent-guard-04",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "            assert result['status'] == 'passed-baked-cross-Clang-wrappers-and-CPU-smokes-only' and result['mode'] == mode\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-parent-guard-05",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "            assert result['native_backends'] == ['AArch64','AMDGPU','RISCV','X86'] and result['wrapper_count'] == 6\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-parent-guard-06",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "            assert result['foreign_static_executions_required'] == 4 and result['native_languages'] == ['c','cxx']\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-receipt-status",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "    assert proof.get(\"status\") == subject['qualification_status'], \"Fresh complete compiler qualification required\"\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-CPU-required",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "    assert proof['sdk_native_checks_required'] and proof['sdk_native_CPU_checks_passed'], 'SDK native CPU checks are required'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-both-modes",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "    assert not proof['cross_wrapper_checks_required'] and set(proof['sdk_native_modes']) == {'default','login'}, 'SDK proof requires both native modes'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-mode-identity",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "        assert result['status'] == 'passed-baked-SDK-Clang-wrappers-and-CPU-smokes-only' and result['profile'] == profile and result['mode'] == mode, 'SDK native mode identity differs'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-native-scope",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "        assert result['native_backends'] == ['AArch64','AMDGPU','RISCV','X86'] and result['wrapper_count'] == 2 and result['cross_targets'] == [arch], 'SDK native compiler scope differs'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-native-languages",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "        assert result['native_languages'] == ['c','cxx'] and result['foreign_static_executions_required'] == (0 if arch == 'amd64' else 2), 'SDK native languages or target execution coverage differ'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-required-sharing",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "    assert invocation.get('parent_layer_reuse_required',False) == sdk, 'OCI parent reuse requirement differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-worker-manifest",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "    assert invocation.get('export_input_sha256',worker_inputs if not sdk else {}) == worker_inputs, 'OCI export worker bytes changed'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-transport-receipt",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "        assert transport == {'producer_status':0,'extractor_status':0}, 'OCI producer or extractor failed'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-verify-linked-layers",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "        parent, reuse = verify_seed(Path(subject['compiler_parent_proof']), args.context)\n",
+  "replace": "        parent, reuse = native_layout(base_context), {}\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-parent-argument",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "    parent_proof = subject['compiler_parent_proof'] if sdk else ''\n",
+  "replace": "    parent_proof = ''\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-current-helper",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "    helper = Path(__file__).resolve().parents[1] / '01-core/context-management.sh' if sdk else Path(plan['source']) / 'linux/scripts/01-core/context-management.sh'\n",
+  "replace": "    helper = Path(plan['source']) / 'linux/scripts/01-core/context-management.sh'\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.image-profile-OCI-cross-required",
+  "target": "linux/scripts/local-proof/native-oci-handoff.py",
+  "find": "    elif subject['cross_required']:\n",
+  "replace": "    elif plan.get('launcher_contract') == 2:\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The current explicit profile must retain every original incomplete cross-wrapper parent refusal, with no historical launcher-contract label."
+ }
+]

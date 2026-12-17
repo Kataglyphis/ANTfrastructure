@@ -1,0 +1,126 @@
+[
+ {
+  "id": "lib.parity-import-status",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": ")\" || _pair_status=$?",
+  "replace": ")\" || _pair_status=0",
+  "test": "bash linux/scripts/tests/test-verifier-artifact-parity.sh",
+  "why": "full-output import probes retain each image exit status while version probes remain advisory about command status"
+ },
+ {
+  "id": "lib.parity-result-failure",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "  fail \"$3\"\n  return 1",
+  "replace": "  pass \"$3\"\n  return 0",
+  "test": "bash linux/scripts/tests/test-verifier-artifact-parity.sh",
+  "why": "a nonzero aggregate mismatch count must produce a failed parity verdict"
+ },
+ {
+  "id": "lib.parity-empty-version-probes",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "if [ \"${compared}\" -eq 0 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-verifier-artifact-parity.sh",
+  "why": "two empty version outputs must remain a vacuous failure rather than equal successful images"
+ },
+ {
+  "id": "lib.cli-help-parity-binding",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "show_usage_and_exit _parity_usage \"$@\"; exit $?",
+  "replace": "show_usage_and_exit usage \"$@\"; exit $?",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "help uses the command binding captured at the original parser declaration phase"
+ },
+ {
+  "id": "lib.cli-help-parity-missing-api",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "show_usage_and_exit _parity_usage \"$@\"; exit $?",
+  "replace": "show_usage_and_exit _parity_usage \"$@\"",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "a missing shared helper stops a conditional parser before cleanup or container work"
+ },
+ {
+  "id": "lib.cli-help-parity-argument-context",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "show_usage_and_exit _parity_usage \"$@\"; exit $?",
+  "replace": "show_usage_and_exit _parity_usage; exit $?",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "Command-prefix usage aliases retain the original parser argument context after preceding options were shifted."
+ },
+ {
+  "id": "packaging.parity-files-normalised",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "  normalize_find_output \"${native_file}\" > \"${native_file}.clean\"\n",
+  "replace": "  cp \"${native_file}\" \"${native_file}.clean\"\n",
+  "test": "bash linux/scripts/tests/test-verify-parity-checks.sh",
+  "why": "build logs and caches differ between any two images; unfiltered, every tree comparison fails"
+ },
+ {
+  "id": "packaging.parity-libs-missing-warns",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "    warn \"Cannot list shared libs from cross image\"\n    return 0\n",
+  "replace": "    warn \"Cannot list shared libs from cross image\"\n    return 1\n",
+  "test": "bash linux/scripts/tests/test-verify-parity-checks.sh",
+  "why": "an image without the scanned prefixes is not a parity failure; the check is advisory there"
+ },
+ {
+  "id": "packaging.parity-libs-version-folded",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "  container_exec_strip \"${NATIVE_IMAGE}\" \"${libs_cmd}\" 2>/dev/null \\\n    | sed -E 's/\\.so\\.[0-9.]+$/.so.X/'",
+  "replace": "  container_exec_strip \"${NATIVE_IMAGE}\" \"${libs_cmd}\" 2>/dev/null \\\n    | sed -E 's/^$//'",
+  "test": "bash linux/scripts/tests/test-verify-parity-checks.sh",
+  "why": "a patch-level soname difference is not a missing library; unfolded, every pin bump fails parity"
+ },
+ {
+  "id": "packaging.parity-packages-normalised",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "  normalize_package_list \"${native_file}\" > \"${native_file}.norm\"\n",
+  "replace": "  cp \"${native_file}\" \"${native_file}.norm\"\n",
+  "test": "bash linux/scripts/tests/test-verify-parity-checks.sh",
+  "why": "the architecture column always differs between a native and a cross image"
+ },
+ {
+  "id": "packaging.parity-python-system-fallback",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "    container_exec_strip \"${CROSS_IMAGE}\" 'pip list --format=columns 2>/dev/null || pip3 list --format=columns' \\\n",
+  "replace": "    false \\\n",
+  "test": "bash linux/scripts/tests/test-verify-parity-checks.sh",
+  "why": "an image without the venv still has a system pip; skipping it hides its packages from the comparison"
+ },
+ {
+  "id": "lib.parity-shared-cli-bound-dispatch",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "parse_cli_value_options _parity_values _parity_rest +_parity_flag \"$@\"",
+  "replace": "parse_cli_value_options _parity_values _parity_rest _parity_flag \"$@\"",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "Parity uses output-count callbacks so required help preserves caller errexit and exact argument context.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.parity-shared-cli-cross-value",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "[--cross]=CROSS_IMAGE",
+  "replace": "[--cross]=NATIVE_IMAGE",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "Every mapped value reaches its distinct caller variable, including spaced arguments and empty optional values.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.parity-shared-cli-consumed-flag",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "_parity_consumed=1",
+  "replace": "_parity_consumed=0",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "A handled verbose flag consumes one argument before help, preserving the frozen receipt matrix.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.parity-shared-cli-remaining-argv",
+  "target": "linux/scripts/06-packaging/verify-parity.sh",
+  "find": "  local -n _parity_consumed=\"$1\"\n  shift",
+  "replace": "  local -n _parity_consumed=\"$1\"\n  : output parameter retained",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "Bound callbacks remove only their output slot before forwarding all original remaining arguments to usage.",
+  "timeout": 30
+ }
+]

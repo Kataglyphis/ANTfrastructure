@@ -1,0 +1,114 @@
+[
+ {
+  "id": "fleet-health.first-run-has-no-baseline",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "        return None, f\"none (no successful {WORKFLOW} run carries {RECORD} yet)\"",
+  "replace": "        raise Failed(\"no previous record\")",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "the first scheduled run has no earlier artifact and must still succeed"
+ },
+ {
+  "id": "fleet-health.missing-token-is-not-collected",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "    if not token:\n        raise NotCollected(\"no token: set FLEET_HEALTH_TOKEN or log in with gh\")",
+  "replace": "    if not token:\n        raise Failed(\"no token\")",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "the workflow runs without FLEET_HEALTH_TOKEN by design; that must leave alerts not collected, not fail the run"
+ },
+ {
+  "id": "fleet-health.refusal-is-not-collected",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "        if error.code in UNREADABLE:\n            raise NotCollected",
+  "replace": "        if False:\n            raise NotCollected",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a 403 from an alert endpoint means no permission, not a broken measurement"
+ },
+ {
+  "id": "fleet-health.exhausted-5xx-fails",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "        raise Failed(f\"HTTP {error.code} for {what} after the client's retries\") from None",
+  "replace": "        raise NotCollected(f\"HTTP {error.code} for {what}\") from None",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a 5xx that outlives the bounded retry is a failed measurement and must exit 2"
+ },
+ {
+  "id": "fleet-health.issue-is-labelled-fleet-health",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "{\"title\": title, \"body\": text, \"labels\": [ISSUE_LABEL]}",
+  "replace": "{\"title\": title, \"body\": text, \"labels\": [develop_red.LABEL]}",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a regression issue under develop-red would be closed by develop_red.py and block every push"
+ },
+ {
+  "id": "fleet-health.issue-closes-after-a-clean-run",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "    for issue in found:\n        client.call(\"POST\"",
+  "replace": "    for issue in []:\n        client.call(\"POST\"",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "the issue must close after the next run without a regression, or it outlives its cause"
+ },
+ {
+  "id": "fleet-health.lane-debt-from-newest-green",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "    green = next((r for r in runs if r[\"conclusion\"] == \"success\"), None)",
+  "replace": "    green = next((r for r in reversed(runs) if r[\"conclusion\"] == \"success\"), None)",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "the debt counts from the newest green head; an older one overstates what the lane has not run on"
+ },
+ {
+  "id": "fleet-health.lane-without-green-not-collected",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "    if green is None:\n        return gap(",
+  "replace": "    if False:\n        return gap(",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a lane with no green run has no head to count from; a value there is invented"
+ },
+ {
+  "id": "fleet-health.rerun-retry-actor-left-out",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "             and (r.get(\"triggering_actor\") or {}).get(\"login\") != RETRY_ACTOR]",
+  "replace": "]",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "the retry workflow reruns a disk refusal on purpose; counting it reads infrastructure as flakiness"
+ },
+ {
+  "id": "fleet-health.sibling-pin-lag-read",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "            ahead = get(client, f\"/repos/{OWNER}/{sibling}/compare/{pin}...develop\")[\"ahead_by\"]",
+  "replace": "            ahead = 0",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "OmniAccelerANT's OxidANT and AccelerANTgine gitlinks lag silently without this row"
+ },
+ {
+  "id": "fleet-health.bench-sample-stale",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "\"stale\": days > BENCH_STALE_DAYS}}",
+  "replace": "\"stale\": False}}",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "an on-request lane whose history stopped moving must read stale after two weeks"
+ },
+ {
+  "id": "fleet-health.image-lag-compares-runs",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "              if tag_of.get(name, \"latest\") in published and when < published[tag_of.get(name, \"latest\")]]",
+  "replace": "              if False]",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a lane that has not run since its image was published has the new image untried"
+ },
+ {
+  "id": "fleet-health.image-lag-not-collected-without-scope",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "    if not published:\n        return gap(",
+  "replace": "    if False:\n        return gap(",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "without read:packages there are no dates; 0 lanes would read as all lanes current"
+ },
+ {
+  "id": "fleet-health.lane-debt-refusal-stays-in-its-row",
+  "target": "linux/scripts/fleet_health_github.py",
+  "find": "    except NotCollected as exc:\n        # A head from before a history rewrite",
+  "replace": "    except KeyError as exc:\n        # A head from before a history rewrite",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a 404 for one compare took every ci row of three repos down on 2026-11-19; it must stay in the debt row"
+ }
+]

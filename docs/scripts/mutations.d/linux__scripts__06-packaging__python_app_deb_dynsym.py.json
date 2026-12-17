@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.deb-dynsym-unreachable-export-kept",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "    if unreachable:\n        raise ValueError",
+  "replace": "    if False and unreachable:\n        raise ValueError",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
+  "why": "a host export the loader's hash lookup cannot reach must not count as one"
+ },
+ {
+  "id": "lib.deb-dynsym-gnu-chain-count-ignored",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "    if len(chains) != count - symoffset:",
+  "replace": "    if False and len(chains) != count - symoffset:",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
+  "why": "a GNU hash chain that disagrees with the dynamic symbols must fail the scan"
+ },
+ {
+  "id": "lib.deb-dynsym-weak-raises-bound",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "        if defined or binding != 1 or not name:\n",
+  "replace": "        if defined or not name:\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
+  "why": "a weak undefined symbol may stay missing, so it must not raise the minimum"
+ },
+ {
+  "id": "lib.deb-dynsym-default-version",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "                refs.setdefault(soname, set()).add((name, found))\n",
+  "replace": "                refs.setdefault(soname, set()).add((name, \"\"))\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
+  "why": "an unversioned reference binds to the exporter's default version, whose node decides the minimum"
+ },
+ {
+  "id": "lib.deb-dynsym-unversioned-unattributed",
+  "target": "linux/scripts/06-packaging/python_app_deb_dynsym.py",
+  "find": "        for soname in order:\n            found = exports(cache_paths[soname], open_elf).get(name)\n",
+  "replace": "        for soname in []:\n            found = exports(cache_paths[soname], open_elf).get(name)\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
+  "why": "GLib exports carry no version, so only an export check ties a reference to its library"
+ }
+]

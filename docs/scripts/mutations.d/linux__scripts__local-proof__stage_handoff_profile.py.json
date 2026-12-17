@@ -1,0 +1,338 @@
+[
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-26",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['status'] == status and proof[kind + '_invocation'] == str(invocation_path.resolve()), f'{kind} OCI proof scope differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-27",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof[kind + '_invocation_sha256'] == sha(invocation_path), f'{kind} invocation bytes changed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-28",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['source_revision'] == invocation['source_revision'], f'{kind} OCI source differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-29",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['parent_OCI_proof_sha256'] == invocation['parent_OCI_proof_sha256'], f'{kind} OCI {parent_kind} proof differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-30",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['export_transport'] == {'producer_status': 0, 'extractor_status': 0} and proof['parent_layer_reuse_verified'], f'{kind} export transport failed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-31",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['matched_' + parent_kind + '_layers_and_diffIDs'] == parent['layers'], f'{kind} {parent_kind} coverage differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-32",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['manifest'] == actual['manifest'] and proof['config'] == actual['config'], f'Engine {kind} image differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-ancestry",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "    layer_ancestry(native, ancestor, parent['layers'])",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Preserve real ancestry checks, raw failures and required Wasm forwarding; fixtures do not prove image completion or hardware inference."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-01",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert invocation['parent_source_revision'] == previous['source_revision'], 'Downstream parent source differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-02",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert invocation[parent_kind + '_layers_rehashed'] == parent['layers'], 'Downstream parent layer coverage differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-03",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert invocation[ancestor_kind + '_layers_matched'] == parent['matched_' + ancestor_kind + '_layers_and_diffIDs'], 'Downstream ancestry differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-06",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert Path(invocation['output']) == invocation_path.resolve().parent, f'{kind} output binding differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-07",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert sha(parent_path) == invocation[parent_kind + '_invocation_sha256'] and sha(proof_path) == invocation['parent_OCI_proof_sha256'], f'{kind} parent receipt bytes changed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-08",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['status'] == status and proof[kind + '_invocation'] == str(invocation_path.resolve()), f'{kind} OCI proof scope differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-09",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof[kind + '_invocation_sha256'] == sha(invocation_path), f'{kind} invocation bytes changed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-10",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['source_revision'] == invocation['source_revision'], f'{kind} OCI source differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-11",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['parent_OCI_proof_sha256'] == invocation['parent_OCI_proof_sha256'], f'{kind} OCI {parent_kind} proof differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-12",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['export_transport'] == {'producer_status': 0, 'extractor_status': 0} and proof['parent_layer_reuse_verified'], f'{kind} export transport failed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-13",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['matched_' + parent_kind + '_layers_and_diffIDs'] == parent['layers'], f'{kind} {parent_kind} coverage differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-14",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['manifest'] == actual['manifest'] and proof['config'] == actual['config'], f'Engine {kind} image differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-15",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert invocation[field] == previous[field], 'Downstream must retain its exact proven parent source'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-native-ancestry",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "    layer_ancestry(native, ancestor, parent['layers'])",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Valid but unrelated Media blobs must not replace the exact recorded GPU layer descriptors and diffIDs."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-01",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert invocation[field] == previous[field], 'Downstream must retain its exact proven parent source'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-02",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert invocation['parent_source_revision'] == previous['source_revision'], 'Downstream parent source differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-03",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert invocation[parent_kind + '_layers_rehashed'] == parent['layers'], 'Downstream parent layer coverage differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-04",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert invocation[ancestor_kind + '_layers_matched'] == parent['matched_' + ancestor_kind + '_layers_and_diffIDs'], 'Downstream ancestry differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-05",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert Path(invocation['output']) == invocation_path.resolve().parent, f'{kind} output binding differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-06",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert sha(parent_path) == invocation[parent_kind + '_invocation_sha256'] and sha(proof_path) == invocation['parent_OCI_proof_sha256'], f'{kind} parent receipt bytes changed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-07",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['status'] == status and proof[kind + '_invocation'] == str(invocation_path.resolve()), f'{kind} OCI proof scope differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-08",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof[kind + '_invocation_sha256'] == sha(invocation_path), f'{kind} invocation bytes changed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-09",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['source_revision'] == invocation['source_revision'], f'{kind} OCI source differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-10",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['parent_OCI_proof_sha256'] == invocation['parent_OCI_proof_sha256'], f'{kind} OCI {parent_kind} proof differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-11",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['export_transport'] == {'producer_status': 0, 'extractor_status': 0} and proof['parent_layer_reuse_verified'], f'{kind} export transport failed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-12",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['matched_' + parent_kind + '_layers_and_diffIDs'] == parent['layers'], f'{kind} {parent_kind} coverage differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-guard-13",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert proof['manifest'] == actual['manifest'] and proof['config'] == actual['config'], f'Engine {kind} image differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-command",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "    validate_stage_invocation(invocation, parent, stage, previous['image'])",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-shared-native-ancestry",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "    layer_ancestry(native, ancestor, parent['layers'])",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.default-handoff-stage-scope",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert invocation['variant'] == variant and invocation['stage'] == stage, 'Stage profile scope differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-default-handoff.sh",
+  "why": "Default stage receipts must identify their actual lane."
+ },
+ {
+  "id": "compiler-llvm-tools.default-handoff-environment",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "assert selected_values == [expected], 'Stage environment binding differs: ' + prefix",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-default-handoff.sh",
+  "why": "A second conflicting environment flag must refuse."
+ },
+ {
+  "id": "compiler-llvm-tools.default-handoff-baked-reader",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "        validate_config(native[2])",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-default-handoff.sh",
+  "why": "The reader must verify the baked target from the rehashed OCI configuration."
+ },
+ {
+  "id": "handoff.media-source-handoff-review",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "        assert actual == review and str(source)",
+  "replace": "        assert str(source)",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_handoff_rechecks",
+  "why": "the Media export must recompute the review rather than trust the recorded copy"
+ },
+ {
+  "id": "handoff.media-source-handoff-proof",
+  "target": "linux/scripts/local-proof/stage_handoff_profile.py",
+  "find": "        assert sha(proof) == invocation['source_full_preflight_sha256'], ",
+  "replace": "        assert True, ",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_handoff_rechecks",
+  "why": "a changed proof file after launch must refuse the export"
+ }
+]

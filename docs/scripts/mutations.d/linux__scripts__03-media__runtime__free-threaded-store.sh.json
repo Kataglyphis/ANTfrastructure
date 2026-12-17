@@ -1,0 +1,26 @@
+[
+ {
+  "id": "wheels.ft-store-set-missing",
+  "target": "linux/scripts/03-media/runtime/free-threaded-store.sh",
+  "find": "    echo \"ERROR: ${d} ships a GIL wheel in ${WHEELS_DIR} and its table verdict is twin, but ${FT_WHEELS_DIR} has no free-threaded twin of it\" >&2\n    bad=1\n",
+  "replace": "    echo \"ERROR: ${d} ships a GIL wheel in ${WHEELS_DIR} and its table verdict is twin, but ${FT_WHEELS_DIR} has no free-threaded twin of it\" >&2\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "a native media stage could ship without a twin it owes"
+ },
+ {
+  "id": "wheels.ft-store-unclassified",
+  "target": "linux/scripts/03-media/runtime/free-threaded-store.sh",
+  "find": "    if [ \"$(ft_wheel_verdict \"${d}\")\" = unknown ]; then\n",
+  "replace": "    if false; then\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "a new wheel would ship, natively or cross, without anyone reading its free-threading support"
+ },
+ {
+  "id": "wheels.ft-store-needs-table",
+  "target": "linux/scripts/03-media/runtime/free-threaded-store.sh",
+  "find": "ft_wheel_table >/dev/null || exit 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "a cross build without the table would write a record with no verdicts and pass"
+ }
+]

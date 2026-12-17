@@ -1,0 +1,18 @@
+[
+ {
+  "id": "flet-build.client-trim-drops-extensions",
+  "target": "linux/scripts/06-packaging/flet-client-trim.py",
+  "find": "    head = DEP_BLOCK.sub(\"\", head)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "a client that keeps the extension path deps links libmpv, libsecret and GStreamer again, and pub cannot resolve it against the committed lock"
+ },
+ {
+  "id": "flet-build.client-trim-refuses-skew",
+  "target": "linux/scripts/06-packaging/flet-client-trim.py",
+  "find": "    if imported != set(dropped) or len(rows) != len(dropped):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "main.dart importing an extension the pubspec no longer carries fails at compile time, deep in an image build"
+ }
+]

@@ -1,0 +1,34 @@
+[
+ {
+  "id": "windows-lane.tree-delete-no-follow",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.TreeDelete.psm1",
+  "find": "bool link = (information.Attributes & ReparsePointAttribute) != 0;",
+  "replace": "bool link = false;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only HostMaintenance.TreeDelete.Tests.ps1 -ResultFile logs/test-results/tree-delete-mutation.json",
+  "why": "a junction inside a husk is unlinked, never entered"
+ },
+ {
+  "id": "windows-lane.tree-delete-real-root",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.TreeDelete.psm1",
+  "find": "if (rootLink || !rootDirectory) {",
+  "replace": "if (rootLink && !rootLink) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only HostMaintenance.TreeDelete.Tests.ps1 -ResultFile logs/test-results/tree-delete-mutation.json",
+  "why": "the delete refuses a link or a file as its root"
+ },
+ {
+  "id": "windows-lane.tree-delete-relative-open",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.TreeDelete.psm1",
+  "find": "SafeFileHandle handle = OpenChild(frame, name, DeleteAccess | ListDirectoryAccess);",
+  "replace": "SafeFileHandle handle = OpenRoot(child, DeleteAccess | ListDirectoryAccess);",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only HostMaintenance.TreeDelete.Tests.ps1 -ResultFile logs/test-results/tree-delete-mutation.json",
+  "why": "a path open below the root follows a mount point set on a held directory out of the husk"
+ },
+ {
+  "id": "windows-lane.tree-measure-relative-open",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.TreeDelete.psm1",
+  "find": "SafeFileHandle handle = OpenChild(frame, entry.Name, ListDirectoryAccess);",
+  "replace": "SafeFileHandle handle = OpenRoot(child, ListDirectoryAccess);",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only HostMaintenance.TreeDelete.Tests.ps1 -ResultFile logs/test-results/tree-delete-mutation.json",
+  "why": "a measured tree must not be entered through a mount point set after its listing"
+ }
+]

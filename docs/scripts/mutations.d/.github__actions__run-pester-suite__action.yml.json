@@ -1,0 +1,10 @@
+[
+ {
+  "id": "windows-lane.pester-action-inputs-through-env",
+  "target": ".github/actions/run-pester-suite/action.yml",
+  "find": "-Path $env:PESTER_SUITE_PATH",
+  "replace": "-Path '${{ inputs.path }}'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Ci.PesterActionExit.Tests.ps1",
+  "why": "an input expanded into the script text runs whatever a quote in the path closes"
+ }
+]

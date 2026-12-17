@@ -1,0 +1,106 @@
+[
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-optimizer",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "require(__debug__, 'Optimization disables prerequisite safety assertions')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-protected-path",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "require(not any(path.is_relative_to(p.resolve()) or p.resolve().is_relative_to(path) for p in protected),\n            'Selected environment overlaps a protected path')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-embedded-checkout",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "require('.git' not in directories + files, 'A QA tree contains a versioned source checkout')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-recreation-metadata",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "require((path.parent / 'pyproject.toml').is_file(), 'Recreation project metadata is missing')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-authorization-scope",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "require(record.get('scope') == 'standing-automatic-cleanup-of-unused-reproducible-QA-outputs'\n            and 'ignored-quality-venv' in record.get('approved_categories', []), 'QA removal is not in the supplied authorization')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-authorization-root",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "require(record.get('allowed_root') == str(root), 'Authorization allowed root differs')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-safe-delete",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "require(shutil.rmtree.avoids_symlink_attacks, 'Symlink-resistant deletion is required')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-source-after-delete",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "require(source_state(path.parent.parent) == row['source'], 'Owning versioned source or lock changed')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-preserve-evidence",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "require(not output.exists() and not output.is_symlink(), 'Preserve existing cleanup evidence')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-source-validator",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "    api['validate_source'](path)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-last-usage",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "    usage = observe_usage(paths, engine)\n    verify_candidate(row)",
+  "replace": "    usage = {}\n    verify_candidate(row)",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-last-candidate",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "    verify_candidate(row)\n    verify_inputs(inputs)",
+  "replace": "    pass\n    verify_inputs(inputs)",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.qa-cleanup-last-inputs",
+  "target": "linux/host-config/qa_venv_cleanup.py",
+  "find": "    verify_inputs(inputs)\n    path = Path(row['environment'])",
+  "replace": "    pass\n    path = Path(row['environment'])",
+  "test": "bash linux/scripts/tests/test-relocate-quality-venv.sh",
+  "why": "Disposable-tree and fake-host controls must reject removal of this safety check; they do not authenticate authorization, lock concurrent writers or prove host idleness, builds or runtime acceptance."
+ }
+]

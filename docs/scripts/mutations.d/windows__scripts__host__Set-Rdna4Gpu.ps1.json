@@ -1,0 +1,11 @@
+[
+ {
+  "id": "host.output-streams-no-out-host",
+  "target": "windows/scripts/host/Set-Rdna4Gpu.ps1",
+  "find": "        Select-Object $Property | Format-Table -AutoSize | Out-String -Stream | ForEach-Object { Write-Host $_ }",
+  "replace": "        Select-Object $Property | Format-Table -AutoSize | Out-Host",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.OutputStreams.Tests.ps1 -ResultFile logs/test-results/host-output-streams-mutation.json",
+  "why": "the owner runs host scripts elevated and the agent reads them back from a *>&1 log file, which Out-Host bypasses",
+  "timeout": 300
+ }
+]

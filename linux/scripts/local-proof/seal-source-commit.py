@@ -9,7 +9,11 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import load_source
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--directory', required=True, type=Path)
@@ -28,7 +32,7 @@ text = (out / 'commit.log').read_text()
 assert 'pre-commit: OK' in text
 ids = re.findall(r'^\[\d+/\d+\]\s+bites\s+(\S+)\s', text, re.MULTILINE)
 assert len(ids) == len(set(ids)) == inv['expected_hook_sample']
-registry = json.loads((source / 'docs/scripts/mutations.json').read_text())
+registry = load_source(str(source))
 by_id = {row['id']: row for row in registry}
 assert len(by_id) == len(registry) and set(ids) <= by_id.keys()
 selected = [row for row in registry if row['id'] in set(ids)]

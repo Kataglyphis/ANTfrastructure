@@ -1,0 +1,26 @@
+[
+ {
+  "id": "probe.venv-build-pin-wins",
+  "target": "linux/scripts/06-packaging/venv-version-probe.py",
+  "find": "allowed = pin_set(build_pin) if build_pin else set(from_lock)",
+  "replace": "allowed = pin_set(build_pin) | set(from_lock)",
+  "test": "bash linux/scripts/tests/test-python-probes.sh",
+  "why": "a lock-matching installed version must still fail when the chain build pin differs"
+ },
+ {
+  "id": "probe.venv-media-runs",
+  "target": "linux/scripts/06-packaging/venv-version-probe.py",
+  "find": "if os.environ.get(\"STV_MEDIA_FUNCTIONAL\", \"1\") == \"1\":",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-python-probes.sh",
+  "why": "advertised backends must deliver frames and open their writer rather than passing on build strings alone"
+ },
+ {
+  "id": "smoke.venv-probe-cuda-extra-is-pin",
+  "target": "linux/scripts/06-packaging/venv-version-probe.py",
+  "find": "        if extra_name != f\"pytorch-{index}\":\n",
+  "replace": "        if not index:\n",
+  "test": "bash linux/scripts/tests/test-python-probes.sh",
+  "why": "a CUDA extra off PYTORCH_CUDA_INDEX must fail the variant check, not pass as its own line"
+ }
+]

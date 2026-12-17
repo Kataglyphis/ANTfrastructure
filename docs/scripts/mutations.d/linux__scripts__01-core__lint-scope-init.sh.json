@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.lint-scope-init-owner-required",
+  "target": "linux/scripts/01-core/lint-scope-init.sh",
+  "find": " || return 1",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lint-scope-init.sh",
+  "why": "a missing scope owner cannot reuse a previously defined scope function"
+ },
+ {
+  "id": "lib.lint-scope-init-root-failure",
+  "target": "linux/scripts/01-core/lint-scope-init.sh",
+  "find": " || exit 1",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lint-scope-init.sh",
+  "why": "invalid consumer roots terminate before driver argument handling"
+ },
+ {
+  "id": "lib.lint-scope-init-all-arguments",
+  "target": "linux/scripts/01-core/lint-scope-init.sh",
+  "find": "\"${REPO_ROOT}\" \"$@\"",
+  "replace": "\"${REPO_ROOT}\" \"${1-}\"",
+  "test": "bash linux/scripts/tests/test-lint-scope-init.sh",
+  "why": "root parsing preserves repeated root selectors and positional arguments"
+ },
+ {
+  "id": "lib.lint-scope-init-rest-handoff",
+  "target": "linux/scripts/01-core/lint-scope-init.sh",
+  "find": "set -- ${LINT_ROOT_REST[@]+\"${LINT_ROOT_REST[@]}\"}",
+  "replace": "set -- \"$@\"",
+  "test": "bash linux/scripts/tests/test-lint-scope-init.sh",
+  "why": "the caller receives only remaining arguments with empty and multiline values intact"
+ }
+]

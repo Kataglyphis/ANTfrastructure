@@ -1,0 +1,98 @@
+[
+ {
+  "id": "cross-build.autopilot-seen-pair-skipped",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    [ ! -e \"${AP_STATE}/attempts/${tip}.${arch}\" ] || continue",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a (commit, arch) the loop already built must not be retried until develop moves"
+ },
+ {
+  "id": "cross-build.autopilot-red-keeps-build-logs",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  ap_archive_build_logs \"${sha}\" \"${arch}\" \"${tree}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a red chain's per-stage logs must be archived before its worktree is reaped"
+ },
+ {
+  "id": "cross-build.autopilot-keeps-newest-log-archives",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "tail -n +\"$(( AP_KEEP_LOGS + 1 ))\"",
+  "replace": "tail -n +\"$(( AP_KEEP_LOGS + 2 ))\"",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the log archive is capped at --keep-logs red chains, or it fills the disk"
+ },
+ {
+  "id": "cross-build.autopilot-publishing-arch-skipped",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    if ap_publish_busy \"${arch}\"; then continue; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the next chain must not rebuild a wrapper tag its publish unit is still pushing"
+ },
+ {
+  "id": "cross-build.autopilot-publish-pins-gated-digest",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if [ \"${now}\" != \"${AP_DIGEST}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "only the image the chain gated may ship; a tag that moved is refused"
+ },
+ {
+  "id": "cross-build.autopilot-publish-env-gate",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if ! ap_image_env_gate \"${tag}\" \"${AP_ARCH}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a --no-push chain never runs the manifest lane's image-env gate, so the publish must"
+ },
+ {
+  "id": "cross-build.autopilot-push-failure-is-red",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    ap_record publish-failed \"${AP_SHA}\" \"${AP_ARCH}\" \"push of ${tag} failed\"\n    return 1",
+  "replace": "    ap_record publish-failed \"${AP_SHA}\" \"${AP_ARCH}\" \"push of ${tag} failed\"\n    return 0",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a failed push must fail the unit and record nothing as published"
+ },
+ {
+  "id": "cross-build.autopilot-index-waits-for-every-arch",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    [ -s \"${AP_STATE}/published/${1}.${arch}\" ] || return 1",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the index must not move before every arch of the commit is pushed, or the completeness gate sees a shrink"
+ },
+ {
+  "id": "cross-build.autopilot-stop-file-ends-loop",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  [ ! -e \"${AP_STATE}/stop\" ] || return 1\n  [ \"${AP_DRY}\" = 1 ] || ap_reap",
+  "replace": "  [ \"${AP_DRY}\" = 1 ] || ap_reap",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a stop request must end the loop before the next chain starts"
+ },
+ {
+  "id": "cross-build.autopilot-dry-run-builds-nothing",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if [ \"${AP_DRY}\" = 1 ]; then\n    log \"[autopilot] [DRY RUN] tip",
+  "replace": "  if false; then\n    log \"[autopilot] [DRY RUN] tip",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a dry run must not record an attempt, move the rotation or start a chain"
+ },
+ {
+  "id": "cross-build.autopilot-reap-keeps-live-publish",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "      keep=\"${keep}${tree}\"$'\\n'\n      continue",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a worktree its publish unit still runs from must survive the reaper"
+ },
+ {
+  "id": "cross-build.autopilot-run-id-per-commit",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "ap_run_id() { printf 'ap-%s' \"${1:0:12}\"; }",
+  "replace": "ap_run_id() { printf 'ap-%s' \"$$\"; }",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the three arches of one commit share a run id, or the index's coherence gate refuses them"
+ }
+]

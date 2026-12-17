@@ -1,0 +1,34 @@
+[
+ {
+  "id": "packaging.ort-appimage-uses-package-proof",
+  "target": "linux/scripts/06-packaging/verify-ort-appimage-payload.sh",
+  "find": "  ort_package_verify_notices \"$root\" \"${root}/${notice_dir}\" proven/licenses/onnxruntime\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-appimage-payload.sh",
+  "why": "the AppImage check must compare its notices with the matched wheel"
+ },
+ {
+  "id": "packaging.appimage-plugin-proof",
+  "target": "linux/scripts/06-packaging/verify-ort-appimage-payload.sh",
+  "find": "  [ \"$kind\" != migraphx ] || ort_assert_plugin_module \"${lib}/${ORT_AMDGPU_EP_MODULE}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-appimage-payload.sh",
+  "why": "the collector's libonnxruntime* glob never reaches the plugin; the image copy is its only proof"
+ },
+ {
+  "id": "packaging.nvidia-core-option-ignored",
+  "target": "linux/scripts/06-packaging/verify-ort-appimage-payload.sh",
+  "find": "  nvidia) kind=cuda; required=(\"$nvidia_core\" libonnxruntime_providers_shared.so libonnxruntime_providers_cuda.so) ;;\n",
+  "replace": "  nvidia) kind=cuda; required=(libonnxruntime.so.1 libonnxruntime_providers_shared.so libonnxruntime_providers_cuda.so) ;;\n",
+  "test": "bash linux/scripts/tests/test-ort-appimage-payload.sh",
+  "why": "An NVIDIA bundle that stages only the bare soname ort dlopens must pass when its caller says so."
+ },
+ {
+  "id": "packaging.nvidia-core-any-name",
+  "target": "linux/scripts/06-packaging/verify-ort-appimage-payload.sh",
+  "find": "  case \"${2:-}\" in libonnxruntime.so | libonnxruntime.so.1) nvidia_core=\"$2\" ;; *) echo 'Invalid --nvidia-core name' >&2; exit 2 ;; esac\n",
+  "replace": "  nvidia_core=\"${2:-}\"\n",
+  "test": "bash linux/scripts/tests/test-ort-appimage-payload.sh",
+  "why": "Only an ORT core soname may stand in for the core; a provider name would let a bundle without its core pass."
+ }
+]

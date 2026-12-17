@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.apt-update-boundary-status",
+  "target": "linux/scripts/tests/apt-update-selection-tests.py",
+  "find": "trap '_apt_guard_exit \"$?\"' EXIT",
+  "replace": "trap ':' EXIT",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "An unstubbed unqualified tool cannot be masked into a green fixture after the empty PATH blocks its execution."
+ }
+]

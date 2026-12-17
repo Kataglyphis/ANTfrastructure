@@ -1,0 +1,18 @@
+[
+ {
+  "id": "mutations.prove-locally-full-scope",
+  "target": "linux/scripts/prove-locally.sh",
+  "find": "  if [ \"${scope}\" != selected ]; then",
+  "replace": "  if [ \"${scope}\" = full ]; then",
+  "test": "bash linux/scripts/tests/test-prove-locally.sh",
+  "why": "a failed scope recorded as pr-mutations would let the receipt skip the shards CI owes"
+ },
+ {
+  "id": "mutations.prove-locally-scope-failure",
+  "target": "linux/scripts/prove-locally.sh",
+  "find": "--print-scope | sed -n 's/^scope=//p')\" || scope=''",
+  "replace": "--print-scope | sed -n 's/^scope=//p')\"",
+  "test": "bash linux/scripts/tests/test-prove-locally.sh",
+  "why": "a crashed scope must fail open to the whole manifest, not abort the proof"
+ }
+]

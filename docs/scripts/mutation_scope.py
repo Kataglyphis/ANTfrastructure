@@ -21,6 +21,7 @@ from typing import Generic, TypeVar
 from mutation_push import (
     LANE_SUITES,
     changed_files,
+    in_manifest,
     lane_suites,
     range_changes,
     touches,
@@ -99,7 +100,7 @@ def push_scope(entries: Sequence[E], ranges: Sequence[str], root: str, manifest:
     rel_manifest = os.path.relpath(manifest, root).replace(os.sep, "/")
     reasons: list[str] = []
     words: set[str] | None = None
-    for path in sorted(touched - {rel_manifest}):
+    for path in sorted(p for p in touched if not in_manifest(p, rel_manifest)):
         if any(fnmatch.fnmatchcase(path, p) for p in CORE):
             reasons.append(f"core file {path}")
             continue

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.host-payload-abi-off-marker-honest",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "test ! -e \"${ANDROID_PAYLOAD_DIR}/.android-payload-off\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the add-on carries the Android stack, so a payload-off marker in it would lie, and the row that refuses it would pass vacuously"
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "rocm-stack.windows-ort-plugin-registration-no-negative-control",
+  "target": "windows/scripts/modules/WindowsNative.Common.psm1",
+  "find": "{\"ok,missing\": True, \"missing,missing\": False}",
+  "replace": "{\"ok,missing\": True, \"ok,ok\": True, \"missing,missing\": False}",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.OrtWebGpu.Check.Tests.ps1",
+  "why": "an unregister that never refuses would prove a plugin registered"
+ },
+ {
+  "id": "rocm-stack.windows-ort-plugin-registration-finding-agrees-always",
+  "target": "windows/scripts/modules/WindowsNative.Common.psm1",
+  "find": "    if ($Registered -eq $Expected) { return }",
+  "replace": "    return",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.OrtWebGpu.Check.Tests.ps1",
+  "why": "a missing or stray plugin would grade as agreeing with the build"
+ }
+]

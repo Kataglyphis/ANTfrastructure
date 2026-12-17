@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.trt-ep-census-contract",
+  "target": "windows/scripts/modules/WindowsOrtProvenance.Common.psm1",
+  "find": "        [pscustomobject]@{ Name = 'tensorrt-ep'; Pattern = @('onnxruntime_ep_tensorrt.dll') }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "the census would flag the stamped TensorRT plugin as UNREGISTERED"
+ },
+ {
+  "id": "lib.qnn-census-plugin-root",
+  "target": "windows/scripts/modules/WindowsOrtProvenance.Common.psm1",
+  "find": "return @('C:\\temp\\onnx-src', 'C:\\temp\\ort-qnn-ep-src')",
+  "replace": "return @('C:\\temp\\onnx-src')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtQnnEp.Tests.ps1 -ResultFile logs/code-quality/qnn-ep-mutation.json",
+  "why": "the census would call the plugin FOREIGN: its fork and ort_core build outside onnx-src"
+ }
+]

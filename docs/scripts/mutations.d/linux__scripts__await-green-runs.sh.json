@@ -1,0 +1,146 @@
+[
+ {
+  "id": "docs-site.await-green-cancelled-is-red",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "      skipped|neutral) green",
+  "replace": "      skipped|neutral|cancelled) green",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a cancelled lane proves nothing, so its commit's site must not publish"
+ },
+ {
+  "id": "docs-site.await-green-excludes-own-run",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "[ \"${id}\" = \"${RUN_ID}\" ]",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "the docs run waiting on itself never ends"
+ },
+ {
+  "id": "docs-site.await-green-waits-for-running",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if [ \"${status}\" != completed ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a lane still running has no verdict yet"
+ },
+ {
+  "id": "docs-site.await-green-timeout",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if [ \"$(date +%s)\" -ge \"${deadline}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a hung lane must fail the gate, not hold the job to its six-hour limit"
+ },
+ {
+  "id": "docs-site.await-green-push-runs-only",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "&event=${event}",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a workflow_run follow-up of the same commit is not one of its lanes"
+ },
+ {
+  "id": "docs-site.await-green-api-failure-cap",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if [ \"${api_failures}\" -ge \"${max_api_failures}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "an unreadable run list must fail loudly, not wait out the timeout"
+ },
+ {
+  "id": "docs-site.await-green-reads-tip",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "verdict; check_jobs; check_tip; exit;",
+  "replace": "verdict; check_jobs; exit;",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a green commit publishes only while it is still its branch's tip"
+ },
+ {
+  "id": "docs-site.await-green-superseded",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if [ \"${tip}\" != \"${HEAD_SHA}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "an older commit that finishes last would put its older site back live"
+ },
+ {
+  "id": "docs-site.await-green-tip-read-cap",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if [ \"${failures}\" -ge \"${max_api_failures}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "an unreadable branch tip or job list must fail loudly, not retry forever"
+ },
+ {
+  "id": "docs-site.await-green-timeout-whole",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "! [[ \"${TIMEOUT_MINUTES}\" =~ ^[0-9]+$ ]]",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a fractional timeout breaks the arithmetic with an opaque bash error"
+ },
+ {
+  "id": "docs-site.await-green-timeout-floor",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "[ \"${TIMEOUT_MINUTES}\" -lt 1 ]",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a zero timeout gives the lanes no time at all"
+ },
+ {
+  "id": "docs-site.await-green-timeout-ceiling",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "[ \"${TIMEOUT_MINUTES}\" -gt 350 ]",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "over 350 minutes the job's 360-minute limit kills the gate with no run named"
+ },
+ {
+  "id": "docs-site.await-green-jobs-required",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if ! grep -qxF -- \"${job}\" <<<\"${done_jobs}\"; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a lane run only on request leaves no red run when it did not run, so its absence must withhold the publish"
+ },
+ {
+  "id": "docs-site.await-green-jobs-of-passed-runs-only",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "      skipped|neutral) green=$(( green + 1 )) ;;",
+  "replace": "      skipped|neutral) green=$(( green + 1 )); passed+=(\"${id}\") ;;",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a skipped run's jobs prove nothing"
+ },
+ {
+  "id": "docs-site.await-green-jobs-may-be-empty",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "allow_empty=1 api_read jobs",
+  "replace": "api_read jobs",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a successful run whose jobs were all skipped answers nothing, which withholds rather than fails"
+ },
+ {
+  "id": "docs-site.await-green-checks-jobs",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "verdict; check_jobs; check_tip; exit;",
+  "replace": "verdict; check_tip; exit;",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "await-green-jobs that are never read publish a commit whose on-request lane did not run"
+ },
+ {
+  "id": "docs-site.await-green-event",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "&event=${event}&per_page=100",
+  "replace": "&event=push&per_page=100",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "a scheduled run has no push runs to wait on and would publish unchecked"
+ },
+ {
+  "id": "docs-site.await-green-event-name",
+  "target": "linux/scripts/await-green-runs.sh",
+  "find": "if ! [[ \"${event}\" =~ ^[a-z_]+$ ]]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-await-green-runs.sh",
+  "why": "the event goes into the query string unescaped"
+ }
+]

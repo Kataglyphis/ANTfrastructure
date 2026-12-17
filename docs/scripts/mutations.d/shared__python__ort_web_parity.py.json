@@ -1,0 +1,162 @@
+[
+ {
+  "id": "docs-site.ort-web-parity-missing-build",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "raise ParityError(f\"build {name} is not staged in {path}: refusing to report fewer builds\")",
+  "replace": "continue",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "a build the app would ship must not drop out of the report because it was never staged"
+ },
+ {
+  "id": "docs-site.ort-web-parity-file-hash",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "if actual != item[\"sha256\"]:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "the report is about the staged bytes; a file changed after staging proves nothing about them"
+ },
+ {
+  "id": "docs-site.ort-web-parity-model-hash",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "if sha256(path) != expected:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "the cat rule and the tolerances were taken from DEIM v2 on the two-cats photo, not from any model"
+ },
+ {
+  "id": "docs-site.ort-web-parity-native-compare",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "        parity.compare(cpu, runs[0])\n",
+  "replace": "        pass\n",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "a build whose detections differ from the native CPU run beyond the tolerances must not ship"
+ },
+ {
+  "id": "docs-site.ort-web-parity-repeat",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "parity.compare(runs[0], again, pairwise=True)",
+  "replace": "pass",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "a second run that differs from the first is a nondeterministic build"
+ },
+ {
+  "id": "docs-site.ort-web-parity-cats-rule",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "\"passed\": min(counted) >= CATS_MINIMUM}",
+  "replace": "\"passed\": True}",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "parity within 0.05 can still leave one cat under 0.4; the old rule holds too"
+ },
+ {
+  "id": "docs-site.ort-web-parity-cats-score",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "item[\"score\"] >= CATS_SCORE",
+  "replace": "item[\"score\"] >= parity.MIN_SCORE",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "a cat counts at 0.4 or more, not at the decoder's 0.25 floor"
+ },
+ {
+  "id": "docs-site.ort-web-parity-required-provider",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "elif counts[wanted] == 0:",
+  "replace": "elif False:",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "ORT puts nodes it cannot run on the CPU without a word: a WebGPU build with no WebGPU node proves nothing"
+ },
+ {
+  "id": "docs-site.ort-web-parity-unproven-provider",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "    if not counts:\n        reasons.append(",
+  "replace": "    if False:\n        reasons.append(",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "a log without placement lines leaves the provider unproven, which is its own reason"
+ },
+ {
+  "id": "docs-site.ort-web-parity-own-bundle-decides",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "\"decides\": js is not None and js[\"from\"] == \"manifest\",",
+  "replace": "\"decides\": js is not None,",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "a run with another JS layer proves the wasm, not the bundle that ships"
+ },
+ {
+  "id": "docs-site.ort-web-parity-decode-score",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "if not math.isfinite(score) or score < parity.MIN_SCORE:",
+  "replace": "if not math.isfinite(score):",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "the comparator reads detections at 0.25 or more, as every family detector decodes them"
+ },
+ {
+  "id": "docs-site.ort-web-parity-decode-unstretch",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "min(max(x1 * width / SIZE, 0.0), width)",
+  "replace": "min(max(x1, 0.0), width)",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "boxes come back in model pixels and must be stretched back to the photo"
+ },
+ {
+  "id": "docs-site.ort-web-parity-stretch-nearest",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "columns = [(x * width // size) * 3 for x in range(size)]",
+  "replace": "columns = [x * width // size for x in range(size)]",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "the tensor samples whole RGB pixels as vision_core does"
+ },
+ {
+  "id": "docs-site.ort-web-parity-provider-per-build",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "\"cpu\": (\"ort.wasm\", \"wasm\", \"none\", \"cpu\"),",
+  "replace": "\"cpu\": (\"ort.wasm\", \"webgpu\", \"webgpu\", \"cpu\"),",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "the CPU build runs the wasm provider with the GPU off, the path a browser without WebGPU takes"
+ },
+ {
+  "id": "docs-site.ort-web-parity-js-dir",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "    if js_dir is None:\n        return None\n",
+  "replace": "    if True:\n        return None\n",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "an arm64 image has no bundles; --js-dir is the only way its wasm runs at all"
+ },
+ {
+  "id": "docs-site.ort-web-parity-two-runs",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "if not reasons and len(runs) < 2:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "parity is a run and its repeat; one run cannot show a nondeterministic build"
+ },
+ {
+  "id": "docs-site.ort-web-parity-old-report",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "if args.out.exists():",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "a new report must not mix with an old one's files"
+ },
+ {
+  "id": "docs-site.ort-web-parity-output-shape",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "if run.get(\"dims\") != [1, ROWS, STRIDE] or run.get(\"type\") != \"float32\":",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "an output of another shape decodes to garbage rows"
+ },
+ {
+  "id": "docs-site.ort-web-parity-jsep-informational",
+  "target": "shared/python/ort_web_parity.py",
+  "find": "    deciding = [entry for entry in reports if entry[\"build\"] in DEFAULT_BUILDS] or reports\n",
+  "replace": "    deciding = reports\n",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "a requested JSEP report would turn develop red although JSEP cannot run DEIM and never ships"
+ },
+ {
+  "id": "docs-site.ort-web-parity-jsep-alone-decides",
+  "target": "shared/python/ort_web_parity.py",
+  "find": " if entry[\"build\"] in DEFAULT_BUILDS] or reports\n",
+  "replace": " if entry[\"build\"] in DEFAULT_BUILDS]\n",
+  "test": "python3 shared/python/tests/test_ort_web_parity.py",
+  "why": "a run of JSEP alone must still fail on its refusal instead of passing on an empty set"
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "windows-lane.powershell-lint-fails-on-analyzer",
+  "target": ".github/workflows/powershell-quality.yml",
+  "find": "if ($env:LINT_ANALYZER_STRICT -eq 'true') { $lintArgs += '-FailOnAnalyzer' }",
+  "replace": "if ($env:LINT_ANALYZER_STRICT -eq 'true') { $lintArgs += '-NoProfile' }",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "without -FailOnAnalyzer the analyzer prints its findings and exits 0: a check that cannot fail"
+ },
+ {
+  "id": "windows-lane.powershell-analyzer-is-version-pinned",
+  "target": ".github/workflows/powershell-quality.yml",
+  "find": "Install-PinnedPowerShellModule -Name PSScriptAnalyzer -Version $pin",
+  "replace": "Install-PinnedPowerShellModule -Name PSScriptAnalyzer",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "an unpinned analyzer lets a new release add a rule that fails the lane with no commit to blame"
+ }
+]

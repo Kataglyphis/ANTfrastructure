@@ -1,0 +1,18 @@
+[
+ {
+  "id": "preflight-slugs.doc-count-stale",
+  "target": "linux/scripts/tests/test-preflight-slugs.sh",
+  "find": "t_assert_eq \"$(printf '%s\\n' \"${_known}\" | grep -c .)\" \"${_doc_count}\" \"doc slug count vs KNOWN_SLUGS\"",
+  "replace": "t_assert_eq \"$(printf '%s\\n' \"${_known}\" | grep -c . | awk '{print $1 + 1}')\" \"${_doc_count}\" \"doc slug count vs KNOWN_SLUGS\"",
+  "test": "bash linux/scripts/tests/test-preflight-slugs.sh",
+  "why": "the doc's self-declared slug count is COMPARED against KNOWN_SLUGS, not merely parsed out of the page"
+ },
+ {
+  "id": "preflight-slugs.doc-lines-stale",
+  "target": "linux/scripts/tests/test-preflight-slugs.sh",
+  "find": "_arr_last=\"$(awk -v s=\"${_arr_first}\" 'NR>=s && /\\)$/ {print NR; exit}' \"${PREFLIGHT}\")\"",
+  "replace": "_arr_last=\"${_arr_first}\"",
+  "test": "bash linux/scripts/tests/test-preflight-slugs.sh",
+  "why": "a quoted line span rots on the next edit of preflight.sh unless the doc is checked against where the array really is"
+ }
+]

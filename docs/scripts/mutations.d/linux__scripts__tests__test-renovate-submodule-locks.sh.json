@@ -1,0 +1,10 @@
+[
+ {
+  "id": "renovate.submodule-lock-detector-matches-inside-only",
+  "target": "linux/scripts/tests/test-renovate-submodule-locks.sh",
+  "find": "case \"${src}/\" in \"${sub}/\"*)",
+  "replace": "case \"${src}/\" in \"${sub}\"*)",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-locks.sh",
+  "why": "a sibling path that only shares the submodule's prefix must not count"
+ }
+]

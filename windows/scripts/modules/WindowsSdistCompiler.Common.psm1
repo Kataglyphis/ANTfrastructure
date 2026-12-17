@@ -34,7 +34,7 @@ function Get-ClangClSdistVsLib {
 #>
 function Enable-ClangClSdistShim {
     [OutputType([hashtable])]
-    param([Parameter(Mandatory)][string]$ShimDir, [string]$LlvmBin = $script:ImageLlvmBin, [string]$VsLib = '')
+    param([Parameter(Mandatory)][string]$ShimDir, [string]$LlvmBin = $script:ImageLlvmBin, [string]$VsLib = '', [string]$Target = '')
     $shim = [ordered]@{ 'cl.exe' = 'clang-cl.exe'; 'link.exe' = 'lld-link.exe'; 'lib.exe' = 'llvm-lib.exe' }
     $missing = @($shim.Values | Where-Object { -not (Test-Path -LiteralPath (Join-Path $LlvmBin $_) -PathType Leaf) })
     if ($missing.Count) { throw "the sdist compiler shim needs $($missing -join ', ') in $LlvmBin" }
@@ -45,9 +45,20 @@ function Enable-ClangClSdistShim {
     if (-not $VsLib) { $VsLib = Get-ClangClSdistVsLib }
     $null = New-Item -ItemType Directory -Force -Path $ShimDir
     $shim.GetEnumerator() | ForEach-Object { Copy-Item -LiteralPath (Join-Path $LlvmBin $_.Value) -Destination (Join-Path $ShimDir $_.Key) -Force }
-    # cl.exe's common tentative definitions, which psutil's headers rely on.
-    $cl = ("/clang:-fcommon `"/clang:-resource-dir=$($resource[0].FullName)`" $env:CL").TrimEnd()
+    # CL carries a cross target, which setuptools never passes, and cl.exe's common tentative definitions psutil's headers rely on.
+    $cl = ("$(if ($Target) { "--target=$Target " })/clang:-fcommon `"/clang:-resource-dir=$($resource[0].FullName)`" $env:CL").TrimEnd()
     return Set-ProcessEnvironmentValue -Values ([ordered]@{ DISTUTILS_USE_SDK = '1'; MSSdk = '1'; PATH = "$ShimDir;$env:PATH"; LIB = $VsLib; CL = $cl })
+}
+
+<#
+.SYNOPSIS
+    The cross lane's shim in -WorkDir, told the target; VsDevCmd's target LIB must already be set.
+#>
+function Enable-ClangClCrossShim {
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][string]$WorkDir, [string]$LlvmBin = $script:ImageLlvmBin)
+    if (-not $env:LIB) { throw 'the cross clang-cl shim needs the LIB of a VsDevCmd environment for the target' }
+    return Enable-ClangClSdistShim -ShimDir (Join-Path $WorkDir 'clang-cl-shim') -LlvmBin $LlvmBin -Target (Get-WindowsTargetArchInfo).ClangTriple
 }
 
 <#
@@ -111,4 +122,4 @@ function Invoke-WithClangClSdist {
     if ($SitePackages) { Assert-ClangClSdistBuild -SyncOutput @($BuiltOutput) -SitePackages $SitePackages }
 }
 
-Export-ModuleMember -Function Get-ClangClSdistVsLib, Enable-ClangClSdistShim, Disable-ClangClSdistShim, Assert-ClangClSdistBuild, Invoke-WithClangClSdist
+Export-ModuleMember -Function Get-ClangClSdistVsLib, Enable-ClangClSdistShim, Enable-ClangClCrossShim, Disable-ClangClSdistShim, Assert-ClangClSdistBuild, Invoke-WithClangClSdist

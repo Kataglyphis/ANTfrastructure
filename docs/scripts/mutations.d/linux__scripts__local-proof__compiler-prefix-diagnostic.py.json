@@ -1,0 +1,90 @@
+[
+ {
+  "id": "host.compiler-diagnostic-unique-marker",
+  "target": "linux/scripts/local-proof/compiler-prefix-diagnostic.py",
+  "find": "    assert source.count(MARKER) == 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.compiler-diagnostic-required-smoke",
+  "target": "linux/scripts/local-proof/compiler-prefix-diagnostic.py",
+  "find": "    assert 'publish_llvm_target_ld_path' in after and 'smoke-toolchain.sh' in after\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.compiler-diagnostic-prefix-boundary",
+  "target": "linux/scripts/local-proof/compiler-prefix-diagnostic.py",
+  "find": "    assert 'LABEL kataglyphis.step=script-modes' in before\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.compiler-diagnostic-engine",
+  "target": "linux/scripts/local-proof/compiler-prefix-diagnostic.py",
+  "find": "    assert len(argv) > 8 and Path(argv[0]).name == 'nerdctl' and argv[1] == 'build'\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.compiler-diagnostic-context",
+  "target": "linux/scripts/local-proof/compiler-prefix-diagnostic.py",
+  "find": "    assert argv[-1] == '.' and '--pull=false' in argv\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.compiler-diagnostic-no-publication",
+  "target": "linux/scripts/local-proof/compiler-prefix-diagnostic.py",
+  "find": "    assert not any(value.startswith(('--push', '--output', '--no-cache', '--target')) for value in argv)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.compiler-diagnostic-unique-output-flags",
+  "target": "linux/scripts/local-proof/compiler-prefix-diagnostic.py",
+  "find": "    assert argv.count('-t') == argv.count('-f') == 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.compiler-diagnostic-unverified-name",
+  "target": "linux/scripts/local-proof/compiler-prefix-diagnostic.py",
+  "find": "    assert image.startswith('ant-local/') and 'unverified' in image and '@' not in image\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.compiler-diagnostic-loaded-failure",
+  "target": "linux/scripts/local-proof/compiler-prefix-diagnostic.py",
+  "find": "    assert actual['LoadState'] == 'loaded' and actual['MainPID'] == '0'\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.compiler-diagnostic-failed-terminal",
+  "target": "linux/scripts/local-proof/compiler-prefix-diagnostic.py",
+  "find": "    assert actual['ActiveState'] == actual['SubState'] == 'failed'\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.compiler-diagnostic-failed-status",
+  "target": "linux/scripts/local-proof/compiler-prefix-diagnostic.py",
+  "find": "    assert int(actual['ExecMainStatus']) > 0 and int(actual['ExecMainExitTimestampMonotonic']) > 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ }
+]

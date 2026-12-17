@@ -1,0 +1,370 @@
+[
+ {
+  "id": "python.uv-greedy-keeps-first",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "            case \"$keep\" in *\" $other \"*) conflicted=1 ;; esac",
+  "replace": "            case \"$drop\" in *\" $other \"*) conflicted=1 ;; esac",
+  "test": "bash linux/scripts/tests/test-uv-conflict-extras.sh",
+  "why": "conflicting against the DROPPED set excludes nothing, so `uv sync --all-extras` fails again with the error the helper exists to avoid"
+ },
+ {
+  "id": "python.uv-group-text-accumulated-in-the-walk",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "        else if (depth >= 2) group = group c",
+  "replace": "        else if (depth >= 2) group = group \"\"",
+  "test": "bash linux/scripts/tests/test-uv-conflict-extras.sh",
+  "why": "gathering the extras outside the character walk is what made an inline conflicts group invisible"
+ },
+ {
+  "id": "python.uv-group-read-at-its-closing-bracket",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "          if (depth == 2) { g = extras(group); if (g != \"\") print g; group = \"\" }",
+  "replace": "          if (depth == 2) { group = \"\" }",
+  "test": "bash linux/scripts/tests/test-uv-conflict-extras.sh",
+  "why": "no group means no exclusion and uv sync --all-extras dies on the conflict it was meant to route around"
+ },
+ {
+  "id": "uv-chain-ort.sync-skips-pypi-ort",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "    _args+=(--no-install-package \"${ort}\")\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "a locked sync on a Python that PyPI's ORT has no wheel for fails before the chain wheels can stand in"
+ },
+ {
+  "id": "uv-chain-ort.reconcile-installs-for-skipped",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "    [[ \" ${_drop[*]} \" == *\" ${skipped} \"* ]] || _drop+=(\"${skipped}\")\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "the ORT the sync left out would never be installed, and the venv would run without ONNX Runtime"
+ },
+ {
+  "id": "uv-chain-ort.census-proof",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  out=\"$(\"${py}\" -I \"${_UV_ORT_CENSUS}\" --check --store \"${store}\" 2>&1)\" || {",
+  "replace": "  out=\"\" || {",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "the census, not uv's exit code, proves no PyPI ORT is left in a consumer venv"
+ },
+ {
+  "id": "uv-chain-ort.sync-calls-reconcile",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  uv_reconcile_chain_ort \"${_venv}\"\n}",
+  "replace": "  true\n}",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "uv_sync_project is the entry point every Python CI driver and consumer calls"
+ },
+ {
+  "id": "uv-chain-ort.failed-sync-returns",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  env \"${_env_clear[@]}\" uv \"${sync_args[@]}\" || return\n",
+  "replace": "  env \"${_env_clear[@]}\" uv \"${sync_args[@]}\" || true\n",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "a failed uv sync must not be reported green because the reconcile after it succeeded"
+ },
+ {
+  "id": "uv-chain-ort.outside-only-warns",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  if [ \"${#drop[@]}\" -eq 0 ] || [ -z \"${store}\" ]; then",
+  "replace": "  if [ \"${#drop[@]}\" -eq 0 ]; then",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "outside our images (no store) the venv keeps today's behaviour plus a notice"
+ },
+ {
+  "id": "uv-chain-ort.no-wheel-no-uninstall",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  if [ \"${#wheels[@]}\" -eq 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "a store with no ORT wheel must fail before PyPI ORT is uninstalled"
+ },
+ {
+  "id": "uv-chain-ort.hold-uv-run",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  _uv_chain_ort_hold_sync hold\n",
+  "replace": "  true\n",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "uv run re-syncs to the lock and would reinstall PyPI ORT over the chain wheels"
+ },
+ {
+  "id": "uv-chain-ort.image-census-path",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "[ -f \"${_UV_ORT_CENSUS}\" ] || _UV_ORT_CENSUS=\"${_UV_ORT_CENSUS%/runtime/*}/final/ort-venv-census.py\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "the torch image's own python_uv.sh has no 03-media/runtime; without the final/ copy every in-image reconcile would fail on a missing census"
+ },
+ {
+  "id": "uv-chain-ort.import-proof",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  out=\"$(\"${py}\" -I -c 'import sys; print(sys.version); import onnxruntime' 2>&1)\" || {",
+  "replace": "  out=\"\" || {",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "a chain wheel of the right ABI tag the venv still cannot load (a missing DLL) passes the byte census; only the import shows it"
+ },
+ {
+  "id": "uv-chain-ort.pinned-target",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  uv_reconcile_chain_ort \"${_venv}\"\n}",
+  "replace": "  uv_reconcile_chain_ort \"${UV_PROJECT_ENVIRONMENT:-${PWD}/.venv}\"\n}",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "every hub driver syncs through uv_venv_create's _CURRENT_VENV_PATH, where UV_PROJECT_ENVIRONMENT is set only for the uv call; reconciling any other venv proves the wrong one"
+ },
+ {
+  "id": "uv-chain-ort.unowned-import",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "    [ -z \"${store}\" ] || _uv_chain_ort_unowned \"${venv}\" \"${py}\" \"${store}\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "the purge list names distributions only; an ORT import package no distribution owns would pass an in-image sync unchecked"
+ },
+ {
+  "id": "uv-chain-ort.abi-fits",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  _uv_chain_ort_abi_fits \"${venv}\" \"${py}\" \"${wheels[@]}\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "uv installs a path wheel of another cp tag without complaint; a leg on another interpreter must fail before its venv is touched, naming the remedy"
+ },
+ {
+  "id": "uv-chain-ort.abi3-fits",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "    case \"${tag}\" in \"${abi}\"|abi3|none) ;; *) bad+=\" ${w##*/}\" ;; esac\n",
+  "replace": "    case \"${tag}\" in \"${abi}\") ;; *) bad+=\" ${w##*/}\" ;; esac\n",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "an abi3 or none wheel loads on every interpreter; refusing it would fail legs the chain can serve"
+ },
+ {
+  "id": "python.uv-request-gil-suffix",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "then printf '%s+gil' \"$1\";",
+  "replace": "then printf '%s' \"$1\";",
+  "test": "bash linux/scripts/tests/test-uv-python-request.sh",
+  "why": "a bare 3.14 must not let uv pick a cached free-threaded build (CON40)"
+ },
+ {
+  "id": "python.uv-request-venv-uses-request",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "    uv_args+=(\"--python=$(uv_python_request \"$python_version\")\")",
+  "replace": "    uv_args+=(\"--python=$python_version\")",
+  "test": "bash linux/scripts/tests/test-uv-python-request.sh",
+  "why": "uv_venv_create must hand uv the GIL request, not the bare version (CON40)"
+ },
+ {
+  "id": "python.uv-request-keeps-t",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "    exe_ver=\"${req_version}\"",
+  "replace": "    exe_ver=\"${req_version%t}\"",
+  "test": "bash linux/scripts/tests/test-uv-python-request.sh",
+  "why": "python3.14 must not satisfy a 3.14t request (CON40)"
+ },
+ {
+  "id": "uv-chain-ort.ft-twin-store",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "      cp*t) info \"chain ORT: $3 is free-threaded, so it takes the twins in ${twins}\" >&2; printf '%s\\n' \"${twins}\"; return 0 ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "a 3.14t leg inside our images would be refused on the ABI although the image ships the ORT twin"
+ },
+ {
+  "id": "uv-chain-ort.ft-gil-venv-keeps-gil-store",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "    case \"$(_uv_chain_ort_abi \"$2\" 2>/dev/null)\" in\n",
+  "replace": "    case cp314t in\n",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "a GIL venv given the twin store would get a cp3XYt wheel it cannot load"
+ },
+ {
+  "id": "uv-chain-ort.ft-installed-flavour-only",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "    if [ \"$1\" = \"$2\" ] || compgen -G \"$2/${d%%-*}-*.whl\" >/dev/null; then printf '%s\\n' \"${w}\"; fi\n",
+  "replace": "    printf '%s\\n' \"${w}\"\n",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "a GPU image's twin store holds two ORT flavours, and a venv given both has two cores"
+ },
+ {
+  "id": "lib.uv-probe-companion-required",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "source \"$_MODULE_DIR/python-probe.sh\" || return 1",
+  "replace": "source \"$_MODULE_DIR/python-probe.sh\" || true",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "copied uv modules must fail loading when their shared interpreter resolver is missing"
+ },
+ {
+  "id": "lib.python-workspace-pyproject-required",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "[ -d \"$mount\" ] && [ -f \"$mount/pyproject.toml\" ]",
+  "replace": "[ -d \"$mount\" ]",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "a directory that is not the mounted Python project must not override the caller workspace"
+ },
+ {
+  "id": "lib.python-workspace-marker-is-file",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "[ -f \"$mount/pyproject.toml\" ]",
+  "replace": "[ -e \"$mount/pyproject.toml\" ]",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "a directory named pyproject.toml must not qualify as a Python workspace"
+ },
+ {
+  "id": "lib.python-detect-prefers-bind-mount",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  python_workspace_prefer_mount\n  export WORKSPACE_ROOT",
+  "replace": "  :\n  export WORKSPACE_ROOT",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "workspace detection applies the container bind mount after its ordinary caller fallback"
+ },
+ {
+  "id": "lib.uv-venv-validation-before-requirements",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  local venv_python\n  if ! venv_python=\"$(python_venv_executable \"$venv_path\")\"; then\n    die \"No usable venv at $venv_path (neither bin/python nor Scripts/python.exe) - create it first with uv_venv_create\"\n  fi\n  if [ ! -f \"$requirements_file\" ]; then\n    die \"Requirements file not found: $requirements_file\"\n  fi",
+  "replace": "  if [ ! -f \"$requirements_file\" ]; then\n    die \"Requirements file not found: $requirements_file\"\n  fi\n  local venv_python\n  if ! venv_python=\"$(python_venv_executable \"$venv_path\")\"; then\n    die \"No usable venv at $venv_path (neither bin/python nor Scripts/python.exe) - create it first with uv_venv_create\"\n  fi",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "a missing venv must retain priority over a missing requirements file and its named error"
+ },
+ {
+  "id": "lib.verified-installer-uv-source-status",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "if [ \"${_uv_installer_source_status}\" -ne 0 ]; then return \"${_uv_installer_source_status}\"; fi",
+  "replace": "if [ \"${_uv_installer_source_status}\" -ne 0 ]; then :; fi",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "a companion that defines its export then fails must retain its raw status under conditional source"
+ },
+ {
+  "id": "lib.verified-installer-uv-export",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "if ! declare -F verified_script_install >/dev/null; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "an empty copied companion must fail at import before later declarations can hide the missing API"
+ },
+ {
+  "id": "lib.verified-installer-uv-import",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "source \"$_MODULE_DIR/verified-script-install.sh\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "the copied uv closure must actually import its mandatory installer companion"
+ },
+ {
+  "id": "lib.verified-installer-uv-binding",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "/install.sh\" \"$uv_install_sha\" _uv_install_hash_failure",
+  "replace": "/install.sh\" \"\" _uv_install_hash_failure",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "UV passes its resolved preset or versions.env checksum into the shared installer"
+ },
+ {
+  "id": "lib.verified-installer-uv-retry",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "source \"$_MODULE_DIR/verified-script-install.sh\"",
+  "replace": "_PYTHON_UV_LOADED=1\nsource \"$_MODULE_DIR/verified-script-install.sh\"",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "a failed companion import must not mark UV loaded or prevent a corrected same-session retry"
+ },
+ {
+  "id": "python.locked-project-chain-ort",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  if [ \"$status\" -eq 0 ] && [ -n \"${ORT_CHAIN_WHEEL_DIR:-}\" ] && grep -qiE '^[[:space:]]*onnxruntime([_.-][[:alnum:]._-]+)?(\\[[^]]+\\])?==' \"$output\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "a tool install must not replace a chain-owned ONNX Runtime with PyPI bytes"
+ },
+ {
+  "id": "python.locked-project-empty-export",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  if [ \"$status\" -eq 0 ] && ! grep -qE '^[[:space:]]*[[:alnum:]][[:alnum:]_.-]*(\\[[^]]+\\])?==' \"$output\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "a successful but empty export cannot produce a green tool install"
+ },
+ {
+  "id": "python.locked-project-cleanup-companion",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  declare -F uv_image_overlay_cleanup >/dev/null || { printf 'ERROR: uv-image-overlay cleanup is missing\\n' >&2; return 1; }",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "a copied companion without its cleanup API must fail before running uv"
+ },
+ {
+  "id": "python.locked-project-export",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "    --locked --no-dev --no-emit-project --format requirements-txt --output-file \"$output\" >/dev/null || status=$?",
+  "replace": "    --no-dev --no-emit-project --format requirements-txt --output-file \"$output\" >/dev/null || status=$?",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "a tool install must refuse an outdated lock instead of resolving a new one"
+ },
+ {
+  "id": "python.locked-project-hashes",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "      --no-deps --require-hashes -r \"$output\" || status=$?",
+  "replace": "      --no-deps -r \"$output\" || status=$?",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "the exported uv lock's wheel hashes must be verified on installation"
+ },
+ {
+  "id": "python.locked-project-export-failure",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "    --locked --no-dev --no-emit-project --format requirements-txt --output-file \"$output\" >/dev/null || status=$?",
+  "replace": "    --locked --no-dev --no-emit-project --format requirements-txt --output-file \"$output\" >/dev/null || true",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "a failed lock export must stop before package installation and reach the caller"
+ },
+ {
+  "id": "python.tool-export-working-directory-isolation",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "env -u UV_PYTHON -u UV_PROJECT_ENVIRONMENT -u UV_WORKING_DIR -u UV_PROJECT uv export",
+  "replace": "env -u UV_PYTHON -u UV_PROJECT_ENVIRONMENT -u UV_PROJECT uv export",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "relative tool projects must use the caller's working directory"
+ },
+ {
+  "id": "python.tool-install-working-directory-isolation",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "env -u UV_PYTHON -u UV_PROJECT_ENVIRONMENT -u UV_WORKING_DIR -u UV_PROJECT uv pip install",
+  "replace": "env -u UV_PYTHON -u UV_PROJECT_ENVIRONMENT -u UV_PROJECT uv pip install",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "relative tool environments must use the caller's working directory"
+ },
+ {
+  "id": "lib.verified-installer-uv-versioned-url",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "\"https://astral.sh/uv/${uv_install_version}/install.sh\"",
+  "replace": "\"https://astral.sh/uv/install.sh\"",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "the unversioned URL installs the newest uv and rotates with every release, so no hash can pin it"
+ },
+ {
+  "id": "lib.verified-installer-uv-version-required",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "[ -n \"$uv_install_version\" ] || die \"uv_ensure_installed: no UV_VERSION",
+  "replace": "[ -n \"$uv_install_version\" ] || info \"uv_ensure_installed: no UV_VERSION",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "without a pin the URL has no version in it; that must stop before any download"
+ },
+ {
+  "id": "lib.verified-installer-uv-version-result",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "|| die \"uv_ensure_installed: the installer did not leave uv",
+  "replace": "|| info \"uv_ensure_installed: the installer did not leave uv",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "a shadowing or wrong uv after the install is not the pin; the hash only covers the script"
+ },
+ {
+  "id": "lib.uv-ensure-stale-version-reinstalls",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "if [ \"$uv_have\" != \"$uv_install_version\" ]; then",
+  "replace": "if [ -z \"$uv_found\" ]; then",
+  "test": "bash linux/scripts/tests/test-uv-ensure-installed.sh",
+  "why": "a uv that is present but not the pin must be replaced, not kept because it exists"
+ },
+ {
+  "id": "lib.uv-ensure-shadowing-uv-dies",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "      die \"uv_ensure_installed: ${uv_found} is uv ${uv_have}",
+  "replace": "      info \"uv_ensure_installed: ${uv_found} is uv ${uv_have}",
+  "test": "bash linux/scripts/tests/test-uv-ensure-installed.sh",
+  "why": "an install behind a stale uv earlier on PATH leaves every other shell on the stale one"
+ }
+]

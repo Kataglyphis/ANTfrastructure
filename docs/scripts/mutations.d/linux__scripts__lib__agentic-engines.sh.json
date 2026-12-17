@@ -1,0 +1,98 @@
+[
+ {
+  "id": "trailing-return.agentic-retry-sleep-skipped",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "        if [[ \"${DRY_RUN:-false}\" != \"true\" ]]; then sleep \"$sleep_s\"; fi",
+  "replace": "        [[ \"${DRY_RUN:-false}\" != \"true\" ]] && sleep \"$sleep_s\"",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "STATIC proof only: the `while true` above it never falls out of the loop, so this line is not what invoke_agent returns today. The gate is the test -- it reports the shape as a NEW finding -- and the line is normalised so a `break` added later cannot turn it into a real defect"
+ },
+ {
+  "id": "lib.agentic-engine-env-override",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "        (if $eo != \"\" then $eo else (.engine // \"opencode\" | v) end) as $e |",
+  "replace": "        ((.engine // \"opencode\" | v)) as $e |",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "AGENTIC_ENGINE is the documented way to run the loop on the other engine without editing the config; ignoring it silently runs the wrong CLI"
+ },
+ {
+  "id": "lib.agentic-missing-model-fatal",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "    if [[ -z \"$PLANNER_MODEL\" || -z \"$EXECUTOR_MODEL\" ]]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "a config with no model for the selected engine must stop here; continuing invokes the CLI with an empty model id"
+ },
+ {
+  "id": "lib.agentic-retry-exhaustion",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "        if (( attempt > retries )); then",
+  "replace": "        if (( attempt > 0 )); then",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "AGENT_RETRIES is the number of retries the loop actually spends; giving up on the first failure makes a flaky engine look like a broken one"
+ },
+ {
+  "id": "lib.agentic-unknown-engine-fatal",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "            *)\n                log \"Unknown engine: '${AGENTIC_ENGINE}' (expected opencode|claude)\" \"FATAL\"\n                return 1 ;;",
+  "replace": "            *)\n                invoke_opencode \"$role\" \"$model\" \"$message\" || rc=$? ;;",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "an unrecognised engine name must fail loudly; falling back to a default runs a typo'd config against the wrong CLI for hours"
+ },
+ {
+  "id": "lib.agentic-fixer-role-maps-to-executor",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "if [[ \"$role\" == \"fixer\" ]]; then oc_agent=\"executor\"; fi",
+  "replace": "if false; then oc_agent=\"executor\"; fi",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "opencode has no agent named fixer; the mapping is the only thing that routes it to the executor"
+ },
+ {
+  "id": "lib.agentic-opencode-v2-standalone",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "--model \"$model\" --standalone",
+  "replace": "--model \"$model\"",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "a v2 run without --standalone attaches to the background service, which keeps editing the tree after the loop's timeout kills the client"
+ },
+ {
+  "id": "lib.agentic-opencode-v2-executor-auto",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "if [[ \"$agent\" == \"executor\" ]]; then echo --auto; fi",
+  "replace": "if false; then echo --auto; fi",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "a headless v2 run auto-rejects every ask permission and exits 1; without --auto the executor fails on any path outside the project"
+ },
+ {
+  "id": "lib.agentic-opencode-v1-refused",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "if [[ \"$(opencode_major_version \"$version_text\")\" -lt 2 ]]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "v1 takes neither --standalone nor v2's permission model; letting it through runs a v1 agent with flags it does not have"
+ },
+ {
+  "id": "lib.agentic-driver-half-leaked",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "_AGENTIC_JQ_PRELUDE=",
+  "replace": "unchecked_task_count() { :; }\n_AGENTIC_JQ_PRELUDE=",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "the split is by subject -- a loop-driver function appearing in the engine half means a half moved back and the seam has stopped meaning anything"
+ },
+ {
+  "id": "lib.agentic-jq-prelude-seam",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "_AGENTIC_JQ_PRELUDE='def v:",
+  "replace": "_AGENTIC_JQ_PRELUDE_UNUSED='def v:",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "the jq prelude is defined in the engine half and used by resolve_build_matrix_entry and _agentic_load_loop_config in the driver half; losing it across the seam makes `v` undefined and every MATRIX_*/_AL field silently empty rather than an error"
+ },
+ {
+  "id": "lib.agentic-jq-precondition-owner",
+  "target": "linux/scripts/lib/agentic-engines.sh",
+  "find": "    if ! command -v jq &>/dev/null; then log \"jq required\" \"FATAL\"; return 1; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "run_agentic_loop's own copy of this guard was removed because load_engine_config owns it; deleting the owner too would let a jq-less host reach the planner with an empty model id instead of a FATAL"
+ }
+]

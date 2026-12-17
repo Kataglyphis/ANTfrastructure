@@ -1,0 +1,18 @@
+[
+ {
+  "id": "host.cross-clang-link-gnu-child-status",
+  "target": "linux/scripts/local-proof/probe-cross-clang-link.py",
+  "find": "    assert result['returncode'] == 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A failed GNU sysroot query cannot supply the diagnostic root."
+ },
+ {
+  "id": "host.cross-clang-link-gnu-root-layout",
+  "target": "linux/scripts/local-proof/probe-cross-clang-link.py",
+  "find": "    assert root in ({'', '/'} if arch == 'amd64' else {'/'})\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A native empty sysroot is valid while foreign sysroots must prove the staged filesystem root."
+ }
+]

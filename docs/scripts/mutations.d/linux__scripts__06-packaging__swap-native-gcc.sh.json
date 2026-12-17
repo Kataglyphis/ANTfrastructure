@@ -1,0 +1,138 @@
+[
+ {
+  "id": "native-gcc-san.hwasan-arch",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "amd64|arm64) libs+=(hwasan) ;;",
+  "replace": "none) ;;",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "an arm64 image without libhwasan must fail"
+ },
+ {
+  "id": "native-gcc-san.libdir",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": " || compgen -G \"${prefix}/lib/lib${lib}.so.*.*\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "riscv64 installs its runtime in lib/, which must pass"
+ },
+ {
+  "id": "native-gcc-san.header-glob",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "\"${prefix}/lib/gcc/*/${GCC_VERSION}",
+  "replace": "\"${prefix}/lib/gcc/${arch}/${GCC_VERSION}",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the header sits under the GCC triplet (Debian- or config.guess-shaped), not the OCI arch"
+ },
+ {
+  "id": "native-gcc-san.elf",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": " else assert_elf_arch \"${hit%%$'\\n'*}\" \"${arch}\";",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "a builder-arch libasan in a target image must fail"
+ },
+ {
+  "id": "native-gcc-san.wiring",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "    _assert_native_gcc_sanitizers \"/opt/gcc-${GCC_VERSION}\" \"${TARGET_ARCH}\"\n    echo \"Using host-native",
+  "replace": "    echo \"Using host-native",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the host-native GCC (amd64, Jetson, X100 build hosts) must be checked too"
+ },
+ {
+  "id": "native-gcc-san.cross-wiring",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "  fi\n  _assert_native_gcc_sanitizers \"/opt/gcc-${GCC_VERSION}\" \"${TARGET_ARCH}\"\n",
+  "replace": "  fi\n",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the relocated Canadian GCC -- the arm64/riscv64 image's cc -- must be checked"
+ },
+ {
+  "id": "native-gcc-san.core-libs",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "local -a libs=(asan ubsan lsan tsan)",
+  "replace": "local -a libs=(asan)",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "libubsan, liblsan and libtsan are each required, not only libasan"
+ },
+ {
+  "id": "native-gcc-san.libsubdir-wiring",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "    _link_runtime_into_libsubdir \"${triplet}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-swap-native-gcc-libsubdir.sh",
+  "why": "the relocated riscv64 GCC must get the links, or a link without LIBRARY_PATH misses -lgcc_s_asneeded"
+ },
+ {
+  "id": "native-gcc-san.libsubdir-target",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "ln -s \"../../../${f##*/}\"",
+  "replace": "ln -s \"../../${f##*/}\"",
+  "test": "bash linux/scripts/tests/test-swap-native-gcc-libsubdir.sh",
+  "why": "libsubdir is three levels under lib/, so a shorter link dangles"
+ },
+ {
+  "id": "native-gcc-san.libsubdir-skip-la",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "case \"${f}\" in *.la|*.py) continue ;; esac",
+  "replace": "case \"${f}\" in *.py) continue ;; esac",
+  "test": "bash linux/scripts/tests/test-swap-native-gcc-libsubdir.sh",
+  "why": "libsubdir gets only what the driver and ld read, and a libtool archive is neither"
+ },
+ {
+  "id": "native-gcc-san.libsubdir-files-only",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "[ -f \"${f}\" ] || continue",
+  "replace": "[ -e \"${f}\" ] || continue",
+  "test": "bash linux/scripts/tests/test-swap-native-gcc-libsubdir.sh",
+  "why": "lib/gcc itself must not get a link inside its own subtree"
+ },
+ {
+  "id": "native-gcc-san.libsubdir-keep",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "[ -e \"${libsubdir}/${f##*/}\" ] || ln -s",
+  "replace": "ln -sf",
+  "test": "bash linux/scripts/tests/test-swap-native-gcc-libsubdir.sh",
+  "why": "libsubdir's own files must not be replaced by links into lib/"
+ },
+ {
+  "id": "native-gcc-ma.swap-compare",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "[ \"${got}\" = \"${triplet}\" ] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-native-gcc-multiarch.sh",
+  "why": "a relocated GCC without the image's multiarch must fail the swap"
+ },
+ {
+  "id": "native-gcc-ma.swap-tolerance",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "if ! \"${gcc}\" -dumpversion >/dev/null 2>&1; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-native-gcc-multiarch.sh",
+  "why": "a GCC this build host cannot run is noted, not failed, like the smoke"
+ },
+ {
+  "id": "native-gcc-ma.swap-wiring",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "    _assert_native_gcc_multiarch \"/opt/gcc-${GCC_VERSION}/bin/gcc\" \"${triplet}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-gcc-multiarch.sh",
+  "why": "a gate nothing invokes is not a gate"
+ },
+ {
+  "id": "lib.native-gcc-env-profile-import",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": ". /opt/scripts/core/native-gcc-system-paths.sh || return 1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
+  "why": "generated POSIX profiles require the shared companion at sourcing time"
+ },
+ {
+  "id": "lib.native-gcc-env-profile-binding",
+  "target": "linux/scripts/06-packaging/swap-native-gcc.sh",
+  "find": "native_gcc_system_paths /usr/include/${triplet} /usr/lib/${triplet}",
+  "replace": "native_gcc_system_paths /usr/include/${triplet} /usr/include/${triplet}",
+  "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
+  "why": "generated profiles bind the target library triplet independently of headers"
+ }
+]

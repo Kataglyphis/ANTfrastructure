@@ -25,7 +25,7 @@ EXCLUDE = ("third_party",)
 CORPUS_BYTES = 1 << 20
 SKIP_DIRS = {".git", "__pycache__", "patches", "_build", ".venv", "node_modules",
              ".pytest_cache", ".dart_tool"}
-SKIP_RELS = {"linux/webserver/dist", "docs/scripts/mutations.json"}
+SKIP_RELS = {"linux/webserver/dist", "docs/scripts/mutations.d"}
 SKIP_SUFFIXES = (".md", ".patch", ".diff", ".allow")
 COMMENT = re.compile(r"(?:^|(?<=\s))#.*$", re.MULTILINE)
 HEAD = re.compile(r"^\s*" + DEF_HEAD, re.MULTILINE)

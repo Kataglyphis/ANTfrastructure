@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.openai-tool-calls-dropped",
+  "target": "shared/contracts/openai-tool-calls.json",
+  "find": "\"usage\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"read_file\", \"arguments\": \"{\\\"path\\\":\\\"README.md\\\"}\"}, {\"id\": \"call_2\"",
+  "replace": "\"usage\": null, \"tool_calls\": [{\"id\": \"call_2\"",
+  "test": "bash linux/scripts/tests/test-openai-stream-lines.sh",
+  "why": "an expectation that dropped a parallel call is one only a reader dropping calls passes"
+ }
+]

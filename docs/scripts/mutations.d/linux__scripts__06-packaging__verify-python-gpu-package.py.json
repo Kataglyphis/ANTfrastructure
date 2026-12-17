@@ -1,0 +1,58 @@
+[
+ {
+  "id": "packaging.gpu-package-plugin-proof",
+  "target": "linux/scripts/06-packaging/verify-python-gpu-package.py",
+  "find": "        prove_plugin(args.bundle.resolve(), capi)\n",
+  "replace": "",
+  "test": "python3 -m unittest linux/scripts/tests/test-python-gpu-package.py",
+  "why": "the wheel proof skips the plugin module; without its own proof a finished package could carry any bytes under its name"
+ },
+ {
+  "id": "packaging.gpu-package-plugin-core-proof",
+  "target": "linux/scripts/06-packaging/verify-python-gpu-package.py",
+  "find": "            raise ValueError(f\"{capi / PLUGIN_CORE} is not the chain's {chain_core()}\")\n",
+  "replace": "            pass\n",
+  "test": "python3 -m unittest linux/scripts/tests/test-python-gpu-package.py",
+  "why": "no wheel carries the plugin's core; its only proof is the chain prefix's bytes"
+ },
+ {
+  "id": "packaging.gpu-package-plugin-core-not-a-wheel-core",
+  "target": "linux/scripts/06-packaging/verify-python-gpu-package.py",
+  "find": "    return sorted(p for p in capi.glob(\"libonnxruntime.so.*\") if not (plugin and p.name == PLUGIN_CORE))\n",
+  "replace": "    return sorted(capi.glob(\"libonnxruntime.so.*\"))\n",
+  "test": "python3 -m unittest linux/scripts/tests/test-python-gpu-package.py",
+  "why": "the chain core beside the plugin is not the wheel's, which must stay exactly one"
+ },
+ {
+  "id": "packaging.gpu-package-plugin-core-in-inventory",
+  "target": "linux/scripts/06-packaging/verify-python-gpu-package.py",
+  "find": "        cores.append(capi / PLUGIN_CORE)\n",
+  "replace": "        pass\n",
+  "test": "python3 -m unittest linux/scripts/tests/test-python-gpu-package.py",
+  "why": "a finished AMD package must carry the plugin's core byte for byte, like the module"
+ },
+ {
+  "id": "packaging.gpu-package-plugin-notices-hashed",
+  "target": "linux/scripts/06-packaging/verify-python-gpu-package.py",
+  "find": "        source.extend(notice_files(root / PLUGIN_NOTICES).values())\n",
+  "replace": "        pass\n",
+  "test": "python3 -m unittest linux/scripts/tests/test-python-gpu-package.py",
+  "why": "a finished AMD package must carry the plugin's licence texts and provenance byte for byte"
+ },
+ {
+  "id": "packaging.gpu-package-plugin-notices-proved",
+  "target": "linux/scripts/06-packaging/verify-python-gpu-package.py",
+  "find": "    prove_plugin_notices(bundle)\n",
+  "replace": "",
+  "test": "python3 -m unittest linux/scripts/tests/test-python-gpu-package.py",
+  "why": "the bundle's notices must be the image plugin root's, not any text under that name"
+ },
+ {
+  "id": "packaging.gpu-package-plugin-notices-extra",
+  "target": "linux/scripts/06-packaging/verify-python-gpu-package.py",
+  "find": "    if extra:\n        raise ValueError(f\"unexpected entry beside the plugin notices in {base}: {', '.join(extra)}\")\n",
+  "replace": "",
+  "test": "python3 -m unittest linux/scripts/tests/test-python-gpu-package.py",
+  "why": "a stale or extra text beside the two would name a build the package does not carry"
+ }
+]

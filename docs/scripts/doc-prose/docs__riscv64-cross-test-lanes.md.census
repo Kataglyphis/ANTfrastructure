@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/riscv64-cross-test-lanes.md | avg-sentence | 18.9
+docs/riscv64-cross-test-lanes.md | long-share | 13.9
+docs/riscv64-cross-test-lanes.md | ids-per-k | 5.8
+docs/riscv64-cross-test-lanes.md | bold-per-k | 13.1

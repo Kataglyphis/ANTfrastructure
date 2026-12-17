@@ -1,0 +1,34 @@
+[
+ {
+  "id": "dml-matmul.wrong-passes",
+  "target": "windows/scripts/modules/WindowsOrtDmlCheck.Common.psm1",
+  "find": "return & $verdict 'Wrong' \"DirectML returned",
+  "replace": "return & $verdict 'Pass' \"DirectML returned",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.DmlMatMul.Tests.ps1 -ResultFile logs/code-quality/dml-matmul-mutation.json",
+  "why": "the wrong answer is the whole point of this gate"
+ },
+ {
+  "id": "dml-matmul.crash-passes",
+  "target": "windows/scripts/modules/WindowsOrtDmlCheck.Common.psm1",
+  "find": "if ($ExitCode -ne 0) { return & $verdict 'ProbeFailed'",
+  "replace": "if ($false) { return & $verdict 'ProbeFailed'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.DmlMatMul.Tests.ps1 -ResultFile logs/code-quality/dml-matmul-mutation.json",
+  "why": "a crashed probe must not read as a result"
+ },
+ {
+  "id": "dml-matmul.control-unchecked",
+  "target": "windows/scripts/modules/WindowsOrtDmlCheck.Common.psm1",
+  "find": "return & $verdict 'ProbeFailed' \"the CPU control returned",
+  "replace": "return & $verdict 'NoAdapter' \"the CPU control returned",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.DmlMatMul.Tests.ps1 -ResultFile logs/code-quality/dml-matmul-mutation.json",
+  "why": "a broken control would turn the gate into a skip"
+ },
+ {
+  "id": "smoke.ort-cpu-ep-session",
+  "target": "windows/scripts/modules/WindowsOrtDmlCheck.Common.psm1",
+  "find": "registered = int('$Provider' in session.get_providers())",
+  "replace": "registered = int('$Provider' in ort.get_available_providers())",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "a listed provider whose DLL fails to load would read as registered"
+ }
+]

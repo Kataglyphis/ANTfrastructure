@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/failure-modes.md | avg-sentence | 8.5
+docs/failure-modes.md | long-share | 0.9
+docs/failure-modes.md | ids-per-k | 1.6
+docs/failure-modes.md | bold-per-k | 6.0

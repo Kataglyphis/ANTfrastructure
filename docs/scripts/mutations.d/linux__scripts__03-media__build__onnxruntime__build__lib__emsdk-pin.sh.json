@@ -1,0 +1,82 @@
+[
+ {
+  "id": "lib.emsdk-pin-sha256-gate",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "download_verified_file \"${url}\" \"${sha}\" \"${dir}/downloads/${name}\" || return 1",
+  "replace": "download_file \"${url}\" \"${dir}/downloads/${name}\" || return 1",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "every emsdk archive is checked against its versions.env sha256 before emsdk sees it"
+ },
+ {
+  "id": "lib.emsdk-pin-offline-proxy",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "ORT_EMSDK_NO_NETWORK=\"http://127.0.0.1:9\"",
+  "replace": "ORT_EMSDK_NO_NETWORK=\"\"",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "emsdk runs behind a refused proxy, so a download of its own fails instead of fetching unverified"
+ },
+ {
+  "id": "lib.emsdk-pin-keep-downloads",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "export EMSDK_KEEP_DOWNLOADS=1 http_proxy",
+  "replace": "export EMSDK_KEEP_DOWNLOADS= http_proxy",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "without EMSDK_KEEP_DOWNLOADS emsdk re-downloads over the verified archives"
+ },
+ {
+  "id": "lib.emsdk-pin-commit",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if [ \"${head}\" != \"${ORT_EMSDK_COMMIT}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the emsdk submodule must sit at the pinned full commit"
+ },
+ {
+  "id": "lib.emsdk-pin-release",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if found != release:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the pinned version must map to the pinned release, whose archive the sha256 covers"
+ },
+ {
+  "id": "lib.emsdk-pin-node",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if f\"node-{node}-64bit\" not in uses:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the SDK must install the node whose archive the sha256 covers"
+ },
+ {
+  "id": "lib.emsdk-pin-arch",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "if [ \"${machine}\" != x86_64 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "a host with no pinned archives refuses instead of letting emsdk pick unpinned ones"
+ },
+ {
+  "id": "lib.emsdk-pin-sha-format",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "    && pin_format_ok ORT_EMSDK_WASM_BINARIES_LINUX_X64_SHA256 '^[0-9a-f]{64}$' 'a sha256'",
+  "replace": "    && true",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "a malformed or empty checksum pin refuses before any fetch"
+ },
+ {
+  "id": "lib.emsdk-pin-ready-installed",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "ort_emsdk_load_pins && ort_emsdk_checkout_ok \"$1\" && ort_emsdk_installed_ok \"$1\" || return 1",
+  "replace": "ort_emsdk_load_pins && ort_emsdk_checkout_ok \"$1\" || return 1",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the WASM step needs the pinned SDK already installed, or build.py's emsdk install would fetch"
+ },
+ {
+  "id": "lib.emsdk-pin-archive-cleanup",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/emsdk-pin.sh",
+  "find": "while IFS=' ' read -r url sha name; do rm -f \"${dir}/downloads/${name}\"; done <<< \"${archives}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the kept archives must not stay in the media layer"
+ }
+]

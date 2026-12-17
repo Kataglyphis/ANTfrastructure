@@ -1,0 +1,178 @@
+[
+ {
+  "id": "wheels.target-sysconfigdata-in-lib-dynload",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "  dir=\"$(find \"${root}/lib\" -maxdepth 4 -name",
+  "replace": "  dir=\"$(find \"${root}/lib\" -maxdepth 2 -name",
+  "test": "bash linux/scripts/tests/test-wheelhouse-sysconfig-env.sh",
+  "why": "a staged interpreter keeps the target sysconfigdata in lib-dynload; missed, tvm-ffi's Cython core is stamped with the host SOABI (CON114)"
+ },
+ {
+  "id": "wheels.staged-sysconfigdata-wins",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "  dir=\"$(cross_target_sysconfigdata_dir \"${target_triplet}\" \"${stage_root}\" || true)\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-wheelhouse-sysconfig-env.sh",
+  "why": "the staged target's own sysconfigdata must win over the one synthesised from the pinned interpreter (CON114)"
+ },
+ {
+  "id": "cross-build.python-pkgconfig-suffix",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "cross_target_python_pkgconfig_dir() { _cross_target_python_lib_subdir /pkgconfig \"$@\"; }",
+  "replace": "cross_target_python_pkgconfig_dir() { _cross_target_python_lib_subdir '' \"$@\"; }",
+  "test": "bash linux/scripts/tests/test-cross-python-paths.sh",
+  "why": "The pkg-config directory must retain its suffix while sharing library-directory precedence."
+ },
+ {
+  "id": "cross-build.python-context-version",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "_cross_target_python_build_context() {\n  python_mm=\"$(cross_target_python_major_minor)\" || return 1",
+  "replace": "_cross_target_python_build_context() {\n  python_mm=\"$(cross_target_python_major_minor)\" || true",
+  "test": "bash linux/scripts/tests/test-cross-python-paths.sh",
+  "why": "Failed version resolution must stop before triplet and root probes."
+ },
+ {
+  "id": "cross-build.python-context-scope",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "cross_target_python_arch_include_dir() {\n  local python_mm triplet python_root",
+  "replace": "cross_target_python_arch_include_dir() {\n  :",
+  "test": "bash linux/scripts/tests/test-cross-python-paths.sh",
+  "why": "Shared context assignments must remain in caller-owned locals."
+ },
+ {
+  "id": "cross-build.python-library-candidate-order",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "    \"${python_root:+${python_root}/lib/libpython${python_mm}.so}\" \\\n    \"${python_root:+${python_root}/lib/libpython${python_mm}.so.1.0}\" \\",
+  "replace": "    \"${python_root:+${python_root}/lib/libpython${python_mm}.so.1.0}\" \\\n    \"${python_root:+${python_root}/lib/libpython${python_mm}.so}\" \\",
+  "test": "bash linux/scripts/tests/test-cross-python-paths.sh",
+  "why": "The unversioned staged libpython is tried before the versioned name."
+ },
+ {
+  "id": "cross-build.python-library-elf-gate",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "  _cross_target_python_lib_matches \"$1\"",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-cross-python-library-arch.sh",
+  "why": "A libpython without the target's ELF machine must never be picked for a cross build."
+ },
+ {
+  "id": "cross-build.python-pc-suffix",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "cross_target_python_embed_pc() { _cross_target_python_pc_path -embed; }",
+  "replace": "cross_target_python_embed_pc() { _cross_target_python_pc_path ''; }",
+  "test": "bash linux/scripts/tests/test-cross-python-paths.sh",
+  "why": "The embed pkg-config file must keep its distinct suffix."
+ },
+ {
+  "id": "cross-build.python-pc-directory-failure",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "  pkgconfig_dir=\"$(cross_target_python_pkgconfig_dir)\" || return 1",
+  "replace": "  pkgconfig_dir=\"$(cross_target_python_pkgconfig_dir)\" || true",
+  "test": "bash linux/scripts/tests/test-cross-python-paths.sh",
+  "why": "Unresolved pkg-config directories must fail rather than yield a fabricated path."
+ },
+ {
+  "id": "lib.cross-python-version-delegation",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "  host_python_major_minor\n}",
+  "replace": "  host_python_bin\n}",
+  "test": "bash linux/scripts/tests/test-cross-python-version.sh",
+  "why": "The target Python version must delegate shared pin handling and host-version probing to the existing host-version owner."
+ },
+ {
+  "id": "lib.media-probe-python-best-effort",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "\"$3\" \"${@:4}\" 2>/dev/null || true",
+  "replace": "\"$3\" \"${@:4}\" 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-media-python-probes.sh",
+  "why": "A failed optional probe retains its partial stdout without aborting an unconditional build caller."
+ },
+ {
+  "id": "lib.host-python-canonical-profile",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "  host_python_path derived",
+  "replace": "  host_python_path explicit",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "canonical cross resolution retains optional PYTHON_VERSION derivation"
+ },
+ {
+  "id": "lib.host-python-cross-import-status",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/platform.sh\" || exit $?",
+  "replace": "source \"$(dirname \"${BASH_SOURCE[0]}\")/platform.sh\" || exit 1",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "selected companion failure retains its actual status even in conditional source context"
+ },
+ {
+  "id": "lib.host-python-cross-required-symbol",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "declare -F host_python_path >/dev/null || { echo \"Error: platform.sh lacks host_python_path\" >&2; exit 1; }",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "a stale loaded platform guard cannot silently substitute PATH for the required selector"
+ },
+ {
+  "id": "lib.host-python-source-only",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "if [ \"${BASH_SOURCE[0]}\" = \"$0\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "the cross module still rejects direct execution"
+ },
+ {
+  "id": "lib.host-python-loaded-module",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "[ -z \"${_CROSS_PYTHON_LOADED:-}\" ] || return 0",
+  "replace": "[ -z \"${_CROSS_PYTHON_LOADED:-}\" ] || :",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "already-loaded modules retain existing caller definitions"
+ },
+ {
+  "id": "lib.python-provider-argv",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "\"$3\" \"${@:4}\" 2>/dev/null || true",
+  "replace": "\"$3\" 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-python-provider-context.sh",
+  "why": "Alias prefixes retain the original OpenCV output/tail/empty argument context."
+ },
+ {
+  "id": "lib.python-provider-quiet",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "\"$3\" \"${@:4}\" 2>/dev/null || true",
+  "replace": "\"$3\" \"${@:4}\" || true",
+  "test": "bash linux/scripts/tests/test-python-provider-context.sh",
+  "why": "Failed partial provider diagnostics remain quiet while their stdout survives."
+ },
+ {
+  "id": "lib.python-provider-readiness",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "if ! declare -F cross_capture_python_dev_path >/dev/null; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-python-provider-context.sh",
+  "why": "A partially installed owner cannot turn a missing capture export into a green caller."
+ },
+ {
+  "id": "lib.python-provider-absent-default",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "    printf '%s' \"$2\"",
+  "replace": "    printf '%s' ''",
+  "test": "bash linux/scripts/tests/test-media-python-probes.sh",
+  "why": "Absent provider commands retain the caller previous value rather than clearing it."
+ },
+ {
+  "id": "lib.python-collector-partial-advisory",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "_ccpdp_paths[\"$1\"]=\"$(\"cross_target_python_$1\" 2>/dev/null || true)\"",
+  "replace": "_ccpdp_paths[\"$1\"]=\"$(\"cross_target_python_$1\" 2>/dev/null)\"",
+  "test": "bash linux/scripts/tests/test-python-callback-scope.sh",
+  "why": "Legacy arbitrary-field collectors retain failed partial output under direct errexit."
+ },
+ {
+  "id": "lib.python-callback-dynamic-scope",
+  "target": "linux/scripts/01-core/cross-python.sh",
+  "find": "cross_collect_python_dev_paths() {\n",
+  "replace": "cross_collect_python_dev_paths() {\n  local field=include_dir probe=cross_target_python_include_dir python_paths=masked\n",
+  "test": "bash linux/scripts/tests/test-python-callback-scope.sh",
+  "why": "The actual GStreamer caller preserves global and caller-local field/probe/python_paths bindings visible to provided Python resolvers."
+ }
+]

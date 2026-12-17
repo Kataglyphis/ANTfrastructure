@@ -1,0 +1,18 @@
+[
+ {
+  "id": "chain-status.resource-monitor-step-markers-first",
+  "target": "linux/scripts/01-core/resource-monitor.sh",
+  "find": "  s=\"$(_rm_steps \"${3:-}\")\"\n",
+  "replace": "  s=\"\"\n",
+  "test": "bash linux/scripts/tests/test-resource-monitor.sh",
+  "why": "a runtime-lane sample is named by the lane's arch/step markers, not stage=? (CON142)"
+ },
+ {
+  "id": "chain-status.resource-monitor-step-join-no-comma",
+  "target": "linux/scripts/01-core/resource-monitor.sh",
+  "find": "out=\"${out:+${out}+}${f%%.*}/${f#*.}\"",
+  "replace": "out=\"${out:+${out},}${f%%.*}/${f#*.}\"",
+  "test": "bash linux/scripts/tests/test-resource-monitor.sh",
+  "why": "parallel arches join without a comma, or the CSV row gains columns and the summary reads the wrong field"
+ }
+]

@@ -1,0 +1,19 @@
+[
+ {
+  "id": "gst.webrtc-vp8-stream-start-wait",
+  "target": "windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch",
+  "find": "+            if !frame_header.is_keyframe && !self.seen_keyframe.load(Ordering::Relaxed) {",
+  "replace": "+            if false && !self.seen_keyframe.load(Ordering::Relaxed) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/mutation-gstwebrtc-request.json",
+  "why": "without the stream-start wait a late joiner decodes delta frames with no reference; the unit probe is the Rust-side check, this Pester line only pins the text",
+  "timeout": 300
+ },
+ {
+  "id": "gst.webrtc-vp8-incomplete-frame-drop",
+  "target": "windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch",
+  "find": "+                state.pending_frame.clear();",
+  "replace": "+                // clear removed",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/mutation-gstwebrtc-drop.json",
+  "why": "without the drop a lost frame end panics the depayloader at the next frame start; the Pester gate checks the drop is in the patch and the assert is gone, and the unit probe test_vp8_new_frame_start_drops_incomplete_frame is the behavioural proof"
+ }
+]

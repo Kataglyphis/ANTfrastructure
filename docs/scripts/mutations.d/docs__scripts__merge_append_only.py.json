@@ -1,0 +1,82 @@
+[
+ {
+  "id": "doc-numbers.merge-ours-section-first",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "\"\".join(blocks[0][1] + blocks[1][1])",
+  "replace": "\"\".join(blocks[1][1] + blocks[0][1])",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "the merge keeps ours' inserted block above theirs, as a reader of the merged branch expects"
+ },
+ {
+  "id": "doc-numbers.merge-insertion-hunks-only",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "        if old_count == \"0\":\n",
+  "replace": "        if True:\n",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a hunk that replaces lines is an edit, and an edit is never unioned"
+ },
+ {
+  "id": "doc-numbers.merge-edits-kept",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "*stripped, marker)",
+  "replace": "stripped[0], stripped[0], marker)",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "each side's other edits must survive the union, not only its inserted lines"
+ },
+ {
+  "id": "doc-numbers.merge-rest-merges-clean",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "    if rc or merged.count(SENTINEL) != 1:\n        return None\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "an edit both sides made to one line must stay a conflict, not ride along with the union"
+ },
+ {
+  "id": "doc-numbers.merge-entries-from-one-side",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "\n                and all(e in (by_id[0].get(e[\"id\"]), by_id[1].get(e[\"id\"])) for e in both))",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "keys added inside the last entry are line insertions but no side's version of that entry"
+ },
+ {
+  "id": "doc-numbers.merge-ids-unique",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "sorted(ids) == sorted(by_id[0].keys() | by_id[1].keys())",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "the same id appended on both sides would run one mutant twice and hide the other"
+ },
+ {
+  "id": "doc-numbers.merge-refusal-is-a-conflict",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "        return 1\n    write(ours_path, resolved)",
+  "replace": "        return 0\n    write(ours_path, resolved)",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "a refused union must leave git's conflict, never a silent merge"
+ },
+ {
+  "id": "doc-numbers.merge-totals-masked",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "TOTALS.sub(MASK, t) for t in",
+  "replace": "t for t in",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "both sides re-deriving the totals line must not conflict the page"
+ },
+ {
+  "id": "doc-numbers.merge-totals-keep-ours",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "    kept = TOTALS.search(ours)\n",
+  "replace": "    kept = TOTALS.search(theirs)\n",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "the masked totals line comes back as ours', the side the merge commit is on"
+ },
+ {
+  "id": "doc-numbers.fragment-merge-driver",
+  "target": "docs/scripts/merge_append_only.py",
+  "find": "if path.startswith(FRAGMENT_DIR) and path.endswith(\".json\"):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "two branches appending to one fragment are the conflict this driver exists to resolve"
+ }
+]

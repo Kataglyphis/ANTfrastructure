@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.bind-ownership-fixture-user",
+  "target": "linux/scripts/tests/test-bind-mount-ownership.sh",
+  "find": "STUB_UID=\"$1\"",
+  "replace": "STUB_UID=1001",
+  "test": "bash linux/scripts/tests/test-bind-mount-ownership.sh",
+  "why": "Failed-chown fixtures must distinguish root from non-root; silently fixing the stub uid would miss the fatal root failure."
+ }
+]

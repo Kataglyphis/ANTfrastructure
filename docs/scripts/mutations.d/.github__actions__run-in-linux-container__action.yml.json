@@ -1,0 +1,26 @@
+[
+ {
+  "id": "actions.container-marker-log-branch",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "\"${{ inputs.log-file }}\")\"\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "replace": "\"${{ inputs.log-file }}\")\"\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "a lane with a log file would run the consumers' guarded entry scripts without the marker, and they refuse"
+ },
+ {
+  "id": "actions.container-marker-plain-branch",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "replace": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "a lane without a log file would run the consumers' guarded entry scripts without the marker, and they refuse"
+ },
+ {
+  "id": "actions.container-marker-caller-wins",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n            ${{ inputs.extra-args }} \\\n",
+  "replace": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            ${{ inputs.extra-args }} \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "docker keeps the last -e, so a marker after extra-args overrides a caller that sets its own value"
+ }
+]

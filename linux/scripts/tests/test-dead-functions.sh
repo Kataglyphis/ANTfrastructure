@@ -121,7 +121,7 @@ _verdict 1 "a pytest cache is a test-run artifact" "${USED}" "" \
 _verdict 1 "a dart tool cache is generated too" "${USED}" "" \
   linux/webserver/.dart_tool/package_config.json '{"name": "used_fn"}'
 _verdict 1 "a mutation manifest quotes code, it does not run it" "${USED}" "" \
-  docs/scripts/mutations.json '[{"find": "used_fn", "replace": ":"}]'
+  docs/scripts/mutations.d/linux__scripts__x.sh.json '[{"find": "used_fn", "replace": ":"}]'
 }
 
 _section_defs() {

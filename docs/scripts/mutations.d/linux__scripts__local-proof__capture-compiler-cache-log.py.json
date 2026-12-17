@@ -1,0 +1,10 @@
+[
+ {
+  "id": "compiler-llvm-tools.cache-worker-per-user-log",
+  "target": "linux/scripts/local-proof/capture-compiler-cache-log.py",
+  "find": "    if not named or (not (os.path.isfile(named) and os.access(named, os.W_OK)) and user.is_file()):\n",
+  "replace": "    if not named:\n",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "the image-side worker must read the log the drain reads, the per-user one after a fallback"
+ }
+]

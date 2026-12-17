@@ -1,0 +1,26 @@
+[
+ {
+  "id": "windows-lane.ort-patch-fixture-payload-path",
+  "target": "windows/scripts/tests/WindowsOrt.SourceFixture.psm1",
+  "find": "-PayloadPath $fixturePayloadPath -VersionFile $fixtureVersionFile -Version $fixtureRelease\n",
+  "replace": "-PayloadPath 'payload.txt' -VersionFile $fixtureVersionFile -Version $fixtureRelease\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "The shared release fixture retains the requested nested payload path so sparse and patch checks exercise the real target."
+ },
+ {
+  "id": "windows-lane.genai-source-fixture-all-releases",
+  "target": "windows/scripts/tests/WindowsOrt.SourceFixture.psm1",
+  "find": "foreach ($release in Get-OrtSourceFixtureRelease)",
+  "replace": "foreach ($release in @(Get-OrtSourceFixtureRelease | Select-Object -First 1))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "Shared source fixtures must execute the supplied callback for both the core and GenAI release."
+ },
+ {
+  "id": "windows-lane.genai-source-fixture-version-file",
+  "target": "windows/scripts/tests/WindowsOrt.SourceFixture.psm1",
+  "find": "Invoke-OrtSourceFixture -VersionFile $release.VersionFile -Version $release.Version",
+  "replace": "Invoke-OrtSourceFixture -Version $release.Version",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "A shared release fixture must retain the selected GenAI VERSION_INFO rather than silently create a core-shaped checkout."
+ }
+]

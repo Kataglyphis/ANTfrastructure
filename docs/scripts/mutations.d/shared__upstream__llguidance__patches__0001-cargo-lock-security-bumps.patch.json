@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.llguidance-lock-patch-bump",
+  "target": "shared/upstream/llguidance/patches/0001-cargo-lock-security-bumps.patch",
+  "find": "+version = \"1.0.103\"",
+  "replace": "+version = \"1.0.98\"",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "The patched lock must carry the fixed anyhow."
+ }
+]

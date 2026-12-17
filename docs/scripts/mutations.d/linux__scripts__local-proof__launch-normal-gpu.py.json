@@ -1,0 +1,130 @@
+[
+ {
+  "id": "compiler-llvm-tools.normal-stage-gpu-01",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    assert proof['status'] == 'passed-qualified-native-SDK-OCI-and-compiler-ancestry' and proof['SDK_built'] is True, 'Actual SDK OCI required'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary SDK parent admission assertion is removed: Actual SDK OCI required"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-gpu-02",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    assert proof['source_revision'] == plan['source_revision'] and proof['subject'] == subject, 'SDK source or subject differs'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary SDK parent admission assertion is removed: SDK source or subject differs"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-gpu-03",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    assert proof['parent_layer_reuse_verified'] is True and proof['export_transport'] == {'producer_status':0, 'extractor_status':0}, 'SDK export contains an unverified transport'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary SDK parent admission assertion is removed: SDK export contains an unverified transport"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-gpu-04",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    assert proof['matched_compiler_layers_and_diffIDs'] == 26, 'Complete compiler ancestry required'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary SDK parent admission assertion is removed: Complete compiler ancestry required"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-gpu-05",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    assert parent['status'] == 'passed-qualified-native-compiler-OCI-and-base-ancestry', 'Actual compiler parent required'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary SDK parent admission assertion is removed: Actual compiler parent required"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-gpu-06",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    assert layer_ancestry(native, compiler, 26) == 26, 'Compiler descriptors or diffIDs differ'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary SDK parent admission assertion is removed: Compiler descriptors or diffIDs differ"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-gpu-07",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    assert sha(qualification) == proof['qualification_sha256'], 'SDK qualification bytes differ'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary SDK parent admission assertion is removed: SDK qualification bytes differ"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-gpu-08",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    assert qualified['actual_image_manifest'] == proof['manifest'] and qualified['image_config'] == proof['config'], 'SDK qualification identity differs'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary SDK parent admission assertion is removed: SDK qualification identity differs"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-gpu-09",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    assert actual['Id'] == proof['config'] and any(value.endswith('@' + proof['manifest']) for value in actual['RepoDigests']), 'Native engine SDK identity differs'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary SDK parent admission assertion is removed: Native engine SDK identity differs"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-gpu-10",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    assert sdk['source'] == str(source) and sdk['source_revision'] == plan['source_revision'], 'GPU must use the exact reviewed SDK source'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary SDK parent admission assertion is removed: GPU must use the exact reviewed SDK source"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-qualified-SDK",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    qualified = module['qualification'](qualification, plan, invocation)",
+  "replace": "    qualified = {'actual_image_manifest':proof['manifest'], 'image_config':proof['config']}",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "An OCI identity cannot replace independent native SDK qualification; the positive fixture requires the real delegation."
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-complete-source",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    full_source(source, full_path, plan['source_revision'])",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "A normal GPU launch must invoke the exact complete source proof boundary before transport."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-CLI-paths",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "select_gpu_source(plan, args.gpu_source, args.gpu_source_proof)",
+  "replace": "select_gpu_source(plan, None, None)",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The CLI must forward both explicit repair paths while retaining the qualified original SDK parent."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-CLI-revision",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "record = {'source_revision':revision, 'parent_source_revision':plan['source_revision']",
+  "replace": "record = {'source_revision':plan['source_revision'], 'parent_source_revision':plan['source_revision']",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "A repaired GPU invocation records its actual source separately from the original qualified SDK source."
+ },
+ {
+  "id": "compiler-llvm-tools.foreign-sdk-caller-target-bound",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "    assert subject['kind'] == 'sdk-' + arch, 'SDK parent target differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "An amd64 caller must not receive another target SDK even with valid OCI bytes."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-handoff-gpu-entry",
+  "target": "linux/scripts/local-proof/launch-normal-gpu.py",
+  "find": "if args.variant == 'nvidia':",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "Each public launcher must dispatch the explicit NVIDIA profile on the selected target."
+ }
+]

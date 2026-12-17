@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.asset-mirror-host-removes-remote-copies",
+  "target": "linux/host-config/set-asset-mirror.sh",
+  "find": "  ssh \"${FROM}\" \"rm -f",
+  "replace": "  true \"${FROM}\" \"rm -f",
+  "test": "bash linux/scripts/tests/test-asset-mirror-setup.sh",
+  "why": "the Garage host must not keep a second copy of the secrets once a build host holds them"
+ },
+ {
+  "id": "lib.asset-mirror-host-read-key-may-not-write",
+  "target": "linux/host-config/set-asset-mirror.sh",
+  "find": "_probe \"read key cannot write\" 1",
+  "replace": "_probe \"read key cannot write\" 0",
+  "test": "bash linux/scripts/tests/test-asset-mirror-setup.sh",
+  "why": "a read key that can write would let every chain build overwrite mirrored assets"
+ },
+ {
+  "id": "lib.asset-mirror-host-mode-600",
+  "target": "linux/host-config/set-asset-mirror.sh",
+  "find": "[ \"$(stat -c '%a' \"${f}\")\" = 600 ] || die",
+  "replace": "true || die",
+  "test": "bash linux/scripts/tests/test-asset-mirror-setup.sh",
+  "why": "a world-readable key file leaks the mirror's credentials to every local user"
+ },
+ {
+  "id": "lib.asset-mirror-host-ships-setup-closure",
+  "target": "linux/host-config/set-asset-mirror.sh",
+  "find": " scripts/lib/log-bootstrap.sh)",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-asset-mirror-setup.sh",
+  "why": "the Garage host has no checkout, so a file the setup script sources must travel with it"
+ },
+ {
+  "id": "lib.asset-mirror-host-removes-remote-setup",
+  "target": "linux/host-config/set-asset-mirror.sh",
+  "find": "  ssh \"${FROM}\" \"rm -rf $(printf %q \"${d}\")\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-asset-mirror-setup.sh",
+  "why": "every host's setup would leave a copy of the scripts in the Garage host's temp directory"
+ }
+]

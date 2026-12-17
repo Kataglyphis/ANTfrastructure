@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.image-pull-action-uses-retry",
+  "target": ".github/actions/prepare-windows-container-host/action.yml",
+  "find": "        $rc = Invoke-ContainerImagePull -Image $env:IMAGE",
+  "replace": "        docker pull \"$env:IMAGE\"; $rc = $LASTEXITCODE",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only ContainerImage.PullRetry.Tests.ps1 -ResultFile logs/code-quality/pull-retry-mutation.json",
+  "why": "the Windows prologue must pull through the classified retry, not a single docker pull"
+ }
+]

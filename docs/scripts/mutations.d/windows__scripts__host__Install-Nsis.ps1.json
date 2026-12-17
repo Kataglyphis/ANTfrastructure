@@ -1,0 +1,42 @@
+[
+ {
+  "id": "windows-lane.nsis-install-version-shape",
+  "target": "windows/scripts/host/Install-Nsis.ps1",
+  "find": "    $release = [regex]::Match($Version, '^(?<major>\\d+)\\.\\d{2}$')",
+  "replace": "    $release = [regex]::Match($Version, '^(?<major>\\d+)\\.')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Install.Tests.ps1",
+  "why": "Only a major.minor NSIS release may name the SourceForge folder and zip."
+ },
+ {
+  "id": "windows-lane.nsis-install-required-files",
+  "target": "windows/scripts/host/Install-Nsis.ps1",
+  "find": "    foreach ($required in 'Bin\\makensis.exe', 'COPYING', 'Stubs\\zlib-x86-unicode') {",
+  "replace": "    foreach ($required in 'Bin\\makensis.exe') {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Install.Tests.ps1",
+  "why": "The installed tree must carry NSIS's licence and the zlib stub the setups use."
+ },
+ {
+  "id": "windows-lane.nsis-install-pin-before-download",
+  "target": "windows/scripts/host/Install-Nsis.ps1",
+  "find": "        [ValidatePattern('^[0-9a-fA-F]{64}$', ErrorMessage",
+  "replace": "        [ValidatePattern('^', ErrorMessage",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Install.Tests.ps1",
+  "why": "A malformed SHA256 pin must stop the install before any download."
+ },
+ {
+  "id": "windows-lane.nsis-install-user-agent",
+  "target": "windows/scripts/host/Install-Nsis.ps1",
+  "find": "-UserAgent 'kataglyphis-build' -ExpectSignature PK",
+  "replace": "-ExpectSignature PK",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Install.Tests.ps1",
+  "why": "SourceForge answers the browser agent with HTML, so the NSIS RUN fails on every try"
+ },
+ {
+  "id": "windows-lane.nsis-install-sha-in-download",
+  "target": "windows/scripts/host/Install-Nsis.ps1",
+  "find": "-ExpectSignature PK -ExpectedSha256 $ZipSha256",
+  "replace": "-ExpectSignature PK",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Install.Tests.ps1",
+  "why": "the NSIS zip is installed without its versions.env SHA256"
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "data-lock.cmake-failure-stops",
+  "target": "cmake/KataglyphisFetchData.cmake",
+  "find": "  if(NOT\n     _rc\n     EQUAL\n     0)",
+  "replace": "  if(FALSE)",
+  "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
+  "why": "a configure that goes on without its scenes fails later in the tests that read them, for no visible reason"
+ },
+ {
+  "id": "data-lock.cmake-passes-the-lock",
+  "target": "cmake/KataglyphisFetchData.cmake",
+  "find": "  execute_process(COMMAND \"${_python}\" -I \"${_KATAGLYPHIS_FETCH_DATA}\" ${_args} RESULT_VARIABLE _rc)",
+  "replace": "  execute_process(COMMAND \"${_python}\" -I \"${_KATAGLYPHIS_FETCH_DATA}\" RESULT_VARIABLE _rc)",
+  "test": "bash linux/scripts/tests/test-fetch-data-lock.sh",
+  "why": "the CMake twin is only as good as the arguments it hands the fetcher"
+ }
+]

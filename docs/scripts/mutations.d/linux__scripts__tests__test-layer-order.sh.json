@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.layer-order-cache-utility-classified",
+  "target": "linux/scripts/tests/test-layer-order.sh",
+  "find": "compiler-cache-utils.sh ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-layer-order.sh",
+  "why": "The cache companion must remain classified as a pure leaf while common keeps its lower-layer dependency."
+ },
+ {
+  "id": "lib.cross-active-layer0-classification",
+  "target": "linux/scripts/tests/test-layer-order.sh",
+  "find": " sccache-server-address.sh cross-active-fallback.sh sudo-policy.sh)",
+  "replace": " sccache-server-address.sh sudo-policy.sh)",
+  "test": "bash linux/scripts/tests/test-layer-order.sh",
+  "why": "The import-free leaf remains in the independent architectural layer0 classification."
+ },
+ {
+  "id": "lib.sudo-policy-layer-zero",
+  "target": "linux/scripts/tests/test-layer-order.sh",
+  "find": " sccache-server-address.sh cross-active-fallback.sh sudo-policy.sh)",
+  "replace": " sccache-server-address.sh cross-active-fallback.sh)",
+  "test": "bash linux/scripts/tests/test-layer-order.sh",
+  "why": "The source-only policy remains a leaf and is available to the common layer."
+ }
+]
