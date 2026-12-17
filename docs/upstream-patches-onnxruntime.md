@@ -154,7 +154,7 @@ plugin:
 - 112. `linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch` keeps explicit zero pads
   before MaxPool. Upstream merged it as ROCm/AMDMIGraphX#5537 after the `rocm-10.2` tag; drop it with
   the ROCm bump that carries it. The Windows page grades the shared copy
-  ([MIGraphX zero pad](upstream-windows-patches.md#migraphx-explicit-zero-padding-before-maxpool));
+  ([MIGraphX zero pad](upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp));
   the two copies differ in their test hunks, so unify them until then.
 - 113. `002-select-pinned-python.patch` replaces MIGraphX's version scan in `PythonModules.cmake` with
   the pinned Python and pybind11. That is our pin policy.

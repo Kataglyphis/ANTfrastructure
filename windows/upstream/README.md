@@ -16,7 +16,7 @@ upstream has already fixed — is
 `hcsshim-teardown-timeout/` is older and different: that PR **is** filed
 (microsoft/hcsshim#2855). Its own README carries the status.
 
-## Ready to send (9)
+## Ready to send
 
 | Directory | Upstream | Branch | Where it goes | Grade |
 |---|---|---|---|---|
@@ -25,7 +25,6 @@ upstream has already fixed — is
 | [`opencv-findonnx-imported-target`](opencv-findonnx-imported-target/PR.md) | opencv/opencv | **`4.x`** | GitHub PR | A |
 | [`opencv-neon-probes-clang-cl`](opencv-neon-probes-clang-cl/PR.md) | opencv/opencv | **`4.x`** | GitHub PR | B |
 | [`gstreamer-base-sse-cpu-family`](gstreamer-base-sse-cpu-family/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
-| [`gstreamer-vulkan-host-libdir`](gstreamer-vulkan-host-libdir/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`gstreamer-mediafoundation-msvc-gate`](gstreamer-mediafoundation-msvc-gate/PR.md) | gstreamer/gstreamer | `main` | **GitLab MR** | A |
 | [`iree-elf-arch-x64-match`](iree-elf-arch-x64-match/PR.md) | iree-org/iree | `main` | GitHub PR | A |
 | [`iree-ukernel-i8mm-linkage`](iree-ukernel-i8mm-linkage/PR.md) | iree-org/iree | `main` | GitHub PR | A |
@@ -39,14 +38,15 @@ cudev `ulong` fix merged as opencv_contrib#4144, and upstream stopped building
 bundled MLAS under clang-cl on Windows (opencv#29343, opencv#30332), which retired the
 MLAS force-include and NEON-alias fixes.
 
-## Superseded — do NOT file (2)
+## Superseded — do NOT file
 
 | Directory | Why |
 |---|---|
 | [`onnxruntime-dml-clangcl-tokens`](onnxruntime-dml-clangcl-tokens/PR.md) | [onnxruntime#29741](https://github.com/microsoft/onnxruntime/pull/29741) already carries byte-identical hunks |
 | [`onnxruntime-dml-abstractoperatordesc`](onnxruntime-dml-abstractoperatordesc/PR.md) | same PR, same out-of-line shape, same stated reason |
+| [`gstreamer-vulkan-host-libdir`](gstreamer-vulkan-host-libdir/PR.md) | GStreamer `main` dropped the Windows SDK branch for meson's own `vulkan` dependency; the inline edit goes with the next `GSTREAMER_VERSION` bump |
 
-Both are kept as the record of what `onnxruntime/003-dml-clangcl-compat.patch`
+The two ORT entries are kept as the record of what `onnxruntime/003-dml-clangcl-compat.patch`
 carries and when it can be retired. The useful action there is a comment on
 #29741 confirming an independent reproduction — not a competing PR.
 
