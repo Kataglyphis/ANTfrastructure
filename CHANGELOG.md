@@ -24,6 +24,15 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-17 — The package build selects riscv64's engine store through a stage
+
+- The amd64 chain went red in the runtime lane: the Dockerfile frontend refused
+  `COPY --from=${FLUTTER_ENGINE_FROM}` ("variable expansion is not supported for --from"),
+  because the ARG was stage-scoped. `FLUTTER_ENGINE_FROM` is now a global ARG, and
+  `FROM ${FLUTTER_ENGINE_FROM} AS flutter-engine-src` names the selected store for the COPY.
+- `test-flet-client.sh` fails if the ARG leaves the global scope or any Linux Dockerfile
+  expands a variable in `--from`; two new mutation recipes prove it.
+
 ## 2026-12-17 — uv.lock is the only copy of its pins: the committed uv exports are gone
 
 - `linux/scripts/cmake-format.requirements.txt` and `linux/scripts/lib/dartdoc-guides.requirements.txt` are deleted. The hosted Renovate App bumps a `uv.lock` but cannot regenerate an export, so every lock bump turned `verify-uv-exports.sh` red. A reader now makes the hashed file where it reads it with `linux/scripts/01-core/uv-lock-export.sh <project> <output>` (`uv export --frozen`, overrides cleared, every pin hashed).
