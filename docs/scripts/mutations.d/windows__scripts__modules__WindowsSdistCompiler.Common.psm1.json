@@ -30,5 +30,21 @@
   "replace": "[string[]]$SyncOutput",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/code-quality/sdist-compiler-mutation.json",
   "why": "uv's output has empty lines, and a mandatory string array refuses one"
+ },
+ {
+  "id": "sdist-compiler.sdist-shim-target",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "$(if ($Target) { \"--target=$Target \" })",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/test-results/sdist-compiler-mutation.json",
+  "why": "clang-cl without the target builds host objects for an arm64 wheel."
+ },
+ {
+  "id": "sdist-compiler.sdist-shim-cross-needs-lib",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "    if (-not $env:LIB) { throw 'the cross clang-cl shim",
+  "replace": "    if ($false) { throw 'the cross clang-cl shim",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/test-results/sdist-compiler-mutation.json",
+  "why": "without VsDevCmd's target LIB lld-link links the host's libraries or none."
  }
 ]

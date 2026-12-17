@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sdist-compiler.target-sdist-clang-shim",
+  "target": "windows/scripts/build/Build-TargetSdistWheel.ps1",
+  "find": "$null = Enable-ClangClCrossShim -WorkDir $work -LlvmBin $LlvmBin\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.TargetSdistWheel.Tests.ps1 -ResultFile logs/test-results/target-sdist-mutation.json",
+  "why": "setuptools then compiles psutil with VS's cl."
+ }
+]

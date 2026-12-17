@@ -54,5 +54,13 @@
   "replace": "'--enable-libx265')",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegLibvpl.Tests.ps1 -ResultFile logs/test-results/ffmpeg-libvpl-mutation.json",
   "why": "FFmpeg must be configured with libvpl."
+ },
+ {
+  "id": "linker-select.meson-codec-ar-llvm-lib",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": " AR = 'llvm-lib';",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegCodecs.Tests.ps1 -ResultFile logs/test-results/ffmpeg-codecs-mutation.json",
+  "why": "dav1d and x264 would be archived by MSVC's lib.exe."
  }
 ]

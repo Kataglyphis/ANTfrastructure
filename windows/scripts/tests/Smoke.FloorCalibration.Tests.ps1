@@ -46,7 +46,7 @@ Describe 'smoke gate: the global floor is calibrated against the section floors'
     It 'payload sections floor at 0 on arm64 and stay 0 — never "fixed" by a skip' {
         # Payload sections cannot pass on an x64 host, so they floor at 0; a host section at 0 forfeits coverage.
         $payload = @('7', '8', '9', '10', '11', '12', '13', '17', '18', '20', '21', '22')
-        $hostSections = @('1', '2', '3', '4', '5', '6', '14', '15', '16', '19', '23', '25')
+        $hostSections = @('1', '2', '3', '4', '5', '6', '14', '15', '16', '19', '23', '25', '26')
         foreach ($t in $script:floorTriples) {
             $sec = $t.Groups[1].Value
             $arm = [int]$t.Groups[4].Value

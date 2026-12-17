@@ -15,22 +15,11 @@ function New-FakeLlvm([string]$Root, [switch]$NoResourceDir) {
     return $llvm
 }
 
-# A file that is a PE as far as Test-PeRichHeader reads: MZ, e_lfanew 0x80, a DOS stub with or without MSVC's marker.
-function New-FakePe([string]$Path, [switch]$Rich) {
-    $bytes = [byte[]]::new(0x100)
-    $bytes[0] = 0x4D; $bytes[1] = 0x5A
-    [BitConverter]::GetBytes([int]0x80).CopyTo($bytes, 0x3C)
-    if ($Rich) { [Text.Encoding]::ASCII.GetBytes('Rich').CopyTo($bytes, 0x70) }
-    [Text.Encoding]::ASCII.GetBytes("PE`0`0").CopyTo($bytes, 0x80)
-    New-Item -ItemType Directory -Force (Split-Path $Path) | Out-Null
-    [IO.File]::WriteAllBytes($Path, $bytes)
-}
-
 # A site-packages with line-profiler's dist-info: its pyd, and the kernprof launcher uv writes to Scripts.
 function New-LineProfilerSite([string]$Root, [switch]$MsvcPyd) {
     $site = Join-Path $Root 'Lib\site-packages'
-    New-FakePe (Join-Path $site 'line_profiler\_line_profiler.cp315-win_amd64.pyd') -Rich:$MsvcPyd
-    New-FakePe (Join-Path $Root 'Scripts\kernprof.exe') -Rich
+    New-TestStubPeFile (Join-Path $site 'line_profiler\_line_profiler.cp315-win_amd64.pyd') -Rich:$MsvcPyd
+    New-TestStubPeFile (Join-Path $Root 'Scripts\kernprof.exe') -Rich
     $info = Join-Path $site 'line_profiler-5.0.2.dist-info'
     New-Item -ItemType Directory -Force $info | Out-Null
     Set-Content (Join-Path $info 'RECORD') @(
@@ -92,7 +81,7 @@ Describe 'Get-ClangClSdistVsLib' {
 
 Describe 'Enable-ClangClSdistShim' {
 
-    It 'puts clang-cl, lld-link and llvm-lib first on PATH as cl, link and lib, and returns what it changed' {
+    It 'puts clang-cl, lld-link and llvm-lib first on PATH as cl, link and lib, and returns what it changed (mutation)' {
         Invoke-InTestDir { param($d)
             $llvm = New-FakeLlvm $d
             $resource = Get-Item -LiteralPath (Join-Path $d 'llvm\lib\clang\23')
@@ -114,6 +103,23 @@ Describe 'Enable-ClangClSdistShim' {
                 Assert-Null $env:DISTUTILS_USE_SDK 'an unset switch is unset again'
                 Assert-Equal '/DKEPT' $env:CL 'CL comes back'
                 Assert-False (Test-Path -LiteralPath $shim) 'the shim is gone'
+                $previous = Enable-ClangClSdistShim -ShimDir $shim -LlvmBin $llvm -Target aarch64-pc-windows-msvc
+                Assert-Match '^--target=aarch64-pc-windows-msvc /clang:-fcommon ' $env:CL 'a cross lane''s target leads CL, since setuptools passes clang-cl none'
+                Disable-ClangClSdistShim -Previous $previous -ShimDir $shim
+            }
+        }
+    }
+
+    It 'gives the cross shim the target and refuses it outside a VsDevCmd environment (mutation)' {
+        Invoke-InTestDir { param($d)
+            $llvm = New-FakeLlvm $d
+            Invoke-WithEnv @{ DISTUTILS_USE_SDK = $null; MSSdk = $null; PATH = $env:PATH; CL = $null; LIB = $null } {
+                Assert-Throws { Enable-ClangClCrossShim -WorkDir $d -LlvmBin $llvm } -MessagePattern 'needs the LIB of a VsDevCmd environment'
+                $env:LIB = 'C:\fixture\lib'
+                $previous = Enable-ClangClCrossShim -WorkDir $d -LlvmBin $llvm
+                Assert-Match "^--target=$([regex]::Escape((Get-WindowsTargetArchInfo).ClangTriple)) " $env:CL 'the target leads CL'
+                Assert-True (Test-Path -LiteralPath (Join-Path $d 'clang-cl-shim\cl.exe')) 'the shim sits in the work dir'
+                Disable-ClangClSdistShim -Previous $previous -ShimDir (Join-Path $d 'clang-cl-shim')
             }
         }
     }

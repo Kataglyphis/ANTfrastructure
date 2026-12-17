@@ -35,7 +35,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-foreach ($m in 'WindowsSourceBuild.Common', 'WindowsPythonWheel.Common', 'WindowsPythonApp.Common', 'WindowsPythonWheel.Suite') {
+foreach ($m in 'WindowsSourceBuild.Common', 'WindowsPythonWheel.Common', 'WindowsPythonApp.Common', 'WindowsPythonWheel.Suite', 'WindowsSdistCompiler.Common') {
     Import-Module (Join-Path $PSScriptRoot "..\modules\$m.psm1") -DisableNameChecking
 }
 
@@ -86,8 +86,7 @@ $work = [IO.Directory]::CreateTempSubdirectory('arm64-stage-').FullName
 
 if ($BuildWheelsInto) {
     Enter-VsDevCmdEnvironment -Arch (Get-WindowsTargetArch)
-    # clang-cl reads CL as cl.exe does, so a setup.py that swaps in clang-cl compiles for the target without naming it.
-    $env:CL = "--target=$((Get-WindowsTargetArchInfo).ClangTriple)"
+    $null = Enable-ClangClCrossShim -WorkDir $work
     $env:CYTHONIZE = 'True'
     $requires = (Get-PyprojectBuildInfo -Python $gil.Exe -PyprojectPath $pyproject).Requires
     Initialize-PythonAppDirectory -Path $BuildWheelsInto

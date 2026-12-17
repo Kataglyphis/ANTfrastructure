@@ -40,15 +40,15 @@ Describe 'Get-OrtKleidiaiDepsEntry' {
 }
 
 Describe 'Edit-KleidiaiMarmasmRule' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:ortScript -FunctionName 'Edit-KleidiaiMarmasmRule')
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:ortScript -FunctionName 'Edit-SoleRegexMatch', 'Edit-KleidiaiMarmasmRule')
     # KleidiAI v1.30.0's lines 13-17 (v1.20.0's too), the anchor and its neighbours.
     $script:cml = "project(KleidiAI)`n`nif(MSVC)`n    enable_language(ASM_MARMASM)`nelse()`n    enable_language(ASM)`nendif()`n"
 
     It 'sets the rule on the line right after enable_language(ASM_MARMASM), indented alike, forward slashes' {
-        $out = Edit-KleidiaiMarmasmRule -CMakeText $script:cml -WrapperPath 'C:\temp\kleidiai\src\kai-armasm.cmd'
+        $out = Edit-KleidiaiMarmasmRule -CMakeText $script:cml -WrapperPath 'C:\temp\gnu-arm64-asm\gnu-arm64-asm.ps1'
         $lines = $out -split "`n"
         $at = [array]::IndexOf($lines, '    enable_language(ASM_MARMASM)')
-        Assert-Equal '    set(CMAKE_ASM_MARMASM_COMPILE_OBJECT "C:/temp/kleidiai/src/kai-armasm.cmd <SOURCE> <OBJECT>")' $lines[$at + 1]
+        Assert-Equal '    set(CMAKE_ASM_MARMASM_COMPILE_OBJECT "pwsh -NoProfile -NonInteractive -File C:/temp/gnu-arm64-asm/gnu-arm64-asm.ps1 <SOURCE> <OBJECT>")' $lines[$at + 1]
         Assert-Equal 'else()' $lines[$at + 2] 'nothing else moves'
         Assert-Equal ($script:cml.Length + $lines[$at + 1].Length + 1) $out.Length 'exactly one line added'
     }
@@ -65,17 +65,5 @@ Describe 'Edit-KleidiaiMarmasmRule' {
         Assert-Throws { Edit-KleidiaiMarmasmRule -CMakeText ($script:cml + $script:cml) -WrapperPath 'C:\w.cmd' } -MessagePattern 'has 2 enable_language\(ASM_MARMASM\)'
         $once = Edit-KleidiaiMarmasmRule -CMakeText $script:cml -WrapperPath 'C:\w.cmd'
         Assert-Throws { Edit-KleidiaiMarmasmRule -CMakeText $once -WrapperPath 'C:\w.cmd' } -MessagePattern 'already sets CMAKE_ASM_MARMASM_COMPILE_OBJECT'
-    }
-}
-
-Describe 'Get-KleidiaiArmasmWrapper' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:ortScript -FunctionName 'Get-KleidiaiArmasmWrapper')
-
-    It 'preprocesses with /P /EP /TC /U__clang__ for the target, then assembles with armasm64, CRLF, failing fast' {
-        $cmd = Get-KleidiaiArmasmWrapper -Triple 'aarch64-pc-windows-msvc'
-        Assert-Match '(?m)^clang-cl --target=aarch64-pc-windows-msvc /nologo /P /EP /TC /U__clang__ "/Fi%~2\.i" "%~1" \|\| exit /b 1\r$' $cmd
-        Assert-Match '(?m)^armasm64 -nologo "%~2\.i" -o "%~2" \|\| exit /b 1\r$' $cmd
-        Assert-Equal 0 ([regex]::Matches($cmd, "(?<!`r)`n").Count) 'cmd.exe script: CRLF only'
-        Assert-False ($cmd -match '/arch') 'no /arch reaches armasm64 (A2029)'
     }
 }

@@ -40,8 +40,10 @@ The file names are one per platform and arch
   `build-mode: none` job per id in its `languages` input. Each repository's own `codeql.yml`
   calls it weekly and on a push to `main` ([the caller](adopting-in-a-new-project.md#the-codeql-caller)).
   GitHub refuses that upload while the default setup is on.
-- The shared `default.json` opens the ANTfrastructure gitlink pull request daily before 6am.
-  It merges itself once tier 1 is green.
+- A consumer may pin a hub commit once tier 1 is green on that commit. It waits for no nightly or
+  release run. The shared `default.json` opens the ANTfrastructure gitlink pull request daily
+  before 6am. It merges itself once the consumer's tier 1 is green. To pin one commit by hand, use
+  [`pin-antfrastructure-submodule.py`](adopting-in-a-new-project.md#bumping-the-pin).
 - `lint-workflows.sh` fails an unfiltered push (`push-scope`). It also fails a push or pull
   request workflow without a group (`concurrency`).
 

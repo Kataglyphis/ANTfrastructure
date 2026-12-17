@@ -74,8 +74,8 @@
  {
   "id": "sccache.tvm-ffi-ninja",
   "target": "windows/scripts/modules/WindowsTvm.Common.psm1",
-  "find": "$compilerEnv = @{ CMAKE_GENERATOR = 'Ninja' }",
-  "replace": "$compilerEnv = @{}",
+  "find": "CMAKE_GENERATOR = 'Ninja'; CC = 'clang-cl'",
+  "replace": "CC = 'clang-cl'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-version-mutation.json",
   "why": "scikit-build-core's default Visual Studio generator ignores a compiler launcher."
  },
@@ -86,5 +86,13 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-version-mutation.json",
   "why": "tvm-ffi's C compiles must go through sccache with a remote backend."
+ },
+ {
+  "id": "tvm-llvm.tvm-ffi-cc-clang-cl",
+  "target": "windows/scripts/modules/WindowsTvm.Common.psm1",
+  "find": "@{ CMAKE_GENERATOR = 'Ninja'; CC = 'clang-cl'; CXX = 'clang-cl' }",
+  "replace": "@{ CMAKE_GENERATOR = 'Ninja' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-mutation.json",
+  "why": "Ninja alone takes MSVC's cl and link.exe for tvm-ffi."
  }
 ]

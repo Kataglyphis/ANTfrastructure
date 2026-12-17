@@ -10,14 +10,33 @@ mkdir -p "${W}/bin" "${W}/fakebin"
 STAMP=20261216-120000
 NV_ARCHES="$(env -u ENABLE_NVIDIA -u ENABLE_AMD CROSS_VARIANT=nvidia bash -c 'source "$1" >/dev/null; cross_variant_default_arches' _ "${TESTS_DIR}/../01-core/artifact-common.sh")"
 
+# Ordering comes from awaited events, not sleeps, so a loaded host cannot reorder a case.
+cat > "${W}/bin/await.sh" <<'EOF'
+# await <event>[:<count>] | <path>: block until that many events or the file exist; a 30 s stall logs AWAIT-TIMEOUT and moves on, so a lost ordering fails an assert instead of hanging.
+await() {
+  local want="$1" n=1 i
+  case "${want}" in /*) ;; *:*) n="${want##*:}"; want="${want%:*}" ;; esac
+  for ((i = 0; i < 600; i++)); do
+    if [ "${want:0:1}" = / ]; then
+      [ ! -e "${want}" ] || return 0
+    elif [ "$(grep -c -E -e "^${want}( |$)" "${EVENTS}")" -ge "${n}" ]; then
+      return 0
+    fi
+    sleep 0.05
+  done
+  printf 'AWAIT-TIMEOUT %s\n' "$1" >> "${EVENTS}"
+}
+EOF
 # A build holds ${FLOW}/building while it runs, so an overlap or an index beside it leaves a mark.
 cat > "${W}/bin/stub-build" <<'EOF'
 #!/usr/bin/env bash
+source "${STUBS}/await.sh"
 v="${CROSS_VARIANT:-latest}"
+if flock -n "$(dirname "${CHAIN_LOG}")/heavy.lock" true; then printf 'UNLOCKED %s\n' "${v}" >> "${EVENTS}"; fi
 mkdir "${FLOW}/building" 2>/dev/null || printf 'OVERLAP %s\n' "${v}" >> "${EVENTS}"
 printf 'build-start %s\n' "${v}" >> "${EVENTS}"
 env | grep -E '^(CHAIN_ARCHES|CHAIN_FROM_STAGE|CHAIN_PUSH|CROSS_RUNTIME_DEFER_PUBLISH|CROSS_RUN_ID|CROSS_VARIANT|CHAIN_LOG)=' | sort > "${FLOW}/env.${v}"
-secs="BUILD_SECS_${v}"; sleep "${!secs:-0.3}"
+aw="BUILD_AWAIT_${v}"; [ -z "${!aw:-}" ] || await "${!aw}"
 rmdir "${FLOW}/building"
 printf 'build-end %s\n' "${v}" >> "${EVENTS}"
 rc="BUILD_RC_${v}"; exit "${!rc:-0}"
@@ -43,12 +62,13 @@ EOF
 cat > "${W}/bin/stub-upload" <<'EOF'
 #!/usr/bin/env bash
 source "${FAMILY_RUN}"
+source "${STUBS}/await.sh"
 _runtime_local_digest() { printf 'sha256:%s' "${1##*:}"; }
 runtime_image_env_gate() { :; }
 runtime_push_tag() {
-  local v="${CROSS_VARIANT:-latest}" secs="PUSH_SECS_${CROSS_VARIANT:-latest}" rc="PUSH_RC_${CROSS_VARIANT:-latest}"
+  local v="${CROSS_VARIANT:-latest}" aw="PUSH_AWAIT_${CROSS_VARIANT:-latest}" rc="PUSH_RC_${CROSS_VARIANT:-latest}"
   printf 'push-start %s %s\n' "${v}" "$1" >> "${EVENTS}"
-  sleep "${!secs:-0.1}"
+  [ -z "${!aw:-}" ] || await "${!aw}"
   printf 'push-end %s\n' "${v}" >> "${EVENTS}"
   return "${!rc:-0}"
 }
@@ -113,12 +133,12 @@ _lt() { (( ${1:-0} > 0 && ${1:-0} < ${2:-0} )); }
 _tail() { printf '%s\n' "${OUT}" | tail -n 8; }
 
 t_case "a green family: builds in order and one at a time, each upload beside the next build, the index never beside one"
-flow green BUILD_SECS_nvidia=3 PUSH_SECS_latest=0.5
+flow green 'PUSH_AWAIT_latest=build-start nvidia' 'BUILD_AWAIT_nvidia=push-end latest:3'
 t_assert_eq "0" "${RC}" "$(_tail)"
 t_assert_eq "green" "$(cat "${STATE}/verdict" 2>/dev/null)"
 t_assert_ok before "build-end latest" "build-start nvidia"
 t_assert_ok before "build-end nvidia" "build-start rocm"
-t_assert_no_grep "${EVENTS}" '^(OVERLAP|INDEX-BESIDE-BUILD)'
+t_assert_no_grep "${EVENTS}" '^(OVERLAP|INDEX-BESIDE-BUILD|UNLOCKED|AWAIT-TIMEOUT)'
 t_assert_ok before "build-end latest" "push-start latest"
 t_assert_ok _lt "$(_at "build-start nvidia")" "$(_at "push-end latest" last)"
 t_assert_ok _lt "$(_at "push-end latest" last)" "$(_at "build-end nvidia")"
@@ -144,31 +164,35 @@ t_assert_grep "${FLOW}/env.rocm" '^CHAIN_ARCHES=amd64$'
 t_assert_grep "${FLOW}/env.rocm" '^CROSS_VARIANT=rocm$'
 
 t_case "an upload that fails after a later green build still makes the verdict red"
-flow late-red BUILD_SECS_rocm=1 PUSH_SECS_latest=4 PUSH_RC_latest=1
+flow late-red 'PUSH_AWAIT_latest=build-end rocm' PUSH_RC_latest=1
 t_assert_eq "1" "${RC}" "$(_tail)"
+t_assert_no_grep "${EVENTS}" '^AWAIT-TIMEOUT'
 t_assert_ok before "build-end rocm" "push-end latest"
 t_assert_grep "${STATE}/history.log" ' build-green rocm '
 t_assert_contains "$(cat "${STATE}/verdict")" "upload latest rc=1"
 t_assert_eq "" "$(_at index-start\ latest)" "a failed push publishes no index"
 
 t_case "a failed build stops the family; the upload already running still finishes, and the verdict names the build"
-flow build-red BUILD_RC_nvidia=7 PUSH_SECS_latest=1
+flow build-red BUILD_RC_nvidia=7 'PUSH_AWAIT_latest=build-end nvidia'
 t_assert_eq "1" "${RC}" "$(_tail)"
+t_assert_no_grep "${EVENTS}" '^AWAIT-TIMEOUT'
 t_assert_eq "" "$(_at build-start\ rocm)" "rocm never starts"
 t_assert_ok before "build-end nvidia" "index-end latest"
 t_assert_grep "${STATE}/history.log" ' upload-green latest '
 t_assert_eq "red: build nvidia rc=7 (log ${STATE}/build-nvidia.log)" "$(cat "${STATE}/verdict")"
 
 t_case "a failed upload stops the family at the next build it reaches"
-flow early-red BUILD_SECS_nvidia=2 PUSH_SECS_latest=0 PUSH_RC_latest=1
+flow early-red "BUILD_AWAIT_nvidia=${W}/early-red/${STAMP}/upload-latest.rc" PUSH_RC_latest=1
 t_assert_eq "1" "${RC}" "$(_tail)"
+t_assert_no_grep "${EVENTS}" '^AWAIT-TIMEOUT'
 t_assert_eq "" "$(_at build-start\ rocm)" "rocm never starts"
 t_assert_grep "${STATE}/history.log" ' stop (nvidia|rocm) not started after a failure$'
 t_assert_contains "$(cat "${STATE}/verdict")" "upload latest rc=1"
 
 t_case "a disk the check cannot prove: the next build waits for the upload instead of overlapping it"
-flow no-room DISK_RC=3 PUSH_SECS_latest=0.3
+flow no-room DISK_RC=3 'PUSH_AWAIT_latest=disk-check nvidia'
 t_assert_eq "0" "${RC}" "$(_tail)"
+t_assert_no_grep "${EVENTS}" '^AWAIT-TIMEOUT'
 t_assert_ok before "index-end latest" "build-start nvidia"
 t_assert_grep "${STATE}/history.log" ' overlap-refused nvidia '
 t_assert_grep "${EVENTS}" "^disk-check nvidia --disk-check --target-arches ${NV_ARCHES} --from-stage gpu$"
@@ -272,9 +296,13 @@ t_assert_no_grep "${W}/up/calls" '^(PUSH|INDEX)'
 
 t_case "the index waits for the heavy lock a build holds"
 up
-( exec 9> "${FR_STATE}/heavy.lock"; flock 9; sleep 1; printf 'RELEASE\n' >> "${W}/up/calls" ) &
+# shellcheck source=/dev/null
+source "${W}/bin/await.sh"
+# The holder releases a second after the upload reaches the index, which an unlocked index fills.
+( exec 9> "${FR_STATE}/heavy.lock"; flock 9; : > "${W}/up/held"; await "${FR_STATE}/index-wait.latest"; sleep 1
+  printf 'RELEASE\n' >> "${W}/up/calls" ) &
 holder=$!
-sleep 0.3
+await "${W}/up/held"
 _upload
 wait "${holder}"
 t_assert_eq "RELEASE" "$(grep -E -e '^(RELEASE|INDEX)' "${W}/up/calls" | head -n 1 | cut -d' ' -f1)"

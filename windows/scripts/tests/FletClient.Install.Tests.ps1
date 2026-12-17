@@ -14,7 +14,7 @@ BeforeAll {
     # In BeforeAll, not at file scope: Pester 6 discovery does not carry file-scope functions into the It blocks.
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Install-FletClient.ps1' -FunctionName @(
             'Get-FletHostArchitecture', 'Get-FletClientTarget', 'Get-FletBuildInputs', 'Get-FlutterFrameworkVersion',
-            'Invoke-FletFlutter', 'Invoke-FletTrim', 'Get-FletClientSource', 'Build-FletClient', 'Publish-FletClient'))
+            'Invoke-FletFlutter', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletClientSource', 'Build-FletClient', 'Publish-FletClient'))
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Save-PinnedTarball.ps1' -FunctionName 'Save-PinnedTarball')
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1') -Force
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsTargetArch.Common.psm1') -Force
@@ -38,12 +38,13 @@ BeforeAll {
     }
 
     # What the real flutter leaves for the two builds the installer runs; the windows one carries the machine under test.
-    function script:Write-FakeFlutterOutput([string]$ClientDir, [string[]]$Arguments, [uint16]$Machine = 0x8664) {
+    function script:Write-FakeFlutterOutput([string]$ClientDir, [string[]]$Arguments, [uint16]$Machine = 0x8664, [switch]$MsvcPlugin) {
         $line = $Arguments -join ' '
         if ($line -eq 'build windows --release') {
             $rel = Join-Path $ClientDir 'build/windows/x64/runner/Release'
             New-FakePe (Join-Path $rel 'flet.exe') $Machine
             Set-Content -LiteralPath (Join-Path $rel 'flutter_windows.dll') -Value 'dll'
+            if ($MsvcPlugin) { New-TestStubPeFile -Path (Join-Path $rel 'share_plus_plugin.dll') -Rich }
         }
         if ($line -eq 'build web --wasm --release') { Write-TestFileTree -Root $ClientDir -Files @{ 'build/web/main.dart.wasm' = 'wasm' } }
     }
@@ -169,14 +170,36 @@ Describe 'Get-FletClientSource' {
 Describe 'Build-FletClient over fakes' {
     BeforeAll {
         Mock Invoke-FletTrim { param($Python, $TrimScript, $ClientDir) }
+        Mock Get-ClangClToolsetEnvironment { @{ LLVMInstallDir = 'C:\fake-llvm'; LLVMToolsVersion = '23' } }
         Mock Invoke-FletFlutter {
             param($Flutter, $ClientDir, $Arguments)
             $script:flutterCalls += ,($Arguments -join ' ')
+            $rsp = Join-Path $ClientDir 'Directory.Build.rsp'
+            $toolset = if (Test-Path -LiteralPath $rsp) { (Get-Content -Raw -LiteralPath $rsp).Trim() } else { 'none' }
+            $script:toolsetSeen += ,"$($Arguments -join ' ')|$toolset|$env:LLVMInstallDir|$env:LLVMToolsVersion"
             Write-FakeFlutterOutput -ClientDir $ClientDir -Arguments $Arguments
         }
     }
 
-    BeforeEach { $script:flutterCalls = @() }
+    BeforeEach { $script:flutterCalls = @(); $script:toolsetSeen = @() }
+
+    It 'builds the desktop client with the ClangCL toolset on the image''s LLVM, and only that build (mutation)' {
+        $client = New-ScratchDir 'client-clangcl'
+        $null = Invoke-FletAmd64Build $client 'flutter.bat' 'python3' 'trim-clangcl.py'
+        ($script:toolsetSeen | Where-Object { $_ -like 'build windows*' }) | Should -Be 'build windows --release|/p:PlatformToolset=ClangCL|C:\fake-llvm|23'
+        ($script:toolsetSeen | Where-Object { $_ -like 'pub get*' }) | Should -Be 'pub get --enforce-lockfile|none||'
+        Should -Invoke Get-ClangClToolsetEnvironment -Times 1 -Exactly -ParameterFilter { $Label -eq 'Flet client' }
+    }
+
+    It 'refuses a client whose plugin MSVC''s link.exe linked (mutation)' {
+        $client = New-ScratchDir 'client-msvc-plugin'
+        Mock Invoke-FletFlutter {
+            param($Flutter, $ClientDir, $Arguments)
+            Write-FakeFlutterOutput -ClientDir $ClientDir -Arguments $Arguments -MsvcPlugin
+        }
+        Get-ErrorText { Invoke-FletAmd64Build $client 'flutter.bat' 'python3' 'trim-msvc.py' } |
+            Should -Match "Flet client: MSVC's linker built share_plus_plugin\.dll, not lld-link"
+    }
 
     It 'trims, locks and builds both clients in order, and returns the Release folder' {
         $client = New-ScratchDir 'client-ok'
@@ -202,6 +225,7 @@ Describe 'Build-FletClient over fakes' {
 
 Describe 'Build-FletClient with tools that print' {
     BeforeAll {
+        Mock Get-ClangClToolsetEnvironment { @{ LLVMInstallDir = 'C:\fake-llvm'; LLVMToolsVersion = '23' } }
         # Stand-ins that print like flutter and the trim; the real helpers must keep their output out of the result.
         function script:Invoke-ChattyFlutter {
             $tool = @($args | Where-Object { $_ -ne '--suppress-analytics' })

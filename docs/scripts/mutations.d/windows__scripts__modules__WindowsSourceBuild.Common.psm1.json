@@ -430,5 +430,29 @@
   "replace": ") { return $Check }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
   "why": "a missing level or unparsable stats must not be retried into a pass."
+ },
+ {
+  "id": "sdist-compiler.cross-wheel-lld-gate",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "        if ($LldLinked) { Assert-LldLinkedModule",
+  "replace": "        if ($false) { Assert-LldLinkedModule",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonWheel.CrossFreeThreaded.Tests.ps1 -ResultFile logs/test-results/cross-ft-mutation.json",
+  "why": "a wheel setuptools linked with link.exe would pass."
+ },
+ {
+  "id": "sdist-compiler.cross-wheel-lld-gate-wired",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    Assert-WheelTargetArch -WheelPath $wheel.FullName -LldLinked\n",
+  "replace": "    Assert-WheelTargetArch -WheelPath $wheel.FullName\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonWheel.CrossFreeThreaded.Tests.ps1 -ResultFile logs/test-results/cross-ft-mutation.json",
+  "why": "every cross wheel must prove lld-link."
+ },
+ {
+  "id": "linker-select.cpython-image-llvm",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "Invoke-WithProcessEnvironment -Environment $llvm -ScriptBlock { & cmd /c",
+  "replace": "& { & cmd /c",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "the ClangCL toolset then compiles and links with VS's own LLVM."
  }
 ]

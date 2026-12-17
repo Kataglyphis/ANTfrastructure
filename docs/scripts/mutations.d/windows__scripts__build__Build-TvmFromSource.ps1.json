@@ -46,5 +46,13 @@
   "replace": "-Name cython, wheel",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.PipPins.Tests.ps1 -ResultFile logs/code-quality/tvm-cross-wheel-mutation.json",
   "id": "windows-lane.tvm-cross-wheel-pin-packaging"
+ },
+ {
+  "id": "tvm-llvm.tvm-fresh-wheel-clang-cl",
+  "target": "windows/scripts/build/Build-TvmFromSource.ps1",
+  "find": "            Invoke-WithProcessEnvironment -Environment (Get-TvmFfiCompilerEnvironment) -ScriptBlock {\n",
+  "replace": "            & {\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-mutation.json",
+  "why": "a fresh scikit-build tree configures again and takes MSVC's cl."
  }
 ]

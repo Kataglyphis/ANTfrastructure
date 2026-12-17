@@ -1,9 +1,9 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-    Runs the FFmpeg script's PyAV compiler environment on this host: a setuptools extension built with clang-cl and lld-link.
+    Runs the FFmpeg script's PyAV compiler environment and the shared lld-link gate on this host: a setuptools extension built with clang-cl and lld-link.
 .DESCRIPTION
-    amd64: builds, imports and passes Assert-PyavClangLinked. arm64: compiles an 0xAA64 object and, where the ARM64 MSVC libs
+    amd64: builds, imports and passes Assert-LldLinkedModule. arm64: compiles an 0xAA64 object and, where the ARM64 MSVC libs
     exist, links an 0xAA64 module that passes the same gate. Not covered: sccache, Cython output, FFmpeg's headers.
 #>
 [CmdletBinding()]
@@ -19,10 +19,8 @@ foreach ($m in 'WindowsSourceBuild.Common', 'WindowsTargetArch.Common', 'Windows
 }
 $ffmpeg = Join-Path $repo 'windows\scripts\build\Build-FfmpegFromSource.ps1'
 $ast = [Management.Automation.Language.Parser]::ParseFile($ffmpeg, [ref]$null, [ref]$null)
-foreach ($name in 'Get-PyavCompilerEnvironment', 'Assert-PyavClangLinked') {
-    $def = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true)
-    . ([scriptblock]::Create($def.Extent.Text))
-}
+$def = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-PyavCompilerEnvironment' }, $true)
+. ([scriptblock]::Create($def.Extent.Text))
 function Test-PyavAmd64Probe {
     param([Parameter(Mandatory)][string]$WorkDir, [Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$LlvmBin)
     $verdict = [ordered]@{}
@@ -53,7 +51,7 @@ function Test-PyavAmd64Probe {
 
 function Test-PyavGate {
     param([Parameter(Mandatory)][string]$BuildDir)
-    try { Assert-PyavClangLinked -BuildDir $BuildDir; return $true } catch { Write-Host $_; return $false }
+    try { Assert-LldLinkedModule -Label 'PyAV' -BuildDir $BuildDir; return $true } catch { Write-Host $_; return $false }
 }
 
 function Test-PyavArm64Probe {

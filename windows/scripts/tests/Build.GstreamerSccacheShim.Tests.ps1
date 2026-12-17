@@ -7,6 +7,7 @@ Describe 'Build-GstreamerFromSource: meson compiles through the sccache shim (hu
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-GstreamerFromSource.ps1' -FunctionName 'Format-MesonExeList')
     $script:GstText = (Get-TestScriptAst -ScriptPath 'windows\scripts\build\Build-GstreamerFromSource.ps1').Extent.Text
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsSccacheShim.Build.psm1') -Force -DisableNameChecking
+    Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsTargetArch.Common.psm1') -Force -DisableNameChecking
 
     It 'writes a shim that runs the named sccache on the named compiler, builds it for the x64 host with LIB cleared, and restores LIB (mutation)' {
         Invoke-InTestDir { param($d)
@@ -42,6 +43,33 @@ exit 0
             $exe = New-SccacheCompilerShim -Sccache 'C:\s\sccache.exe' -Compiler 'C:\VS\bin\cl.exe' -OutDir "$d\shim" -ExeName 'cl.exe' -Builder "$d\builder.ps1" 6>$null
             Assert-Equal (Join-Path $d shim cl.exe) $exe 'setuptools finds cl.exe first on PATH'
             Assert-True ([IO.File]::ReadAllText((Join-Path $d shim cl-shim.c)).Contains('command[] = L"\"C:\\s\\sccache.exe\" \"C:\\VS\\bin\\cl.exe\""')) 'the shim runs the real cl.exe, not its builder'
+        }
+    }
+
+    It 'builds link and lib shims for lld-link and llvm-lib beside the named clang-cl, and refuses a half LLVM (mutation)' {
+        Invoke-InTestDir { param($d)
+            $llvm = (New-Item -ItemType Directory -Path (Join-Path $d llvm)).FullName
+            Set-Content -LiteralPath (Join-Path $llvm builder.ps1) -Value '[IO.File]::WriteAllText(("$args" -replace ''.*/Fe(\S+).*'', ''$1''), ''exe''); exit 0'
+            $null = New-Item -ItemType File -Path (Join-Path $llvm lld-link.exe), (Join-Path $llvm llvm-lib.exe)
+            New-LlvmLinkerShim -ClangCl (Join-Path $llvm builder.ps1) -OutDir (Join-Path $d shim) 6>$null
+            Assert-True ([IO.File]::ReadAllText((Join-Path $d shim link-shim.c)).Contains('command[] = L"\"' + ((Join-Path $llvm lld-link.exe) -replace '\\', '\\') + '\""')) 'link.exe runs lld-link'
+            Assert-True ([IO.File]::ReadAllText((Join-Path $d shim lib-shim.c)).Contains('command[] = L"\"' + ((Join-Path $llvm llvm-lib.exe) -replace '\\', '\\') + '\""')) 'lib.exe runs llvm-lib'
+            Assert-True ((Test-Path (Join-Path $d shim link.exe)) -and (Test-Path (Join-Path $d shim lib.exe))) 'both shims built'
+            Remove-Item -LiteralPath (Join-Path $llvm llvm-lib.exe)
+            Assert-Throws -MessagePattern 'no llvm-lib\.exe beside' { New-LlvmLinkerShim -ClangCl (Join-Path $llvm builder.ps1) -OutDir (Join-Path $d shim2) 6>$null }
+        }
+    }
+
+    It 'fails a module MSVC''s linker wrote, and a build with no module (mutation)' {
+        Invoke-InTestDir { param($d)
+            $build = Join-Path $d build
+            $lib = (New-Item -ItemType Directory -Path (Join-Path $build lib pkg)).FullName
+            Assert-Throws -MessagePattern 'X: no \*\.pyd under' { Assert-LldLinkedModule -BuildDir $build -Label X }
+            New-TestStubPeFile -Path (Join-Path $lib a.pyd)
+            New-TestStubPeFile -Path (Join-Path $lib b.pyd) -Rich
+            Assert-Throws -MessagePattern "X: MSVC's linker built b\.pyd" { Assert-LldLinkedModule -BuildDir $build -Label X 6>$null }
+            Remove-Item -LiteralPath (Join-Path $lib b.pyd)
+            Assert-LldLinkedModule -BuildDir $build -Label X 6>$null
         }
     }
 

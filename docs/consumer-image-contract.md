@@ -963,7 +963,7 @@ ships no hadolint.
 - **What it does not cover.** Only the `test` extra of the app the image builds
   (OrchestrANT). Another consumer's lock hits the seed only where it resolves the same
   versions from PyPI. A uv bump re-keys the cache layout, and the next chain rebuilds
-  the seed with it; a consumer on an older image keeps a seed its newer uv may not read.
+  the seed with it. A consumer on an older image keeps a seed its newer uv may not read.
 
 ### The GIL Python travels into app bundles
 
