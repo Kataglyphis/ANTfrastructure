@@ -22,12 +22,20 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — The crash dump test runs on the build host only
+
+- `CrashDump.Native.Tests.ps1` builds its fixture in the local `bk-windows-toolchain` image, which a GitHub runner does not have, so the nightly Windows lane failed. On a runner it now prints why it is skipped; on any other Windows host a missing image still fails.
+
 ## 2026-12-16 — The consumer inventory uses GHCR_TOKEN
 
 - Both jobs of the consumer-inventory workflow read the existing `GHCR_TOKEN` secret instead of a dedicated one that was never created (owner decision). The pull request job no longer has a fallback to the workflow token.
 - A classic token without the `repo` scope (inventory) or `repo`/`public_repo` (pull request job) fails before any clone or push, naming `GHCR_TOKEN` and the scope. With a fine-grained token, a refused clone, push or pull request call names `GHCR_TOKEN` and the permission it needs ([permissions](docs/consumer-inventory.md#hub-pages-consumers-link)).
 - A failed clone no longer prints the token spliced into its URL, which reached the integrity issue's body.
 - `test-consumer-doc-links.sh` and `test-consumer-inventory.sh -k token` prove it, with eight new mutants.
+
+## 2026-12-17 — `test-family-run.sh` orders its cases by events, not sleeps
+
+- Under heavy host load the suite's sleep-window cases failed unmutated, so the pre-push gate reported every `test-family-run.sh` recipe as a vacuous bite. Its stub builds and pushes now wait on the event they must follow, each build probes that it holds the heavy lock, and a wait that stalls 30 s logs `AWAIT-TIMEOUT`, which every case asserts absent. Every recipe of the suite still bites, and the suite passes five runs in a row at load 205 to 218 on 32 cores.
 
 ## 2026-12-16 — An add-on runs this checkout's libraries, not `:latest`'s
 
@@ -51,6 +59,10 @@
 - The shared preset groups every `third_party/*` submodule digest except the hub pin into one `submodule digests` pull request per repository, opened before 6 am ([dependency-updates.md](docs/dependency-updates.md#submodule-digests-move-in-one-daily-pull-request)). The hub pin keeps its own self-merging pull request, and every repository still clones its submodules.
 - `test-renovate-submodule-group.sh` applies the preset's rules to sample digests; four `renovate.submodule-group-*` mutants prove it.
 
+## 2026-12-16 — a hub pin waits only for tier 1
+
+- Owner decision 2026-12-16: a consumer pins a hub commit once tier 1 is green on it, and Renovate automerges the pin daily. `AGENTS.md` § Version Bumping says so and links the long form in `ci-build-triggers.md` § The tiers. AGENTS.md keeps its word count.
+
 ## 2026-12-16 — CI in three tiers: pull request, nightly, release
 
 - Owner decision 2026-12-16: about 180 queued runs waited on the account's concurrent-job cap, and gates that compute in under a minute waited 80 to 155 minutes for a runner. Tier 1 (a pull request, a push to `develop` or `main`) runs the cheap gates and one fast build; tier 2 (nightly, when `develop` moved) runs every heavy lane; tier 3 (a push to `main`) runs every lane and releases. This replaces the rule that tier 1 has no build ([the rule](docs/branch-and-release-strategy.md#the-rule)).
@@ -61,6 +73,39 @@
 - `default.json`: the ANTfrastructure gitlink PRs come daily before 6am and merge themselves on a green tier 1.
 - `verify_consumer_lanes.py` counts `mutation-gates` and `code-quality-report` as called when a scheduled `nightly.yml` reaches them; three `consumer-lanes.nightly-*` mutants.
 - `mutation-gates.yml` names its upload `mutation-gates-<run id>-<manifest>[-<shard>]`, so a nightly run can call it once per manifest; `test-mutation-workflow.sh` proves two calls get two names.
+
+## 2026-12-15 — clang-cl everywhere: image defaults, oneDNN and a Rich-header census
+
+- A census of the published `:winamd64` (`Get-RichHeaderCensus.ps1`) listed every PE that MSVC's `link.exe` linked. Besides the sites already moved, two are the chain's own: ORT's oneDNN (`dnnl.dll`) and the Flet client. Everything else is a prebuilt binary: PyPI wheels, the QNN SDK, DirectML, D3D12Core, vcruntime, rustup, scoop's tools, lavapipe, the LunarG loader and CPython's prebuilt externals. The owner chose an image-wide gate for the chain's own builds, with a reviewed list of prebuilt binaries by origin.
+- ORT builds oneDNN as an ExternalProject, which never sees `-DCMAKE_C_COMPILER` and took VsDevCmd's `cl`. `Dockerfile.base` now sets `CC`/`CXX=clang-cl` and `CC_LD`/`CXX_LD=lld-link` for every build that names no compiler, and `Install-OrtDnnlRuntime` fails a `dnnl.dll` with a Rich header.
+- The smoke gate configures a CMake project that names no compiler and fails unless it gets clang-cl, lld-link and a Rich-free binary.
+- Smoke section 26 fails an image with a Rich-header PE that `linker-prebuilt.psd1` does not trace to a prebuilt origin, and always fails one inside a wheel the chain built. Its list explains every Rich PE of the three amd64 images except the chain's own. The amd64 validation layer turned out to be the LunarG SDK copy. The GPU lane's global smoke floor rose from 198 to 201 to stay within 90 % of its section sum.
+- The gate lives in `WindowsLinkerGate.Common.psm1`. It reads distribution RECORDs through `Get-DistRecordRow`, which `Find-RecordCaseMismatch` now shares, and PE signatures through `Get-PeSignatureOffset`, which `Read-PeLayout` shares.
+- MLAS's arm64 kernels assemble with clang too. ORT ran MSVC's `cl /P` and armasm64 on each `arm64/<k>.asm`; an edit of `onnxruntime_mlas.cmake` assembles the GNU twin `aarch64/<k>.S` through the same wrapper as KleidiAI, and configure fails on any armasm64 left. `Test-LlvmAssemblers.ps1` found all 21 identical, code and symbols. The wrapper now preprocesses with `clang -x assembler-with-cpp`, which passes MLAS's `#` comment lines through.
+- KleidiAI's arm64 kernels assemble with clang, not armasm64. The rule preprocesses KleidiAI's GNU macro branch, strips the ELF-only `.type`/`.size` and runs `clang -c`. `Test-LlvmAssemblers.ps1` found all 146 kernels identical to the armasm64 route, code and symbols. The same probe found llvm-ml failing 36 of 37 MLAS amd64 files on MASM dialect gaps, so ml64 stays there for now.
+- nvcc keeps MSVC's `cl` as host compiler. `Test-NvccClangCl.ps1` showed nvcc refusing clang-cl with "Host compiler targets unsupported OS" even with `-allow-unsupported-compiler`, and the image's LLVM has no NVPTX target for clang's own CUDA frontend.
+- The owner accepted ml64 (MLAS amd64) and nvcc's host `cl` as the two MSVC tools left. `docs/windows-clang-cl.md § The two MSVC tools left` names the probe that reopens each.
+- Flutter builds the Flet client through CMake's Visual Studio generator with no toolset, so `flet.exe` and its plugins were MSVC's. A CMake `CMAKE_GENERATOR_TOOLSET` is ignored when the caller passes `-G`, and a `Directory.Build.props` loses to the generated project's own `PlatformToolset`. `Install-FletClient.ps1` now writes a `Directory.Build.rsp` with `/p:PlatformToolset=ClangCL`, a global property, and hands MSBuild the image's LLVM. A probe (`Test-VsGeneratorClangCl.ps1`) showed the plain build Rich and the rsp build Rich-free, compiled by the image's clang-cl and linked by lld-link. `Get-ClangClToolsetEnvironment`, CPython's LLVM lookup, moved to `WindowsTargetArch.Common.psm1` for it.
+- The media merge stage mounted `Build-TargetSdistWheel.ps1` without `WindowsSdistCompiler.Common.psm1`, which the cross-wheel change made it import. The module-closure suite caught it before a chain ran; `buildmods` now copies the module.
+- `Build.GstreamerSccacheShim` and `SourceBuild.ClangToolchainRouting` failed five tests on Linux, where the Linux mutation shards run them: they built paths with `\`. They use `Join-Path` now, and `Get-ClangClToolsetEnvironment` joins `lib` and `clang` as two parts; their 13 mutants bite on Linux. `SourceBuild.FfmpegCodecs` (a `C:` work dir under `Join-Path`) and `Build.LlvmFromSource` (backslash paths) were red on Linux on develop too, so five new `linker-select.*` mutants could not bite; both are portable now and the five bite.
+- The six Pester-style suites the new recipes name (`SourceBuild.ClangToolchainRouting`, `SourceBuild.FfmpegCodecs`, `Build.LlvmFromSource`, `Modules.ScriptCallClosure`, `Build.VcpkgClangTriplet`, `PythonWheel.CrossFreeThreaded`) carry the Windows-lane marker, so CI proves their recipes where Pester is installed; `test-mutation-pester-targets.sh` refused them unmarked.
+
+## 2026-12-14 — clang-cl everywhere: cargo, meson and torchvision
+
+- An audit of every Windows build found MSVC's `link.exe` or `lib.exe` still in use outside PyAV. This entry covers the first ten sites; the owner chose to close all of them.
+- cargo linked every crate, build script and baked cargo tool with `link.exe`. `Dockerfile.base` now sets `CARGO_TARGET_<triple>_LINKER=lld-link` for both Windows targets, before the rust layer. `Test-RustLldLinker.ps1` proves it on the host: a bin, a cdylib and a build script link without a VS shell and carry no Rich header, and the `link.exe` control run fails.
+- meson linked arm64's `gst-ptp-helper` with the `link.exe` of a bare `cl` it found itself (`Rust linker for the host machine: link 14.52`). Every Windows meson machine file now names `rust_ld = 'lld-link'`.
+- meson tries `lib.exe` before `llvm-lib` for a clang-cl build, so amd64 GStreamer, dav1d and x264 archived with MSVC's `lib`. Both scripts now set `AR=llvm-lib`.
+- torchvision linked `_C` and `image` with `link.exe` (rocm torch log). It now gets the same link and lib shims as PyAV, for the image's lld-link and llvm-lib, and the same Rich-header gate. They are `New-LlvmLinkerShim` and `Assert-LldLinkedModule`.
+- clang-cl called `link.exe` whenever it linked on its own, as the app launcher and the smoke probes do. The patched LLVM now builds with `CLANG_DEFAULT_LINKER=lld`, and the build fails when its installed clang-cl links a test program with a Rich header.
+- FFmpeg made a missing import library with `lib.exe /def`. It now uses `llvm-lib /def`. llvm-lib has no `/name` and takes the DLL only from a `LIBRARY` line, which `makedef` leaves out, so the script writes one and fails when the library names no DLL. On the host, the arm64 and x64 libraries named `avformat-63.dll`; without the line they named none.
+- vcpkg built zlib with its stock triplets: `cl.exe`, `link.exe` and `lib.exe`. `Install-Vcpkg.ps1` now writes overlay triplets of the same names, so `installed\<triplet>` does not move. They pass clang-cl, lld-link, llvm-lib and llvm-rc by path, because vcpkg rebuilds `PATH` from vcvars. vcpkg's `/c65001` RC flag is dropped: CMake hands RC flags to clang-cl's preprocessor, which failed on it. On the host, x64 zlib built and its DLLs had no Rich header. arm64 is proven only by the next chain, since the host has no ARM64 MSVC libraries. `Test-Toolchain.ps1` fails a vcpkg DLL with a Rich header. Each install removes the port first: classic mode keeps an installed port whatever its triplet now says.
+- scikit-build-core configured tvm-ffi, and a fresh TVM wheel tree, with Ninja and no compiler, so CMake took MSVC's `cl`. Both now get `CC`/`CXX=clang-cl`, and CMake picks lld-link and llvm-lib for clang-cl.
+- The consumers' arm64 wheel stage and cross free-threaded twin built with VS's `cl` and `link.exe`; only the target sdists had a shim, a hand copy. All three now use `Enable-ClangClCrossShim`, which gives the shared shim the clang target, and `Invoke-CrossWheelBuild` fails a wheel member with a Rich header.
+- CPython's ClangCL toolset compiled and linked with VS's bundled LLVM, not the image's. `Invoke-CpythonPcbuild` now hands MSBuild `LLVMInstallDir` and `LLVMToolsVersion` for the `clang-cl` on `PATH`. On the host, a ClangCL project then ran `clang-cl` and `lld-link` from the directory it was given.
+- `Assert-LldLinkedModule` moved to `WindowsTargetArch.Common.psm1`, beside `Test-PeRichHeader`. The harness's `New-TestStubPeFile` gives its tests real PE bytes.
+- The call-closure test now follows a dot-sourced sibling builder's imports; torchvision gets its build helpers from the torch script.
+- Tests and forty new mutants, all caught; the PyAV mutants follow the code into the module.
 
 ## [1.0.0] - 2026-12-17
 

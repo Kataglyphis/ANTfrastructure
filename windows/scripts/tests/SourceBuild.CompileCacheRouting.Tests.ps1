@@ -44,41 +44,23 @@ Describe 'CON229: every named Windows compile site routes through sccache' {
         $text = [IO.File]::ReadAllText((Join-Path $script:Repo $path))
         Invoke-InTestDir { param($d)
             $llvm = Join-Path $d 'llvm'
-            $null = New-Item -ItemType File -Force -Path ('clang-cl.exe', 'lld-link.exe', 'llvm-lib.exe' | ForEach-Object { Join-Path $llvm $_ })
             $seen = New-TestCallState
             function New-ForwardShim { param($Command, $OutDir, $ExeName, $Builder) $seen.Calls.Add(@($ExeName, (@($Command) -join '|'), $Builder)); Join-Path $OutDir $ExeName }
+            function New-LlvmLinkerShim { param($ClangCl, $OutDir) $seen.Calls.Add(@('llvm-linker', $ClangCl, $OutDir)) }
             $clang = Join-Path $llvm 'clang-cl.exe'
             $pyavEnv = Get-PyavCompilerEnvironment -Sccache $script:FakeSccache -ShimDir "$d\shim" -TargetTriple 'aarch64-pc-windows-msvc' -ClangCl $clang
             Assert-TestSequence -Actual $seen.Calls[0] -Expected @('cl.exe', "C:\s\sccache.exe|$clang|--target=aarch64-pc-windows-msvc", $clang)
-            Assert-TestSequence -Actual $seen.Calls[1] -Expected @('link.exe', (Join-Path $llvm 'lld-link.exe'), $clang)
-            Assert-TestSequence -Actual $seen.Calls[2] -Expected @('lib.exe', (Join-Path $llvm 'llvm-lib.exe'), $clang)
+            Assert-TestSequence -Actual $seen.Calls[1] -Expected @('llvm-linker', $clang, "$d\shim") 'link and lib from the same LLVM, into the same shim dir'
             Assert-Equal "$d\shim" ($pyavEnv.PATH -split ';')[0] 'the shims win setuptools'' PATH lookup for cl, link and lib'
             Assert-Equal '1' $pyavEnv.DISTUTILS_USE_SDK 'setuptools takes its tools from PATH'
             Assert-Equal '1' $pyavEnv.MSSdk
             $seen.Calls.Clear()
             $null = Get-PyavCompilerEnvironment -Sccache $null -ShimDir "$d\shim" -ClangCl $clang
             Assert-TestSequence -Actual $seen.Calls[0] -Expected @('cl.exe', $clang, $clang) 'no remote backend and no cross target: clang-cl itself'
-            Remove-Item -LiteralPath (Join-Path $llvm 'lld-link.exe')
-            Assert-Throws { Get-PyavCompilerEnvironment -Sccache $null -ShimDir "$d\shim" -ClangCl $clang } 'no lld-link, no build'
         }
         Assert-Match "\`$pyavTriple = if \(\`$ffCross\) \{ Get-ClangTargetTriple -Arch \(Get-WindowsTargetArch\) \} else \{ '' \}" $text 'the cross lane names its target'
-        Assert-Match '(?s)Invoke-WithProcessEnvironment -Environment \$pyavCompilerEnv -ScriptBlock \{\s*#[^\n]*\n\s*Invoke-PythonWheelBuild [^\n]*\n\s*Assert-PyavClangLinked -BuildDir [^\n]*\n\s*\[void\]\(Invoke-FreeThreadedTwinWheel [^\n]*\n[^\n]*\n\s*Assert-PyavClangLinked -BuildDir ' $text 'the GIL wheel and its twin build inside it, each graded'
+        Assert-Match '(?s)Invoke-WithProcessEnvironment -Environment \$pyavCompilerEnv -ScriptBlock \{\s*#[^\n]*\n\s*Invoke-PythonWheelBuild [^\n]*\n\s*Assert-LldLinkedModule -Label ''PyAV'' -BuildDir [^\n]*\n\s*\[void\]\(Invoke-FreeThreadedTwinWheel [^\n]*\n[^\n]*\n\s*Assert-LldLinkedModule -Label ''PyAV'' -BuildDir ' $text 'the GIL wheel and its twin build inside it, each graded'
         Assert-Match "Import-Module \(Resolve-SourceBuildLeafModule -AssetRoot \`$scriptAssetRoot -Name 'WindowsSccacheShim\.Build\.psm1'\)" $text
-    }
-
-    It 'fails a PyAV module MSVC''s linker wrote, and an empty build (mutation)' {
-        . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-FfmpegFromSource.ps1' -FunctionName 'Assert-PyavClangLinked')
-        Invoke-InTestDir { param($d)
-            $lib = Join-Path $d 'build\lib.win-amd64-cpython-315\av'
-            $null = New-Item -ItemType Directory -Path $lib
-            Assert-Throws { Assert-PyavClangLinked -BuildDir "$d\build" } 'no module, nothing proven'
-            Set-Content -LiteralPath (Join-Path $lib 'a.pyd') -Value 'lld'
-            Set-Content -LiteralPath (Join-Path $lib 'b.pyd') -Value 'msvc'
-            function Test-PeRichHeader { param($Path) (Get-Content -LiteralPath $Path -Raw).Trim() -eq 'msvc' }
-            Assert-Throws { Assert-PyavClangLinked -BuildDir "$d\build" 6>$null } 'one MSVC-linked module fails the build'
-            Remove-Item -LiteralPath (Join-Path $lib 'b.pyd')
-            Assert-PyavClangLinked -BuildDir "$d\build" 6>$null
-        }
     }
 
     It 'wraps llguidance''s cargo in sccache and restores the caller''s wrapper (mutation)' {
@@ -104,8 +86,6 @@ Describe 'CON229: every named Windows compile site routes through sccache' {
     It 'starts, reports and drains its own server around the arm64 Vulkan layer dependencies (mutation)' {
         $text = & $script:ReadRepo 'windows/scripts/build/Build-VulkanValidationLayers.ps1'
         $order = @('Start-SccacheServerSession', 'Invoke-CmakeConfigure -SourceDir $dep.SourceDir', 'Write-SccacheStatsToStderr -Advanced -RequireRemote', 'Complete-SccacheServerSession', 'Complete-SourceBuild')
-        $at = @($order | ForEach-Object { $text.IndexOf($_) })
-        Assert-False ($at -contains -1) "every step is there: $($order -join ', ')"
-        for ($i = 1; $i -lt $at.Count; $i++) { Assert-True ($at[$i] -gt $at[$i - 1]) "$($order[$i - 1]) before $($order[$i])" }
+        Assert-TestTextOrder -Text $text -Order $order
     }
 }

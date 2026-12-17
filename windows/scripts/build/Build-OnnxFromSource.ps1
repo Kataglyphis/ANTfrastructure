@@ -78,15 +78,91 @@ function Get-OrtKleidiaiDepsEntry {
     return $entry
 }
 
-# armasm64 has no preprocessor and rejects KleidiAI's /arch:armv8.2, so clang-cl /EP /U__clang__ runs first, as MLAS does.
-function Get-KleidiaiArmasmWrapper {
+# Every arm64 kernel's GNU twin, KleidiAI's and MLAS's, minus the ELF-only .type/.size: docs/windows-clang-cl.md § Arm64 assembly with clang.
+function Get-GnuArm64AsmWrapper {
     param([Parameter(Mandatory)][string]$Triple)
+    # Every extension any arm64 kernel uses; -march only gates what assembles, the encodings stay the same.
+    $march = 'armv9.2-a+sve2p1+sme2+i8mm+bf16+fp16+dotprod'
     return (@(
-            '@echo off',
-            'rem ASM_MARMASM rule for KleidiAI .S under Ninja (Build-OnnxFromSource.ps1): preprocess, then armasm64.',
-            "clang-cl --target=$Triple /nologo /P /EP /TC /U__clang__ `"/Fi%~2.i`" `"%~1`" || exit /b 1",
-            'armasm64 -nologo "%~2.i" -o "%~2" || exit /b 1'
-        ) -join "`r`n") + "`r`n"
+            '#requires -Version 7.0',
+            'param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Object)',
+            "& clang --target=$Triple -E -P -x assembler-with-cpp -U_MSC_VER -o `"`$Object.i`" `$Source",
+            'if ($LASTEXITCODE) { exit $LASTEXITCODE }',
+            '[IO.File]::WriteAllLines("$Object.s", ([IO.File]::ReadAllLines("$Object.i") -replace ''(^|;)\s*\.(type|size)\s[^;]*'', ''$1''))',
+            "& clang --target=$Triple '-march=$march' -c `"`$Object.s`" -o `$Object",
+            'exit $LASTEXITCODE'
+        ) -join "`n") + "`n"
+}
+
+function Write-GnuArm64AsmWrapper {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Triple)
+    $null = [System.IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
+    [System.IO.File]::WriteAllText($Path, (Get-GnuArm64AsmWrapper -Triple $Triple), [System.Text.Encoding]::ASCII)
+    return $Path
+}
+
+# A vendor line that moved or doubled must fail the patch, not let it edit the wrong site.
+function Edit-SoleRegexMatch {
+    param(
+        [Parameter(Mandatory)][string]$Text,
+        [Parameter(Mandatory)][string]$Pattern,
+        [Parameter(Mandatory)][string]$Source,
+        [Parameter(Mandatory)][string]$What,
+        [Parameter(Mandatory)][scriptblock]$Replace
+    )
+    $found = [regex]::Matches($Text, $Pattern)
+    if ($found.Count -ne 1) { throw "$Source has $($found.Count) $What, expected exactly one" }
+    $m = $found[0]
+    return $Text.Substring(0, $m.Index) + (& $Replace $m) + $Text.Substring($m.Index + $m.Length)
+}
+
+# ORT runs MSVC's cl /P, then armasm64, on each arm64 kernel; this rule assembles the kernel's GNU twin under aarch64/.
+function Edit-MlasArm64AsmRule {
+    param(
+        [Parameter(Mandatory)][string]$CMakeText,
+        [Parameter(Mandatory)][string]$WrapperPath
+    )
+    if ($CMakeText -match 'asm_gnu_filename') { throw 'onnxruntime_mlas.cmake already maps arm64 kernels to their GNU twins: patch a fresh clone' }
+    $commands = '(?m)^(?<indent>[ \t]*)cl\.exe \$\{PREPROCESS_ARMASM_FLAGS\} /P \$\{asm_filename\} /Fi\$\{preprocess_filename\}[ \t]*\r?\n[ \t]*COMMAND[ \t]*\r?\n[ \t]*armasm64\.exe \$\{ARMASM_FLAGS\} \$\{preprocess_filename\} \$\{obj_filename\}[ \t]*(?=\r?$)'
+    $base = '(?m)^(?<indent>[ \t]*)get_filename_component\(asm_filename_base \$\{asm_filename\} NAME_WLE\)[ \t]*(?=\r?$)'
+    $eol = if ($CMakeText.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $command = "pwsh -NoProfile -NonInteractive -File $($WrapperPath -replace '\\', '/') `${asm_gnu_filename} `${obj_filename}"
+    $text = Edit-SoleRegexMatch -Text $CMakeText -Pattern $commands -Source 'onnxruntime_mlas.cmake' -What "matches for /$commands/" -Replace { param($m) $m.Groups['indent'].Value + $command }
+    return Edit-SoleRegexMatch -Text $text -Pattern $base -Source 'onnxruntime_mlas.cmake' -What "matches for /$base/" -Replace {
+        param($m)
+        $i = $m.Groups['indent'].Value
+        (@($m.Value,
+            ($i + 'string(REGEX REPLACE "/arm64/([^/]+)\\.asm$" "/aarch64/\\1.S" asm_gnu_filename "${asm_filename}")'),
+            ($i + 'if(NOT EXISTS "${asm_gnu_filename}")'),
+            ($i + '  message(FATAL_ERROR "MLAS kernel ${asm_filename} has no GNU twin at ${asm_gnu_filename}")'),
+            ($i + 'endif()')) -join $eol)
+    }
+}
+
+function Initialize-OrtMlasArm64Asm {
+    param([Parameter(Mandatory)][string]$OrtSourceDir, [Parameter(Mandatory)][string]$Wrapper)
+    $cml = Join-Path $OrtSourceDir 'cmake\onnxruntime_mlas.cmake'
+    [System.IO.File]::WriteAllText($cml, (Edit-MlasArm64AsmRule -CMakeText ([System.IO.File]::ReadAllText($cml)) -WrapperPath $Wrapper))
+    Write-Host "MLAS arm64 kernels -> their aarch64/*.S twins through $Wrapper"
+}
+
+# The configure output: no armasm64 left, and MLAS's kernels and KleidiAI's .S both go through the wrapper.
+function Assert-OrtArm64AsmRoute {
+    param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$Wrapper, [Parameter(Mandatory)][string]$ConfigureLog)
+    $ninja = Join-Path $BuildDir 'build.ninja'
+    $rules = Join-Path $BuildDir 'CMakeFiles\rules.ninja'
+    $leaf = Split-Path -Leaf $Wrapper
+    $routes = @(
+        @{ In = @($ninja, $rules); Pattern = 'armasm64'; Present = $false; Fail = '{0} Ninja line(s) still run armasm64, first: {1}' },
+        @{ In = @($rules); Pattern = [regex]::Escape($leaf); Present = $true; Fail = "KleidiAI's ASM_MARMASM rule in $rules is not $Wrapper`: FETCHCONTENT_SOURCE_DIR_KLEIDIAI or the rule patch did not take" },
+        @{ In = @($ninja); Pattern = "$([regex]::Escape($leaf)).*[/\\]aarch64[/\\]\w+\.S"; Present = $true; Fail = "build.ninja assembles no MLAS kernel through $leaf`: the onnxruntime_mlas.cmake rule did not take" }
+    )
+    foreach ($route in $routes) {
+        $lines = @(Select-String -LiteralPath $route.In -Pattern $route.Pattern)
+        $first = if ($lines.Count) { $lines[0].Line.Trim() } else { '' }
+        if (($lines.Count -gt 0) -ne $route.Present) { throw (($route.Fail -f $lines.Count, $first) + " -- see $ConfigureLog") }
+    }
+    Write-Host "ORT: MLAS's arm64 kernels and KleidiAI assemble with clang through $leaf; no armasm64"
 }
 
 # Set right after KleidiAI's enable_language(ASM_MARMASM), which replaces a -D or a rules override.
@@ -99,13 +175,13 @@ function Edit-KleidiaiMarmasmRule {
     if ($CMakeText -match 'CMAKE_ASM_MARMASM_COMPILE_OBJECT') { throw 'KleidiAI CMakeLists.txt already sets CMAKE_ASM_MARMASM_COMPILE_OBJECT: patch a fresh extract, or upstream now sets its own rule -- re-check before overriding it' }
     # The match stops BEFORE the line ending, so the rule goes in after the anchor's own \r\n or \n.
     $anchor = '(?m)^(?<indent>[ \t]*)enable_language\(ASM_MARMASM\)[ \t]*(?=\r?$)'
-    $found = [regex]::Matches($CMakeText, $anchor)
-    if ($found.Count -ne 1) { throw "KleidiAI CMakeLists.txt has $($found.Count) enable_language(ASM_MARMASM) lines, expected exactly one" }
-    $m = $found[0]
-    $rule = "$($m.Groups['indent'].Value)set(CMAKE_ASM_MARMASM_COMPILE_OBJECT `"$($WrapperPath -replace '\\', '/') <SOURCE> <OBJECT>`")"
-    $end = $m.Index + $m.Length
-    $eol = if ($end -lt $CMakeText.Length -and $CMakeText[$end] -eq "`r") { "`r`n" } else { "`n" }
-    return $CMakeText.Substring(0, $end) + $eol + $rule + $CMakeText.Substring($end)
+    $command = "pwsh -NoProfile -NonInteractive -File $($WrapperPath -replace '\\', '/') <SOURCE> <OBJECT>"
+    return Edit-SoleRegexMatch -Text $CMakeText -Pattern $anchor -Source 'KleidiAI CMakeLists.txt' -What 'enable_language(ASM_MARMASM) lines' -Replace {
+        param($m)
+        $end = $m.Index + $m.Length
+        $eol = if ($end -lt $CMakeText.Length -and $CMakeText[$end] -eq "`r") { "`r`n" } else { "`n" }
+        "$($m.Value)$eol$($m.Groups['indent'].Value)set(CMAKE_ASM_MARMASM_COMPILE_OBJECT `"$command`")"
+    }
 }
 
 function Assert-OrtDependencyArchiveSha1 {
@@ -122,7 +198,7 @@ function Initialize-OrtKleidiaiSource {
     param(
         [Parameter(Mandatory)][string]$OrtSourceDir,
         [Parameter(Mandatory)][string]$WorkDir,
-        [Parameter(Mandatory)][string]$Triple
+        [Parameter(Mandatory)][string]$Wrapper
     )
     $entry = Get-OrtKleidiaiDepsEntry -DepsLine @(Get-Content -LiteralPath (Join-Path $OrtSourceDir 'cmake\deps.txt'))
     Reset-SourceBuildDirectory -Path $WorkDir
@@ -134,12 +210,10 @@ function Initialize-OrtKleidiaiSource {
         "KleidiAI archive SHA1 $actual is not ORT's deps.txt pin $expected"
     }
     $root = Expand-SourceTarball -Archive $archive -Destination (Join-Path $WorkDir 'src')
-    $wrapper = Join-Path $root 'kai-armasm.cmd'
-    [System.IO.File]::WriteAllText($wrapper, (Get-KleidiaiArmasmWrapper -Triple $Triple), [System.Text.Encoding]::ASCII)
     $cml = Join-Path $root 'CMakeLists.txt'
-    [System.IO.File]::WriteAllText($cml, (Edit-KleidiaiMarmasmRule -CMakeText ([System.IO.File]::ReadAllText($cml)) -WrapperPath $wrapper))
-    Write-Host "KleidiAI $($entry.Url) (SHA1 $sha1) -> $root, ASM_MARMASM rule -> $wrapper"
-    return [pscustomobject]@{ SourceDir = $root; Wrapper = $wrapper }
+    [System.IO.File]::WriteAllText($cml, (Edit-KleidiaiMarmasmRule -CMakeText ([System.IO.File]::ReadAllText($cml)) -WrapperPath $Wrapper))
+    Write-Host "KleidiAI $($entry.Url) (SHA1 $sha1) -> $root, ASM_MARMASM rule -> $Wrapper"
+    return [pscustomobject]@{ SourceDir = $root; Wrapper = $Wrapper }
 }
 
 # ORT's own Dawn patches in its PATCH_COMMAND order, read from the pinned ORT rather than restated.
@@ -599,9 +673,7 @@ function Assert-OrtConfiguredFeatures {
         if ($kaiDropped.Count -gt 0) { throw "ORT configure dropped KleidiAI: $($kaiDropped -join ' | ') -- see $ortCfgLog" }
         $ninjaFile = Join-Path $buildDir 'build.ninja'
         if (-not (Select-String -LiteralPath $ninjaFile -Pattern 'kleidiai' -SimpleMatch -Quiet)) { throw "onnxruntime_USE_KLEIDIAI=ON, yet $ninjaFile has no kleidiai target -- see $ortCfgLog" }
-        # The patched tree was used (not a fresh FetchContent download) and its .S rule is the wrapper.
-        $rulesFile = Join-Path $buildDir 'CMakeFiles\rules.ninja'
-        if (-not (Select-String -LiteralPath $rulesFile -Pattern 'kai-armasm.cmd' -SimpleMatch -Quiet)) { throw "KleidiAI's ASM_MARMASM rule in $rulesFile is not $($kleidiSrc.Wrapper): FETCHCONTENT_SOURCE_DIR_KLEIDIAI or the rule patch did not take -- see $ortCfgLog" }
+        Assert-OrtArm64AsmRoute -BuildDir $buildDir -Wrapper $kleidiSrc.Wrapper -ConfigureLog $ortCfgLog
         Write-Host 'ORT: KleidiAI in MLAS ON for the arm64 bundle (configure kept it; build.ninja carries the kleidiai target)'
     }
     if ($cpuEpArgs.Count -gt 0) {
@@ -822,6 +894,7 @@ function Install-OrtDnnlRuntime {
     $dnnlRoot = Join-Path $BuildDir 'dnnl'
     $dll = @(Get-ChildItem -LiteralPath (Join-Path $dnnlRoot 'install') -Filter 'dnnl.dll' -File -Recurse -ErrorAction SilentlyContinue)
     if ($dll.Count -ne 1) { throw "DNNL EP: expected one dnnl.dll under $dnnlRoot\install, found $($dll.Count)" }
+    Assert-LldLinkedModule -BuildDir $dll[0].DirectoryName -Label 'DNNL EP' -Include 'dnnl.dll'
     $source = Get-OrtDnnlSource -DnnlRoot $dnnlRoot
     if ($source.Revision -cne $Pin.Commit -or $source.Version -cne $Pin.Version) {
         throw "DNNL EP: ORT built oneDNN $($source.Version) at $($source.Revision), but versions.env pins ORT_DNNL_WINDOWS_VERSION=$($Pin.Version) at ORT_DNNL_WINDOWS_COMMIT=$($Pin.Commit)"
@@ -862,7 +935,9 @@ function Get-OrtAdditionalBuildPlan {
     $kleidiArgs = @()
     $kleidiSrc = $null
     if ($onnxCross) {
-        $kleidiSrc = Initialize-OrtKleidiaiSource -OrtSourceDir $SourceDir -WorkDir 'C:\temp\kleidiai' -Triple (Get-ClangTargetTriple -Arch $onnxTargetArch)
+        $asmWrapper = Write-GnuArm64AsmWrapper -Path 'C:\temp\gnu-arm64-asm\gnu-arm64-asm.ps1' -Triple (Get-ClangTargetTriple -Arch $onnxTargetArch)
+        $kleidiSrc = Initialize-OrtKleidiaiSource -OrtSourceDir $SourceDir -WorkDir 'C:\temp\kleidiai' -Wrapper $asmWrapper
+        Initialize-OrtMlasArm64Asm -OrtSourceDir $SourceDir -Wrapper $asmWrapper
         $kleidiArgs = @('-Donnxruntime_USE_KLEIDIAI=ON', "-DFETCHCONTENT_SOURCE_DIR_KLEIDIAI=$($kleidiSrc.SourceDir -replace '\\', '/')")
     }
     # ThinLTO via ORT's own IPO (versions.env ORT_ENABLE_LTO is Linux's knob); never with CUDA, whose nvcc host is cl.

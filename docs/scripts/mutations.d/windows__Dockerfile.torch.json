@@ -22,5 +22,13 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
   "why": "rocm-1 never sees the twin, so the image ships none"
+ },
+ {
+  "id": "linker-select.torchvision-shim-module-mount",
+  "target": "windows/Dockerfile.torch",
+  "find": "    --mount=type=bind,source=windows/scripts/modules/WindowsSccacheShim.Build.psm1,target=C:\\bkmnt\\modules\\WindowsSccacheShim.Build.psm1 `\n    & 'C:\\bkmnt\\Build-TorchvisionRocmFromSource.ps1'",
+  "replace": "    & 'C:\\bkmnt\\Build-TorchvisionRocmFromSource.ps1'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "without the mount the RUN cannot import the shim module and fails at its first line."
  }
 ]

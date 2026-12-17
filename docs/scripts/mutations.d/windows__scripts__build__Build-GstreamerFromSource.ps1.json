@@ -129,5 +129,13 @@
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerCairoOff.Tests.ps1 -ResultFile logs/test-results/mutation-gstcairo.json",
   "why": "gst-devtools has no dots-viewer option; the name is dots_viewer",
   "timeout": 300
+ },
+ {
+  "id": "linker-select.meson-gst-ar-llvm-lib",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "    $env:AR  = 'llvm-lib'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "meson tries lib.exe before llvm-lib, so amd64 GStreamer archives its static libraries with MSVC's lib."
  }
 ]

@@ -177,8 +177,6 @@ function Install-GenaiRustTarget {
     Write-Host (Install-RustTargetStdFromPinnedManifest -Triple $triple)
     & rustup target add $triple | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "GenAI llguidance: rustup target add $triple failed ($LASTEXITCODE)" }
-    # The crate also builds a cdylib; rustc's default is VS's link.exe, which a cross lane's LIB does not suit.
-    $env:CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER = 'lld-link'
 }
 
 # A statically linked llguidance leaves both strings: the C++ guard that exists only under USE_GUIDANCE and a Rust source path.

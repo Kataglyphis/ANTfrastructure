@@ -772,6 +772,19 @@ function Assert-FfmpegPkgConfigStage {
     }
 }
 
+function New-FfmpegImportLib {
+    # llvm-lib has no /name, so the DLL comes from a LIBRARY line, which makedef leaves out.
+    param([Parameter(Mandatory)][string]$DefPath, [Parameter(Mandatory)][string]$LibPath, [Parameter(Mandatory)][string]$Machine)
+    $dll = [IO.Path]::GetFileNameWithoutExtension($DefPath) + '.dll'
+    $def = Join-Path ([IO.Path]::GetTempPath()) "ffmpeg-implib-$PID-$dll.def"
+    [IO.File]::WriteAllLines($def, [string[]](@("LIBRARY $dll") + @([IO.File]::ReadAllLines($DefPath) | Where-Object { $_ -notmatch '^\s*LIBRARY\b' })))
+    try {
+        [void](Invoke-ShieldedNative -Label "llvm-lib /def $dll" -CommandLine "llvm-lib.exe /nologo /machine:$Machine /def:`"$def`" /out:`"$LibPath`"")
+    } finally { Remove-Item -LiteralPath $def -ErrorAction SilentlyContinue }
+    $named = (Test-Path -LiteralPath $LibPath) -and [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($LibPath)).Contains($dll)
+    if (-not $named) { throw "llvm-lib wrote no import library for $dll at $LibPath" }
+}
+
 function Install-FfmpegImportLibs {
     param([string]$ffmpegDir, [string]$prefix, [string]$srcDir, [string]$ffTargetArch)
     # Import libs: harvest every .lib/.def into lib\ and regenerate missing ones, since upstream has moved this layout before.
@@ -799,8 +812,7 @@ function Install-FfmpegImportLibs {
             $libPath = Join-Path $ffLibDir $libName
             if (-not (Test-Path $libPath)) {
                 Write-Host "regenerating $libName from $($defFile.Name)"
-                # /name pins the DLL (makedef emits EXPORTS only); /machine follows the target.
-                [void](Invoke-ShieldedNative -Label "lib.exe /def $($defFile.Name)" -CommandLine "lib.exe /nologo /machine:$(Get-LibMachineArg -Arch $ffTargetArch) /def:`"$($defFile.FullName)`" /name:$($defFile.BaseName).dll /out:`"$libPath`"")
+                New-FfmpegImportLib -DefPath $defFile.FullName -LibPath $libPath -Machine (Get-LibMachineArg -Arch $ffTargetArch)
             }
         }
         # Fail here with data, not a bare LNK1181 inside setup.py; the BtbN fallback ships no import libs.
@@ -840,26 +852,11 @@ Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsTargetArch.Common.psm1
 function Get-PyavCompilerEnvironment {
     param($Sccache, [Parameter(Mandatory)][string]$ShimDir, [string]$TargetTriple = '',
         [string]$ClangCl = (Get-Command clang-cl.exe -ErrorAction Stop).Source)
-    $llvmBin = Split-Path -Parent $ClangCl
     # The target is an argument, so sccache keys an arm64 object apart from the amd64 one of the same source.
     $cl = @($(if ($Sccache) { $Sccache.Source }), $ClangCl, $(if ($TargetTriple) { "--target=$TargetTriple" })) | Where-Object { $_ }
     $null = New-ForwardShim -Command $cl -OutDir $ShimDir -ExeName 'cl.exe' -Builder $ClangCl
-    foreach ($tool in ([ordered]@{ 'link.exe' = 'lld-link.exe'; 'lib.exe' = 'llvm-lib.exe' }).GetEnumerator()) {
-        $llvmTool = Join-Path $llvmBin $tool.Value
-        if (-not (Test-Path -LiteralPath $llvmTool -PathType Leaf)) { throw "PyAV: no $($tool.Value) beside $ClangCl" }
-        $null = New-ForwardShim -Command @($llvmTool) -OutDir $ShimDir -ExeName $tool.Key -Builder $ClangCl
-    }
+    New-LlvmLinkerShim -ClangCl $ClangCl -OutDir $ShimDir
     return @{ PATH = "$ShimDir;$env:PATH"; DISTUTILS_USE_SDK = '1'; MSSdk = '1' }
-}
-
-# lld-link writes no Rich header and MSVC's link.exe always does, so one in a PyAV module means the shims were bypassed.
-function Assert-PyavClangLinked {
-    param([Parameter(Mandatory)][string]$BuildDir)
-    $pyds = @(Get-ChildItem -LiteralPath $BuildDir -Recurse -File -Filter '*.pyd' -ErrorAction SilentlyContinue)
-    if ($pyds.Count -eq 0) { throw "PyAV: no .pyd under $BuildDir to check the linker of" }
-    $msvc = @($pyds | Where-Object { Test-PeRichHeader -Path $_.FullName } | ForEach-Object Name)
-    if ($msvc.Count) { throw "PyAV: MSVC's linker built $($msvc -join ', '), not lld-link" }
-    Write-Host "PyAV: $($pyds.Count) modules under $BuildDir linked by lld-link"
 }
 
 function Invoke-FfmpegPyavWheel {
@@ -911,10 +908,10 @@ function Invoke-FfmpegPyavWheel {
     Invoke-WithProcessEnvironment -Environment $pyavCompilerEnv -ScriptBlock {
         # -CrossStage stages and PE-checks on cross, installs and imports natively; --plat-name is already in the command.
         Invoke-PythonWheelBuild -Python $py -WorkingDir $pyavDir -Arguments $pyavBuildCmd -ModuleName 'av' -NoDeps -CrossStage | Out-Null
-        Assert-PyavClangLinked -BuildDir (Join-Path $pyavDir 'build')
+        Assert-LldLinkedModule -Label 'PyAV' -BuildDir (Join-Path $pyavDir 'build')
         [void](Invoke-FreeThreadedTwinWheel -GilPython $py -Distribution 'av' -ModuleName 'av' -WorkingDir $pyavDir -Package cython, setuptools, wheel `
                 -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))
-        Assert-PyavClangLinked -BuildDir (Join-Path $pyavDir 'build')
+        Assert-LldLinkedModule -Label 'PyAV' -BuildDir (Join-Path $pyavDir 'build')
     }
     Complete-CurrentBuildPhase
     Write-BuildPhaseSummary -Label 'ffmpeg'

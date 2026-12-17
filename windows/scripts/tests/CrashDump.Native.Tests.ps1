@@ -19,7 +19,10 @@ function script:Get-ProbeValue {
     return Get-ProbeCapture -Text $Text -Pattern "@@$Key=(-?\w+)" | Select-Object -First 1
 }
 
-if ($IsWindows) { Describe 'kataglyphis_add_crash_dump on a real crash' {
+# A GitHub runner has neither buildctl nor the local toolchain image; every other Windows host must have both, or the suite fails.
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    Write-Host '::notice::CrashDump.Native SKIPPED: it needs buildctl and the locally built bk-windows-toolchain image; run it on the build host'
+} elseif ($IsWindows) { Describe 'kataglyphis_add_crash_dump on a real crash' {
 
     It 'records a background-thread access violation, keeps its exit code, and is inert without the variable' {
         $root = Get-RepoRoot

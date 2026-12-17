@@ -28,6 +28,9 @@ $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScrip
 
 # The torch builder's helpers and module imports; dot-sourced, it returns before its own build.
 . (Join-Path $PSScriptRoot 'Build-TorchRocmFromSource.ps1') -OutputDir $OutputDir -WorkDir $WorkDir
+foreach ($module in 'WindowsSccacheShim.Build.psm1', 'WindowsTargetArch.Common.psm1') {
+    Import-Module (Join-Path $scriptAssetRoot "modules\$module") -DisableNameChecking
+}
 
 function Enable-TorchvisionRocmCompilerCache {
     # PyTorch skips automatic compiler wrappers on Windows/HIP; only this venv's host CXX needs one.
@@ -36,6 +39,14 @@ function Enable-TorchvisionRocmCompilerCache {
     Invoke-RequiredSourcePatch -PatchFile (Join-Path $PatchRoot 'pytorch\001-torchvision-host-sccache.patch') `
         -SourceDir (Join-Path $WorkDir 'venv\Lib\site-packages')
     $BuildEnv['TORCHVISION_CXX_COMPILER_LAUNCHER'] = $SccachePath
+}
+
+function New-TorchvisionLinkerShim {
+    # setuptools links torchvision with the first link.exe on PATH, MSVC's; returns the dir of shims for the image's lld-link and llvm-lib.
+    param([Parameter(Mandatory)][string]$WorkDir, [string]$ClangCl = (Get-Command clang-cl.exe -ErrorAction Stop).Source)
+    $dir = Join-Path $WorkDir 'llvm-linker-shim'
+    New-LlvmLinkerShim -ClangCl $ClangCl -OutDir $dir
+    return $dir
 }
 
 if ($MyInvocation.InvocationName -eq '.') { return }
@@ -71,7 +82,9 @@ try {
     Enable-TorchvisionRocmCompilerCache -WorkDir $WorkDir -BuildEnv $visionEnv -SccachePath $sccachePath -PatchRoot (Join-Path $scriptAssetRoot 'patches')
     Set-TorchRocmProcessEnv -Env $visionEnv
     $env:PATH = "$(Join-Path $build.RocmRoot 'bin');$env:PATH"
+    $env:PATH = "$(New-TorchvisionLinkerShim -WorkDir $WorkDir);$env:PATH"
     Invoke-TorchRocmLogged -CommandLine """$venvPy"" setup.py bdist_wheel" -WorkingDir $visionSrc -LogName 'torchvision-rocm-wheel.log'
+    Assert-LldLinkedModule -Label 'torchvision' -BuildDir (Join-Path $visionSrc 'build')
     $visionWheel = Install-TorchRocmBuiltWheel -Python $venvPy -SourceDir $visionSrc -Distribution 'torchvision' -BuildVersion $visionVersion `
         -PythonTag $pyTag -WorkDir $WorkDir -LogPrefix 'torchvision-rocm' -ImportCode ('import torchvision; from torchvision.extension import _has_ops; ' +
             "assert _has_ops(), 'torchvision C++ ops missing'; print(torchvision.__version__)")

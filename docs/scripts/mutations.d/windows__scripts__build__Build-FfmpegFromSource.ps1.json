@@ -40,30 +40,6 @@
   "why": "PyAV must compile through sccache when a remote backend exists."
  },
  {
-  "id": "sccache.pyav-lld-link",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
-  "find": "'link.exe' = 'lld-link.exe'; ",
-  "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
-  "why": "setuptools must find lld-link, not MSVC's or Git's link.exe."
- },
- {
-  "id": "sccache.pyav-llvm-lib",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
-  "find": "; 'lib.exe' = 'llvm-lib.exe'",
-  "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
-  "why": "setuptools must find llvm-lib, not MSVC's lib.exe."
- },
- {
-  "id": "sccache.pyav-llvm-tool-missing",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
-  "find": "if (-not (Test-Path -LiteralPath $llvmTool -PathType Leaf)) { throw",
-  "replace": "if ($false) { throw",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
-  "why": "A missing lld-link must stop the build, not fall back to MSVC."
- },
- {
   "id": "sccache.pyav-shims-first",
   "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
   "find": "PATH = \"$ShimDir;$env:PATH\"",
@@ -72,25 +48,9 @@
   "why": "The shims must win setuptools' PATH lookup for cl, link and lib."
  },
  {
-  "id": "sccache.pyav-rich-gate",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
-  "find": "if ($msvc.Count) { throw",
-  "replace": "if ($false) { throw",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
-  "why": "A PyAV module MSVC's linker wrote must fail the build."
- },
- {
-  "id": "sccache.pyav-rich-gate-empty",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
-  "find": "if ($pyds.Count -eq 0) { throw",
-  "replace": "if ($false) { throw",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
-  "why": "A build with no module proves nothing and must fail."
- },
- {
   "id": "sccache.pyav-rich-gate-twin",
   "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
-  "find": "                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))\n        Assert-PyavClangLinked -BuildDir (Join-Path $pyavDir 'build')",
+  "find": "                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))\n        Assert-LldLinkedModule -Label 'PyAV' -BuildDir (Join-Path $pyavDir 'build')",
   "replace": "                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
   "why": "The free-threaded twin's modules must be graded too."
@@ -110,5 +70,37 @@
   "replace": "& {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
   "why": "Both PyAV wheels must build inside the shim environment."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-llvm-lib",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "-CommandLine \"llvm-lib.exe /nologo /machine:$Machine",
+  "replace": "-CommandLine \"lib.exe /nologo /machine:$Machine",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "MSVC's lib.exe is the tool clang-cl everywhere removes."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-library-line",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "[string[]](@(\"LIBRARY $dll\") + @(",
+  "replace": "[string[]](@(",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "llvm-lib has no /name, so without the LIBRARY line the import library names no DLL."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-named-check",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "    if (-not $named) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "an import library that names no DLL links and then fails to load."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-wired",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "                New-FfmpegImportLib -DefPath $defFile.FullName -LibPath $libPath -Machine (Get-LibMachineArg -Arch $ffTargetArch)\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "unwired, a missing import library stays missing."
  }
 ]

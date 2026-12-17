@@ -142,5 +142,29 @@
   "replace": "Get-FreeThreadedTwinTable -Path $ftTable | Where-Object Verdict -ceq 'twin' | ForEach-Object Distribution",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
   "why": "smoke section 20 accepts a rocm store without its torch twin"
+ },
+ {
+  "id": "linker-select.image-gate-smoke-any-finding",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "-Condition { $findings.Count -eq 0 }",
+  "replace": "-Condition { $true }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "the smoke gate prints findings and stays green"
+ },
+ {
+  "id": "linker-select.image-gate-smoke-floor",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "    '26' = @{ Gpu = 1; Cpu = 1; Arm64 = 1 }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "a skipped section 26 passes the floors"
+ },
+ {
+  "id": "linker-select.image-gate-smoke-default-rich",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "-and -not (Test-PeRichHeader -Path $exe)",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "a default CMake build linked by link.exe passes"
  }
 ]

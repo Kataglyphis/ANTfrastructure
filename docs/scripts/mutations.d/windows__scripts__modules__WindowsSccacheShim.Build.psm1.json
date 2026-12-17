@@ -1,5 +1,29 @@
 [
  {
+  "id": "sccache.pyav-lld-link",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
+  "find": "'link.exe' = 'lld-link.exe'; ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
+  "why": "setuptools must find lld-link, not MSVC's or Git's link.exe."
+ },
+ {
+  "id": "sccache.pyav-llvm-lib",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
+  "find": "; 'lib.exe' = 'llvm-lib.exe'",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
+  "why": "setuptools must find llvm-lib, not MSVC's lib.exe."
+ },
+ {
+  "id": "sccache.pyav-llvm-tool-missing",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
+  "find": "if (-not (Test-Path -LiteralPath $llvmTool -PathType Leaf)) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
+  "why": "A missing lld-link must stop the build, not fall back to MSVC."
+ },
+ {
   "id": "sccache.forward-shim-quoting",
   "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
   "find": "ForEach-Object { '\"' + $_ + '\"' }",
