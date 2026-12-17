@@ -46,7 +46,7 @@ EOF
     TARGET_ARCHES="${TARGET_ARCHES:-amd64,arm64,riscv64}" \
     UBUNTU_VERSION=26.04 UBUNTU_DIGEST=sha256:feed PYTHON_VERSION=3.15.0 GCC_VERSION=16.2.0 \
     LLVM_RELEASE=23.1.3 JDK_PACKAGE=openjdk-21-jdk-headless \
-    RUSTUP_INIT_SHA256="${RUSTUP_INIT_SHA256-aaaa}" UV_INSTALL_SH_SHA256="${UV_INSTALL_SH_SHA256-bbbb}" \
+    RUSTUP_INIT_SHA256="${RUSTUP_INIT_SHA256-aaaa}" RUSTUP_VERSION="${RUSTUP_VERSION-9.9.9}" UV_INSTALL_SH_SHA256="${UV_INSTALL_SH_SHA256-bbbb}" \
     bash "${_work}/lane.sh" 2>&1
 }
 
@@ -65,7 +65,10 @@ t_assert_contains "${_out}" "[runtime-preflight riscv64] OK: apt plan"
 for _a in amd64 arm64 riscv64; do
   t_assert_grep "${_work}/w/run.${_a}" "^linux/${_a}$"
 done
-t_assert_eq "https://sh.rustup.rs" "$(cat "${_work}/w/downloads")" "uv's installer is not checked: the package stage never runs it"
+_tag_url="https://raw.githubusercontent.com/rust-lang/rustup/9.9.9/rustup-init.sh"
+t_assert_eq "${_tag_url}" "$(cat "${_work}/w/downloads")" "uv's installer is not checked: the package stage never runs it; rustup's is the pinned tag, never sh.rustup.rs"
+_rust_src="$(cat "${SCRIPTS}/02-toolchain/install-rust.sh")"
+t_assert_contains "${_rust_src}" '"https://raw.githubusercontent.com/rust-lang/rustup/${RUSTUP_VERSION}/rustup-init.sh"'
 
 t_case "the container is the base's pinned parent, with the package stage's scripts and pins"
 _run="$(cat "${_work}/w/run.arm64")"
@@ -87,9 +90,15 @@ t_assert_contains "${_out}" "[runtime-preflight arm64] OK: apt plan"
 t_assert_contains "${_out}" "refused"
 
 t_case "a rotated installer refuses the lane and names its pin, even when every apt plan resolves"
-_out="$(BAD_URL=https://sh.rustup.rs _lane runtime_input_preflight)"
+_out="$(BAD_URL="${_tag_url}" _lane runtime_input_preflight)"
 t_assert_contains "${_out}" "RC=1"
-t_assert_contains "${_out}" "https://sh.rustup.rs no longer matches RUSTUP_INIT_SHA256"
+t_assert_contains "${_out}" "${_tag_url} no longer matches RUSTUP_INIT_SHA256"
+
+t_case "a pinned hash with no RUSTUP_VERSION refuses the lane instead of hashing a moving URL"
+_out="$(_lane "RUSTUP_VERSION='' runtime_preflight_installers")"
+t_assert_contains "${_out}" "RC=1"
+t_assert_contains "${_out}" "RUSTUP_VERSION is empty"
+t_assert_eq "" "$(cat "${_work}/w/downloads" 2>/dev/null)"
 
 t_case "an empty pin is the documented skip: not downloaded, said out loud"
 # After the libraries load: versions.env fills a pin the environment leaves empty.

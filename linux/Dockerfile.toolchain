@@ -176,7 +176,7 @@ RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=
 ARG RUST_VERSION=1.100.1
 ARG CARGO_C_VERSION=0.10.28
 ARG RUST_NIGHTLY_TOOLCHAIN=nightly-2026-06-28
-# versions.env is mounted for RUSTUP_INIT_SHA256, a noforward key that never arrives as a build arg.
+# versions.env is mounted for RUSTUP_VERSION and RUSTUP_INIT_SHA256, noforward keys that never arrive as build args.
 LABEL kataglyphis.step=rust
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/usr/local/cargo/registry,id=cargo-registry-${TARGETARCH} \
     --mount=type=cache,target=/usr/local/cargo/git,id=cargo-git-${TARGETARCH} \

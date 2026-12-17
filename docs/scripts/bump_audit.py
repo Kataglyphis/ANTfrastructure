@@ -9,8 +9,7 @@ import bump_versions as bv  # tests patch names on bump_versions; every call rea
 SHA_PAIR_EXEMPT = {
     # Slaved to the DirectML nuget ORT's packages.config names; a mismatch is the signal to re-read its licence.
     "DIRECTML_NUPKG_SHA256",
-    # Always-latest bootstrap installers: the hash is re-reviewed by hand on each deliberate update.
-    "RUSTUP_INIT_SHA256",   # sh.rustup.rs
+    # Always-latest bootstrap installer: the hash is re-reviewed by hand on each deliberate update.
     "SCOOP_INSTALLER_SHA256",  # get.scoop.sh
     # Paired with the MANUAL ANDROID_EMULATOR_* pins; sha1 cross-check beside the keys.
     "ANDROID_EMULATOR_SHA256", "ANDROID_EMULATOR_SYSIMG_SHA256",

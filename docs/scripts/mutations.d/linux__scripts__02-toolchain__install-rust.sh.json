@@ -70,5 +70,21 @@
   "replace": "-y --profile minimal",
   "test": "bash linux/scripts/tests/test-verified-installers.sh",
   "why": "Rust retains its explicit pinned default toolchain rather than selecting current upstream stable"
+ },
+ {
+  "id": "rust.rustup-init-pinned-tag-url",
+  "target": "linux/scripts/02-toolchain/install-rust.sh",
+  "find": "\"https://raw.githubusercontent.com/rust-lang/rustup/${RUSTUP_VERSION}/rustup-init.sh\"",
+  "replace": "https://sh.rustup.rs",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "sh.rustup.rs moves under a fixed RUSTUP_INIT_SHA256 and failed the compiler stage twice; the immutable tag cannot"
+ },
+ {
+  "id": "rust.rustup-init-version-exported",
+  "target": "linux/scripts/02-toolchain/install-rust.sh",
+  "find": "export RUSTUP_VERSION\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "without RUSTUP_VERSION in its environment the pinned rustup-init.sh installs today's rustup binary"
  }
 ]

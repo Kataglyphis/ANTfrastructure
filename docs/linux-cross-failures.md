@@ -926,11 +926,8 @@ broken rather than falling back to Ubuntu's.
   actual value into `SKIP`, so `rustc --version` failing under `2>/dev/null` was
   reported as "could not read", not as a mismatch. That arm is fatal now (`UNREAD`); see docs/cross-build-verification.md, gate A.
 
-**Why 127 with no message.** `_got="$("${CARGO_HOME}/bin/rustc" --version
-2>/dev/null | awk …)"`: the loader's `cannot execute` goes to `/dev/null`,
-`pipefail` propagates rustc's 127 through `awk`, and `set -e` exits on the
-assignment. The pattern suits a probe whose result is *tested*, not one whose
-failure is itself the fault.
+**Why 127 with no message.** A `rustc --version 2>/dev/null | awk` assignment under `set -e`:
+[a packaging script dies with no message](#a-packaging-script-dies-with-no-message).
 
 **Fix.** `setup-package-image.sh` `ensure_native_rust_toolchain` (before
 `wire_cargo_symlinks`): if `${RUSTUP_HOME}/toolchains/` holds no
@@ -947,9 +944,7 @@ x86_64 layer no longer ships; this function installs over an empty tree ([why](a
 `rustc --version` in the shipped image, requires the `RUST_VERSION` pin and the
 active toolchain's own host triple, and requires `cargo-cbuild`
 (`tests/test-runtime-image-gates.sh`). Any *host* tree copied from artifact-source
-is the same class: `/opt/flutter` ships bare from the amd64 sdk
-stage, and `bootstrap_flutter_sdk` (`setup-package-image.sh`) caches the
-target-arch Dart SDK, which `check_flutter` verifies the same way
+is the same class, `/opt/flutter` among them
 ([Bootstrapping Flutter in the package stage](artifact-copy-completeness.md#bootstrapping-flutter-in-the-package-stage)). The
 general audit for that class is `check_manifest_tree_arch`: it reads the ELF
 machine of everything under every tree in `runtime-artifacts.manifest` and fails
@@ -1520,6 +1515,14 @@ mid-download; nothing in the image or the pins changed between the green and the
 **Fix.** `rustup_required` in `install-rust.sh` runs each required `rustup … add` up to three
 times, five seconds apart, and fails the installer after the third; the optional adds keep
 `try_rustup`. A run that fails all three attempts is not this transient: read the lines above it.
+
+### `rustup-init script does not match pinned RUSTUP_INIT_SHA256`
+
+**Cause.** `install-rust.sh` fetched `https://sh.rustup.rs`, which serves the newest rustup's
+script.
+
+**Fix.** It now fetches rust-lang/rustup's `RUSTUP_VERSION` tag, whose file never changes, and
+exports `RUSTUP_VERSION` so that rustup installs. A tag mismatch is tampering: never re-pin.
 
 ### Headless Chrome prints nothing under qemu-user
 

@@ -23,6 +23,11 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — rustup-init comes from the pinned rustup tag, not sh.rustup.rs
+
+- The amd64 chain failed in the compiler stage: sh.rustup.rs started serving rustup-init 1.29.4, whose script no longer matched `RUSTUP_INIT_SHA256`, the second such rotation. The new `RUSTUP_VERSION=1.29.3` pin names rust-lang/rustup's immutable tag: `install-rust.sh` fetches `rustup-init.sh` from it, still checked by `RUSTUP_INIT_SHA256` (unchanged), and runs it with `RUSTUP_VERSION` exported so it installs that rustup binary. The runtime preflight hashes the same URL. `bump_versions.py`'s `spec_rustup` moves the pair, and `RUSTUP_INIT_SHA256` leaves the sha-pair exemptions. Cases in `test-verified-installers.sh`, `test-runtime-input-preflight.sh` and `test-bump-versions.sh`, five recipes ([failure](docs/linux-cross-failures.md#rustup-init-script-does-not-match-pinned-rustup_init_sha256)).
+- Not changed: the Windows host lane's `Install-RustToolchain.ps1` still downloads the unversioned `https://win.rustup.rs/x86_64` with only an `MZ` signature check and no hash.
+
 ## 2026-12-17 — A --no-push chain frees each handoff layout once its readers are built
 
 - The amd64 autopilot run died with ENOSPC while exporting android's handoff layout: every earlier stage's layout (base, compiler, sdk, media, about 31 GiB of blobs) was still on disk, and android was written twice, once for its children and once as the runtime lane's artifact. `01-core/cross-handoff-lifetime.sh` derives each layout's readers from the stage graph, removes a layout when its last reader is built, writes no layout that no stage of the run reads, and has the runtime lane read android's one layout. Before a no-push build and before each export, a check sized from the image's blobs refuses cleanly. Suite `test-cross-handoff-lifetime.sh`, ten recipes there and one in `test-cross-oci-handoff.sh` ([lifetime](docs/linux-cross-builds.md#the-handoff-layouts-lifetime)).
