@@ -1,0 +1,26 @@
+[
+ {
+  "id": "masked-decls.verdict-discarded",
+  "target": "linux/scripts/verify_masked_assignments.py",
+  "find": "    return rc",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-prevention-gates.sh",
+  "why": "a masked declaration that is only PRINTED is not a gate; the verdict must reach preflight"
+ },
+ {
+  "id": "masked-decls.substitution-required",
+  "target": "linux/scripts/verify_masked_assignments.py",
+  "find": "            if m and SUBST.search(code):",
+  "replace": "            if m:",
+  "test": "bash linux/scripts/tests/test-prevention-gates.sh",
+  "why": "`local x` with no command substitution masks nothing; flagging it would make the split fix itself an offence"
+ },
+ {
+  "id": "masked-decls.root-argument-is-the-tree",
+  "target": "linux/scripts/verify_masked_assignments.py",
+  "find": "        root = gate_scope.resolve_root(args.root, ROOT)",
+  "replace": "        root = os.path.abspath(ROOT)",
+  "test": "bash linux/scripts/tests/test-masked-assignments.sh",
+  "why": "the argument is the only thing that puts a consumer's tree in front of this gate; ignoring it grades ANTfrastructure -- which is clean and frozen -- and reports that verdict as the consumer's, which is a green run over a tree nobody looked at"
+ }
+]

@@ -1,0 +1,186 @@
+[
+ {
+  "id": "hailo.carrier-home",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "      HOME=\"${carrier}\" cmake \"$@\" || rc=$?",
+  "replace": "      cmake \"$@\" || rc=$?",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the carrier reaches the nested build only through the configure's HOME; without it carry is the uncached build"
+ },
+ {
+  "id": "hailo.carrier-exported-only",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  compgen -e | grep -E -e '^(SCCACHE_",
+  "replace": "  compgen -v | grep -E -e '^(SCCACHE_",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "only EXPORTED cache variables cross: compiler-cache.sh's unexported 10G default must not become the nested server's cap"
+ },
+ {
+  "id": "hailo.carrier-server-address",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "'^(SCCACHE_[A-Z0-9_]+|CCACHE_",
+  "replace": "'^(SCCACHE_DIR|CCACHE_",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the sccache server address must cross env -i, or the nested clients reach no server of this RUN"
+ },
+ {
+  "id": "hailo.carrier-login-file",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "    [ -z \"${login}\" ] || printf '. %q\\n' \"${login}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the nested bash -l still runs the real HOME's login file, as it did before the carrier"
+ },
+ {
+  "id": "hailo.carrier-mirror",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "    [ \"${name}\" = .bash_profile ] || ln -s \"${entry}\" \"${dir}/${name}\" || return 1",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the configure reads the real HOME through the carrier (git config, the CMake package registry)"
+ },
+ {
+  "id": "hailo.carrier-cache-bin",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "    printf 'export PATH=%q:\"${PATH}\"\\n' \"${dir}/.hailo-cache-bin\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the nested client must be the server's own sccache; the clean PATH finds the distro 0.13 first"
+ },
+ {
+  "id": "hailo.channel-guard",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  if grep -Fq -e \"${_HAILO_CLEAN_ENV_CHANNEL}\" \"$1\" 2>/dev/null; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "a HailoRT bump that changes the clean-env channel must stop a carry build, not lose the cache silently"
+ },
+ {
+  "id": "hailo.gate-bypass",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  if [ $((2 * req)) -lt \"${objs}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "a nested build that bypassed the cache (1 request for 200 objects, the as-is number) must fail carry mode"
+ },
+ {
+  "id": "hailo.gate-moved-build",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  if [ -z \"${objs}\" ] || [ \"${objs}\" -eq 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "a nested build that left no .ninja_log moved upstream; the gate must fail instead of passing on nothing"
+ },
+ {
+  "id": "hailo.gate-off-warns",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  if [ \"${mode}\" = off ]; then\n    _hailo_warn \"HAILO_NESTED_CACHE=off",
+  "replace": "  if false; then\n    _hailo_warn \"HAILO_NESTED_CACHE=off",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "HAILO_NESTED_CACHE=off is the build before 2026-09-24: the gate reports it and never fails it"
+ },
+ {
+  "id": "hailo.counters-anchored",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "        /^Compile requests[[:space:]]+[0-9]+[[:space:]]*$/ { r = $NF }",
+  "replace": "        /^Compile requests/ { r = $NF }",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "sccache also prints 'Compile requests executed'; an unanchored match reads that line instead"
+ },
+ {
+  "id": "hailo.pyext-pyinit",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "       | awk '$4 == \"FUNC\" && $7 != \"UND\" && $8 == \"PyInit__pyhailort\" { f = 1 } END { exit !f }'; then",
+  "replace": "       | awk '{ f = 1 } END { exit !f }'; then",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the stub every image shipped exports no PyInit__pyhailort; a check that accepts any symbol table lets it ship again"
+ },
+ {
+  "id": "hailo.pyext-machine",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  if [ \"${machine}\" != \"${want}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "a module built for another arch fails the build"
+ },
+ {
+  "id": "hailo.ipo-patch",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  sed -i -E \"s/^([[:space:]]*set\\(CMAKE_INTERPROCEDURAL_OPTIMIZATION) ${from}\\)/\\1 ${to})/\" \"${file}\" || return 1",
+  "replace": "  true",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "upstream's forced IPO makes GCC emit slim LTO objects that lld links into an empty module"
+ },
+ {
+  "id": "hailo.ipo-upstream-restores",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  if [ \"${mode}\" = upstream ]; then from=FALSE; to=TRUE; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "HAILO_PYHAILORT_IPO=upstream restores upstream's line in the cached source, or the switch back does nothing"
+ },
+ {
+  "id": "hailo.pyext-upstream-warns",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  if [ \"$3\" = upstream ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "HAILO_PYHAILORT_IPO=upstream is the build before 2026-09-24, stub included: it warns and never fails"
+ },
+ {
+  "id": "hailo.knob-nested-values",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "    carry|off) printf '%s' \"${HAILO_NESTED_CACHE:-carry}\" ;;",
+  "replace": "    *) printf '%s' \"${HAILO_NESTED_CACHE:-carry}\" ;;",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "a typo'd HAILO_NESTED_CACHE is rc 2, never a third mode"
+ },
+ {
+  "id": "hailo.knob-ipo-values",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "    off|upstream) printf '%s' \"${HAILO_PYHAILORT_IPO:-off}\" ;;",
+  "replace": "    *) printf '%s' \"${HAILO_PYHAILORT_IPO:-off}\" ;;",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "a typo'd HAILO_PYHAILORT_IPO is rc 2, never a third mode"
+ },
+ {
+  "id": "hailo.off-keeps-home",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  else\n    cmake \"$@\" || rc=$?\n  fi",
+  "replace": "  else\n    HOME=/nonexistent-home cmake \"$@\" || rc=$?\n  fi",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "off, and carry without a launcher, run the configure with the caller's HOME, as before 2026-09-24"
+ },
+ {
+  "id": "hailo.no-launcher-no-carrier",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  if [ \"${mode}\" = carry ] && [ -n \"${launcher}\" ]; then",
+  "replace": "  if [ \"${mode}\" = carry ]; then",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "with no launcher there is nothing to carry: the configure keeps the caller's HOME"
+ },
+ {
+  "id": "hailo.carrier-login-first",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "    [ -z \"${login}\" ] || printf '. %q\\n' \"${login}\"\n    # shellcheck disable=SC2016  # ${PATH} is the nested shell's\n    printf 'export PATH=%q:\"${PATH}\"\\n' \"${dir}/.hailo-cache-bin\"\n    while IFS= read -r v; do printf 'export %s=%q\\n' \"${v}\" \"${!v}\"; done < <(hailo_cache_env_names)\n",
+  "replace": "    # shellcheck disable=SC2016  # ${PATH} is the nested shell's\n    printf 'export PATH=%q:\"${PATH}\"\\n' \"${dir}/.hailo-cache-bin\"\n    while IFS= read -r v; do printf 'export %s=%q\\n' \"${v}\" \"${!v}\"; done < <(hailo_cache_env_names)\n    [ -z \"${login}\" ] || printf '. %q\\n' \"${login}\"\n",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the carrier's exports come after the real login file, so a login file that sets PATH or a cache variable cannot undo them"
+ },
+ {
+  "id": "probe.hailo-archive-verified",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  download_verified_file \"${url}\" \"${sha}\" \"${archive}\" || return 1",
+  "replace": "  download_file \"${url}\" \"${archive}\" || return 1",
+  "test": "bash linux/scripts/tests/test-hailo-source-staging.sh",
+  "why": "all shared archive extraction must verify the supplied source hash"
+ },
+ {
+  "id": "probe.hailo-archive-strip",
+  "target": "linux/scripts/03-media/build/hailo/hailo-build-lib.sh",
+  "find": "  if [ -n \"${strip}\" ]; then args+=(--strip-components=\"${strip}\"); fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-hailo-source-staging.sh",
+  "why": "flat protobuf and libzmq sources retain their requested strip-components layout"
+ }
+]

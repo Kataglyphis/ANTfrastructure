@@ -1,0 +1,26 @@
+[
+ {
+  "id": "windows-lane.authenticode-signer-thumbprint",
+  "target": "windows/scripts/modules/WindowsMsix.Signing.psm1",
+  "find": "  if (-not $signer -or $signer.Thumbprint -ne $expected) {",
+  "replace": "  if (-not $signer) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Common.Tests.ps1",
+  "why": "any signature passes a check that never compares the signer, so a setup signed by someone else would ship"
+ },
+ {
+  "id": "windows-lane.authenticode-status-allowlist",
+  "target": "windows/scripts/modules/WindowsMsix.Signing.psm1",
+  "find": "  if ([string]$signature.Status -notin @('Valid', 'UnknownError', 'NotTrusted')) {",
+  "replace": "  if ([string]$signature.Status -notin @('Valid', 'UnknownError', 'NotTrusted', 'HashMismatch')) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Common.Tests.ps1",
+  "why": "a file changed after signing keeps its signer but breaks the hash; only an untrusted test root may pass"
+ },
+ {
+  "id": "windows-lane.authenticode-require-refuses",
+  "target": "windows/scripts/modules/WindowsMsix.Signing.psm1",
+  "find": "    if ($Require) { throw \"Cannot sign ${Path}: $missing\" }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Common.Tests.ps1",
+  "why": "the !finalize signer runs with -Require, so a missing .pfx must stop makensis instead of shipping unsigned"
+ }
+]

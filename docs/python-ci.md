@@ -533,7 +533,7 @@ DLL-directory shim, has not been run inside `:winamd64` yet.
 **Tests:** `linux/scripts/tests/test-uv-chain-ort.sh` (a real venv plus the real census, with a uv
 stand-in), `windows/scripts/tests/Uv.ChainOrt.Tests.ps1` (including the image's module copy in the
 layout `windows/Dockerfile` builds), and the mutation family `uv-chain-ort` in
-`docs/scripts/mutations.json`.
+`docs/scripts/mutations.d/`.
 
 **On Windows, OpenCV comes from the image too.** PyPI's `cv2.pyd` imports Media Foundation, which
 Server Core lacks, so `import cv2` fails in every `:winamd64` venv. After the ORT reconcile,

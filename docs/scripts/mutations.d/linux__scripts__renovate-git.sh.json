@@ -1,0 +1,18 @@
+[
+ {
+  "id": "probe.renovate-submodule-empty-path",
+  "target": "linux/scripts/renovate-git.sh",
+  "find": "[ -n \"${path}\" ] || continue",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-renovate-git.sh",
+  "why": "empty submodule paths must not reach callbacks"
+ },
+ {
+  "id": "probe.renovate-submodule-context",
+  "target": "linux/scripts/renovate-git.sh",
+  "find": "\"${callback}\" \"${directory}\" \"${name}\" \"${path}\" \"$@\"",
+  "replace": "\"${callback}\" \"${directory}\" \"${name}\" \"${path}\" dropped",
+  "test": "bash linux/scripts/tests/test-renovate-git.sh",
+  "why": "callback context must survive shared iteration"
+ }
+]

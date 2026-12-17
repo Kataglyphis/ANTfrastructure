@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.fixture-portability-onnx-negative",
+  "target": "linux/scripts/tests/test-onnx-native-lifecycle.sh",
+  "find": "t_assert_rc 1 grep -Eq '^collect|^fallback'",
+  "replace": "t_assert_rc 1 rg -q '^collect|^fallback'",
+  "test": "bash linux/scripts/tests/test-fixture-tool-portability.sh",
+  "why": "Every fixture assertion must run on a CI host without optional ripgrep; a missing search tool must not masquerade as a successful negative assertion."
+ }
+]

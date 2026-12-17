@@ -1,0 +1,170 @@
+[
+ {
+  "id": "lib.dartdoc-guides-anchor-kept",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "        path, sep, fragment = href.partition(\"#\")",
+  "replace": "        path, sep, fragment = href, \"\", \"\"",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "an anchored guide link (getting-started.md#known-issues) has no .md suffix as a whole, was left as written and 404ed on the site"
+ },
+ {
+  "id": "lib.dartdoc-guides-guide-by-path",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "        if resolved in self.guide_pages:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "a link to a guide must land on its rendered page, found by the path it resolves to"
+ },
+ {
+  "id": "lib.dartdoc-guides-other-md-to-github",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "        return f\"{self.repo_url}/{kind}/{BRANCH}/{quote(resolved)}\"",
+  "replace": "        return f\"guide-{posixpath.splitext(posixpath.basename(resolved))[0]}.html\"",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "a *.md that is no guide (../AGENTS.md) became guide-AGENTS.html, which nothing renders"
+ },
+ {
+  "id": "lib.dartdoc-guides-submodule-repo",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "            if resolved.startswith(sub + \"/\"):",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "GitHub does not follow a link into a submodule; the file lives in the submodule's own repository"
+ },
+ {
+  "id": "lib.dartdoc-guides-unknown-repo-fails",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "        if not self.repo_url:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "without a repository URL the link would point at a relative /blob/ path that 404s; the render must stop and say so"
+ },
+ {
+  "id": "lib.dartdoc-guides-origin-drops-dot-git",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "    r\"([\\w.-]+/[\\w.-]+?)(?:\\.git)?/?$\"",
+  "replace": "    r\"([\\w.-]+/[\\w.-]+?)/?$\"",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "origin is usually spelled with .git, and a blob URL under <repo>.git is not the repository's page"
+ },
+ {
+  "id": "lib.dartdoc-guides-github-slug",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "    return re.sub(r\"[^\\w\\- ]\", \"\", value.strip().lower()).replace(\" \", \"-\") or \"section\"",
+  "replace": "    return re.sub(r\"[\\s-]+\", \"-\", re.sub(r\"[^a-zA-Z0-9\\s-]\", \"\", value).strip().lower()) or \"section\"",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "anchors are written for GitHub, which keeps one hyphen per space and hyphen; collapsing them misses a heading with a dash"
+ },
+ {
+  "id": "lib.dartdoc-guides-any-repo-path",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "        return f\"{prefix}{links.target(source_rel, path)}{sep}{fragment}{suffix}\"",
+  "replace": "        if not path.endswith(\".md\"):\n            return match.group(0)\n        return f\"{prefix}{links.target(source_rel, path)}{sep}{fragment}{suffix}\"",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "a link to a workflow, a manifest or a hub script stayed relative and was a dead link on the site (13 on OmniAccelerANT's)"
+ },
+ {
+  "id": "lib.dartdoc-guides-folder-is-tree",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "            return \"tree\"",
+  "replace": "            return \"blob\"",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "GitHub shows a folder under /tree/; /blob/ on a folder is a redirect at best"
+ },
+ {
+  "id": "lib.dartdoc-guides-missing-fails",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "        if not kind:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "a link to a file that does not exist would ship as a GitHub 404 that no site gate sees"
+ },
+ {
+  "id": "lib.dartdoc-guides-site-page-kept",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "            if self.site_root and pathlib.Path(self.site_root, unquote(path)).exists():",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "a guide may link a page of the site itself, which is no repository file"
+ },
+ {
+  "id": "lib.dartdoc-guides-scheme-left-alone",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "NOT_A_REPO_PATH = re.compile(r\"^(?:[A-Za-z][A-Za-z0-9+.-]*:|/|#)\")",
+  "replace": "NOT_A_REPO_PATH = re.compile(r\"^(?:https?:|#)\")",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "a mailto: or a site-absolute link would be read as a repository path"
+ },
+ {
+  "id": "lib.dartdoc-guides-empty-submodule",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "            if (resolved + \"/\").startswith(sub + \"/\") and checkout.is_dir() and not any(checkout.iterdir()):",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "a docs build without the submodules checked out would fail on every hub link"
+ },
+ {
+  "id": "lib.dartdoc-guides-submodule-root",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "            if resolved == sub:\n                return f\"{url}/tree/{BRANCH}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "a link to the submodule itself would land on the superproject's gitlink page"
+ },
+ {
+  "id": "lib.dartdoc-guides-render-checks-the-tree",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "submodule_urls(project), project, str(guide_dir))",
+  "replace": "submodule_urls(project))",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "without the project root the render cannot tell a file from a folder or a missing file"
+ },
+ {
+  "id": "lib.dartdoc-guides-rustdoc-beside-shell",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "(guide_dir / f\"guide-{slug}.html\").write_text(page, encoding=\"utf-8\")",
+  "replace": "(root / f\"guide-{slug}.html\").write_text(page, encoding=\"utf-8\")",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "a rustdoc guide at the site root keeps its crate page's ../static.files paths and loads no stylesheet"
+ },
+ {
+  "id": "lib.dartdoc-guides-rustdoc-sidebar-nav",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "        return text if at == -1 else text[: at + len(RUST_SIDEBAR)] + nav_html + text[at + len(RUST_SIDEBAR) :]",
+  "replace": "        return text",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "a guide no page links is a page no reader finds"
+ },
+ {
+  "id": "lib.dartdoc-guides-rustdoc-main-content",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "        page = _splice(page, RUST_MAIN_START, RUST_MAIN_END, main, f\"guide-{slug}.html (main content)\")",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "without the splice every guide page shows the crate's own documentation"
+ },
+ {
+  "id": "lib.dartdoc-guides-rustdoc-subsections",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "        elif level == 3 and sections:",
+  "replace": "        elif level == 4 and sections:",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "the sidebar contents list each section's subsections, as rustdoc's own do"
+ },
+ {
+  "id": "docs-site.dartdoc-guides-jobs-validated",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "or int(value) < 1:",
+  "replace": "or int(value) < 0:",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "DARTDOC_GUIDES_JOBS=0 is a typo, named, not a pool error"
+ },
+ {
+  "id": "docs-site.dartdoc-guides-pool-counts-every-page",
+  "target": "linux/scripts/lib/dartdoc-guides.py",
+  "find": "navigated = sum(nav for nav, _ in marks)",
+  "replace": "navigated = sum(nav for nav, _ in marks[:1])",
+  "test": "bash linux/scripts/tests/test-dartdoc-guides.sh",
+  "why": "the vacuity check counts what every process wrote, not what one did"
+ }
+]

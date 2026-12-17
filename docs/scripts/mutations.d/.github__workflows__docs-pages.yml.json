@@ -1,0 +1,10 @@
+[
+ {
+  "id": "docs-site.docs-pages-publish-on-schedule",
+  "target": ".github/workflows/docs-pages.yml",
+  "find": "      || (github.event_name == 'schedule' && inputs.publish-on-schedule))",
+  "replace": "      )",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "a Pages site must deploy from the nightly run when asked"
+ }
+]

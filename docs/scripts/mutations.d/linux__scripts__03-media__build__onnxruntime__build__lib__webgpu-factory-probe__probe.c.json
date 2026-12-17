@@ -1,0 +1,122 @@
+[
+ {
+  "id": "probe.native-webgpu-legacy",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "if (strcmp(providers[index], PROVIDER) == 0)",
+  "replace": "if (0 && strcmp(providers[index], PROVIDER) == 0)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "A legacy compiled WebGPU provider cannot masquerade as a static plugin."
+ },
+ {
+  "id": "probe.native-webgpu-cpu-baseline",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "if (cpu != 1)",
+  "replace": "if (cpu < 0)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "The compiled-provider baseline must contain exactly one CPU provider."
+ },
+ {
+  "id": "probe.native-webgpu-negative-success",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "if (!status) return error(\"negative control unexpectedly unregistered a factory\");",
+  "replace": "if (!status) return 0;",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "A repeat success cannot prove factory removal."
+ },
+ {
+  "id": "probe.native-webgpu-negative-code",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "probe->api->GetErrorCode(status) != ORT_FAIL",
+  "replace": "0",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "The negative control requires ORT_FAIL, not another error with the same text."
+ },
+ {
+  "id": "probe.native-webgpu-negative-message",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "strcmp(message, MISSING) != 0",
+  "replace": "0",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "Only the exact pinned missing-key text proves absence."
+ },
+ {
+  "id": "probe.native-webgpu-first-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "if (status_error(probe, status, \"first UnregisterExecutionProviderLibrary\")) return 1;",
+  "replace": "(void)status_error(probe, status, \"first UnregisterExecutionProviderLibrary\");",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "Enabled mode requires a successful first unregistration."
+ },
+ {
+  "id": "probe.native-webgpu-registration-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "if (!failed) failed = registration(&probe, enabled);",
+  "replace": "if (!failed && enabled > 100) failed = registration(&probe, enabled);",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "The real native executable must create an owning environment and check its factory."
+ },
+ {
+  "id": "probe.native-webgpu-provider-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "if (!failed) failed = compiled_providers(&probe);",
+  "replace": "if (!failed && enabled > 100) failed = compiled_providers(&probe);",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "The compiled-provider legacy gate must run before environment creation."
+ },
+ {
+  "id": "probe.native-webgpu-status-release",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "  probe->api->ReleaseStatus(status);\n  return failed;",
+  "replace": "  (void)status;\n  return failed;",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "Negative-control statuses must be released."
+ },
+ {
+  "id": "probe.native-webgpu-env-release",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "if (probe->env) probe->api->ReleaseEnv(probe->env);",
+  "replace": "if (probe->env) (void)probe->env;",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "A successful or failed factory probe must release its environment."
+ },
+ {
+  "id": "probe.native-webgpu-close-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "if (probe->library && dlclose(probe->library) != 0) { error(\"dlclose failed\"); failed = 1; }",
+  "replace": "if (probe->library && dlclose(probe->library) != 0) { error(\"dlclose failed\"); }",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "Loader cleanup failure must prevent the success sentinel."
+ },
+ {
+  "id": "probe.native-webgpu-provider-release-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "if (providers && status_error(probe, probe->api->ReleaseAvailableProviders(providers, count), \"ReleaseAvailableProviders\")) failed = 1;",
+  "replace": "if (providers) (void)status_error(probe, probe->api->ReleaseAvailableProviders(providers, count), \"ReleaseAvailableProviders\");",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "Provider-list cleanup failure cannot be hidden by later registration success."
+ },
+ {
+  "id": "probe.native-webgpu-provider-bound",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "count > 1024",
+  "replace": "count > 2048",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "An invalid oversized provider list must be refused before walking or initializing an environment."
+ },
+ {
+  "id": "probe.wasm-webgpu-linked-mode",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "if (enabled != 0 && enabled != 1) return error(\"mode must be zero or one\");",
+  "replace": "if (enabled < 0) return error(\"mode must be zero or one\");",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "The linked entry refuses invalid enabled values instead of treating any nonzero input as ON."
+ },
+ {
+  "id": "probe.wasm-webgpu-flush-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/probe.c",
+  "find": "if (!failed && fflush(stdout) != 0) return error(\"stdout flush failed\");",
+  "replace": "if (!failed) (void)fflush(stdout);",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "A failed real flush cannot be hidden behind a buffered success marker."
+ }
+]

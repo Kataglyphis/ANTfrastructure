@@ -1,0 +1,50 @@
+[
+ {
+  "id": "ci-image-ref.missing-key-is-fatal",
+  "target": "linux/scripts/ci-image-ref.sh",
+  "find": "  if [ -z \"${value}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "a key missing from versions.env must be a hard failure; an empty value composes \":tag\" or \"prefix:\", and an empty image reference reaches docker run as \"run the next argument as an image\" and fails a long way from the cause"
+ },
+ {
+  "id": "ci-image-ref.missing-key-diagnostic-is-not-swallowed",
+  "target": "linux/scripts/ci-image-ref.sh",
+  "find": "    printf 'ci-image-ref.sh: %s is not set in %s\\n' \"${key}\" \"${file}\" >&2",
+  "replace": "    printf 'ci-image-ref.sh: %s is not set in %s\\n' \"${key}\" \"${file}\"",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "the key reader's stdout IS its return value, read inside a command substitution: a diagnostic printed without >&2 is captured into that value instead of reaching the user, so the gate fails in silence with no key named"
+ },
+ {
+  "id": "ci-image-ref.windows-tag-key",
+  "target": "linux/scripts/ci-image-ref.sh",
+  "find": "    windows) tag_key=CI_IMAGE_WINDOWS_TAG ;;",
+  "replace": "    windows) tag_key=CI_IMAGE_LINUX_TAG ;;",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "--windows must resolve the WINDOWS tag; a Linux tag handed to a Windows lane is a valid-looking reference for the wrong operating system, which is the failure verify_ci_image_refs.py's check C exists for"
+ },
+ {
+  "id": "ci-image-ref.windows-arm64-tag-key",
+  "target": "linux/scripts/ci-image-ref.sh",
+  "find": "    windows-arm64) tag_key=CI_IMAGE_WINDOWS_ARM64_TAG ;;",
+  "replace": "    windows-arm64) tag_key=CI_IMAGE_WINDOWS_TAG ;;",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "--windows-arm64 must resolve the cross bundle's OWN key; falling back to the plain Windows tag hands a cross lane an x64 payload, and it links arm64 objects against x64 libraries far from the cause"
+ },
+ {
+  "id": "ci-image-ref.quotes-unwrapped",
+  "target": "linux/scripts/ci-image-ref.sh",
+  "find": "  value=\"${value%\\\"}\"; value=\"${value#\\\"}\"\n  value=\"${value%\\'}\"; value=\"${value#\\'}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "versions.env values may be quoted; a surviving quote reaches docker as data (the class that broke CUDA_ARCHITECTURES) instead of delimiting the value"
+ },
+ {
+  "id": "ci-image-ref.unknown-argument-is-a-usage-error",
+  "target": "linux/scripts/ci-image-ref.sh",
+  "find": "      printf 'ci-image-ref.sh: unknown argument \"%s\" (expected --linux, --windows or --windows-arm64)\\n' \"$1\" >&2\n      return 2",
+  "replace": "      printf 'ci-image-ref.sh: unknown argument \"%s\" (expected --linux, --windows or --windows-arm64)\\n' \"$1\" >&2\n      return 0",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "a typo'd platform flag must be a usage error, not a silent success: returning 0 prints no reference at all and the caller runs docker with an empty image argument"
+ }
+]

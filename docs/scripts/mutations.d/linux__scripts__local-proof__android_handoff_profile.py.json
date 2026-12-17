@@ -1,0 +1,50 @@
+[
+ {
+  "id": "compiler-llvm-tools.android-handoff-stage-and-variant",
+  "target": "linux/scripts/local-proof/android_handoff_profile.py",
+  "find": "assert invocation['stage'] == 'android' and invocation['variant'] == 'rocm', 'Only ordinary ROCm Android is reviewed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-inherited-source-call",
+  "target": "linux/scripts/local-proof/android_handoff_profile.py",
+  "find": "    validate_inherited_source(invocation, parent, media, 'android', 'Media', 'GPU')",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-load-validation",
+  "target": "linux/scripts/local-proof/android_handoff_profile.py",
+  "find": "    validate_android(invocation, parent, media)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-load-media-parent",
+  "target": "linux/scripts/local-proof/android_handoff_profile.py",
+  "find": "'Android', 'Media', load_media, media_layout",
+  "replace": "'Android', 'GPU', load_media, media_layout",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-native-layout-subject",
+  "target": "linux/scripts/local-proof/android_handoff_profile.py",
+  "find": "'Android', 'Media', STATUS, actual_image",
+  "replace": "'Media', 'Media', STATUS, actual_image",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-native-layout-parent",
+  "target": "linux/scripts/local-proof/android_handoff_profile.py",
+  "find": "'Android', 'Media', STATUS, actual_image",
+  "replace": "'Android', 'GPU', STATUS, actual_image",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ }
+]

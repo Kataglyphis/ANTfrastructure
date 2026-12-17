@@ -1,0 +1,250 @@
+[
+ {
+  "id": "cross-build.clang-wrapper-bakes-gcc-toolchain",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": " --gcc-toolchain=${gcc_prefix}",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-clang-cross-wrappers.sh",
+  "why": "this flag in the wrapper's exec line is the entire reason export_clang_gcc_toolchain_env could be deleted (CL3); without it the wrappers fall back to clang's own GCC discovery and nothing points them at the source-built /opt/gcc-$GCC_VERSION"
+ },
+ {
+  "id": "cross-build.clang-wrapper-fixes-the-triple",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "--target=${triplet} ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-clang-cross-wrappers.sh",
+  "why": "a clang-<arch> wrapper without --target is the host compiler wearing a cross name; it compiles and links host objects into a foreign-arch image with no error until runtime"
+ },
+ {
+  "id": "lib.llvm-builder-priority",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "\"${script_dir}/build-clang.sh\" /opt/scripts/toolchain/build-clang.sh",
+  "replace": "/opt/scripts/toolchain/build-clang.sh \"${script_dir}/build-clang.sh\"",
+  "test": "bash linux/scripts/tests/test-llvm-builder-path.sh",
+  "why": "LLVM builder discovery must prefer its sibling script over the installed container fallback."
+ },
+ {
+  "id": "lib.directory-visitor-llvm-deduplication",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "  case \":${_larlp_state}:\" in\n    *\":${dir}:\"*) ;;\n    *) _larlp_state=\"${_larlp_state:+${_larlp_state}:}${dir}\" ;;\n  esac",
+  "replace": "  _larlp_state=\"${_larlp_state:+${_larlp_state}:}${dir}\"",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "LLVM retains exact colon-membership deduplication and first occurrence order."
+ },
+ {
+  "id": "lib.directory-visitor-duplicate-success",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "    *\":${dir}:\"*) ;;",
+  "replace": "    *\":${dir}:\"*) return 1 ;;",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "Skipping an existing LLVM directory succeeds under direct errexit and continues remaining candidates."
+ },
+ {
+  "id": "lib.directory-visitor-llvm-post-loop",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "    \"/usr/${triplet}/lib\"\n\n  printf '%s' \"${path}\"",
+  "replace": "    \"/usr/${triplet}/lib\" || return $?\n\n  printf '%s' \"${path}\"",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "An ignored readonly for-control failure still reaches export or printf when errexit is suppressed."
+ },
+ {
+  "id": "lib.directory-visitor-llvm-readiness",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "  path_require_directory_visitor _llvm_append_runtime_library_path || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "Both callers fail before iteration when their required platform readiness API is absent or incomplete."
+ },
+ {
+  "id": "compiler-llvm-tools.source-prefix-first",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "if [ -e \"${source_prefix}\" ] || [ -L \"${source_prefix}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "An installed pinned source compiler must precede the versioned apt bootstrap."
+ },
+ {
+  "id": "compiler-llvm-tools.incomplete-source-refuses",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "    [ -x \"${candidate}\" ] || return 1",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "A partial native source tree cannot select apt or silently succeed without a compiler."
+ },
+ {
+  "id": "compiler-llvm-tools.source-prefix-is-native",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "source_prefix=\"/opt/llvm-target-$(build_arch_oci)\" || return $?",
+  "replace": "source_prefix=\"/opt/llvm-target-amd64\"",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "ARM64 and RISC-V build hosts must select their own source compiler prefix."
+ },
+ {
+  "id": "compiler-llvm-tools.host-lookup-raw-status",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "source_prefix=\"/opt/llvm-target-$(build_arch_oci)\" || return $?",
+  "replace": "source_prefix=\"/opt/llvm-target-$(build_arch_oci)\"",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "Failed host discovery must not fall through to a bootstrap selection."
+ },
+ {
+  "id": "compiler-llvm-tools.dangling-source-refuses",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "[ -e \"${source_prefix}\" ] || [ -L \"${source_prefix}\" ]",
+  "replace": "[ -e \"${source_prefix}\" ]",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "A dangling source prefix is incomplete rather than permission to borrow apt."
+ },
+ {
+  "id": "compiler-llvm-tools.native-backend-union",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "if [ \"${target}\" != \"${host}\" ]; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "The native host Clang must emit every configured cross target, not only its own machine."
+ },
+ {
+  "id": "compiler-llvm-tools.foreign-backend-stays-narrow",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "if [ \"${target}\" != \"${host}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "Foreign target-native trees keep their own backend instead of rebuilding all host targets."
+ },
+ {
+  "id": "compiler-llvm-tools.native-backends-include-host",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "for target in \"${host}\" \"${backend_targets[@]}\"; do",
+  "replace": "for target in \"${backend_targets[@]}\"; do",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "A cross-only target list must still retain the build host backend."
+ },
+ {
+  "id": "compiler-llvm-tools.native-backends-deduplicate",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "*\";${backend};\"*) ;;",
+  "replace": "__never__) ;;",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "Host inclusion and repeated architecture selections must not duplicate CMake backend names."
+ },
+ {
+  "id": "compiler-llvm-tools.backend-host-raw-status",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "host=\"$(build_arch_oci)\" || return $?",
+  "replace": "host=\"$(build_arch_oci)\"",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "A failed build-host query cannot quietly change native backend selection to the foreign path."
+ },
+ {
+  "id": "compiler-llvm-tools.backend-normalizer-raw-status",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "targets=\"$(arch_list_csv_normalize \"${CROSS_TARGETS:-amd64,arm64,riscv64}\")\" || return $?",
+  "replace": "targets=\"$(arch_list_csv_normalize \"${CROSS_TARGETS:-amd64,arm64,riscv64}\")\"",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "Malformed or failed target normalization must stop before a backend list is emitted."
+ },
+ {
+  "id": "compiler-llvm-tools.backend-mapping-raw-status",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "backend=\"$(llvm_cross_backend \"${target}\")\" || return $?",
+  "replace": "backend=\"$(llvm_cross_backend \"${target}\")\"",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "A failed backend mapping must not become an empty or partial successful list."
+ },
+ {
+  "id": "compiler-llvm-tools.foreign-backend-raw-failure",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "    llvm_cross_backend \"${target}\"\n    return $?",
+  "replace": "    llvm_cross_backend \"${target}\"\n    return 0",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "Foreign backend selection must propagate the actual mapping failure under conditional callers."
+ },
+ {
+  "id": "compiler-llvm-tools.wrappers-after-source-build",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "  install_cross_llvm_runner_tools\n  build_cross_llvm_targets\n  install_cross_clang_wrappers",
+  "replace": "  install_cross_clang_wrappers\n  install_cross_llvm_runner_tools\n  build_cross_llvm_targets",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "A fresh compiler has no native source prefix before the unified build; early wrappers permanently bake the apt bootstrap path."
+ },
+ {
+  "id": "compiler-llvm-tools.source-wrapper-publication",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "  build_cross_llvm_targets\n  install_cross_clang_wrappers",
+  "replace": "  build_cross_llvm_targets",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "The completed source build must publish its selected driver paths into the ordinary architecture wrappers."
+ },
+ {
+  "id": "compiler-llvm-tools.failed-build-stops-wrapper-publication",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "  build_cross_llvm_targets\n  install_cross_clang_wrappers",
+  "replace": "  build_cross_llvm_targets || true\n  install_cross_clang_wrappers",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "A failed source build must retain its raw status and cannot publish a successful-looking cross wrapper."
+ },
+ {
+  "id": "compiler-llvm-tools.wrapper-filesystem-root",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "  sysroot=\"/\"\n",
+  "replace": "  sysroot=\"/usr/${triplet}\"\n",
+  "test": "bash linux/scripts/tests/test-llvm-wrapper-sysroot.sh",
+  "why": "Generated wrappers must not double-root Debian's absolute target linker-script paths."
+ },
+ {
+  "id": "compiler-llvm-tools.wrapper-required-foreign-tree",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "    [ -d \"/usr/${triplet}\" ] || {\n",
+  "replace": "    true || {\n",
+  "test": "bash linux/scripts/tests/test-llvm-wrapper-sysroot.sh",
+  "why": "Absent foreign target files must refuse before either wrapper is written."
+ },
+ {
+  "id": "compiler-llvm-tools.wrapper-native-tree-policy",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "  if [ \"${target_label}\" != \"$(build_arch_oci)\" ]; then\n",
+  "replace": "  if [ \"${target_label}\" = \"$(build_arch_oci)\" ]; then\n",
+  "test": "bash linux/scripts/tests/test-llvm-wrapper-sysroot.sh",
+  "why": "The host target needs no redundant foreign tree, while foreign target trees remain mandatory."
+ },
+ {
+  "id": "compiler-llvm-tools.wrapper-conditional-tree-refusal",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "      die \"Expected cross target tree not found for ${target_label}: /usr/${triplet}\"\n      return 1\n",
+  "replace": "      die \"Expected cross target tree not found for ${target_label}: /usr/${triplet}\"\n",
+  "test": "bash linux/scripts/tests/test-llvm-wrapper-sysroot.sh",
+  "why": "A conditional caller must still refuse absent foreign target files even when die is a returning callback."
+ },
+ {
+  "id": "compiler-llvm-tools.native-AMDGPU-required",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "  printf '%s;AMDGPU' \"${result}\"",
+  "replace": "  printf '%s' \"${result}\"",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "The pinned native host compiler must retain AMDGPU alongside configured CPU targets."
+ },
+ {
+  "id": "compiler-llvm-tools.installed-backend-reuse",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "  llvm_cross_required_backends_available \"${target_label}\" \"${prefix}\" || return 1",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "A CPU-only installed prefix cannot skip rebuilding the required native GPU backend."
+ },
+ {
+  "id": "compiler-llvm-tools.installed-backend-tokens",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "    [[ \" ${actual} \" =~ [[:space:]]${backend}[[:space:]] ]] || return 1",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "Every selected backend needs its own complete token; a substring or another CPU cannot substitute."
+ },
+ {
+  "id": "compiler-llvm-tools.installed-backend-query-failure",
+  "target": "linux/scripts/02-toolchain/llvm.sh",
+  "find": "actual=\"$(llvm_cross_run_binary \"$1\" \"${config}\" --targets-built)\" || return",
+  "replace": "actual=\"$(llvm_cross_run_binary \"$1\" \"${config}\" --targets-built)\"",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "Failed backend queries retain raw status rather than consuming partial output."
+ }
+]

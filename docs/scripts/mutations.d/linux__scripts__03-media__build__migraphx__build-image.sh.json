@@ -1,0 +1,106 @@
+[
+ {
+  "id": "lib.mgx-image-prefix-refusal",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "[[ \"${MIGRAPHX_SOURCE_PREFIX}\" == /opt/rocm/migraphx ]]",
+  "replace": "[[ -n \"${MIGRAPHX_SOURCE_PREFIX}\" ]]",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-prefix-export",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "export MIGRAPHX_SOURCE_PREFIX\n",
+  "replace": ":\n",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-selected-python",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "--python \"${HOST_PYTHON_BIN}\"",
+  "replace": "--python /different/python",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-no-extra-deps",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "--no-deps ",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-exact-pin",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "pybind11==${PY_PYBIND11_VERSION:?missing selected pybind11 pin}",
+  "replace": "pybind11==3.1.0",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-missing-pin",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "${PY_PYBIND11_VERSION:?missing selected pybind11 pin}",
+  "replace": "${PY_PYBIND11_VERSION:-3.1.0}",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-complete-stack",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "bash \"${SCRIPT_DIR}/build-source-stack.sh\" \"$@\"\n",
+  "replace": ":\n",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-publisher",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "publish_rocm_ld_path\n",
+  "replace": ":\n",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-ldconfig",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "ldconfig\n",
+  "replace": ":\n",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-install-fatal",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "uv pip install --python \"${HOST_PYTHON_BIN}\" --no-deps \"pybind11==${PY_PYBIND11_VERSION:?missing selected pybind11 pin}\"",
+  "replace": "uv pip install --python \"${HOST_PYTHON_BIN}\" --no-deps \"pybind11==${PY_PYBIND11_VERSION:?missing selected pybind11 pin}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-load-gate-required",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "\"${HOST_PYTHON_BIN}\" \"${SCRIPT_DIR}/stage-backend-install.py\" verify-loads --prefix \"${MIGRAPHX_SOURCE_PREFIX}\"\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py ImageEntryTests",
+  "why": "The ordinary producer must invoke the preserved load check after publication and ldconfig; child doubles prove wiring and raw failures, not a real image."
+ },
+ {
+  "id": "lib.mgx-image-load-gate-after-ldconfig",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "ldconfig\n\"${HOST_PYTHON_BIN}\" \"${SCRIPT_DIR}/stage-backend-install.py\" verify-loads --prefix \"${MIGRAPHX_SOURCE_PREFIX}\"\n",
+  "replace": "\"${HOST_PYTHON_BIN}\" \"${SCRIPT_DIR}/stage-backend-install.py\" verify-loads --prefix \"${MIGRAPHX_SOURCE_PREFIX}\"\nldconfig\n",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py ImageEntryTests",
+  "why": "The load gate observes the newly published loader configuration and retains fatal ordering; shell fixtures do not prove runtime ABI or inference."
+ },
+ {
+  "id": "lib.mgx-image-load-gate-source-prefix",
+  "target": "linux/scripts/03-media/build/migraphx/build-image.sh",
+  "find": "verify-loads --prefix \"${MIGRAPHX_SOURCE_PREFIX}\"",
+  "replace": "verify-loads --prefix /opt/rocm",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py ImageEntryTests",
+  "why": "The producer checks the actual source installation rather than the retained distro SDK; fixture argument checks are separate from loader selection in an image."
+ }
+]

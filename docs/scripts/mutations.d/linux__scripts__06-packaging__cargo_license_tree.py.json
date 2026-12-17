@@ -1,0 +1,34 @@
+[
+ {
+  "id": "rust.cargo-tree-build-edges",
+  "target": "linux/scripts/06-packaging/cargo_license_tree.py",
+  "find": "\"normal,build\",",
+  "replace": "\"normal\",",
+  "test": "bash linux/scripts/tests/test-cargo-license-tree.sh",
+  "why": "The selected Cargo tree must retain build dependencies and proc macros."
+ },
+ {
+  "id": "rust.cargo-tree-ambiguous-source",
+  "target": "linux/scripts/06-packaging/cargo_license_tree.py",
+  "find": "if len(matches) != 1:",
+  "replace": "if not matches:",
+  "test": "bash linux/scripts/tests/test-cargo-license-tree.sh",
+  "why": "A package name and version must resolve to exactly one metadata source."
+ },
+ {
+  "id": "rust.cargo-tree-root-match",
+  "target": "linux/scripts/06-packaging/cargo_license_tree.py",
+  "find": "if index == 0 and package[\"id\"] != roots[0][\"id\"]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-cargo-license-tree.sh",
+  "why": "The live Cargo tree must start at the requested workspace package."
+ },
+ {
+  "id": "rust.cargo-tree-host-unique",
+  "target": "linux/scripts/06-packaging/cargo_license_tree.py",
+  "find": "or len(hosts) != 1",
+  "replace": "or len(hosts) == 0",
+  "test": "bash linux/scripts/tests/test-cargo-license-tree.sh",
+  "why": "The recorded compiler host must be unambiguous."
+ }
+]

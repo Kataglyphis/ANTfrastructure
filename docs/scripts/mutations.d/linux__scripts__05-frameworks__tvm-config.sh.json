@@ -1,0 +1,42 @@
+[
+ {
+  "id": "sccache.launcher-env-at-every-site",
+  "target": "linux/scripts/05-frameworks/tvm-config.sh",
+  "find": "  compiler_cache_launcher_env || return $?\n  _tvm_launcher=",
+  "replace": "  _tvm_launcher=",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "one owner is only worth something if every resolution site calls it; a site that resolves the launcher without it addresses TCP 4226 exactly as before"
+ },
+ {
+  "id": "lib.tvm-argv-fixture-vulkan-include-order",
+  "target": "linux/scripts/05-frameworks/tvm-config.sh",
+  "find": "-DVulkan_INCLUDE_DIR=\"${4}\"",
+  "replace": "-DVulkan_INCLUDE_DIR=\"${3}\"",
+  "test": "bash linux/scripts/tests/test-tvm-cmake-args.sh",
+  "why": "Shared fixtures retain complete ordered argv and global state assertions, including independent opt-outs and ambient precedence."
+ },
+ {
+  "id": "lib.tvm-argv-fixture-cuda-independent-optout",
+  "target": "linux/scripts/05-frameworks/tvm-config.sh",
+  "find": "${TVM_USE_CUBLAS:-1}",
+  "replace": "${TVM_USE_CUDNN:-1}",
+  "test": "bash linux/scripts/tests/test-tvm-cmake-args.sh",
+  "why": "Shared fixtures retain complete ordered argv and global state assertions, including independent opt-outs and ambient precedence."
+ },
+ {
+  "id": "lib.tvm-argv-fixture-ambient-llvm-order",
+  "target": "linux/scripts/05-frameworks/tvm-config.sh",
+  "find": "${3}${CMAKE_IGNORE_PATH:+;${CMAKE_IGNORE_PATH}}",
+  "replace": "${CMAKE_IGNORE_PATH:+${CMAKE_IGNORE_PATH};}${3}",
+  "test": "bash linux/scripts/tests/test-tvm-cmake-args.sh",
+  "why": "Shared fixtures retain complete ordered argv and global state assertions, including independent opt-outs and ambient precedence."
+ },
+ {
+  "id": "lib.tvm-argv-fixture-qnn-global-export",
+  "target": "linux/scripts/05-frameworks/tvm-config.sh",
+  "find": "TVM_QNN_HOME=\"$(resolve_qnn_sdk)\"",
+  "replace": "local TVM_QNN_HOME=\"$(resolve_qnn_sdk)\"",
+  "test": "bash linux/scripts/tests/test-tvm-cmake-args.sh",
+  "why": "Shared fixtures retain complete ordered argv and global state assertions, including independent opt-outs and ambient precedence."
+ }
+]

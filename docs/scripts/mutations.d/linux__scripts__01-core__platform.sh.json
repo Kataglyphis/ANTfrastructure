@@ -1,0 +1,258 @@
+[
+ {
+  "id": "probe.clang-embedded-metadata-first",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    _ver=\"$( strings \"${_bin}\" 2>/dev/null \\\n        | grep -o",
+  "replace": "    _ver=\"$( printf '' \\\n        | grep -o",
+  "test": "bash linux/scripts/tests/test-clang-embedded-version.sh",
+  "why": "embedded metadata must beat a different runtime-library version without executing the compiler"
+ },
+ {
+  "id": "probe.clang-embedded-epoch",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "| cut -d: -f3 | cut -d~ -f1",
+  "replace": "| cut -d: -f2 | cut -d~ -f1",
+  "test": "bash linux/scripts/tests/test-clang-embedded-version.sh",
+  "why": "the Debian epoch is removed before comparing the pinned compiler version"
+ },
+ {
+  "id": "lib.host-arch-argument-first",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  _platform_arch_or_host \"${1:-${TARGETARCH:-}}\"",
+  "replace": "  _platform_arch_or_host \"${TARGETARCH:-${1:-}}\"",
+  "test": "bash linux/scripts/tests/test-host-arch-resolution.sh",
+  "why": "An explicit target argument must take precedence over the environment architecture."
+ },
+ {
+  "id": "lib.host-arch-build-platform",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    raw=\"${BUILDPLATFORM##*/}\"",
+  "replace": "    raw=\"${TARGETARCH:-}\"",
+  "test": "bash linux/scripts/tests/test-host-arch-resolution.sh",
+  "why": "Build architecture follows BUILDPLATFORM independently of the target architecture."
+ },
+ {
+  "id": "lib.host-arch-uname-fallback",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    raw=\"$(uname -m 2>/dev/null || echo unknown)\"",
+  "replace": "    raw=unknown",
+  "test": "bash linux/scripts/tests/test-host-arch-resolution.sh",
+  "why": "Missing or failed dpkg must fall back to uname while preserving empty and partial probe output."
+ },
+ {
+  "id": "lib.cross-verification-override",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    _rcvt_targets=\"$(cross_effective_targets_raw)\"",
+  "replace": "    _rcvt_targets=\"$3\"",
+  "test": "bash linux/scripts/tests/test-cross-verification-targets.sh",
+  "why": "An available resolver overrides legacy fallback arguments, including an explicitly empty resolved list."
+ },
+ {
+  "id": "lib.cross-verification-normalize",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "if _rcvt_targets=\"$(arch_list_csv_normalize \"${_rcvt_targets}\")\"; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-cross-verification-targets.sh",
+  "why": "Verification dispatch must normalize aliases and reject unsupported lists before invoking per-target checks."
+ },
+ {
+  "id": "lib.cross-verification-resolver-status",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    _rcvt_targets=\"$(cross_effective_targets_raw)\"",
+  "replace": "    _rcvt_targets=\"$(cross_effective_targets_raw || true)\"",
+  "test": "bash linux/scripts/tests/test-cross-verification-targets.sh",
+  "why": "Resolver failures must preserve ordinary errexit even when they produce a partial target list."
+ },
+ {
+  "id": "lib.host-python-pin-precedence",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "for candidate in \"${MEDIA_HOST_PYTHON:-}\" \"${UV_PYTHON:-}\"",
+  "replace": "for candidate in \"${UV_PYTHON:-}\" \"${MEDIA_HOST_PYTHON:-}\"",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "explicit media pins precede uv pins even when both are executable"
+ },
+ {
+  "id": "lib.host-python-pin-executable",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "[ -n \"${candidate}\" ] && [ -x \"${candidate}\" ] || continue",
+  "replace": "[ -n \"${candidate}\" ] && [ -f \"${candidate}\" ] || continue",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "an existing nonexecutable pin must not displace the next executable candidate"
+ },
+ {
+  "id": "lib.host-python-venv-pin",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "\"${VIRTUAL_ENV:+${VIRTUAL_ENV}/bin/python}\"",
+  "replace": "\"${VIRTUAL_ENV:+${VIRTUAL_ENV}/python}\"",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "virtual environments retain the exact executable subpath"
+ },
+ {
+  "id": "lib.host-python-path-precedence",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "command -v python3 2>/dev/null || command -v python 2>/dev/null || return 1",
+  "replace": "command -v python 2>/dev/null || command -v python3 2>/dev/null || return 1",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "PATH fallback prefers python3 and returns its raw command-v path"
+ },
+ {
+  "id": "lib.host-python-platform-guard",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "[ -n \"${_PLATFORM_SH_LOADED:-}\" ] && return 0",
+  "replace": "[ -n \"${_PLATFORM_SH_LOADED:-}\" ] && :",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "an already loaded platform does not overwrite caller selection hooks"
+ },
+ {
+  "id": "lib.host-python-android-raw-newlines",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    if host_python_pinned_path interpreter; then\n      printf '%s' \"${interpreter}\"\n      return",
+  "replace": "    if host_python_pinned_path interpreter; then\n      interpreter=\"$(printf '%s' \"${interpreter}\")\"\n      printf '%s' \"${interpreter}\"\n      return",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "Android explicit pins preserve trailing newline bytes while the canonical derived profile retains legacy capture semantics"
+ },
+ {
+  "id": "lib.host-python-android-printf-status",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    if host_python_pinned_path interpreter; then\n      printf '%s' \"${interpreter}\"\n      return",
+  "replace": "    if host_python_pinned_path interpreter; then\n      printf '%s' \"${interpreter}\"\n      return 0",
+  "test": "bash linux/scripts/tests/test-host-python-pins.sh",
+  "why": "a selected Android pin whose stdout emission fails retains that failure and never falls through to PATH"
+ },
+ {
+  "id": "lib.triplet-query-optional-map",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  if command -v arch_deb_multiarch_triplet_for >/dev/null 2>&1; then\n    arch_deb_multiarch_triplet_for \"$1\" 2>/dev/null || true\n  fi",
+  "replace": "  if command -v arch_deb_multiarch_triplet_for >/dev/null 2>&1; then\n    arch_deb_multiarch_triplet_for \"$1\" 2>/dev/null || true\n  else\n    return 1\n  fi",
+  "test": "bash linux/scripts/tests/test-triplet-query.sh",
+  "why": "An absent architecture mapper remains advisory and leaves each caller free to use its existing fallback."
+ },
+ {
+  "id": "lib.triplet-query-stdout",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    arch_deb_multiarch_triplet_for \"$1\" 2>/dev/null || true",
+  "replace": "    arch_deb_multiarch_triplet_for \"$1\" >/dev/null 2>&1 || true",
+  "test": "bash linux/scripts/tests/test-triplet-query.sh",
+  "why": "Mapper stdout, including partial output on failure, remains available to path and symlink selection."
+ },
+ {
+  "id": "lib.triplet-query-stderr",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    arch_deb_multiarch_triplet_for \"$1\" 2>/dev/null || true",
+  "replace": "    arch_deb_multiarch_triplet_for \"$1\" || true",
+  "test": "bash linux/scripts/tests/test-triplet-query.sh",
+  "why": "Mapper diagnostics remain suppressed while caller diagnostics remain visible."
+ },
+ {
+  "id": "lib.triplet-query-argument",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    arch_deb_multiarch_triplet_for \"$1\" 2>/dev/null || true",
+  "replace": "    arch_deb_multiarch_triplet_for amd64 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-triplet-query.sh",
+  "why": "The optional mapper receives the exact architecture selected by its caller."
+ },
+ {
+  "id": "lib.triplet-query-advisory-status",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    arch_deb_multiarch_triplet_for \"$1\" 2>/dev/null || true",
+  "replace": "    arch_deb_multiarch_triplet_for \"$1\" 2>/dev/null\n    return $?",
+  "test": "bash linux/scripts/tests/test-triplet-query.sh",
+  "why": "A failed mapper still contributes its stdout without making the optional query fail."
+ },
+ {
+  "id": "lib.triplet-query-required-owner",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "deb_multiarch_triplet_best_effort() {\n  if command -v arch_deb_multiarch_triplet_for >/dev/null 2>&1; then\n    arch_deb_multiarch_triplet_for \"$1\" 2>/dev/null || true\n  fi\n  return 0\n}",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-triplet-query.sh",
+  "why": "Both consumers require the shared query export from their existing platform owner."
+ },
+ {
+  "id": "lib.directory-visitor-directory-only",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "path_visit_existing_directories() {\n  local _pved_callback=\"$1\" _pved_state=\"$2\"\n  shift 2\n  for dir in \"$@\"; do\n    [ -d \"${dir}\" ] || continue\n    \"${_pved_callback}\" \"${_pved_state}\" \"${dir}\"\n  done\n  return $?\n}",
+  "replace": "path_visit_existing_directories() {\n  local _pved_callback=\"$1\" _pved_state=\"$2\"\n  shift 2\n  for dir in \"$@\"; do\n    [ -e \"${dir}\" ] || continue\n    \"${_pved_callback}\" \"${_pved_state}\" \"${dir}\"\n  done\n  return $?\n}",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "A regular file is not a runtime library directory, including the final loop entry."
+ },
+ {
+  "id": "lib.directory-visitor-raw-arguments",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "path_visit_existing_directories() {\n  local _pved_callback=\"$1\" _pved_state=\"$2\"\n  shift 2\n  for dir in \"$@\"; do\n    [ -d \"${dir}\" ] || continue\n    \"${_pved_callback}\" \"${_pved_state}\" \"${dir}\"\n  done\n  return $?\n}",
+  "replace": "path_visit_existing_directories() {\n  local _pved_callback=\"$1\" _pved_state=\"$2\"\n  shift 2\n  for dir in $*; do\n    [ -d \"${dir}\" ] || continue\n    \"${_pved_callback}\" \"${_pved_state}\" \"${dir}\"\n  done\n  return $?\n}",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "Quoted candidates preserve empty entries, raw newlines, glob characters and caller IFS semantics."
+ },
+ {
+  "id": "lib.directory-visitor-input-order",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  shift 2\n  for dir in \"$@\"; do",
+  "replace": "  shift 2\n  local -a _bad_order=(\"$@\")\n  for dir in \"${_bad_order[@]:1}\" \"${_bad_order[0]}\"; do",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "Probes and append callbacks retain original input order and the final caller loop slot."
+ },
+ {
+  "id": "lib.directory-visitor-caller-slot",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  local _pved_callback=\"$1\" _pved_state=\"$2\"",
+  "replace": "  local _pved_callback=\"$1\" _pved_state=\"$2\" dir",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "The shared for loop updates the existing caller-owned local or global dir rather than a shadow."
+ },
+ {
+  "id": "lib.directory-visitor-state-binding",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "    \"${_pved_callback}\" \"${_pved_state}\" \"${dir}\"",
+  "replace": "    \"${_pved_callback}\" dir \"${dir}\"",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "Callbacks update the selected accumulation variable without corrupting the loop slot."
+ },
+ {
+  "id": "lib.directory-visitor-required-callback",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  if ! declare -F path_visit_existing_directories \"$1\" >/dev/null; then",
+  "replace": "  if ! declare -F path_visit_existing_directories >/dev/null; then",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "Readiness requires the selected callback as well as the visitor before probing or accumulation."
+ },
+ {
+  "id": "lib.directory-visitor-required-visitor",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  if ! declare -F path_visit_existing_directories \"$1\" >/dev/null; then",
+  "replace": "  if ! declare -F \"$1\" >/dev/null; then",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "A partial platform cannot pass readiness with a callback but no directory visitor."
+ },
+ {
+  "id": "packaging.openblas-runtime-selected",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  openblas_select_openmp || { echo \"ERROR: the +openblas torch would load the pthread OpenBLAS\" >&2; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "CON263: the image keeps Debian's pthread OpenBLAS ahead of the OpenMP one the torch was built for"
+ },
+ {
+  "id": "packaging.openblas-select-verified",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  [ \"$(readlink -f \"${ml}/libopenblas.so.0\")\" = \"$(readlink -f \"${ml}/openblas-openmp/libopenblas.so.0\")\" ] || {\n",
+  "replace": "  true || {\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "an alternatives call that silently did nothing must fail, not leave the pthread build linked"
+ },
+ {
+  "id": "packaging.openblas-runtime-scans-every-dir",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  for dir in \"$@\"; do\n    compgen -G \"${dir}/torch-*+openblas-*.whl\"",
+  "replace": "  for dir in \"${1:-}\"; do\n    compgen -G \"${dir}/torch-*+openblas-*.whl\"",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "only the first wheel store would decide, missing the free-threaded twin"
+ },
+ {
+  "id": "packaging.openblas-runtime-install-checked",
+  "target": "linux/scripts/01-core/platform.sh",
+  "find": "  apt-get install -y --no-install-recommends libopenblas0-openmp || return 1\n",
+  "replace": "  apt-get install -y --no-install-recommends libopenblas0-openmp\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a failed apt install would select nothing and still pass"
+ }
+]

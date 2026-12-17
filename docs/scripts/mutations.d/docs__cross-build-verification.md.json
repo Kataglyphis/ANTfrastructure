@@ -1,0 +1,34 @@
+[
+ {
+  "id": "preflight-slugs.doc-row-missing",
+  "target": "docs/cross-build-verification.md",
+  "find": "| `gate-registry` | `verify_gate_registry.py`",
+  "replace": "| `gate-registryX` | `verify_gate_registry.py`",
+  "test": "bash linux/scripts/tests/test-preflight-slugs.sh",
+  "why": "a slug with no row in the doc table, or a row naming no slug, must fail"
+ },
+ {
+  "id": "doc-numbers.total-re-quoted",
+  "target": "docs/cross-build-verification.md",
+  "find": "CI still run every entry.",
+  "replace": "CI still run all 180 entries.",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "the manifest total has one owner; a second page re-quoting it is exactly how the last three waves went stale"
+ },
+ {
+  "id": "pre-commit.doc-span-fast-slugs",
+  "target": "docs/cross-build-verification.md",
+  "find": "`_FAST_SLUGS` (`:156-159`)",
+  "replace": "`_FAST_SLUGS` (`:156-160`)",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "the _FAST_SLUGS offset quoted in prose is re-derived from the hook, not trusted"
+ },
+ {
+  "id": "pre-commit.doc-span-staged-shell",
+  "target": "docs/cross-build-verification.md",
+  "find": "(`:180-197`, the binary resolved",
+  "replace": "(`:169-185`, the binary resolved",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "the staged-shell block offset quoted in prose is re-derived from the hook, not trusted"
+ }
+]

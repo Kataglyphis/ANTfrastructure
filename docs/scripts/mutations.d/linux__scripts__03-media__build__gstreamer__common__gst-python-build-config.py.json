@@ -1,0 +1,10 @@
+[
+ {
+  "id": "probe.gst-python-headers-required",
+  "target": "linux/scripts/03-media/build/gstreamer/common/gst-python-build-config.py",
+  "find": "if not include_dir.is_dir():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-python-probes.sh",
+  "why": "cross-Python metadata must refuse an include directory that does not exist"
+ }
+]

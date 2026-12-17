@@ -1,0 +1,98 @@
+[
+ {
+  "id": "wheels.ort-census-bytes",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "                if sha256(want) != sha256(have):",
+  "replace": "                if False:",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "PyPI ships the chain's own version too; a same-version foreign build differs only in its bytes"
+ },
+ {
+  "id": "wheels.ort-census-missing",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "                missing.append(rel)",
+  "replace": "                pass",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "a chain file the venv lacks (PyPI's build has no DirectML.dll) must fail, not be skipped"
+ },
+ {
+  "id": "wheels.ort-census-extra",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "    extra = listed(dist) - members",
+  "replace": "    extra = set()",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "a file only the installed copy carries is foreign payload under the chain wheel's name"
+ },
+ {
+  "id": "wheels.ort-census-owner-count",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "        if len(owners) > 1 or (pkg == \"onnxruntime\" and not owners):",
+  "replace": "        if len(owners) > 2 or (pkg == \"onnxruntime\" and not owners):",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "two distributions in one import package is the version-shadow class; exactly one may own it"
+ },
+ {
+  "id": "wheels.ort-census-owner-required",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "        if len(owners) > 1 or (pkg == \"onnxruntime\" and not owners):",
+  "replace": "        if len(owners) > 1:",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "a venv with no onnxruntime at all is not chain-only; an empty census must fail"
+ },
+ {
+  "id": "wheels.ort-census-name-pattern",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "        if (ORT_DIST.match(name) or owns) and key not in found:",
+  "replace": "        if owns and key not in found:",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "an onnxruntime-* dist with its own import package (the PyPI onnxruntime-ep-webgpu) is caught by its name alone"
+ },
+ {
+  "id": "wheels.ort-census-owner-candidacy",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "        if (ORT_DIST.match(name) or owns) and key not in found:",
+  "replace": "        if ORT_DIST.match(name) and key not in found:",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "ORT under an unrelated dist name (ort-nightly) is caught by the import package it writes into"
+ },
+ {
+  "id": "wheels.ort-census-stray",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "    if stray:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "a DLL dropped into onnxruntime/capi by no distribution loads with the package all the same"
+ },
+ {
+  "id": "wheels.ort-census-import-origin",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "    if spec.origin and real(spec.origin) not in owned:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "what `import onnxruntime` actually loads must be the owner's file, not a dist-less copy earlier on sys.path"
+ },
+ {
+  "id": "wheels.ort-census-store-has-ort",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "    if not any(ORT_RUNTIME.match(name) for name, _ in index):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "a store without the chain ORT wheel is the silent-PyPI-fallback precondition; name it"
+ },
+ {
+  "id": "wheels.ort-census-crash-fails",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "        findings, chain = (\n            [f\"the census could not complete: {type(exc).__name__}: {exc!s}\"],\n            [],\n        )",
+  "replace": "        findings, chain = (\n            [],\n            [],\n        )",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "a census that could not look must never print PASS"
+ },
+ {
+  "id": "wheels.ort-census-unexpected-error-fatal",
+  "target": "linux/scripts/03-media/runtime/ort-venv-census.py",
+  "find": "    except CENSUS_FAILURES as exc:",
+  "replace": "    except Exception as exc:",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "only known filesystem and wheel-format failures get a census sentinel; implementation bugs must keep their traceback and fail without a verdict"
+ }
+]

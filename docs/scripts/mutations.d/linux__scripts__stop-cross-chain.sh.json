@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.cli-help-stop-binding",
+  "target": "linux/scripts/stop-cross-chain.sh",
+  "find": "show_usage_and_exit _stop_usage \"$@\"; exit $?",
+  "replace": "show_usage_and_exit usage \"$@\"; exit $?",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "help uses the command binding captured at the original parser declaration phase"
+ },
+ {
+  "id": "lib.cli-help-stop-missing-api",
+  "target": "linux/scripts/stop-cross-chain.sh",
+  "find": "show_usage_and_exit _stop_usage \"$@\"; exit $?",
+  "replace": "show_usage_and_exit _stop_usage \"$@\"",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "a missing shared helper stops a conditional parser before cleanup or container work"
+ },
+ {
+  "id": "lib.cli-help-stop-argument-context",
+  "target": "linux/scripts/stop-cross-chain.sh",
+  "find": "show_usage_and_exit _stop_usage \"$@\"; exit $?",
+  "replace": "show_usage_and_exit _stop_usage; exit $?",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "Command-prefix usage aliases retain the original parser argument context after preceding options were shifted."
+ },
+ {
+  "id": "lib.stop-chain-removes-its-pidfile",
+  "target": "linux/scripts/stop-cross-chain.sh",
+  "find": "_stop_remove_pidfile_if() {",
+  "replace": "_stop_remove_pidfile_if_gone() {",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "a stopped chain's script must exit 0 and drop its pidfile, or the next start sees a stale chain"
+ }
+]

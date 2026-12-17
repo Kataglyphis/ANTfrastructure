@@ -1,0 +1,442 @@
+[
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-01",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert checked_run(['git', '-C', str(source), 'rev-parse', 'HEAD']).stdout.strip() == revision, 'Source revision differs'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Source revision differs"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-02",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert not checked_run(['git', '-C', str(source), 'status', '--porcelain']).stdout.strip(), 'Source must be clean'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Source must be clean"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-03",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert proof['status'] == 'passed-complete-Linux-source-preflight-only' and proof['source_revision'] == revision, 'Complete exact source proof required'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Complete exact source proof required"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-04",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert proof['actual_full_registry_mutations'] == len(registry) == len({row['id'] for row in registry}), 'Full mutation coverage differs'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Full mutation coverage differs"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-05",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert proof['actual_preflight_group_count'] == len(groups) == len(set(groups)) == len(preflight_slugs(source)), 'All preflight groups are required'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: All preflight groups are required"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-06",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert proof['command_exit_status'] == proof['cleanup_exit_status'] == proof['independent_engine_query_exit_status'] == 0, 'Source proof contains a failed command'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Source proof contains a failed command"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-07",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert proof['unit_stopped_after_seal'] and proof['owned_container_absent'], 'Source proof lacks cleanup'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Source proof lacks cleanup"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-08",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert proof['script_suites'] > 0 and proof['script_assertions'] > 0, 'Source proof lacks actual suite accounting'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Source proof lacks actual suite accounting"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-09",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert not {key for key in manager if key.startswith(('CROSS_', 'RUNTIME_', 'ARTIFACT_', 'WRAPPER_', 'TORCH_'))\n                or key in {'ENABLE_AMD', 'ENABLE_NVIDIA', 'ENABLE_DEEPSTREAM', 'DRY_RUN', 'APP_REF', 'ONNX_PACKAGE', 'PYTORCH_EXTRA',\n                           'HOST_PAYLOAD_ARCHES', 'BASE_PARENT_IMAGE', 'BASE_DOCKERFILE_PATH', 'PACKAGE_DOCKERFILE_PATH',\n                           'PACKAGE_DOCKERFILE_TARGET', 'ANCESTRY_STAMP_ENFORCE'}}, 'Ambient build flags must be absent'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Ambient build flags must be absent"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-10",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert checked_run(['systemctl', '--user', 'show', unit, '--property=LoadState', '--value']).stdout.strip() == 'not-found', 'Unit already exists'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Unit already exists"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-11",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert not output.exists(), 'Preserve existing stage output'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Preserve existing stage output"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-12",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert not temporary.exists() and all(not (path / '.git').exists() for path in [temporary, *temporary.parents]), 'Temporary root must be fresh and outside Git'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Temporary root must be fresh and outside Git"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-13",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert not requested.intersection({f\"{row['Repository']}:{row['Tag']}\" for row in inventory}), 'Preserve the existing image alias'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Preserve the existing image alias"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-14",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert not checked_run([engine, 'ps', '--format', '{{.ID}}']).stdout.strip(), 'Another container is running'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Another container is running"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-15",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert not [line for line in processes if re.search(r'(?:nerdctl|buildctl)\\S*\\s+build\\b|build-(?:cross-(?:chain|stage)|runtime-(?:manifest|artifacts))\\.sh', line)], 'Another build is running'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Another build is running"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-16",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert stage in {'sdk', 'gpu', 'media', 'android'} and variant in {'', 'rocm'}, 'Unreviewed stage profile'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Unreviewed stage profile"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-17",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert (stage in {'gpu', 'media', 'android'}) == bool(variant) and (stage == 'sdk' or arch == 'amd64'), 'Unreviewed GPU architecture'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Unreviewed GPU architecture"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-18",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert repo.startswith('ant-local/webgpu-') and ':' not in repo and '@' not in repo, 'Local candidate repository required'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Local candidate repository required"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-19",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert re.fullmatch(r'webgpu-normal-' + stage + '-' + arch + r'-[0-9-]+\\.service', unit), 'Unexpected stage unit'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The synthetic positive and independent refusal controls must fail when the ordinary source, host or stage admission assertion is removed: Unexpected stage unit"
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-shared-20",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    assert required_bytes >= 193273528320 and disk['available_bytes'] >= required_bytes, (\n        f'Selected disk reserve {required_bytes} bytes required; {disk[\"available_bytes\"]} available')",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "Independent stage controls refuse below the shared minimum or selected byte requirement before allocation; no physical peak-disk guarantee."
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-raw-return",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    return result.returncode",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "A failed actual unit launch must remain a failed caller result."
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-raw-receipt",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "record.update(launch_status=result.returncode, stdout=result.stdout, stderr=result.stderr)",
+  "replace": "record.update(launch_status=0, stdout=result.stdout, stderr=result.stderr)",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "The receipt must retain the actual failed launch status independently of the return value."
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-kill-group",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "'-p', 'KillMode=control-group'",
+  "replace": "'-p', 'KillMode=process'",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "Bounded stage cancellation must cover all unit children."
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-no-env-expansion",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "'--no-block', '--expand-environment=no'",
+  "replace": "'--no-block'",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "Systemd argv must retain literal values without a second environment expansion."
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-canonical-tag",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "{'gpu':'cross_gpu_tag', 'sdk':'cross_sdk_tag', 'media':'cross_media_tag', 'android':'cross_android_tag'}[stage]",
+  "replace": "'cross_sdk_tag'",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "GPU admission must use the source's canonical cross-toolchain-rocm tag instead of a second or guessed naming schema."
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-host-delegation",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    temporary = host_admission(unit, output, images or image)",
+  "replace": "    temporary = output.parent / 'temporary'",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "Both normal stage launch paths must delegate to the shared idle-host and collision admission gate before allocation."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-05",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert re.fullmatch(r'webgpu-normal-' + stage + r'-amd64-[0-9-]+\\.service', invocation['unit']), 'Unexpected downstream producer unit'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-06",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert invocation['launch_status'] == 0 and invocation['publication'] is False, 'Successful unpublished downstream launch required'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-07",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert invocation['source_full_preflight_passed'] and invocation['producer_source_unchanged'], 'Downstream source proof was not retained'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-08",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert invocation['parent_' + field] == parent[field], 'Downstream parent identity differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-09",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert invocation['parent_OCI_index_sha256'] == parent['index_sha256'], 'Downstream parent index differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-11",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert repo.startswith('ant-local/webgpu-') and invocation['image'] == repo + suffix, 'Unexpected local downstream image'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-12",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert command[:2] == ['systemd-run', '--user'] and '--expand-environment=no' in command, 'Downstream transport differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-13",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert command[-10:] == ['/bin/bash', str(source / 'linux/scripts/build-cross-stage.sh'), '--stage', stage, '--arch', 'amd64', '--image-repo', repo, '--log-dir', str(output / 'logs')], 'Downstream stage command differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-14",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert command.count('CROSS_VARIANT=rocm') == 1 and command.count('CROSS_' + stage.upper() + '_BASE_CONTEXT=' + parent['context']) == 1, 'Downstream context or variant differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-15",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert references == [expected], 'Downstream parent must use its actual repository and digest'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-profile-16",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert '--push' not in command and '--gates-only' not in command, 'Actual unpublished downstream build required'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-both-wasm-modes",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "        environment += ['ORT_WEB_REQUIRED=1', 'ORT_WASM_WEBGPU_FLAVORS=true']",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "Preserve real ancestry checks, raw failures and required Wasm forwarding; fixtures do not prove image completion or hardware inference."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-stage-domain",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert stage in {'gpu', 'media', 'android'} and invocation['target_arch'] == 'amd64', 'Unreviewed ordinary downstream stage'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-parent-record-domain",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "assert parent_kind in {'SDK', 'GPU', 'Media', 'Android'}, 'Unreviewed downstream parent kind'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-source-record-sha",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "'source_full_preflight_sha256': invocation['source_full_preflight_sha256']",
+  "replace": "'source_full_preflight_sha256': 'wrong'",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-source-record-flags",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "'source_full_preflight_passed': True, 'producer_source_unchanged': True",
+  "replace": "'source_full_preflight_passed': False, 'producer_source_unchanged': False",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-parent-invocation-sha",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "parent_kind + '_invocation_sha256': sha(invocation_path)",
+  "replace": "parent_kind + '_invocation_sha256': sha(proof_path)",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-parent-proof-sha",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "'parent_OCI_proof_sha256': sha(proof_path)",
+  "replace": "'parent_OCI_proof_sha256': sha(invocation_path)",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-android-canonical-tag",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "'android':'cross_android_tag'",
+  "replace": "'android':'cross_media_tag'",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-host-all-three",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "images or image",
+  "replace": "image",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-prepare-call",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "record.update(prepare())",
+  "replace": "record.update({})",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-cleanup-install",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "if cleanup is not None:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-engine-forward",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "engine = engine_path or str(Path.home() / '.local/bin/nerdctl')",
+  "replace": "engine = str(Path.home() / '.local/bin/nerdctl')",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-higher-reserve-refusal",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "disk['available_bytes'] >= required_bytes",
+  "replace": "disk['available_bytes'] >= 193273528320",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The real failed 204-GB admission and one-byte-under boundary must refuse before outputs, preparation and unit start; synthetic budgets do not reserve disk."
+ },
+ {
+  "id": "compiler-llvm-tools.normal-stage-selected-reserve-report",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "    disk['required_bytes'] = required_bytes",
+  "replace": "    disk['required_bytes'] = 193273528320",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The passing-boundary invocation must report the same independent byte requirement actually checked; it proves reporting, not image acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-lane-ambient-tag-isolation",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "['env', '-u', 'ENABLE_AMD', '-u', 'ENABLE_NVIDIA', 'bash', '-euo', 'pipefail', '-c',",
+  "replace": "['bash', '-euo', 'pipefail', '-c',",
+  "test": "bash linux/scripts/tests/test-webgpu-media-lanes.sh",
+  "why": "Actual source command controls reject inherited accelerator selection and missing explicit profiles. No image build or parent/hardware proof."
+ },
+ {
+  "id": "handoff.groups-from-source-slugs",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "len(groups) == len(set(groups)) == len(preflight_slugs(source)), 'All preflight groups are required'",
+  "replace": "len(groups) == len(set(groups)), 'All preflight groups are required'",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "A source proof that skipped a default group must not qualify a stage; the count comes from the source's own KNOWN_SLUGS."
+ },
+ {
+  "id": "handoff.groups-unique",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "len(groups) == len(set(groups)) == len(preflight_slugs(source))",
+  "replace": "len(groups) == len(preflight_slugs(source))",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "A repeated group heading must not stand in for a missing one."
+ },
+ {
+  "id": "handoff.slugs-well-formed",
+  "target": "linux/scripts/local-proof/normal_stage_launch.py",
+  "find": "and len(slugs) == len(set(slugs)), 'Malformed KNOWN_SLUGS'",
+  "replace": ", 'Malformed KNOWN_SLUGS'",
+  "test": "bash linux/scripts/tests/test-normal-stage-launch.sh",
+  "why": "A duplicated slug would inflate the required group count."
+ }
+]

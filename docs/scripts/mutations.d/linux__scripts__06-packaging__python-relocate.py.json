@@ -1,0 +1,74 @@
+[
+ {
+  "id": "python.relocate.interpreter-runpath",
+  "target": "linux/scripts/06-packaging/python-relocate.py",
+  "find": "subprocess.run([args.patchelf, \"--set-rpath\", RUNPATH, str(exe)], check=True)",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "without $ORIGIN/../lib a moved interpreter loads the image's /usr/local libpython through ld.so.conf, or none on a host"
+ },
+ {
+  "id": "python.relocate.sysconfig-rewrite",
+  "target": "linux/scripts/06-packaging/python-relocate.py",
+  "find": "_PREFIX_TOKEN.sub(lambda _m: _sys.base_prefix, _value) if isinstance(_value, str) else _value",
+  "replace": "_value",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "an unrewritten _sysconfigdata points LIBDIR and INCLUDEPY at the build prefix, so builds inside the bundle link the image's tree"
+ },
+ {
+  "id": "python.relocate.drop-system-site",
+  "target": "linux/scripts/06-packaging/python-relocate.py",
+  "find": "return [n for n in names if n != \"README.txt\"]",
+  "replace": "return []",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "the system interpreter's site-packages would travel into every bundle beside the locked wheels"
+ },
+ {
+  "id": "python.relocate.drop-readline",
+  "target": "linux/scripts/06-packaging/python-relocate.py",
+  "find": "return [n for n in names if n.startswith(\"readline.\")]",
+  "replace": "return []",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "the readline binding links GNU readline (GPL-3) into a shipped bundle"
+ },
+ {
+  "id": "python.relocate.check-libpython-origin",
+  "target": "linux/scripts/06-packaging/python-relocate.py",
+  "find": "if not libs or any(not str(lib).startswith(f\"{moved}/\") for lib in libs):",
+  "replace": "if not libs:",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "a moved interpreter that maps the unmoved libpython passes inside the image and fails on a host"
+ },
+ {
+  "id": "python.relocate.check-absolute-runpath",
+  "target": "linux/scripts/06-packaging/python-relocate.py",
+  "find": "if not e.startswith(\"$ORIGIN\")",
+  "replace": "if not e",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "an absolute RUNPATH ties the bundle to a directory that does not exist on the user's host"
+ },
+ {
+  "id": "python.relocate.check-shared-only",
+  "target": "linux/scripts/06-packaging/python-relocate.py",
+  "find": "if not facts[\"shared\"]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "a static interpreter has no libpython to move, and its RUNPATH rewrite proves nothing"
+ },
+ {
+  "id": "packaging.python-relocate-scrub-keeps-build-path",
+  "target": "linux/scripts/06-packaging/python-relocate.py",
+  "find": "        keep = [e for e in entries if e.startswith((\"$ORIGIN\", \"${ORIGIN}\"))]\n",
+  "replace": "        keep = entries\n",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "python-build-standalone's TCL/Tk keep /tools/deps/lib, which ld.so reads before the launcher's path"
+ },
+ {
+  "id": "packaging.python-relocate-scrub-rpath-tag",
+  "target": "linux/scripts/06-packaging/python-relocate.py",
+  "find": "        force = [\"--force-rpath\"] if tag == \"RPATH\" else []\n",
+  "replace": "        force = []\n",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "the kept $ORIGIN entry must stay DT_RPATH, as the download built it"
+ }
+]

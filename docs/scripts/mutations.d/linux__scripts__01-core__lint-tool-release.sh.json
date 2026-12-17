@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lint-tools.bootstrap-path-pin",
+  "target": "linux/scripts/01-core/lint-tool-release.sh",
+  "find": "[ \"$(\"${path_bin}\" --version 2>/dev/null | sed -n 's/^version: //p')\" = \"${!pin_name#v}\" ]",
+  "replace": "[ -n \"${path_bin}\" ]",
+  "test": "bash linux/scripts/tests/test-lint-tool-release.sh",
+  "why": "a PATH shellcheck at any other version counts different warnings than the frozen baseline (CI's apt 0.9.0)"
+ },
+ {
+  "id": "lint-tools.bootstrap-version-required",
+  "target": "linux/scripts/01-core/lint-tool-release.sh",
+  "find": "  [ -n \"${version}\" ] || err \"${pin_name} is not set (tool-pins.env not found?).\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-lint-tool-release.sh",
+  "why": "without the pin the bootstrap builds a URL for version '', and a lint verdict nobody can reproduce is not a gate"
+ },
+ {
+  "id": "lint-tools.bootstrap-checksum-required",
+  "target": "linux/scripts/01-core/lint-tool-release.sh",
+  "find": "  [ -n \"${expected_sha}\" ] || err \"No pinned ${tool} SHA256 for ${asset}; add one to tool-pins.env.\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-lint-tool-release.sh",
+  "why": "downloading a release nobody checksummed is how a lint gate starts running a binary the repo never chose"
+ },
+ {
+  "id": "lint-tools.release-archive-member",
+  "target": "linux/scripts/01-core/lint-tool-release.sh",
+  "find": "member=\"shellcheck-${version}/${binary}\"",
+  "replace": "member=\"${binary}\"",
+  "test": "bash linux/scripts/tests/test-lint-tool-release.sh",
+  "why": "ShellCheck tar archives nest the executable under their version directory"
+ },
+ {
+  "id": "lint-tools.default-cache-not-tmpdir",
+  "target": "linux/scripts/01-core/lint-tool-release.sh",
+  "find": "cache_root=\"${!cache_name:-${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/kataglyphis/lint-tools}/${tool}-${version}\"",
+  "replace": "cache_root=\"${!cache_name:-${TMPDIR:-/tmp}}/${tool}-${version}\"",
+  "test": "bash linux/scripts/tests/test-lint-tool-release.sh",
+  "why": "a fetch into TMPDIR is a scratch leftover that failed three suites on every CI runner without the pinned ShellCheck"
+ }
+]

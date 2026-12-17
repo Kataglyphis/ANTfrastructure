@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.toolchain-downloads-sdk-copy",
+  "target": "linux/Dockerfile.sdk",
+  "find": "    linux/scripts/02-toolchain/bootstrap.sh \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-toolchain-download-loader.sh",
+  "why": "The SDK refreshes the canonical bootstrap beside its current Vulkan helper."
+ },
+ {
+  "id": "lib.guarded-link-sdk-initializer-copy",
+  "target": "linux/Dockerfile.sdk",
+  "find": "    linux/scripts/02-toolchain/bootstrap-import.sh \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "the SDK carries the shared initializer beside its freshly copied bootstrap and Vulkan modules"
+ },
+ {
+  "id": "lib.directory-visitor-sdk-fresh-platform",
+  "target": "linux/Dockerfile.sdk",
+  "find": "COPY --chmod=755 linux/scripts/01-core/platform.sh /opt/scripts/core/platform.sh\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "SDK refreshes the platform owner from the current context alongside its LLVM module."
+ },
+ {
+  "id": "lib.sdk-vulkan-run-mounts-caches",
+  "target": "linux/Dockerfile.sdk",
+  "find": "    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh",
+  "replace": "    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "the Vulkan SDK RUN had no cache mount, so its sccache wrote into a layer that every chain throws away"
+ },
+ {
+  "id": "lib.script-closure-sdk-producer",
+  "target": "linux/Dockerfile.sdk",
+  "find": "COPY --from=sdk-core-scripts /${HUB_SCRIPTS_KEY}/files/ /opt/scripts/",
+  "replace": "COPY --from=unknown-scripts /${HUB_SCRIPTS_KEY}/files/ /opt/scripts/",
+  "test": "bash linux/scripts/tests/test-sudo-policy-closures.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-namespace-sdk-key",
+  "target": "linux/Dockerfile.sdk",
+  "find": "ARG HUB_SCRIPTS_KEY\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ }
+]

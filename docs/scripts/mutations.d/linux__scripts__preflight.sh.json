@@ -1,0 +1,91 @@
+[
+ {
+  "id": "crlf-guard.shebang-attrs-not-asked",
+  "target": "linux/scripts/preflight.sh",
+  "find": "bash linux/scripts/verify-shell-eol.sh . --shebang-attrs",
+  "replace": "bash linux/scripts/verify-shell-eol.sh .",
+  "test": "bash linux/scripts/tests/test-crlf-guard.sh",
+  "why": "a Linux runner checks out LF whatever the attributes, so only the attribute check run by preflight can see an unpinned #! file before a Windows clone breaks"
+ },
+ {
+  "id": "mutations.preflight-callsite-isolated",
+  "target": "linux/scripts/preflight.sh",
+  "find": "docs/scripts/verify_mutations.py",
+  "replace": "docs/scripts/verify_mutations.py --in-place",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
+  "why": "preflight points the gate at the repo buildkit reads as a build context; one flag turns every mutation into an in-place edit of that tree"
+ },
+ {
+  "id": "mutations.preflight-runs-the-gate",
+  "target": "linux/scripts/preflight.sh",
+  "find": "run_check mutations \"mutation gate (can the tests fail?)\" ${PREFLIGHT_PYTHON} docs/scripts/verify_mutations.py",
+  "replace": "run_check mutations \"mutation gate (can the tests fail?)\" true",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
+  "why": "the mutations slug must actually invoke the gate, not a stand-in that always passes"
+ },
+ {
+  "id": "cmake-format.empty-walk-refused",
+  "target": "linux/scripts/preflight.sh",
+  "find": "    if [[ ${#files[@]} -eq 0 ]]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-cmake-format.sh",
+  "why": "a CMake walk that returned nothing is a broken scope/exclude list, not a pass: cmake-format with zero file arguments exits 0 and the gate reports green over nothing",
+  "timeout": 900
+ },
+ {
+  "id": "mutations.ci-shard-passed-through",
+  "target": "linux/scripts/preflight.sh",
+  "find": " \\\n  ${PREFLIGHT_MUTATION_SHARD:+--shard \"${PREFLIGHT_MUTATION_SHARD}\"}",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
+  "why": "without the pass-through every CI mutations job proves the WHOLE manifest, eight times over, into the timeout the split exists to avoid"
+ },
+ {
+  "id": "mutations.ci-costs-passed-through",
+  "target": "linux/scripts/preflight.sh",
+  "find": " \\\n  ${PREFLIGHT_MUTATION_COSTS:+--shard-costs \"${PREFLIGHT_MUTATION_COSTS}\"}",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
+  "why": "without the pass-through the CI jobs plan nothing and prove the round-robin slices, paying every baseline once per shard"
+ },
+ {
+  "id": "cmake-format.runs-first-alone",
+  "target": "linux/scripts/preflight.sh",
+  "find": "PREFLIGHT_FIRST=\"cmake-format\"",
+  "replace": "PREFLIGHT_FIRST=\"\"",
+  "test": "bash linux/scripts/tests/test-preflight-parallel.sh",
+  "why": "cmake-format builds its venv in the tree, so it runs alone, before the walkers start"
+ },
+ {
+  "id": "mutations.runs-last-alone",
+  "target": "linux/scripts/preflight.sh",
+  "find": "PREFLIGHT_LAST=\"mutations\"",
+  "replace": "PREFLIGHT_LAST=\"\"",
+  "test": "bash linux/scripts/tests/test-preflight-parallel.sh",
+  "why": "the mutation gate copies the tree, so it starts only once every other slug has stopped writing"
+ },
+ {
+  "id": "mutations.preflight-never-delegates",
+  "target": "linux/scripts/preflight.sh",
+  "find": "docs/scripts/verify_mutations.py \\\n  ${PREFLIGHT_MUTATION_SHARD:+",
+  "replace": "docs/scripts/verify_mutations.py --delegate-webgpu \\\n  ${PREFLIGHT_MUTATION_SHARD:+",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "preflight is how CI proves every entry; a delegating slug would point the delegation at nothing"
+ },
+ {
+  "id": "cmake-format.uv-missing-refuses-once",
+  "target": "linux/scripts/preflight.sh",
+  "find": "  command -v uv >/dev/null 2>&1 && break\n",
+  "replace": "  break\n",
+  "test": "bash linux/scripts/tests/test-preflight-host-tools.sh",
+  "why": "a user unit without ~/.local/bin failed 31 suites and three gates one by one instead of naming the missing PATH entry once"
+ },
+ {
+  "id": "pester-lane.registered",
+  "target": "linux/scripts/preflight.sh",
+  "find": "run_check pester-lane \"pester windows-lane marker\"",
+  "replace": ": run_check pester-lane \"pester windows-lane marker\"",
+  "test": "bash linux/scripts/tests/test-pester-lane.sh -k wiring",
+  "why": "a gate preflight never runs guards nothing"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "compiler-llvm-tools.android-handoff-entry-kind",
+  "target": "linux/scripts/local-proof/android-oci-handoff.py",
+  "find": "return TRANSPORT['main_for']('android', load_android)",
+  "replace": "return TRANSPORT['main_for']('media', load_android)",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ }
+]

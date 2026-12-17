@@ -1,0 +1,10 @@
+[
+ {
+  "id": "actions.compiler-cache-save-schedule",
+  "target": ".github/actions/compiler-cache-save/action.yml",
+  "find": " || \"${EVENT_NAME}\" == schedule",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-cache-save.sh",
+  "why": "without develop pushes only the nightly run saves the default branch's cache"
+ }
+]

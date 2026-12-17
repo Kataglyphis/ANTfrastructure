@@ -1,0 +1,18 @@
+[
+ {
+  "id": "rocm-stack.windows-gfx-torch-pins-old-direction",
+  "target": "windows/scripts/build/Install-TorchRocm.ps1",
+  "find": "Except([string[]]@($GfxTarget), $RocmGpu)",
+  "replace": "Except($RocmGpu, [string[]]@($GfxTarget))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "requiring device pins for every multiarch GPU fails the rocm torch stage"
+ },
+ {
+  "id": "windows-lane.ft-torch-twin-any-tag",
+  "target": "windows/scripts/build/Install-TorchRocm.ps1",
+  "find": "-cp(\\d+)-cp\\1t-win_amd64\\.whl$'",
+  "replace": "-cp(\\d+)-cp\\1t?-win_amd64\\.whl$'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
+  "why": "a GIL torch wheel is stored as the free-threaded twin"
+ }
+]

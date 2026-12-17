@@ -1,0 +1,10 @@
+[
+ {
+  "id": "renovate.quality-twins-are-gated-together",
+  "target": ".github/renovate.json",
+  "find": "      \"matchDepNames\": [\"ruff\", \"ty\"],\n",
+  "replace": "      \"matchDepNames\": [\"ruff\"],\n",
+  "test": "bash linux/scripts/tests/test-renovate-annotations.sh",
+  "why": "an apply moved ty in quality/pyproject.toml while TY_VERSION waited for approval, and python-static refused the split pair"
+ }
+]

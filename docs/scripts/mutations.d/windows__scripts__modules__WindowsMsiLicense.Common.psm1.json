@@ -1,0 +1,130 @@
+[
+ {
+  "id": "windows-lane.msi-license-unique",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    if ($matchingRows.Count -ne 1) { throw \"MSI file name '$FileName' matched $($matchingRows.Count) rows; expected exactly one\" }",
+  "replace": "    if ($matchingRows.Count -eq 0) { throw \"MSI file name '$FileName' matched $($matchingRows.Count) rows; expected exactly one\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-license-mutation.json",
+  "why": "An ambiguous MSI filename must fail instead of choosing one row."
+ },
+ {
+  "id": "windows-lane.msi-license-long-name",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "        $names = @([string]$_.FileName -split '\\|', 2)",
+  "replace": "        $names = @([string]$_.FileName)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-license-mutation.json",
+  "why": "Short and long names must both match exactly."
+ },
+ {
+  "id": "windows-lane.msi-license-identifier",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    if ($Id -notmatch '^[A-Za-z_][A-Za-z0-9_.]*$') { throw \"invalid MSI file identifier: $Id\" }",
+  "replace": "    $null = $Id",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-license-mutation.json",
+  "why": "MSI identifiers may not become wildcard patterns."
+ },
+ {
+  "id": "windows-lane.msi-license-verdict",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    if ($LASTEXITCODE -ne 0) { throw \"package license verification failed for '$Pattern' (exit $LASTEXITCODE)\" }",
+  "replace": "    $null = $LASTEXITCODE",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-license-mutation.json",
+  "why": "The shared verifier's nonzero status must fail the package."
+ },
+ {
+  "id": "windows-lane.msi-license-dynamic-id",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    $id = Get-MsiLicenseFileId -Path $Path -FileName $FileName",
+  "replace": "    $id = 'payloadFile109'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-license-mutation.json",
+  "why": "The cabinet identifier must come from this MSI, never a release-specific number."
+ },
+ {
+  "id": "windows-lane.wix-license-source-unique",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    if ($matched.Count -ne 1) { throw \"WiX source '$source' matched $($matched.Count) files; expected exactly one\" }",
+  "replace": "    if ($matched.Count -eq 0) { throw \"WiX source '$source' matched $($matched.Count) files; expected exactly one\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-license-mutation.json",
+  "why": "Reject duplicate source matches."
+ },
+ {
+  "id": "windows-lane.wix-license-source-absolute",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "        [IO.Path]::IsPathFullyQualified($candidate) -and\n            [string]::Equals([IO.Path]::GetFullPath($candidate), $source, [StringComparison]::OrdinalIgnoreCase)",
+  "replace": "        [IO.Path]::GetFileName($candidate) -eq [IO.Path]::GetFileName($source)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-license-mutation.json",
+  "why": "Only absolute exact source paths can select a package entry."
+ },
+ {
+  "id": "windows-lane.wix-license-dtd",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    $document = Read-SafeXmlDocument -Path $wix -DtdPolicy Prohibit",
+  "replace": "    $document = Read-SafeXmlDocument -Path $wix -DtdPolicy Ignore",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-license-mutation.json",
+  "why": "Prohibit DTDs in WiX source."
+ },
+ {
+  "id": "package.msi-map-pattern",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    if ([IO.Path]::GetExtension($Path) -ieq '.msi') { $Pattern = Get-MsiCabinetPattern -Path $Path -FileId $Pattern }",
+  "replace": "    $null = $Pattern",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-media-mutation.json",
+  "why": "Preserve fail-closed File/Media cabinet selection and actual payload verification."
+ },
+ {
+  "id": "package.msi-media-selection",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    $eligible = @($Media | Where-Object { [int]$_.LastSequence -ge [int]$file[0].Sequence } | Sort-Object DiskId)",
+  "replace": "    $eligible = @($Media | Where-Object { [int]$_.LastSequence -ge [int]$file[0].Sequence } | Sort-Object DiskId -Descending)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-media-mutation.json",
+  "why": "Preserve fail-closed File/Media cabinet selection and actual payload verification."
+ },
+ {
+  "id": "package.msi-media-ambiguous",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "        if ([int]$row.DiskId -le $previousDisk -or [int]$row.LastSequence -le $previousSequence) { throw 'MSI media boundaries are ambiguous or unordered' }",
+  "replace": "        $null = $row",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-media-mutation.json",
+  "why": "Preserve fail-closed File/Media cabinet selection and actual payload verification."
+ },
+ {
+  "id": "package.msi-embedded-only",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "    if ($cabinet -notmatch '^#[^\\\\/:*?\\[\\]\\x00-\\x1f]+\\.cab$') { throw \"MSI media is not a safe embedded cabinet: $cabinet\" }",
+  "replace": "    $null = $cabinet",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msi.LicenseMapping.Tests.ps1 -ResultFile logs/code-quality/msi-media-mutation.json",
+  "why": "Preserve fail-closed File/Media cabinet selection and actual payload verification."
+ },
+ {
+  "id": "windows-lane.nsis-header-aligned",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "$offset += 512",
+  "replace": "$offset += 4",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.PackageGates.Tests.ps1",
+  "why": "Only a 512-byte-aligned first header makes a file an NSIS setup."
+ },
+ {
+  "id": "windows-lane.nsis-listing-internals",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "Where-Object { -not $_.StartsWith('$') })",
+  "replace": "Where-Object { $true })",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.PackageGates.Tests.ps1",
+  "why": "The setup listing leaves installer-internal entries out."
+ },
+ {
+  "id": "windows-lane.nsis-listing-duplicates",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "if ($repeated) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.PackageGates.Tests.ps1",
+  "why": "The setup listing refuses one path in two cases."
+ },
+ {
+  "id": "windows-lane.nsis-listing-exit",
+  "target": "windows/scripts/modules/WindowsMsiLicense.Common.psm1",
+  "find": "if ($LASTEXITCODE) { throw \"7-Zip cannot read",
+  "replace": "if ($false) { throw \"7-Zip cannot read",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.PackageGates.Tests.ps1",
+  "why": "A failed 7-Zip listing stops the gate instead of returning an empty setup."
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "renovate.entrypoint-invalid-wrapper-executed",
+  "target": "linux/scripts/verify_renovate_entrypoint.py",
+  "find": "    if not errors:\n        errors.extend(help_errors(root, wrapper))",
+  "replace": "    if not syntax.returncode:\n        errors.extend(help_errors(root, wrapper))",
+  "test": "bash linux/scripts/tests/test-renovate-entrypoint.sh",
+  "why": "A wrapper already rejected for missing delegation arguments must never execute; dropping help could start a live dependency lookup."
+ }
+]

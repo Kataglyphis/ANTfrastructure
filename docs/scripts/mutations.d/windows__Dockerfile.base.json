@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.bind-target-base-lacks",
+  "target": "windows/Dockerfile.base",
+  "find": "     windows\\scripts\\modules\\WindowsContainerImage.Common.psm1 `",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/bind-target-base-lacks.json",
+  "why": "the nvidia sdk bind-mounted a module base lacked, and the directory it left made the final module COPY fail after five hours of chain"
+ },
+ {
+  "id": "windows-lane.scoop-pin-arg-declared",
+  "target": "windows/Dockerfile.base",
+  "find": "ARG GAWK_WINDOWS_LIBGCC_SHA256=27f7a72e1aa5d0bb894f84aa62da0200b3a4a334e85457bb1961fc341290f833\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "the scoop RUN never sees that SHA256, so gawk's install fails on an empty pin"
+ },
+ {
+  "id": "windows-lane.base-scoop-run-without-mirror",
+  "target": "windows/Dockerfile.base",
+  "find": "--mount=type=secret,id=asset_mirror_url,env=KATAGLYPHIS_ASSET_MIRROR_URL ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "the scoop RUN never sees the mirror and always pulls slproweb's throttled installers"
+ }
+]

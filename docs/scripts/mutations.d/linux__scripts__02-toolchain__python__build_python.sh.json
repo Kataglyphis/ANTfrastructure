@@ -1,0 +1,90 @@
+[
+ {
+  "id": "python.dynload-audit-derives-its-list",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "  done < <(cpython_ext_modules)",
+  "replace": "  done < <(printf '%s\\n' zlib _bz2)",
+  "test": "bash linux/scripts/tests/test-cpython-ext-table.sh",
+  "why": "the lib-dynload audit must read the table, never a second list of its own -- the desync CL2 exists for"
+ },
+ {
+  "id": "python.host-apt-source-keeps-security",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "      \"${_host_url}\" \"${_codename}\" \"${_build_arch}\" 1",
+  "replace": "      \"${_host_url}\" \"${_codename}\" \"${_build_arch}\" 0",
+  "test": "bash linux/scripts/tests/test-mirror-consistency.sh",
+  "why": "this is the compiler-stage host stanza that cost riscv64 its Qt6: amd64 without -security stranded libcurl3t64-gnutls one version behind ports and broke Multi-Arch:same co-installation"
+ },
+ {
+  "id": "python.free-threaded-disable-gil",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "      PY_CONFIGURE_EXTRA=( --disable-gil \"LDFLAGS_NODIST=-Wl,-rpath,${PYTHON_FT_PREFIX}/lib\" )",
+  "replace": "      PY_CONFIGURE_EXTRA=( \"LDFLAGS_NODIST=-Wl,-rpath,${PYTHON_FT_PREFIX}/lib\" )",
+  "test": "bash linux/scripts/tests/test-build-python-variants.sh",
+  "why": "without --disable-gil the second pass builds a GIL CPython under the twin's prefix, and every 3.14t leg tests nothing free-threaded"
+ },
+ {
+  "id": "python.free-threaded-audit-ships-its-stdlib",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "    _critical_exts+=(_ssl _hashlib _sqlite3 zlib _bz2 _lzma _ctypes)",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-build-python-variants.sh",
+  "why": "the cross-built free-threaded tree ships as the arm64/riscv64 runtime interpreter; a _ctypes or _ssl that make -k skipped must stop the toolchain stage, not a consumer's leg"
+ },
+ {
+  "id": "python.free-threaded-stage-keeps-gil-names",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "  if [ \"${PY_VARIANT}\" = gil ]; then\n    if [ -x \"${prefix}/bin/python${python_mm}\" ]; then",
+  "replace": "  if true; then\n    if [ -x \"${prefix}/bin/python${python_mm}\" ]; then",
+  "test": "bash linux/scripts/tests/test-build-python-variants.sh",
+  "why": "python3 and python3.pc mean the GIL build; a free-threaded stage that claims them hands every pkg-config python3 consumer the t ABI"
+ },
+ {
+  "id": "python.free-threaded-native-stages-build-arch",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "    if [ \"${PY_VARIANT}\" = freethreaded ]; then\n      rm -rf \"${PY_STAGE_ROOT}\"",
+  "replace": "    if false; then\n      rm -rf \"${PY_STAGE_ROOT}\"",
+  "test": "bash linux/scripts/tests/test-build-python-variants.sh",
+  "why": "Dockerfile.package COPYs /opt/python-cross-ft/<arch> in both build modes; a native artifact that stages nothing fails that COPY"
+ },
+ {
+  "id": "python.sysconfig-call-site-drops-the-scrub",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "python_scrub_sysconfig_cache \"${PY_PREFIX}/lib/python${PY_LDVERSION}\"",
+  "replace": ": \"${PY_PREFIX}/lib/python${PY_LDVERSION}\"",
+  "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
+  "why": "the native install must scrub before it gates; a build that skips the scrub ships the launcher"
+ },
+ {
+  "id": "python.sysconfig-call-site-drops-the-gate",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "python_verify_sysconfig_clean ",
+  "replace": ": ",
+  "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
+  "why": "the build must fail loudly when a cache name survives the scrub, so the gate runs in the native install"
+ },
+ {
+  "id": "python.cross-apt-index-decides-the-update",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "  if _python_cross_has_apt_index \"${target_arch}\"; then return 0; fi\n",
+  "replace": "  if [ -n \"${_target_url:-}\" ] || [ -f \"${_target_file}\" ]; then return 0; fi\n",
+  "test": "bash linux/scripts/tests/test-python-cross-apt-index.sh",
+  "why": "a sources file that outlived a wiped lists dir leaves every target package unknown, the compiler stage's failure"
+ },
+ {
+  "id": "python.cross-apt-index-present-skips-update",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "  if _python_cross_has_apt_index \"${target_arch}\"; then return 0; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-cross-apt-index.sh",
+  "why": "an update per target costs a full index fetch when the index is already there"
+ },
+ {
+  "id": "python.cross-apt-index-matches-the-target-arch",
+  "target": "linux/scripts/02-toolchain/python/build_python.sh",
+  "find": "/*_binary-${1}_Packages*\"",
+  "replace": "/*_binary-*_Packages*\"",
+  "test": "bash linux/scripts/tests/test-python-cross-apt-index.sh",
+  "why": "the host arch's index is no index for the target, so it must not skip the update"
+ }
+]

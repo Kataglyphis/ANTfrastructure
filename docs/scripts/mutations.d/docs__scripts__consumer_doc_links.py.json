@@ -1,0 +1,10 @@
+[
+ {
+  "id": "doc-links.consumer-broken-link-never-recorded",
+  "target": "docs/scripts/consumer_doc_links.py",
+  "find": "            targets -= bad\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "recording a link that is already broken would turn the hub gate red for a defect that lives in the consumer"
+ }
+]

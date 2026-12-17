@@ -1,0 +1,26 @@
+[
+ {
+  "id": "packaging.project-license-rejects-empty",
+  "target": "linux/scripts/lib/app-packaging-license.sh",
+  "find": "  if [[ ! -f \"$source\" || ! -s \"$source\" || ! -r \"$source\" ]] || ! LC_ALL=C grep -q '[^[:space:]]' \"$source\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "A missing, empty or whitespace-only project license must fail."
+ },
+ {
+  "id": "packaging.project-license-staging",
+  "target": "linux/scripts/lib/app-packaging-license.sh",
+  "find": "  install -m 0644 \"$source\" \"$destination/LICENSE\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "Staging must copy source license bytes."
+ },
+ {
+  "id": "lib.app-packaging-license-bootstrap",
+  "target": "linux/scripts/lib/app-packaging-license.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/log-bootstrap.sh\" || return $?",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-lib-modules.sh",
+  "why": "The shared license module must import the common logging bootstrap."
+ }
+]

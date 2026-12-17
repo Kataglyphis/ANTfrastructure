@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.locked-files-digest",
+  "target": "shared/python/verify_locked_files.py",
+  "find": "not api[\"matches\"](path, expected[name])",
+  "replace": "False",
+  "test": "python3 shared/python/tests/test_verify_locked_files.py",
+  "why": "model files and notices must match their locked digests"
+ }
+]

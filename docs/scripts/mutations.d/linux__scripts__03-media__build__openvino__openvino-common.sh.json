@@ -1,0 +1,82 @@
+[
+ {
+  "id": "intel-gpu.openvino-system-tbb",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "-DENABLE_SYSTEM_TBB=ON",
+  "replace": "-DENABLE_SYSTEM_TBB=OFF",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "OpenVINO's own TBB is a prebuilt download at configure time, unpinned"
+ },
+ {
+  "id": "intel-gpu.openvino-no-prebuilt-npu-compiler",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "-DENABLE_INTEL_NPU_COMPILER=OFF",
+  "replace": "-DENABLE_INTEL_NPU_COMPILER=ON",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the plugin's compiler switch fetches a prebuilt compiler; the image's comes from the pinned driver"
+ },
+ {
+  "id": "intel-gpu.openvino-fetch-disconnected",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+  "replace": "-DFETCHCONTENT_FULLY_DISCONNECTED=OFF",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "a connected FetchContent pulls unpinned sources past the submodule pins"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-plugin-on",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "-DENABLE_INTEL_NPU=ON",
+  "replace": "-DENABLE_INTEL_NPU=OFF",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the owner's machine has an NPU; the plugin is the reason the driver ships"
+ },
+ {
+  "id": "intel-gpu.openvino-commit-full",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "pin_format_ok OPENVINO_COMMIT '^[0-9a-f]{40}$'",
+  "replace": "pin_format_ok OPENVINO_COMMIT '^[0-9a-f]+$'",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "an abbreviated commit is a guess, not a pin"
+ },
+ {
+  "id": "intel-gpu.openvino-head-is-pin",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "[ \"${head}\" = \"$2\" ] ||",
+  "replace": "[ -n \"${head}\" ] ||",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "a fetch that served another commit must not build"
+ },
+ {
+  "id": "intel-gpu.openvino-version-checked",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "grep -Fx \"Version: ${OPENVINO_VERSION}\"",
+  "replace": "grep -F \"Version: \"",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "an install that reports another version is a stale cache, not the pin"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-plugin-required",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": " \"${lib}/libopenvino_intel_npu_plugin.so\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "a lost NPU plugin would ship a driver nothing loads"
+ },
+ {
+  "id": "intel-gpu.openvino-pc-libs-installed",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "  openvino_pc_libs_ok \"${prefix}\" || rc=1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "an openvino.pc that links a library the prefix never installed breaks FFmpeg's link check after hours of build"
+ },
+ {
+  "id": "intel-gpu.openvino-jax-off",
+  "target": "linux/scripts/03-media/build/openvino/openvino-common.sh",
+  "find": "-DENABLE_OV_JAX_FRONTEND=OFF ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "without Python, 2026.5.0 names the JAX frontend in openvino.pc but never installs it"
+ }
+]

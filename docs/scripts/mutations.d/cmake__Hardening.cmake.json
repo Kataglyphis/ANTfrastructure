@@ -1,0 +1,82 @@
+[
+ {
+  "id": "cmake-arch.cetcompat-unconditional",
+  "target": "cmake/Hardening.cmake",
+  "find": "    if(NOT\n       CMAKE_SYSTEM_PROCESSOR\n       MATCHES\n       \"^([Aa][Rr][Mm]64|aarch64)$\")\n      list(APPEND NEW_LINK_OPTIONS /CETCOMPAT)\n    endif()\n",
+  "replace": "    list(APPEND NEW_LINK_OPTIONS /CETCOMPAT)\n",
+  "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
+  "why": "an ARM64 cross build links with /CETCOMPAT, which the ARM64 linker refuses"
+ },
+ {
+  "id": "cmake-arch.cetcompat-dropped-on-x64",
+  "target": "cmake/Hardening.cmake",
+  "find": "      list(APPEND NEW_LINK_OPTIONS /CETCOMPAT)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
+  "why": "x64 binaries silently lose CET shadow-stack compatibility"
+ },
+ {
+  "id": "cmake-arch.cetcompat-arm64-spellings",
+  "target": "cmake/Hardening.cmake",
+  "find": "\"^([Aa][Rr][Mm]64|aarch64)$\"",
+  "replace": "\"^ARM64$\"",
+  "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
+  "why": "a host that spells its processor arm64 or aarch64 would get /CETCOMPAT"
+ },
+ {
+  "id": "cmake-arch.cfg-bit-linked",
+  "target": "cmake/Hardening.cmake",
+  "find": "      /DYNAMICBASE\n      /guard:cf)",
+  "replace": "      /DYNAMICBASE)",
+  "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
+  "why": "without the linker's /guard:cf a Windows image carries no CFG bit, however the code was compiled"
+ },
+ {
+  "id": "cmake-arch.linux-relro-now-linked",
+  "target": "cmake/Hardening.cmake",
+  "find": "        -Wl,-z,relro\n        -Wl,-z,now)",
+  "replace": "        -Wl,-z,relro)",
+  "test": "bash linux/scripts/tests/test-cmake-hardening-linux.sh",
+  "why": "without -z now a Linux image binds lazily and keeps its GOT writable (CON294)"
+ },
+ {
+  "id": "cmake-arch.linux-pie",
+  "target": "cmake/Hardening.cmake",
+  "find": "      set(CMAKE_POSITION_INDEPENDENT_CODE ON)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-hardening-linux.sh",
+  "why": "a Linux executable without PIE loads at a fixed address"
+ },
+ {
+  "id": "cmake-arch.linux-flags-linux-only",
+  "target": "cmake/Hardening.cmake",
+  "find": "    if(CMAKE_SYSTEM_NAME STREQUAL \"Linux\")\n      get_property(_hardening_languages",
+  "replace": "    if(TRUE)\n      get_property(_hardening_languages",
+  "test": "bash linux/scripts/tests/test-cmake-hardening-linux.sh",
+  "why": "ld64 knows no -z relro: an Apple link must not get the Linux flags"
+ },
+ {
+  "id": "cmake-arch.global-link-flags-joined",
+  "target": "cmake/Hardening.cmake",
+  "find": "    set(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} ${_hardening_link_flags}\")",
+  "replace": "    set(CMAKE_EXE_LINKER_FLAGS \"${CMAKE_EXE_LINKER_FLAGS} ${NEW_LINK_OPTIONS}\")",
+  "test": "bash linux/scripts/tests/test-cmake-hardening-linux.sh",
+  "why": "a list's semicolons in the global linker flags end the link command line"
+ },
+ {
+  "id": "cmake-arch.linux-pie-on-the-target",
+  "target": "cmake/Hardening.cmake",
+  "find": "        set_property(TARGET ${target} PROPERTY POSITION_INDEPENDENT_CODE ON)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-hardening-linux.sh",
+  "why": "hardened from a function, a real target got no PIE: the variable never left that function"
+ },
+ {
+  "id": "cmake-arch.linux-lost-pie-warns",
+  "target": "cmake/Hardening.cmake",
+  "find": "      elseif(CMAKE_CURRENT_FUNCTION)\n",
+  "replace": "      elseif(FALSE)\n",
+  "test": "bash linux/scripts/tests/test-cmake-hardening-linux.sh",
+  "why": "an INTERFACE target hardened from a function loses its PIE, and nothing said so"
+ }
+]

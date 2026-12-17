@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.bump-scoop-sha-audit",
+  "target": "docs/scripts/bump_audit.py",
+  "find": "elif f'\"{key}\"' in src or key in scoop_sha:",
+  "replace": "elif f'\"{key}\"' in src:",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "the SHA-pair audit reports every scoop pin's SHA256 as unspecced"
+ }
+]

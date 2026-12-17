@@ -1,0 +1,154 @@
+[
+ {
+  "id": "probe.native-nonok-zero-fails",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "\"${tag} OK:\"*) pass",
+  "replace": "\"${tag} \"*) pass",
+  "test": "bash linux/scripts/tests/test-runtime-probe-verdicts.sh",
+  "why": "a zero process status cannot turn FAIL, SKIP or ABSENT into a successful native probe"
+ },
+ {
+  "id": "probe.native-absence-policy",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "genai) echo \"  SKIP: onnxruntime_genai",
+  "replace": "genai) fail \"  SKIP: onnxruntime_genai",
+  "test": "bash linux/scripts/tests/test-runtime-probe-verdicts.sh",
+  "why": "GenAI absence remains owned by architecture parity rather than the functional probe"
+ },
+ {
+  "id": "lib.genai-smoke-tiny-handed-in",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "\"$(smoke_genai_py)\" -e \"GENAI_TINY_MODEL_PY=${tiny_src}\" \\",
+  "replace": "\"$(smoke_genai_py)\" \\",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "without the generator in the container tier 4 falls back to UNPROVEN on every arch"
+ },
+ {
+  "id": "lib.genai-smoke-tiny-missing-fails",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "else fail \"no tiny GenAI model generator at ${tiny_py}\"; fi\n    out=\"$(",
+  "replace": "else :; fi\n    out=\"$(",
+  "test": "bash linux/scripts/tests/test-runtime-probe-verdicts.sh",
+  "why": "a checkout without the generator would hand tier 4 nothing and report generate() as merely unproven"
+ },
+ {
+  "id": "probe.webgpu-gil-child",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "/opt/venv/bin/python -I /opt/scripts/03-media/final/ort_webgpu_runtime.py",
+  "replace": "python3 /opt/scripts/03-media/final/ort_webgpu_runtime.py",
+  "test": "bash linux/scripts/tests/test-webgpu-runtime-transport.sh",
+  "why": "The GIL gate uses the isolated owning interpreter."
+ },
+ {
+  "id": "probe.webgpu-gil-status",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "[ \"${status}\" = 0 ] && [ \"${sentinels}\" = 1 ]",
+  "replace": "[ \"${sentinels}\" = 1 ]",
+  "test": "bash linux/scripts/tests/test-runtime-probe-verdicts.sh",
+  "why": "An OK sentinel cannot hide a failed process."
+ },
+ {
+  "id": "probe.webgpu-gil-sentinel",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "[ \"${status}\" = 0 ] && [ \"${sentinels}\" = 1 ]",
+  "replace": "[ \"${status}\" = 0 ]",
+  "test": "bash linux/scripts/tests/test-runtime-probe-verdicts.sh",
+  "why": "An empty or misleading successful child cannot pass."
+ },
+ {
+  "id": "probe.webgpu-gil-unique",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "[ \"${sentinels}\" = 1 ]",
+  "replace": "[ \"${sentinels}\" -ge 1 ]",
+  "test": "bash linux/scripts/tests/test-runtime-probe-verdicts.sh",
+  "why": "Two success sentinels are not one completed proof."
+ },
+ {
+  "id": "probe.native-webgpu-native-smoke-phase",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "for phase in native gil; do",
+  "replace": "for phase in gil gil; do",
+  "test": "bash linux/scripts/tests/test-webgpu-runtime-transport.sh",
+  "why": "Image smoke must execute the native and GIL phases separately."
+ },
+ {
+  "id": "probe.ort-run-path-empty-entry",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  case \":$3:\" in *::*) printf '%s: %s [%s] has an empty entry\\n' \"$1\" \"$2\" \"$3\" ;; esac\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a run path with an empty entry must fail the runtime smoke"
+ },
+ {
+  "id": "probe.ort-run-path-relative-entry",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "      *) printf '%s: %s entry %s is relative\\n' \"$1\" \"$2\" \"${entry}\" ;;",
+  "replace": "      *) ;;",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a relative run path entry must fail the runtime smoke"
+ },
+ {
+  "id": "probe.ort-run-path-origin-whole",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "      \"\" | /* | '$ORIGIN' | '$ORIGIN/'* | '${ORIGIN}' | '${ORIGIN}/'*) ;;",
+  "replace": "      \"\" | /* | '$ORIGIN'* | '${ORIGIN}'*) ;;",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "$ORIGIN counts only as a whole first component, not as a prefix of another word"
+ },
+ {
+  "id": "probe.ort-run-path-rpath-read",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  /\\((RUNPATH|RPATH)\\).*: \\[.*\\]$/ {",
+  "replace": "  /\\((RUNPATH)\\).*: \\[.*\\]$/ {",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a legacy DT_RPATH must be read as well as DT_RUNPATH"
+ },
+ {
+  "id": "probe.ort-run-path-done-required",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  if [ -z \"${libs}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a probe that never printed its DONE line must fail, not pass on no rows"
+ },
+ {
+  "id": "probe.ort-run-path-zero-libraries",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  elif [ \"${libs}\" -eq 0 ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a probe that read no ORT library proves nothing and must fail"
+ },
+ {
+  "id": "probe.ort-run-path-roots",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "_ORT_RUN_PATH_ROOTS=('/usr/local/lib/onnxruntime-*' '/opt/venv/lib/python3*/site-packages/onnxruntime*')",
+  "replace": "_ORT_RUN_PATH_ROOTS=('/usr/local/lib/onnxruntime-genai')",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the check covers every ORT prefix and the venv's ORT packages, not GenAI alone"
+ },
+ {
+  "id": "probe.ort-run-path-file-header",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  /^File: / { lib = substr($0, 7); n++; next }",
+  "replace": "  /^File: / { next }",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a batched readelf names each library in its File: header, and the probe must count and attribute by it"
+ },
+ {
+  "id": "probe.ort-run-path-single-library",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  NR == 1 && total == 1 { lib = one; n = 1 }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "readelf prints no File: header for a lone library, so the probe must name and count it itself"
+ },
+ {
+  "id": "probe.genai-llguidance-verdict",
+  "target": "linux/scripts/06-packaging/check-ort-runtime.sh",
+  "find": "  elif [ -n \"${shared}\" ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
+  "why": "a GenAI install that ships a shared llguidance must go red, since GenAI links it statically"
+ }
+]

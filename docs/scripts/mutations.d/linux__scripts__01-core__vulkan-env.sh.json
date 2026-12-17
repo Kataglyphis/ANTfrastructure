@@ -1,0 +1,66 @@
+[
+ {
+  "id": "vulkan.env-prefer-active-link",
+  "target": "linux/scripts/01-core/vulkan-env.sh",
+  "find": "  vulkan_env_prefer_active_link \"${root}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-vulkan-env-active-link.sh",
+  "why": "without it vulkan_env_source and every explicit setup script keep setup-env.sh's arch dir, which a foreign-arch process under QEMU then reads (CON48)"
+ },
+ {
+  "id": "vulkan.env-component-boundary",
+  "target": "linux/scripts/01-core/vulkan-env.sh",
+  "find": "        \"${resolved}\"/*) comp=\"${link}${comp#\"${resolved}\"}\" ;;",
+  "replace": "        \"${resolved}\"*) comp=\"${link}${comp#\"${resolved}\"}\" ;;",
+  "test": "bash linux/scripts/tests/test-vulkan-env-active-link.sh",
+  "why": "x86_64-other is a sibling of x86_64, not inside it"
+ },
+ {
+  "id": "vulkan.env-no-duplicate-entry",
+  "target": "linux/scripts/01-core/vulkan-env.sh",
+  "find": "      case \"${seen}\" in *\":${comp}:\"*) continue ;; esac\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-vulkan-env-active-link.sh",
+  "why": "the image ENV already lists /opt/vulkan/active/bin, so the rewrite would add it twice"
+ },
+ {
+  "id": "vulkan.env-script-root",
+  "target": "linux/scripts/01-core/vulkan-env.sh",
+  "find": "  [ -n \"${root}\" ] || root=\"$(dirname \"$(dirname \"${script}\")\")\"\n",
+  "replace": "  [ -n \"${root}\" ] || root=\"$(dirname \"${script}\")\"\n",
+  "test": "bash linux/scripts/tests/test-vulkan-env-active-link.sh",
+  "why": "the link sits beside <version>/, two levels above setup-env.sh"
+ },
+ {
+  "id": "vulkan.env-keeps-callers-arch",
+  "target": "linux/scripts/01-core/vulkan-env.sh",
+  "find": "  if [ -n \"${_vke_arch_set}\" ]; then ARCH=\"${_vke_arch}\"; else unset ARCH; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-vulkan-env-active-link.sh",
+  "why": "LunarG's setup-env.sh sets ARCH=$(uname -m), so a lane's ARCH=amd64 or a cross target's ARCH reads as the host's uname (CON133)"
+ },
+ {
+  "id": "vulkan.cpu-driver-caller-wins",
+  "target": "linux/scripts/01-core/vulkan-env.sh",
+  "find": "  [ -z \"${VK_LOADER_DRIVERS_SELECT:-}${VK_DRIVER_FILES:-}${VK_ICD_FILENAMES:-}\" ] || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-vulkan-cpu-driver.sh",
+  "why": "CON284: a driver the caller names (select, driver files or the older ICD list) is kept, never replaced by lavapipe"
+ },
+ {
+  "id": "vulkan.cpu-driver-gpu-node-keeps-loader",
+  "target": "linux/scripts/01-core/vulkan-env.sh",
+  "find": "  if compgen -G \"${dev}/dri/renderD*\" >/dev/null || compgen -G \"${dev}/nvidia[0-9]*\" >/dev/null || [ -e \"${dev}/dxg\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-vulkan-cpu-driver.sh",
+  "why": "CON284: a render node, an NVIDIA device or WSL's dxg means a GPU driver can work, so the GPU lanes keep their GPU"
+ },
+ {
+  "id": "vulkan.cpu-driver-needs-lavapipe",
+  "target": "linux/scripts/01-core/vulkan-env.sh",
+  "find": "  [ \"${found}\" = 1 ] || return 0\n  export VK_LOADER_DRIVERS_SELECT",
+  "replace": "  export VK_LOADER_DRIVERS_SELECT",
+  "test": "bash linux/scripts/tests/test-vulkan-cpu-driver.sh",
+  "why": "CON284: without a lavapipe ICD the filter would leave the loader no driver at all, so it is not set"
+ }
+]

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "arg-consistency.pin-fallback-fatal",
+  "target": "linux/scripts/01-core/verify_pin_fallbacks.py",
+  "find": "    if PIN_NAME.search(key):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "a literal fallback that matches today is a second pin source that silently stays behind at the next bump"
+ },
+ {
+  "id": "arg-consistency.nested-fallback-seen",
+  "target": "linux/scripts/01-core/verify_pin_fallbacks.py",
+  "find": "r\"\\$\\{([A-Z][A-Z0-9_]*):[-=]([^}$]*)\\}\"",
+  "replace": "r\"\\$\\{([A-Z][A-Z0-9_]*):[-=]([^}]*)\\}\"",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "a pin fallback inside another expansion (IREE_REF over IREE_VERSION) hid from the old [^}]* pattern"
+ },
+ {
+  "id": "arg-consistency.python-fallback-seen",
+  "target": "linux/scripts/01-core/verify_pin_fallbacks.py",
+  "find": "    targets += [(p, PY_FALLBACK)",
+  "replace": "    targets += [] and [(p, PY_FALLBACK)",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "an os.environ.get default on a pin is the same second source in Python"
+ },
+ {
+  "id": "arg-consistency.reachability-fatal",
+  "target": "linux/scripts/01-core/verify_pin_fallbacks.py",
+  "find": "            if not (fresh or key in stage.args or key in stage.env):",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "a RUN that never receives the pin built the stale literal: the Arm NN and LiteRT deps class"
+ },
+ {
+  "id": "arg-consistency.arg-does-not-cross-from",
+  "target": "linux/scripts/01-core/verify_pin_fallbacks.py",
+  "find": "        self.args: set[str] = set()",
+  "replace": "        self.args: set[str] = set(parent.args) if parent else set()",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "an ARG ends at its stage; crediting a parent's ARG passes a RUN that receives nothing"
+ }
+]

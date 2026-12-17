@@ -1,0 +1,146 @@
+[
+ {
+  "id": "lib.litert-web-core-subdir",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "\"${output}${subdir:+/${subdir}}\"",
+  "replace": "\"${output}\"",
+  "test": "bash linux/scripts/tests/test-litert-web-vendor.sh",
+  "why": "Shared vendoring retains required and optional package policy, clean destinations, independent output layouts and actionable wasm diagnostics."
+ },
+ {
+  "id": "lib.litert-web-clears-stale",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "  rm -rf \"$output\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-litert-web-vendor.sh",
+  "why": "Shared vendoring retains required and optional package policy, clean destinations, independent output layouts and actionable wasm diagnostics."
+ },
+ {
+  "id": "lib.litert-web-wasm-required",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "find \"$output\" -name '*.wasm'",
+  "replace": "find \"$output\" -name '*.js'",
+  "test": "bash linux/scripts/tests/test-litert-web-vendor.sh",
+  "why": "Shared vendoring retains required and optional package policy, clean destinations, independent output layouts and actionable wasm diagnostics."
+ },
+ {
+  "id": "lib.litert-web-required-fetch",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "\"${LITERT_WEB_OUTPUT_DIR}\" core || return 1",
+  "replace": "\"${LITERT_WEB_OUTPUT_DIR}\" core || true",
+  "test": "bash linux/scripts/tests/test-litert-web-vendor.sh",
+  "why": "Shared vendoring retains required and optional package policy, clean destinations, independent output layouts and actionable wasm diagnostics."
+ },
+ {
+  "id": "lib.litert-web-optional-companion",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "warn \"tfjs-interop ${LITERTJS_VERSION} unavailable; continuing (core is sufficient to serve)\"",
+  "replace": "return 1",
+  "test": "bash linux/scripts/tests/test-litert-web-vendor.sh",
+  "why": "Shared vendoring retains required and optional package policy, clean destinations, independent output layouts and actionable wasm diagnostics."
+ },
+ {
+  "id": "lib.litert-web-genai-diagnostic",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "_require_vendored_wasm \"${LITERT_LM_WEB_OUTPUT_DIR}\" ' (genai wasm expected)'",
+  "replace": "_require_vendored_wasm \"${LITERT_LM_WEB_OUTPUT_DIR}\"",
+  "test": "bash linux/scripts/tests/test-litert-web-vendor.sh",
+  "why": "Shared vendoring retains required and optional package policy, clean destinations, independent output layouts and actionable wasm diagnostics."
+ },
+ {
+  "id": "lib.npm-python-arguments",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "  \"$1\" \"${@:2}\" 2>/dev/null",
+  "replace": "  \"$1\" ${*:2} 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "Python code, empty arguments and archive paths remain separate literal arguments"
+ },
+ {
+  "id": "lib.npm-python-stderr",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "  \"$1\" \"${@:2}\" 2>/dev/null",
+  "replace": "  \"$1\" \"${@:2}\"",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "both metadata and digest interpreter diagnostics retain their original quiet policy"
+ },
+ {
+  "id": "lib.npm-python-status",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "  \"$1\" \"${@:2}\" 2>/dev/null",
+  "replace": "  \"$1\" \"${@:2}\" 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "the transport returns raw interpreter failure so digest failures keep strict-shell behavior"
+ },
+ {
+  "id": "lib.npm-python-bound-command",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "  \"$1\" \"${@:2}\" 2>/dev/null",
+  "replace": "  python3 \"${@:2}\" 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "caller-bound Python transports preserve runtime aliases and provided interpreter callbacks"
+ },
+ {
+  "id": "lib.npm-python-metadata-advisory",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "      | _npm_python_quiet _npm_metadata_python \"$@\" || true",
+  "replace": "      | _npm_python_quiet _npm_metadata_python \"$@\"",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "metadata lookup remains advisory even when Python or curl fails after partial output"
+ },
+ {
+  "id": "lib.npm-python-digest-fatal",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "      _npm_python_quiet _npm_digest_python \"$@\"",
+  "replace": "      _npm_python_quiet _npm_digest_python \"$@\" || true",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "digest interpreter failure must not be normalized into a later mismatch or a successful install"
+ },
+ {
+  "id": "lib.npm-python-metadata-quiet",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "_npm_python_quiet _npm_metadata_python \"$@\"",
+  "replace": "_npm_metadata_python \"$@\"",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "metadata errors remain quiet while the caller emits its existing best-effort warning"
+ },
+ {
+  "id": "lib.npm-python-digest-quiet",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "_npm_python_quiet _npm_digest_python \"$@\"",
+  "replace": "_npm_digest_python \"$@\"",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "digest errors retain their quiet stderr and original raw status"
+ },
+ {
+  "id": "lib.npm-python-metadata-scope",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "  _want_int=\"$(\n",
+  "replace": "  _npm_metadata_python() { python3 \"$@\"; }\n  _want_int=\"$(\n",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "metadata command binding remains inside the existing capture and does not leak a parent function"
+ },
+ {
+  "id": "lib.npm-python-digest-scope",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "    _got_int=\"sha512-$(\n",
+  "replace": "    _npm_digest_python() { python3 \"$@\"; }\n    _got_int=\"sha512-$(\n",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "digest command binding remains inside its capture rather than altering parent function state"
+ },
+ {
+  "id": "lib.npm-python-metadata-caller-argv",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "_npm_python_quiet _npm_metadata_python \"$@\"",
+  "replace": "_npm_python_quiet _npm_metadata_python",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "Prefix aliases retain original enclosing package arguments separately from interpreter arguments."
+ },
+ {
+  "id": "lib.npm-python-digest-caller-argv",
+  "target": "linux/scripts/03-media/build/litert/install-litert-web.sh",
+  "find": "_npm_python_quiet _npm_digest_python \"$@\"",
+  "replace": "_npm_python_quiet _npm_digest_python",
+  "test": "bash linux/scripts/tests/test-npm-python-transport.sh",
+  "why": "Prefix aliases retain original enclosing package arguments separately from interpreter arguments."
+ }
+]

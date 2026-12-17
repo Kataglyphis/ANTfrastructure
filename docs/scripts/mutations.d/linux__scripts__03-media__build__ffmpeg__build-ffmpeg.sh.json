@@ -1,0 +1,186 @@
+[
+ {
+  "id": "dead-code.ffmpeg-cleanup-returns",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "main() {\n    local _ff_stamp=",
+  "replace": "cleanup() {\n    rm -rf \"${FFMPEG_SRC}\" || true\n}\n\nmain() {\n    local _ff_stamp=",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k history",
+  "why": "same-name masking blinds the gate to ffmpeg's cleanup(); only the suite pin sees it come back"
+ },
+ {
+  "id": "sccache.media-launcher-reinlined-at-ffmpeg",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "    media_compiler_launcher _ff_cc_launcher",
+  "replace": "    if command -v compiler_cache_launcher >/dev/null 2>&1; then _ff_cc_launcher=ccache; fi",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "the drift pin for the F3 extraction: re-inlining the guard at a call site is how this family grew two copies that had already diverged on USE_CCACHE truthiness"
+ },
+ {
+  "id": "ort-chain.ffmpeg-ldflags-wired",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "ffmpeg_ort_ldflags_first _ffpdb_out || die \"chain ORT -L missing (ffmpeg_probe_libonnxruntime set none)\"",
+  "replace": "_ffpdb_out+=(\"--extra-ldflags=${_FFMPEG_ONNX_EXTRA_LDFLAGS}\")",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "the DNN step must hoist the chain -L, not append it after the cross one"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-wired",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "ort_findings=\"$(ffmpeg_ort_link_findings ffbuild/config.mak \"${_FFMPEG_ONNX_ROOT:-}\")\"",
+  "replace": "ort_findings=\"\"",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "configure_ffmpeg must run the link gate"
+ },
+ {
+  "id": "ort-chain.ffmpeg-link-die",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "[ -z \"${ort_findings}\" ] || die \"FFmpeg links an ONNX Runtime other than the chain: ${ort_findings}\"",
+  "replace": "[ -z \"${ort_findings}\" ] || echo \"FFmpeg links an ONNX Runtime other than the chain: ${ort_findings}\"",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a link finding must stop the build"
+ },
+ {
+  "id": "ort-chain.g2-ffmpeg-fatal",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "|| die \"FFmpeg's build inputs reach an ONNX Runtime other than the chain's\"",
+  "replace": "|| true \"FFmpeg's build inputs reach an ONNX Runtime other than the chain's\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "FFmpeg dies on a G2 finding"
+ },
+ {
+  "id": "ort-chain.g2-ffmpeg-record",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "--record \"${FFMPEG_SRC}/ffbuild/config.mak\" ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "FFmpeg hands G2 its config.mak"
+ },
+ {
+  "id": "lib.ffmpeg-runtime-bin-depth",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "    find \"${FFMPEG_PREFIX}/bin\" -maxdepth 1 -type f 2>/dev/null",
+  "replace": "    find \"${FFMPEG_PREFIX}/bin\" -maxdepth 2 -type f 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-ffmpeg-runtime-artifacts.sh",
+  "why": "Only immediate installed binaries are runtime enumeration roots; nested files must not introduce SDK or apt dependencies."
+ },
+ {
+  "id": "lib.ffmpeg-runtime-library-glob",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "    find \"${FFMPEG_PREFIX}/lib\" -maxdepth 2 -name '*.so*' -type f 2>/dev/null",
+  "replace": "    find \"${FFMPEG_PREFIX}/lib\" -maxdepth 2 -type f 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-ffmpeg-runtime-artifacts.sh",
+  "why": "Non-library metadata must not introduce SDK or apt dependencies."
+ },
+ {
+  "id": "lib.ffmpeg-runtime-producer-failure",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "    find \"${FFMPEG_PREFIX}/bin\" -maxdepth 1 -type f 2>/dev/null",
+  "replace": "    find \"${FFMPEG_PREFIX}/bin\" -maxdepth 1 -type f 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-ffmpeg-runtime-artifacts.sh",
+  "why": "Strict direct manifest failures and advisory process-substitution partial output must preserve first-producer failure behavior."
+ },
+ {
+  "id": "lib.ffmpeg-runtime-manifest-enumeration",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "    _ffmpeg_runtime_artifacts | while IFS= read -r _f; do",
+  "replace": "    : | while IFS= read -r _f; do",
+  "test": "bash linux/scripts/tests/test-ffmpeg-runtime-artifacts.sh",
+  "why": "The runtime apt manifest must inspect the installed runtime roots rather than quietly publishing no package map."
+ },
+ {
+  "id": "lib.ffmpeg-runtime-library-symlink",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "    find \"${FFMPEG_PREFIX}/lib\" -maxdepth 2 -name '*.so*' -type f 2>/dev/null",
+  "replace": "    find \"${FFMPEG_PREFIX}/lib\" -maxdepth 2 -name '*.so*' \\( -type f -o -type l \\) 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-ffmpeg-runtime-artifacts.sh",
+  "why": "Runtime roots retain regular-library-only traversal: symlinks must not introduce an otherwise excluded dependency."
+ },
+ {
+  "id": "lib.lld-literal-false-ffmpeg-policy",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "compiler_tool_enabled ld.lld \"${USE_LLD:-true}\" literal-false",
+  "replace": "compiler_tool_enabled ld.lld \"${USE_LLD:-true}\"",
+  "test": "bash linux/scripts/tests/test-lld-literal-false-policy.sh",
+  "why": "These build arguments disable only literal false; broader configure-probe spellings must not leak into this caller."
+ },
+ {
+  "id": "lib.media-pin-ff-query-lazy",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "_ffmpeg_pin_available() {\n",
+  "replace": "_ffmpeg_pin_available() {\n    cross_target_arch >/dev/null\n",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "FFmpeg resolves the pin target only after provider availability succeeds."
+ },
+ {
+  "id": "lib.media-pin-ff-pin-binding",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "pin_target_libstdcxx \"$(cross_target_arch)\"",
+  "replace": "\"pin_target_libstdcxx\" \"$(cross_target_arch)\"",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "Invocation aliases stay bound at the original caller parse point."
+ },
+ {
+  "id": "lib.media-pin-ff-lookup-binding",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "_ffmpeg_pin_available() {\n    command -v pin_target_libstdcxx\n}",
+  "replace": "_ffmpeg_pin_available() {\n    builtin command -v pin_target_libstdcxx\n}",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "Lookup aliases retain their caller parse-time binding and positional context."
+ },
+ {
+  "id": "lib.media-pin-ff-required-api-status",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "declare -F media_pin_target_libstdcxx_if_available >/dev/null || { printf 'ERROR: runtime pinning requires media_pin_target_libstdcxx_if_available from media common.sh\\n' >&2; return 1; }",
+  "replace": "declare -F media_pin_target_libstdcxx_if_available >/dev/null || { printf 'ERROR: runtime pinning requires media_pin_target_libstdcxx_if_available from media common.sh\\n' >&2; return 0; }",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "An old required owner cannot report an error and still turn the selected caller green."
+ },
+ {
+  "id": "intel-gpu.ffmpeg-libvpl-enabled",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "        _ffha_out+=(\"--enable-libvpl\")\n",
+  "replace": "        :\n",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "FFmpeg's own Quick Sync codecs need --enable-libvpl"
+ },
+ {
+  "id": "intel-gpu.ffmpeg-libvpl-amd64-only",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "if [ \"$(cross_target_arch)\" = \"amd64\" ]; then\n        ffmpeg_probe_pkg_config_feature \"libvpl\"",
+  "replace": "if true; then\n        ffmpeg_probe_pkg_config_feature \"libvpl\"",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "Quick Sync is an x86 GPU feature: no other arch asks for it"
+ },
+ {
+  "id": "intel-gpu.ffmpeg-libvpl-check-args",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "\"vpl >= 2.6\" \"mfxvideo.h mfxdispatcher.h\" \"MFXLoad\"",
+  "replace": "\"vpl\" \"mfxvideo.h\" \"MFXInit\"",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "the probe must ask what FFmpeg's configure asks, or a pass here fails there hours into the media stage"
+ },
+ {
+  "id": "intel-gpu.ffmpeg-libvpl-dep",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "    ffmpeg_stage_libvpl\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "without the staged dispatcher configure has no vpl.pc, and Ubuntu's is no longer installed"
+ },
+ {
+  "id": "intel-gpu.ffmpeg-libvpl-probe-fatal",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "|| die \"amd64 ships Quick Sync, but the staged libvpl fails",
+  "replace": "|| true \"amd64 ships Quick Sync, but the staged libvpl fails",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "the dispatcher is pinned and staged, so a failed check is a build fault, never a silent image without Quick Sync"
+ },
+ {
+  "id": "intel-gpu.openvino-ffmpeg-ov-fatal",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh",
+  "find": "ffmpeg_probe_libopenvino || die \"amd64 ships OpenVINO",
+  "replace": "ffmpeg_probe_libopenvino || echo \"amd64 ships OpenVINO",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "amd64 ships OpenVINO, so FFmpeg without its backend is a regression, not a degrade"
+ }
+]

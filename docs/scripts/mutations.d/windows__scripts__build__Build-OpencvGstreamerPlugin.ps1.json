@@ -1,0 +1,50 @@
+[
+ {
+  "id": "sccache.opencv-plugin-stats",
+  "target": "windows/scripts/build/Build-OpencvGstreamerPlugin.ps1",
+  "find": "Write-SccacheStats -Label 'opencv-gstreamer-plugin'",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OpencvPluginCache.Tests.ps1 -ResultFile logs/test-results/opencv-plugin-cache-mutation.json",
+  "why": "Missing component counters must fail the structural lifecycle suite."
+ },
+ {
+  "id": "sccache.opencv-plugin-stop",
+  "target": "windows/scripts/build/Build-OpencvGstreamerPlugin.ps1",
+  "find": "Complete-SccacheServerSession",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OpencvPluginCache.Tests.ps1 -ResultFile logs/test-results/opencv-plugin-cache-mutation.json",
+  "why": "Missing server completion must fail before scratch removal."
+ },
+ {
+  "id": "sccache.opencv-plugin-stop-before-cleanup",
+  "target": "windows/scripts/build/Build-OpencvGstreamerPlugin.ps1",
+  "find": "Complete-SccacheServerSession\n\n# Scrub the clone: ~500 MB of source that must not fatten the layer.\nRemove-Item -Path $SourceDir -Recurse -Force -ErrorAction SilentlyContinue",
+  "replace": "# Scrub the clone: ~500 MB of source that must not fatten the layer.\nRemove-Item -Path $SourceDir -Recurse -Force -ErrorAction SilentlyContinue\nComplete-SccacheServerSession",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OpencvPluginCache.Tests.ps1 -ResultFile logs/test-results/opencv-plugin-cache-mutation.json",
+  "why": "Completion after deleting the source must fail the ordering check."
+ },
+ {
+  "id": "sccache.opencv-plugin-unconditional-stats",
+  "target": "windows/scripts/build/Build-OpencvGstreamerPlugin.ps1",
+  "find": "Write-SccacheStats -Label 'opencv-gstreamer-plugin'",
+  "replace": "if ($false) { Write-SccacheStats -Label 'opencv-gstreamer-plugin' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OpencvPluginCache.Tests.ps1 -ResultFile logs/test-results/opencv-plugin-cache-mutation.json",
+  "why": "Dead conditional stats must not satisfy the required unconditional call."
+ },
+ {
+  "id": "sccache.opencv-plugin-label",
+  "target": "windows/scripts/build/Build-OpencvGstreamerPlugin.ps1",
+  "find": "Write-SccacheStats -Label 'opencv-gstreamer-plugin'",
+  "replace": "Write-SccacheStats -Label 'build'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OpencvPluginCache.Tests.ps1 -ResultFile logs/test-results/opencv-plugin-cache-mutation.json",
+  "why": "Counters must retain the component label for producer attribution."
+ },
+ {
+  "id": "sccache.opencv-plugin-no-truncating-start",
+  "target": "windows/scripts/build/Build-OpencvGstreamerPlugin.ps1",
+  "find": "Write-SccacheStats -Label 'opencv-gstreamer-plugin'",
+  "replace": "Start-SccacheServerSession\nWrite-SccacheStats -Label 'opencv-gstreamer-plugin'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OpencvPluginCache.Tests.ps1 -ResultFile logs/test-results/opencv-plugin-cache-mutation.json",
+  "why": "A fresh explicit session would truncate the preceding GStreamer log."
+ }
+]

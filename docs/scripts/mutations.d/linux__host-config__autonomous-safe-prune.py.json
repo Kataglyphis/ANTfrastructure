@@ -1,0 +1,18 @@
+[
+ {
+  "id": "host.preserved-authorization",
+  "target": "linux/host-config/autonomous-safe-prune.py",
+  "find": "assert 'agents may run the existing `linux/host-config/prune-safe.sh` autonomously' in authorization.read_text()",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Removing the operational guard must fail the real assertion-bearing refusal fixture."
+ },
+ {
+  "id": "host.preserved-mid-build-budget",
+  "target": "linux/host-config/autonomous-safe-prune.py",
+  "find": "assert args.keep_gb > 0 and (args.keep_gb >= 100 or args.idle_store)",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Removing the operational guard must fail the real assertion-bearing refusal fixture."
+ }
+]

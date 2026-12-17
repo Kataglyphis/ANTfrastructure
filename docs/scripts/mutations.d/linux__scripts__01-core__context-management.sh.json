@@ -1,0 +1,146 @@
+[
+ {
+  "id": "handoff.artifact-context-join",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "printf '%s' \"${ARTIFACT_CONTEXT_ROOT%/}-${arch}\"",
+  "replace": "printf '%s' \"${ARTIFACT_CONTEXT_ROOT%/}/${arch}\"",
+  "test": "bash linux/scripts/tests/test-cross-oci-handoff.sh",
+  "why": "the --no-push package build must read the image android just exported"
+ },
+ {
+  "id": "wheels-source.ft-context-exports-twins",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "tar -xpf - -C \"$2\" opt/wheels opt/wheels-free-threaded",
+  "replace": "tar -xpf - -C \"$2\" opt/wheels",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-context.sh",
+  "why": "a --no-push wrapper build would find no /opt/wheels-free-threaded to copy and fail"
+ },
+ {
+  "id": "lib.script-context-query-status",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "  _sc_profile=\"$(python3 -B \"${_sc_helper}\" --profile-for \"${_sc_dockerfile}\")\" || return",
+  "replace": "  _sc_profile=\"$(python3 -B \"${_sc_helper}\" --profile-for \"${_sc_dockerfile}\")\" || return 0",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-mkdir-status",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "  mkdir -p \"${_sc_root}\" || return",
+  "replace": "  mkdir -p \"${_sc_root}\" || return 0",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-allocation-status",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "  _sc_work=\"$(mktemp -d \"${_sc_root}/${_sc_profile}.XXXXXX\")\" || return",
+  "replace": "  _sc_work=\"$(mktemp -d \"${_sc_root}/${_sc_profile}.XXXXXX\")\" || return 0",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-stage-status",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "  _sc_key=\"$(python3 -B \"${_sc_helper}\" \"${_sc_profile}\" --context --output \"${_sc_work}/scripts\")\" || return",
+  "replace": "  _sc_key=\"$(python3 -B \"${_sc_helper}\" \"${_sc_profile}\" --context --output \"${_sc_work}/scripts\")\" || return 0",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-argv-boundaries",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "  _sc_args+=(--build-context \"hub-scripts=${_sc_work}/scripts\" --build-arg \"HUB_SCRIPTS_KEY=${_sc_key}\")",
+  "replace": "  _sc_args=(--build-context \"hub-scripts=${_sc_work}/scripts\" --build-arg \"HUB_SCRIPTS_KEY=${_sc_key}\")",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-dry-no-staging",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "  if declare -F is_dry_run >/dev/null 2>&1 && is_dry_run; then",
+  "replace": "  if false; then",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-dry-forwarding",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "    _sc_args+=(--build-context \"hub-scripts=<staged-${_sc_profile}>\" --build-arg \"HUB_SCRIPTS_KEY=<receipt-sha256>\")",
+  "replace": "    :",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-legacy-loader",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "    *) return 0 ;;",
+  "replace": "    *) : ;;",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-namespace-host-context",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": " --context --output \"${_sc_work}/scripts\"",
+  "replace": " --output \"${_sc_work}/scripts\"",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ },
+ {
+  "id": "lib.script-namespace-host-key",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "  [[ \"${_sc_key}\" =~ ^[0-9a-f]{64}$ ]] || {",
+  "replace": "  [[ 1 = 1 ]] || {",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ },
+ {
+  "id": "lib.script-namespace-key-forwarding",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": " --build-arg \"HUB_SCRIPTS_KEY=${_sc_key}\"",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-skip-shared-files",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "    tar_args+=(--skip-old-files)\n",
+  "replace": "    tar_args+=()\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-fresh-destination",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "    [ ! -e \"${dest_dir}\" ] && [ ! -L \"${dest_dir}\" ] || {\n",
+  "replace": "    [ ! -e \"${dest_dir}\" ] || [ ! -L \"${dest_dir}\" ] || {\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-producer-status",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "    exit \"${_oci_status[0]}\"\n",
+  "replace": "    exit 0\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-extractor-status",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "    [ \"${_oci_status[1]}\" -eq 0 ] || exit \"${_oci_status[1]}\"\n",
+  "replace": "    [ \"${_oci_status[1]}\" -eq 0 ] || exit 0\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-failure-receipt",
+  "target": "linux/scripts/01-core/context-management.sh",
+  "find": "    set +e\n",
+  "replace": "    set -e\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ }
+]

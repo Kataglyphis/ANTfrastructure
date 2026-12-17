@@ -1,0 +1,82 @@
+[
+ {
+  "id": "image-acceptance.consumer-archive-manifest-digest",
+  "target": "linux/scripts/restore-consumer-archive.py",
+  "find": "hashlib.sha256(manifest.read_bytes()).hexdigest() == expected",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Digest-bound parent restoration must retain original shallow metadata and exact staged bytes/index plus required object checks; real temporary repositories do not prove source authenticity, recursive dependencies or builds."
+ },
+ {
+  "id": "image-acceptance.consumer-archive-input-digest",
+  "target": "linux/scripts/restore-consumer-archive.py",
+  "find": "hashlib.sha256(data).hexdigest() == digest",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Digest-bound parent restoration must retain original shallow metadata and exact staged bytes/index plus required object checks; real temporary repositories do not prove source authenticity, recursive dependencies or builds."
+ },
+ {
+  "id": "image-acceptance.consumer-archive-shallow-metadata",
+  "target": "linux/scripts/restore-consumer-archive.py",
+  "find": "    if spec[\"shallow\"]:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Digest-bound parent restoration must retain original shallow metadata and exact staged bytes/index plus required object checks; real temporary repositories do not prove source authenticity, recursive dependencies or builds."
+ },
+ {
+  "id": "image-acceptance.consumer-archive-index",
+  "target": "linux/scripts/restore-consumer-archive.py",
+  "find": "index == expected_index",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Digest-bound parent restoration must retain original shallow metadata and exact staged bytes/index plus required object checks; real temporary repositories do not prove source authenticity, recursive dependencies or builds."
+ },
+ {
+  "id": "image-acceptance.consumer-archive-working-files",
+  "target": "linux/scripts/restore-consumer-archive.py",
+  "find": "actual == files",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Digest-bound parent restoration must retain original shallow metadata and exact staged bytes/index plus required object checks; real temporary repositories do not prove source authenticity, recursive dependencies or builds."
+ },
+ {
+  "id": "image-acceptance.consumer-archive-objects",
+  "target": "linux/scripts/restore-consumer-archive.py",
+  "find": "    PRESERVER[\"verify_objects\"](destination)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Digest-bound parent restoration must retain original shallow metadata and exact staged bytes/index plus required object checks; real temporary repositories do not prove source authenticity, recursive dependencies or builds."
+ },
+ {
+  "id": "image-acceptance.consumer-archive-existing-destination",
+  "target": "linux/scripts/restore-consumer-archive.py",
+  "find": "not destination.exists()",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Digest-bound parent restoration must retain original shallow metadata and exact staged bytes/index plus required object checks; real temporary repositories do not prove source authenticity, recursive dependencies or builds."
+ },
+ {
+  "id": "image-acceptance.consumer-archive-overlap",
+  "target": "linux/scripts/restore-consumer-archive.py",
+  "find": "not destination.is_relative_to(archive)",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Digest-bound parent restoration must retain original shallow metadata and exact staged bytes/index plus required object checks; real temporary repositories do not prove source authenticity, recursive dependencies or builds."
+ },
+ {
+  "id": "image-acceptance.consumer-archive-post-inputs",
+  "target": "linux/scripts/restore-consumer-archive.py",
+  "find": "    read_archive(archive, expected)\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Digest-bound parent restoration must retain original shallow metadata and exact staged bytes/index plus required object checks; real temporary repositories do not prove source authenticity, recursive dependencies or builds."
+ },
+ {
+  "id": "image-acceptance.consumer-archive-metadata-paths",
+  "target": "linux/scripts/restore-consumer-archive.py",
+  "find": "    validate_metadata(destination, files)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Archive metadata must not select outside files, change indexed kinds or supply invalid modes before chmod; isolated fixtures do not authenticate sources or prove builds."
+ }
+]

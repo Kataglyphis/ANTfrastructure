@@ -1,0 +1,106 @@
+[
+ {
+  "id": "windows-lane.ort-license-match-dll",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "            if ((Get-WheelEntryHash -Entry $dll) -ceq $digest) { $matchingWheels.Add($wheel) }",
+  "replace": "            $matchingWheels.Add($wheel)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/ort-wheel-licenses-mutation.json",
+  "why": "Keep wheel provenance and complete installed license texts fail-closed."
+ },
+ {
+  "id": "windows-lane.ort-license-unique-wheel",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "    if ($matchingWheels.Count -ne 1) { throw \"ORT DLL '$OrtDll' matched $($matchingWheels.Count) wheels in '$WheelDir'; expected one\" }",
+  "replace": "    if ($matchingWheels.Count -eq 0) { throw \"ORT DLL '$OrtDll' matched $($matchingWheels.Count) wheels in '$WheelDir'; expected one\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/ort-wheel-licenses-mutation.json",
+  "why": "Keep wheel provenance and complete installed license texts fail-closed."
+ },
+ {
+  "id": "windows-lane.ort-license-unique-entry",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "    if ($entries.Count -ne 1) { throw \"ORT wheel entry '$Name' matched $($entries.Count) entries; expected one\" }",
+  "replace": "    if ($entries.Count -eq 0) { throw \"ORT wheel entry '$Name' matched $($entries.Count) entries; expected one\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/ort-wheel-licenses-mutation.json",
+  "why": "Keep wheel provenance and complete installed license texts fail-closed."
+ },
+ {
+  "id": "windows-lane.ort-license-nonempty",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "    if ($entries[0].Length -le 0) { throw \"ORT wheel entry is empty: $Name\" }",
+  "replace": "    $null = $entries[0].Length",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/ort-wheel-licenses-mutation.json",
+  "why": "Keep wheel provenance and complete installed license texts fail-closed."
+ },
+ {
+  "id": "windows-lane.ort-license-original-bytes",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "        [IO.File]::WriteAllBytes($target, $texts[$name])",
+  "replace": "        [IO.File]::WriteAllText($target, 'wrong text')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/ort-wheel-licenses-mutation.json",
+  "why": "Keep wheel provenance and complete installed license texts fail-closed."
+ },
+ {
+  "id": "windows-lane.ort-license-verifier",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "        Assert-PackageLicense -Path $Path -Pattern $member -LicensePath $source",
+  "replace": "        $null = $member",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/ort-wheel-licenses-mutation.json",
+  "why": "Keep wheel provenance and complete installed license texts fail-closed."
+ },
+ {
+  "id": "windows-lane.ort-license-msi-wix-required",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "            if (-not $WixPath) { throw 'WiX source is required for MSI license mapping' }",
+  "replace": "            $null = $WixPath",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/ort-wheel-licenses-mutation.json",
+  "why": "Keep wheel provenance and complete installed license texts fail-closed."
+ },
+ {
+  "id": "windows-lane.ort-license-notice-required",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "        foreach ($name in 'LICENSE', 'ThirdPartyNotices.txt') {\n            $entry = Get-OrtWheelEntry -Archive $archive -Name \"onnxruntime/$name\"",
+  "replace": "        foreach ($name in 'LICENSE') {\n            $entry = Get-OrtWheelEntry -Archive $archive -Name \"onnxruntime/$name\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/ort-wheel-licenses-mutation.json",
+  "why": "Keep wheel provenance and complete installed license texts fail-closed."
+ },
+ {
+  "id": "windows-lane.ort-license-blank",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "            if ([string]::IsNullOrWhiteSpace([Text.Encoding]::UTF8.GetString($texts[$name]))) { throw \"ORT wheel text is blank: $name\" }",
+  "replace": "            $null = $texts[$name]",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/ort-wheel-licenses-mutation.json",
+  "why": "Blank texts cannot satisfy ONNX license staging."
+ },
+ {
+  "id": "windows-lane.python-ort-optional",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "    if (-not (Test-Path -LiteralPath $dir)) {\n        if ($RequiredProvider.Count -or $RequirePythonExtension -or $RequireDirectMl) { throw 'Python ONNX Runtime is required when a provider or extension is selected.' }\n        return ''\n    }",
+  "replace": "    if (-not (Test-Path -LiteralPath $dir)) { throw 'Python ONNX Runtime is required.' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/python-ort-license-mutation.json",
+  "why": "Check installed ONNX wheel texts and each completed Python package when ORT is present."
+ },
+ {
+  "id": "windows-lane.python-ort-wheel-text",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "        if ([Convert]::ToBase64String($actual) -cne [Convert]::ToBase64String($texts[$name])) { throw \"Python ONNX Runtime text differs from matching wheel: $path\" }",
+  "replace": "        $null = $actual",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/python-ort-license-mutation.json",
+  "why": "Check installed ONNX wheel texts and each completed Python package when ORT is present."
+ },
+ {
+  "id": "windows-lane.python-ort-archive-directory",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "        'archive' { return (@($ArchivePrefix.Trim('/'), $ArchiveDirectory.Trim('/'), $Name) | Where-Object { $_ }) -join '/' }",
+  "replace": "        'archive' { return (@($ArchivePrefix.Trim('/'), 'licenses/onnxruntime', $Name) | Where-Object { $_ }) -join '/' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/python-ort-license-mutation.json",
+  "why": "Check installed ONNX wheel texts and each completed Python package when ORT is present."
+ },
+ {
+  "id": "windows-lane.python-ort-wheel-store",
+  "target": "windows/scripts/modules/WindowsOrtLicense.Common.psm1",
+  "find": "    if (-not $WheelDir) { $WheelDir = if ($env:ORT_CHAIN_WHEEL_DIR) { $env:ORT_CHAIN_WHEEL_DIR } else { Get-OrtChainWheelStore } }",
+  "replace": "    if (-not $WheelDir) { $WheelDir = Get-OrtChainWheelStore }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.License.Tests.ps1 -ResultFile logs/code-quality/python-ort-license-mutation.json",
+  "why": "Package verification uses the same explicit wheel-store precedence as bundle construction."
+ }
+]

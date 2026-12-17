@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.cross-cli-compiler-targets",
+  "target": "linux/scripts/build-cross-compiler.sh",
+  "find": "    --cross-targets) orchestrator_set_cross_targets \"$2\" ;;",
+  "replace": "    --cross-targets) : ;;",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Each cross-lane callback retains target assignment and consumed-argument count."
+ },
+ {
+  "id": "lib.cross-cli-compiler-help",
+  "target": "linux/scripts/build-cross-compiler.sh",
+  "find": "  runtime_usage_row '--image-repo REPO' 25",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Each cross-lane entrypoint emits the canonical repository row in its complete independently frozen help output."
+ }
+]

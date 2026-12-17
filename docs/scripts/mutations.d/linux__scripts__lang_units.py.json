@@ -1,0 +1,130 @@
+[
+ {
+  "id": "scanner-extras.rust-nested-comment",
+  "target": "linux/scripts/lang_units.py",
+  "find": "    \"nested\": lambda t, m: _block_end(t, m, True),",
+  "replace": "    \"nested\": lambda t, m: _block_end(t, m, False),",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a brace inside a nested Rust or Dart block comment must stay blank"
+ },
+ {
+  "id": "scanner-extras.rust-lifetime",
+  "target": "linux/scripts/lang_units.py",
+  "find": "    return lit.end() if lit else m.end()",
+  "replace": "    return lit.end() if lit else _line_end(text, m)",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a Rust lifetime is code, not the start of a char literal"
+ },
+ {
+  "id": "scanner-extras.dart-interpolation",
+  "target": "linux/scripts/lang_units.py",
+  "find": "        elif text.startswith(\"${\", k):\n            k = _interp_end(text, k + 2)",
+  "replace": "        elif False:\n            k = _interp_end(text, k + 2)",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "quotes nested in a Dart ${} interpolation must not end the outer string"
+ },
+ {
+  "id": "scanner-extras.dart-getter",
+  "target": "linux/scripts/lang_units.py",
+  "find": "    return (m.group(1), m.start(1)) if m else c_like_name(header)",
+  "replace": "    return c_like_name(header)",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a Dart getter body has no parameter list but is still a function"
+ },
+ {
+  "id": "scanner-extras.cpp-member-init",
+  "target": "linux/scripts/lang_units.py",
+  "find": "\"c-cpp\": _c_member_init}",
+  "replace": "\"c-cpp\": lambda _h: False}",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a brace member initialiser must not be taken for the constructor body"
+ },
+ {
+  "id": "scanner-extras.cpp-init-double-colon",
+  "target": "linux/scripts/lang_units.py",
+  "find": "INIT_TAIL = re.compile(r\"(?<!:):(?!:)(?:[^;:]|::)*[\\w>]\\s*$\")",
+  "replace": "INIT_TAIL = re.compile(r\":[^;]*[\\w>]\\s*$\")",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "the `::` of a trailing return type must not read as a member initialiser list"
+ },
+ {
+  "id": "scanner-extras.cpp-init-after-params",
+  "target": "linux/scripts/lang_units.py",
+  "find": "INIT_TAIL.search(header, found[2] + 1)",
+  "replace": "INIT_TAIL.search(header)",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "an access label's colon before the parameter list starts no member initialiser"
+ },
+ {
+  "id": "scanner-extras.cpp-raw-string",
+  "target": "linux/scripts/lang_units.py",
+  "find": "    \"craw\": lambda t, m: _raw_end(t, m.end(), \")\" + m.group(\"delim\") + '\"'),",
+  "replace": "    \"craw\": lambda t, m: m.end(),",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "braces inside a C++ raw string must stay blank"
+ },
+ {
+  "id": "scanner-extras.cpp-char-literal",
+  "target": "linux/scripts/lang_units.py",
+  "find": "    \"cchr\": lambda t, m: _char_end(t, m, _C_CHAR),",
+  "replace": "    \"cchr\": lambda t, m: m.end(),",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a brace char literal must stay blank"
+ },
+ {
+  "id": "scanner-extras.scopes-descended",
+  "target": "linux/scripts/lang_units.py",
+  "find": "if named else (\"scope\", \"\", i))",
+  "replace": "if named else (\"inner\", \"\", i))",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "functions inside a namespace, class or impl body must be found"
+ },
+ {
+  "id": "scanner-extras.python-masked",
+  "target": "linux/scripts/lang_units.py",
+  "find": "        lines = _python_masked(text)",
+  "replace": "        lines = text.split(\"\\n\")",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "Python comments and docstrings must not count as duplicated code"
+ },
+ {
+  "id": "scanner-extras.python-decorators",
+  "target": "linux/scripts/lang_units.py",
+  "find": "spans = {min([d.lineno for d in n.decorator_list] + [n.lineno]):",
+  "replace": "spans = {n.lineno:",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a decorator belongs to its function's unit"
+ },
+ {
+  "id": "quality-report.dart-test-main-is-test-body",
+  "target": "linux/scripts/lang_units.py",
+  "find": "    return lang == \"dart\" and name == \"main\" and rel.endswith(\"_test.dart\")",
+  "replace": "    return False",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a Dart test file's main() grows with its tests; graded as product code it drowns the real count"
+ },
+ {
+  "id": "quality-report.test-body-only-in-test-files",
+  "target": "linux/scripts/lang_units.py",
+  "find": "    return lang == \"dart\" and name == \"main\" and rel.endswith(\"_test.dart\")",
+  "replace": "    return lang == \"dart\" and name == \"main\"",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "an app's own lib/main.dart is product code and stays graded"
+ },
+ {
+  "id": "scanner-extras.strings-masked-drops-comments",
+  "target": "linux/scripts/lang_units.py",
+  "find": "        out.append(span if keep_comments and m.lastgroup in COMMENTS else _NOT_BLANK.sub(\" \", span))",
+  "replace": "        out.append(_NOT_BLANK.sub(\" \", span))",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a NOLINT or ignore comment must survive the string mask"
+ },
+ {
+  "id": "scanner-extras.python-strings-masked-drops-comments",
+  "target": "linux/scripts/lang_units.py",
+  "find": "            if not keep_comments:\n                _blank_span(lines, tok.start, tok.end, \"\")",
+  "replace": "            if True:\n                _blank_span(lines, tok.start, tok.end, \"\")",
+  "test": "bash linux/scripts/tests/test-lang-units.sh",
+  "why": "a Python noqa comment must survive the string mask"
+ }
+]

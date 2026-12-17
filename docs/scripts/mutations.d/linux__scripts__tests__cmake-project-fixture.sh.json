@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.fixture-cmake-parent-template",
+  "target": "linux/scripts/tests/cmake-project-fixture.sh",
+  "find": "mktemp -d \"$2\"",
+  "replace": "mktemp -d",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "caller-owned project templates keep generated trees inside their cleanup scope"
+ },
+ {
+  "id": "lib.fixture-cmake-project-body",
+  "target": "linux/scripts/tests/cmake-project-fixture.sh",
+  "find": "\"$1\" > \"${dir}/CMakeLists.txt\"",
+  "replace": "'' > \"${dir}/CMakeLists.txt\"",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "the generated CMake project must retain the caller module invocation"
+ },
+ {
+  "id": "lib.fixture-cmake-no-compilers",
+  "target": "linux/scripts/tests/cmake-project-fixture.sh",
+  "find": "project(p NONE)",
+  "replace": "project(p)",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "module policy fixtures must avoid discovering compilers or building code"
+ }
+]

@@ -1,0 +1,66 @@
+[
+ {
+  "id": "fallback-fonts.locked-file-requested",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "        elif rel not in requested:",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "after a Flutter bump the engine asks for another version path, and every locked file would 404"
+ },
+ {
+  "id": "fallback-fonts.family-complete",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "    missing = [rel for rel in requested if rel.split(\"/\")[0] in families and rel not in locked]",
+  "replace": "    missing = []",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "new content picks another chunk of a family: one missing chunk is an empty box again"
+ },
+ {
+  "id": "fallback-fonts.engine-layout",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "        target = dest / rel",
+  "replace": "        target = dest / name",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "the engine requests <base><family>/<version>/<file>; a flat directory 404s every font"
+ },
+ {
+  "id": "fallback-fonts.problems-stop-the-fetch",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "    if problems or args.check:",
+  "replace": "    if args.check:",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "a lock the engine disagrees with must stop the build, not ship fonts nobody requests"
+ },
+ {
+  "id": "fallback-fonts.generations-paths",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "url.removeprefix(GSTATIC)}",
+  "replace": "url}",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "the smoke test asks the site for <base><family>/<version>/<file>, so a full gstatic URL there 404s every font"
+ },
+ {
+  "id": "fallback-fonts.store-first",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "        if held is not None and lock.matches(held, sha):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "a store the fetcher never reads sends every font through the download, so a web build with fonts.gstatic.com unreachable places none"
+ },
+ {
+  "id": "fallback-fonts.store-verified",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "        if held is not None and lock.matches(held, sha):",
+  "replace": "        if held is not None and held.is_file():",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "a store file placed without its SHA-256 checked ships a damaged font under the lock's name"
+ },
+ {
+  "id": "fallback-fonts.no-cache-when-stored",
+  "target": "linux/scripts/05-frameworks/flutter/fetch-fallback-fonts.py",
+  "find": "    if not pending:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-fetch-fallback-fonts.sh",
+  "why": "a build that places every file from the read-only store still makes the cache and takes its lock, which the image's read-only layer refuses"
+ }
+]

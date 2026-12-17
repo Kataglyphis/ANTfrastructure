@@ -1,0 +1,50 @@
+[
+ {
+  "id": "android-parity.divergence-fails",
+  "target": "linux/scripts/01-core/verify-android-stage-parity.sh",
+  "find": "if [ \"${FAIL}\" -ne 0 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-android-stage-parity.sh",
+  "why": "a drifted stage must FAIL the gate; printing a diff and exiting 0 is the shape this repo keeps finding"
+ },
+ {
+  "id": "android-parity.missing-stage-fails",
+  "target": "linux/scripts/01-core/verify-android-stage-parity.sh",
+  "find": "    FAIL=1\n    continue\n  fi",
+  "replace": "    continue\n  fi",
+  "test": "bash linux/scripts/tests/test-android-stage-parity.sh",
+  "why": "a stage the gate can no longer find is a check that silently stopped covering a fifth of Dockerfile.android"
+ },
+ {
+  "id": "android-parity.block-ends-at-next-from",
+  "target": "linux/scripts/01-core/verify-android-stage-parity.sh",
+  "find": "    grab && /^FROM / { grab = 0 }",
+  "replace": "    grab && /^NEVERFROM / { grab = 0 }",
+  "test": "bash linux/scripts/tests/test-android-stage-parity.sh",
+  "why": "without the boundary every block swallows the rest of the file and the comparison becomes a stage against itself"
+ },
+ {
+  "id": "android-parity.lib-value-normalized",
+  "target": "linux/scripts/01-core/verify-android-stage-parity.sh",
+  "find": "      sub(/^ARG ANDROID_LIB=.*/, \"ARG ANDROID_LIB=<LIB>\")",
+  "replace": "      sub(/^NEVER_ANDROID_LIB=.*/, \"x\")",
+  "test": "bash linux/scripts/tests/test-android-stage-parity.sh",
+  "why": "ANDROID_LIB is the ONE difference the five stages are allowed; unnormalized, the gate is red on a healthy tree"
+ },
+ {
+  "id": "android-parity.comments-normalized",
+  "target": "linux/scripts/01-core/verify-android-stage-parity.sh",
+  "find": "      if ($0 ~ /^[[:space:]]*#/ || $0 ~ /^[[:space:]]*$/) next   # comments/blanks",
+  "replace": "      if ($0 ~ /^[[:space:]]*$/) next",
+  "test": "bash linux/scripts/tests/test-android-stage-parity.sh",
+  "why": "a per-stage comment is the point of keeping them separate stages, and must not read as drift"
+ },
+ {
+  "id": "android-parity.stage-list-complete",
+  "target": "linux/scripts/01-core/verify-android-stage-parity.sh",
+  "find": "STAGES=(android-gstreamer android-onnx android-litert android-opencv android-iree)",
+  "replace": "STAGES=(android-gstreamer android-onnx)",
+  "test": "bash linux/scripts/tests/test-android-stage-parity.sh",
+  "why": "the gate's own list is the contract; a stage dropped from it drifts unwatched for as long as nobody rereads the script"
+ }
+]

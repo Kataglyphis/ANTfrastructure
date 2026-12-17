@@ -1,0 +1,10 @@
+[
+ {
+  "id": "renovate-cmake.url-hash-refused",
+  "target": "linux/scripts/renovate_cmake.py",
+  "find": "match.start(2), match.end(2), _hashed(args))]",
+  "replace": "match.start(2), match.end(2), \"\")]",
+  "test": "bash linux/scripts/tests/test-renovate-cmake.sh",
+  "why": "a tag archive behind a URL_HASH moved alone leaves the hash of the OLD archive, so the next configure fails its download check; the edit must be refused, not written"
+ }
+]

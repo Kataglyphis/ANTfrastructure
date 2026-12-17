@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.apt-update-retry-nvidia-routed",
+  "target": "linux/Dockerfile.nvidia",
+  "find": "    apt_update_retry apt-get update -qq; \\\n",
+  "replace": "    apt-get update -qq; \\\n",
+  "test": "bash linux/scripts/tests/test-apt-update-retry.sh",
+  "why": "the nvidia stage's own RUN is a Dockerfile call site the scripts' checks never read"
+ },
+ {
+  "id": "cuda-stack.apt-lists-keyed-by-target",
+  "target": "linux/Dockerfile.nvidia",
+  "find": "LABEL kataglyphis.step=cuda-repo\nRUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/tmp/core-scripts,ro \\\n    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH}-${TARGET_ARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH}-${TARGET_ARCH} \\\n",
+  "replace": "LABEL kataglyphis.step=cuda-repo\nRUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/01-core,target=/tmp/core-scripts,ro \\\n    --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH}-${TARGET_ARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n",
+  "test": "bash linux/scripts/tests/test-cuda-cross-sbsa.sh",
+  "why": "an apt list cache keyed by the build arch alone is shared by the amd64 and the arm64 (sbsa) lane, and one lane's apt-get update erases the other's cross repo lists"
+ },
+ {
+  "id": "gpu-runtime.nvidia-records-debs",
+  "target": "linux/Dockerfile.nvidia",
+  "find": "    python3 -I /tmp/gpu_vendor_debs.py nvidia --deb /tmp/tensorrt-local-repo.deb; \\\n",
+  "replace": "    true; \\\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the NVIDIA layer is the last place the CUDA index is there to name each .deb"
+ }
+]

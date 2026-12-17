@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.esp-addon-smoke-runtime-user",
+  "target": "linux/Dockerfile.esp",
+  "find": "USER kataglyphis",
+  "replace": "USER root",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "A firmware lane runs its tools as the runtime user, so the smoke must prove that uid 1001 can run them."
+ }
+]

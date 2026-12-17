@@ -1,0 +1,10 @@
+[
+ {
+  "id": "perf-report.gate-history",
+  "target": "linux/scripts/05-frameworks/flutter/frontend-perf-report.py",
+  "find": "len(earlier) >= MIN_HISTORY_TO_FAIL",
+  "replace": "len(earlier) >= 0",
+  "test": "bash linux/scripts/tests/test-perf-reports.sh",
+  "why": "too few earlier runs must only warn"
+ }
+]

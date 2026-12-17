@@ -1,0 +1,26 @@
+[
+ {
+  "id": "sbom.documentation-tool-pin",
+  "target": "docs/scripts/deps_table.py",
+  "find": "        paths.append(tool_pins)",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-curated-sbom.sh",
+  "why": "the explicit documentation tool's inventory must track its tool-pins version rather than omit it"
+ },
+ {
+  "id": "sbom.source-offer-folds-same-build",
+  "target": "docs/scripts/deps_table.py",
+  "find": "        if key[2] and key in seen:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-licence-source-offer.sh",
+  "why": "one build shipped in two images is one source; restating it twice is a copy that drifts"
+ },
+ {
+  "id": "sbom.source-offer-needs-flags",
+  "target": "docs/scripts/deps_table.py",
+  "find": "        if key[2] and key in seen:",
+  "replace": "        if key in seen:",
+  "test": "bash linux/scripts/tests/test-licence-source-offer.sh",
+  "why": "distro packages share the archive URL and no revision; folding them would point one package at another's source"
+ }
+]

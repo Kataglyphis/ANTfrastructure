@@ -1,0 +1,18 @@
+[
+ {
+  "id": "amd64-v3.opencv-request",
+  "target": "linux/scripts/03-media/build/opencv/opencv-cpu-baseline.sh",
+  "find": "_oaba_out+=(\"-DCPU_BASELINE=AVX2\")",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-amd64-isa-gate.sh",
+  "why": "OpenCV takes its intrinsics width from CPU_BASELINE, not from the compiler default"
+ },
+ {
+  "id": "amd64-v3.opencv-check-baseline-line",
+  "target": "linux/scripts/03-media/build/opencv/opencv-cpu-baseline.sh",
+  "find": "baseline=\"$(sed -n '/Baseline:/{s/^.*Baseline:[[:space:]]*//p;q}' \"${log}\")\"",
+  "replace": "baseline=\"$(cat \"${log}\")\"",
+  "test": "bash linux/scripts/tests/test-amd64-isa-gate.sh",
+  "why": "AVX2 in the dispatched list is not an AVX2 baseline"
+ }
+]

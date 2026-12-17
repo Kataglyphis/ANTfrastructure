@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.plugin-ep-export-gap-bridge",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
+  "find": "        if ($ForbidProviderBridge -and $exports -contains 'GetProvider') { \"$leaf exports GetProvider: the in-tree provider-bridge EP, not the plugin\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "a provider-bridge CUDA EP under the plugin's DLL name would pass every export check"
+ }
+]

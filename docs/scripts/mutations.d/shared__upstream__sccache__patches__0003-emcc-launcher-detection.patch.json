@@ -1,0 +1,18 @@
+[
+ {
+  "id": "sccache.hub-emcc-detection-drops-start-server",
+  "target": "shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch",
+  "find": "+    &[\"SCCACHE_START_SERVER\", \"SCCACHE_STARTUP_NOTIFY\"];",
+  "replace": "+    &[\"SCCACHE_STARTUP_NOTIFY\"];",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "a nested sccache under emcc's EM_COMPILER_WRAPPER takes SCCACHE_START_SERVER=1 as a command, and every em++ compile behind the launcher bypasses the cache"
+ },
+ {
+  "id": "sccache.hub-emcc-setting-takes-its-value",
+  "target": "shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch",
+  "find": "take_arg!(\"-s\", OsString, CanBeSeparated, PassThrough),",
+  "replace": "flag!(\"-s\", PassThroughFlag),",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "ORT Web's `-s WASM_LEGACY_EXCEPTIONS=0` would read as a second input, and its compiles go uncached"
+ }
+]

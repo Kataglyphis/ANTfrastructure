@@ -1,0 +1,138 @@
+[
+ {
+  "id": "compiler-llvm-tools.gpu-repair-paired-proof",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "    assert bool(selected) == bool(proof_path), 'Alternate GPU source requires its complete source proof'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "Both alternate-source arguments are required; command doubles do not authenticate history or a real source proof."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-distinct-source",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "    assert source != producer.resolve(strict=True), 'Alternate GPU source must be distinct'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "An alias of the original SDK checkout cannot masquerade as the separately reviewed repair."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-frozen-SDK",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "    assert plan['source_revision'] == SDK_REVISION, 'HIP repair requires the reviewed frozen SDK source'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "The narrow HIP repair profile applies only to its fixed qualified SDK source."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-ancestor",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "    checked_run(['git', '-C', str(source), 'merge-base', '--is-ancestor', TOOL_BASE, head])",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "A source outside the reviewed tool ancestor must refuse before transport."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-base-inputs",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "    assert git_paths(source, SDK_REVISION, TOOL_BASE) == HOST_BASE_CHANGES, 'Unreviewed intervening image inputs'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "The intervening host-tool changes must match the exact reviewed set without gaining or dropping image inputs."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-current-inputs",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "    assert paths == REPAIR_CHANGES, 'Unreviewed HIP repair input changes'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "The alternate source cannot include an unreviewed production input or omit required changes; exact hash and full-source checks remain separate."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-exact-HIP-bytes",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "    assert (source / HIP).read_text() == expected_hip_repair((producer / HIP).read_text()), 'GPU source contains more than the exact HIP output-format repair'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "The HIP bytes remain exactly the raw-output flag and diagnostic even in the reviewed backend-install profile."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-original-anchors",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "        assert previous.count(before) == 1, 'Unrecognized original HIP check'",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "Absent or repeated original HIP anchors must refuse instead of silently reviewing a different repair."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-Dockerfile-pins",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "        assert (source / relative).read_bytes() == (producer / relative).read_bytes(), 'SDK/GPU Dockerfile or pins differ'",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "Independent file comparisons reject changed Dockerfiles or pins even when a Git double omits them."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-complete-source",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "    full = full_source(source, proof_path, head)",
+  "replace": "    full = {'actual_full_registry_mutations': 1}",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "The actual new source must invoke complete-source verification; fixture metadata cannot substitute for it."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-default-source",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "        return producer, plan['source_revision'], Path(plan['full_source_preflight_proof']), None",
+  "replace": "        return producer, 'wrong', Path(plan['full_source_preflight_proof']), None",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "Default invocations retain the original source revision and proof without selecting the repair."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-repair-metadata-scope",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "name not in METADATA and not name.startswith(('linux/scripts/tests/', 'docs/scripts/mutations.d/'))",
+  "replace": "name not in METADATA and not name.startswith(('linux/scripts/tests/', 'docs/scripts/mutations.d/', 'quality/'))",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "Quality pins remain production inputs rather than being ignored as test metadata."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-install-repair-exact-bytes",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "assert sha(source / relative) == expected, 'Backend install repair bytes differ: ' + relative",
+  "replace": "assert True, 'Backend install repair bytes differ: ' + relative",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "Exact CMake repeats and private-layout bindings need executable positive and negative controls; fixtures do not prove an image, complete licences or GPU inference."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-runtime-repair-exact-paths",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "        if paths == REPAIR_CHANGES | hashes.keys():",
+  "replace": "        if REPAIR_CHANGES <= paths:",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "Runtime repair admission requires the complete exact path set before reading files; fixtures do not authenticate source history or an image."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-runtime-repair-scope",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "('backend-runtime-load', RUNTIME_REPAIR_HASHES)",
+  "replace": "('backend-install-manifest', RUNTIME_REPAIR_HASHES)",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "The new loader repair keeps an explicit proof scope instead of relabeling the historical install profile."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-runtime-repair-current-bytes",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "'fe1e27fdd1ae4e5679c9ec79f63d516d18fde2070063aa9725137cd70131e012'",
+  "replace": "'0000000000000000000000000000000000000000000000000000000000000000'",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "The runtime profile binds the actual current loader-gate bytes while preserving earlier source pins; supplied proofs do not authenticate provenance."
+ },
+ {
+  "id": "handoff.gpu-profile-groups-measured",
+  "target": "linux/scripts/local-proof/gpu_source_profile.py",
+  "find": "'all_preflight_groups': full['actual_preflight_group_count'],",
+  "replace": "'all_preflight_groups': 42,",
+  "test": "bash linux/scripts/tests/test-gpu-source-profile.sh",
+  "why": "The GPU review records the checked proof's group count, not a constant from an older preflight."
+ }
+]

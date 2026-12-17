@@ -1,0 +1,250 @@
+[
+ {
+  "id": "lib.iree-host-tools-null-native",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "    $ireeHostBinDir = $null",
+  "replace": "    $ireeHostBinDirUnset = $null",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeTvmNullReturn.Tests.ps1 -ResultFile logs/code-quality/iree-host-tools-mutation.json",
+  "why": "a native build never sets the host-tool directory, and strict mode would stop the media-tvm stage on its return"
+ },
+ {
+  "id": "lib.iree-twin-defines-gil-off",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "        Add-IreeTwinFreeThreadedDefine -BuildDir $BuildDir\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeTwin.Tests.ps1 -ResultFile logs/code-quality/iree-twin-gil-define.json",
+  "why": "without it the arm64 twin stops at Assert-NinjaFreeThreadedDefine, whose gate this does not relax"
+ },
+ {
+  "id": "lib.iree-clone-recursive",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "-SourceDir $SourceDir -TopLevelSubmodules)",
+  "replace": "-SourceDir $SourceDir -Recursive)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "torch-mlir's nested LLVM costs 2.9 GB of the 20 GB RUN scratch"
+ },
+ {
+  "id": "lib.iree-scratch-mount-preferred",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "    if (-not (Test-Path -LiteralPath $script:IreeBuildMount -PathType Container)) { return Join-Path $SourceDir 'build' }\n",
+  "replace": "    return Join-Path $SourceDir 'build'\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "a resolver that ignores the mount builds in the scratch however the RUN is wired"
+ },
+ {
+  "id": "lib.iree-scratch-reset-before-configure",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "    Reset-SourceBuildDirectory -Path $script:IreeBuildMount\n    $null = New-Item -ItemType Directory -Path $script:IreeBuildRoot -Force\n",
+  "replace": "    $null = New-Item -ItemType Directory -Path $script:IreeBuildRoot -Force\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "a previous run's tree on the mount would reach this run's configure"
+ },
+ {
+  "id": "lib.iree-scratch-clear-empties",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "-PathType Container) { Reset-SourceBuildDirectory -Path $script:IreeBuildMount }\n}",
+  "replace": "-PathType Container) { }\n}",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "a kept tree holds tens of GB of host disk in the cache store"
+ },
+ {
+  "id": "lib.iree-scratch-clear-called",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "Remove-SourceBuildTree -Path $SourceDir, $script:IreeFetchBase, $script:IreeMlirLibsLocal\nClear-IreeBuildTree\n",
+  "replace": "Remove-SourceBuildTree -Path $SourceDir, $script:IreeFetchBase, $script:IreeMlirLibsLocal\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "a clear that never runs keeps the tree on the host"
+ },
+ {
+  "id": "lib.iree-bulk-junction-dropped",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "        $null = New-Item -ItemType Junction -Path (Join-Path $script:IreeBuildRoot $name) -Target $target\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "without the junction a bulk dir stays in the 20 GB scratch, where the compiler wheel found 0.3 GB free"
+ },
+ {
+  "id": "lib.iree-bulk-list-drops-lib",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "'CMakeFiles', 'lib', 'tools'",
+  "replace": "'CMakeFiles', 'tools'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "a top-level build dir left off the list stays in the 20 GB scratch"
+ },
+ {
+  "id": "lib.iree-bulk-check-removed",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "if ($buildDir -eq $script:IreeBuildRoot) { Assert-IreeBulkOnMount }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "without the post-build check a missing bulk dir fails later, at the wheels, with no space left"
+ },
+ {
+  "id": "lib.iree-bulk-check-counts-junctions",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": " | Where-Object { $_.LinkType -ne 'Junction' }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeJunction.Tests.ps1 -ResultFile logs/code-quality/iree-junction-mutation.json",
+  "why": "counting the junctions counts the mount's bulk twice and fails a healthy build"
+ },
+ {
+  "id": "lib.iree-twin-wipes-gil-tree",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "    Invoke-CmakeConfigure -SourceDir $SourceDir -BuildDir $BuildDir -InstallPrefix $InstallDir -ExtraArgs $ftArgs | Out-Null\n",
+  "replace": "    Reset-SourceBuildDirectory -Path $BuildDir\n    Invoke-CmakeConfigure -SourceDir $SourceDir -BuildDir $BuildDir -InstallPrefix $InstallDir -ExtraArgs $ftArgs | Out-Null\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "emptying the tree makes the twin rebuild LLVM, since the GIL pass's objects are gone"
+ },
+ {
+  "id": "lib.iree-bulk-run-dir-dropped",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "        $target = Join-Path $script:IreeBuildMount (Join-Path $script:IreeBulkRun $name)",
+  "replace": "        $target = Join-Path $script:IreeBuildMount $name",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "bulk dirs straight on the mount reuse names an earlier RUN populated, and sccache loses its writes there"
+ },
+ {
+  "id": "lib.iree-bulk-run-not-fresh",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "$script:IreeBulkRun = 'r' + [guid]::NewGuid().ToString('N').Substring(0, 8)",
+  "replace": "$script:IreeBulkRun = 'r-fixed'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeScratch.Tests.ps1 -ResultFile logs/code-quality/iree-scratch-mutation.json",
+  "why": "a fixed run dir name makes every RUN reuse the names an earlier RUN populated"
+ },
+ {
+  "id": "lib.iree-twin-names-stable-abi-lib",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "        $stableAbi + $abi3Off + @('-UNB_SUFFIX', '-UNB_SUFFIX_S')",
+  "replace": "        $abi3Off + @('-UNB_SUFFIX', '-UNB_SUFFIX_S')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeTwin.Tests.ps1 -ResultFile logs/code-quality/iree-twin-stable-abi.json",
+  "why": "the arm64 twin's configure stopped on missing Python3_SABI_LIBRARIES with python3t.lib staged"
+ },
+ {
+  "id": "lib.iree-twin-cross-soabi",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": " + @(if ($Soabi) { \"-DSKBUILD_SOABI=$Soabi\" })",
+  "replace": " + @(if ($Soabi) { \"-DPython3_SOABI=$Soabi\", \"-DPython_SOABI=$Soabi\" })",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeTwin.Tests.ps1 -ResultFile logs/code-quality/iree-twin-stable-abi.json",
+  "why": "CMake 4.4.5's cross FindPython empties Python_SOABI, so only SKBUILD_SOABI reaches nanobind; the 2026-11-08 arm64 chain stopped on the FindPython spelling"
+ },
+ {
+  "id": "lib.iree-twin-nanobind-ft-gated",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "    Assert-IreeTwinFreeThreadedNanobind -BuildDir $BuildDir\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeTwin.Tests.ps1 -ResultFile logs/code-quality/iree-twin-stable-abi.json",
+  "why": "a twin whose nanobind is the GIL build would pack and fail only on the device"
+ },
+ {
+  "id": "lib.iree-twin-nanobind-ft-pattern",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "-Pattern 'nanobind-static(-[a-z0-9]+)*-ft[\\\\/.]' -Quiet",
+  "replace": "-Pattern 'nb_ft\\.cpp\\.obj' -Quiet",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeTwin.Tests.ps1 -ResultFile logs/code-quality/iree-twin-stable-abi.json",
+  "why": "nb_ft.cpp is in the abi3 library too, so a file-name gate passes a GIL nanobind"
+ },
+ {
+  "id": "lib.iree-genrule-python-covers-compiler",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "foreach ($tree in 'compiler', 'runtime', 'tests', 'samples') {",
+  "replace": "foreach ($tree in 'runtime', 'tests', 'samples') {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeTwin.Tests.ps1 -ResultFile logs/code-quality/iree-genrule-python-compiler.json",
+  "why": "IREE's plugin ABI genrule sits under compiler/; skipping it fails the build 7,100 edges in on 'python3 is not recognized'"
+ },
+ {
+  "id": "lib.iree-genrule-python-refuses-other-shape",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": " -AssertGone '\"python3 ' `\n                    -Description 'IREE genrule:",
+  "replace": " `\n                    -Description 'IREE genrule:",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeTwin.Tests.ps1 -ResultFile logs/code-quality/iree-genrule-python-shape.json",
+  "why": "a genrule command of a new shape would otherwise pass this step and fail deep in the ninja run"
+ },
+ {
+  "id": "lib.iree-rocm-bitcode-requires-both-libs",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "$missing = @('ocml.bc', 'ockl.bc' | Where-Object",
+  "replace": "$missing = @('ocml.bc' | Where-Object",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeRocmBitcode.Tests.ps1 -ResultFile logs/code-quality/iree-rocm-bitcode-both.json",
+  "why": "IREE's rocm target links ocml and ockl into every HIP executable; a layer without ockl would fail only when a model compiles"
+ },
+ {
+  "id": "lib.iree-rocm-bitcode-option-still-exists",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "-notmatch 'set\\(IREE_TARGET_BACKEND_ROCM_DEVICE_BC_PATH\\s'",
+  "replace": "-notmatch 'set\\('",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.IreeRocmBitcode.Tests.ps1 -ResultFile logs/code-quality/iree-rocm-bitcode-option.json",
+  "why": "an IREE bump that drops the local-bitcode option would silently fall back to the deleted shark-infra download"
+ },
+ {
+  "id": "lib.iree-x86-clangcl-feature-f",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "$features = @('f', 'vl', 'cd', 'bw', 'dq')",
+  "replace": "$features = @('vl', 'cd', 'bw', 'dq')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.IsaFloor.Tests.ps1",
+  "why": "The dispatched AVX512-base target must retain every explicit clang-cl feature under the global x86-64-v3 baseline."
+ },
+ {
+  "id": "lib.iree-x86-clangcl-feature-vl",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "$features = @('f', 'vl', 'cd', 'bw', 'dq')",
+  "replace": "$features = @('f', 'cd', 'bw', 'dq')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.IsaFloor.Tests.ps1",
+  "why": "The dispatched AVX512-base target must retain every explicit clang-cl feature under the global x86-64-v3 baseline."
+ },
+ {
+  "id": "lib.iree-x86-clangcl-feature-cd",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "$features = @('f', 'vl', 'cd', 'bw', 'dq')",
+  "replace": "$features = @('f', 'vl', 'bw', 'dq')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.IsaFloor.Tests.ps1",
+  "why": "The dispatched AVX512-base target must retain every explicit clang-cl feature under the global x86-64-v3 baseline."
+ },
+ {
+  "id": "lib.iree-x86-clangcl-feature-bw",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "$features = @('f', 'vl', 'cd', 'bw', 'dq')",
+  "replace": "$features = @('f', 'vl', 'cd', 'dq')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.IsaFloor.Tests.ps1",
+  "why": "The dispatched AVX512-base target must retain every explicit clang-cl feature under the global x86-64-v3 baseline."
+ },
+ {
+  "id": "lib.iree-x86-clangcl-feature-dq",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "$features = @('f', 'vl', 'cd', 'bw', 'dq')",
+  "replace": "$features = @('f', 'vl', 'cd', 'bw')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.IsaFloor.Tests.ps1",
+  "why": "The dispatched AVX512-base target must retain every explicit clang-cl feature under the global x86-64-v3 baseline."
+ },
+ {
+  "id": "lib.iree-x86-clangcl-wired",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "\nSet-IreeX86KernelCmakeFlags -SourceDir $SourceDir\n",
+  "replace": "\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.IsaFloor.Tests.ps1",
+  "why": "The checked source patch must run before native and cross-host configuration."
+ },
+ {
+  "id": "lib.iree-x86-clangcl-layout-fatal",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "throw 'IREE AVX512 base options layout changed; explicit clang-cl kernel flags were not applied.'",
+  "replace": "Write-Warning 'IREE AVX512 base options layout changed; explicit clang-cl kernel flags were not applied.'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.IsaFloor.Tests.ps1",
+  "why": "A missing or partially patched source block cannot silently keep incorrect flags."
+ },
+ {
+  "id": "lib.iree-x86-clangcl-idempotent",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "-SkipIfMatch $ready -Require -Quiet",
+  "replace": "-Require -Quiet",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.IsaFloor.Tests.ps1",
+  "why": "Repeated source patching must preserve the complete already-correct block without failing or rewriting it."
+ },
+ {
+  "id": "lib.iree-x86-clangcl-required-file",
+  "target": "windows/scripts/build/Build-IreeFromSource.ps1",
+  "find": "-SkipIfMatch $ready -Require -Quiet",
+  "replace": "-SkipIfMatch $ready -Quiet",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.IsaFloor.Tests.ps1",
+  "why": "A missing upstream file must retain the required-input failure and diagnostic."
+ }
+]

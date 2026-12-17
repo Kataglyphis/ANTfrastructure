@@ -1,0 +1,146 @@
+[
+ {
+  "id": "lib.smoke-torchapp-census-passed",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": " -OrtCensusPath \"$torchAppCensus\" -Mode verify",
+  "replace": " -Mode verify",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Smoke.TorchAppOrtVerify.Tests.ps1 -ResultFile logs/code-quality/smoke-torchapp-census-passed.json",
+  "why": "the gate mounts windows/scripts alone, so the verifier looked for the census beside itself and the amd64 smoke gate failed"
+ },
+ {
+  "id": "lib.smoke-torchapp-census-image-copy",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "$torchAppCensus = Resolve-SmokeCompanion -ScriptRoot $PSScriptRoot -Name 'ort-venv-census.py'",
+  "replace": "$torchAppCensus = Join-Path $PSScriptRoot 'ort-venv-census.py'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Smoke.TorchAppOrtVerify.Tests.ps1 -ResultFile logs/code-quality/smoke-torchapp-census-image-copy.json",
+  "why": "only the image's C:\\temp\\scripts copy exists in the gate, so a mount-only path fails every amd64 smoke run"
+ },
+ {
+  "id": "lib.smoke-torchapp-verify-evidence",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "Where-Object { $_.Trim() } | Select-Object -Last 3) }",
+  "replace": "Where-Object { $_.Trim() } | Select-Object -First 3) }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Smoke.TorchAppOrtVerify.Tests.ps1 -ResultFile logs/code-quality/smoke-torchapp-verify-evidence.json",
+  "why": "the verifier's error is its last output, and a message without it hid a missing census behind a bare failed"
+ },
+ {
+  "id": "lib.smoke-cmake-build-binds-its-directory",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "Assert-CmakeSmokeBuild -tmpDir2 $tmpDir2",
+  "replace": "Assert-CmakeSmokeBuild -Directory $tmpDir2",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Smoke.ScriptStructure.Tests.ps1 -ResultFile logs/code-quality/smoke-cmake-build-binds.json",
+  "why": "an undeclared name left the CMake smoke's directory empty, so section 15 ran no assertion and the amd64 smoke gate failed its floor"
+ },
+ {
+  "id": "lib.smoke-functions-at-script-level",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "function Invoke-SmokeSection10 {",
+  "replace": "function Invoke-SmokeSection10 { function Get-NestedSmokeProbe { }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Smoke.ScriptStructure.Tests.ps1 -ResultFile logs/code-quality/smoke-functions-at-script-level.json",
+  "why": "a missing brace nested the OpenCV link smoke inside the CUDA helper, so section 10 called a function that did not exist"
+ },
+ {
+  "id": "lib.nvidia-smoke-build-info",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "-ExpectMatch 'trt=0 dml=\\d cudaplugin=1'",
+  "replace": "-ExpectMatch 'trt=0'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "USE_CUDA lists CUDA either way, so only the build info tells a plugin build from a provider-bridge one"
+ },
+ {
+  "id": "provenance.smoke-empty-finding-list",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "-Filter 'nvfatbin*.dll' -File -ErrorAction SilentlyContinue | ForEach-Object Name)",
+  "replace": "-Filter 'nvfatbin*.dll' -File -ErrorAction SilentlyContinue).Name",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Native.Provenance.Tests.ps1 -ResultFile logs/code-quality/smoke-empty-finding-list.json",
+  "why": "the healthy empty list throws under strict mode and fails the smoke gate at the end of a chain"
+ },
+ {
+  "id": "smoke.trt-required-expect-gpu",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "-Condition { $script:tensorRtStaged } -FailMessage 'caller passed -ExpectGpu but TENSORRT_ROOT is empty",
+  "replace": "-Condition { $true } -FailMessage 'caller passed -ExpectGpu but TENSORRT_ROOT is empty",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json",
+  "why": "the smoke gate must reject an nvidia image that lost TensorRT"
+ },
+ {
+  "id": "lib.smoke-cudnn-header",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "-Filter 'cudnn.h'",
+  "replace": "-Filter 'cudnn*.h'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Smoke.Cudnn.Tests.ps1",
+  "why": "An auxiliary header cannot replace the required cuDNN public header."
+ },
+ {
+  "id": "lib.smoke-cudnn-library",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "-Filter 'cudnn.lib'",
+  "replace": "-Filter 'cudnn*.lib'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Smoke.Cudnn.Tests.ps1",
+  "why": "An auxiliary import library cannot replace the required cuDNN main library."
+ },
+ {
+  "id": "lib.smoke-cudnn-dll",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "-Filter 'cudnn64_*.dll'",
+  "replace": "-Filter 'cudnn*.dll'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Smoke.Cudnn.Tests.ps1",
+  "why": "An auxiliary runtime cannot replace the required versioned cuDNN main DLL."
+ },
+ {
+  "id": "lib.smoke-cudnn-required",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "throw 'cuDNN link+run requires cudnn.h, cudnn.lib, cudnn64_*.dll and CUDA_ROOT.'",
+  "replace": "Skip-Test 'cuDNN link+run requires cudnn.h, cudnn.lib, cudnn64_*.dll and CUDA_ROOT.'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Smoke.Cudnn.Tests.ps1",
+  "why": "Missing cuDNN development inputs must fail rather than become an allowed skip."
+ },
+ {
+  "id": "lib.smoke-cudnn-cross",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "Assert-NativeLinkRun @cudnnProbe -CrossLinkOnly",
+  "replace": "Assert-NativeLinkRun @cudnnProbe",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Smoke.Cudnn.Tests.ps1",
+  "why": "The cross lane must retain its link-only and PE-machine assertion policy."
+ },
+ {
+  "id": "lib.smoke-cudnn-native-call",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "Assert-NativeLinkRun @cudnnProbe -Name 'cuDNN links + host API works (cudnnGetVersion)' -ExpectMatch 'cudnn' -FailMessage 'cuDNN did not compile/link/run (cudnnGetVersion) -- header/lib/DLL mismatch or missing dependent DLL'",
+  "replace": "if ($false) { Assert-NativeLinkRun @cudnnProbe -Name 'cuDNN links + host API works (cudnnGetVersion)' -ExpectMatch 'cudnn' -FailMessage 'cuDNN did not compile/link/run (cudnnGetVersion) -- header/lib/DLL mismatch or missing dependent DLL' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Smoke.Cudnn.Tests.ps1",
+  "why": "A healthy SDK must execute the native cuDNN host API control."
+ },
+ {
+  "id": "smoke.ort-cpu-ep-both",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "foreach ($provider in 'XnnpackExecutionProvider', 'DnnlExecutionProvider')",
+  "replace": "foreach ($provider in 'XnnpackExecutionProvider')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the image smoke would stop proving the DNNL EP loads"
+ },
+ {
+  "id": "rocm-stack.winamd64-plugin-smoke-asserted",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "            -Finding $amdFinding -FailMessage ($amdFinding -join '; ')",
+  "replace": "            -Finding @() -FailMessage ($amdFinding -join '; ')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPluginContract.Tests.ps1 -ResultFile logs/code-quality/migraphx-plugin-contract.json",
+  "why": "an assertion fed an empty finding passes every image, the assertion-free PASS the owner forbids"
+ },
+ {
+  "id": "gst.vp8-smoke-webrtc-session",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": " -VideoCaps 'video/x-vp8'",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Gst.Vp8Realtime.Tests.ps1 -ResultFile logs/code-quality/gst-vp8-realtime-mutation.json",
+  "why": "the smoke gate must open a VP8 webrtcsink session, not only the H.264 one"
+ },
+ {
+  "id": "windows-lane.ft-smoke-ignores-knob-twins",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "Get-FreeThreadedExpectedTwin -Rows @(Get-FreeThreadedTwinTable -Path $ftTable) -ChainBuilt $ftChain",
+  "replace": "Get-FreeThreadedTwinTable -Path $ftTable | Where-Object Verdict -ceq 'twin' | ForEach-Object Distribution",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
+  "why": "smoke section 20 accepts a rocm store without its torch twin"
+ }
+]

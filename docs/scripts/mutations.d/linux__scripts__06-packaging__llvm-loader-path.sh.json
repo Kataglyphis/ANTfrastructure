@@ -1,0 +1,26 @@
+[
+ {
+  "id": "llvm-target.ld-path-published",
+  "target": "linux/scripts/06-packaging/llvm-loader-path.sh",
+  "find": "  printf '%s\\n' \"${prefix}/lib\" > \"${config}\" || return $?\n  ldconfig",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-llvm-target-prefix.sh",
+  "why": "libtvm_compiler.so's DT_NEEDED libLLVM.so.<ver> resolves through this conf and nothing else, so dropping it makes `import tvm` die in the shipped image"
+ },
+ {
+  "id": "probe.llvm-loader-write-status",
+  "target": "linux/scripts/06-packaging/llvm-loader-path.sh",
+  "find": " > \"${config}\" || return $?",
+  "replace": " > \"${config}\"",
+  "test": "bash linux/scripts/tests/test-llvm-loader-path.sh",
+  "why": "A failed conf write cannot proceed to a successful ldconfig under conditional callers."
+ },
+ {
+  "id": "probe.llvm-loader-cache-status",
+  "target": "linux/scripts/06-packaging/llvm-loader-path.sh",
+  "find": "  ldconfig",
+  "replace": "  ldconfig || true",
+  "test": "bash linux/scripts/tests/test-llvm-loader-path.sh",
+  "why": "A failed loader-cache update must retain its raw failure."
+ }
+]

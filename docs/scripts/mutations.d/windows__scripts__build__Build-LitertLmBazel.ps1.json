@@ -1,0 +1,66 @@
+[
+ {
+  "id": "windows-lane.litert-lm-dawn-source-pin-refuses-unpinned",
+  "target": "windows/scripts/build/Build-LitertLmBazel.ps1",
+  "find": "    if ($Expected -cnotmatch '^[0-9a-f]{64}$') { throw \"LITERT_LM_DAWN_SOURCE_SHA256",
+  "replace": "    if ($false) { throw \"LITERT_LM_DAWN_SOURCE_SHA256",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLmWorkspace.Tests.ps1 -ResultFile logs/code-quality/litert-lm-workspace-mutation.json",
+  "why": "an unset or malformed LITERT_LM_DAWN_SOURCE_SHA256 must stop the build, never write an unverifiable sha256 into LiteRT's Dawn rule"
+ },
+ {
+  "id": "windows-lane.litert-lm-dawn-source-pin-one-anchor",
+  "target": "windows/scripts/build/Build-LitertLmBazel.ps1",
+  "find": "    if ($anchor.Count -ne 1) {",
+  "replace": "    if ($anchor.Count -lt 1) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLmWorkspace.Tests.ps1 -ResultFile logs/code-quality/litert-lm-workspace-mutation.json",
+  "why": "a WORKSPACE with two @litert patch_cmds lists is ambiguous and must throw, not pin whichever comes first"
+ },
+ {
+  "id": "windows-lane.litert-lm-dawn-source-pin-greps",
+  "target": "windows/scripts/build/Build-LitertLmBazel.ps1",
+  "find": "        ' && grep -q ''sha256 = \\\"{0}\\\"'' third_party/dawn/workspace.bzl\",') -f $Expected",
+  "replace": "        '\",') -f $Expected",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLmWorkspace.Tests.ps1 -ResultFile logs/code-quality/litert-lm-workspace-mutation.json",
+  "why": "without the grep a LiteRT that moved the stripPrefix line fetches Dawn unhashed and the build stays green"
+ },
+ {
+  "id": "windows-lane.litert-lm-android-unknown-shape-throws",
+  "target": "windows/scripts/build/Build-LitertLmBazel.ps1",
+  "find": "    if ($found.Count -eq 0 -and $foundGuarded.Count -eq 2) { return $Workspace }",
+  "replace": "    return $Workspace",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLmWorkspace.Tests.ps1 -ResultFile logs/code-quality/litert-lm-workspace-mutation.json",
+  "why": "an Android rule shape the script does not know must throw, never pass through as the silent no-op .Replace was"
+ },
+ {
+  "id": "windows-lane.litert-lm-android-bare-commented",
+  "target": "windows/scripts/build/Build-LitertLmBazel.ps1",
+  "find": "        foreach ($rule in $bare) { $Workspace = $Workspace.Replace($rule, \"# [bazel-port] $rule disabled (no android targets)\") }",
+  "replace": "        foreach ($rule in $bare) { }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLmWorkspace.Tests.ps1 -ResultFile logs/code-quality/litert-lm-workspace-mutation.json",
+  "why": "a pre-0.20 tag's bare Android rules must be commented out, or bazel resolves the SDK workspace-relative"
+ },
+ {
+  "id": "windows-lane.litert-lm-dawn-dll-every-lane",
+  "target": "windows/scripts/build/Build-LitertLmBazel.ps1",
+  "find": "    if ($GpuType -ne 'rocm') { return @($dawn) }",
+  "replace": "    if ($GpuType -ne 'rocm') { return @() }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLmWorkspace.Tests.ps1 -ResultFile logs/code-quality/litert-lm-workspace-mutation.json",
+  "why": "cpu and nvidia exes delay-load webgpu_dawn.dll too, so every lane must ship it checked against its pin"
+ },
+ {
+  "id": "windows-lane.litert-lm-dawn-source-pin-wired",
+  "target": "windows/scripts/build/Build-LitertLmBazel.ps1",
+  "find": "    $ws = Set-LitertLmDawnSourcePin -Workspace $ws -Expected $env:LITERT_LM_DAWN_SOURCE_SHA256\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLmWorkspace.Tests.ps1 -ResultFile logs/code-quality/litert-lm-workspace-mutation.json",
+  "why": "the Dawn source pin is inert unless the script body applies it before WORKSPACE is written"
+ },
+ {
+  "id": "windows-lane.litert-lm-android-env-scrub-wired",
+  "target": "windows/scripts/build/Build-LitertLmBazel.ps1",
+  "find": "    $null = Set-BazelProcessEnv -Values (Get-LitertLmAndroidEnvScrub)\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertLmWorkspace.Tests.ps1 -ResultFile logs/code-quality/litert-lm-workspace-mutation.json",
+  "why": "an ANDROID_HOME left in the env makes 0.20's android_sdk_repository resolve a real SDK instead of the empty repo"
+ }
+]

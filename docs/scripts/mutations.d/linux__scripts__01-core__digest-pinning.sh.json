@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.image-ref-digest-pinning-import",
+  "target": "linux/scripts/01-core/digest-pinning.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/image-ref-args.sh\" || exit 1",
+  "replace": "source \"$(dirname \"${BASH_SOURCE[0]}\")/image-ref-args.sh\" || return 1",
+  "test": "bash linux/scripts/tests/test-image-ref-cli.sh",
+  "why": "missing companions fail closed even inside conditional imports"
+ },
+ {
+  "id": "lib.registry-pin-ref-passes-reference",
+  "target": "linux/scripts/01-core/digest-pinning.sh",
+  "find": "python3 \"${digest_script}\" \"${image_ref}\"",
+  "replace": "python3 \"${digest_script}\"",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "without the reference the helper cannot ask the registry for an index's digest"
+ }
+]

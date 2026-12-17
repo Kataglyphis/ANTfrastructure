@@ -1,0 +1,18 @@
+[
+ {
+  "id": "compiler-llvm-tools.runtime-owned-nerdctl-assert-1",
+  "target": "linux/scripts/owned-nerdctl.py",
+  "find": "assert Path(command[0]).resolve() != Path(__file__).resolve(), 'The runtime engine cannot recurse into its wrapper'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-exec-status",
+  "target": "linux/scripts/owned-nerdctl.py",
+  "find": "os.execv(command[0], command)",
+  "replace": "raise SystemExit(0)",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ }
+]

@@ -1,0 +1,90 @@
+[
+ {
+  "id": "lib.mgx-sdk-mode",
+  "target": "linux/scripts/03-media/build/migraphx/configure-proof.sh",
+  "find": "  sdk)",
+  "replace": "  sdk-disabled)",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "The preserved bounded transport exposes the selected SDK mode."
+ },
+ {
+  "id": "lib.mgx-sdk-raw-status",
+  "target": "linux/scripts/03-media/build/migraphx/configure-proof.sh",
+  "find": "bash /hub/linux/scripts/03-media/build/migraphx/check-source-sdk.sh /proof/work /opt/rocm > /proof/configure.log 2>&1",
+  "replace": "bash /hub/linux/scripts/03-media/build/migraphx/check-source-sdk.sh /proof/work /opt/rocm > /proof/configure.log 2>&1 || true",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "SDK child retains its raw failure through transport."
+ },
+ {
+  "id": "lib.mgx-ck-dispatch",
+  "target": "linux/scripts/03-media/build/migraphx/configure-proof.sh",
+  "find": "  ck)",
+  "replace": "  ck-never)",
+  "test": "python3 linux/scripts/tests/migraphx_sdk_closure_tests.py MigraphxSDKClosureTests.test_bounded_transport_modes_and_raw_status",
+  "why": "The bounded CK mode invokes the real selected component entry."
+ },
+ {
+  "id": "lib.mgx-ck-dispatch-raw",
+  "target": "linux/scripts/03-media/build/migraphx/configure-proof.sh",
+  "find": "bash /hub/linux/scripts/03-media/build/migraphx/build-source-ck.sh /proof/work /source.tar.gz /rocm-cmake.tar.gz > /proof/configure.log 2>&1",
+  "replace": "bash /hub/linux/scripts/03-media/build/migraphx/build-source-ck.sh /proof/work /source.tar.gz /rocm-cmake.tar.gz > /proof/configure.log 2>&1 || true",
+  "test": "python3 linux/scripts/tests/migraphx_sdk_closure_tests.py MigraphxSDKClosureTests.test_bounded_transport_modes_and_raw_status",
+  "why": "The outer bounded CK component cannot swallow its selected child failure."
+ },
+ {
+  "id": "lib.mgx-ck-consumer-dispatch",
+  "target": "linux/scripts/03-media/build/migraphx/configure-proof.sh",
+  "find": "  ck-consumer)",
+  "replace": "  ck-consumer-never)",
+  "test": "python3 linux/scripts/tests/migraphx_sdk_closure_tests.py MigraphxSDKClosureTests.test_bounded_transport_modes_and_raw_status",
+  "why": "The bounded consumer mode invokes the external CK verification entry."
+ },
+ {
+  "id": "lib.mgx-ck-consumer-dispatch-raw",
+  "target": "linux/scripts/03-media/build/migraphx/configure-proof.sh",
+  "find": "bash /hub/linux/scripts/03-media/build/migraphx/verify-source-ck.sh /proof/work /deps-prefix /ck-original-header.hpp > /proof/configure.log 2>&1",
+  "replace": "bash /hub/linux/scripts/03-media/build/migraphx/verify-source-ck.sh /proof/work /deps-prefix /ck-original-header.hpp > /proof/configure.log 2>&1 || true",
+  "test": "python3 linux/scripts/tests/migraphx_sdk_closure_tests.py MigraphxSDKClosureTests.test_bounded_transport_modes_and_raw_status",
+  "why": "The outer bounded payload retains the external verification child status."
+ },
+ {
+  "id": "lib.mgx-parser-build-raw-child",
+  "target": "linux/scripts/03-media/build/migraphx/configure-proof.sh",
+  "find": "bash /hub/linux/scripts/03-media/build/migraphx/build-source-deps.sh /proof/work /abseil.tar.gz /protobuf.tar.gz > /proof/configure.log 2>&1",
+  "replace": "bash /hub/linux/scripts/03-media/build/migraphx/build-source-deps.sh /proof/work /abseil.tar.gz /protobuf.tar.gz > /proof/configure.log 2>&1 || true",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "An actual parser child failure must survive the worker and cleanup; dispatch doubles prove status only,not a vendor build."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-actual-builder",
+  "target": "linux/scripts/03-media/build/migraphx/configure-proof.sh",
+  "find": "bash /hub/linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh /proof/work /source.tar.gz /rocm-cmake.tar.gz /opt/rocm > /proof/configure.log 2>&1",
+  "replace": "bash /hub/linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh /proof/work /source.tar.gz /rocm-cmake.tar.gz /opt/rocm > /proof/configure.log 2>&1",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "Selected rocMLIR build transport retains its real builder,raw failures,exact finite resource profile and normal disk admission; doubles do not prove a vendor build or image acceptance."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-raw-failure",
+  "target": "linux/scripts/03-media/build/migraphx/configure-proof.sh",
+  "find": "bash /hub/linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh /proof/work /source.tar.gz /rocm-cmake.tar.gz /opt/rocm > /proof/configure.log 2>&1",
+  "replace": "bash /hub/linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh /proof/work /source.tar.gz /rocm-cmake.tar.gz /opt/rocm > /proof/configure.log 2>&1 || true",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "Selected rocMLIR build transport retains its real builder,raw failures,exact finite resource profile and normal disk admission; doubles do not prove a vendor build or image acceptance."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-worker-jobs",
+  "target": "linux/scripts/03-media/build/migraphx/configure-proof.sh",
+  "find": "export JOBS=4 BUILD_JOBS=4 MAX_JOBS=4",
+  "replace": "export JOBS=2 BUILD_JOBS=2 MAX_JOBS=2",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "Selected rocMLIR build transport retains its real builder,raw failures,exact finite resource profile and normal disk admission; doubles do not prove a vendor build or image acceptance."
+ },
+ {
+  "id": "lib.full-preflight-sdk-child-argv",
+  "target": "linux/scripts/03-media/build/migraphx/configure-proof.sh",
+  "find": "build-source-rocmlir.sh /proof/work /source.tar.gz /rocm-cmake.tar.gz /opt/rocm",
+  "replace": "build-source-rocmlir.sh /proof/work /source.tar.gz /rocm-cmake.tar.gz /wrong-rocm",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "Every dispatch branch must retain the complete selected archive and SDK arguments, independently expected by the fixture. Source/fixture contracts do not prove actual GPU/image acceptance."
+ }
+]

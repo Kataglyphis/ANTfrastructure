@@ -1,0 +1,242 @@
+[
+ {
+  "id": "wheels.protobuf-pin-required",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "PY_PROTOBUF_VERSION=\"$(_stv_pin PY_PROTOBUF_VERSION \"${STV_CORE_DIR:-/opt/scripts/core}/tool-pins.env\")\" || return 1",
+  "replace": "PY_PROTOBUF_VERSION=\"$(_stv_pin PY_PROTOBUF_VERSION \"${STV_CORE_DIR:-/opt/scripts/core}/tool-pins.env\")\" || true",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "a package image without the pin must stop the venv, not reach the :? with an empty pin later"
+ },
+ {
+  "id": "wheels.protobuf-pin-exported",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "export ONNX_PACKAGE PYTORCH_EXTRA SKIP_TORCH_TEST_EXTRAS PY_PROTOBUF_VERSION",
+  "replace": "export ONNX_PACKAGE PYTORCH_EXTRA SKIP_TORCH_TEST_EXTRAS",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "assemble-torch-app.sh runs as a child process and sees only exported pins"
+ },
+ {
+  "id": "uv-chain-ort.stage-installed-flavour",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  done < <(printf '%s\\n' \"${out}\" | sed -n 's/^ORT-CENSUS chain .* = \\([^/]*\\.whl\\)$/\\1/p')",
+  "replace": "  done < <(cd /opt/wheels && ls onnxruntime*.whl)",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "the store must hold only the flavour /opt/venv runs, or every consumer venv gets two cores"
+ },
+ {
+  "id": "uv-chain-ort.stage-venv-proof",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  out=\"$(\"${VENV}/bin/python\" -I \"${census}\" --check --store /opt/wheels 2>&1)\" \\",
+  "replace": "  out=\"$(\"${VENV}/bin/python\" -I \"${census}\" --purge-list 2>&1)\" \\",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "a PyPI ORT in /opt/venv must stop the image build, not be staged as chain"
+ },
+ {
+  "id": "wheels-source.in-run-never-fatal",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "digest=\"$( (wheelhouse_manifest \"${d}\" | sha256sum) 2>/dev/null || true)\"",
+  "replace": "digest=\"$( (wheelhouse_manifest \"${d}\" | sha256sum) 2>/dev/null)\"",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "the wheelhouse line is diagnostics; under set -Eeuo pipefail it must never kill the torch RUN"
+ },
+ {
+  "id": "wheels-source.in-run-digest-agrees",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "(wheelhouse_manifest \"${d}\" | sha256sum)",
+  "replace": "(wheelhouse_manifest \"${d}\" | sed -n '1p' | sha256sum)",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "the in-RUN digest must equal the host's [wheels] digest, or the A/B cannot compare the two modes"
+ },
+ {
+  "id": "wheels-source.in-run-marks",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  cleanup_wheelhouse\n  _stv_mark cleanup_wheelhouse",
+  "replace": "  cleanup_wheelhouse",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "every torch-venv step is timed, the last one included"
+ },
+ {
+  "id": "lib.dartdoc-python-image-by-hash",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  uv pip install --python \"${VENV}/bin/python\" --require-hashes \\\n",
+  "replace": "  uv pip install --python \"${VENV}/bin/python\" \\\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "without hash checking the image takes whatever an index serves as markdown-it-py 4.2.0, not the files the lock reviewed"
+ },
+ {
+  "id": "lib.dartdoc-python-image-from-requirements",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "--require-hashes \\\n    -r /opt/scripts/packaging/dartdoc-guides.requirements.txt\n",
+  "replace": "--require-hashes \\\n    markdown-it-py\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "an install not read from the requirements file drifts from the pin the renderer and the smoke read"
+ },
+ {
+  "id": "lib.dartdoc-python-image-fails-loud",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "    -r /opt/scripts/packaging/dartdoc-guides.requirements.txt\n",
+  "replace": "    -r /opt/scripts/packaging/dartdoc-guides.requirements.txt || true\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a failed install would ship the image with myst-parser's markdown-it-py, and only the smoke would notice"
+ },
+ {
+  "id": "lib.dartdoc-python-image-cross-skips",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  cross_skip \"dartdoc guide parser\" && return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a pure cross artifact has no /opt/venv, so the install would fail its build"
+ },
+ {
+  "id": "lib.dartdoc-python-image-installed",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  install_dartdoc_guide_parser\n  _stv_mark install_dartdoc_guide_parser\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "without the call the image keeps whichever markdown-it-py myst-parser resolved"
+ },
+ {
+  "id": "lib.dartdoc-python-image-after-extras",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  setup_torch_app\n  _stv_mark setup_torch_app\n  install_dartdoc_guide_parser\n",
+  "replace": "  install_dartdoc_guide_parser\n  setup_torch_app\n  _stv_mark setup_torch_app\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the app's uv sync runs after an earlier install and replaces the pinned parser with its own"
+ },
+ {
+  "id": "lib.dartdoc-python-image-requirers-checked",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  dartdoc_guide_parser_requirers_met\n}",
+  "replace": "}",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "uv pip install only warns when the pin breaks myst-parser, so the image would build green and ship a broken Sphinx extension"
+ },
+ {
+  "id": "lib.dartdoc-python-image-requirers-markdown-it",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "grep -wE 'markdown-it-py|mdurl'",
+  "replace": "grep -wE 'mdurl'",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a requirer that rejects the pinned markdown-it-py, as myst-parser does above 4.x, would pass the check"
+ },
+ {
+  "id": "lib.dartdoc-python-image-requirers-mdurl",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "grep -wE 'markdown-it-py|mdurl'",
+  "replace": "grep -wE 'markdown-it-py'",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the requirements file pins mdurl too, and a requirer it breaks would pass the check"
+ },
+ {
+  "id": "lib.dartdoc-python-image-requirers-unrelated-pass",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "if [ \"${rc}\" -le 1 ] && [ -z \"${broken}\" ]; then",
+  "replace": "if [ \"${rc}\" -eq 0 ] && [ -z \"${broken}\" ]; then",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "an incompatibility that names neither pinned package is not the pin's doing and must not fail the image build"
+ },
+ {
+  "id": "lib.dartdoc-python-image-requirers-uv-error",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "if [ \"${rc}\" -le 1 ] && [ -z \"${broken}\" ]; then",
+  "replace": "if [ -z \"${broken}\" ]; then",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a uv pip check that could not run reports no requirer, which is no proof that none is broken"
+ },
+ {
+  "id": "lib.dartdoc-python-image-before-bytecompile",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  install_dartdoc_guide_parser\n  _stv_mark install_dartdoc_guide_parser\n  install_image_python_tools\n  _stv_mark install_image_python_tools\n  stage_chain_ort_wheels\n  _stv_mark stage_chain_ort_wheels\n  bytecompile_venv\n  _stv_mark bytecompile_venv\n",
+  "replace": "  install_image_python_tools\n  _stv_mark install_image_python_tools\n  stage_chain_ort_wheels\n  _stv_mark stage_chain_ort_wheels\n  bytecompile_venv\n  _stv_mark bytecompile_venv\n  install_dartdoc_guide_parser\n  _stv_mark install_dartdoc_guide_parser\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "an install after the byte-compile ships the pinned parser without .pyc, and uid 1001 re-parses it on every start"
+ },
+ {
+  "id": "lib.torch-setup-marker-write-advisory",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "printf '%s: %s\\n' \"${arch}\" \"${reason}\" > \"${VENV}/.torch-missing\" 2>/dev/null || true",
+  "replace": "printf '%s: %s\\n' \"${arch}\" \"${reason}\" > \"${VENV}/.torch-missing\" 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-torch-setup-lifecycle.sh",
+  "why": "Marker writes retain their best-effort status for both absent-wheel and explicitly allowed import failures."
+ },
+ {
+  "id": "lib.torch-setup-marker-mkdir-advisory",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  mkdir -p \"${VENV}\" 2>/dev/null || true\n  printf '%s: %s\\n' ",
+  "replace": "  mkdir -p \"${VENV}\" 2>/dev/null\n  printf '%s: %s\\n' ",
+  "test": "bash linux/scripts/tests/test-torch-setup-lifecycle.sh",
+  "why": "An existing venv still receives the marker when mkdir returns a best-effort error."
+ },
+ {
+  "id": "lib.torch-setup-marker-bytes",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "printf '%s: %s\\n' \"${arch}\" \"${reason}\"",
+  "replace": "printf '%s %s\\n' \"${arch}\" \"${reason}\"",
+  "test": "bash linux/scripts/tests/test-torch-setup-lifecycle.sh",
+  "why": "The shared marker writer retains each caller exact architecture/reason payload and newline."
+ },
+ {
+  "id": "lib.apt-cleanup-mandatory-companion-import",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "source_required_symbol clear_unmounted_apt_lists 'FATAL: package-image-wiring.sh (clear_unmounted_apt_lists) not found' \\\n  /opt/scripts/packaging/package-image-wiring.sh \"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)/package-image-wiring.sh\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-apt-list-cleanup.sh",
+  "why": "standalone Torch setup copies must import the actual cleanup companion without a private fallback"
+ },
+ {
+  "id": "lib.apt-cleanup-torch-delegation",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "_torch_clear_unmounted_apt_lists() {\n  clear_unmounted_apt_lists",
+  "replace": "_torch_clear_unmounted_apt_lists() {\n  :",
+  "test": "bash linux/scripts/tests/test-torch-setup-lifecycle.sh",
+  "why": "both Torch apt phases must invoke shared mount-safe cleanup"
+ },
+ {
+  "id": "lib.wheelhouse-torch-delegation",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "(wheelhouse_manifest \"${d}\" | sha256sum)",
+  "replace": "(wheelhouse_manifest \"${d}\" | sed -n '1p' | sha256sum)",
+  "test": "bash linux/scripts/tests/test-wheelhouse-manifest.sh",
+  "why": "Torch diagnostic hashes keep the same ordered byte protocol"
+ },
+ {
+  "id": "lib.wheelhouse-torch-required-import",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "source_required_symbol wheelhouse_manifest 'FATAL: wheelhouse-manifest.sh (wheelhouse_manifest) not found' \\\n  /opt/scripts/core/wheelhouse-manifest.sh \"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)/../01-core/wheelhouse-manifest.sh\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-wheelhouse-manifest.sh",
+  "why": "Torch source closure rejects missing manifest companion before reaching setup"
+ },
+ {
+  "id": "lib.native-gcc-env-torch-import",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "source /opt/scripts/core/native-gcc-system-paths.sh || exit 1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
+  "why": "Torch source-build setup carries the required pure setter"
+ },
+ {
+  "id": "lib.native-gcc-env-torch-binding",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "native_gcc_system_paths \"${_mi}\" \"${_ml}\"",
+  "replace": "native_gcc_system_paths \"${_ml}\" \"${_mi}\"",
+  "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
+  "why": "include and library discovery remain caller-specific arguments"
+ },
+ {
+  "id": "packaging.openblas-runtime-called",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "  _assert_ffmpeg_so_closure\n  openblas_torch_runtime_install \"${LOCAL_WHEELS_DIR:-/opt/wheels}\" || exit 1\n",
+  "replace": "  _assert_ffmpeg_so_closure\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "the helper still exists and parses, so a dropped call ships the pthread OpenBLAS silently"
+ },
+ {
+  "id": "packaging.torch-venv-playwright-only-where-wheel-exists",
+  "target": "linux/scripts/06-packaging/setup-torch-venv.sh",
+  "find": "    x86_64|aarch64) pw=",
+  "replace": "    *) pw=",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "riscv64 has no Playwright wheel, so asking for one fails its torch stage"
+ }
+]

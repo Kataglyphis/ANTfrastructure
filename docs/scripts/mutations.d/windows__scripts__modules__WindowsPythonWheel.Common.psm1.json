@@ -1,0 +1,26 @@
+[
+ {
+  "id": "wheels.ft-table-one-source",
+  "target": "windows/scripts/modules/WindowsPythonWheel.Common.psm1",
+  "find": "function Get-FreeThreadedTwinTable {\n",
+  "replace": "# 'onnxruntime|twin|ONNXRUNTIME_VERSION=v1.30.0|an inline copy'\nfunction Get-FreeThreadedTwinTable {\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "a second copy of a row in either reader is how the two lanes drifted apart before the shared file"
+ },
+ {
+  "id": "windows-lane.ft-knob-twin-without-chain-wheel",
+  "target": "windows/scripts/modules/WindowsPythonWheel.Common.psm1",
+  "find": "        if ($ChainBuilt -ccontains $row.Distribution) { $row.Distribution }\n",
+  "replace": "        $row.Distribution\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
+  "why": "the smoke expects a numpy twin no chain build ships, so every rocm image fails section 20"
+ },
+ {
+  "id": "windows-lane.ft-local-wheel-counts-index",
+  "target": "windows/scripts/modules/WindowsPythonWheel.Common.psm1",
+  "find": "if ($url.StartsWith('file:', [StringComparison]::OrdinalIgnoreCase))",
+  "replace": "if ($url)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
+  "why": "an index install counts as a chain wheel"
+ }
+]

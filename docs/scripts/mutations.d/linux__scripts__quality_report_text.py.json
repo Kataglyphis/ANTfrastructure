@@ -1,0 +1,74 @@
+[
+ {
+  "id": "quality-report.member-keyed-by-line",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "        members = keyed([(f\"{rel}|{slug}\", text) for rel, _n, text in rows])",
+  "replace": "        members = keyed([(f\"{rel}|{slug}|{_n}\", text) for rel, _n, text in rows])",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_moved_set_member_holds",
+  "why": "a suppression whose line moved must hold, so its key carries no line number"
+ },
+ {
+  "id": "quality-report.agents-drift-no-agents-md",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "        return missing(\"agents_drift_findings\", \"findings\", LOWER, CODE, source, \"no AGENTS.md\")\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_agents_drift_without_agents_md_is_not_collected",
+  "why": "a tree without AGENTS.md has nothing to measure, so it is not-collected rather than a failed collector"
+ },
+ {
+  "id": "quality-report.agents-drift-counts-findings",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "        return Metric(\"agents_drift_findings\", total(doc, \"findings\"), \"findings\", LOWER, CODE,",
+  "replace": "        return Metric(\"agents_drift_findings\", 0, \"findings\", LOWER, CODE,",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_agents_drift_is_measured_with_its_rows",
+  "why": "the metric must carry the gate's own count"
+ },
+ {
+  "id": "lib.quality-report-drift-needs-docs",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "if not isinstance(docs, dict) or not docs.get(\"build_list\") or not docs.get(\"source\"):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_agents_drift_without_a_docs_table_is_not_collected",
+  "why": "a consumer without a docs table would fail the report as incomplete over a check outside its scope"
+ },
+ {
+  "id": "quality-report.suppression-in-string-counted",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "        return lang_units.strings_masked(text, lang), lang_units.mask(text, lang).split(\"\\n\")",
+  "replace": "        return lines, lines",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "a marker in a Rust, Dart or C++ string literal is data, not a suppression"
+ },
+ {
+  "id": "quality-report.rust-attribute-in-comment-counted",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "enumerate(code if slug in CODE_FORM else kept, 1)",
+  "replace": "enumerate(kept, 1)",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "a commented-out Rust attribute suppresses nothing"
+ },
+ {
+  "id": "quality-report.json-string-counted",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "        if rel.endswith(PROSE + DATA) or rel.startswith(VENDORED):",
+  "replace": "        if rel.endswith(PROSE) or rel.startswith(VENDORED):",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "a JSON string value is data, not a suppression"
+ },
+ {
+  "id": "quality-report.python-string-counted",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "            kept = lang_units.strings_masked(text, \"python\")",
+  "replace": "            kept = lines",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "a marker in a Python string or docstring is data, not a suppression"
+ },
+ {
+  "id": "quality-report.shell-comment-dropped",
+  "target": "linux/scripts/quality_report_text.py",
+  "find": "        kept = code_lines(lines, keep_comments=True)",
+  "replace": "        kept = code_lines(lines)",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "a shellcheck directive is a comment and must still count"
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "chain-status.emitter-dispatch",
+  "target": "linux/scripts/01-core/chain-lifecycle.sh",
+  "find": "chain_status_kv_json() { _chain_status_walk_json \"${1:-}\" _chain_status_emit_kv; }",
+  "replace": "chain_status_kv_json() { _chain_status_walk_json \"${1:-}\" _chain_status_emit_str; }",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "the shared walker dispatches on an emitter NAME; the suite never calls these functions directly, so pin that its end-to-end JSON check still catches a wrong emitter"
+ },
+ {
+  "id": "lib.lifecycle-descendant-death-verdict",
+  "target": "linux/scripts/01-core/chain-lifecycle.sh",
+  "find": "    kill \"-${sig}\" \"${kid}\" 2>/dev/null || true",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "The original descendant-death assertion stays red when production stops terminating children; fixture cleanup remains independent."
+ }
+]

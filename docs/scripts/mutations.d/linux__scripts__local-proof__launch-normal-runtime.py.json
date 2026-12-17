@@ -1,0 +1,82 @@
+[
+ {
+  "id": "compiler-llvm-tools.runtime-cli-parent",
+  "target": "linux/scripts/local-proof/launch-normal-runtime.py",
+  "find": "parent, context = android_layout(args.parent_proof, args.android_invocation, invocation, media)",
+  "replace": "parent, context = android_layout(args.output, args.android_invocation, invocation, media)",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-cli-android",
+  "target": "linux/scripts/local-proof/launch-normal-runtime.py",
+  "find": "load_android(args.compiler_plan, args.android_invocation)",
+  "replace": "load_android(args.compiler_plan, args.parent_proof)",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-cli-app",
+  "target": "linux/scripts/local-proof/launch-normal-runtime.py",
+  "find": "args.output.resolve(), args.unit, args.image_prefix, args.app_ref,\n",
+  "replace": "args.output.resolve(), args.unit, args.image_prefix, 'develop',\n",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-cli-status",
+  "target": "linux/scripts/local-proof/launch-normal-runtime.py",
+  "find": "return launch_runtime(",
+  "replace": "launch_runtime(",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-cli-selected-source",
+  "target": "linux/scripts/local-proof/launch-normal-runtime.py",
+  "find": "selected_source=args.runtime_source",
+  "replace": "selected_source=None",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-cli-selected-proof",
+  "target": "linux/scripts/local-proof/launch-normal-runtime.py",
+  "find": "source_proof=args.runtime_source_proof",
+  "replace": "source_proof=None",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "disk-guard.runtime-serial-smoke-forward",
+  "target": "linux/scripts/local-proof/launch-normal-runtime.py",
+  "find": "serial_smoke=args.serial_smoke",
+  "replace": "serial_smoke=False",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent default and explicit scheduling cases retain the identical enabled smoke, driver, parent and cleanup bindings; ordering fixtures prove no actual completed runtime."
+ },
+ {
+  "id": "compiler-llvm-tools.default-runtime-cli",
+  "target": "linux/scripts/local-proof/launch-normal-runtime.py",
+  "find": "if args.variant == 'default':",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The explicit default CLI must load and consume the same-target default Android proof."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-cli",
+  "target": "linux/scripts/local-proof/launch-normal-runtime.py",
+  "find": "elif args.variant == 'nvidia':",
+  "replace": "elif False:",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The ordinary runtime entry selects the sealed NVIDIA Android profile."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-layout",
+  "target": "linux/scripts/local-proof/launch-normal-runtime.py",
+  "find": "parent, context = nvidia_android_layout(args.parent_proof, args.android_invocation, invocation, media)",
+  "replace": "parent, context = media, args.parent_proof.parent",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The runtime entry must verify the NVIDIA Android OCI export before scheduling."
+ }
+]

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "quality-report.perf-unavailable-as-failure",
+  "target": "linux/scripts/quality_report_perf_run.py",
+  "find": "            return {\"status\": \"not-collected\", \"reason\": answer}",
+  "replace": "            return {\"status\": \"failed\", \"reason\": answer}",
+  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_unavailable_provider_is_not_collected",
+  "why": "an unavailable provider is not collected, not a failed run"
+ },
+ {
+  "id": "quality-report.perf-zero-accepted",
+  "target": "linux/scripts/quality_report_perf_run.py",
+  "find": "                or not math.isfinite(value) or value <= 0:",
+  "replace": "                or not math.isfinite(value):",
+  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_zero_value_is_incomplete",
+  "why": "a zero latency or rate is a broken command, not a figure"
+ },
+ {
+  "id": "quality-report.perf-cpus-unpinned",
+  "target": "linux/scripts/quality_report_perf_run.py",
+  "find": "    chosen = allowed[:max(1, count)]",
+  "replace": "    chosen = allowed",
+  "test": "bash linux/scripts/tests/test-quality-report-perf.sh -k test_update_writes_twenty_samples",
+  "why": "the runs use at most the declared number of CPUs"
+ }
+]

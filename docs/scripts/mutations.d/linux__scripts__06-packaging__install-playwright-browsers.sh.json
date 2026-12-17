@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.playwright-browsers-revision-matches-wheel",
+  "target": "linux/scripts/06-packaging/install-playwright-browsers.sh",
+  "find": "  [ \"${got}\" = \"${want}\" ] || pwb_die",
+  "replace": "  true || pwb_die",
+  "test": "bash linux/scripts/tests/test-install-playwright-browsers.sh",
+  "why": "a Firefox the wheel's driver does not expect fails only at launch, in a consumer's lane"
+ }
+]

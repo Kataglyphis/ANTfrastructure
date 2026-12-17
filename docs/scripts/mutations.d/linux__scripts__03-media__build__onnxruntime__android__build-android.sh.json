@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.android-ort-verified-fetch",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-android.sh",
+  "find": "ort_source_fetch onnxruntime \"${ORT_VERSION}\" \"https://github.com/microsoft/onnxruntime.git\" /opt/onnxruntime-android",
+  "replace": "android_clone_shallow \"https://github.com/microsoft/onnxruntime.git\" \"${ORT_VERSION}\" onnxruntime-android",
+  "test": "bash linux/scripts/tests/test-ort-source-fetch.sh -k wiring",
+  "why": "the Android ORT build must use the same pinned, verified source"
+ }
+]

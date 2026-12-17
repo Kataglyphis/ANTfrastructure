@@ -1,0 +1,34 @@
+[
+ {
+  "id": "flutter.unwinder-cmake-late-call-by-name",
+  "target": "cmake/KataglyphisFlutterUnwinder.cmake",
+  "find": "    if(_lib STREQUAL \"flutter\" OR _lib MATCHES \"libflutter_linux_gtk\\\\.so$\")\n",
+  "replace": "    if(_lib MATCHES \"libflutter_linux_gtk\\\\.so$\")\n",
+  "test": "bash linux/scripts/tests/test-cmake-flutter-unwinder.sh",
+  "why": "a call after the runner links the flutter target cannot put libgcc_s first and must fail the configure"
+ },
+ {
+  "id": "flutter.unwinder-cmake-late-call-by-path",
+  "target": "cmake/KataglyphisFlutterUnwinder.cmake",
+  "find": "    if(_lib STREQUAL \"flutter\" OR _lib MATCHES \"libflutter_linux_gtk\\\\.so$\")\n",
+  "replace": "    if(_lib STREQUAL \"flutter\")\n",
+  "test": "bash linux/scripts/tests/test-cmake-flutter-unwinder.sh",
+  "why": "the engine linked by its path comes first just the same, so a later call must fail too"
+ },
+ {
+  "id": "flutter.unwinder-cmake-no-as-needed",
+  "target": "cmake/KataglyphisFlutterUnwinder.cmake",
+  "find": "PRIVATE \"-Wl,--push-state,--no-as-needed\" gcc_s \"-Wl,--pop-state\")",
+  "replace": "PRIVATE gcc_s)",
+  "test": "bash linux/scripts/tests/test-cmake-flutter-unwinder.sh",
+  "why": "under --as-needed the linker drops libgcc_s from the runner, whose own code calls no _Unwind_* function"
+ },
+ {
+  "id": "flutter.unwinder-cmake-linux-only",
+  "target": "cmake/KataglyphisFlutterUnwinder.cmake",
+  "find": "     \"Linux\")\n    return()\n",
+  "replace": "     \"Linux\")\n",
+  "test": "bash linux/scripts/tests/test-cmake-flutter-unwinder.sh",
+  "why": "a Windows or macOS runner has no libgcc_s and must keep its link line"
+ }
+]

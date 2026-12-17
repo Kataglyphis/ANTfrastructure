@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.trt-ep-media-core-stage",
+  "target": "windows/scripts/build/Build-MediaCoreAll.ps1",
+  "find": "    @{ Name = 'TensorRT plugin EP'; Script = 'Build-OrtTensorRtEpFromSource.ps1'; SourceDir = 'C:\\temp\\ort-trt-ep-src' }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "the nvidia image would ship no TensorRT EP at all, the in-tree one being gone"
+ }
+]

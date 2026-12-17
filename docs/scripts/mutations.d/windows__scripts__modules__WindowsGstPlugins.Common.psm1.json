@@ -1,0 +1,66 @@
+[
+ {
+  "id": "provenance.onnxinference-exit-ignored",
+  "target": "windows/scripts/modules/WindowsGstPlugins.Common.psm1",
+  "find": "    if ($run.ExitCode -ne 0) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Gst.OnnxInferenceRun.Tests.ps1 -ResultFile logs/code-quality/gst-onnxinference-mutation.json",
+  "why": "a pipeline that fails must not read as a passed inference"
+ },
+ {
+  "id": "lib.gst-onnx-diagnosis-orc-off",
+  "target": "windows/scripts/modules/WindowsGstPlugins.Common.psm1",
+  "find": "Environment = @{ ORC_CODE = 'backup' }",
+  "replace": "Environment = @{ ORC_CODE = 'jit' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Gst.OnnxInferenceRun.Tests.ps1 -ResultFile logs/code-quality/gst-onnxinference-mutation.json",
+  "why": "the ORC probe would run with the JIT on and say nothing about ORC"
+ },
+ {
+  "id": "lib.gst-onnx-probe-restores-env",
+  "target": "windows/scripts/modules/WindowsGstPlugins.Common.psm1",
+  "find": "    return Invoke-WithProcessEnvironment -Environment $Environment -ScriptBlock $launch",
+  "replace": "    foreach ($n in @($Environment.Keys)) { Set-Item -LiteralPath \"Env:$n\" -Value $Environment[$n] }; return & $launch",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Gst.OnnxInferenceRun.Tests.ps1 -ResultFile logs/code-quality/gst-onnxinference-mutation.json",
+  "why": "a probe's ORC_CODE or GST_DEBUG would leak into every later gate step"
+ },
+ {
+  "id": "gst.vp8-webrtcsink-keyframe-mode",
+  "target": "windows/scripts/modules/WindowsGstPlugins.Common.psm1",
+  "find": "'keyframe-max-dist' = '2000'; 'keyframe-mode' = 'disabled'",
+  "replace": "'keyframe-max-dist' = '2000'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Gst.Vp8Realtime.Tests.ps1 -ResultFile logs/code-quality/gst-vp8-realtime-mutation.json",
+  "why": "a round trip without one of webrtcsink's settings is the plain round trip that passed while VP8 sessions decoded nothing"
+ },
+ {
+  "id": "gst.vp8-decoded-frame-count",
+  "target": "windows/scripts/modules/WindowsGstPlugins.Common.psm1",
+  "find": "if ($run.ExitCode -eq 0 -and $decoded -eq $Frames) { return }",
+  "replace": "if ($run.ExitCode -eq 0) { return }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Gst.Vp8Realtime.Tests.ps1 -ResultFile logs/code-quality/gst-vp8-realtime-mutation.json",
+  "why": "vp8dec drops a stream without a key frame silently and gst-launch still exits 0"
+ },
+ {
+  "id": "gst.vp8-webrtc-loopback-caps",
+  "target": "windows/scripts/modules/WindowsGstPlugins.Common.psm1",
+  "find": "video-caps=$VideoCaps meta=meta,name=smoke",
+  "replace": "video-caps=video/x-h264 meta=meta,name=smoke",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Gst.Vp8Realtime.Tests.ps1 -ResultFile logs/code-quality/gst-vp8-realtime-mutation.json",
+  "why": "a loopback pinned to H.264 cannot see a VP8 session that decodes nothing"
+ },
+ {
+  "id": "gst.loopback-fails-teardown-exit",
+  "target": "windows/scripts/modules/WindowsGstPlugins.Common.psm1",
+  "find": "    if ($r.ExitCode -ne 0) {",
+  "replace": "    if ($r.ExitCode -notin 0, 1) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/gstreamer-webrtc-mutation.json",
+  "why": "a consumer that exits 1 in teardown fails the loopback; the gate no longer excuses it"
+ },
+ {
+  "id": "gst.loopback-exit-code-not-rewritten",
+  "target": "windows/scripts/modules/WindowsGstPlugins.Common.psm1",
+  "find": "        Add-GstLoopbackLogDetail -Result $result -Logs $logs -LogDir $LogDir -Port $port\n    }\n    return $result",
+  "replace": "        Add-GstLoopbackLogDetail -Result $result -Logs $logs -LogDir $LogDir -Port $port\n    }\n    if ($result.ExitCode -eq 1) { $result.ExitCode = 0 }\n    return $result",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/gstreamer-webrtc-mutation.json",
+  "why": "the loopback's verdict is the consumer's own exit code, never one rewritten after the fact"
+ }
+]

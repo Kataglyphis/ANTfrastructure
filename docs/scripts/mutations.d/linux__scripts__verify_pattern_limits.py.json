@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lint-gates.pattern-limits-limit-enforced",
+  "target": "linux/scripts/verify_pattern_limits.py",
+  "find": "    if len(hits) <= limit:",
+  "replace": "    if True:",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "a match of a max = 0 row must fail the lint gates, or the AGENTS.md rule holds by habit only"
+ },
+ {
+  "id": "lint-gates.pattern-limits-limit-not-off-by-one",
+  "target": "linux/scripts/verify_pattern_limits.py",
+  "find": "    if len(hits) <= limit:",
+  "replace": "    if len(hits) <= limit + 1:",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "max is the most matches allowed; one more than max must fail"
+ },
+ {
+  "id": "lint-gates.pattern-limits-bad-max-refused",
+  "target": "linux/scripts/verify_pattern_limits.py",
+  "find": "        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "max = true, -1 or \"0\" is a typo, and reading it as some limit lets matches through"
+ }
+]

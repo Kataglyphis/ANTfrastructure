@@ -1,0 +1,58 @@
+[
+ {
+  "id": "ort-chain.dnnl-staged-without-its-provider",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "[ -e \"$3/lib/libonnxruntime_providers_dnnl.so\" ] || return 0",
+  "replace": "return 0",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "an output tree with the DNNL EP must get the libdnnl.so.3 it links"
+ },
+ {
+  "id": "ort-chain.dnnl-installed-run-path-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "  onnx_dnnl_origin_run_paths \"${prefix}\" \"$3/lib\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "an installed ORT library must not keep the build tree's oneDNN dir on its RUNPATH"
+ },
+ {
+  "id": "ort-chain.dnnl-wheel-run-path-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "  onnx_dnnl_origin_run_paths \"$1\" \"$2/onnxruntime/capi\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the DNNL wheel's libraries must search $ORIGIN, never the build tree a bundle refuses"
+ },
+ {
+  "id": "ort-chain.dnnl-run-path-not-origin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "entry=\"\\$ORIGIN\" hit=0",
+  "replace": "entry=\"$1/lib\" hit=0",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the build tree's oneDNN entry must become $ORIGIN, where libdnnl.so.3 is staged"
+ },
+ {
+  "id": "ort-chain.dnnl-texts-dropped",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "install -m 0644 \"${texts}/LICENSE\" \"${texts}/THIRD-PARTY-PROGRAMS\" \"$3/\" || return $?",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "libdnnl.so.3 must never ship without oneDNN's LICENSE and THIRD-PARTY-PROGRAMS"
+ },
+ {
+  "id": "ort-chain.dnnl-link-copied",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "cp -L \"${lib}\" \"$2/libdnnl.so.3\"",
+  "replace": "cp -P \"${lib}\" \"$2/libdnnl.so.3\"",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the shipped libdnnl.so.3 is the library, not the build tree's link to it"
+ },
+ {
+  "id": "ort-chain.dnnl-wheel-never-repacked",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "sys.exit(0 if \"onnxruntime/capi/libonnxruntime_providers_dnnl.so\" in names",
+  "replace": "sys.exit(1 if \"onnxruntime/capi/libonnxruntime_providers_dnnl.so\" in names",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "a DNNL wheel without libdnnl.so.3 must be repacked with it"
+ }
+]

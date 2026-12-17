@@ -1,0 +1,266 @@
+[
+ {
+  "id": "wheels.no-deps",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  uv pip install --no-deps --force-reinstall \"${_ow[@]}\"",
+  "replace": "  uv pip install --force-reinstall \"${_ow[@]}\"",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "--no-deps is what stops uv floating the venv off the lock (moved into _install_wheel_groups 2026-09-03; the array is a nameref there)"
+ },
+ {
+  "id": "wheels.ort-dangling-edges",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "uv pip install \"protobuf==${PY_PROTOBUF_VERSION:?assemble-torch-app.sh: PY_PROTOBUF_VERSION unset}\" flatbuffers",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "the ORT wheel's own requirements are skipped by --no-deps"
+ },
+ {
+  "id": "wheels.protobuf-at-pin",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "\"protobuf==${PY_PROTOBUF_VERSION:?assemble-torch-app.sh: PY_PROTOBUF_VERSION unset}\"",
+  "replace": "'protobuf>=7,<8'",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "a major range floats the image's protobuf off the app lock that check-image-lock compares exactly"
+ },
+ {
+  "id": "wheels.ort-chain-wheel-fatal",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "refusing to fall back to the app lock's PyPI build\" >&2\n  return 1",
+  "replace": "refusing to fall back to the app lock's PyPI build\" >&2\n  return 0",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "without the chain ORT wheel the lock's PyPI onnxruntime 1.27.0 used to ship silently (the cross wheel is conditional)"
+ },
+ {
+  "id": "wheels.ort-family-pattern",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "    onnxruntime-*.whl|onnxruntime_*.whl)",
+  "replace": "    onnxruntime-*.whl|onnxruntime_dnnl-*.whl)",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "a flavour list misses the next flavour (onnxruntime_qnn), and the staged check then reads a chain wheel as none"
+ },
+ {
+  "id": "wheels.ort-family-not-runtime",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "    onnxruntime_genai*.whl|onnxruntime_extensions*.whl|onnxruntime_ep_*.whl) printf 'other' ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "a plugin EP or extensions wheel staged alone is not a chain ORT runtime"
+ },
+ {
+  "id": "wheels.ort-chain-wheel-check-called",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  prune_conflicting_onnx_wheels\n  assert_chain_ort_wheel_staged\n",
+  "replace": "  prune_conflicting_onnx_wheels\n",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "a staged-wheel check nothing calls is no check"
+ },
+ {
+  "id": "wheels.ort-census-pass-line",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  if [ \"${_rc}\" -ne 0 ] || [[ $'\\n'\"${_out}\" != *$'\\n'\"ORT-CENSUS PASS\"* ]]; then",
+  "replace": "  if [ \"${_rc}\" -ne 0 ]; then",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "exit 0 with no PASS line (an interpreter that ran nothing) must not pass the stage"
+ },
+ {
+  "id": "wheels.ort-census-last-step",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  ensure_project_package_installed\n  assert_ort_chain_only\n}",
+  "replace": "  ensure_project_package_installed\n}",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "the census must see the finished venv: every uv call before it can pull an ORT from PyPI"
+ },
+ {
+  "id": "wheels.ort-census-isolated",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  \"${VENV}/bin/python\" -I \"${_census}\"",
+  "replace": "  \"${VENV}/bin/python\" \"${_census}\"",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "without -I a PYTHONPATH entry is part of the census's sys.path and of its verdict"
+ },
+ {
+  "id": "wheels.ort-purge-name-filter",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "sed -n 's/^ORT-CENSUS PURGE \\([a-z0-9][a-z0-9-]*\\)$/\\1/p'",
+  "replace": "sed -n 's/^ORT-CENSUS PURGE //p'",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "only a normalised dist name may reach the uv command line"
+ },
+ {
+  "id": "wheels.ort-purge-from-census",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "      uv pip uninstall \"${_ort_dists[@]}\" ||",
+  "replace": "      uv pip uninstall onnxruntime onnxruntime-gpu ||",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "a fixed name list missed every variant it did not carry; the census names what is installed"
+ },
+ {
+  "id": "wheels.ort-purge-failure-stops",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "_names=\"$(_ort_purge_names)\" || { echo \"ERROR: the ORT census could not list the venv's ONNX Runtime distributions\" >&2; return 1; }",
+  "replace": "_names=\"$(_ort_purge_names)\" || true",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "a census that cannot list the venv must stop the reconcile, not purge nothing"
+ },
+ {
+  "id": "wheels.ort-genai-sync-skip-flavour",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  _genai_wheel=\"$(ls /opt/wheels/onnxruntime_genai*.whl 2>/dev/null | head -1 || true)\"",
+  "replace": "  _genai_wheel=\"$(ls /opt/wheels/onnxruntime_genai-*.whl 2>/dev/null | head -1 || true)\"",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "nvidia's chain GenAI is onnxruntime_genai_cuda / _trt_rtx; a plain-name glob let uv sync download and install the lock's PyPI onnxruntime-genai at build time"
+ },
+ {
+  "id": "wheels.partition-arg-order",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  _partition_wheels_by_install_group iree_wheels tvm_wheels other_wheels \"${local_wheels[@]}\"",
+  "replace": "  _partition_wheels_by_install_group tvm_wheels iree_wheels other_wheels \"${local_wheels[@]}\"",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "the three groups are told apart only by nameref ARGUMENT ORDER now; swapping two must not pass"
+ },
+ {
+  "id": "wheels.torch-backfill-guard",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  if [ \"${have_torch_family}\" = \"true\" ]; then\n    _backfill_torch_runtime_deps\n  fi",
+  "replace": "  : # backfill call removed",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "extracting the backfill must not make it unreachable -- the notice is a printf and would still print"
+ },
+ {
+  "id": "wheels.reconcile-return-status",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  if [ \"${have_torch_family}\" = \"true\" ]; then\n    _backfill_torch_runtime_deps\n  fi",
+  "replace": "  [ \"${have_torch_family}\" = \"true\" ] && _backfill_torch_runtime_deps",
+  "test": "bash linux/scripts/tests/test-reconcile-local-wheels.sh",
+  "why": "the exact 014e97b5 shape: a trailing && list makes the function return 1 on every arch without a local torch wheel and set -e kills setup-torch-venv.sh silently (2026-09-03 amd64 build)"
+ },
+ {
+  "id": "wheels.chain-no-pre-sync-install",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "    printf 'Chain GenAI wheel replaces the locked onnxruntime-genai: %s\\n' \"${_genai_wheel##*/}\"\n",
+  "replace": "    printf 'Chain GenAI wheel replaces the locked onnxruntime-genai: %s\\n' \"${_genai_wheel##*/}\"\n    uv pip install --no-deps --force-reinstall \"${_genai_wheel}\"\n",
+  "test": "bash linux/scripts/tests/test-ort-venv-census.sh",
+  "why": "an install before the exact uv sync is removed by it and installed again by reconcile_local_wheels: the CON52 detour"
+ },
+ {
+  "id": "wheels.chain-gate-called",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  enforce_torch_version_pins\n  assert_chain_wheels_installed\n",
+  "replace": "  enforce_torch_version_pins\n",
+  "test": "bash linux/scripts/tests/test-chain-wheels-installed.sh",
+  "why": "without the gate a lock's PyPI build in place of a chain wheel ships green"
+ },
+ {
+  "id": "wheels.chain-url-exact",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "    if url == want:",
+  "replace": "    if url.startswith(f\"file://{store}/\"):",
+  "test": "bash linux/scripts/tests/test-chain-wheels-installed.sh",
+  "why": "another file in the same store (an older chain's wheel) is not the staged one"
+ },
+ {
+  "id": "wheels.chain-fatal",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "sys.exit(1 if bad else 0)",
+  "replace": "sys.exit(0)",
+  "test": "bash linux/scripts/tests/test-chain-wheels-installed.sh",
+  "why": "a FAIL line that does not stop the build is the old silent shadowing"
+ },
+ {
+  "id": "wheels.chain-iree-exempt-riscv64-only",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "      iree|iree-compiler|iree-runtime) [ \"$(uname -m)\" = \"riscv64\" ] && continue ;;",
+  "replace": "      iree|iree-compiler|iree-runtime) continue ;;",
+  "test": "bash linux/scripts/tests/test-chain-wheels-installed.sh",
+  "why": "IREE's install is fatal off riscv64, so the lock's PyPI IREE there must fail the gate"
+ },
+ {
+  "id": "wheels.chain-sync-installs-nothing",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  uv sync \"${_sync_args[@]}\" || echo \"WARNING: uv sync after lock regeneration had issues; reconcile_local_wheels installs the chain wheels next\"\n",
+  "replace": "  uv sync \"${_sync_args[@]}\" || echo \"WARNING: uv sync after lock regeneration had issues; reconcile_local_wheels installs the chain wheels next\"\n  uv pip install --no-deps --force-reinstall /opt/wheels/*.whl || true\n",
+  "test": "bash linux/scripts/tests/test-chain-wheels-installed.sh",
+  "why": "reconcile_local_wheels is the one install point; a second one in the fallback is the detour again"
+ },
+ {
+  "id": "probe.app-venv-syncs-frontend",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "    --extra \"docs\" \\\n    --extra \"frontend\")",
+  "replace": "    --extra \"docs\")",
+  "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
+  "why": "the image's app venv must carry OrchestrANT's frontend extra so the Flet viewers run in it"
+ },
+ {
+  "id": "lint-gates.force-reinstall-no-deps",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  uv pip install --no-deps --force-reinstall \"${_ow[@]}\"\n",
+  "replace": "  uv pip install --force-reinstall \"${_ow[@]}\"\n",
+  "test": "bash linux/scripts/tests/test-invocation-lints.sh",
+  "why": "a force-reinstall that resolves dependencies floats them off the lock"
+ },
+ {
+  "id": "probe.app-venv-plugin-amd-call",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "    verify_ort_plugin_library ORT_AMDGPU_EP_ROOT libmigraphx-ep.so || return $?\n",
+  "replace": "    :\n",
+  "test": "LC_ALL=C bash linux/scripts/tests/test-app-venv-plugin-eps.sh",
+  "why": "the AMD wrapper must fail when its selected plugin is absent even though the chain ORT wheel is CPU-only"
+ },
+ {
+  "id": "probe.app-venv-plugin-tensorrt-call",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "      verify_ort_plugin_library ORT_TENSORRT_EP_ROOT libonnxruntime_ep_tensorrt.so || return $?\n",
+  "replace": "      :\n",
+  "test": "LC_ALL=C bash linux/scripts/tests/test-app-venv-plugin-eps.sh",
+  "why": "TensorRT-enabled NVIDIA wrappers must require the separate plugin rather than an in-tree provider"
+ },
+ {
+  "id": "probe.app-venv-plugin-create-export",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "for export in (\"CreateEpFactories\", \"ReleaseEpFactory\"):\n",
+  "replace": "for export in (\"ReleaseEpFactory\",):\n",
+  "test": "LC_ALL=C bash linux/scripts/tests/test-app-venv-plugin-eps.sh",
+  "why": "native loading alone cannot prove the factory-creation export exists"
+ },
+ {
+  "id": "probe.app-venv-plugin-release-export",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "for export in (\"CreateEpFactories\", \"ReleaseEpFactory\"):\n",
+  "replace": "for export in (\"CreateEpFactories\",):\n",
+  "test": "LC_ALL=C bash linux/scripts/tests/test-app-venv-plugin-eps.sh",
+  "why": "a module without the factory-release export is not a complete plugin"
+ },
+ {
+  "id": "probe.app-venv-plugin-selected-module",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "library = ctypes.CDLL(str(path))\n",
+  "replace": "library = ctypes.CDLL(str(path.with_name(\"libmigraphx-ep.so\")))\n",
+  "test": "LC_ALL=C bash linux/scripts/tests/test-app-venv-plugin-eps.sh",
+  "why": "the build must load the exact selected module, never a successful neighboring plugin as a fallback"
+ },
+ {
+  "id": "probe.app-venv-plugin-cpu-core",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "assert 'CPUExecutionProvider' in providers, 'ERROR: the chain CPU ONNX Runtime has no CPUExecutionProvider!'",
+  "replace": "print('CPU ORT check removed')",
+  "test": "LC_ALL=C bash linux/scripts/tests/test-app-venv-plugin-eps.sh",
+  "why": "the AMD wrapper must still import and verify the chain CPU ORT alongside its separate GPU plugin"
+ },
+ {
+  "id": "lib.torch-app-hub-submodule",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": "  git -C \"${APP_DIR}\" submodule update --init --depth 1 third_party/ANTfrastructure\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-app-ref.sh",
+  "why": "OrchestrANT's setup.py copies hub modules from its submodule, so a tree without it fails the torch stage's uv sync"
+ },
+ {
+  "id": "packaging.rocm-extra-beside-chain-torch",
+  "target": "linux/scripts/03-media/runtime/assemble-torch-app.sh",
+  "find": " || [ \"$(uname -m)\" != riscv64 ]; then\n",
+  "replace": "; then\n",
+  "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
+  "why": "the amd64 extras' other packages (captum) must still install beside the chain torch"
+ }
+]

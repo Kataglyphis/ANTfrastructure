@@ -1,0 +1,26 @@
+[
+ {
+  "id": "python.ft-sysconfig-fix-swaps-a-missing-tool",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "            new = re.sub(re.escape(old) + r\"(?![\\w.+-])\", name, new)",
+  "replace": "            new = new",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "the riscv64 X.Yt would keep naming an ar the image lacks, and pillow's cp314t build dies with exit 127"
+ },
+ {
+  "id": "python.ft-sysconfig-swap-replaces-the-whole-path",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "re.escape(old) + r\"(?![\\w.+-])\"",
+  "replace": "re.escape(old)",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "swapping a missing gcc would also rewrite the longer gcc-ar path it prefixes"
+ },
+ {
+  "id": "python.ft-sysconfig-check-fails-a-missing-tool",
+  "target": "linux/scripts/06-packaging/free-threaded-sysconfig-tools.py",
+  "find": "    if bad:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-free-threaded-sysconfig-tools.sh",
+  "why": "the torch stage would ship an X.Yt whose sysconfig names a tool the image lacks"
+ }
+]

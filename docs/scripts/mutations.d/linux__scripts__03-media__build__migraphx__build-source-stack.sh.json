@@ -1,0 +1,130 @@
+[
+ {
+  "id": "lib.mgx-stack-dedicated-default-prefix",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": ": \"${MIGRAPHX_SOURCE_PREFIX:=/opt/rocm/migraphx}\"",
+  "replace": ": \"${MIGRAPHX_SOURCE_PREFIX:=/opt/rocm}\"",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_default_source_prefix_is_fresh_dedicated_and_explicit_value_survives",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-prefix-refusal-raw",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "python3 \"${SCRIPT_DIR}/stage-backend-install.py\" check-prefix --prefix \"${MIGRAPHX_SOURCE_PREFIX}\"",
+  "replace": "python3 \"${SCRIPT_DIR}/stage-backend-install.py\" check-prefix --prefix \"${MIGRAPHX_SOURCE_PREFIX}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_prefix_refusal_happens_before_cache_work_download_or_build",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-fresh-work-required",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "migraphx_new_work \"${work}\" work",
+  "replace": "migraphx_new_work \"${work}\" work || true",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_reused_work_invalid_cache_and_invalid_arity_refuse_before_children",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-plan-refusal-raw",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "migraphx_stack_plan sources \"${cache}\" \"${SCRIPT_DIR}/source-archives.txt\"",
+  "replace": "migraphx_stack_plan sources \"${cache}\" \"${SCRIPT_DIR}/source-archives.txt\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_pin_failure_stops_all_children_and_fetch_failure_stops_dependency_builds",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-fetch-refusal-raw",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "migraphx_stack_fetch sources archives",
+  "replace": "migraphx_stack_fetch sources archives || true",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_pin_failure_stops_all_children_and_fetch_failure_stops_dependency_builds",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-recorded-archive-plan",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "printf '%s\\n' \"${sources[@]}\" > \"${work}/source-archive-plan.txt\"",
+  "replace": ":",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_complete_stack_keeps_required_order_exact_arguments_and_owned_prefixes",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-owned-development-prefixes",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "${work}/parsers/host-deps;${work}/ck/host-deps;${work}/rocmlir/host-deps",
+  "replace": "${work}/parsers/host-deps;${work}/rocmlir/host-deps",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_complete_stack_keeps_required_order_exact_arguments_and_owned_prefixes",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-exact-original-CK-header",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "${work}/ck/ck-source/include/ck/utility/type.hpp",
+  "replace": "${work}/ck/host-deps/include/ck/utility/type.hpp",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_complete_stack_keeps_required_order_exact_arguments_and_owned_prefixes",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-required-build-source-deps",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "bash \"${SCRIPT_DIR}/build-source-deps.sh\" \"${work}/parsers\" \"${archives[abseil]}\" \"${archives[protobuf]}\"",
+  "replace": "bash \"${SCRIPT_DIR}/build-source-deps.sh\" \"${work}/parsers\" \"${archives[abseil]}\" \"${archives[protobuf]}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_every_child_failure_is_raw_and_stops_all_later_children",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-required-build-source-ck",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "bash \"${SCRIPT_DIR}/build-source-ck.sh\" \"${work}/ck\" \"${archives[ck]}\" \"${archives[rocm-cmake]}\"",
+  "replace": "bash \"${SCRIPT_DIR}/build-source-ck.sh\" \"${work}/ck\" \"${archives[ck]}\" \"${archives[rocm-cmake]}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_every_child_failure_is_raw_and_stops_all_later_children",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-required-verify-source-ck",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "bash \"${SCRIPT_DIR}/verify-source-ck.sh\" \"${work}/ck-api\" \"${work}/ck/host-deps\" \"${work}/ck/ck-source/include/ck/utility/type.hpp\"",
+  "replace": "bash \"${SCRIPT_DIR}/verify-source-ck.sh\" \"${work}/ck-api\" \"${work}/ck/host-deps\" \"${work}/ck/ck-source/include/ck/utility/type.hpp\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_every_child_failure_is_raw_and_stops_all_later_children",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-required-build-source-rocmlir",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "bash \"${SCRIPT_DIR}/build-source-rocmlir.sh\" \"${work}/rocmlir\" \"${archives[rocmlir]}\" \"${archives[rocm-cmake]}\" \"${rocm}\"",
+  "replace": "bash \"${SCRIPT_DIR}/build-source-rocmlir.sh\" \"${work}/rocmlir\" \"${archives[rocmlir]}\" \"${archives[rocm-cmake]}\" \"${rocm}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_every_child_failure_is_raw_and_stops_all_later_children",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-required-check-source-sdk",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "bash \"${SCRIPT_DIR}/check-source-sdk.sh\" \"${work}/sdk-check\" \"${rocm}\"",
+  "replace": "bash \"${SCRIPT_DIR}/check-source-sdk.sh\" \"${work}/sdk-check\" \"${rocm}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_every_child_failure_is_raw_and_stops_all_later_children",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-required-build-source-backend",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "bash \"${SCRIPT_DIR}/build-source-backend.sh\" \"${work}/backend\" \"${archives[migraphx]}\" \"${archives[rocm-cmake]}\" \"${archives[msgpack]}\" \"${rocm}\"",
+  "replace": "bash \"${SCRIPT_DIR}/build-source-backend.sh\" \"${work}/backend\" \"${archives[migraphx]}\" \"${archives[rocm-cmake]}\" \"${archives[msgpack]}\" \"${rocm}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_every_child_failure_is_raw_and_stops_all_later_children",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-SDK-before-backend",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "bash \"${SCRIPT_DIR}/check-source-sdk.sh\" \"${work}/sdk-check\" \"${rocm}\"\nbash \"${SCRIPT_DIR}/build-source-backend.sh\" \"${work}/backend\" \"${archives[migraphx]}\" \"${archives[rocm-cmake]}\" \"${archives[msgpack]}\" \"${rocm}\"",
+  "replace": "bash \"${SCRIPT_DIR}/build-source-backend.sh\" \"${work}/backend\" \"${archives[migraphx]}\" \"${archives[rocm-cmake]}\" \"${archives[msgpack]}\" \"${rocm}\"\nbash \"${SCRIPT_DIR}/check-source-sdk.sh\" \"${work}/sdk-check\" \"${rocm}\"",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_complete_stack_keeps_required_order_exact_arguments_and_owned_prefixes",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-early-HIP-required",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-stack.sh",
+  "find": "bash \"${SCRIPT_DIR}/check-hip-compiler.sh\" \"${work}/hip-compiler-check\" \"${rocm}\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-migraphx-stack.sh",
+  "why": "HIP code generation must fail before dependency downloads and expensive compilation."
+ }
+]

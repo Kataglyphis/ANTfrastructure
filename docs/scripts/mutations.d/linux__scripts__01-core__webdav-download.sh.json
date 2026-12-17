@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.webdav-probe-companion-required",
+  "target": "linux/scripts/01-core/webdav-download.sh",
+  "find": "source \"${_webdav_core_dir}/python-probe.sh\" || return 1",
+  "replace": "source \"${_webdav_core_dir}/python-probe.sh\" || true",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "copied WebDAV modules must fail loading when their shared resolver is missing"
+ },
+ {
+  "id": "lib.webdav-install-failure-is-fatal",
+  "target": "linux/scripts/01-core/webdav-download.sh",
+  "find": "${WEBDAVCLIENT_REF}.tar.gz\" || return 1",
+  "replace": "${WEBDAVCLIENT_REF}.tar.gz\" || true",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "a failed client installation must not execute the downloader using an incomplete environment"
+ },
+ {
+  "id": "lib.webdav-credentials-precede-venv",
+  "target": "linux/scripts/01-core/webdav-download.sh",
+  "find": "  : \"${WEBDAV_HOSTNAME:?WEBDAV_HOSTNAME is not set}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "missing credentials must fail by their original name before any venv or package operation"
+ }
+]

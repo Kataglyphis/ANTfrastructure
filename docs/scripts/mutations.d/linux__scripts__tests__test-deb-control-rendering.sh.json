@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.deb-control-readelf-raw-failure",
+  "target": "linux/scripts/tests/test-deb-control-rendering.sh",
+  "find": "[ \"${READELF_FAIL:-0}\" = 0 ] || exit 9",
+  "replace": ": \"${READELF_FAIL:-0}\"",
+  "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
+  "why": "The readelf control must fail after successful real ELF and deterministic package discovery; a swallowed failure cannot satisfy the negative control."
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.diag-rdna4-repo-root",
+  "target": "windows/scripts/diagnostics/Test-Rdna4LayerLock.ps1",
+  "find": "$repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent",
+  "replace": "$repoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Diagnostics.ModulePaths.Tests.ps1 -ResultFile logs/code-quality/diag-module-paths-mutation.json",
+  "why": "a root one level short leaves the RDNA4 A/B without its modules"
+ }
+]

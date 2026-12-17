@@ -1,0 +1,258 @@
+[
+ {
+  "id": "probe.webgpu-abi",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if free_threaded != (phase == \"free-threaded\"):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "The actual interpreter ABI must own the selected delivery phase."
+ },
+ {
+  "id": "probe.webgpu-gil",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if free_threaded and (not callable(getattr(sys, \"_is_gil_enabled\", None)) or sys._is_gil_enabled()):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "The FT process must keep its GIL disabled."
+ },
+ {
+  "id": "probe.webgpu-native-loader",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if spec is None or not isinstance(spec.loader, importlib.machinery.ExtensionFileLoader):",
+  "replace": "if spec is None:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "A Python source shim cannot stand in for the delivered native extension."
+ },
+ {
+  "id": "probe.webgpu-pending",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if any(\"delivery_pending\" in record for record in receipt[\"phases\"].values()):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "Runtime cannot accept unfinished wheel repair."
+ },
+ {
+  "id": "probe.webgpu-no-history",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "    if not history or any(a[\"after_manifest_sha256\"] != b[\"before_manifest_sha256\"]\n                          for a, b in pairwise(history)):\n        raise ValueError(\"WebGPU delivery has no completed manifest history\")",
+  "replace": "    if not history:\n        return product\n    if any(a[\"after_manifest_sha256\"] != b[\"before_manifest_sha256\"] for a, b in pairwise(history)):\n        raise ValueError(\"WebGPU delivery has no completed manifest history\")",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "Original build hashes are not final wheel delivery."
+ },
+ {
+  "id": "probe.webgpu-history-continuity",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "    if not history or any(a[\"after_manifest_sha256\"] != b[\"before_manifest_sha256\"]\n                          for a, b in pairwise(history)):\n        raise ValueError(\"WebGPU delivery has no completed manifest history\")",
+  "replace": "    if not history:\n        raise ValueError(\"WebGPU delivery has no completed manifest history\")",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "Every repair hop retains manifest continuity."
+ },
+ {
+  "id": "probe.webgpu-manifest-sha",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if hashlib.sha256(body).hexdigest() != history[-1][\"after_manifest_sha256\"]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "A changed final manifest cannot prove delivery."
+ },
+ {
+  "id": "probe.webgpu-manifest-unique",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if matching != [[product[\"sha256\"], label]]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "A duplicate or wrong final row cannot prove one product."
+ },
+ {
+  "id": "probe.webgpu-phase-mode",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if record[\"configured_flags\"] != receipt[\"phases\"][\"gil\"][\"configured_flags\"]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "The FT product must retain its native build mode."
+ },
+ {
+  "id": "probe.webgpu-source-ref",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if receipt[\"source\"][\"ref\"] != source_ref:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "The proof must use the requested pinned source ref."
+ },
+ {
+  "id": "probe.webgpu-python-sha",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "product is not None and product[\"sha256\"] == digest:",
+  "replace": "product is not None:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "The loaded extension needs its own final-byte match."
+ },
+ {
+  "id": "probe.webgpu-member-path",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if tuple(path.parts[-3:]) != tuple(Path(product[\"member\"]).parts):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "The matching extension must keep its delivered member identity."
+ },
+ {
+  "id": "probe.webgpu-owner-count",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if len(matches) != 1:",
+  "replace": "if not matches:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "Ambiguous owning prefixes are not a valid runtime proof."
+ },
+ {
+  "id": "probe.webgpu-precise-error",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if str(error) != MISSING:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "Only the exact pinned ORT missing-registration error is a negative control."
+ },
+ {
+  "id": "probe.webgpu-error-type",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "except error_type as error:",
+  "replace": "except Exception as error:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "A non-ORT exception cannot masquerade as the known ORT failure."
+ },
+ {
+  "id": "probe.webgpu-first-unregister",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "        binding.unregister_execution_provider_library(PROVIDER)\n    else:\n        require_missing(binding)",
+  "replace": "        pass\n    else:\n        require_missing(binding)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "Enabled mode must first prove a registered factory."
+ },
+ {
+  "id": "probe.webgpu-repeat-negative",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "    require_missing(binding)\n    interpreter_mode(phase)",
+  "replace": "    interpreter_mode(phase)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "A repeat must independently prove the factory was removed."
+ },
+ {
+  "id": "probe.webgpu-off-absence",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "    else:\n        require_missing(binding)\n    require_missing(binding)",
+  "replace": "    else:\n        pass\n    require_missing(binding)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "Disabled mode must prove absence on both calls."
+ },
+ {
+  "id": "probe.webgpu-post-gil",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "    require_missing(binding)\n    interpreter_mode(phase)",
+  "replace": "    require_missing(binding)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "Factory calls must not turn the FT GIL back on."
+ },
+ {
+  "id": "probe.native-webgpu-core-status",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if result.returncode != 0 or len(sentinels) != 1 or failure:",
+  "replace": "if len(sentinels) != 1 or failure:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "The native wrapper retains the child's raw failure status."
+ },
+ {
+  "id": "probe.native-webgpu-core-sentinel",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if result.returncode != 0 or len(sentinels) != 1 or failure:",
+  "replace": "if result.returncode != 0 or failure:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "An empty, duplicate or wrong-mode native verdict is not a PASS."
+ },
+ {
+  "id": "probe.native-webgpu-core-failure-marker",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if result.returncode != 0 or len(sentinels) != 1 or failure:",
+  "replace": "if result.returncode != 0 or len(sentinels) != 1:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "A zero status and OK sentinel cannot hide an explicit native failure."
+ },
+ {
+  "id": "probe.native-webgpu-core-stream-boundary",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "(result.stdout + \"\\n\" + result.stderr).splitlines()",
+  "replace": "(result.stdout + result.stderr).splitlines()",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "The two output streams remain distinct even without a trailing newline."
+ },
+ {
+  "id": "probe.native-webgpu-core-after",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if delivery.build_api().native_product(prefix) != product or linker_digest(probe) != digest:",
+  "replace": "if linker_digest(probe) != digest:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "The loaded core's checked bytes must remain unchanged after execution."
+ },
+ {
+  "id": "probe.native-webgpu-probe-after",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if delivery.build_api().native_product(prefix) != product or linker_digest(probe) != digest:",
+  "replace": "if delivery.build_api().native_product(prefix) != product:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "The native executable must retain its checked bytes through execution."
+ },
+ {
+  "id": "probe.native-webgpu-all-prefixes",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "[native_core(prefix, source_ref) for prefix in prefixes]",
+  "replace": "[native_core(prefix, source_ref) for prefix in prefixes[:1]]",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "Every selected native core needs its own proof."
+ },
+ {
+  "id": "probe.native-webgpu-native-dispatch",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "prove_native(prefixes, args.source_ref) if args.phase == \"native\"",
+  "replace": "prove_native(prefixes, args.source_ref) if False",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "Native CLI execution must not import Python bindings instead."
+ },
+ {
+  "id": "probe.webgpu-default-unbuilt",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "and not delivery.unbuilt_prefix(p)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "An empty optional GPU tree must not demand a fabricated runtime receipt."
+ },
+ {
+  "id": "probe.webgpu-default-explicit",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "if requested is not None:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "An explicitly requested invalid prefix must not silently disappear from the proof."
+ },
+ {
+  "id": "probe.webgpu-default-broken-link",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "(p.exists() or p.is_symlink())",
+  "replace": "p.exists()",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "A broken optional-prefix link must remain a failed input, not an absent prefix."
+ },
+ {
+  "id": "probe.webgpu-default-payload",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "not delivery.unbuilt_prefix(p)",
+  "replace": "(p / \"lib/libonnxruntime.so\").is_file()",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "Unknown payloads and damaged receipts cannot be dropped merely because a native core is absent."
+ },
+ {
+  "id": "probe.webgpu-default-cli",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_runtime.py",
+  "find": "prefixes = selected_prefixes(args.prefix)",
+  "replace": "prefixes = args.prefix if args.prefix is not None else [p for p in DEFAULT_PREFIXES if p.is_dir()]",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-runtime.sh",
+  "why": "The actual CLI must reuse strict unbuilt-prefix discovery rather than the old directory-only filter."
+ }
+]

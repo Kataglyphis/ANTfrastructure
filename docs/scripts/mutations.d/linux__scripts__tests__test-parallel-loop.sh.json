@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.parallel-loop-fixture-child-source",
+  "target": "linux/scripts/tests/test-parallel-loop.sh",
+  "find": "  printf 'source %q\\n' \"${CORE_DIR}/platform.sh\" \"${CORE_DIR}/parallel-loop.sh\"",
+  "replace": "  printf 'source %q\\n' \"${CORE_DIR}/platform.sh\"",
+  "test": "bash linux/scripts/tests/test-parallel-loop.sh",
+  "why": "Caller and fail-fast fixtures must execute the real loop library in their child shell."
+ },
+ {
+  "id": "lib.parallel-loop-fixture-child-truthy",
+  "target": "linux/scripts/tests/test-parallel-loop.sh",
+  "find": "  t_fn_src \"${CORE_DIR}/build-helpers.sh\" _bool_truthy || return 1",
+  "replace": "  printf '_bool_truthy() { return 1; }\\n'",
+  "test": "bash linux/scripts/tests/test-parallel-loop.sh",
+  "why": "The shared child predicate must preserve fail-fast selection instead of running every architecture."
+ },
+ {
+  "id": "lib.parallel-fixture-truthy-owner",
+  "target": "linux/scripts/tests/test-parallel-loop.sh",
+  "find": "source \"${CORE_DIR}/platform.sh\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-parallel-loop.sh",
+  "why": "Parallel loop fixtures must use the production truthiness predicate, so parallel selection and fail-fast behavior remain covered without copied boolean tables."
+ }
+]

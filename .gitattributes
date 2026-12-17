@@ -56,5 +56,5 @@ linux/scripts/tests/fixtures/registry-digest/nerdctl text eol=lf
 linux/llm-stack/gateway/** text eol=lf
 # Parallel branches only append here; a JSON-aware driver, since merge=union drops the "},". Registered by make hooks.
 CHANGELOG.md merge=append-only
-docs/scripts/mutations.json merge=append-only
+docs/scripts/mutations.d/*.json merge=append-only
 docs/mutation-gate.md merge=append-only

@@ -1,0 +1,218 @@
+[
+ {
+  "id": "python-lint.gate-tier-neutered",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "if ! _ruff_check --quiet --select \"${selector}\"; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "the shared gate tier must still reject an undefined name on every invocation"
+ },
+ {
+  "id": "python-lint.ruff-last-batch-dropped",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "for ((i = 0; i < ${#PY_FILES[@]}; i += 64)); do",
+  "replace": "for ((i = 0; i + 64 < ${#PY_FILES[@]}; i += 64)); do",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "the files past the last full batch must still reach Ruff"
+ },
+ {
+  "id": "python-lint.ruff-batch-verdict-overwritten",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "\"${RUFF[@]}\" check \"$@\" \"${PY_FILES[@]:i:64}\" >> \"${_RUFF_OUT}\" 2>&1 || rc=1",
+  "replace": "\"${RUFF[@]}\" check \"$@\" \"${PY_FILES[@]:i:64}\" >> \"${_RUFF_OUT}\" 2>&1 && rc=0 || rc=1",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "a clean later batch must not clear an earlier batch's finding"
+ },
+ {
+  "id": "python-lint.ruff-unbatched",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "\"${PY_FILES[@]:i:64}\"",
+  "replace": "\"${PY_FILES[@]:i}\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "one Ruff call with every tracked file exceeds Git Bash's argument limit on Windows"
+ },
+ {
+  "id": "python-lint.tier-boundary",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "GATE_SELECT=\"E9,F63,F7,F82,B012,B023\"",
+  "replace": "GATE_SELECT=\"E9,F63,F7,F82,B012,B023,F401\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "the adoption ramp must stay advisory: promoting a style code into the gate tier turns a passing tree red"
+ },
+ {
+  "id": "python-lint.exception-return-required",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "GATE_SELECT=\"E9,F63,F7,F82,B012,B023\"",
+  "replace": "GATE_SELECT=\"E9,F63,F7,F82,B023\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "the lint tier must reject a return in finally that hides an exception"
+ },
+ {
+  "id": "python-lint.loop-closure-required",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "GATE_SELECT=\"E9,F63,F7,F82,B012,B023\"",
+  "replace": "GATE_SELECT=\"E9,F63,F7,F82,B012\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "the lint tier must reject late-bound closures in plain and embedded Python"
+ },
+ {
+  "id": "python-lint.embedded-extraction-off",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "  ${_LINT_PY} linux/scripts/extract_embedded_python.py \"${_EMB_DIR}\" \"$@\" >> \"${_EMB_MAP}\"",
+  "replace": "  true",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "the extraction call is the only thing putting heredoc Python in front of ruff; switching it off drops ~775 lines out of the gate while every suite stays green"
+ },
+ {
+  "id": "python-lint.embedded-file-discovery",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "find linux/scripts -name '*.sh' -type f;",
+  "replace": "find linux/scripts/01-core -name '*.sh' -type f;",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "the extractor is only as wide as the file list it is handed; narrowing the discovery scope silently un-lints whole directories of embedded Python and nothing said so"
+ },
+ {
+  "id": "python-lint.hook-half-of-discovery",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "; find linux/host-config/git-hooks -type f)",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "a git hook carries no .sh suffix, so it is reachable only through the second half of the extractor's file list; dropping it takes the pre-commit hook's embedded Python out of the gate and every suite stays green"
+ },
+ {
+  "id": "python-lint.consumer-heredoc-extraction",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "      < <(lint_root_tracked \"${SCAN_ROOT}\" '*.sh')",
+  "replace": "      < <(true)",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "heredoc Python is no more visible to ruff in a consumer than it is here; handing the extractor an empty file list under a root is the quiet half-gate, and every suite stays green"
+ },
+ {
+  "id": "python-lint.empty-root-scope-is-an-error",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "[ \"${#PY_FILES[@]}\" -gt 0 ] || [ \"${#_EMB_SH[@]}\" -gt 0 ] || err \"No Python files found to lint under ${SCAN_ROOT}.\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "ruff with no file arguments lints the CWD, so an empty target set under a root turns into a green verdict about this repo instead of an error about the consumer"
+ },
+ {
+  "id": "python-lint.extractor-failure-fatal",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "  done\n  _lint_python_extract_batch \"${_EMB_BATCH[@]}\" || err \"Embedded Python extraction failed; refusing a partial lint result\"",
+  "replace": "  done\n  _lint_python_extract_batch \"${_EMB_BATCH[@]}\" || true",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "a missing or failing extractor must make the lint verdict fail rather than quietly dropping every embedded block"
+ },
+ {
+  "id": "python-lint.bounded-extractor-batches",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "    if [ \"${#_EMB_BATCH[@]}\" -ge 32 ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "Git Bash cannot pass a whole tracked shell tree to a Windows Python child in one command line"
+ },
+ {
+  "id": "python-lint.full-extractor-batch-fatal",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "      _lint_python_extract_batch \"${_EMB_BATCH[@]}\" || err \"Embedded Python extraction failed; refusing a partial lint result\"",
+  "replace": "      _lint_python_extract_batch \"${_EMB_BATCH[@]}\" || true",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "a failed full extractor batch must stop before later batches run and return a partial verdict"
+ },
+ {
+  "id": "python-lint.heredoc-finding-names-its-source",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "    _name_sources \"${_RUFF_OUT}\"\n    echo \"\"\n    err \"${failed} (${selector})\"",
+  "replace": "    cat \"${_RUFF_OUT}\"\n    echo \"\"\n    err \"${failed} (${selector})\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "a finding named probe__2.py:1: makes the reader add an opener line to a body line by hand; the extractor's map already knows the answer"
+ },
+ {
+  "id": "python-lint.versions-env-is-data",
+  "target": "linux/scripts/lint-python.sh",
+  "find": ". \"${_core}/load-versions-env.sh\" && load_versions_env \"${_core}/tool-pins.env\"",
+  "replace": ". \"${_core}/tool-pins.env\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "versions.env is inert data with shell metacharacters in it: sourcing runs CUDA_ARCHITECTURES' arch numbers as commands, three errors on stderr every hook run"
+ },
+ {
+  "id": "python-lint.scope-init-entry",
+  "target": "linux/scripts/lint-python.sh",
+  "find": ". \"${_core}/lint-scope-init.sh\" || exit 1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-lint-scope-init.sh",
+  "why": "each lint driver initializes the selected consumer scope and remaining arguments"
+ },
+ {
+  "id": "python-lint.hub-unused-import-gate",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "HUB_UNUSED_SELECT=\"F401,F841,RUF059\"",
+  "replace": "HUB_UNUSED_SELECT=\"F841,RUF059\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "An unused import in hub Python or a shell heredoc must fail the full hub sweep."
+ },
+ {
+  "id": "python-lint.hub-unused-assignment-gate",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "HUB_UNUSED_SELECT=\"F401,F841,RUF059\"",
+  "replace": "HUB_UNUSED_SELECT=\"F401,RUF059\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "An unused assigned value must fail the full hub sweep."
+ },
+ {
+  "id": "python-lint.hub-unused-unpacking-gate",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "HUB_UNUSED_SELECT=\"F401,F841,RUF059\"",
+  "replace": "HUB_UNUSED_SELECT=\"F401,F841\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "An unused unpacked binding must fail the full hub sweep."
+ },
+ {
+  "id": "python-lint.hub-regex-flag-gate",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "HUB_REGEX_SELECT=\"FURB167\"",
+  "replace": "HUB_REGEX_SELECT=\"E9\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "An abbreviated regex flag in hub Python or an extracted shell block must fail the full hub sweep."
+ },
+ {
+  "id": "python-lint.hub-string-concatenation-gate",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "HUB_STRING_SELECT=\"ISC004\"",
+  "replace": "HUB_STRING_SELECT=\"E9\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "An unparenthesized adjacent string in a hub collection must fail the full lint sweep."
+ },
+ {
+  "id": "python-lint.hub-string-format-gate",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "HUB_FORMAT_SELECT=\"UP032\"",
+  "replace": "HUB_FORMAT_SELECT=\"E9\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "A format call in hub Python or an extracted shell block must fail the full lint sweep."
+ },
+ {
+  "id": "python-lint.hub-literal-attribute-gate",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "HUB_ATTR_SELECT=\"B009\"",
+  "replace": "HUB_ATTR_SELECT=\"E9\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "A constant getattr in hub Python or an extracted shell block must fail; dynamic names and consumer roots remain outside this rule."
+ },
+ {
+  "id": "python-lint.full-default-ruleset-fatal",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "    err \"full Ruff ruleset failed\"",
+  "replace": "    echo \"full Ruff ruleset failed\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "The default full hub sweep must fail on Ruff findings outside its focused selectors."
+ },
+ {
+  "id": "python-lint.utf8-diagnostic-output",
+  "target": "linux/scripts/lint-python.sh",
+  "find": "  PYTHONIOENCODING=utf-8 ${_LINT_PY} - \"${_EMB_MAP:-/dev/null}\" \"$1\" <<'EMBPY'",
+  "replace": "  ${_LINT_PY} - \"${_EMB_MAP:-/dev/null}\" \"$1\" <<'EMBPY'",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "Windows Python can inherit cp1252 and fail to print non-ASCII Ruff source lines unless the relabeler explicitly uses UTF-8."
+ }
+]

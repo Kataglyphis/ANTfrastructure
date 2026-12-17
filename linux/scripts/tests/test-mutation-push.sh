@@ -32,7 +32,7 @@ _rig() {
   _g remote add origin "${_work}/remote.git"
   local r="${_work}/repo"
   mkdir -p "${r}/docs/scripts" "${r}/linux/scripts/tests"
-  cp "${REPO}/docs/scripts/"{verify_mutations,mutation_parse,mutation_shards,mutation_push,mutation_workspace,strict_json}.py "${r}/docs/scripts/"
+  cp "${REPO}/docs/scripts/"{verify_mutations,mutation_parse,mutation_shards,mutation_push,mutation_workspace,mutation_manifest,strict_json}.py "${r}/docs/scripts/"
   cp "${REPO}/linux/scripts/"{verify_comment_size,gate_scope,quality_allow}.py "${REPO}/linux/scripts/comment-size.allow" "${r}/linux/scripts/"
   echo 'exit 0' > "${r}/linux/scripts/tests/test-doc-numbers.sh"
   echo 'GUARD=on' > "${r}/plain.sh"
@@ -246,9 +246,9 @@ t_assert_eq "2" "$(t_rc _gate --push-range HEAD)" "a range without its two ends 
 
 t_case "the real tree: only the WebGPU-adapter suite is delegated, and CI's calls do not delegate"
 _webgpu_suites="$(cd "${REPO}/docs/scripts" && python3 -c '
-import json, mutation_push, sys
+import mutation_manifest, mutation_push, sys
 root = sys.argv[1]
-cmds = {e["test"] for e in json.load(open("mutations.json"))}
+cmds = {e["test"] for e in mutation_manifest.load(mutation_manifest.default_manifest())}
 print(" ".join(sorted({c.rsplit("/", 1)[-1].split()[0] for c in cmds if mutation_push.needs_webgpu(c, root)})))' "${REPO}")"
 t_assert_eq "test-ort-web-loader-chrome.sh" "${_webgpu_suites}" "the other Chrome suites run here before a push"
 for _f in linux/scripts/preflight.sh .github/workflows/mutation-gates.yml; do

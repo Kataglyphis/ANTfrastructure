@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.media-dev-symlink-ffmpeg-delegation",
+  "target": "linux/scripts/03-media/build/ffmpeg/install-deps.sh",
+  "find": "media_missing_dev_symlink \"${_libdir}/libgomp.so\" libgomp.so.1",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "Every caller must retain the shared eligibility check without losing its own link operation."
+ },
+ {
+  "id": "lib.media-dev-symlink-ffmpeg-message-order",
+  "target": "linux/scripts/03-media/build/ffmpeg/install-deps.sh",
+  "find": "        echo \"Creating ${_libdir}/libgomp.so -> libgomp.so.1 (libgomp1 ships no dev symlink; the cross toolchain has no target libgomp)\"\n        ln -sf libgomp.so.1 \"${_libdir}/libgomp.so\"",
+  "replace": "        ln -sf libgomp.so.1 \"${_libdir}/libgomp.so\"\n        echo \"Creating ${_libdir}/libgomp.so -> libgomp.so.1 (libgomp1 ships no dev symlink; the cross toolchain has no target libgomp)\"",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "Installer diagnostics precede ln even when the link operation subsequently fails."
+ },
+ {
+  "id": "intel-gpu.openvino-ffmpeg-tbb",
+  "target": "linux/scripts/03-media/build/ffmpeg/install-deps.sh",
+  "find": "    install_target_packages libtbb-dev\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "libopenvino links TBB, so FFmpeg's link check needs it"
+ }
+]

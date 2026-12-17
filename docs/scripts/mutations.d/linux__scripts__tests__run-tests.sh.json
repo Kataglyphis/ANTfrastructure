@@ -1,0 +1,75 @@
+[
+ {
+  "id": "script-tests.skip-only-on-git-bash",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "MINGW* | MSYS* | CYGWIN*) SKIP_OK=1 ;; *) SKIP_OK=0 ;;",
+  "replace": "*) SKIP_OK=1 ;;",
+  "test": "bash linux/scripts/tests/test-host-skips.sh",
+  "why": "on Linux a stray exit 77 must fail the run; accepting it there lets any suite opt out of CI by exiting 77"
+ },
+ {
+  "id": "script-tests.reap-on-interrupt",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "trap 'oj_reap; rm -rf \"${_RUN_TMP}\"' EXIT",
+  "replace": "trap 'rm -rf \"${_RUN_TMP}\"' EXIT",
+  "test": "bash linux/scripts/tests/test-run-tests-reaping.sh",
+  "why": "a preflight killed at its timeout must not leave the suite it was running behind"
+ },
+ {
+  "id": "script-tests.suite-timeout",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "export OJ_TIMEOUT=\"${RUN_TESTS_SUITE_TIMEOUT:-900}\"",
+  "replace": "export OJ_TIMEOUT=\"\"",
+  "test": "bash linux/scripts/tests/test-run-tests-reaping.sh",
+  "timeout": 90,
+  "why": "a hung suite held the whole preflight 27 minutes (test-docs-sidebars.sh, CON144); without a timeout it holds it forever"
+ },
+ {
+  "id": "script-tests.jobs-from-the-knob",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "JOBS=\"$(oj_count RUN_TESTS_JOBS)\" || exit 2",
+  "replace": "JOBS=1",
+  "test": "bash linux/scripts/tests/test-run-tests.sh",
+  "why": "run-tests.sh takes RUN_TESTS_JOBS, default one per CPU"
+ },
+ {
+  "id": "script-tests.no-zero-executed-pass",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "elif [ \"$((SUITES - ${#SKIPPED[@]}))\" -eq 0 ]; then",
+  "replace": "elif [ \"$((SUITES - ${#SKIPPED[@]}))\" -lt 0 ]; then",
+  "test": "bash linux/scripts/tests/test-run-tests.sh",
+  "why": "empty discovery and allowed Git Bash skips cannot pass when no suite succeeded"
+ },
+ {
+  "id": "script-tests.leftovers-fail",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "    if [ -n \"${_left}\" ]; then\n",
+  "replace": "    if false; then\n",
+  "test": "bash linux/scripts/tests/test-run-tests.sh",
+  "why": "a suite that leaves trees behind must fail by name, or a tmpfs /tmp fills with RAM again"
+ },
+ {
+  "id": "script-tests.private-tmpdir",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": " \"TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}\" \"GIT_CONFIG_GLOBAL=",
+  "replace": " \"GIT_CONFIG_GLOBAL=",
+  "test": "bash linux/scripts/tests/test-run-tests.sh",
+  "why": "without a TMPDIR of its own a suite's leak lands where nothing can attribute it"
+ },
+ {
+  "id": "script-tests.removes-its-root",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "trap 'oj_reap; rm -rf \"${_RUN_TMP}\"' EXIT\n",
+  "replace": "trap 'oj_reap' EXIT\n",
+  "test": "bash linux/scripts/tests/test-run-tests.sh",
+  "why": "the runner's own root must not become the leak it exists to catch"
+ },
+ {
+  "id": "script-tests.run-tests-isolates-global-gitconfig",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": " \"GIT_CONFIG_GLOBAL=${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig\" bash \"${suite}\"",
+  "replace": " bash \"${suite}\"",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "a suite that does not source the harness gets its private global config only from run-tests.sh"
+ }
+]

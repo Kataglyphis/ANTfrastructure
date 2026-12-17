@@ -1,0 +1,10 @@
+[
+ {
+  "id": "gst.webrtc-rs-patch-folder-refuses-empty",
+  "target": "windows/scripts/modules/WindowsFolderList.Common.psm1",
+  "find": "if ($files.Count -eq 0) { throw \"${Owner}: no $Filter in $Dir\" }",
+  "replace": "if ($false) { throw \"${Owner}: no $Filter in $Dir\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/gstreamer-webrtc-mutation.json",
+  "why": "a missing or emptied patch folder must stop the build, not ship the plugins without their fixes"
+ }
+]

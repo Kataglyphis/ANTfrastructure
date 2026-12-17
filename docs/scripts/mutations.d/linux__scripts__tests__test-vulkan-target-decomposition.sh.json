@@ -1,0 +1,34 @@
+[
+ {
+  "id": "vulkan.trace-tmpdir-hardcoded",
+  "target": "linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "find": "_TMP_RE=\"$(printf '%s' \"${TMPDIR:-/tmp}\"",
+  "replace": "_TMP_RE=\"$(printf '%s' \"/tmp\"",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "mktemp honours TMPDIR; a hardcoded /tmp in the argv normaliser failed 5 of 35 assertions under any override"
+ },
+ {
+  "id": "lib.vulkan-fixture-host-header",
+  "target": "linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "find": "  : > \"${SDK}/x86_64/include/vulkan/vulkan.h\"\n  local component",
+  "replace": "  :\n  local component",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "component fixtures must retain the host SDK header copied into target prefixes"
+ },
+ {
+  "id": "lib.vulkan-fixture-all-sources",
+  "target": "linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "find": "for component in \"$@\"; do mkdir",
+  "replace": "for component in \"${@:1:1}\"; do mkdir",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "multi-component fixtures must exercise every ordered source row rather than only their first dependency"
+ },
+ {
+  "id": "lib.vulkan-fixture-glslang-install-name",
+  "target": "linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "find": "  t_write_exec_stub \"${SDK}/aarch64/bin/$1\"",
+  "replace": "  t_write_exec_stub \"${SDK}/aarch64/bin/glslang\"",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "forward and reverse alias cases must start with their different installed tool names"
+ }
+]

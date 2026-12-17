@@ -1,0 +1,98 @@
+[
+ {
+  "id": "version-forwarding.loader-strips-quotes",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "        \\\"*\\\") _ve_val=\"${_ve_val#\\\"}\"; _ve_val=\"${_ve_val%\\\"}\" ;;",
+  "replace": "        \\\"*\\\") : ;;",
+  "test": "bash linux/scripts/tests/test-version-forwarding.sh",
+  "why": "the quotes are syntax, not data: if the loader stopped stripping them the --build-arg would carry them into CMake and defeat the 90 -> 90a transform"
+ },
+ {
+  "id": "lib.numeric-version-capture-shape",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "regex='^[0-9]+'",
+  "replace": "regex='^([0-9]+)'",
+  "test": "bash linux/scripts/tests/test-numeric-version-policy.sh",
+  "why": "Numeric validation must retain only the original full-match BASH_REMATCH member, never introduce capture groups."
+ },
+ {
+  "id": "lib.numeric-version-literal-dots",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "regex+='\\.[0-9]+'",
+  "replace": "regex+='.[0-9]+'",
+  "test": "bash linux/scripts/tests/test-numeric-version-policy.sh",
+  "why": "Separators are literal dots; equal-length nonnumeric separators must not pass numeric version validation."
+ },
+ {
+  "id": "lib.numeric-version-supported-parts",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "  case \"$parts\" in 3|4) ;; *) return 2 ;; esac",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-numeric-version-policy.sh",
+  "why": "Unsupported component counts must fail before matching and retain the existing BASH_REMATCH array."
+ },
+ {
+  "id": "lib.raw-pin-operator-value-wins",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "if [ -z \"${_rpi_value:-}\" ] && [ -f \"${_rpi_file}\" ]; then",
+  "replace": "if [ -f \"${_rpi_file}\" ]; then",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "Existing nonempty operator values prevent file reads and remain unchanged."
+ },
+ {
+  "id": "lib.raw-pin-unset-target-safe",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "[ -z \"${_rpi_value:-}\" ]",
+  "replace": "[ -z \"${_rpi_value}\" ]",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "Unset targets remain safe under nounset, including when the pins file is missing."
+ },
+ {
+  "id": "lib.raw-pin-regular-file-guard",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "[ -f \"${_rpi_file}\" ]",
+  "replace": "[ -e \"${_rpi_file}\" ]",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "Directories are skipped exactly as the original regular-file guard required."
+ },
+ {
+  "id": "lib.raw-pin-all-matching-lines",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "s/^${_rpi_key}=//p",
+  "replace": "s/^${_rpi_key}=//p;q",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "All matching lines are retained, including leading empty records and duplicate values."
+ },
+ {
+  "id": "lib.raw-pin-raw-read-status",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "    _rpi_status=$?",
+  "replace": "    _rpi_status=0",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "Conditional and relaxed calls retain raw sed failure codes and partial assignment state."
+ },
+ {
+  "id": "lib.raw-pin-read-diagnostics",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "    _rpi_value=\"$(sed -n \"s/^${_rpi_key}=//p\" \"${_rpi_file}\")\"",
+  "replace": "    _rpi_value=\"$(sed -n \"s/^${_rpi_key}=//p\" \"${_rpi_file}\" 2>/dev/null)\"",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "Raw sed diagnostics remain on stderr instead of being swallowed."
+ },
+ {
+  "id": "lib.raw-pin-data-not-sourced",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "    _rpi_value=\"$(sed -n \"s/^${_rpi_key}=//p\" \"${_rpi_file}\")\"",
+  "replace": "    . \"${_rpi_file}\"",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "Pin values stay literal data; harmless fixture shell syntax must never execute."
+ },
+ {
+  "id": "lib.raw-pin-single-key-only",
+  "target": "linux/scripts/01-core/load-versions-env.sh",
+  "find": "    _rpi_value=\"$(sed -n \"s/^${_rpi_key}=//p\" \"${_rpi_file}\")\"",
+  "replace": "    load_versions_env \"${_rpi_file}\"",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "The whole-file loader changes quoting, duplicate-line and export behavior and cannot replace a raw single-key read."
+ }
+]

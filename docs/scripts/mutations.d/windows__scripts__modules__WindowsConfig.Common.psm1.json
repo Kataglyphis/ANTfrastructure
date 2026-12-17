@@ -1,0 +1,18 @@
+[
+ {
+  "id": "windows-lane.config-key-set-nested",
+  "target": "windows/scripts/modules/WindowsConfig.Common.psm1",
+  "find": "    if ($Allowed -notcontains $key) {",
+  "replace": "    if ($Allowed -notcontains $key -and -not $Path) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsConfig.KeySet.Tests.ps1",
+  "why": "a misspelt key inside a settings section would pass, so the setting its author meant never takes effect"
+ },
+ {
+  "id": "windows-lane.workspace-root-env-unset",
+  "target": "windows/scripts/modules/WindowsConfig.Common.psm1",
+  "find": "$workspaceEnvItem = if ($workspaceRootEnvVar) { Get-Item -Path \"Env:$workspaceRootEnvVar\" -ErrorAction SilentlyContinue }",
+  "replace": "$workspaceEnvItem = Get-Item -Path \"Env:$workspaceRootEnvVar\" -ErrorAction SilentlyContinue",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsConfig.KeySet.Tests.ps1",
+  "why": "a settings file without Build.WorkspaceRootEnv would join every environment value into one bogus workspace path"
+ }
+]

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "python.require-recipe-empty-scope",
+  "target": "docs/scripts/generate_require_mutations.py",
+  "find": "    if not entries:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-require-mutation-recipes.sh",
+  "why": "Independent source and output fixtures must reject empty or wrong selection and replacement of retained recipe data; generating recipes alone does not prove mutants bite."
+ },
+ {
+  "id": "python.require-recipe-named-require",
+  "target": "docs/scripts/generate_require_mutations.py",
+  "find": "node.value.func.id != 'require'",
+  "replace": "node.value.func.id == 'require'",
+  "test": "bash linux/scripts/tests/test-require-mutation-recipes.sh",
+  "why": "Independent source and output fixtures must reject empty or wrong selection and replacement of retained recipe data; generating recipes alone does not prove mutants bite."
+ },
+ {
+  "id": "python.require-recipe-no-overwrite",
+  "target": "docs/scripts/generate_require_mutations.py",
+  "find": "args.output.open('x', encoding='utf-8')",
+  "replace": "args.output.open('w', encoding='utf-8')",
+  "test": "bash linux/scripts/tests/test-require-mutation-recipes.sh",
+  "why": "Independent source and output fixtures must reject empty or wrong selection and replacement of retained recipe data; generating recipes alone does not prove mutants bite."
+ }
+]

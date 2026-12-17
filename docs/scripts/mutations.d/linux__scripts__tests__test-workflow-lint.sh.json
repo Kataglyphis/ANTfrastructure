@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.workflow-fixture-runner",
+  "target": "linux/scripts/tests/test-workflow-lint.sh",
+  "find": "\"$1\" \"${3:-}\"",
+  "replace": "\"ubuntu-24.04\" \"${3:-}\"",
+  "test": "bash linux/scripts/tests/test-workflow-lint.sh",
+  "why": "Generated workflows must retain array runners and malformed flow collections so parser fixtures still exercise their stated inputs."
+ },
+ {
+  "id": "lib.workflow-fixture-job-count",
+  "target": "linux/scripts/tests/test-workflow-lint.sh",
+  "find": "  for job in \"$@\"; do",
+  "replace": "  for job in \"$1\"; do",
+  "test": "bash linux/scripts/tests/test-workflow-lint.sh",
+  "why": "A two-job fixture must preserve both missing-timeout findings before testing the census growth verdict."
+ }
+]

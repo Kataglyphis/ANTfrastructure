@@ -1,0 +1,82 @@
+[
+ {
+  "id": "ort-chain.rt-distro-names",
+  "target": "linux/scripts/03-media/runtime/ort-runtime-gate.sh",
+  "find": "libonnxruntime*|onnxruntime*|python3-onnxruntime*) return 0 ;;",
+  "replace": "onnxruntime*) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "libonnxruntime*/python3-onnxruntime must count as ORT"
+ },
+ {
+  "id": "ort-chain.rt-dpkg-status",
+  "target": "linux/scripts/03-media/runtime/ort-runtime-gate.sh",
+  "find": "*\" installed\"|*\" unpacked\"|*\" half-configured\"|*\" half-installed\"|*\" triggers-\"*) ;;",
+  "replace": "*\" installed\") ;;",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "an unpacked ORT package has its files on disk too"
+ },
+ {
+  "id": "ort-chain.rt-plan-gate",
+  "target": "linux/scripts/03-media/runtime/ort-runtime-gate.sh",
+  "find": "\"$(ort_apt_plan_findings \"$(apt-get -s install",
+  "replace": "\"$(true \"$(apt-get -s install",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "an apt plan pulling ORT must fail"
+ },
+ {
+  "id": "ort-chain.rt-dpkg-gate",
+  "target": "linux/scripts/03-media/runtime/ort-runtime-gate.sh",
+  "find": "\"$(ort_dpkg_findings \"$(dpkg-query",
+  "replace": "\"$(true \"$(dpkg-query",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "an installed ORT package must fail"
+ },
+ {
+  "id": "ort-chain.rt-loader-foreign",
+  "target": "linux/scripts/03-media/runtime/ort-runtime-gate.sh",
+  "find": "_ort_in_roots \"${real}\" \"$@\" || echo \"FOREIGN ${f} -> ${real} (not a chain file)\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "a non-chain ORT on a loader path must fail"
+ },
+ {
+  "id": "ort-chain.rt-loader-dangling",
+  "target": "linux/scripts/03-media/runtime/ort-runtime-gate.sh",
+  "find": "[ -e \"${f}\" ] || { echo \"DANGLING ${f}\"; continue; }",
+  "replace": "[ -e \"${f}\" ] || continue",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "a dead ORT link on a loader path must fail"
+ },
+ {
+  "id": "ort-chain.rt-loader-none",
+  "target": "linux/scripts/03-media/runtime/ort-runtime-gate.sh",
+  "find": "[ \"${have}\" = 1 ] || echo \"NONE",
+  "replace": "true || echo \"NONE",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "an empty chain must fail, not pass vacuously"
+ },
+ {
+  "id": "ort-chain.rt-loader-providers",
+  "target": "linux/scripts/03-media/runtime/ort-runtime-gate.sh",
+  "find": "\"${d}\"/libonnxruntime.so* \"${d}\"/libonnxruntime_providers_*.so*; do",
+  "replace": "\"${d}\"/libonnxruntime.so*; do",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "provider libraries are ORT too"
+ },
+ {
+  "id": "ort-chain.rt-runtime-dpkg",
+  "target": "linux/scripts/03-media/runtime/ort-runtime-gate.sh",
+  "find": "    ort_dpkg_gate || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "ort_runtime_gate must include the dpkg gate"
+ },
+ {
+  "id": "ort-chain.rt-runtime-loader",
+  "target": "linux/scripts/03-media/runtime/ort-runtime-gate.sh",
+  "find": "/usr/local/lib)\" || return 1\n    echo \"OK: every loader path",
+  "replace": "/usr/local/lib)\" || true\n    echo \"OK: every loader path",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "a loader finding must fail ort_runtime_gate"
+ }
+]

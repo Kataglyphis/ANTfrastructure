@@ -1,0 +1,258 @@
+[
+ {
+  "id": "lib.media-probe-python-order",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  target_python_include=\"$(\n    _gst_python_provider() { cross_target_python_include_dir; }\n    cross_capture_python_dev_path include_dir \"${target_python_include}\" _gst_python_provider\n  )\"\n  target_python_library=\"$(\n    _gst_python_provider() { cross_target_python_library; }\n    cross_capture_python_dev_path library \"${target_python_library}\" _gst_python_provider\n  )\"\n",
+  "replace": "  target_python_library=\"$(\n    _gst_python_provider() { cross_target_python_library; }\n    cross_capture_python_dev_path library \"${target_python_library}\" _gst_python_provider\n  )\"\n  target_python_include=\"$(\n    _gst_python_provider() { cross_target_python_include_dir; }\n    cross_capture_python_dev_path include_dir \"${target_python_include}\" _gst_python_provider\n  )\"\n",
+  "test": "bash linux/scripts/tests/test-media-python-probes.sh",
+  "why": "The actual GStreamer caller keeps include before library and its optional pkg-config probe rather than imposing a shared library-first field order."
+ },
+ {
+  "id": "lib.python-provider-gst-ready",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  cross_python_provider_api_ready || return $?",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-python-provider-context.sh",
+  "why": "Actual GStreamer refuses an older or guarded owner before attempting selected providers."
+ },
+ {
+  "id": "lib.python-provider-gst-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "_gst_python_provider() { cross_target_python_include_dir; }",
+  "replace": "_gst_python_provider() { command cross_target_python_include_dir; }",
+  "test": "bash linux/scripts/tests/test-python-provider-context.sh",
+  "why": "GStreamer retains literal provider aliases at its original zero-argument resolver parse phase."
+ },
+ {
+  "id": "lib.python-provider-gst-no-leak",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "_gst_xpy_resolve_target_paths() {\n",
+  "replace": "_gst_xpy_resolve_target_paths() {\n  _gst_python_provider() { :; }\n",
+  "test": "bash linux/scripts/tests/test-python-provider-context.sh",
+  "why": "Provider callbacks stay inside captures and cannot leak into the parent shell."
+ },
+ {
+  "id": "lib.host-cargo-preparation-setup-c-prepare-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "_gsh_prepare_c() {\n  prepare_cargo_host_linker_wrapper \"${cargo_host_cc}\"\n}",
+  "replace": "_gsh_prepare_c() {\n  \"prepare_cargo_host_linker_wrapper\" \"${cargo_host_cc}\"\n}",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Literal wrapper prefixes bind at the original caller declaration with empty positional context and the original compiler argument."
+ },
+ {
+  "id": "lib.host-cargo-preparation-setup-c-publish-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "_gsh_publish_c() {\n  export_cargo_compiler_binding \"${build_rust_env}\" \"${build_rust_lower}\" c \"${cargo_host_linker}\" host\n}",
+  "replace": "_gsh_publish_c() {\n  \"export_cargo_compiler_binding\" \"${build_rust_env}\" \"${build_rust_lower}\" c \"${cargo_host_linker}\" host\n}",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Literal publication prefixes keep the original source binding, argument count and parent scope."
+ },
+ {
+  "id": "lib.host-cargo-preparation-setup-cxx-prepare-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "_gsh_prepare_cxx() {\n  prepare_cargo_host_cxx_wrapper \"${cargo_host_cxx}\"\n}",
+  "replace": "_gsh_prepare_cxx() {\n  \"prepare_cargo_host_cxx_wrapper\" \"${cargo_host_cxx}\"\n}",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Literal wrapper prefixes bind at the original caller declaration with empty positional context and the original compiler argument."
+ },
+ {
+  "id": "lib.host-cargo-preparation-setup-cxx-publish-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "_gsh_publish_cxx() {\n  export_cargo_compiler_binding \"${build_rust_env}\" \"${build_rust_lower}\" cxx \"${cargo_host_cxx_wrapper}\" host\n}",
+  "replace": "_gsh_publish_cxx() {\n  \"export_cargo_compiler_binding\" \"${build_rust_env}\" \"${build_rust_lower}\" cxx \"${cargo_host_cxx_wrapper}\" host\n}",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Literal publication prefixes keep the original source binding, argument count and parent scope."
+ },
+ {
+  "id": "lib.host-cargo-preparation-setup-required-api",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  declare -F prepare_and_publish_host_cargo_compiler >/dev/null || { printf 'ERROR: compiler-resolution.sh lacks prepare_and_publish_host_cargo_compiler\\n' >&2; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "A selected host binding path must report a missing shared export before resolving any compiler."
+ },
+ {
+  "id": "lib.host-cargo-preparation-setup-selected-api",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "prepare_host_cargo_toolchain_env() {\n  local build_rust_env=\"X86_64_UNKNOWN_LINUX_GNU\"\n  local build_rust_lower=\"x86_64_unknown_linux_gnu\"\n  local cargo_host_cc=\"\"\n  local cargo_host_linker=\"\"\n  local cargo_host_cxx=\"\"\n  local cargo_host_cxx_wrapper=\"\"\n\n  if ! cross_build_is_active; then\n    return 0\n  fi\n\n  declare -F prepare_and_publish_host_cargo_compiler >/dev/null || { printf 'ERROR: compiler-resolution.sh lacks prepare_and_publish_host_cargo_compiler\\n' >&2; return 1; }\n  if command -v cross_build_upper_rust >/dev/null 2>&1; then\n    build_rust_env=\"$(cross_build_upper_rust 2>/dev/null || true)\"\n  fi\n  if command -v cross_build_lower_rust >/dev/null 2>&1; then\n    build_rust_lower=\"$(cross_build_lower_rust 2>/dev/null || true)\"\n  fi\n  [ -n \"${build_rust_env}\" ] || build_rust_env=\"X86_64_UNKNOWN_LINUX_GNU\"\n  [ -n \"${build_rust_lower}\" ] || build_rust_lower=\"x86_64_unknown_linux_gnu\"\n\n  # No PATH scrub: /opt/cross-bin holds only triplet-prefixed names, so host build scripts already find the native cc.\n\n  cargo_host_cc=\"$(resolve_host_gcc_for_cargo)\"\n  prepare_and_publish_host_cargo_compiler cargo_host_linker \"${cargo_host_cc}\" _gsh_prepare_c _gsh_publish_c\n\n  cargo_host_cxx=\"$(resolve_host_gxx_for_cargo)\"\n  prepare_and_publish_host_cargo_compiler cargo_host_cxx_wrapper \"${cargo_host_cxx}\" _gsh_prepare_cxx _gsh_publish_cxx\n\n  _gst_prepare_target_cargo_env\n}",
+  "replace": "prepare_host_cargo_toolchain_env() {\n  declare -F prepare_and_publish_host_cargo_compiler >/dev/null || { printf 'ERROR: compiler-resolution.sh lacks prepare_and_publish_host_cargo_compiler\\n' >&2; return 1; }\n  local build_rust_env=\"X86_64_UNKNOWN_LINUX_GNU\"\n  local build_rust_lower=\"x86_64_unknown_linux_gnu\"\n  local cargo_host_cc=\"\"\n  local cargo_host_linker=\"\"\n  local cargo_host_cxx=\"\"\n  local cargo_host_cxx_wrapper=\"\"\n\n  if ! cross_build_is_active; then\n    return 0\n  fi\n\n  if command -v cross_build_upper_rust >/dev/null 2>&1; then\n    build_rust_env=\"$(cross_build_upper_rust 2>/dev/null || true)\"\n  fi\n  if command -v cross_build_lower_rust >/dev/null 2>&1; then\n    build_rust_lower=\"$(cross_build_lower_rust 2>/dev/null || true)\"\n  fi\n  [ -n \"${build_rust_env}\" ] || build_rust_env=\"X86_64_UNKNOWN_LINUX_GNU\"\n  [ -n \"${build_rust_lower}\" ] || build_rust_lower=\"x86_64_unknown_linux_gnu\"\n\n  # No PATH scrub: /opt/cross-bin holds only triplet-prefixed names, so host build scripts already find the native cc.\n\n  cargo_host_cc=\"$(resolve_host_gcc_for_cargo)\"\n  prepare_and_publish_host_cargo_compiler cargo_host_linker \"${cargo_host_cc}\" _gsh_prepare_c _gsh_publish_c\n\n  cargo_host_cxx=\"$(resolve_host_gxx_for_cargo)\"\n  prepare_and_publish_host_cargo_compiler cargo_host_cxx_wrapper \"${cargo_host_cxx}\" _gsh_prepare_cxx _gsh_publish_cxx\n\n  _gst_prepare_target_cargo_env\n}",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Native operation and supplied standalone host setup do not require the unused fallback helper."
+ },
+ {
+  "id": "lib.host-cargo-preparation-setup-c-selection",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  prepare_and_publish_host_cargo_compiler cargo_host_linker \"${cargo_host_cc}\" _gsh_prepare_c _gsh_publish_c",
+  "replace": "  prepare_and_publish_host_cargo_compiler cargo_host_linker \"${cargo_host_cc}\" _gsh_prepare_cxx _gsh_publish_c",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Each compiler language selects its original wrapper callback and output slot."
+ },
+ {
+  "id": "lib.host-cargo-preparation-setup-cxx-selection",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  prepare_and_publish_host_cargo_compiler cargo_host_cxx_wrapper \"${cargo_host_cxx}\" _gsh_prepare_cxx _gsh_publish_cxx",
+  "replace": "  prepare_and_publish_host_cargo_compiler cargo_host_cxx_wrapper \"${cargo_host_cxx}\" _gsh_prepare_c _gsh_publish_cxx",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Each compiler language selects its original wrapper callback and output slot."
+ },
+ {
+  "id": "lib.target-cargo-gst-required-exports",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  declare -F cargo_target_pipeline cargo_resolved_compiler_field >/dev/null || { printf 'ERROR: compiler-resolution.sh lacks target cargo pipeline exports\\n' >&2; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Missing target pipeline exports fail before any resolver call, including conditional invocation."
+ },
+ {
+  "id": "lib.target-cargo-gst-pipeline-required",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  cargo_target_pipeline \"${target_rust_env}\" _gst_target_resolver_available _gst_target_prepare_publish",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Each actual caller invokes the selected target cargo pipeline."
+ },
+ {
+  "id": "lib.target-cargo-gst-availability-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "_gst_target_resolver_available() {\n  command -v resolve_cross_cc_cxx_for_arch >/dev/null 2>&1\n}",
+  "replace": "_gst_target_resolver_available() {\n  \"command\" -v resolve_cross_cc_cxx_for_arch >/dev/null 2>&1\n}",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Availability keeps the original source-phase command prefix and lookup argument count."
+ },
+ {
+  "id": "lib.target-cargo-gst-availability-stderr",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "_gst_target_resolver_available() {\n  command -v resolve_cross_cc_cxx_for_arch >/dev/null 2>&1\n}",
+  "replace": "_gst_target_resolver_available() {\n  command -v resolve_cross_cc_cxx_for_arch >/dev/null\n}",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Provided availability diagnostics stay quiet as in the original conditional lookup."
+ },
+ {
+  "id": "lib.target-cargo-gst-publisher-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "_gst_target_publish() {\n    if export_cargo_target_linker \"${target_rust_env}\" \"${target_rust_lower}\" \"${target_cc}\" \"${target_cxx}\"; then\n      echo \"Cross cargo: target linker ${target_cc} (CARGO_TARGET_${target_rust_env}_LINKER)\"\n    else\n      echo \"WARN: could not resolve cross gcc for target; Rust target crates may fail to link\" >&2\n    fi\n}",
+  "replace": "_gst_target_publish() {\n    if \"export_cargo_target_linker\" \"${target_rust_env}\" \"${target_rust_lower}\" \"${target_cc}\" \"${target_cxx}\"; then\n      echo \"Cross cargo: target linker ${target_cc} (CARGO_TARGET_${target_rust_env}_LINKER)\"\n    else\n      echo \"WARN: could not resolve cross gcc for target; Rust target crates may fail to link\" >&2\n    fi\n}",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Publication remains bound at the original caller source phase with its original argument count."
+ },
+ {
+  "id": "lib.target-cargo-gst-CC-resolver-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  target_cc=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CC _gst_target_resolve _gst_target_printf\n  )\"",
+  "replace": "  target_cc=\"$(\n    _gst_target_resolve() { \"resolve_cross_cc_cxx_for_arch\" \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CC _gst_target_resolve _gst_target_printf\n  )\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "The resolver remains bound inside that original capture, including aliases installed during availability."
+ },
+ {
+  "id": "lib.target-cargo-gst-CC-printf-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  target_cc=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CC _gst_target_resolve _gst_target_printf\n  )\"",
+  "replace": "  target_cc=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; \"printf\" '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CC _gst_target_resolve _gst_target_printf\n  )\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Compiler output uses the original capture-phase printf binding."
+ },
+ {
+  "id": "lib.target-cargo-gst-CC-printf-context",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  target_cc=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CC _gst_target_resolve _gst_target_printf\n  )\"",
+  "replace": "  target_cc=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CC _gst_target_resolve _gst_target_printf\n  )\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Prefix aliases see the original empty capture context while printf still receives its format and scalar value."
+ },
+ {
+  "id": "lib.target-cargo-gst-CXX-resolver-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  target_cxx=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CXX _gst_target_resolve _gst_target_printf\n  )\"",
+  "replace": "  target_cxx=\"$(\n    _gst_target_resolve() { \"resolve_cross_cc_cxx_for_arch\" \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CXX _gst_target_resolve _gst_target_printf\n  )\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "The resolver remains bound inside that original capture, including aliases installed during availability."
+ },
+ {
+  "id": "lib.target-cargo-gst-CXX-printf-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  target_cxx=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CXX _gst_target_resolve _gst_target_printf\n  )\"",
+  "replace": "  target_cxx=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; \"printf\" '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CXX _gst_target_resolve _gst_target_printf\n  )\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Compiler output uses the original capture-phase printf binding."
+ },
+ {
+  "id": "lib.target-cargo-gst-CXX-printf-context",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  target_cxx=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CXX _gst_target_resolve _gst_target_printf\n  )\"",
+  "replace": "  target_cxx=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CXX _gst_target_resolve _gst_target_printf\n  )\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Prefix aliases see the original empty capture context while printf still receives its format and scalar value."
+ },
+ {
+  "id": "lib.target-cargo-gst-independent-CXX-capture",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  target_cxx=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CXX _gst_target_resolve _gst_target_printf\n  )\"",
+  "replace": "  target_cxx=\"${target_cc}\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "The CXX path performs its own resolver call rather than copying the first captured CC value."
+ },
+ {
+  "id": "lib.target-cargo-gst-arch-local-scope",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "_gst_target_prepare_publish() {\n  local _tgt_arch\n  _tgt_arch=\"$(cross_target_arch 2>/dev/null || true)\"\n  target_cc=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CC _gst_target_resolve _gst_target_printf\n  )\"\n  target_cxx=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CXX _gst_target_resolve _gst_target_printf\n  )\"\n  _gst_target_publish\n}",
+  "replace": "_gst_target_prepare_publish() {\n  :\n  _tgt_arch=\"$(cross_target_arch 2>/dev/null || true)\"\n  target_cc=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CC _gst_target_resolve _gst_target_printf\n  )\"\n  target_cxx=\"$(\n    _gst_target_resolve() { resolve_cross_cc_cxx_for_arch \"${_tgt_arch}\"; }\n    _gst_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n    cargo_resolved_compiler_field CXX _gst_target_resolve _gst_target_printf\n  )\"\n  _gst_target_publish\n}",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "The selected architecture remains local through preparation and publication and cannot overwrite the caller sentinel."
+ },
+ {
+  "id": "lib.gstreamer-debug-logs-default-at-reader",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": ": \"${GSTREAMER_DEBUG_LOGS:=false}\"\nif [ \"${GSTREAMER_DEBUG_LOGS}\" = \"true\" ]; then",
+  "replace": "if [ \"${GSTREAMER_DEBUG_LOGS}\" = \"true\" ]; then",
+  "test": "bash linux/scripts/tests/test-gstreamer-debug-logs-knob.sh",
+  "why": "with the default only inside save_logs, set -u killed every GStreamer build at its first line (2026-10-27 chain)"
+ },
+ {
+  "id": "lib.gstreamer-cargo-toolchain-default-top-level",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": ": \"${GSTREAMER_CARGO_HOST_TOOLCHAIN_DIR:=/tmp/gstreamer-cargo-host-toolchain}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gstreamer-debug-logs-knob.sh",
+  "why": "defaulted inside the linker wrapper only, set -u killed GStreamer's C++ cargo wrapper, which ran first (2026-10-27 chain)"
+ },
+ {
+  "id": "gst.knob-order-debug-logs-in-function",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "save_logs() {\n  echo \"Collecting logs to ${LOG_DIR}...\"\n  cp -a /tmp/meson-compile.log \"${LOG_DIR}/\" 2>/dev/null || true\n  cp -a builddir/meson-logs/* \"${LOG_DIR}/\" 2>/dev/null || true\n  cp -a /tmp/meson-setup.log \"${LOG_DIR}/\" 2>/dev/null || true\n  cp -a /tmp/meson-setup-fallback.log \"${LOG_DIR}/\" 2>/dev/null || true\n  cp -a /tmp/gstreamer-debug-info.log \"${LOG_DIR}/\" 2>/dev/null || true\n  ls -la \"${LOG_DIR}\" || true\n  echo \"Logs preserved in ${LOG_DIR}\"\n}\n\n: \"${GSTREAMER_DEBUG_LOGS:=false}\"\n",
+  "replace": "save_logs() {\n  : \"${GSTREAMER_DEBUG_LOGS:=false}\"\n  echo \"Collecting logs to ${LOG_DIR}...\"\n  cp -a /tmp/meson-compile.log \"${LOG_DIR}/\" 2>/dev/null || true\n  cp -a builddir/meson-logs/* \"${LOG_DIR}/\" 2>/dev/null || true\n  cp -a /tmp/meson-setup.log \"${LOG_DIR}/\" 2>/dev/null || true\n  cp -a /tmp/meson-setup-fallback.log \"${LOG_DIR}/\" 2>/dev/null || true\n  cp -a /tmp/gstreamer-debug-info.log \"${LOG_DIR}/\" 2>/dev/null || true\n  ls -la \"${LOG_DIR}\" || true\n  echo \"Logs preserved in ${LOG_DIR}\"\n}\n\n",
+  "test": "python3 linux/scripts/verify_knob_order.py",
+  "why": "the 2026-10-27 GStreamer stop: the top-level read runs before the function holding the default"
+ },
+ {
+  "id": "gst.knob-order-cargo-dir-in-one-wrapper",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": ": \"${GSTREAMER_CARGO_HOST_TOOLCHAIN_DIR:=/tmp/gstreamer-cargo-host-toolchain}\"\n\nif cross_build_is_active && \\\n   command -v cross_target_python_dev_ready >/dev/null 2>&1 && \\\n   ! cross_target_python_dev_ready; then\n  GSTREAMER_ENABLE_PYTHON_BINDINGS=false\n  echo \"Target Python development files are not staged for $(cross_target_triplet 2>/dev/null || echo target); disabling gst-python in cross mode\"\nfi\n\nexport GSTREAMER_ENABLE_PYTHON_BINDINGS\n\nappend_meson_arg() {\n  local arg=\"$1\"\n  # Space-padded on both sides, so this matches whole tokens only, never a prefix.\n  case \" ${EXTRA_MESON_ARGS} \" in\n    *\" ${arg} \"*)\n      ;;\n    *)\n      EXTRA_MESON_ARGS=\"${EXTRA_MESON_ARGS} ${arg}\"\n      ;;\n  esac\n}\n\n# Called again after the monorepo setup so these args survive an externally supplied MESON_ARGS.\nenforce_gst_rs_meson_args() {\n  append_meson_arg \"-Dpython-exe=${HOST_PYTHON}\"\n  if [ \"${GSTREAMER_ENABLE_PYTHON_BINDINGS}\" = \"true\" ]; then\n    append_meson_arg \"-Dgst-python:python-exe=${HOST_PYTHON}\"\n  fi\n  # auto skips a plugin whose system dep is missing; enabled aborts meson on the first one (webrtcbin2 needs unpackaged rice-proto).\n  if [ \"${GST_RS_BUILD_ALL:-true}\" = \"true\" ]; then\n    append_meson_arg \"-Dgst-plugins-rs:auto_plugin_features=auto\"\n  else\n    append_meson_arg \"-Dgst-plugins-rs:auto_plugin_features=enabled\"\n  fi\n  [ \"${GST_RS_BUILD_ALL:-true}\" = \"true\" ] || append_meson_arg \"-Dgst-plugins-rs:burn=disabled\"\n  # whisper stays enabled unless explicitly disabled via MESON_ARGS.\n  append_meson_arg \"-Dgst-plugins-rs:sodium-source=built-in\"\n}\n\nresolve_host_gcc_for_cargo() {\n  resolve_host_compiler_for_lang c\n}\n\nprepare_cargo_host_linker_wrapper() {\n",
+  "replace": "\nif cross_build_is_active && \\\n   command -v cross_target_python_dev_ready >/dev/null 2>&1 && \\\n   ! cross_target_python_dev_ready; then\n  GSTREAMER_ENABLE_PYTHON_BINDINGS=false\n  echo \"Target Python development files are not staged for $(cross_target_triplet 2>/dev/null || echo target); disabling gst-python in cross mode\"\nfi\n\nexport GSTREAMER_ENABLE_PYTHON_BINDINGS\n\nappend_meson_arg() {\n  local arg=\"$1\"\n  # Space-padded on both sides, so this matches whole tokens only, never a prefix.\n  case \" ${EXTRA_MESON_ARGS} \" in\n    *\" ${arg} \"*)\n      ;;\n    *)\n      EXTRA_MESON_ARGS=\"${EXTRA_MESON_ARGS} ${arg}\"\n      ;;\n  esac\n}\n\n# Called again after the monorepo setup so these args survive an externally supplied MESON_ARGS.\nenforce_gst_rs_meson_args() {\n  append_meson_arg \"-Dpython-exe=${HOST_PYTHON}\"\n  if [ \"${GSTREAMER_ENABLE_PYTHON_BINDINGS}\" = \"true\" ]; then\n    append_meson_arg \"-Dgst-python:python-exe=${HOST_PYTHON}\"\n  fi\n  # auto skips a plugin whose system dep is missing; enabled aborts meson on the first one (webrtcbin2 needs unpackaged rice-proto).\n  if [ \"${GST_RS_BUILD_ALL:-true}\" = \"true\" ]; then\n    append_meson_arg \"-Dgst-plugins-rs:auto_plugin_features=auto\"\n  else\n    append_meson_arg \"-Dgst-plugins-rs:auto_plugin_features=enabled\"\n  fi\n  [ \"${GST_RS_BUILD_ALL:-true}\" = \"true\" ] || append_meson_arg \"-Dgst-plugins-rs:burn=disabled\"\n  # whisper stays enabled unless explicitly disabled via MESON_ARGS.\n  append_meson_arg \"-Dgst-plugins-rs:sodium-source=built-in\"\n}\n\nresolve_host_gcc_for_cargo() {\n  resolve_host_compiler_for_lang c\n}\n\nprepare_cargo_host_linker_wrapper() {\n  : \"${GSTREAMER_CARGO_HOST_TOOLCHAIN_DIR:=/tmp/gstreamer-cargo-host-toolchain}\"\n",
+  "test": "python3 linux/scripts/verify_knob_order.py",
+  "why": "the other 2026-10-27 stop: the C++ callback runs with the default only in the C wrapper"
+ },
+ {
+  "id": "lib.gstreamer-original-notices-fatal-monorepo",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "stage_gstreamer_original_notices \"${BUILD_DIR}/gstreamer\" monorepo monorepo || exit \"$?\"",
+  "replace": "stage_gstreamer_original_notices \"${BUILD_DIR}/gstreamer\" monorepo monorepo",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "The actual selected handoff must fail before cleanup even when setup is conditionally sourced."
+ },
+ {
+  "id": "lib.gstreamer-original-notices-fatal-cross-rust",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  stage_gstreamer_original_notices \"${BUILD_DIR}/gstreamer/subprojects/gst-plugins-rs\" rust rust-monorepo || exit \"$?\"",
+  "replace": "  stage_gstreamer_original_notices \"${BUILD_DIR}/gstreamer/subprojects/gst-plugins-rs\" rust rust-monorepo",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "The actual selected handoff must fail before cleanup even when setup is conditionally sourced."
+ },
+ {
+  "id": "lib.gstreamer-original-notices-fatal-native-rust",
+  "target": "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh",
+  "find": "  stage_gstreamer_original_notices /opt/gst-plugins-rs rust rust-standalone || exit \"$?\"",
+  "replace": "  stage_gstreamer_original_notices /opt/gst-plugins-rs rust rust-standalone",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "The actual selected handoff must fail before cleanup even when setup is conditionally sourced."
+ }
+]

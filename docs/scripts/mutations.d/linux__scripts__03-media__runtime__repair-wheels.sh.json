@@ -1,0 +1,130 @@
+[
+ {
+  "id": "ort-census.manifest-follow-rehash",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "    return f\"{got}  {hits[0]}!{member}\\n\", None",
+  "replace": "    return f\"{sha}  {hits[0]}!{member}\\n\", None",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "follow re-hashes the rewritten member: the as-built sha leaves a stripped cross venv ORT STALE"
+ },
+ {
+  "id": "ort-census.manifest-check-bytes",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "if wheel not in present or members(wheel).get(member) != sha:",
+  "replace": "if wheel not in present:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a foreign wheel under the chain wheel's name fails the check before the strip"
+ },
+ {
+  "id": "ort-census.manifest-follow-unique",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "if len(hits) == 1 else None",
+  "replace": "if hits else None",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "two wheels of the chain wheel's name: nothing is re-pointed"
+ },
+ {
+  "id": "ort-census.manifest-check-called",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "ort_manifest_rows check \"${WHEELS_DIR}\" \"${_ORT_MANIFESTS[@]}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the manifest rows are proven against /opt/wheels before anything rewrites a wheel"
+ },
+ {
+  "id": "ort-census.manifest-follow-cross",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "  ort_manifest_rows follow \"${WHEELS_DIR}\" \"${_ORT_MANIFESTS[@]}\"\n  exit 0",
+  "replace": "  exit 0",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the cross path re-points the manifest after its strip and retag"
+ },
+ {
+  "id": "ort-census.manifest-follow-native",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "|| true\nort_manifest_rows follow \"${WHEELS_DIR}\" \"${_ORT_MANIFESTS[@]}\"\n",
+  "replace": "|| true\n",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the native path re-points the manifest after auditwheel"
+ },
+ {
+  "id": "ort-census.manifest-check-twins",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "    if twins:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a foreign wheel of the chain wheel's name, platform tag aside, fails the check before the retag renames it onto the chain wheel"
+ },
+ {
+  "id": "wheels.ft-repair-own-manifest",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "  _ORT_MANIFESTS=(/usr/local/lib/onnxruntime-*/ort-provenance-free-threaded.sha256)\n",
+  "replace": "  _ORT_MANIFESTS=(/usr/local/lib/onnxruntime-*/ort-provenance.sha256)\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "the twin store's repair would check the GIL manifest, whose wheels are not there, and stop the media stage"
+ },
+ {
+  "id": "lib.wheel-archive-alias-adapter-literal",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "_repair_wheel_uv() {\n  local -a _rwuv_exec_argv=(\"$@\")\n  set --\n  uv \"${_rwuv_exec_argv[@]}\"\n}",
+  "replace": "_repair_wheel_uv() {\n  local -a _rwuv_exec_argv=(\"$@\")\n  set --\n  \"uv\" \"${_rwuv_exec_argv[@]}\"\n}",
+  "test": "bash linux/scripts/tests/test-command-callback-scope.sh",
+  "why": "Load-time uv aliases remain bound at the original literal-command boundary."
+ },
+ {
+  "id": "lib.wheel-archive-alias-unpack-bound",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "wheel_archive_run unpack \"${whl}\" \"${tmp}/u\" _repair_wheel_uv run python",
+  "replace": "wheel_archive_run unpack \"${whl}\" \"${tmp}/u\" uv run python",
+  "test": "bash linux/scripts/tests/test-command-callback-scope.sh",
+  "why": "The unpack operation must invoke the bound literal uv caller, retaining alias phase and user variables."
+ },
+ {
+  "id": "lib.wheel-archive-alias-pack-bound",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "wheel_archive_run pack \"${unpacked}\" \"${tmp}/p\" _repair_wheel_uv run python",
+  "replace": "wheel_archive_run pack \"${unpacked}\" \"${tmp}/p\" uv run python",
+  "test": "bash linux/scripts/tests/test-command-callback-scope.sh",
+  "why": "The pack operation must invoke the bound literal uv caller, retaining alias phase and user variables."
+ },
+ {
+  "id": "lib.wheel-archive-alias-caller-argv",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "_repair_wheel_uv() {\n  local -a _rwuv_exec_argv=(\"$@\")\n  set --\n  uv \"${_rwuv_exec_argv[@]}\"\n}",
+  "replace": "_repair_wheel_uv() {\n  local -a _rwuv_exec_argv=(\"$@\")\n  uv \"${_rwuv_exec_argv[@]}\"\n}",
+  "test": "bash linux/scripts/tests/test-command-callback-scope.sh",
+  "why": "Prefix aliases expand the original strip caller positional arguments, while exact unpack and pack tool arguments remain separate."
+ },
+ {
+  "id": "lib.wheel-archive-alias-exec-argv",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "_repair_wheel_uv() {\n  local -a _rwuv_exec_argv=(\"$@\")\n  set --\n  uv \"${_rwuv_exec_argv[@]}\"\n}",
+  "replace": "_repair_wheel_uv() {\n  local -a _rwuv_exec_argv=(\"$@\")\n  set --\n  uv \"$@\"\n}",
+  "test": "bash linux/scripts/tests/test-command-callback-scope.sh",
+  "why": "Prefix aliases expand the original strip caller positional arguments, while exact unpack and pack tool arguments remain separate."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-prepare-call",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "        prepare_delivery(mode, Path(manifest), rows, out[manifest], Path(wheels), stem, proof_updates)",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "The real check/follow transport must execute WebGPU delivery validation."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-publication-call",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "publish_deliveries(proof_updates)\n",
+  "replace": "pass\n",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "A raw manifest update cannot replace the associated checked delivery receipt."
+ },
+ {
+  "id": "wheels.repair-skips-rocm",
+  "target": "linux/scripts/03-media/runtime/repair-wheels.sh",
+  "find": "    *+rocm* | *+openblas*)\n      cp \"${wheel}\" \"${REPAIRED_WHEELS_DIR}/\"\n      ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "auditwheel repair copies /opt/rocm libraries into the torch wheel, a second ROCm"
+ }
+]

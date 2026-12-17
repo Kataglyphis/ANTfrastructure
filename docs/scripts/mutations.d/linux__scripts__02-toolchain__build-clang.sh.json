@@ -1,0 +1,106 @@
+[
+ {
+  "id": "lib.clang-jobs-zeros",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": "[[ \"$1\" =~ ^[0-9]+$ ]]",
+  "replace": "[[ \"$1\" =~ ^[1-9][0-9]*$ ]]",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "zero and leading-zero digit strings remain accepted without arithmetic coercion"
+ },
+ {
+  "id": "lib.clang-jobs-empty-short-circuit",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": "[ -n \"$1\" ] && [[ \"$1\" =~ ^[0-9]+$ ]]",
+  "replace": "[[ \"$1\" =~ ^[0-9]+$ ]]",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "empty inputs retain the seeded BASH_REMATCH instead of executing an extra failing regex"
+ },
+ {
+  "id": "lib.clang-jobs-anchored",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": "[[ \"$1\" =~ ^[0-9]+$ ]]",
+  "replace": "[[ \"$1\" =~ ^[0-9]+ ]]",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "decimal suffixes, spaces and exponents cannot masquerade as an all-digit CLI value"
+ },
+ {
+  "id": "lib.clang-jobs-cli-missing",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": "_clang_jobs_are_numeric \"${2:-}\"",
+  "replace": "_clang_jobs_are_numeric \"$2\"",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "a missing jobs operand reaches the original diagnostic instead of a nounset error"
+ },
+ {
+  "id": "lib.clang-jobs-cli-shift",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": "NUM_JOBS=\"$2\"\n                shift 2",
+  "replace": "NUM_JOBS=\"$2\"\n                shift",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "both jobs operands are consumed before parsing the following option"
+ },
+ {
+  "id": "lib.clang-jobs-explicit-first",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": "if _clang_jobs_are_numeric \"${NUM_JOBS:-}\"; then",
+  "replace": "if _clang_jobs_are_numeric \"${CLANG_NUM_JOBS}\"; then",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "a valid explicit NUM_JOBS remains authoritative over the Clang environment override"
+ },
+ {
+  "id": "lib.clang-jobs-override-nounset",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": ": \"${CLANG_NUM_JOBS:=}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "an unset CLANG_NUM_JOBS must take the mapper path, not stop the toolchain under set -u"
+ },
+ {
+  "id": "lib.clang-jobs-override-value",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": "NUM_JOBS=\"${CLANG_NUM_JOBS}\"",
+  "replace": "NUM_JOBS=\"1\"",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "the raw valid Clang override including leading zeros reaches the final job value"
+ },
+ {
+  "id": "lib.clang-jobs-memory-cap",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": "compute_jobs_with_mem_cap \"\" \"${CLANG_BUILD_MB_PER_JOB}\"",
+  "replace": "compute_jobs_with_mem_cap \"\" \"0\"",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "the existing memory cap and empty first argument reach the shared mapper unchanged"
+ },
+ {
+  "id": "lib.clang-jobs-mapper-status",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": "NUM_JOBS=\"$(compute_jobs_with_mem_cap \"\" \"${CLANG_BUILD_MB_PER_JOB}\")\"",
+  "replace": "NUM_JOBS=\"$(compute_jobs_with_mem_cap \"\" \"${CLANG_BUILD_MB_PER_JOB}\")\" || true",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "strict mapper assignment failure retains the producer status instead of reporting selected jobs"
+ },
+ {
+  "id": "lib.clang-jobs-nproc-fallback",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": "nproc || echo 1",
+  "replace": "nproc",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "a failed nproc retains the original emitted output plus fallback one"
+ },
+ {
+  "id": "lib.clang-jobs-locale-digits",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": "  local LC_ALL=C\n",
+  "replace": "",
+  "test": "env LC_ALL=en_US.UTF-8 bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "under a UTF-8 collation [0-9] accepts digits ninja rejects"
+ },
+ {
+  "id": "lib.clang-jobs-defined-default",
+  "target": "linux/scripts/02-toolchain/build-clang.sh",
+  "find": ": \"${CLANG_BUILD_MB_PER_JOB:=2000}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-clang-job-policy.sh",
+  "why": "the default budget is one definition, read by the job mapper"
+ }
+]

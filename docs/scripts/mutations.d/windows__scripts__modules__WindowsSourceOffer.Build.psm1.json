@@ -1,0 +1,58 @@
+[
+ {
+  "id": "windows-lane.source-offer-notice-required",
+  "target": "windows/scripts/modules/WindowsSourceOffer.Build.psm1",
+  "find": "if ($notices.Count -eq 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceOffer.Build.Tests.ps1",
+  "why": "A component without a licence text at the top of its tree cannot be offered."
+ },
+ {
+  "id": "windows-lane.source-offer-archive-required",
+  "target": "windows/scripts/modules/WindowsSourceOffer.Build.psm1",
+  "find": "if (-not (Test-Path -LiteralPath $Component.Archive -PathType Leaf)) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceOffer.Build.Tests.ps1",
+  "why": "A component whose exact archive is gone stops the offer by name."
+ },
+ {
+  "id": "windows-lane.source-offer-archive-name-safe",
+  "target": "windows/scripts/modules/WindowsSourceOffer.Build.psm1",
+  "find": "if ($Component.ArchiveName -notmatch",
+  "replace": "if ($false -and $Component.ArchiveName -notmatch",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceOffer.Build.Tests.ps1",
+  "why": "An archive name cannot leave the offer directory."
+ },
+ {
+  "id": "windows-lane.source-offer-owner-case",
+  "target": "windows/scripts/modules/WindowsSourceOffer.Build.psm1",
+  "find": "if ($Owner -cnotmatch",
+  "replace": "if ($Owner -notmatch",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceOffer.Build.Tests.ps1",
+  "why": "The owner name is lower-case kebab, case-sensitively."
+ },
+ {
+  "id": "windows-lane.source-offer-hash-finding",
+  "target": "windows/scripts/modules/WindowsSourceOffer.Build.psm1",
+  "find": ".Hash -ine $item.sha256) { 'not the archived bytes'; break }",
+  "replace": ".Hash -ine $item.sha256 -and $false) { 'not the archived bytes'; break }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceOffer.Build.Tests.ps1",
+  "why": "An offered archive or build file that changed after the build is a finding."
+ },
+ {
+  "id": "windows-lane.source-offer-missing-offer",
+  "target": "windows/scripts/modules/WindowsSourceOffer.Build.psm1",
+  "find": "return [string[]]($findings + \"no source offer at $offer\")",
+  "replace": "return [string[]]$findings",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceOffer.Build.Tests.ps1",
+  "why": "A missing sources.json is a finding, not a pass."
+ },
+ {
+  "id": "windows-lane.source-offer-names-once",
+  "target": "windows/scripts/modules/WindowsSourceOffer.Build.psm1",
+  "find": "if ($repeated) { throw \"the $Owner source offer names",
+  "replace": "if ($false) { throw \"the $Owner source offer names",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceOffer.Build.Tests.ps1",
+  "why": "Two offered files of one name cannot overwrite each other in the image or the release."
+ }
+]

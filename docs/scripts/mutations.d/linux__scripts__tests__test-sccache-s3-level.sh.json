@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.script-context-required-cache-scan",
+  "target": "linux/scripts/tests/test-sccache-s3-level.sh",
+  "find": ")\" || { printf 'Dockerfile cache scan failed\\n' >&2; exit 1; }",
+  "replace": ")\"",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-lane-fake-uds-chain",
+  "target": "linux/scripts/tests/test-sccache-s3-level.sh",
+  "find": "SCCACHE_SERVER_UDS=\"$1\" env -u SCCACHE_MULTILEVEL_CHAIN bash -c",
+  "replace": "SCCACHE_SERVER_UDS=\"$1\" bash -c",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level-environment.sh",
+  "why": "The original fake startup/fallback assertions must pass under an explicitly inherited cache chain. This does not configure a real compiler server or prove S3 uploads."
+ },
+ {
+  "id": "compiler-llvm-tools.media-lane-fake-tcp-chain",
+  "target": "linux/scripts/tests/test-sccache-s3-level.sh",
+  "find": "SCCACHE_S3_SECRET_FILE=\"${WORK}/secret\" env -u SCCACHE_MULTILEVEL_CHAIN bash -c",
+  "replace": "SCCACHE_S3_SECRET_FILE=\"${WORK}/secret\" bash -c",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level-environment.sh",
+  "why": "The original fake startup/fallback assertions must pass under an explicitly inherited cache chain. This does not configure a real compiler server or prove S3 uploads."
+ }
+]

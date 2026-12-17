@@ -1,0 +1,10 @@
+[
+ {
+  "id": "package.rust-pe-icon-names",
+  "target": "shared/rust/windows_icon.rs",
+  "find": "    let resource = dir.join(format!(\"{binary}-icon.res\"));",
+  "replace": "    let resource = dir.join(\"project-icon.res\");",
+  "test": "bash linux/scripts/tests/test-windows-icon-pe.sh",
+  "why": "Different Cargo binary targets must not overwrite each other's icon resources."
+ }
+]

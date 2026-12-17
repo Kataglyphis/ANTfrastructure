@@ -1,0 +1,90 @@
+[
+ {
+  "id": "compiler-llvm-tools.runtime-owned-nerdctl-args-assert-1",
+  "target": "linux/scripts/owned_nerdctl_args.py",
+  "find": "assert Path(engine).is_absolute(), 'Runtime engine must be an absolute executable path'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-owned-nerdctl-args-assert-2",
+  "target": "linux/scripts/owned_nerdctl_args.py",
+  "find": "assert arguments, 'Pass one explicit nerdctl command'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-owned-nerdctl-args-assert-3",
+  "target": "linux/scripts/owned_nerdctl_args.py",
+  "find": "assert not arguments[0].startswith('-') or arguments in [['--help'], ['-h'], ['--version'], ['-v']], 'Unreviewed global nerdctl options'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-owned-nerdctl-args-assert-4",
+  "target": "linux/scripts/owned_nerdctl_args.py",
+  "find": "assert not any(value == '--label-file' or value.startswith('--label-file=') for value in arguments[position:]), 'Label files cannot override runtime ownership'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-owned-nerdctl-args-assert-5",
+  "target": "linux/scripts/owned_nerdctl_args.py",
+  "find": "assert not assigned.startswith(label + '='), 'Caller cannot override runtime ownership'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-ownership-label-injection",
+  "target": "linux/scripts/owned_nerdctl_args.py",
+  "find": "arguments = [*arguments[:position], '--label', label + '=' + run_id, *arguments[position:]]",
+  "replace": "arguments = list(arguments)",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-ownership-validation",
+  "target": "linux/scripts/owned_nerdctl_args.py",
+  "find": "OwnedContainers(engine, label, run_id)",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-label-long-equals",
+  "target": "linux/scripts/owned_nerdctl_args.py",
+  "find": "('--label=', '-l=')",
+  "replace": "('missing-long=', '-l=')",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent long and short label controls reject ownership overrides in every reviewed form; no real container or cleanup success is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-label-short-equals",
+  "target": "linux/scripts/owned_nerdctl_args.py",
+  "find": "('--label=', '-l=')",
+  "replace": "('--label=', 'missing-short=')",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent long and short label controls reject ownership overrides in every reviewed form; no real container or cleanup success is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-label-short-joined",
+  "target": "linux/scripts/owned_nerdctl_args.py",
+  "find": "if value.startswith('-l') and value != '-l':",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent long and short label controls reject ownership overrides in every reviewed form; no real container or cleanup success is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-label-separate-label",
+  "target": "linux/scripts/owned_nerdctl_args.py",
+  "find": "if value in {'--label', '-l'} and index + 1 < len(arguments):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-owned-nerdctl.sh",
+  "why": "Independent long and short label controls reject ownership overrides in every reviewed form; no real container or cleanup success is proved."
+ }
+]

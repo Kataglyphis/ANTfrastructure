@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.project-env-active-link",
+  "target": "linux/scripts/lib/project-env.sh",
+  "find": "    vulkan_env_source_script \"${VULKAN_SETUP_SCRIPT}\"",
+  "replace": "    . \"${VULKAN_SETUP_SCRIPT}\"",
+  "test": "bash linux/scripts/tests/test-vulkan-env-active-link.sh",
+  "why": "the shared launcher path must restore the active SDK link"
+ },
+ {
+  "id": "lib.project-env-git-failure",
+  "target": "linux/scripts/lib/project-env.sh",
+  "find": "git config --global --add safe.directory \"$1\" || true",
+  "replace": "git config --global --add safe.directory \"$1\"",
+  "test": "bash linux/scripts/tests/test-project-env.sh",
+  "why": "Git setup is advisory in a read-only configuration"
+ },
+ {
+  "id": "lib.project-env-hook-precedence",
+  "target": "linux/scripts/lib/project-env.sh",
+  "find": "    source_vulkan_env\n",
+  "replace": "    vulkan_env_source_script \"${VULKAN_SETUP_SCRIPT}\"\n",
+  "test": "bash linux/scripts/tests/test-project-env.sh",
+  "why": "the project hook wins over the explicit SDK script and retains its failure status"
+ },
+ {
+  "id": "lib.project-env-standalone-logging",
+  "target": "linux/scripts/lib/project-env.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/log-bootstrap.sh\" || return 1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-lib-modules.sh",
+  "why": "the project environment library must load shared logging when sourced without a launcher; a failing unmutated library invalidates every library mutation baseline"
+ }
+]

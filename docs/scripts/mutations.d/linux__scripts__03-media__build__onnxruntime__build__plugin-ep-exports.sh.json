@@ -1,0 +1,10 @@
+[
+ {
+  "id": "onnx-ep-amdgpu.exports-grep-reads-whole-table",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/plugin-ep-exports.sh",
+  "find": "  readelf --dyn-syms -W \"$1\" 2>/dev/null | grep -E \" $2(@@[A-Za-z0-9_.]+)?$\" >/dev/null\n",
+  "replace": "  readelf --dyn-syms -W \"$1\" 2>/dev/null | grep -qE \" $2(@@[A-Za-z0-9_.]+)?$\"\n",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "grep -q closes the pipe at the first match; readelf dies of SIGPIPE and pipefail fails the 4000-symbol TensorRT plugin (the third in-image run)"
+ }
+]

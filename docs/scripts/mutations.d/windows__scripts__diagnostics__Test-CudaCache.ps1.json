@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.diag-cudacache-repo-root",
+  "target": "windows/scripts/diagnostics/Test-CudaCache.ps1",
+  "find": "$repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent",
+  "replace": "$repoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Diagnostics.ModulePaths.Tests.ps1 -ResultFile logs/code-quality/diag-module-paths-mutation.json",
+  "why": "a root one level short imports windows\\windows\\scripts\\modules and the CUDA cache proof never starts"
+ },
+ {
+  "id": "lib.cuda-cache-probe-nonce",
+  "target": "windows/scripts/diagnostics/Test-CudaCache.ps1",
+  "find": "--opt \"build-arg:PROBE_NONCE=$([guid]::NewGuid().ToString('N'))\" 2>&1 |",
+  "replace": "--no-cache 2>&1 |",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "the probe's Dockerfile is generated, so the gate cannot tell it has no cache mount"
+ }
+]

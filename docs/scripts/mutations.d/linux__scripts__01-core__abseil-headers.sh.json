@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.log-fallback-mode-is-scoped",
+  "target": "linux/scripts/01-core/abseil-headers.sh",
+  "find": "_LOG_BOOTSTRAP_REGISTRAR_ONLY=1 source",
+  "replace": "_LOG_BOOTSTRAP_REGISTRAR_ONLY=1; source",
+  "test": "bash linux/scripts/tests/test-log-fallbacks.sh",
+  "why": "The private import selector must not leak into the caller."
+ }
+]

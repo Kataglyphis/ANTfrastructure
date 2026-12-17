@@ -1,0 +1,50 @@
+[
+ {
+  "id": "ort-census.manifest-written",
+  "target": "linux/scripts/03-media/runtime/collect-artifacts.sh",
+  "find": "write_ort_wheel_manifest /usr/local/lib/onnxruntime-cpu\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the chain wheel manifest is written before the wheels move"
+ },
+ {
+  "id": "ort-census.manifest-genai",
+  "target": "linux/scripts/03-media/runtime/collect-artifacts.sh",
+  "find": "onnxruntime(?:[_-](?!genai)[a-z0-9]+)?-\" + re.escape",
+  "replace": "onnxruntime(?:[_-][a-z0-9]+)?-\" + re.escape",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "GenAI's wheel is not chain ORT, even when its version equals ORT's"
+ },
+ {
+  "id": "ort-census.manifest-version",
+  "target": "linux/scripts/03-media/runtime/collect-artifacts.sh",
+  "find": "+ re.escape(sys.argv[2]) +",
+  "replace": "+ r\"[0-9][^-]*\" +",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "only this build's ORT version is chain truth; another ORT wheel in the prefix must not become reference"
+ },
+ {
+  "id": "ort-census.manifest-no-version",
+  "target": "linux/scripts/03-media/runtime/collect-artifacts.sh",
+  "find": "to pin the chain wheel to\" >&2\n    return 1\n",
+  "replace": "to pin the chain wheel to\" >&2\n",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "with no version to pin to, the writer fails rather than list an unpinned manifest"
+ },
+ {
+  "id": "wheels.ft-collect-own-store",
+  "target": "linux/scripts/03-media/runtime/collect-artifacts.sh",
+  "find": "  collect_component_wheels \"${ft_source_dir}\" \"${FT_WHEELS_DIR}\"\n",
+  "replace": "  collect_component_wheels \"${ft_source_dir}\"\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "the twins would be collected into /opt/wheels, where the GIL venv installs them"
+ },
+ {
+  "id": "wheels.ft-ort-manifest-own",
+  "target": "linux/scripts/03-media/runtime/collect-artifacts.sh",
+  "find": "write_ort_wheel_manifest /usr/local/lib/onnxruntime-cpu \"\" wheels-free-threaded ort-provenance-free-threaded.sha256\n",
+  "replace": "write_ort_wheel_manifest /usr/local/lib/onnxruntime-cpu \"\" wheels-free-threaded ort-provenance.sha256\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "the twin's rows would overwrite the GIL manifest, and the GIL repair would then find no chain wheel"
+ }
+]

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "llvm-target.cross-builds-lldb",
+  "target": "linux/scripts/02-toolchain/llvm-cross.sh",
+  "find": "-DLLVM_ENABLE_PROJECTS=\"clang;clang-tools-extra;lld;lldb\"",
+  "replace": "-DLLVM_ENABLE_PROJECTS=\"clang;clang-tools-extra;lld\"",
+  "test": "bash linux/scripts/tests/test-llvm-cross-stanza.sh",
+  "why": "without lldb in the pinned build the image's lldb would have to be the distro's (CON71)"
+ },
+ {
+  "id": "llvm-target.cross-installs-utils",
+  "target": "linux/scripts/02-toolchain/llvm-cross.sh",
+  "find": "    -DLLVM_INSTALL_UTILS=ON \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-llvm-cross-stanza.sh",
+  "why": "FileCheck, yaml2obj and llvm-tblgen ship only with LLVM_INSTALL_UTILS (CON71)"
+ },
+ {
+  "id": "compiler-llvm-tools.configure-uses-backend-union",
+  "target": "linux/scripts/02-toolchain/llvm-cross.sh",
+  "find": "[\"backend\"]=\"$(llvm_cross_build_backends \"${target_label}\")\"",
+  "replace": "[\"backend\"]=\"$(llvm_cross_backend \"${target_label}\")\"",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "The actual LLVM configure state must consume the host-aware backend union."
+ }
+]

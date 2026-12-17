@@ -1,0 +1,18 @@
+[
+ {
+  "id": "windows-lane.hub-callable",
+  "target": ".github/workflows/windows-x64.yml",
+  "find": "  workflow_dispatch:\n  workflow_call:\n",
+  "replace": "  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nightly.yml cannot call the Windows lane without workflow_call, and the whole run fails at start"
+ },
+ {
+  "id": "windows-lane.hub-no-push",
+  "target": ".github/workflows/windows-x64.yml",
+  "find": "on:\n  workflow_dispatch:\n",
+  "replace": "on:\n  push:\n    branches: [develop]\n  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to develop would take a windows-2025 runner per merge again"
+ }
+]

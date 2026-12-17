@@ -1,0 +1,82 @@
+[
+ {
+  "id": "fleet-health.missing-checkout-refused",
+  "target": "linux/scripts/fleet_health_tree.py",
+  "find": "    if head.returncode != 0 or len(top) != 2 or not os.path.samefile(top[0], co.path):",
+  "replace": "    if len(top) == 2 and not os.path.samefile(top[0], co.path):",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a repo absent from --local-root must be refused, not measured as an empty tree"
+ },
+ {
+  "id": "fleet-health.dirty-checkout-refused",
+  "target": "linux/scripts/fleet_health_tree.py",
+  "find": "    if status.returncode != 0 or status.stdout.strip():",
+  "replace": "    if status.returncode != 0:",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "uncommitted edits would be graded as if a commit carried them"
+ },
+ {
+  "id": "fleet-health.stale-checkout-refused",
+  "target": "linux/scripts/fleet_health_tree.py",
+  "find": "    if behind != \"0\":",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a checkout behind origin/develop measures an old tree and reports it as today"
+ },
+ {
+  "id": "fleet-health.shared-facts-compare-rows",
+  "target": "linux/scripts/fleet_health_tree.py",
+  "find": "rec(len(variants) - 1, \"row sets\"",
+  "replace": "rec(0, \"row sets\"",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "the DEIM and SmolLM2 rows have one owner; a drifted copy must regress the shared-facts metric"
+ },
+ {
+  "id": "fleet-health.absent-lock-not-collected",
+  "target": "linux/scripts/fleet_health_tree.py",
+  "find": "        if absent:\n            present",
+  "replace": "        if False:\n            present",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "llm.lock does not exist everywhere yet; an absent file is not collected, never a drift and never agreement"
+ },
+ {
+  "id": "fleet-health.artifact-metrics-from-lane",
+  "target": "linux/scripts/fleet_health_tree.py",
+  "find": "            metrics[name] = {**row, \"source\": f\"{row.get('source', '')} ({where})\"}",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "artifact metrics come from the same-SHA lane record; without it they stay not collected"
+ },
+ {
+  "id": "fleet-health.contract-digest-drift-counted",
+  "target": "linux/scripts/fleet_health_tree.py",
+  "find": "        metrics[name] = {**rec(len(digests) - 1, \"digests\", LOWER, CODE, source),",
+  "replace": "        metrics[name] = {**rec(0, \"digests\", LOWER, CODE, source),",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "two repos testing against different contract files is the drift this row exists to show"
+ },
+ {
+  "id": "fleet-health.contract-absent-not-collected",
+  "target": "linux/scripts/fleet_health_tree.py",
+  "find": "        if unmeasured or absent:",
+  "replace": "        if unmeasured:",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a repo without the contract is not a repo that agrees; it must not read as 0"
+ },
+ {
+  "id": "fleet-health.contract-lock-row-read",
+  "target": "linux/scripts/fleet_health_tree.py",
+  "find": "                if len(cols) >= 2 and not cols[0].startswith(\"#\") and cols[1] == name:",
+  "replace": "                if False:",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "OrchestrANT holds the contracts as lock rows only; without them it reads as absent"
+ },
+ {
+  "id": "fleet-health.sibling-pins-found",
+  "target": "linux/scripts/fleet_health_tree.py",
+  "find": "    return {s: pin for s in SIBLINGS if s != co.repo and (pin := gitlink(co, f\"third_party/{s}\"))}",
+  "replace": "    return {}",
+  "test": "bash linux/scripts/tests/test-fleet-health.sh",
+  "why": "a gitlink nobody reads cannot show its lag"
+ }
+]

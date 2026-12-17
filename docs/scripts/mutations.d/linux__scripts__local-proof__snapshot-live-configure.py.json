@@ -1,0 +1,186 @@
+[
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-1",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "        assert not any((root / parent).is_symlink() for parent in [Path(name),*Path(name).parents] if str(parent) != '.'), 'Configure input has a symlink component'",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The independent stable-file/identity/refusal fixtures must reject removal of this live snapshot guard: Configure input has a symlink component"
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-2",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "        assert stat.S_ISREG(info.st_mode) and 0 < info.st_size <= max_file, 'Configure input is missing, empty, nonregular or oversized'",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The independent stable-file/identity/refusal fixtures must reject removal of this live snapshot guard: Configure input is missing, empty, nonregular or oversized"
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-3",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "        assert total <= MAX_TOTAL, 'Configure input set exceeds the byte bound'",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The independent stable-file/identity/refusal fixtures must reject removal of this live snapshot guard: Configure input set exceeds the byte bound"
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-4",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    assert pid > 1, 'Invalid source process'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The independent stable-file/identity/refusal fixtures must reject removal of this live snapshot guard: Invalid source process"
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-5",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    assert unit['Id'] == inv['unit'] and unit['LoadState'] == 'loaded' and unit['ActiveState'] in {'active','activating'} and int(unit['MainPID']) > 0, 'Actual producer must be live'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The independent stable-file/identity/refusal fixtures must reject removal of this live snapshot guard: Actual producer must be live"
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-6",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    assert PHASE_MARKERS[phase] in command, 'Process does not match the selected build phase'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The independent phase fixtures reject unrelated and inner child processes before snapshot output exists."
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-7",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    assert not relative.is_absolute() and '..' not in relative.parts, 'Invalid relative build path'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The independent stable-file/identity/refusal fixtures must reject removal of this live snapshot guard: Invalid relative build path"
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-8",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    assert relative.parts[:len(selected)] == selected, 'Build tree does not match the selected phase'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "A selected snapshot phase must reject other real build trees before allocating output."
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-9",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    assert root.is_dir() and not any((process / 'root' / parent).is_symlink() for parent in [relative,*relative.parents] if str(parent) != '.'), 'Build path must have regular directory components'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The independent stable-file/identity/refusal fixtures must reject removal of this live snapshot guard: Build path must have regular directory components"
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-10",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    assert not output.resolve().is_relative_to(root.resolve()) and not root.resolve().is_relative_to(output.resolve()), 'Source and snapshot roots overlap'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The independent stable-file/identity/refusal fixtures must reject removal of this live snapshot guard: Source and snapshot roots overlap"
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-11",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    assert file_hashes(root,max_file) == before == file_hashes(output,max_file), 'Source or copied configure bytes changed'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The independent stable-file/identity/refusal fixtures must reject removal of this live snapshot guard: Source or copied configure bytes changed"
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-guard-12",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    assert START_TICKS(process) == ticks, 'Source process identity changed during snapshot'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The independent stable-file/identity/refusal fixtures must reject removal of this live snapshot guard: Source process identity changed during snapshot"
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-fresh-output",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    output.mkdir(mode=0o700)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "Snapshot creation must atomically refuse a previous destination before any existing file can be overwritten."
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-all-four-files",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "'CMakeFiles/rules.ninja', 'CMakeFiles/CMakeConfigureLog.yaml'",
+  "replace": "'CMakeFiles/rules.ninja'",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "A successful snapshot must retain all four independently enumerated CMake/Ninja inputs."
+ },
+ {
+  "id": "compiler-llvm-tools.configure-snapshot-copy-bytes",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "        shutil.copy2(root / name,target)",
+  "replace": "        target.write_bytes(b'wrong copy')",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "Copied bytes must match the actual observed source rather than merely create files."
+ },
+ {
+  "id": "compiler-llvm-tools.wheelhouse-configure-root",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "'app-wheelhouse': ('tmp', 'app-wheelhouse', 'iree-build-target')",
+  "replace": "'app-wheelhouse': ('tmp', 'app-wheelhouse')",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The IREE target profile must reject sibling wheelhouse build directories."
+ },
+ {
+  "id": "compiler-llvm-tools.wheelhouse-configure-owner",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    assert phase == 'migraphx' or re.fullmatch(r'webgpu-normal-media-(?:amd64|arm64|riscv64)-[0-9-]+\\.service', inv['unit']), 'Media snapshot requires its Media producer unit'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "A live GPU unit is not the selected Media wheelhouse producer."
+ },
+ {
+  "id": "compiler-llvm-tools.wheelhouse-configure-supported-phase",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    assert phase in CONFIGURE_ROOTS, 'Unsupported configure snapshot phase'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "Unsupported configure phases must refuse explicitly before allocating output."
+ },
+ {
+  "id": "compiler-llvm-tools.wheelhouse-configure-selected-root",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    selected = CONFIGURE_ROOTS[phase]",
+  "replace": "    selected = CONFIGURE_ROOTS['migraphx']",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The selected IREE phase must retain its own build root rather than the legacy MIGraphX root."
+ },
+ {
+  "id": "compiler-llvm-tools.wheelhouse-configure-receipt-phase",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "'phase':phase, 'pid':pid",
+  "replace": "'phase':'migraphx', 'pid':pid",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "A Media snapshot receipt must record the actual selected phase."
+ },
+ {
+  "id": "compiler-llvm-tools.wheelhouse-configure-cli-phase",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    record = snapshot(args.invocation,args.pid,args.relative_root,args.output,phase=args.phase)",
+  "replace": "    record = snapshot(args.invocation,args.pid,args.relative_root,args.output)",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The CLI must forward the explicit Media phase rather than silently choosing MIGraphX."
+ },
+ {
+  "id": "compiler-llvm-tools.wheelhouse-configure-file-limit",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    max_file = MAX_TOTAL if phase == 'app-wheelhouse' else MAX_FILE",
+  "replace": "    max_file = MAX_FILE",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "The explicit IREE profile permits its real large Ninja file within the unchanged aggregate byte bound."
+ },
+ {
+  "id": "compiler-llvm-tools.wheelhouse-configure-legacy-file-limit",
+  "target": "linux/scripts/local-proof/snapshot-live-configure.py",
+  "find": "    max_file = MAX_TOTAL if phase == 'app-wheelhouse' else MAX_FILE",
+  "replace": "    max_file = MAX_TOTAL",
+  "test": "bash linux/scripts/tests/test-live-configure-snapshot.sh",
+  "why": "Adding the IREE profile must preserve the original MIGraphX per-file byte bound."
+ }
+]

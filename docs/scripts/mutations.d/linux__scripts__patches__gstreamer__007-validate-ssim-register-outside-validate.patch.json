@@ -1,0 +1,10 @@
+[
+ {
+  "id": "gst-validate-ssim.patch-content",
+  "target": "linux/scripts/patches/gstreamer/007-validate-ssim-register-outside-validate.patch",
+  "find": "+    return TRUE;\n",
+  "replace": "+    return FALSE;\n",
+  "test": "bash linux/scripts/tests/test-gst-validate-ssim.sh",
+  "why": "FALSE outside gst-validate is what blacklisted the plugin"
+ }
+]

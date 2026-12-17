@@ -1,0 +1,10 @@
+[
+ {
+  "id": "rust.cargo-test-junit-crash-counted",
+  "target": "linux/scripts/02-toolchain/rust/cargo-test-junit.py",
+  "find": "        if not suite.finished:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-cargo-test-junit.sh",
+  "why": "a test binary that died mid-run, as a SIGSEGV does, is a failure; without it the record reads green"
+ }
+]

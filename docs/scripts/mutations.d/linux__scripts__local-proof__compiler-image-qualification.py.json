@@ -1,0 +1,26 @@
+[
+ {
+  "id": "compiler-llvm-tools.sdk-profile-launch-CPU-dispatch",
+  "target": "linux/scripts/local-proof/compiler-image-qualification.py",
+  "find": "cpu_required = cross_required or sdk_required\n",
+  "replace": "cpu_required = cross_required\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_launch_transport",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-launch-profile-argument",
+  "target": "linux/scripts/local-proof/compiler-image-qualification.py",
+  "find": "            command.append(subject['cpu_profile'])\n",
+  "replace": "            command.append('compiler')\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_launch_transport",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.foreign-sdk-launch-image-binding",
+  "target": "linux/scripts/local-proof/compiler-image-qualification.py",
+  "find": "        validate_foreign_sdk_image(image, subject)\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_launch_transport",
+  "why": "The real SDK launch path rejects the wrong baked target before allocating output."
+ }
+]

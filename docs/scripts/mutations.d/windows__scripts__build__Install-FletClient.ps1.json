@@ -1,0 +1,18 @@
+[
+ {
+  "id": "flet-build.client-flutter-stdout-leaks-back",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "& $Flutter --suppress-analytics @Arguments | Out-Host",
+  "replace": "& $Flutter --suppress-analytics @Arguments",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-stdout-mutation.json",
+  "why": "a flutter line on the success stream becomes the return value, and a [string] parameter refuses the array"
+ },
+ {
+  "id": "flet-build.client-trim-stdout-leaks-back",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "& $Python -I $TrimScript --client $ClientDir | Out-Host",
+  "replace": "& $Python -I $TrimScript --client $ClientDir",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-stdout-mutation.json",
+  "why": "the trim's stdout joins the return value the same way flutter's does"
+ }
+]

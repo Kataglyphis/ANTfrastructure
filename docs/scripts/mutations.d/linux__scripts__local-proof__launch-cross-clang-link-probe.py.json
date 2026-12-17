@@ -1,0 +1,82 @@
+[
+ {
+  "id": "host.cross-clang-link-scope",
+  "target": "linux/scripts/local-proof/launch-cross-clang-link-probe.py",
+  "find": "    assert report['status'] == 'observed-cross-Clang-link-diagnostics-only' and report['mode'] == mode\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.cross-clang-link-backends",
+  "target": "linux/scripts/local-proof/launch-cross-clang-link-probe.py",
+  "find": "    assert report['actual_backends']['returncode'] == 0 and set(report['actual_backends']['stdout'].split()) == {'X86', 'AArch64', 'RISCV', 'AMDGPU'}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.cross-clang-link-no-preload",
+  "target": "linux/scripts/local-proof/launch-cross-clang-link-probe.py",
+  "find": "    assert not report['environment'].get('LD_PRELOAD')\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.cross-clang-link-six-tuples",
+  "target": "linux/scripts/local-proof/launch-cross-clang-link-probe.py",
+  "find": "    assert len(records) == 6 and {(row['arch'], row['language']) for row in records} == {(arch, language) for arch in ['amd64', 'arm64', 'riscv64'] for language in ['c', 'cxx']}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.cross-clang-link-native-bytes",
+  "target": "linux/scripts/local-proof/launch-cross-clang-link-probe.py",
+  "find": "    assert report['native_clang_sha256_before'] == report['native_clang_sha256_after']\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.cross-clang-link-actual-gnu-root",
+  "target": "linux/scripts/local-proof/launch-cross-clang-link-probe.py",
+  "find": "        worker['gnu_sysroot'](row['arch'], row['gcc_sysroot'])\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "Both control modes retain the shared actual GNU sysroot and child-status checks."
+ },
+ {
+  "id": "host.cross-clang-link-real-links",
+  "target": "linux/scripts/local-proof/launch-cross-clang-link-probe.py",
+  "find": "            assert row['minimal_link']['returncode'] == row['dynamic_link']['returncode'] == row['static_link']['returncode'] == 0\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.cross-clang-link-execution",
+  "target": "linux/scripts/local-proof/launch-cross-clang-link-probe.py",
+  "find": "            assert isinstance(row['execution'], dict) and row['execution']['returncode'] == 0 and row['execution']['stdout'].strip() == '42'\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.cross-clang-link-failed-link-status",
+  "target": "linux/scripts/local-proof/launch-cross-clang-link-probe.py",
+  "find": "            assert isinstance(row['minimal_link']['returncode'], int) and row['minimal_link']['returncode'] > 0\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ },
+ {
+  "id": "host.cross-clang-link-failed-link-evidence",
+  "target": "linux/scripts/local-proof/launch-cross-clang-link-probe.py",
+  "find": "            assert not row['minimal_link']['timed_out'] and row['minimal_link']['stderr'].strip()\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-prefix-diagnostic.sh",
+  "why": "A removed diagnostic guard must fail an independent refusal assertion, without building or qualifying an image."
+ }
+]

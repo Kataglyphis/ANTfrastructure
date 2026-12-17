@@ -1,0 +1,34 @@
+[
+ {
+  "id": "renovate.duplicate-key-is-refused",
+  "target": "linux/scripts/renovate_audit.py",
+  "find": "                if key in seen:\n                    raise Unreadable(_duplicate(\"mapping\", key))\n                seen.add(key)",
+  "replace": "                seen.add(key)",
+  "test": "bash linux/scripts/tests/test-renovate-audit.sh",
+  "why": "PyYAML and a line reader BOTH take the last of two equal keys, so they agree, the edit lands on the winner, and the file is left saying two things about one dependency"
+ },
+ {
+  "id": "renovate.actions-audit-setup-dotnet-input",
+  "target": "linux/scripts/renovate_audit.py",
+  "find": "    found += [_setup_input(path, node, dep) for path, node in _step_nodes(struct)]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit reads no dotnet-sdk declaration and refuses every setup-dotnet edit the locator places"
+ },
+ {
+  "id": "renovate.actions-audit-setup-dotnet-action",
+  "target": "linux/scripts/renovate_audit.py",
+  "find": "    if not isinstance(uses, str) or uses.rpartition(\"@\")[0].casefold() != action:",
+  "replace": "    if not isinstance(uses, str):",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "the audit counts setup-node's dotnet-version input too and refuses the correct edit"
+ },
+ {
+  "id": "lib.fixture-sharing-audit-json-duplicates",
+  "target": "linux/scripts/renovate_audit.py",
+  "find": "raise Unreadable(_duplicate(\"object\", key))",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-renovate-audit.sh",
+  "why": "Shared fixtures retain oldest-first and in-flight safety checks and parser refusal and rollback assertions."
+ }
+]

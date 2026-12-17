@@ -1,0 +1,74 @@
+[
+ {
+  "id": "probe.wasm-webgpu-deferred-target",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/wasm.cmake",
+  "find": "cmake_language(DEFER CALL ant_ort_webgpu_factory_probe)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "The owning target must actually receive the shared C probe after it is declared."
+ },
+ {
+  "id": "probe.wasm-webgpu-hook-idempotent",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/wasm.cmake",
+  "find": "include_guard(GLOBAL)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "An operator who already includes the hook cannot attach duplicate probe sources."
+ },
+ {
+  "id": "probe.wasm-webgpu-required-target",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/wasm.cmake",
+  "find": "if(NOT TARGET onnxruntime_webassembly)",
+  "replace": "if(FALSE)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "A missing owning target fails with its explicit configuration diagnostic."
+ },
+ {
+  "id": "probe.wasm-webgpu-required-header",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/wasm.cmake",
+  "find": "if(NOT EXISTS \"${header}\")",
+  "replace": "if(FALSE)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "A missing owning header fails before generating a misleading build tree."
+ },
+ {
+  "id": "probe.wasm-webgpu-target-system",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/wasm.cmake",
+  "find": "NOT\n     CMAKE_SYSTEM_NAME\n     STREQUAL\n     \"Emscripten\"",
+  "replace": "FALSE",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "The hook refuses a foreign target or legacy WebGPU configuration."
+ },
+ {
+  "id": "probe.wasm-webgpu-webgpu-mode",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/wasm.cmake",
+  "find": "OR NOT onnxruntime_USE_WEBGPU",
+  "replace": "OR FALSE",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "The hook refuses a foreign target or legacy WebGPU configuration."
+ },
+ {
+  "id": "probe.wasm-webgpu-adapter-mode",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/wasm.cmake",
+  "find": "OR NOT onnxruntime_USE_EP_API_ADAPTERS",
+  "replace": "OR FALSE",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "The hook refuses a foreign target or legacy WebGPU configuration."
+ },
+ {
+  "id": "probe.wasm-webgpu-static-mode",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/wasm.cmake",
+  "find": "OR NOT onnxruntime_WEBGPU_STATIC_PLUGIN",
+  "replace": "OR FALSE",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "The hook refuses a foreign target or legacy WebGPU configuration."
+ },
+ {
+  "id": "probe.wasm-webgpu-integrated-dawn",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/wasm.cmake",
+  "find": "OR onnxruntime_USE_EXTERNAL_DAWN",
+  "replace": "OR FALSE",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "The hook refuses a foreign target or legacy WebGPU configuration."
+ }
+]

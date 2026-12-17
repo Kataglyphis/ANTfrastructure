@@ -1,0 +1,26 @@
+[
+ {
+  "id": "runtime-push.unknown-value-refuses",
+  "target": "linux/scripts/lib-runtime-switch.sh",
+  "find": "      return 2\n",
+  "replace": "      return 0\n",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k knob",
+  "why": "a typo in the knob stops the lane at its start instead of silently picking a mode"
+ },
+ {
+  "id": "runtime-gates.preflight-typo-refuses",
+  "target": "linux/scripts/lib-runtime-switch.sh",
+  "find": "      return 2\n",
+  "replace": "      return 0\n",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "a typo in the knob stops the lane at its start instead of silently picking a mode"
+ },
+ {
+  "id": "runtime-push.switch-unknown-value-fails",
+  "target": "linux/scripts/lib-runtime-switch.sh",
+  "find": "      return 2\n",
+  "replace": "      return 0\n",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "an unknown 1/0 switch value must stop the lane at its start, not run with a guessed mode"
+ }
+]

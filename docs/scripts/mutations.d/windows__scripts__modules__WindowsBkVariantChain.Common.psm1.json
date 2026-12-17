@@ -1,0 +1,58 @@
+[
+ {
+  "id": "variant-chain.failed-push-ignored",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "@($Push | Where-Object { $_.Process.HasExited -and $_.Process.ExitCode -ne 0 } |",
+  "replace": "@($Push | Where-Object { $false } |",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/variant-chain-mutation.json",
+  "why": "a failed upload must fail the run"
+ },
+ {
+  "id": "variant-chain.rocm-off-amd64",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "if ($TargetArch -ne 'amd64' -and $Variant -contains 'rocm') { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/variant-chain-mutation.json",
+  "why": "rocm is amd64-only, and must be refused before any variant builds"
+ },
+ {
+  "id": "variant-chain.bad-chain-id",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "if ($Request.ChainId -notmatch '^\\d{8}-\\d{6}$') { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/variant-chain-mutation.json",
+  "why": "the id names the logs a push child joins"
+ },
+ {
+  "id": "variant-chain.unbound-build-arg-dropped",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "BuildArg = [string[]]@($Request.BuildArg | Where-Object { $_ });",
+  "replace": "BuildArg = $Request.BuildArg;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/driver-variant-chain.json",
+  "why": "a plain chain run must not hand the driver an empty -BuildArg"
+ },
+ {
+  "id": "variant-chain.rocm-only-stages-filtered",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "($Name -eq 'rocm' -or $_ -notin 'migraphx', 'llama')",
+  "replace": "$true",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/driver-variant-chain.json",
+  "why": "the driver refuses migraphx and llama named on a non-rocm variant"
+ },
+ {
+  "id": "variant-chain.unnamed-stages-unbound",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "    if ($own.Count -gt 0) { $build['Stages'] = $own }\n",
+  "replace": "    $build['Stages'] = $own\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/driver-variant-chain.json",
+  "why": "a bound -Stages makes the driver refuse torch on arm64 and the rocm-only stages elsewhere"
+ },
+ {
+  "id": "variant-chain.null-stages-unbound",
+  "target": "windows/scripts/modules/WindowsBkVariantChain.Common.psm1",
+  "find": "Where-Object { $_ -and (",
+  "replace": "Where-Object { (",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/driver-variant-chain.json",
+  "why": "an unbound -Stages arrives as $null, which must not become one empty stage"
+ }
+]

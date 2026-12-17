@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.app-runner-cd-guarded",
+  "target": "linux/scripts/lib/app-runner.sh",
+  "find": "  cd \"${WORK_DIR}\" || err \"Cannot enter working directory: ${WORK_DIR}\"",
+  "replace": "  cd \"${WORK_DIR}\"",
+  "test": "bash linux/scripts/tests/test-lib-modules.sh",
+  "why": "app-runner sets no -e, so an unguarded cd that fails leaves the very next line exec'ing the app from the caller's directory instead of PROJECT_ROOT -- a silent wrong-cwd launch, not a failure"
+ },
+ {
+  "id": "lib.app-runner-loader-path",
+  "target": "linux/scripts/lib/app-runner.sh",
+  "find": "  export LD_LIBRARY_PATH=\"${ABS_BUILD_DIR}:${ABS_BUILD_DIR}/bin:${LD_LIBRARY_PATH:-}\"\n",
+  "replace": "  export LD_LIBRARY_PATH=\"${LD_LIBRARY_PATH:-}\"\n",
+  "test": "bash linux/scripts/tests/test-lib-app-runner.sh",
+  "why": "the app would load an installed copy of the project's libraries, or none, instead of the build's"
+ },
+ {
+  "id": "lib.app-runner-work-dir",
+  "target": "linux/scripts/lib/app-runner.sh",
+  "find": "  cd \"${WORK_DIR}\" || err \"Cannot enter working directory: ${WORK_DIR}\"\n",
+  "replace": "  : || err \"Cannot enter working directory: ${WORK_DIR}\"\n",
+  "test": "bash linux/scripts/tests/test-lib-app-runner.sh",
+  "why": "apps resolve shaders and assets relative to the project root; started elsewhere they find none"
+ }
+]

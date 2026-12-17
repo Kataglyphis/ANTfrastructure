@@ -1,0 +1,90 @@
+[
+ {
+  "id": "lib.mgx-selected-python-pybind-exact",
+  "target": "linux/scripts/patches/migraphx/002-select-pinned-python.patch",
+  "find": " EXACT CONFIG REQUIRED)",
+  "replace": " CONFIG REQUIRED)",
+  "test": "python3 linux/scripts/tests/migraphx_python_selection_tests.py MigraphxPythonSelectionTests.test_inexact_pybind_or_missing_required_pins_refuse",
+  "why": "The controlled selection fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-runtime-version",
+  "target": "linux/scripts/patches/migraphx/002-select-pinned-python.patch",
+  "find": "if(NOT _selected_python_version STREQUAL MIGRAPHX_REQUIRED_PYTHON_VERSION)",
+  "replace": "if(FALSE)",
+  "test": "python3 linux/scripts/tests/migraphx_python_selection_tests.py MigraphxPythonSelectionTests.test_failed_interpreter_invalid_JSON_or_wrong_pin_refuses",
+  "why": "The controlled selection fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-runtime-raw",
+  "target": "linux/scripts/patches/migraphx/002-select-pinned-python.patch",
+  "find": "if(NOT _selected_python_result STREQUAL \"0\")",
+  "replace": "if(FALSE)",
+  "test": "python3 linux/scripts/tests/migraphx_python_selection_tests.py MigraphxPythonSelectionTests.test_failed_interpreter_invalid_JSON_or_wrong_pin_refuses",
+  "why": "The controlled selection fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-config-raw",
+  "target": "linux/scripts/patches/migraphx/002-select-pinned-python.patch",
+  "find": "if(NOT _config_prefix_result STREQUAL \"0\" OR NOT _config_suffix_result STREQUAL \"0\"\n+       OR NOT _config_includes_result STREQUAL \"0\")",
+  "replace": "if(FALSE\n+       )",
+  "test": "python3 linux/scripts/tests/migraphx_python_selection_tests.py MigraphxPythonSelectionTests.test_paired_config_raw_failures_and_wrong_prefix_or_suffix_refuse",
+  "why": "The controlled selection fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-config-prefix",
+  "target": "linux/scripts/patches/migraphx/002-select-pinned-python.patch",
+  "find": "NOT _config_prefix STREQUAL _selected_python_prefix OR",
+  "replace": "FALSE OR",
+  "test": "python3 linux/scripts/tests/migraphx_python_selection_tests.py MigraphxPythonSelectionTests.test_paired_config_raw_failures_and_wrong_prefix_or_suffix_refuse",
+  "why": "The controlled selection fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-config-suffix",
+  "target": "linux/scripts/patches/migraphx/002-select-pinned-python.patch",
+  "find": "NOT _config_suffix STREQUAL _selected_python_suffix",
+  "replace": "FALSE",
+  "test": "python3 linux/scripts/tests/migraphx_python_selection_tests.py MigraphxPythonSelectionTests.test_paired_config_raw_failures_and_wrong_prefix_or_suffix_refuse",
+  "why": "The controlled selection fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-config-empty-headers",
+  "target": "linux/scripts/patches/migraphx/002-select-pinned-python.patch",
+  "find": "OR _config_includes STREQUAL \"\"",
+  "replace": "OR FALSE",
+  "test": "python3 linux/scripts/tests/migraphx_python_selection_tests.py MigraphxPythonSelectionTests.test_paired_config_raw_failures_and_wrong_prefix_or_suffix_refuse",
+  "why": "The controlled selection fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-config-header-root",
+  "target": "linux/scripts/patches/migraphx/002-select-pinned-python.patch",
+  "find": "if(NOT _selected_include_dir STREQUAL _selected_python_include\n+           AND NOT _selected_include_dir STREQUAL _selected_python_platinclude)",
+  "replace": "if(FALSE\n+           )",
+  "test": "python3 linux/scripts/tests/migraphx_python_selection_tests.py MigraphxPythonSelectionTests.test_paired_config_raw_failures_and_wrong_prefix_or_suffix_refuse",
+  "why": "The controlled selection fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-paired-config-force",
+  "target": "linux/scripts/patches/migraphx/002-select-pinned-python.patch",
+  "find": "\"${_selected_python_config}\" CACHE FILEPATH \"\" FORCE)",
+  "replace": "\"${_selected_python_config}\" CACHE FILEPATH \"\")",
+  "test": "python3 linux/scripts/tests/migraphx_python_selection_tests.py MigraphxPythonSelectionTests.test_original_fails_named_ABI_assertion_corrected_uses_paired_config",
+  "why": "The controlled selection fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-one-selected-ABI",
+  "target": "linux/scripts/patches/migraphx/002-select-pinned-python.patch",
+  "find": "set(PYTHON_SEARCH_VERSIONS \"${_selected_python_abi}\")",
+  "replace": "set(PYTHON_SEARCH_VERSIONS 3.14)",
+  "test": "python3 linux/scripts/tests/migraphx_python_selection_tests.py MigraphxPythonSelectionTests.test_original_fails_named_ABI_assertion_corrected_uses_paired_config",
+  "why": "The controlled selection fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-headers-required",
+  "target": "linux/scripts/patches/migraphx/002-select-pinned-python.patch",
+  "find": "if(NOT TARGET \"python${_selected_python_abi}::headers\")",
+  "replace": "if(FALSE)",
+  "test": "python3 linux/scripts/tests/migraphx_python_selection_tests.py MigraphxPythonSelectionTests.test_missing_paired_config_or_selected_headers_cannot_fall_back",
+  "why": "The controlled selection fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ }
+]

@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.cache-readiness-probe-direct",
+  "target": "linux/scripts/02-toolchain/probe-sccache.sh",
+  "find": "_probe_start=direct",
+  "replace": "_probe_start=hook",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "The standalone diagnostic must retain direct startup rather than invoke the build S3 hook."
+ },
+ {
+  "id": "lib.cache-readiness-integer-activity",
+  "target": "linux/scripts/02-toolchain/probe-sccache.sh",
+  "find": "/^([Cc]ache writes?|Cache hits|Compile requests executed)[[:space:]][[:space:]]+[0-9]+[[:space:]]*$/",
+  "replace": "/[Cc]ache write|Cache hits|Compile requests executed/",
+  "test": "bash linux/scripts/tests/test-sccache-probe-stats.sh",
+  "why": "Cache activity uses only aggregate integer counters and retains raw collection failures. Synthetic rows and parser fixtures do not prove real compiler reuse,S3,compiler-stage or final image/GPU acceptance."
+ },
+ {
+  "id": "lib.cache-readiness-language-subtotals",
+  "target": "linux/scripts/02-toolchain/probe-sccache.sh",
+  "find": "[Cc]ache writes?|Cache hits|Compile requests executed",
+  "replace": "[Cc]ache writes?|Cache hits.*|Compile requests executed",
+  "test": "bash linux/scripts/tests/test-sccache-probe-stats.sh",
+  "why": "Cache activity uses only aggregate integer counters and retains raw collection failures. Synthetic rows and parser fixtures do not prove real compiler reuse,S3,compiler-stage or final image/GPU acceptance."
+ },
+ {
+  "id": "lib.cache-readiness-integer-values",
+  "target": "linux/scripts/02-toolchain/probe-sccache.sh",
+  "find": "[[:space:]][[:space:]]+[0-9]+[[:space:]]*$/",
+  "replace": "[[:space:]][[:space:]]+.+$/",
+  "test": "bash linux/scripts/tests/test-sccache-probe-stats.sh",
+  "why": "Cache activity uses only aggregate integer counters and retains raw collection failures. Synthetic rows and parser fixtures do not prove real compiler reuse,S3,compiler-stage or final image/GPU acceptance."
+ },
+ {
+  "id": "lib.probe-s3-start-direct",
+  "target": "linux/scripts/02-toolchain/probe-sccache.sh",
+  "find": "  _probe_start=hook",
+  "replace": "  _probe_start=direct",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "the RUN form starts the server through sccache_start_server, the same S3-aware start the build uses"
+ },
+ {
+  "id": "lib.probe-s3-verdict-not-strict",
+  "target": "linux/scripts/02-toolchain/probe-sccache.sh",
+  "find": "  if [ \"${STRICT}\" = \"1\" ] && [ \"${verdict%% *}\" != ok ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "PROBE_STRICT=1 must fail a RUN whose S3 verdict is not ok; a note alone is the silent pass this gate exists to end"
+ }
+]

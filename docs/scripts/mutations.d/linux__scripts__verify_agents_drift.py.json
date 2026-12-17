@@ -1,0 +1,354 @@
+[
+ {
+  "id": "agents-drift.site-address",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    if re.search(rf\"\\]\\(https://[^/)]+/{re.escape(stem)}\\.html[#)]\", build_list):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh",
+  "why": "a README that links its pages by their site address would name none of them"
+ },
+ {
+  "id": "agents-drift.section5-workflow",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    for rel in tracked(root, [\".github/workflows/*.yml\"]):\n        name = os.path.basename(rel)\n        if not names(name, body):",
+  "replace": "    for rel in tracked(root, [\".github/workflows/*.yml\"]):\n        name = os.path.basename(rel)\n        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section5",
+  "why": "a workflow section 5 omits must fail"
+ },
+ {
+  "id": "agents-drift.section5-script",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    for name in console_scripts(root):\n        if not names(name, body):",
+  "replace": "    for name in console_scripts(root):\n        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section5",
+  "why": "a console script section 5 omits must fail"
+ },
+ {
+  "id": "agents-drift.section5-reads-section5",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    body = sections(agents).get(\"5\", \"\")",
+  "replace": "    body = agents",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section5",
+  "why": "a name elsewhere in AGENTS.md is not section 5 naming it"
+ },
+ {
+  "id": "agents-drift.fence-is-no-heading",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        match = None if fenced else NUMBERED.match(line)",
+  "replace": "        match = NUMBERED.match(line)",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section5",
+  "why": "a heading-shaped line in a code fence must not open a section"
+ },
+ {
+  "id": "agents-drift.whole-names-only",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    return re.search(rf\"(?<![\\w-]){re.escape(name)}(?![\\w-])\", text) is not None",
+  "replace": "    return name in text",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section5",
+  "why": "xci2.yml must not name ci2.yml"
+ },
+ {
+  "id": "agents-drift.pyproject-scripts",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        found.update(toml_doc(root, rel).get(\"project\", {}).get(\"scripts\", {}))",
+  "replace": "        toml_doc(root, rel)",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section5",
+  "why": "pyproject console scripts are console scripts"
+ },
+ {
+  "id": "agents-drift.cargo-bins",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        found.update(_cargo_bins(root, rel))",
+  "replace": "        toml_doc(root, rel)",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section5",
+  "why": "Cargo binaries are console scripts"
+ },
+ {
+  "id": "agents-drift.cmake-installed",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    found.update(_cmake_installed(root))",
+  "replace": "    _cmake_installed(root)",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section5",
+  "why": "installed CMake executables are console scripts"
+ },
+ {
+  "id": "agents-drift.cmake-only-installed",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "                for name in executables & installed}",
+  "replace": "                for name in executables}",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section5",
+  "why": "an executable nothing installs is an internal tool"
+ },
+ {
+  "id": "agents-drift.cmake-variables",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    expanded = {CMAKE_REF.sub(lambda m: variables.get(m.group(1), m.group(0)), name)",
+  "replace": "    expanded = {CMAKE_REF.sub(lambda m: m.group(0), name)",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section5",
+  "why": "a target built from ${PROJECT_NAME} must still count"
+ },
+ {
+  "id": "agents-drift.section1-unit",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if not any(names(name, body) for name in unit):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section1",
+  "why": "a unit section 1 omits must fail"
+ },
+ {
+  "id": "agents-drift.section1-reads-section1",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    body = sections(agents).get(\"1\", \"\")",
+  "replace": "    body = agents",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section1",
+  "why": "a unit named elsewhere is not named by section 1"
+ },
+ {
+  "id": "agents-drift.section1-python",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if rel.count(\"/\") == 1:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section1",
+  "why": "top-level Python packages count"
+ },
+ {
+  "id": "agents-drift.section1-crates",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "            yield (directory, package) if directory else (package,)",
+  "replace": "            continue",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section1",
+  "why": "crates count"
+ },
+ {
+  "id": "agents-drift.section1-dart",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if directory and directory.count(\"/\") <= 1:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section1",
+  "why": "Dart packages count"
+ },
+ {
+  "id": "agents-drift.section1-src",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if len(parts) > 2:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section1",
+  "why": "Src modules count"
+ },
+ {
+  "id": "agents-drift.headings",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    if [line for line in have if line in wanted] != wanted:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh headings",
+  "why": "missing or reordered headings must fail"
+ },
+ {
+  "id": "agents-drift.headings-order",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    if [line for line in have if line in wanted] != wanted:",
+  "replace": "    if not set(wanted) <= set(have):",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh headings",
+  "why": "a reordered set of headings must fail"
+ },
+ {
+  "id": "agents-drift.duplicate-line",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if line in first:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh duplicates",
+  "why": "a repeated long line must fail"
+ },
+ {
+  "id": "agents-drift.duplicate-limit-low",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "DUPLICATE_MIN = 41",
+  "replace": "DUPLICATE_MIN = 42",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh duplicates",
+  "why": "a 41-character repeat is longer than 40"
+ },
+ {
+  "id": "agents-drift.duplicate-limit-high",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "DUPLICATE_MIN = 41",
+  "replace": "DUPLICATE_MIN = 40",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh duplicates",
+  "why": "a 40-character repeat is not longer than 40"
+ },
+ {
+  "id": "agents-drift.docs-page",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if page != listing and not _listed(page, source, text):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh docs",
+  "why": "a page the build list omits must fail"
+ },
+ {
+  "id": "agents-drift.docs-stem-is-exact",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    entry = re.compile(rf\"^\\s*(?:.*<)?{re.escape(stem)}>?\\s*$\", re.MULTILINE)\n    return entry.search(build_list) is not None",
+  "replace": "    return stem in build_list",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh docs",
+  "why": "a page named new is not listed by a line naming newer"
+ },
+ {
+  "id": "agents-drift.docs-config-required",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        raise gate_scope.ScopeError(f\"no {CONFIG}: it declares the docs build list this gate reads\")",
+  "replace": "        return",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh docs",
+  "why": "no declared build list is unusable, not clean"
+ },
+ {
+  "id": "agents-drift.docs-list-required",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        raise gate_scope.ScopeError(f\"{CONFIG} names a docs build list that does not exist: {listing}\")",
+  "replace": "        return",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh docs",
+  "why": "a declared build list that is gone is unusable, not clean"
+ },
+ {
+  "id": "agents-drift.docs-page-posix",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    below = posixpath.relpath(page, source)",
+  "replace": "    below = os.path.relpath(page, source)",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh docs",
+  "why": "os.path.relpath gives backslashes on Windows, so a nested toctree entry looks unlisted"
+ },
+ {
+  "id": "agents-drift.backlog-lai",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if lai.startswith(f\"LAI-{letter}\") and not names(lai, backlog):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh backlog",
+  "why": "an open ID of this repo must be in BACKLOG.md"
+ },
+ {
+  "id": "agents-drift.backlog-letter",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if lai.startswith(f\"LAI-{letter}\") and not names(lai, backlog):",
+  "replace": "        if lai not in backlog:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh backlog",
+  "why": "another repo's letter is not owed here"
+ },
+ {
+  "id": "agents-drift.lai-done-closed",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if \"Done \" in line:\n            continue",
+  "replace": "        if False:\n            continue",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh backlog",
+  "why": "a Done row is not open"
+ },
+ {
+  "id": "agents-drift.lai-id-cell-only",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "            if ID_CELL.match(cell):",
+  "replace": "            if LAI_ID.search(cell):",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh backlog",
+  "why": "an ID mentioned in another row's prose opens nothing"
+ },
+ {
+  "id": "agents-drift.json-totals",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "\"totals\": {\"findings\": len(findings), \"checks\": checks},",
+  "replace": "\"totals\": {\"findings\": 0, \"checks\": checks},",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh json",
+  "why": "quality-report reads totals.findings"
+ },
+ {
+  "id": "agents-drift.exit-code",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    return 1 if findings else 0",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh basic docs",
+  "why": "findings must fail the gate"
+ },
+ {
+  "id": "agents-drift.hub-scope",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        findings = grade(root, args.hub, gate_scope.is_hub(root, HUB))",
+  "replace": "        findings = grade(root, args.hub, False)",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh hub",
+  "why": "the hub's rulebook has no numbered sections to hold"
+ },
+ {
+  "id": "agents-drift.hub-duplicates",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    findings = list(check_duplicates(agents))\n    if duplicates_only:",
+  "replace": "    findings = []\n    if duplicates_only:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh hub",
+  "why": "preflight's duplicate-line check must run over the hub"
+ },
+ {
+  "id": "agents-drift.cargo-claimed-main",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    claimed = any(row.get(\"path\") == \"src/main.rs\" for row in bins)\n",
+  "replace": "    claimed = False\n",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh section5",
+  "why": "a binary that does not exist cannot be owed a name"
+ },
+ {
+  "id": "agents-drift.parity-wired",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    findings += check_parity(root)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh parity",
+  "why": "the drift gate runs the parity checks"
+ },
+ {
+  "id": "agents-drift.pages-units",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    body, where, path = listing(root, \"units\", body)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "with [agents] units set, the page must carry the unit list"
+ },
+ {
+  "id": "agents-drift.pages-workflows",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    body, where, path = listing(root, \"workflows\", body)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "with [agents] workflows set, the page must carry the workflow and script list"
+ },
+ {
+  "id": "agents-drift.pages-linked",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if page is not None and not links(page, sections(agents).get(number, \"\")):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a section that hands its list to a page must link it, or readers never find the list"
+ },
+ {
+  "id": "agents-drift.pages-link-is-markdown",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    return re.search(rf\"\\]\\(\\s*(?:\\./)?{re.escape(page)}(?:#[^)\\s]*)?\\s*\\)\", text) is not None",
+  "replace": "    return page in text",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a bare path is no link a reader or the site can follow"
+ },
+ {
+  "id": "agents-drift.pages-graded",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "    findings += check_links(root, agents)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "the link check must run in the gate"
+ },
+ {
+  "id": "agents-drift.pages-unknown-key",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": "        if key not in AGENTS_PAGES:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a misspelt [agents] key would silently keep the section check"
+ },
+ {
+  "id": "agents-drift.pages-must-exist",
+  "target": "linux/scripts/verify_agents_drift.py",
+  "find": " or not os.path.isfile(os.path.join(root, page)):",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-agents-drift.sh pages",
+  "why": "a page that is not there must stop the gate with its name"
+ }
+]

@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.iree-android-runtime-profile",
+  "target": "linux/scripts/03-media/build/iree/android/build-android.sh",
+  "find": "  -DIREE_BUILD_COMPILER=OFF",
+  "replace": "  -DIREE_BUILD_COMPILER=ON",
+  "test": "bash linux/scripts/tests/test-iree-android-profile.sh",
+  "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
+ },
+ {
+  "id": "lib.iree-android-target-profile",
+  "target": "linux/scripts/03-media/build/iree/android/build-android.sh",
+  "find": "    -DIREE_HOST_BIN_DIR=\"${HOST_INSTALL}/bin\" \\\n    \"${_iree_runtime_cmake_args[@]}\" \\\n",
+  "replace": "    -DIREE_HOST_BIN_DIR=\"${HOST_INSTALL}/bin\" \\\n",
+  "test": "bash linux/scripts/tests/test-iree-android-profile.sh",
+  "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
+ },
+ {
+  "id": "lib.iree-android-host-profile",
+  "target": "linux/scripts/03-media/build/iree/android/build-android.sh",
+  "find": "    -DCMAKE_BUILD_TYPE=Release \\\n    \"${_iree_runtime_cmake_args[@]}\" \\\n",
+  "replace": "    -DCMAKE_BUILD_TYPE=Release \\\n",
+  "test": "bash linux/scripts/tests/test-iree-android-profile.sh",
+  "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
+ },
+ {
+  "id": "lib.iree-android-host-tool-prefix",
+  "target": "linux/scripts/03-media/build/iree/android/build-android.sh",
+  "find": "-DIREE_HOST_BIN_DIR=\"${HOST_INSTALL}/bin\"",
+  "replace": "-DIREE_HOST_BIN_DIR=\"${INSTALL_DIR}/bin\"",
+  "test": "bash linux/scripts/tests/test-iree-android-profile.sh",
+  "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
+ },
+ {
+  "id": "lib.iree-android-advisory-configure",
+  "target": "linux/scripts/03-media/build/iree/android/build-android.sh",
+  "find": "warn \"Android IREE: host-tools configure failed; skipping (non-gating)\"; exit 0",
+  "replace": "warn \"Android IREE: host-tools configure failed; skipping (non-gating)\"; exit 9",
+  "test": "bash linux/scripts/tests/test-iree-android-profile.sh",
+  "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
+ },
+ {
+  "id": "lib.android-image-core-fallback",
+  "target": "linux/scripts/03-media/build/iree/android/build-android.sh",
+  "find": "  . /opt/scripts/core/logging.sh\n",
+  "replace": "  . \"$(dirname \"${BASH_SOURCE[0]}\")/../../../../01-core/logging.sh\"\n",
+  "test": "bash linux/scripts/tests/test-android-image-core-paths.sh",
+  "why": "the image copies <lib>/android/ one level shallower, so a relative-only core source killed android-gstreamer on the 2026-10-27 chain"
+ }
+]

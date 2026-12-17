@@ -1,0 +1,18 @@
+[
+ {
+  "id": "sccache.restore-action-mounts-sccache-alone",
+  "target": ".github/actions/compiler-cache-restore/action.yml",
+  "find": "default: 'sccache:/var/cache/sccache'",
+  "replace": "default: 'sccache:/var/cache/sccache ccache:/var/cache/ccache'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "a ccache mount in the default spends every consumer's cache quota on a cache no build fills"
+ },
+ {
+  "id": "sccache.restore-action-caps-sccache-alone",
+  "target": ".github/actions/compiler-cache-restore/action.yml",
+  "find": "default: 'SCCACHE_CACHE_SIZE=2G'",
+  "replace": "default: 'SCCACHE_CACHE_SIZE=2G CCACHE_MAXSIZE=2G'",
+  "test": "bash linux/scripts/tests/test-compiler-cache-action-defaults.sh",
+  "why": "the default caps name only the cache the lanes use"
+ }
+]

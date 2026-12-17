@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.mgx-stack-protobuf-release-archive",
+  "target": "linux/scripts/03-media/build/migraphx/source-archives.txt",
+  "find": "https://github.com/protocolbuffers/protobuf/releases/download/v{0}/protobuf-{0}.tar.gz",
+  "replace": "https://github.com/protocolbuffers/protobuf/archive/v{0}.tar.gz",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_seven_exact_URLs_hash_names_and_order_are_planned_before_network",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-msgpack-release-archive",
+  "target": "linux/scripts/03-media/build/migraphx/source-archives.txt",
+  "find": "https://github.com/msgpack/msgpack-c/releases/download/cpp-{0}/msgpack-{0}.tar.gz",
+  "replace": "https://github.com/msgpack/msgpack-c/archive/cpp-{0}.tar.gz",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_seven_exact_URLs_hash_names_and_order_are_planned_before_network",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ }
+]

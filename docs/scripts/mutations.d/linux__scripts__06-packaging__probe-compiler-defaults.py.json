@@ -1,0 +1,274 @@
+[
+ {
+  "id": "probe.compiler-defaults.gnu-pin",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "    if version != expected:\n        raise ValueError(f\"GCC full version {version!r} differs from {expected}\")",
+  "replace": "    if False:\n        raise ValueError(f\"GCC full version {version!r} differs from {expected}\")",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Every GNU alias must match the complete selected pin."
+ },
+ {
+  "id": "probe.compiler-defaults.gnu-target",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "    if not machine.startswith(\"x86_64-\") or not machine.endswith(\"-linux-gnu\"):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "An amd64 response check must reject a foreign compiler."
+ },
+ {
+  "id": "probe.compiler-defaults.gnu-defaults",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "        if values != [wanted]:",
+  "replace": "        if not values:",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Nonempty defaults are insufficient when ISA or tuning differs."
+ },
+ {
+  "id": "probe.compiler-defaults.gnu-macros",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "        if re.findall(rf\"^#define __{name}__ (\\S+)$\", macros, re.MULTILINE) != [\"1\"]:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "All three v3 macros must be exactly one literal one."
+ },
+ {
+  "id": "probe.compiler-defaults.llvm-pin",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "    if not match or match[1] != expected:",
+  "replace": "    if not match:",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "The external installed-image probe independently rejects wrong LLVM patch versions."
+ },
+ {
+  "id": "probe.compiler-defaults.child-status",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "or result.get(\"timed_out\") is not False):",
+  "replace": "or result.get(\"timed_out\") is not False) and False:",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Nonzero and timed-out compiler children remain failed evidence."
+ },
+ {
+  "id": "probe.compiler-defaults.bounded-output",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "or len(stdout) + len(stderr) > 2 * 1024 * 1024:",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Oversized child evidence is refused rather than accepted as a response."
+ },
+ {
+  "id": "probe.compiler-defaults.complete-aliases",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "    if set(payload[\"tools\"]) != {*GNU, *LLVM}:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Missing and unexpected ordinary aliases cannot produce a complete receipt."
+ },
+ {
+  "id": "probe.compiler-defaults.timeout",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "check=False, timeout=20)",
+  "replace": "check=False, timeout=None)",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Each compiler child has its own finite execution bound."
+ },
+ {
+  "id": "probe.compiler-defaults.failed-cli-status",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "        status = 1",
+  "replace": "        status = 0",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "A failed semantic receipt must also return a failed process status."
+ },
+ {
+  "id": "probe.native-llvm-executables",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "path.is_file() and os.access(path, os.X_OK) and path.name not in GNU",
+  "replace": "path.is_file() and path.name not in GNU",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Nonexecutable source data is not a PATH-selected command."
+ },
+ {
+  "id": "probe.native-llvm-gnu-aliases",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": " and path.name not in GNU:",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "GNU aliases retain their independent default-compiler policy."
+ },
+ {
+  "id": "probe.native-llvm-scope",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "or payload[\"prefix\"] != str(prefix.resolve()) or payload[\"expected\"] != expected):",
+  "replace": "or payload[\"prefix\"] != str(prefix.resolve()) or payload[\"expected\"] != expected) and False:",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "A receipt from another prefix or pin cannot qualify this source tree."
+ },
+ {
+  "id": "probe.native-llvm-required-tools",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "if not required.issubset(names) or len(names) != len(set(names)):",
+  "replace": "if len(names) != len(set(names)):",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "A missing required compiler, linker or tablegen must fail the inventory."
+ },
+ {
+  "id": "probe.native-llvm-unique-tools",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "if not required.issubset(names) or len(names) != len(set(names)):",
+  "replace": "if not required.issubset(names):",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Duplicated tool rows cannot manufacture a complete inventory."
+ },
+ {
+  "id": "probe.native-llvm-owned-source",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "not Path(row[\"source\"]).is_relative_to(prefix.resolve())\n                or row[\"selected\"] != row[\"source\"]",
+  "replace": "False\n                or row[\"selected\"] != row[\"source\"]",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "An escaped source symlink cannot make a matching distro path valid."
+ },
+ {
+  "id": "probe.native-llvm-selected-source",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "or row[\"selected\"] != row[\"source\"]):",
+  "replace": "or False):",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Missing or distro-selected utilities must fail even when all source files exist."
+ },
+ {
+  "id": "probe.native-llvm-config-pin",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "    if version != expected:\n        raise ValueError(f\"native llvm-config",
+  "replace": "    if False:\n        raise ValueError(f\"native llvm-config",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "The default llvm-config must report the full selected source patch."
+ },
+ {
+  "id": "probe.native-llvm-config-status",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "    version = output(payload[\"version\"])",
+  "replace": "    version = str(payload[\"version\"][\"stdout\"]).strip()",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "A failed llvm-config cannot pass by printing the expected version."
+ },
+ {
+  "id": "probe.native-llvm-mode-scope",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "if args.gcc_version or not args.native_llvm_prefix.is_absolute():",
+  "replace": "if not args.native_llvm_prefix.is_absolute():",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "A native LLVM-only receipt cannot silently accept the GNU-mode pin."
+ },
+ {
+  "id": "probe.llvm-loader-first-winner",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "    match = re.search(rf\"^\\s*{re.escape(name)}\\s+\\([^)]+\\)\\s+=>\\s+(.+)$\", text, re.MULTILINE)",
+  "replace": "    match = re.search(rf\"^\\s*{re.escape(name)}\\s+\\([^)]+\\)\\s+=>\\s+(.+)$\", chr(10).join(reversed(text.splitlines())), re.MULTILINE)",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "The first cache entry wins; a later source path cannot hide a distro-first lookup."
+ },
+ {
+  "id": "probe.llvm-loader-selection-verdict",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "or row[\"cache_winner\"] != row[\"source\"]):",
+  "replace": "or False):",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "A distro or missing loader-cache winner must fail native admission."
+ },
+ {
+  "id": "probe.llvm-loader-file-present",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "row[\"source_exists\"] is not True or",
+  "replace": "False or",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "A missing source library cannot qualify through a stale cache row."
+ },
+ {
+  "id": "probe.llvm-loader-owned-library",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "not Path(row[\"source\"]).is_relative_to(prefix.resolve())\n                or row[\"cache_winner\"]",
+  "replace": "False\n                or row[\"cache_winner\"]",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Matching distro source/cache paths cannot stand in for the source prefix."
+ },
+ {
+  "id": "probe.llvm-loader-shared-names",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "    if (not names or len(names) != len(set(names))",
+  "replace": "    if (False or len(names) != len(set(names))",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "An empty shared-library list is a vacuous cache pass."
+ },
+ {
+  "id": "probe.llvm-loader-library-inventory",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "    if [row[\"name\"] for row in payload[\"libraries\"]] != names:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "The source-library inventory must match the reported shared names."
+ },
+ {
+  "id": "probe.llvm-loader-cache-raw-status",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "    cache = output(payload[\"loader_cache\"])",
+  "replace": "    cache = payload[\"loader_cache\"][\"stdout\"]",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "A failed ldconfig child cannot qualify a previously recorded winner."
+ },
+ {
+  "id": "probe.llvm-loader-shared-raw-status",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "    names = output(payload[\"shared_names\"]).split()",
+  "replace": "    names = payload[\"shared_names\"][\"stdout\"].split()",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "A failed shared-name child cannot qualify previously printed names."
+ },
+ {
+  "id": "probe.llvm-loader-gate-called",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "**native_library_facts(payload, prefix)",
+  "replace": "**{}",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Native executable/version success must also invoke the shared-library gate."
+ },
+ {
+  "id": "probe.llvm-loader-dynamic-status",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "parse_llvm_soname(output(row[\"dynamic\"]))",
+  "replace": "parse_llvm_soname(row[\"dynamic\"][\"stdout\"])",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Failed readelf output cannot qualify a stale ELF SONAME."
+ },
+ {
+  "id": "probe.llvm-loader-soname-used",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "llvm_cache_winner(cache[\"stdout\"], soname) if soname else None",
+  "replace": "llvm_cache_winner(cache[\"stdout\"], name) if soname else None",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "The ELF SONAME, rather than llvm-config linker alias, selects the cache entry."
+ },
+ {
+  "id": "probe.llvm-loader-unique-soname",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "return values[0] if len(values) == 1 else None",
+  "replace": "return values[0] if values else None",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Ambiguous ELF SONAME output must fail instead of selecting its first entry."
+ },
+ {
+  "id": "probe.llvm-loader-soname-bound",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "or row[\"soname\"] != soname",
+  "replace": "or False",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "The recorded SONAME must match its raw ELF dynamic report."
+ },
+ {
+  "id": "probe.llvm-loader-cache-record",
+  "target": "linux/scripts/06-packaging/probe-compiler-defaults.py",
+  "find": "row[\"cache_winner\"] != llvm_cache_winner(cache, soname)",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-compiler-defaults.sh",
+  "why": "Raw loader-cache output must substantiate the recorded winning source path."
+ }
+]

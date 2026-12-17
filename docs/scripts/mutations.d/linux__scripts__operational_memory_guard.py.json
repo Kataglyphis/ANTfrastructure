@@ -1,0 +1,34 @@
+[
+ {
+  "id": "host.operational-memory-terminal-state",
+  "target": "linux/scripts/operational_memory_guard.py",
+  "find": "terminal = {('inactive', 'dead'), ('failed', 'failed'), ('active', 'exited')}",
+  "replace": "terminal = {('inactive', 'dead'), ('failed', 'failed'), ('active', 'exited'), ('active', 'running')}",
+  "test": "bash linux/scripts/tests/test-operational-memory.sh",
+  "why": "A running controller is not an idle terminal observation even if its listed PID is zero."
+ },
+ {
+  "id": "host.operational-memory-controller-PIDs",
+  "target": "linux/scripts/operational_memory_guard.py",
+  "find": "and state['MainPID'] == state['ControlPID'] == '0'",
+  "replace": "and True",
+  "test": "bash linux/scripts/tests/test-operational-memory.sh",
+  "why": "Both controller PIDs must prove zero, including for a nominally terminal state."
+ },
+ {
+  "id": "host.operational-memory-process-refusal",
+  "target": "linux/scripts/operational_memory_guard.py",
+  "find": "require(not processes, 'Storage controller process IDs are live: '",
+  "replace": "require(True, 'Storage controller process IDs are live: '",
+  "test": "bash linux/scripts/tests/test-operational-memory.sh",
+  "why": "A named live process, including an ancestor or underscore spelling, must refuse."
+ },
+ {
+  "id": "host.operational-memory-unreadable-proc",
+  "target": "linux/scripts/operational_memory_guard.py",
+  "find": "except FileNotFoundError:",
+  "replace": "except OSError:",
+  "test": "bash linux/scripts/tests/test-operational-memory.sh",
+  "why": "An unreadable process is unknown, whereas an actually disappeared process may be skipped."
+ }
+]

@@ -1,0 +1,106 @@
+[
+ {
+  "id": "rust.web-lane-producer-sccache-mount",
+  "target": "linux/Dockerfile.android",
+  "find": "    --mount=type=cache,target=/var/cache/sccache,id=sccache-${TARGETARCH} \\\n    --mount=type=cache,target=/root/.cache/web-lane-tools,id=web-lane-tools-cross-${TARGET_ARCH}",
+  "replace": "    --mount=type=cache,target=/root/.cache/web-lane-tools,id=web-lane-tools-cross-${TARGET_ARCH}",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "without the mount, every run starts with an empty compile cache"
+ },
+ {
+  "id": "rust.web-lane-producer-drain",
+  "target": "linux/Dockerfile.android",
+  "find": "; \\\n    bash /tmp/wlt/01-core/sccache-s3-level.sh drain",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "a compile not uploaded before the RUN ends is lost; the drain is the last step"
+ },
+ {
+  "id": "rust.web-lane-producer-closure-common",
+  "target": "linux/Dockerfile.android",
+  "find": "    --mount=type=bind,source=linux/scripts/01-core/common.sh,target=/tmp/wlt/01-core/common.sh,ro \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "common.sh is the one resolver; a RUN without it decides the cache on its own"
+ },
+ {
+  "id": "rust.web-lane-producer-closure-versions-env",
+  "target": "linux/Dockerfile.android",
+  "find": "    --mount=type=bind,source=linux/scripts/01-core/versions.env,target=/tmp/wlt/01-core/versions.env,ro \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "common.sh loads versions.env from its own directory, and an absent pin file fails the load"
+ },
+ {
+  "id": "rust.web-lane-producer-mount-closure",
+  "target": "linux/Dockerfile.android",
+  "find": "    --mount=type=bind,source=linux/scripts/01-core/cross-apt.sh,target=/tmp/wlt/01-core/cross-apt.sh,ro \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "android-sdk's /opt/scripts/core is an older 01-core; every file cross-env.sh sources must be mounted fresh"
+ },
+ {
+  "id": "rust.web-lane-producer-copy-last",
+  "target": "linux/Dockerfile.android",
+  "find": "\nCOPY --link --from=web-lane-tools /opt/web-lane-tools /opt/web-lane-tools\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "final must carry the producer's output, and last: above the GCC swap it re-runs a prefix-sized copy"
+ },
+ {
+  "id": "lib.native-gcc-env-android-copy",
+  "target": "linux/Dockerfile.android",
+  "find": "COPY --chmod=755 linux/scripts/01-core/native-gcc-system-paths.sh /opt/scripts/core/native-gcc-system-paths.sh",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
+  "why": "both consumer stages carry the shared runtime profile dependency before execution"
+ },
+ {
+  "id": "lib.toolchain-downloads-android-copy",
+  "target": "linux/Dockerfile.android",
+  "find": "COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-toolchain/bootstrap.sh linux/scripts/02-toolchain/bootstrap-import.sh /opt/scripts/",
+  "replace": "COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-toolchain/bootstrap-import.sh /opt/scripts/",
+  "test": "bash linux/scripts/tests/test-toolchain-download-loader.sh",
+  "why": "The flattened Android installer carries the canonical bootstrap beside its copied bytes."
+ },
+ {
+  "id": "lib.raw-pin-android-fresh-copy",
+  "target": "linux/Dockerfile.android",
+  "find": "COPY --chmod=755 linux/scripts/01-core/platform.sh linux/scripts/01-core/load-versions-env.sh linux/scripts/01-core/modules.sh /opt/scripts/core/",
+  "replace": "COPY --chmod=755 linux/scripts/01-core/platform.sh linux/scripts/01-core/modules.sh /opt/scripts/core/",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "The Android child refreshes the canonical raw pin API instead of inheriting an old owner."
+ },
+ {
+  "id": "lib.raw-pin-android-initializer-copy",
+  "target": "linux/Dockerfile.android",
+  "find": "COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-toolchain/bootstrap.sh linux/scripts/02-toolchain/bootstrap-import.sh /opt/scripts/\n",
+  "replace": "COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-toolchain/bootstrap.sh /opt/scripts/\n",
+  "test": "bash linux/scripts/tests/test-toolchain-download-loader.sh",
+  "why": "The flattened Android SDK entry must carry its canonical initializer beside bootstrap.sh."
+ },
+ {
+  "id": "lib.directory-visitor-android-fresh-platform",
+  "target": "linux/Dockerfile.android",
+  "find": "    --mount=type=bind,source=linux/scripts/01-core/platform.sh,target=/tmp/wlt/01-core/platform.sh,ro \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "The Android web build mounts the same fresh platform owner as its cross-environment module."
+ },
+ {
+  "id": "lib.android-ort-source-copy",
+  "target": "linux/Dockerfile.android",
+  "find": "COPY --chmod=644 linux/scripts/03-media/build/onnxruntime/build/lib/source-pins.txt /opt/scripts/03-media/onnxruntime/source-pins.txt\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-source-fetch.sh -k wiring",
+  "why": "the Android helper needs its pins beside it in the image"
+ },
+ {
+  "id": "probe.opencv-android-version-pin-forwarded",
+  "target": "linux/Dockerfile.android",
+  "find": "    OPENCV_VERSION=${OPENCV_VERSION} \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-opencv-version-pin.sh",
+  "why": "an ARG not exported into the stage ENV never reaches android-dispatch.sh, so the script sees no pin"
+ }
+]

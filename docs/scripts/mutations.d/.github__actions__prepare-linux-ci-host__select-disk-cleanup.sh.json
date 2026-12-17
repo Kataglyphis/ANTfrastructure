@@ -1,0 +1,10 @@
+[
+ {
+  "id": "actions.disk-cleanup-floor",
+  "target": ".github/actions/prepare-linux-ci-host/select-disk-cleanup.sh",
+  "find": "if [ \"${free_gb}\" -lt \"${floor}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "a small runner must get the full cleanup before the pull fills its disk; does not prove the floor still fits the image"
+ }
+]

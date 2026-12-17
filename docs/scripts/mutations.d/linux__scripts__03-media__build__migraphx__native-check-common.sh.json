@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.mgx-native-check-import-failure",
+  "target": "linux/scripts/03-media/build/migraphx/native-check-common.sh",
+  "find": "source \"${SCRIPT_DIR}/entry-common.sh\" || return",
+  "replace": "source \"${SCRIPT_DIR}/entry-common.sh\"",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "Required imports must keep their raw failure before allocating or compiling, including conditional callers."
+ },
+ {
+  "id": "lib.mgx-native-check-required-bindings",
+  "target": "linux/scripts/03-media/build/migraphx/native-check-common.sh",
+  "find": ": \"${rocm:?ROCm root required}\" \"${clang_root:?source Clang root required}\" \"${gcc_root:?source GCC root required}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "A missing source compiler or selected ROCm root cannot fall back to ambient device configuration."
+ },
+ {
+  "id": "lib.mgx-native-check-setup-failure",
+  "target": "linux/scripts/03-media/build/migraphx/native-check-common.sh",
+  "find": "migraphx_prepare_native_work \"${work}\" work clang_root gcc_root || return",
+  "replace": "migraphx_prepare_native_work \"${work}\" work clang_root gcc_root",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "A failing source toolchain resolver must keep its exact raw status before validating published bindings."
+ }
+]

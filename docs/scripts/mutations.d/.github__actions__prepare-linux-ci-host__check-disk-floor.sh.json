@@ -1,0 +1,42 @@
+[
+ {
+  "id": "actions.disk-refusal-stops-before-pull",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "if [ \"${free_gb}\" -lt \"${min_free}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
+  "why": "a runner that cannot fit the image must stop before the pull; does not prove 110 still fits the image"
+ },
+ {
+  "id": "actions.disk-refusal-names-free-and-floor",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "::error title=runner-disk-refusal::%sG free on this runner after the cleanup, floor %sG (min-free-gb)",
+  "replace": "::error title=runner-disk-refusal::too little disk %s %s",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
+  "why": "the message must name the free space and the floor"
+ },
+ {
+  "id": "actions.disk-check-title-exact",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "::error title=runner-disk-refusal::",
+  "replace": "::error title=runner-refusal::",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
+  "why": "retry-disk-refusal re-runs only this exact title"
+ },
+ {
+  "id": "actions.disk-check-exit-3",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "  exit 3\n",
+  "replace": "  exit 1\n",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
+  "why": "a refusal has its own status, apart from a failed read"
+ },
+ {
+  "id": "actions.disk-check-at-floor-passes",
+  "target": ".github/actions/prepare-linux-ci-host/check-disk-floor.sh",
+  "find": "if [ \"${free_gb}\" -lt \"${min_free}\" ]; then",
+  "replace": "if [ \"${free_gb}\" -le \"${min_free}\" ]; then",
+  "test": "bash linux/scripts/tests/test-check-disk-floor.sh",
+  "why": "a runner at exactly min-free-gb is not refused"
+ }
+]

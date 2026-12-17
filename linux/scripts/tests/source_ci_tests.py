@@ -46,6 +46,7 @@ class SourceFixtures(unittest.TestCase):
         self.archive()
         self.write("prior.json", {"head": "a" * 40, "coverage": [{"module": "Example.psm1", "minimum_percent": 80}]})
         self.enterContext(patch.object(linux, "git", side_effect=self.git))
+        self.enterContext(patch.object(linux, "load_tree_at", side_effect=lambda _root, _head: self.manifest))
         self.enterContext(patch.object(windows, "git", return_value=b"unchanged coverage policy"))
         self.args = argparse.Namespace(root=self.root, head=self.head, run=self.root / "run-1.json", jobs=self.root / "jobs-1.json",
             tree_binding=self.root / "binding.json", log_dir=self.root, directory=self.root, dispatch=self.root / "dispatch.json",

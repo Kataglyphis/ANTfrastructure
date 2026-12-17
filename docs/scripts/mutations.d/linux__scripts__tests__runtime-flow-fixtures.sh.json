@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.runtime-prep-fixture-verdict",
+  "target": "linux/scripts/tests/runtime-flow-fixtures.sh",
+  "find": "    t_assert_eq \"${expected}\" \"$(grep -F -A1 \"${anchor}\" \"${scripts}/01-core/runtime-flow-common.sh\" | sed -n 2p)\" \"${entry} preparation order\"",
+  "replace": "    t_assert_eq \"${expected}\" \"${expected}\" \"${entry} preparation order\"",
+  "test": "bash linux/scripts/tests/test-runtime-flow-preparation.sh",
+  "why": "The shared wiring assertion rejects a missing step rather than merely counting assertions."
+ },
+ {
+  "id": "lib.child-stop-fixture-companion",
+  "target": "linux/scripts/tests/runtime-flow-fixtures.sh",
+  "find": "  t_fn_src \"${scripts}/01-core/parallel-loop.sh\" parallel_stop_child_advisory || return 1",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "isolated timer workers carry the actual process companion before running production timer functions"
+ }
+]

@@ -1,0 +1,378 @@
+[
+ {
+  "id": "image-acceptance.cleanup-failure",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    if \"container_cleanup_error\" in row:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "a timed-out container removal must retain failed evidence even after host ownership is restored"
+ },
+ {
+  "id": "image-acceptance.linux-user",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    if sys.platform.startswith(\"linux\"):\n        command +=",
+  "replace": "    if False:\n        command +=",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "Linux acceptance must use a user that can write both the SDK and isolated checkout"
+ },
+ {
+  "id": "image-acceptance.ownership-failure",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    if \"ownership_error\" in row:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "an inaccessible host workspace must not produce a passed receipt"
+ },
+ {
+  "id": "image-acceptance.failed-receipt",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "receipt.get(\"status\") != \"passed\"",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "a failed receipt must never reach registry publication"
+ },
+ {
+  "id": "image-acceptance.missing-consumer",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "if len(rows) != len(plan[\"consumers\"]):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "a receipt must account for every declared consumer"
+ },
+ {
+  "id": "image-acceptance.target-errors",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        if error.code != 404:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "receipt replay and promotion must enforce target-errors"
+ },
+ {
+  "id": "image-acceptance.duplicate-platform",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        if name in platforms:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "receipt replay and promotion must enforce duplicate-platform"
+ },
+ {
+  "id": "image-acceptance.lost-platform",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        if missing:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "receipt replay and promotion must enforce lost-platform"
+ },
+ {
+  "id": "image-acceptance.tested-platform",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "if receipt[\"platform\"] not in {\"/\".join(platform.split(\"/\")[:2]) for platform in platforms}:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "receipt replay and promotion must enforce tested-platform"
+ },
+ {
+  "id": "image-acceptance.source-freeze",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    if changes:\n        row[\"source_changes\"]",
+  "replace": "    if False:\n        row[\"source_changes\"]",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "receipt replay and promotion must enforce source-freeze"
+ },
+ {
+  "id": "image-acceptance.crlf-lock",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "\"content\": data.decode(\"utf-8\")",
+  "replace": "\"content\": data.decode(\"utf-8\").replace(\"\\r\\n\", \"\\n\")",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "receipt replay and promotion must enforce crlf-lock"
+ },
+ {
+  "id": "runtime-push.plan-platform",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "plan[\"platform\"] = platform",
+  "replace": "plan[\"platform\"] = \"linux/amd64\"",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "Platform plans retain every consumer while selecting the requested target."
+ },
+ {
+  "id": "runtime-push.plan-platform-validation",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "if not supported_platform(platform):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "Unsupported platform selection must fail before creating a destination."
+ },
+ {
+  "id": "runtime-push.plan-no-replace",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "destination.open(\"x\", encoding=\"utf-8\")",
+  "replace": "destination.open(\"w\", encoding=\"utf-8\")",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "A replay plan is evidence and must not overwrite an existing artifact."
+ },
+ {
+  "id": "image-acceptance.cleanup-presence-verdict",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    if name in (probe.stdout or \"\").splitlines():\n",
+  "replace": "    if False and name in (probe.stdout or \"\").splitlines():\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "A successful removal exit cannot pass while the engine still reports the exact acceptance container."
+ },
+ {
+  "id": "image-acceptance.cleanup-probe-required",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    probe.check_returncode()\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "A failed container-list query cannot prove absence, even after a successful consumer command."
+ },
+ {
+  "id": "image-acceptance.cleanup-name-boundary",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    if name in (probe.stdout or \"\").splitlines():\n",
+  "replace": "    if name in (probe.stdout or \"\"):\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "A neighboring container with a longer name must not turn an already completed removal into failure."
+ },
+ {
+  "id": "image-acceptance.cleanup-owner-wiring",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    finally:\n        remove_container(args, name, log)\n",
+  "replace": "    finally:\n        pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "The ownership helper container requires the same verified removal as its consumer."
+ },
+ {
+  "id": "image-acceptance.cleanup-remove-raw-log",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "\"remove_exit_status\": removed.returncode",
+  "replace": "\"remove_exit_status\": 0",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "Preserve the actual removal status when auto-removal makes its nonzero result harmless."
+ },
+ {
+  "id": "image-acceptance.cleanup-probe-raw-log",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "\"probe_exit_status\": probe.returncode",
+  "replace": "\"probe_exit_status\": 0",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "Retain the failed absence probe's raw status alongside the removal result."
+ },
+ {
+  "id": "image-acceptance.ownership-raw-log",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "f\"\\nacceptance ownership exit: {result.returncode}\\n\"",
+  "replace": "\"\\nacceptance ownership exit: 0\\n\"",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "A second cleanup failure must not erase the ownership command's actual failure from its log."
+ },
+ {
+  "id": "image-acceptance.cleanup-consumer-catches-verdict",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    except (OSError, subprocess.SubprocessError, ValueError) as error:\n        row[\"container_cleanup_error\"]",
+  "replace": "    except (OSError, subprocess.SubprocessError) as error:\n        row[\"container_cleanup_error\"]",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "A failed absence assertion must retain consumer status and evidence while ownership cleanup still runs."
+ },
+ {
+  "id": "image-acceptance.cleanup-owner-catches-verdict",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        except (OSError, subprocess.SubprocessError, ValueError) as error:\n            row[\"ownership_error\"]",
+  "replace": "        except (OSError, subprocess.SubprocessError) as error:\n            row[\"ownership_error\"]",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "An ownership-container absence failure must remain recorded in the failed receipt."
+ },
+ {
+  "id": "image-acceptance.cleanup-removal-diagnostics",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        stream.write((removed.stdout or \"\") + (removed.stderr or \"\"))\n",
+  "replace": "        stream.write(removed.stdout or \"\")\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "Preserve removal stderr as well as its status before reporting the final cleanup verdict."
+ },
+ {
+  "id": "image-acceptance.cleanup-probe-diagnostics",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        stream.write((probe.stdout or \"\") + (probe.stderr or \"\"))\n",
+  "replace": "        stream.write(probe.stdout or \"\")\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance.sh",
+  "why": "A failed engine query needs its original stderr in the retained consumer log."
+ },
+ {
+  "id": "image-acceptance.local-refusal-runner-380",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    if module.__file__ is None or Path(module.__file__).resolve() != directory / 'image_acceptance_local.py':\n        raise ValueError('Local acceptance companion belongs to another checkout')\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-refusal-runner-255",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        if receipt.get('image_transport') != 'local':\n            raise ValueError('Local receipt transport is missing')\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-refusal-runner-260",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        if any(key.startswith('local_') for key in receipt):\n            raise ValueError('Local subject evidence cannot authorize registry promotion')\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-refusal-runner-262",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        if receipt.get('image_transport', 'registry') != 'registry':\n            raise ValueError('Local acceptance cannot authorize registry promotion')\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-refusal-runner-390",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        if any(path.exists() or path.is_symlink() for path in [Path(args.workspace), Path(args.receipt)]):\n            raise ValueError('Local acceptance requires a fresh workspace and receipt')\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-refusal-runner-404",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        if previous and previous['local_subject'] != receipt['local_subject']:\n            raise ValueError('Local replay producer or image identity changed')\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-explicit-mode-off",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    local = bool(getattr(args, 'local_runtime_invocation', None))",
+  "replace": "    local = False",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-explicit-mode-on",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    local = bool(getattr(args, 'local_runtime_invocation', None))",
+  "replace": "    local = True",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-validate-full-plan",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        local_module().complete_plan(plan, read_plan(DEFAULT_PLAN))\n        local_module().validate_receipt",
+  "replace": "        pass\n        local_module().validate_receipt",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-start-full-plan",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        local_module().complete_plan(plan, read_plan(DEFAULT_PLAN))\n        if any",
+  "replace": "        pass\n        if any",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-before-prune-validation",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        validate_receipt(receipt, args.image, args.plan, allow_local=local)\n    except ",
+  "replace": "        pass\n    except ",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-failed-status-retained",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        receipt[\"status\"] = \"failed\"\n        receipt[\"error\"] = str(exc)",
+  "replace": "        receipt[\"error\"] = str(exc)",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-replay-origin",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        if previous and previous['local_subject'] != receipt['local_subject']:\n            raise ValueError('Local replay producer or image identity changed')",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-prepare-subject",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "receipt['local_subject'] = local_module().prepare(args.engine, args.image, plan['platform'],\n                                                        args.local_runtime_invocation, work)",
+  "replace": "receipt['local_subject'] = {}",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-post-observation",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        receipt['local_subject_after'] = local_module().recheck(args.engine, args.image, plan['platform'],\n                                                              args.local_runtime_invocation, receipt['local_subject'])",
+  "replace": "        receipt['local_subject_after'] = receipt['local_subject']",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.local-registry-mode-finish",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "def finish_acceptance_image(args: CheckArgs, plan: AcceptancePlan, receipt: dict[str, Any], local: bool) -> None:\n    if local:",
+  "replace": "def finish_acceptance_image(args: CheckArgs, plan: AcceptancePlan, receipt: dict[str, Any], local: bool) -> None:\n    if True:",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-retained-successful-checkouts",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        validate_receipt(receipt, args.image, args.plan, allow_local=local)\n    except ",
+  "replace": "        validate_receipt(receipt, args.image, args.plan, allow_local=local)\n        for spec in plan[\"consumers\"]:\n            __import__(\"shutil\").rmtree(work / spec[\"name\"])\n    except ",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Real local Git controls must reject unsafe preservation; this proves neither source authentication, build outputs nor GPU execution."
+ },
+ {
+  "id": "image-acceptance.retries-a-failed-command",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "            run_consumer_once_more(args, plan, work, index, spec, row, expected, rootless)",
+  "replace": "            run_consumer(args, plan, work, index, spec, row, expected, rootless)",
+  "test": "python3 linux/scripts/tests/test-image-acceptance.py",
+  "why": "a GitHub 500 during a consumer's dependency download failed the whole image acceptance without a second try"
+ },
+ {
+  "id": "image-acceptance.retry-only-on-nonzero-exit",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        raise ConsumerFailed(f\"{spec['name']}: consumer smoke failed; see {log}\")",
+  "replace": "        raise ValueError(f\"{spec['name']}: consumer smoke failed; see {log}\")",
+  "test": "python3 linux/scripts/tests/test-image-acceptance.py",
+  "why": "only the consumer command's own failure is retried; dirty sources and cleanup errors must still fail at once"
+ },
+ {
+  "id": "image-acceptance.retry-records-first-attempt",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "        row.update(name=spec[\"name\"], command=spec[\"command\"], exit_code=None, first_attempt=attempt)",
+  "replace": "        row.update(name=spec[\"name\"], command=spec[\"command\"], exit_code=None)",
+  "test": "python3 linux/scripts/tests/test-image-acceptance.py",
+  "why": "a retried pass must show its first failure in the receipt, or the retry hides a flaky consumer"
+ },
+ {
+  "id": "image-acceptance.passed-checkout-removed",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    git(checkout, \"clean\", \"-ffdxq\")\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/test-image-acceptance.py",
+  "why": "a passed consumer's build outputs stay behind otherwise; three runs left 133 GB and the next acceptance filled the disk"
+ },
+ {
+  "id": "image-acceptance.cleanup-reaches-submodules",
+  "target": "linux/scripts/image-acceptance.py",
+  "find": "    git(checkout, \"submodule\", \"foreach\", \"--quiet\", \"--recursive\", \"git clean -ffdxq\")\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/test-image-acceptance.py",
+  "why": "submodule build trees are part of the consumer's build output and would stay"
+ }
+]

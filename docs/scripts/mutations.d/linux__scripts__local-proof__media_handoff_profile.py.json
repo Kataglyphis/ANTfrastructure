@@ -1,0 +1,18 @@
+[
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-04",
+  "target": "linux/scripts/local-proof/media_handoff_profile.py",
+  "find": "assert invocation['ORT_WEB_REQUIRED'] == 1 and invocation['ORT_WASM_WEBGPU_FLAVORS'] is True, 'Both required Media Wasm modes must be retained'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-profile-05",
+  "target": "linux/scripts/local-proof/media_handoff_profile.py",
+  "find": "assert invocation['command'].count('ORT_WEB_REQUIRED=1') == invocation['command'].count('ORT_WASM_WEBGPU_FLAVORS=true') == 1, 'Media Wasm command flags differ'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent real-byte and command fixtures reject lost Media source, GPU parent, Wasm flags, receipt or engine binding; no real build or FINAL acceptance follows."
+ }
+]

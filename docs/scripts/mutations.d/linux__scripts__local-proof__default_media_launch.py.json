@@ -1,0 +1,122 @@
+[
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.sdk-media-parent-1",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "require(__debug__, 'Optimization disables shared parent safety assertions')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.sdk-media-parent-2",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "require(invocation['target_arch'] == arch, f'Default Media requires the reviewed {arch} SDK')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.sdk-media-parent-3",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "require(invocation['source'] == str(source) and invocation['source_revision'] == plan['source_revision'],\n            'Media must retain its exact SDK source')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.sdk-media-parent-4",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "require(callable(api.get('sdk_parent')), 'The qualified SDK parent API is missing')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.sdk-media-parent-5",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "require(parent['subject']['sdk_invocation_sha256'] == sha(invocation_path), 'SDK invocation changed after qualification')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.sdk-media-parent-6",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "require(parent['subject']['source_proof_sha256'] == full_sha, 'SDK source proof changed after qualification')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.launch-1",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "require(arch in SDK_TARGETS and re.fullmatch(rf'webgpu-normal-media-default-{arch}-[0-9-]+\\.service', unit) is not None,\n            f'Explicit default {arch} Media unit required')",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.complete-source-call",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "full_source(source, Path(plan['full_source_preflight_proof']), plan['source_revision'])",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.sdk-proof-argument",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "api['sdk_parent'](plan, invocation_path, proof_path, arch=arch)",
+  "replace": "api['sdk_parent'](plan, invocation_path, invocation_path, arch=arch)",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.minimum-media-reserve",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "max(MEDIA_REQUIRED_BYTES, plan['required_bytes'])",
+  "replace": "plan['required_bytes']",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.stricter-caller-reserve",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "max(MEDIA_REQUIRED_BYTES, plan['required_bytes'])",
+  "replace": "MEDIA_REQUIRED_BYTES",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.default-variant",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "repo, 'default', arch, 'sdk'",
+  "replace": "repo, 'rocm', arch, 'sdk'",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.raw-build-status",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "return launch_build(",
+  "replace": "return 0 and launch_build(",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.default-amd64-media.raw-cli-status",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "return launch(args.compiler_plan,",
+  "replace": "return 0 and launch(args.compiler_plan,",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "Synthetic callers must reject unqualified or changed SDK/source bindings and retain canonical default flags and storage limits; no image, OCI provenance, factory, licence or FINAL acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.foreign-sdk-media-arch",
+  "target": "linux/scripts/local-proof/default_media_launch.py",
+  "find": "repo, 'default', arch, 'sdk'",
+  "replace": "repo, 'default', 'amd64', 'sdk'",
+  "test": "bash linux/scripts/tests/test-default-media-launch.sh",
+  "why": "The ordinary default Media stage must keep the exact target selected in the proved SDK."
+ }
+]

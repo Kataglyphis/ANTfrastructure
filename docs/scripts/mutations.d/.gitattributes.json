@@ -1,0 +1,10 @@
+[
+ {
+  "id": "doc-numbers.merge-manifest-attribute",
+  "target": ".gitattributes",
+  "find": "docs/scripts/mutations.d/*.json merge=append-only",
+  "replace": "docs/scripts/mutations.d/*.json -merge",
+  "test": "bash linux/scripts/tests/test-merge-append-only.sh",
+  "why": "without the attribute two appending branches conflict again"
+ }
+]

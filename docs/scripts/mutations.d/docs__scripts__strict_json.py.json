@@ -1,0 +1,10 @@
+[
+ {
+  "id": "mutations.registry-refuses-duplicate-keys",
+  "target": "docs/scripts/strict_json.py",
+  "find": "        if key in out:\n            raise DuplicateKey(",
+  "replace": "        if False:\n            raise DuplicateKey(",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k stale",
+  "why": "last-wins JSON lets a text merge join two mutants into one object, and the first never runs"
+ }
+]

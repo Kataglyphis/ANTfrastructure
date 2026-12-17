@@ -1,0 +1,138 @@
+[
+ {
+  "id": "windows-lane.cmake-product-unknown-key",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "    foreach ($path in $script:SettingKeys.Keys) {\n",
+  "replace": "    foreach ($path in @()) {\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a misspelt settings key would be ignored, and the step it meant to configure would run with its default"
+ },
+ {
+  "id": "windows-lane.cmake-product-cross-suffix",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "-Suffix \"$(if ($isCross) { \"-$arch\" })$variantSuffix\"",
+  "replace": "-Suffix \"$variantSuffix\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "an arm64 cross build would reuse the x64 build dirs, so one target's CMake cache would poison the other's configure"
+ },
+ {
+  "id": "windows-lane.cmake-product-configure-order",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "        $Row.ConfigureArgs\n        $HookArgs\n",
+  "replace": "        $HookArgs\n        $Row.ConfigureArgs\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "CMake keeps the last -D of a name, so a PreConfigure hook's value would no longer override the configuration's own"
+ },
+ {
+  "id": "windows-lane.cmake-product-variant-suffix",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "$fastRoot = if ($fastDir -and $variant) { Join-Path $fastDir $variant } else { $fastDir }",
+  "replace": "$fastRoot = $fastDir",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "every variant would share one fast directory and the caches under it, which the per-variant subdirectory keeps apart"
+ },
+ {
+  "id": "windows-lane.cmake-product-msix-value-env",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if (-not [string]::IsNullOrWhiteSpace($value)) { $values[$name] = $value }",
+  "replace": "if ($null -ne $value) { $values[$name] = $value }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a CI variable set to blank would wipe the settings value, and makeappx would pack a manifest with an empty publisher or identity"
+ },
+ {
+  "id": "windows-lane.cmake-product-critical-gates",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "return (Get-CmakeProductList -Config $Product.Settings -Path 'Build.CriticalGates') -contains $Gate",
+  "replace": "return $true",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "every gate would stop the run at its first failure, so a red gate would hide whether the build, bundle and staged tests still work"
+ },
+ {
+  "id": "windows-lane.cmake-product-format-uv-project",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "$cmakeFormatProject = Join-Path $WorkspacePath 'third_party\\ANTfrastructure\\quality\\cmake-format'",
+  "replace": "$cmakeFormatProject = Join-Path $WorkspacePath 'quality\\cmake-format'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "cmake-format would run from a project other than the Linux lane's pinned one, and the two lanes would format different bytes"
+ },
+ {
+  "id": "windows-lane.cmake-product-producer-critical",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "New-CmakeProductStep \"Portable bundle ($($Product.Arch))\" 'Bundle' $row $true",
+  "replace": "New-CmakeProductStep \"Portable bundle ($($Product.Arch))\" 'Bundle' $row $false",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a failed bundle would no longer stop the run, so the MSIX and staged-test steps would package and stage a missing product"
+ },
+ {
+  "id": "windows-lane.cmake-product-cache-in-place",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ($Product.FastRoot -and $build) { New-CmakeProductStep 'Fast build cache' 'Cache' }",
+  "replace": "if ($build) { New-CmakeProductStep 'Fast build cache' 'Cache' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "an in-place build would get the fast directory's cache layout, which moves its sccache dir and cargo home"
+ },
+ {
+  "id": "windows-lane.cmake-product-environment-gated",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ($Product.LlvmBinPath -and $build) { New-CmakeProductStep 'Environment Setup' 'Environment' '' $true }",
+  "replace": "if ($build) { New-CmakeProductStep 'Environment Setup' 'Environment' '' $true }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a product that names no LLVM directory would run a critical PATH step on an empty path, which stops its build"
+ },
+ {
+  "id": "windows-lane.cmake-product-exit-code",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ((Complete-CiBuildSession -Context $context) -or $unhandled) { return 1 }",
+  "replace": "$null = Complete-CiBuildSession -Context $context\n    if ($unhandled) { return 1 }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a failed non-critical gate would end the run with exit code 0, so CI would never see it"
+ },
+ {
+  "id": "windows-lane.cmake-product-hook-last-table",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "Where-Object { $_ -is [System.Collections.IDictionary] } | Select-Object -Last 1",
+  "replace": "Select-Object -Last 1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a hook's stray output would become its result, and the configure arguments it returned would be lost"
+ },
+ {
+  "id": "windows-lane.cmake-product-suite-presence",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "foreach ($name in $Key) { if ($From.Contains($name)) { $To[$name] = @($From[$name]) } }",
+  "replace": "foreach ($name in $Key) { if ($From[$name]) { $To[$name] = @($From[$name]) } }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "an empty AllowedSkips would drop out of tests.json, and the device runner would stop failing that suite's skips"
+ },
+ {
+  "id": "windows-lane.cmake-product-debug-suite-crt",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "    $row['DebugCrt'] = $Product.PackageArch\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "the cross Debug suite would reach the device without its debug CRT and die before its first test"
+ },
+ {
+  "id": "windows-lane.cmake-product-cross-refusal",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "    if ($refused.Count -eq 0) { return }\n",
+  "replace": "    return\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a cross build would start a configuration it cannot build and fail late in configure, not before the log opens"
+ },
+ {
+  "id": "windows-lane.cmake-product-staged-row-order",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "    if ($Order.IndexOf($Row) -gt $Order.IndexOf($product)) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "a staged suite from a configuration built after the product would fail late, after every earlier configuration had built"
+ },
+ {
+  "id": "windows-lane.cmake-product-msix-stage-source",
+  "target": "windows/scripts/modules/WindowsCMakeProduct.Common.psm1",
+  "find": "if ($null -ne $Config['Msix'] -and $null -eq $Config['Bundle']",
+  "replace": "if ($false -and $null -eq $Config['Bundle']",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only CmakeProductBuild.Tests.ps1",
+  "why": "MSIX packaging without a bundle or a MsixStage hook would copy a bundle nothing made, after the whole build"
+ }
+]

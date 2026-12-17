@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.full-preflight-bootstrap-comment-not-import",
+  "target": "linux/scripts/tests/test-lib-modules.sh",
+  "find": "grep -Eq '^[[:space:]]*source[[:space:]]+[^#]*log-bootstrap[.]sh'",
+  "replace": "grep -qF 'log-bootstrap.sh'",
+  "test": "bash linux/scripts/tests/test-lib-modules.sh",
+  "why": "A ShellCheck source comment cannot satisfy the library import contract; the source-line check does not prove unconditional branch execution."
+ }
+]

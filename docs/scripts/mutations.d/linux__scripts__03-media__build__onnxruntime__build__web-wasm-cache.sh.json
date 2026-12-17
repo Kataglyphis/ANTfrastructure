@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lib.onnx-wasm-proof-outer-required",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "if [ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then exit \"${status}\"; fi",
+  "replace": "if false; then exit \"${status}\"; fi",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "Required inner failures remain failed at the outer cache boundary."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-complete-output",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "elif [ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "A zero-exit build with a missing flavor cannot pass strict policy."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-post-js",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "if [ -n \"${check_mode}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "Inspection and post-JS delivery modes cannot rebuild or allocate a shared cache."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-strict-value",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "case \"${ORT_WEB_REQUIRED:-0}\" in 0|1) ;;",
+  "replace": "case \"${ORT_WEB_REQUIRED:-0}\" in 0|1|2) ;;",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "Invalid policy values cannot silently select optional behavior."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-delivery-factory-replay",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "then action=replay; fi",
+  "replace": "then action=verify; fi",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "A populated output cache still needs an actual Asyncify and JSPI factory replay after JS."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-delivery-disabled-core",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "&& [ \"${ORT_WASM_WEBGPU_FLAVORS}\" = true ]; then action=replay; fi",
+  "replace": "; then action=replay; fi",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "Explicitly disabled optional flavors keep strict artifact verification without requiring a missing plugin."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-delivery-factory-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "exec \"${proof[@]}\" \"${action}\" --prefix \"${WASM_OUTPUT_DIR}\" \"${options[@]}\"",
+  "replace": "\"${proof[@]}\" \"${action}\" --prefix \"${WASM_OUTPUT_DIR}\" \"${options[@]}\" || true; exit 0",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "A post-JS factory failure must fail the Media delivery RUN."
+ },
+ {
+  "id": "lib.ort-web-mandatory-cache-driver-calls",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "ort_web_require_on_amd64\nrevision=",
+  "replace": "revision=",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "The cache driver applies the amd64 mandate before it builds."
+ },
+ {
+  "id": "lib.ort-web-mandatory-delivery-skip",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/web-wasm-cache.sh",
+  "find": "[ \"${ORT_WEB_REQUIRED:-0}\" != 1 ]; then\n    info \"ORT Web delivery not verified",
+  "replace": "[ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then\n    info \"ORT Web delivery not verified",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "Only an optional arch may skip the delivery check."
+ }
+]

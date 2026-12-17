@@ -1,0 +1,90 @@
+[
+ {
+  "id": "host.seed-sccache-s3-dry-run-in-build-puts-nothing",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  if [ \"${dry}\" = 1 ]; then\n    head -n 20",
+  "replace": "  if [ \"${dry}\" = 2 ]; then\n    head -n 20",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "a dry run must list and plan, never PUT"
+ },
+ {
+  "id": "host.seed-sccache-s3-dry-run-host-stops-before-upload",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  if [ \"${SEED_DRY}\" = 1 ]; then _seed_say \"dry run: nothing uploaded\"; return 0; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "a host dry run must not start the upload builds"
+ },
+ {
+  "id": "host.seed-sccache-s3-refuses-running-chain",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  if [ -n \"${busy}\" ]; then\n    _seed_say \"REFUSED",
+  "replace": "  if false; then\n    _seed_say \"REFUSED",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "the seed must not run beside a chain that writes its cachemounts"
+ },
+ {
+  "id": "host.seed-sccache-s3-excludes",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "$1 ~ /^(preseed|bazel)\\// || $1 ~ /(^|\\/)\\.sccache_check$/ { ex++; next }",
+  "replace": "$1 ~ /^bazel\\// { ex++; next }",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "preseed/, bazel/ and .sccache_check are no sccache objects and stay out of the bucket"
+ },
+ {
+  "id": "host.seed-sccache-s3-size-guard",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  if [ \"$1\" -le \"${SEED_LIMIT}\" ] || [ \"${SEED_ALLOW_LARGE}\" = 1 ]; then return 0; fi",
+  "replace": "  if true; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "a seed past half the cap must need --allow-large"
+ },
+ {
+  "id": "host.seed-sccache-s3-skips-present",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "!(($1 in have) && have[$1] == $2)",
+  "replace": "1",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "an object the bucket holds at the same size must not be uploaded again"
+ },
+ {
+  "id": "host.seed-sccache-s3-refuses-missing-cachemount",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "    if [ -z \"${bytes}\" ] || [ \"${bytes}\" -lt 1048576 ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "an arch with no sccache cachemount would have the seed create an empty one and report nothing to upload"
+ },
+ {
+  "id": "host.seed-sccache-s3-refuses-empty-cachemount",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "[ \"${bytes}\" -lt 1048576 ]",
+  "replace": "[ \"${bytes}\" -lt 0 ]",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "a fresh, empty record must not pass for a filled cache"
+ },
+ {
+  "id": "host.seed-sccache-s3-empty-mount-fails",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  if [ ! -s \"${work}/local\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "an empty mounted cache must fail the RUN, not read as a plan with nothing to seed"
+ },
+ {
+  "id": "host.seed-sccache-s3-never-no-cache",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "  run_nerdctl_build \"${NERDCTL_BIN:-nerdctl}\" --progress=plain",
+  "replace": "  run_nerdctl_build \"${NERDCTL_BIN:-nerdctl}\" --no-cache --progress=plain",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "--no-cache resets the cachemount the seed reads, emptying the chain's compile cache"
+ },
+ {
+  "id": "host.seed-sccache-s3-run-id-busts-cache",
+  "target": "linux/host-config/seed-sccache-s3.sh",
+  "find": "ARG SEED_WORKERS=32\nARG SEED_RUN_ID\n",
+  "replace": "ARG SEED_WORKERS=32\n",
+  "test": "bash linux/scripts/tests/test-seed-sccache-s3.sh",
+  "why": "without a per-run ARG the RUN replays a cached plan instead of reading the cache again"
+ }
+]

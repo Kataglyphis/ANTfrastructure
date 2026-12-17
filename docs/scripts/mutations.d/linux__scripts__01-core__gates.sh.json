@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.gates-failure-is-recorded",
+  "target": "linux/scripts/01-core/gates.sh",
+  "find": "  _GATE_FAILURES+=(\"${name}\")",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "run_gate returns 0 for a FAILING gate on purpose; the failure survives only because it is recorded here, so an unrecorded one is suppression"
+ },
+ {
+  "id": "lib.gates-failures-are-re-raised",
+  "target": "linux/scripts/01-core/gates.sh",
+  "find": "  if [ \"${#_GATE_FAILURES[@]}\" -gt 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "assert_gates is the one place recorded failures become an exit status; without the re-raise `|| FAILED=1` is suppression wearing a costume"
+ },
+ {
+  "id": "lib.gates-nothing-ran-is-not-green",
+  "target": "linux/scripts/01-core/gates.sh",
+  "find": "  if [ \"${_GATE_RAN}\" -eq 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "a batch in which no gate ran at all must not report green -- an aggregator that graded nothing is the hazard this library exists for"
+ },
+ {
+  "id": "lib.gates-missing-command-is-a-caller-bug",
+  "target": "linux/scripts/01-core/gates.sh",
+  "find": "    printf 'run_gate: gate \"%s\" was given no command to run.\\n' \"${name}\" >&2\n    return 2",
+  "replace": "    printf 'run_gate: gate \"%s\" was given no command to run.\\n' \"${name}\" >&2\n    return 0",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "run_gate with no command is a CALLER bug (2), not a finding; returning 0 counts a gate that never ran as one that passed"
+ },
+ {
+  "id": "lib.gates-failure-is-annotated",
+  "target": "linux/scripts/01-core/gates.sh",
+  "find": "  _gate_annotate \"${name}\" \"${status}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gates-annotations.sh",
+  "why": "on GitHub a failed gate must name itself among the run's annotations (CON293)"
+ },
+ {
+  "id": "lib.gates-annotation-title-escaped",
+  "target": "linux/scripts/01-core/gates.sh",
+  "find": "title=\"${title//:/%3A}\"; ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gates-annotations.sh",
+  "why": "an unescaped : in a gate name cuts the annotation's title short"
+ }
+]

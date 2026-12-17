@@ -9,8 +9,12 @@ import json
 import os
 import re
 import subprocess
+import sys
 import uuid
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import load_source
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--template', required=True, type=Path)
@@ -88,7 +92,7 @@ temporary = Path.home() / '.cache' / args.unit.removesuffix('.service')
 assert not temporary.exists() and all(not (p / '.git').exists() for p in [temporary, *temporary.parents])
 temporary.mkdir(mode=0o700)
 command[command.index('/usr/bin/python3'):command.index('/usr/bin/python3')] = ['-E', f'TMPDIR={temporary}', '-p', 'KillMode=control-group']
-registry = len(json.loads((source / 'docs/scripts/mutations.json').read_text()))
+registry = len(load_source(str(source)))
 record = {'created_at': datetime.datetime.now(datetime.UTC).isoformat(), 'unit': args.unit, 'source': str(source), 'revision': revision,
           'run_id': token, 'full_registry': registry, 'command': command, 'template': str(args.template.resolve()),
           'scope': __doc__, 'outlives_turn': True, 'publication': False}

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sccache.server-address-respects-the-caller",
+  "target": "linux/scripts/01-core/sccache-server-address.sh",
+  "find": "  if [ -n \"${SCCACHE_SERVER_UDS:-}\" ] || [ -n \"${SCCACHE_SERVER_PORT:-}\" ]; then\n    return 0\n  fi",
+  "replace": "  if false; then\n    return 0\n  fi",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "an address the operator or an outer stage already chose must never be overwritten -- otherwise the shell and the compiles address two different servers, which is the same split this bug is made of"
+ }
+]

@@ -1,0 +1,106 @@
+[
+ {
+  "id": "windows-lane.genai-mirror-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": " + (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'ONNXRUNTIME_GENAI_MIRROR_REPO', 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'))",
+  "replace": ")",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The GenAI stage reads its mirror only from the build argument the driver passes."
+ },
+ {
+  "id": "windows-lane.extensions-mirror-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "-Name 'ONNXRUNTIME_GENAI_MIRROR_REPO', 'ONNXRUNTIME_EXTENSIONS_MIRROR_REPO'))",
+  "replace": "-Name 'ONNXRUNTIME_GENAI_MIRROR_REPO'))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The GenAI stage's extensions clone reads its mirror only from the build argument the driver passes."
+ },
+ {
+  "id": "windows-lane.ort-mirror-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "-Name 'DIRECTML_NUPKG_SHA256', 'ONNXRUNTIME_MIRROR_REPO'))",
+  "replace": "-Name 'DIRECTML_NUPKG_SHA256'))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The ORT stage reads its mirror only from the build argument the driver passes."
+ },
+ {
+  "id": "sccache.s3-check-driver-hands-opt-out",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "if ((Get-HostSettingValue 'KATAGLYPHIS_SCCACHE_S3') -in @('0', 'off', 'false', 'no')) { $SccacheS3Endpoint = '' }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a driver that stops reading the host's off switch builds the S3 level into every RUN of a host that asked for none"
+ },
+ {
+  "id": "windows-lane.scoop-pins-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "-BuildArgs ($scoopPinArgs + @{",
+  "replace": "-BuildArgs (@{} + @{",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "the base builds every scoop tool from its stale Dockerfile ARG default instead of versions.env"
+ },
+ {
+  "id": "rocm-stack.driver-rocm-torch-cmake-pin-not-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "            if ($ToolPinTable.ContainsKey('TORCH_ROCM_CMAKE_VERSION')) { $torchArgs['TORCH_ROCM_CMAKE_VERSION'] = $ToolPinTable['TORCH_ROCM_CMAKE_VERSION'] }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.Rocm.Dockerfile.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-mutation.json",
+  "why": "the rocm torch stage would fall back to the ARG default and never see a tool-pins.env bump"
+ },
+ {
+  "id": "rocm-stack.driver-rocm-torch-cmake-pin-not-read",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": " -ToolPinTable (Get-BkToolPinArg -RepoRoot $repoRoot -Name 'TORCH_ROCM_CMAKE_VERSION')))",
+  "replace": "))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantWiring.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-mutation.json",
+  "why": "the torch solve would carry no cmake pin from tool-pins.env"
+ },
+ {
+  "id": "windows-lane.openssl-pins-not-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "    foreach ($key in 'OPENSSL_WINDOWS_VERSION', 'OPENSSL_WINDOWS_X64_EXE_SHA256', 'OPENSSL_WINDOWS_ARM64_EXE_SHA256') { $scoopPinArgs[$key] = Get-Ver $key }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "the base builds with the Dockerfile's ARG defaults, not versions.env"
+ },
+ {
+  "id": "buildkit.dispatch-probe-not-at-launch",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "if (-not $PushRef) { return }",
+  "replace": "if ($true) { return }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only BuildKit.ConsumerDispatch.Tests.ps1",
+  "why": "the launch probe is never asked"
+ },
+ {
+  "id": "host.trt-arm64-pin-forwarded",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "            TENSORRT_WINDOWS_ARM64_ZIP_SHA256    = Get-Ver 'TENSORRT_WINDOWS_ARM64_ZIP_SHA256'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.TensorRtAcquisition.Tests.ps1 -ResultFile logs/code-quality/trt-acquisition-mutation.json",
+  "why": "without the forwarded pin trt-extract grades the arm64 zip against its stale ARG default"
+ },
+ {
+  "id": "windows-lane.stage-disk-reclaim-wired",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": " -Reclaim $script:StageDiskReclaim -Force:$SkipHostChecks",
+  "replace": " -Force:$SkipHostChecks",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.DriveSpace.Tests.ps1 -ResultFile logs/test-results/stage-disk-reclaim-mutation.json",
+  "why": "a stage below its floor must reclaim before it refuses"
+ },
+ {
+  "id": "lib.bk-no-cache-keeps-cache-mounts",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "    if ($text -notmatch '--mount=type=cache') { return @('--no-cache') }",
+  "replace": "    return @('--no-cache')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Driver.FreshRun.Tests.ps1",
+  "why": "-NoCache must not empty a stage's cache mounts"
+ },
+ {
+  "id": "lib.bk-no-cache-needs-the-arg",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "    if ($text -notmatch '(?m)^\\s*ARG\\s+FRESH_RUN_ID\\s*$') {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Driver.FreshRun.Tests.ps1",
+  "why": "without the ARG -NoCache silently replays the stage from cache"
+ }
+]

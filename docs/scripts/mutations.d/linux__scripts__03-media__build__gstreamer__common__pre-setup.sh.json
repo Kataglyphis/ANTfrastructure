@@ -1,0 +1,138 @@
+[
+ {
+  "id": "gst.gi-scanner-wrapper-arch",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "  gi_scanner_wrapper=\"/usr/local/bin/g-ir-scanner-${gi_cross_wrapper_arch}-cross\"",
+  "replace": "  gi_scanner_wrapper=\"/usr/local/bin/g-ir-scanner-cross\"",
+  "test": "bash linux/scripts/tests/test-gi-cross-detect.sh",
+  "why": "the wrapper paths are per-target-arch; an arch-less name makes arm64 and riscv64 share one scanner wrapper"
+ },
+ {
+  "id": "gst.gi-dead-host-bindir",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "  gi_version=\"${gi_version%%-*}\"",
+  "replace": "  gi_version=\"${gi_version%%-*}\"\n  gi_bindir=\"/usr/bin\"",
+  "test": "bash linux/scripts/tests/test-gi-cross-detect.sh",
+  "why": "the deleted host bindir/libdir must not come back -- the .pc metadata is written from target_gi_*, and the suite pins both the state and the header comment that lists it"
+ },
+ {
+  "id": "lib.media-deps-pkgconfig-library",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "-l${library}",
+  "replace": "-lwrong",
+  "test": "bash linux/scripts/tests/test-media-python-dependencies.sh",
+  "why": "Both metadata records must retain their own library names and exact bytes."
+ },
+ {
+  "id": "lib.media-deps-sdk-source-side-effect",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "    source_vulkan_sdk_env \"${prefix}\" sanitize-libs >/dev/null 2>&1 || true",
+  "replace": "    : \"${prefix}\"",
+  "test": "bash linux/scripts/tests/test-media-python-dependencies.sh",
+  "why": "SDK selection must inspect the environment after attempting SDK setup, including an advisory failed setup."
+ },
+ {
+  "id": "lib.wheel-tag-gst-selector-required",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "media_gstreamer_foreign_target _gst_foreign_target\n",
+  "replace": "_gst_foreign_target=0\n",
+  "test": "bash linux/scripts/tests/test-wheel-tag-resolution.sh",
+  "why": "GStreamer GI setup must invoke the shared foreign-target selector before deciding whether to resolve its wrapper architecture."
+ },
+ {
+  "id": "lib.wheel-tag-gst-gi-raw-status",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "  unset _gst_foreign_target\n  gi_cross_wrapper_arch=\"$(cross_target_arch)\"",
+  "replace": "  gi_cross_wrapper_arch=\"$(cross_target_arch)\"\n  unset _gst_foreign_target",
+  "test": "bash linux/scripts/tests/test-wheel-tag-resolution.sh",
+  "why": "Temporary selector cleanup precedes the second GI lookup so its raw failure status is not masked."
+ },
+ {
+  "id": "lib.apt-update-refresh-lookup-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "_gst_cross_apt_available() {\n  command -v cross_apt_update\n}",
+  "replace": "_gst_cross_apt_available() {\n  builtin command -v cross_apt_update\n}",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "Availability keeps the original literal command lookup binding and caller positional arguments."
+ },
+ {
+  "id": "lib.apt-update-refresh-cross-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "_gst_cross_apt_update() {\n  cross_apt_update \"$@\"\n}",
+  "replace": "_gst_cross_apt_update() {\n  \"cross_apt_update\" \"$@\"\n}",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "The cross-provider alias binds at its own original declaration phase."
+ },
+ {
+  "id": "lib.apt-update-refresh-system-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "_gst_system_apt_update() {\n  apt-get update \"$@\"\n}",
+  "replace": "_gst_system_apt_update() {\n  \"apt-get\" update \"$@\"\n}",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "The system apt alias retains its own caller phase and original prefix arguments."
+ },
+ {
+  "id": "lib.apt-update-marker-before-source",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "if ! IFS= read -r _gar_marker < \"${_gar_owner}\" || [ \"${_gar_marker}\" != '# ANT_APT_UPDATE_SOURCE_API=1' ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "An old or mismarked owner is rejected before it can execute initialization or replace SDK providers."
+ },
+ {
+  "id": "lib.apt-update-consumer-reset",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "unset -f apt_update_select\n  case \"$?\" in 0) ;; *) exit \"$?\" ;; esac",
+  "replace": ":\n  case \"$?\" in 0) ;; *) exit \"$?\" ;; esac",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "A partial marked owner cannot borrow an already defined helper and turn a cold import green."
+ },
+ {
+  "id": "lib.apt-update-consumer-owned-reset",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "unset -f apt_update_select\n  case \"$?\" in 0) ;; *) exit \"$?\" ;; esac",
+  "replace": "unset -f apt_update_select cross_apt_update\n  case \"$?\" in 0) ;; *) exit \"$?\" ;; esac",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "The consumer clears only its new helper and retains provided SDK updater functions."
+ },
+ {
+  "id": "lib.apt-update-consumer-unset-status",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "unset -f apt_update_select\n  case \"$?\" in 0) ;; *) exit \"$?\" ;; esac",
+  "replace": "unset -f apt_update_select\n  case \"$?\" in 0) ;; *) exit 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "Readonly helper reset failures remain failing process statuses rather than error-text-only warnings."
+ },
+ {
+  "id": "lib.apt-update-consumer-source-status",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "source \"${_gar_owner}\" --ant-source-apt-update-only\n  case \"$?\" in 0) ;; *) exit \"$?\" ;; esac",
+  "replace": "source \"${_gar_owner}\" --ant-source-apt-update-only\n  case \"$?\" in 0) ;; *) exit 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "A marked owner that returns23 after a partial export must stop with the same raw status."
+ },
+ {
+  "id": "lib.apt-update-consumer-source-mode",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "source \"${_gar_owner}\" --ant-source-apt-update-only",
+  "replace": "source \"${_gar_owner}\" --disabled-apt-helper-mode",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "The consumer requests the no-initialization API even when no previous loaded flag protects the SDK provider."
+ },
+ {
+  "id": "lib.apt-update-consumer-export",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "declare -F apt_update_select >/dev/null || { printf 'ERROR: cross-apt.sh helper source mode lacks apt_update_select\\n' >&2; exit 1; }",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "A marked file without the required export fails before any updater is invoked."
+ },
+ {
+  "id": "lib.apt-update-callee-owner-priority",
+  "target": "linux/scripts/03-media/build/gstreamer/common/pre-setup.sh",
+  "find": "_gar_owner=\"${_PRE_SETUP_DIR}/../../../../01-core/cross-apt.sh\"\n  if [ ! -f \"${_gar_owner}\" ]; then\n    _gar_owner=/opt/scripts/core/cross-apt.sh\n  fi",
+  "replace": "if [ -f /opt/scripts/core/cross-apt.sh ]; then\n    _gar_owner=/opt/scripts/core/cross-apt.sh\n  else\n    _gar_owner=\"${_PRE_SETUP_DIR}/../../../../01-core/cross-apt.sh\"\n  fi",
+  "test": "bash linux/scripts/tests/test-apt-update-selection.sh",
+  "why": "The current repository helper policy wins over an older SDK owner while the existing SDK cross-update provider remains registered."
+ }
+]

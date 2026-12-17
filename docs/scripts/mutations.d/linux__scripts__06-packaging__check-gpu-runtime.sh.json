@@ -1,0 +1,250 @@
+[
+ {
+  "id": "gpu-runtime.qnn-plugin-root-only-on-arm64",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  _plugin_ep_on_machine \"${probe}\" QNNEP aarch64 arm64 ORT_QNN_EP_ROOT \"QNN EP\" || return 0\n",
+  "replace": "",
+  "why": "an amd64 or riscv64 wrapper advertising a plugin it does not ship sends consumers to a missing library",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh"
+ },
+ {
+  "id": "gpu-runtime.plugin-ep-exports-read",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  if [ \"$(_gpur \"${probe}\" \"${k}_EXPORTS\")\" = 2 ]; then echo \"OK ${so} exports CreateEpFactories and ReleaseEpFactory\"\n",
+  "replace": "  if true; then echo \"OK ${so} exports CreateEpFactories and ReleaseEpFactory\"\n",
+  "why": "a shipped module that lost an entry point would register nothing; the verdict must count the exports",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh"
+ },
+ {
+  "id": "gpu-runtime.plugin-ep-root-only-on-rocm",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  case \"$(_gpur \"${probe}\" MGXEP_ROOT)\" in \"\"|\"<unset>\") ;; *) echo \"BAD a non-rocm image advertises ORT_AMDGPU_EP_ROOT='$(_gpur \"${probe}\" MGXEP_ROOT)'\" ;; esac\n",
+  "replace": "",
+  "why": "a default image advertising a plugin root it does not ship would send consumers to a missing library",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh"
+ },
+ {
+  "id": "gpu-runtime.rocm-roots-read",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "if [ \"$(_gpur \"${probe}\" \"${k}\")\" = /opt/rocm ]; then echo \"OK ${k}=/opt/rocm\"; else",
+  "replace": "if true; then echo \"OK ${k}=/opt/rocm\"; else",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "the published :latest-rocm shipped without ROCM_PATH and HIP_PATH; the verdict must read them"
+ },
+ {
+  "id": "gpu-runtime.hipcc-must-link",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "    ok) echo \"OK hipcc builds a HIP program for gfx1201\" ;;",
+  "replace": "    *) echo \"OK hipcc builds a HIP program for gfx1201\" ;;",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "without the roots the venv's hipcc compiled but could not link a HIP program"
+ },
+ {
+  "id": "gpu-runtime.hipcc-clang-root",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "    \"${root}\"/*) echo \"OK hipcc's clang is ${root}'s\" ;;",
+  "replace": "    *) echo \"OK hipcc's clang is ${root}'s\" ;;",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "a hipcc whose clang is not the image's /opt/rocm is a second ROCm on PATH"
+ },
+ {
+  "id": "gpu-runtime.non-rocm-roots",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "    \"\"|\"<unset><unset>\") echo \"OK no ROCm root is advertised\" ;;",
+  "replace": "    *) echo \"OK no ROCm root is advertised\" ;;",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "a cpu or nvidia image must advertise no ROCm root"
+ },
+ {
+  "id": "gpu-runtime.probe-ran",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  _gpur \"$1\" ENABLE | grep -q . || { echo \"BAD the GPU probe printed nothing; the container did not run it\"; return 0; }",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "an empty probe reads as an image without any GPU stack and would pass"
+ },
+ {
+  "id": "gpu-runtime.trt-version",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "if [ \"${got}\" = \"$(( m * 10000 + mm * 100 + pp ))\" ]; then",
+  "replace": "if [ -n \"${got}\" ]; then",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "the TensorRT the image loads must be TENSORRT_VERSION"
+ },
+ {
+  "id": "gpu-runtime.trt-runtime-only",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "if [ -z \"${bad//[[:space:]]/}\" ]; then echo \"OK only TensorRT's runtime .so files ship",
+  "replace": "if true; then echo \"OK only TensorRT's runtime .so files ship",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "the SLA names only the runtime .so files distributable; a header or dev link must fail"
+ },
+ {
+  "id": "gpu-runtime.trt-ep-shim",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "    $1 ~ /^libtensorrt/ {print; next}",
+  "replace": "    $1 ~ /^libtensorrt/ {next}",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "libtensorrt_shim.so is a dev-package file the runtime lacks; a plugin EP that needs it does not load"
+ },
+ {
+  "id": "gpu-runtime.trt-sdk-every-image",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  gpu_tensorrt_verdict \"$1\" \"$2\"\n  gpu_tensorrt_sdk_verdict \"$1\"\n",
+  "replace": "  gpu_tensorrt_verdict \"$1\" \"$2\"\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "the published :latest-nvidia has no ENABLE_TENSORRT and still shipped DeepStream's TensorRT headers; the SDK rule holds for every image"
+ },
+ {
+  "id": "gpu-runtime.trt-sdk-deepstream-dev-links",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": " /opt/nvidia/deepstream/tensorrt-*/lib/*.so; do",
+  "replace": "; do",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "DeepStream's TensorRT 10 prefix is where the published image carried its dev links"
+ },
+ {
+  "id": "gpu-runtime.trt-sdk-deepstream-headers",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "/usr/local/tensorrt /opt/nvidia \\( -name",
+  "replace": "/usr/local/tensorrt \\( -name",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "DeepStream's TensorRT 10 headers sat under /opt/nvidia, outside the dirs CON31's probe searched"
+ },
+ {
+  "id": "gpu-runtime.trt-sdk-tools-and-bindings",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "bad=\"$(_gpur \"$1\" TRTHDR; _gpur \"$1\" TRTDEV; _gpur \"$1\" TRTBIN; _gpur \"$1\" TRTPY)\"",
+  "replace": "bad=\"$(_gpur \"$1\" TRTHDR; _gpur \"$1\" TRTDEV)\"",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "trtexec and the Python binding are SDK parts the SLA does not name distributable"
+ },
+ {
+  "id": "gpu-runtime.cuda-plugin-exports-read",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  if [ \"$(_gpur \"${probe}\" CUDAEP_EXPORTS)\" = 2 ] && [ \"$(_gpur \"${probe}\" CUDAEP_BRIDGE)\" = 0 ]; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "the legacy CUDA EP carries the plugin's file name; only its exports tell the published :latest-nvidia from the plugin build"
+ },
+ {
+  "id": "gpu-runtime.cuda-plugin-wheel-registers",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  if [ \"$(_gpur \"${probe}\" ORTBUILD)\" = \"cuda-plugin-ep=1\" ]; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "a wheel built without the plugin registers nothing on import; Python consumers would find no CUDA EP"
+ },
+ {
+  "id": "gpu-runtime.no-in-tree-provider",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  _gpur_bad_each \"${probe}\" ORTINTREE \"an in-tree ORT provider ships: \" \" (the TensorRT and MIGraphX EPs are plugins)\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "a shipped in-tree TensorRT or MIGraphX EP is a second EP the plugin move removed"
+ },
+ {
+  "id": "gpu-runtime.trt-plugin-absent-without-tensorrt",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "    case \"$(_gpur \"${probe}\" TRTEP_SO)\" in \"\"|\"<absent>\") ;; *) echo \"BAD a plugin TensorRT EP ships without TensorRT: $(_gpur \"${probe}\" TRTEP_SO)\" ;; esac\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "a plugin that needs libnvinfer.so.11 in an image without it fails at the consumer's registration call"
+ },
+ {
+  "id": "intel-gpu.openvino-verdict-chain-runtime",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "    /opt/openvino/runtime/lib/intel64/*) echo \"OK the plugin OpenVINO EP loads",
+  "replace": "    */libopenvino.so*) echo \"OK the plugin OpenVINO EP loads",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the plugin must load the chain's OpenVINO, not a distro copy"
+ },
+ {
+  "id": "intel-gpu.openvino-verdict-runs",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  accel_openvino_plugin_verdict \"$1\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "an unwired verdict cannot fail"
+ },
+ {
+  "id": "gpu-runtime.ep-probe-absent-is-1",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  [ -f \"$2\" ] || { echo \"GPUR $1_SO <absent>\"; return 1; }\n",
+  "replace": "  [ -f \"$2\" ] || { echo \"GPUR $1_SO <absent>\"; return 0; }\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "the extra line after ep_probe must not run against a module that is not there"
+ },
+ {
+  "id": "gpu-runtime.provenance-probe-changed-lib",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "; else echo \"GPUR PROVCHANGED_${v} ${p}\"; fi",
+  "replace": "; fi",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a shipped library that differs from its recorded bytes must be reported"
+ },
+ {
+  "id": "gpu-runtime.provenance-probe-shipped-only",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "    [ \"${shipped}\" = yes ] || continue\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a replaced library is not the package's and must not be held to its hash"
+ },
+ {
+  "id": "gpu-runtime.provenance-probe-notice-hash",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "|| echo \"GPUR PROVNOTICE_${v} ${s}\"",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "an edited notice copy must be reported"
+ },
+ {
+  "id": "gpu-runtime.provenance-some-lib-ships",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "if [ \"${libs:-0}\" -gt 0 ]",
+  "replace": "if true",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a record none of whose libraries ship describes nothing in the image"
+ },
+ {
+  "id": "gpu-runtime.provenance-record-required",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "[ -n \"${row}\" ] || { echo \"BAD no ${v} provenance record under /usr/share/doc/kataglyphis-gpu-runtime\"; return 0; }",
+  "replace": "[ -n \"${row}\" ] || return 0",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "an enabled GPU stack without its record must fail"
+ },
+ {
+  "id": "gpu-runtime.provenance-off-stack-record",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "if [ -n \"${row}\" ]; then echo \"BAD an image without",
+  "replace": "if false; then echo \"BAD an image without",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a record of a stack the image does not enable is foreign"
+ },
+ {
+  "id": "gpu-runtime.provenance-judged",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  gpu_provenance_verdict \"$1\"\n}",
+  "replace": "}",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "the smoke gate must run the provenance verdict"
+ },
+ {
+  "id": "gpu-runtime.provenance-bad-each",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "    if [ -n \"${f}\" ]; then echo \"BAD $3${f}$4\"; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "each listed in-tree provider is a finding of its own"
+ },
+ {
+  "id": "gpu-runtime.verdict-deb-hashes-unchecked",
+  "target": "linux/scripts/06-packaging/check-gpu-runtime.sh",
+  "find": "  if [ \"${hashes:-0}\" -eq \"${pkgs:-0}\" ]; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a shipped record whose packages lack their .deb SHA-256 must fail the smoke gate"
+ }
+]

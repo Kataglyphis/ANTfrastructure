@@ -1,0 +1,162 @@
+[
+ {
+  "id": "mutations.changed-by-test-path",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "path == entry[\"target\"] or path in str(entry[\"test\"])",
+  "replace": "path == entry[\"target\"]",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k changed",
+  "why": "a commit that only weakened a test selected no mutation"
+ },
+ {
+  "id": "mutations.changed-uses-base",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "[\"git\", \"diff\", \"--name-only\", base + \"...HEAD\"]",
+  "replace": "[\"git\", \"diff\", \"--name-only\", \"origin/main...HEAD\"]",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k changed",
+  "why": "--base is the pre-push hook's push scope; ignoring it re-grades everything since main"
+ },
+ {
+  "id": "mutations.gate-shard-cannot-delegate",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "(delegate_webgpu and shard, ",
+  "replace": "(False, ",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "CI is the proof delegation points at; a delegating shard would shrink it silently"
+ },
+ {
+  "id": "mutations.push-diff-failure-is-fatal",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    if out.returncode != 0:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "an unreadable range reads as an empty diff, and an empty diff reads as nothing to prove"
+ },
+ {
+  "id": "mutations.push-range-shape",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "        if not _RANGE.fullmatch(spec):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "one ref alone is a tree diff against the working tree, not what the push adds"
+ },
+ {
+  "id": "mutations.push-selects-changed-recipes",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "        if any(_in_manifest(path, rel) for path in files):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "a new recipe on old code touches no target and no test, so it would wait for CI to bite"
+ },
+ {
+  "id": "mutations.push-selects-edited-recipes",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "if known.get(e[\"id\"]) != e}",
+  "replace": "if e[\"id\"] not in known}",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "an edited recipe proves a new mutant as much as an added one does"
+ },
+ {
+  "id": "mutations.push-webgpu-marker-only",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "r\"^# mutation-gate: needs a WebGPU adapter$\"",
+  "replace": "r\"\\bt_skip_unless_chrome\\b|\\bfindChrome\\(\"",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "Chrome suites run on the build host since the keyring fix; only a real WebGPU adapter is CI-only"
+ },
+ {
+  "id": "mutations.push-webgpu-marker-read",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "r\"^# mutation-gate: needs a WebGPU adapter$\"",
+  "replace": "r\"^# no suite carries this$\"",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "a WebGPU-adapter suite missed runs here and fails the push on a host without an adapter"
+ },
+ {
+  "id": "mutations.push-delegated-count",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    lines = [f\"  delegated {n} entr(ies) to CI, {why}: {cmd}\" for cmd, n in sorted(counts.items())]",
+  "replace": "    lines = []",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "a delegation without its count is coverage silently lost"
+ },
+ {
+  "id": "mutations.push-delegated-by-hand",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    lines.append('  by hand:",
+  "replace": "    str('  by hand:",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "the delegated proof must be runnable before CI answers"
+ },
+ {
+  "id": "mutations.push-whole-needs-every-entry",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    if proved == total:",
+  "replace": "    if proved == selected:",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "a push proving all it selected is still a sample of the manifest"
+ },
+ {
+  "id": "mutations.pwsh-test-named-on-a-host-without-it",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    _here, wanting = split_pwsh(entries, root, host_has_pwsh)\n    if wanting:\n        # The commit hook",
+  "replace": "    wanting: list[E] = []\n    if wanting:\n        # The commit hook",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "a recipe whose test starts pwsh exits 127 on a host without it, a vacuous bite the commit hook cannot tell from a weak test"
+ },
+ {
+  "id": "mutations.workspace-in-place-refusal",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "(in_place and workspace_root, ",
+  "replace": "(False, ",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.lane-marker-anchored",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "_LANE_MARKER = re.compile(r\"^# mutation-gate: runs on the Windows lane$\", re.MULTILINE)",
+  "replace": "_LANE_MARKER = re.compile(r\"# mutation-gate: runs on the Windows lane$\", re.MULTILINE)",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "an indented or quoted marker would send a suite off the Linux shards without the line that declares it"
+ },
+ {
+  "id": "mutations.lane-delegates-off-windows",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    if on_windows or not lane:",
+  "replace": "    if True:",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "a Linux shard that runs a Pester or Win32 suite fails it unmutated on every push"
+ },
+ {
+  "id": "mutations.lane-only-flag",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "    if windows_lane:\n        return lane, []",
+  "replace": "    if windows_lane:\n        return list(entries), []",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "the Windows job must prove only the lane's recipes, which the Linux shards skipped"
+ },
+ {
+  "id": "mutations.lane-flag-needs-windows",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "(windows_lane and not ON_WINDOWS, ",
+  "replace": "(False, ",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "--windows-lane on Linux would run Pester suites that skip there and fail every recipe"
+ },
+ {
+  "id": "mutations.push-fragment-change-selects",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "path.startswith(rel + \"/\")",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "a recipe added to a fragment on old code touches neither target nor test, so only this selects it"
+ },
+ {
+  "id": "mutations.push-legacy-base",
+  "target": "docs/scripts/mutation_push.py",
+  "find": "load_tree_at(root, base) if manifest == FRAGMENTS_REL else ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "the push that splits the manifest diffs against a base that has only the single file"
+ }
+]

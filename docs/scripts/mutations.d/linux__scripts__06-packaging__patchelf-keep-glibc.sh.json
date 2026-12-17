@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.amd-plugin-appimage-module-preservation",
+  "target": "linux/scripts/06-packaging/patchelf-keep-glibc.sh",
+  "find": "libonnxruntime*.so*|libmigraphx-ep.so)",
+  "replace": "libonnxruntime*.so*)",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "The opted-in AppImage wrapper must leave the AMD plugin bytes untouched."
+ },
+ {
+  "id": "lib.amd-plugin-appimage-opt-in-boundary",
+  "target": "linux/scripts/06-packaging/patchelf-keep-glibc.sh",
+  "find": "if [[ \"${keep_ort}\" == 1 ]]; then exit 0; fi",
+  "replace": "exit 0",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "Ordinary module patching must retain the original non-opt-in behavior."
+ },
+ {
+  "id": "packaging.immutable-helper-patcher-final-target",
+  "target": "linux/scripts/06-packaging/patchelf-keep-glibc.sh",
+  "find": "target=\"${!#}\"",
+  "replace": "target=\"$2\"",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "A patchelf flag value with a preserved name must not suppress an unrelated patch."
+ },
+ {
+  "id": "packaging.immutable-helper-patcher-literal-names",
+  "target": "linux/scripts/06-packaging/patchelf-keep-glibc.sh",
+  "find": "[[ $# -ge 2 && \"$2\" =~ ^[a-zA-Z0-9_.+\\ -]+$ && \"$2\" != . && \"$2\" != .. ]]",
+  "replace": "[[ $# -ge 2 ]]",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "Malformed or nonliteral preserved basenames must return the explicit usage status."
+ },
+ {
+  "id": "packaging.immutable-helper-patcher-raw-status",
+  "target": "linux/scripts/06-packaging/patchelf-keep-glibc.sh",
+  "find": "exec \"${KATAGLYPHIS_PATCHELF:-patchelf}\" \"$@\"",
+  "replace": "\"${KATAGLYPHIS_PATCHELF:-patchelf}\" \"$@\" || true",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "Unselected targets retain the real patchelf failure status."
+ }
+]

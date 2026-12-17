@@ -1,0 +1,47 @@
+[
+ {
+  "id": "lib.native-worker-tools-sdk-cache-key",
+  "target": ".github/actions/native-worker-test-tools/action.yml",
+  "find": "native-worker-sdk-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.sha256 }}",
+  "replace": "native-worker-sdk-${{ runner.os }}-${{ runner.arch }}",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "The reusable CI SDK cache key retains the exact archive checksum.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.native-worker-tools-cache-package",
+  "target": ".github/actions/native-worker-test-tools/action.yml",
+  "find": "sccache build-essential xz-utils",
+  "replace": "build-essential xz-utils",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "Bare source-CI setup explicitly installs the compiler cache prerequisite.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.native-worker-tools-ci-installer",
+  "target": ".github/actions/native-worker-test-tools/action.yml",
+  "find": "        bash linux/scripts/ensure-native-worker-test-tools.sh \"${RUNNER_TEMP}/native-worker-sdk\"",
+  "replace": "        : native installer omitted",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "The composite action executes the required shared tool setup instead of merely naming its path.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.native-worker-tools-ci-path",
+  "target": ".github/actions/native-worker-test-tools/action.yml",
+  "find": "        echo \"${RUNNER_TEMP}/native-worker-sdk/flutter/bin/cache/dart-sdk/bin\" >> \"${GITHUB_PATH}\"",
+  "replace": "        : Dart path omitted",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "Subsequent CI test steps require the retained Dart directory on PATH.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.native-worker-tools-ci-pin",
+  "target": ".github/actions/native-worker-test-tools/action.yml",
+  "find": "        flutter_resolve_pin",
+  "replace": "        : pin resolution omitted",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "SDK cache identity and installer selection require canonical pin resolution.",
+  "timeout": 30
+ }
+]

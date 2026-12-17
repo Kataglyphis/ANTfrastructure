@@ -1,0 +1,50 @@
+[
+ {
+  "id": "host.image-inventory-line-tag-one-field",
+  "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
+  "find": "(?<tag>[^|]*)",
+  "replace": "(?<tag>.*)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.StevedoreImageInventory.Tests.ps1 -ResultFile logs/test-results/host-image-inventory-mutation.json",
+  "why": "a line with an extra leading field must be refused, not read with a merged tag"
+ },
+ {
+  "id": "host.image-inventory-line-size-one-field",
+  "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
+  "find": "(?<size>[^|]*)",
+  "replace": "(?<size>.*)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.StevedoreImageInventory.Tests.ps1 -ResultFile logs/test-results/host-image-inventory-mutation.json",
+  "why": "a line with an extra field after the size must be refused"
+ },
+ {
+  "id": "host.image-inventory-line-time-last-field",
+  "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
+  "find": ":\\d{2})[^|]*)$",
+  "replace": ":\\d{2}).*)$",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.StevedoreImageInventory.Tests.ps1 -ResultFile logs/test-results/host-image-inventory-mutation.json",
+  "why": "a line with an extra field after the creation time must be refused"
+ },
+ {
+  "id": "host.image-inventory-line-full-id",
+  "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
+  "find": "[0-9a-f]{64})",
+  "replace": "[0-9a-f]{63,64})",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.StevedoreImageInventory.Tests.ps1 -ResultFile logs/test-results/host-image-inventory-mutation.json",
+  "why": "Clear-DiskSpace binds the full image ID, so a short one must be refused"
+ },
+ {
+  "id": "host.image-inventory-line-case-sensitive",
+  "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
+  "find": "$Line -cnotmatch",
+  "replace": "$Line -notmatch",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.StevedoreImageInventory.Tests.ps1 -ResultFile logs/test-results/host-image-inventory-mutation.json",
+  "why": "nerdctl prints a lower-case ID, so an upper-case one is not its output"
+ },
+ {
+  "id": "host.image-inventory-line-stamp-shape",
+  "target": "windows/scripts/host/Get-StevedoreImageInventory.ps1",
+  "find": "(?<stamp>\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})",
+  "replace": "(?<stamp>.*?)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.StevedoreImageInventory.Tests.ps1 -ResultFile logs/test-results/host-image-inventory-mutation.json",
+  "why": "a missing creation time must be refused with the line, not by a DateTime parse error"
+ }
+]

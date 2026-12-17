@@ -1,0 +1,98 @@
+[
+ {
+  "id": "dockerfile-lint.step-labels-lint-runs-the-gate",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  python3 linux/scripts/verify_dockerfile_step_labels.py \"${CHAIN_DOCKERFILES[@]}\" || FAILED=1\n",
+  "replace": "  true\n",
+  "test": "bash linux/scripts/tests/test-dockerfile-step-labels.sh",
+  "why": "the step-label gate would exist and never run"
+ },
+ {
+  "id": "dockerfile-lint.env-order-not-wired",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "python3 linux/scripts/verify_dockerfile_env_order.py \"${DOCKERFILES[@]}\" || FAILED=1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "copy-media-payloads.sh was written and never invoked for months; a gate nothing calls is that defect again"
+ },
+ {
+  "id": "dockerfile-lint.empty-root-scope-is-an-error",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "[ \"${#DOCKERFILES[@]}\" -gt 0 ] || err \"No Dockerfiles found to lint under ${SCAN_ROOT}.\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "a consumer with no Dockerfile must be told so; falling through leaves the reader a verdict that names no tree and covered no file"
+ },
+ {
+  "id": "dockerfile-lint.consumer-config-wins",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "[ -f \"${SCAN_ROOT}/.hadolint.yaml\" ] && HADOLINT_CONFIG=\"${SCAN_ROOT}/.hadolint.yaml\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "this repo's waivers say nothing about a Dockerfile it never wrote; grading a consumer by them silently drops every rule the hub ignores for its own build-layer reasons"
+ },
+ {
+  "id": "dockerfile-lint.image-env-lint-wired",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "python3 linux/scripts/verify_image_env.py --dockerfile \"${DOCKERFILES[@]}\" || FAILED=1",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-image-env.sh",
+  "why": "lint-dockerfiles.sh runs the static pass"
+ },
+ {
+  "id": "dockerfile-lint.scope-init-entry",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": ". \"${CORE_DIR}/lint-scope-init.sh\" || exit 1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-lint-scope-init.sh",
+  "why": "each lint driver initializes the selected consumer scope and remaining arguments"
+ },
+ {
+  "id": "dockerfile-lint.staged-selects",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  staged_dockerfiles \"${STAGED_LIST}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k select",
+  "why": "without the selection every commit lints the whole set, the cost the hook's budget refuses"
+ },
+ {
+  "id": "dockerfile-lint.staged-only-staged",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "    if [ -n \"${staged[${df}]:-}\" ]; then keep+=(\"${df}\"); fi",
+  "replace": "    keep+=(\"${df}\")",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k select",
+  "why": "a commit without a Dockerfile must pay nothing, and one with a Dockerfile only for it"
+ },
+ {
+  "id": "dockerfile-lint.staged-input-lints-all",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  for df in \"${GATE_INPUTS[@]}\"; do [ -z \"${staged[${df}]:-}\" ] || return 0; done",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k inputs",
+  "why": "a rule-policy or hadolint-pin change moves every Dockerfile's verdict"
+ },
+ {
+  "id": "dockerfile-lint.staged-pin-is-input",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "linux/scripts/verify_dockerfile_step_labels.py linux/scripts/01-core/tool-pins.env",
+  "replace": "linux/scripts/verify_dockerfile_step_labels.py",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k inputs",
+  "why": "a hadolint bump lives in tool-pins.env and can add findings to Dockerfiles nobody staged"
+ },
+ {
+  "id": "dockerfile-lint.staged-refuses-root",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  { [ \"$#\" -eq 2 ] && [ \"${LINT_ROOT_GIVEN}\" -eq 0 ]; } || err",
+  "replace": "  true || err",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k verdict",
+  "why": "the staged paths are the hub's; under a consumer root they would select nothing and pass"
+ },
+ {
+  "id": "dockerfile-lint.staged-unreadable-fails",
+  "target": "linux/scripts/lint-dockerfiles.sh",
+  "find": "  [ -r \"$2\" ] || err \"--staged: cannot read $2\"",
+  "replace": "  true",
+  "test": "bash linux/scripts/tests/test-lint-dockerfiles-staged.sh -k verdict",
+  "why": "a list that cannot be read reads as a commit with no Dockerfile and passes"
+ }
+]

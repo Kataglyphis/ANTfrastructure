@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.uv-image-module-provenance",
+  "target": "linux/scripts/01-core/verify-uv-image-modules.py",
+  "find": "        if not path.is_relative_to(root):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-uv-image-overlay.sh",
+  "why": "an overlay must not shadow the image's required runtime modules"
+ }
+]

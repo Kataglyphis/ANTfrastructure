@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.renovate-staged-rollback-head",
+  "target": "linux/scripts/renovate-tree.sh",
+  "find": "checkout --quiet HEAD -- \"${pth}\"",
+  "replace": "checkout --quiet -- \"${pth}\"",
+  "test": "bash linux/scripts/tests/test-renovate-collateral.sh",
+  "why": "Both staged deletion and staged modification must restore original HEAD bytes and clear the index, rather than restore tool output from the index."
+ },
+ {
+  "id": "renovate.driver-windows-git-after-initialization",
+  "target": "linux/scripts/renovate-tree.sh",
+  "find": "    win_target=\"$(antfrastructure_renovate_windows_git_root \"${TARGET}\")\" || return 0",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-default.sh",
+  "why": "a Windows-authored checkout must keep Windows Git after initialization removes the last missing-submodule signal"
+ }
+]

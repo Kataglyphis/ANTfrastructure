@@ -1,0 +1,298 @@
+[
+ {
+  "id": "packaging.flatpak-cmake-install-stages-container-native",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  local stage_root=\"${flatpak_work}/cmake-install\"",
+  "replace": "  local stage_root=\"${out_dir}/flatpak\"",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "out_dir is routinely the build directory on a mounted workspace, and everything flatpak touches needs fchmod, which a bind mount refuses"
+ },
+ {
+  "id": "packaging.flatpak-cmake-install-ostree-is-the-verdict",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  if ! ostree --repo=\"$repo_dir\" refs 2>/dev/null | grep -q \"^app/${app_id}/\"; then",
+  "replace": "  if [ \"$fb_rc\" -ne 0 ]; then",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "flatpak-builder can export the app completely and still fail in Pruning cache, and can exit 0 having committed nothing; the exit code is not the verdict. Pinned on the shared helper both flatpak packagers call"
+ },
+ {
+  "id": "packaging.flatpak-cmake-install-missing-binary-is-fatal",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  if [[ ! -x \"${source_dir}/app/bin/${project_name}\" ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "an app committed with a command that is not in the bundle fails on a user machine instead of in CI"
+ },
+ {
+  "id": "packaging.flatpak-cmake-install-asserts-the-artifact",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  app_packaging_assert_artifact \"${out_dir}/${out_name}\"",
+  "replace": "  echo \"Created: ${out_dir}/${out_name}\"",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "convention 3 of this file: an unconditional Created: line is how a packaging step reported success with no file on disk"
+ },
+ {
+  "id": "packaging.flatpak-cmake-install-renames-to-the-app-id",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  app_packaging_rename_installed_file \"${source_dir}/app/share/applications\" \\",
+  "replace": "  true \"${source_dir}/app/share/applications\" \\",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "CMake installs name after the project; flatpak resolves by app id, and a .desktop under the wrong name is an unlaunchable app"
+ },
+ {
+  "id": "packaging.flatpak-tool-check-requires-ostree",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  for _t in flatpak flatpak-builder ostree; do",
+  "replace": "  for _t in flatpak flatpak-builder; do",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "ostree is the VERDICT both flatpak packagers ask, and Debian's and Ubuntu's flatpak package depends on libostree rather than on the CLI -- without it in the check, a box with both declared tools present fails at `ostree refs` over an export that succeeded, which is the measurement that kept a consumer on a local copy of this check"
+ },
+ {
+  "id": "packaging.flatpak-tool-check-names-the-reason",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "    echo \"Error: ${_t} not found. Install '${_t}' to build Flatpak bundles: ${_why}.\" >&2",
+  "replace": "    echo \"Error: ${_t} not found.\" >&2",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "the tool name alone names no package to install and does not say what the packaging step wanted it for; for ostree that sentence IS the fix, because nothing about a flatpak build suggests a separate CLI"
+ },
+ {
+  "id": "packaging.flatpak-tool-check-reports-every-missing-tool",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "    _missing=1",
+  "replace": "    return 1",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "one apt-get installs all three, so a check that stops at the first missing tool costs a second round trip to discover the next"
+ },
+ {
+  "id": "packaging.flatpak-runtime-skips-installed-refs",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "    if flatpak info --user \"$_ref\" >/dev/null 2>&1 \\\n       || flatpak info --system \"$_ref\" >/dev/null 2>&1; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "a ref is 1-2 GB, and reinstalling one the machine already has system-wide creates a second copy"
+ },
+ {
+  "id": "packaging.flatpak-runtime-user-install-falls-back-to-system",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "      flatpak --user install -y --noninteractive flathub \"$_ref\" \\\n        || flatpak --system install -y --noninteractive flathub \"$_ref\" \\\n        || return 1",
+  "replace": "      flatpak --user install -y --noninteractive flathub \"$_ref\" \\\n        || return 1",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "an unprivileged user cannot always write the user installation either; without the fallback the runtime is simply absent"
+ },
+ {
+  "id": "packaging.flatpak-runtime-install-failure-is-fatal",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "        || flatpak --system install -y --noninteractive flathub \"$_ref\" \\\n        || return 1",
+  "replace": "        || flatpak --system install -y --noninteractive flathub \"$_ref\" \\\n        || true",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "a missing runtime surfaces as a flatpak-builder manifest error much later, naming nothing the caller can act on"
+ },
+ {
+  "id": "packaging.bundle-dir-knob",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  echo \"${APP_PACKAGING_BUNDLE_DIR:-build/linux/${matrix_arch}/release/bundle}\"",
+  "replace": "  echo \"build/linux/${matrix_arch}/release/bundle\"",
+  "test": "bash linux/scripts/tests/test-package-archive.sh",
+  "why": "without the knob every packager reads Flutter's bundle path, which a cargo project does not have"
+ },
+ {
+  "id": "packaging.icon-size-reads-header",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "    printf '%sx%s' \"$w\" \"$h\"",
+  "replace": "    printf '512x512'",
+  "test": "bash linux/scripts/tests/test-package-archive.sh",
+  "why": "a 128x128 logo filed under hicolor/512x512 is the wrong-size icon flatpak export and desktop shells scale or reject"
+ },
+ {
+  "id": "packaging.desktop-file-from-project",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "    app_packaging_adapt_desktop_file \"$APP_PACKAGING_DESKTOP_FILE\" \"$file_path\" \"$exec_name\" \"$icon_name\"\n    return\n",
+  "replace": "    true\n",
+  "test": "bash linux/scripts/tests/test-package-archive.sh",
+  "why": "--desktop-file was checked and never read; the project's Name, Terminal and Categories must reach the package"
+ },
+ {
+  "id": "packaging.out-dir-knob",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  out_dir=\"${APP_PACKAGING_OUT_DIR:-out}\"",
+  "replace": "  out_dir=\"out\"",
+  "test": "bash linux/scripts/tests/test-package-archive.sh",
+  "why": "package_archive.sh's artifacts go to --archive-dir, which its lane uploads; a hard-coded out/ is a directory nobody uploads"
+ },
+ {
+  "id": "package.bundle-renderer-failure",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "    appimage) _app_packaging_bundle_appimage ;;",
+  "replace": "    appimage) _app_packaging_bundle_appimage || true ;;",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "Renderer failures must propagate without suppressing errexit inside the renderer."
+ },
+ {
+  "id": "package.bundle-artifact-verdict",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  app_packaging_assert_artifact \"$artifact\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "All three format entry points must reject missing or empty artifacts."
+ },
+ {
+  "id": "package.bundle-facts-scope",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  local bundle_dir version package_name binary_name app_id icon_file icon_name out_dir artifact",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "Shared bundle facts must remain local to each packaging invocation."
+ },
+ {
+  "id": "package.bundle-supported-architecture",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "    amd64|arm64) \"$mapper\" \"$raw\" ;;",
+  "replace": "    amd64|arm64|riscv64) \"$mapper\" \"$raw\" ;;",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "Shared architecture mapping must retain the supported-format architecture set."
+ },
+ {
+  "id": "package.bundle-desktop-icon",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  cp \"$icon\" \"$7\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "Packaged icon must preserve source bytes."
+ },
+ {
+  "id": "package.bundle-hidden-files",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  cp -a \"$source/.\" \"$destination/\"",
+  "replace": "  cp -a \"$source/\"* \"$destination/\"",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "Shared bundle staging must retain hidden files as well as symlinks and executable payloads."
+ },
+ {
+  "id": "lib.deb-control-empty-homepage",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "if [ \"$#\" -gt 8 ]; then",
+  "replace": "if [ -n \"${9:-}\" ]; then",
+  "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
+  "why": "Python bundles retain an explicitly empty Homepage field while native bundles omit the optional field entirely."
+ },
+ {
+  "id": "lib.deb-control-required-fields",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "\\nPriority: optional\\n",
+  "replace": "\\n",
+  "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
+  "why": "Both Debian control renderers must retain every required metadata line and exact control bytes."
+ },
+ {
+  "id": "packaging.project-license-companion",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "source \"${_APP_PACKAGING_DIR}/app-packaging-license.sh\" || return $?",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "Copied packaging library must fail if its license companion is missing."
+ },
+ {
+  "id": "package.desktop-icon-requires-png",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  if [[ ! -r \"$icon\" || ! -s \"$icon\" ]] || [[ \"$(head -c 16 \"$icon\" | od -An -tx1 | tr -d ' \\n')\" != '89504e470d0a1a0a0000000d49484452' ]] || [[ \"$(tail -c 12 \"$icon\" | od -An -tx1 | tr -d ' \\n')\" != '0000000049454e44ae426082' ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "Missing, corrupt and truncated project icons must fail."
+ },
+ {
+  "id": "package.desktop-icon-valid-dimensions",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  [[ \"$dimensions\" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || { echo \"Error: project icon has invalid dimensions: $icon\" >&2; return 1; }",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-app-packaging-bundle-facts.sh",
+  "why": "An icon with zero dimensions must fail."
+ },
+ {
+  "id": "packaging.native-deb-gzip",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "dpkg-deb --root-owner-group -Zgzip --build \"$deb_root\"",
+  "replace": "dpkg-deb --root-owner-group --build \"$deb_root\"",
+  "test": "bash linux/scripts/tests/test-package-archive.sh",
+  "why": "A real native DEB must retain gzip control and payload archives for older dpkg."
+ },
+ {
+  "id": "packaging.bundle-tar-prepares-workspace",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  app_packaging_prepare_workspace \"$matrix_arch\"\n  app_packaging_package_bundle_outputs_tar \"$bundle_source_dir\"",
+  "replace": "  app_packaging_package_bundle_outputs_tar \"$bundle_source_dir\"",
+  "test": "bash linux/scripts/tests/test-app-packaging-api.sh",
+  "why": "a stale obj tree and hosted pub cache from an earlier arch leak into the next package"
+ },
+ {
+  "id": "packaging.apk-tar-source",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "\"build/app/outputs/flutter-apk\"",
+  "replace": "\"build/app/outputs/apk\"",
+  "test": "bash linux/scripts/tests/test-app-packaging-api.sh",
+  "why": "flutter build apk writes build/app/outputs/flutter-apk; any other path packages nothing"
+ },
+ {
+  "id": "packaging.runtime-dbus-for-flatpak",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "    dbus-run-session -- \"$@\"\n",
+  "replace": "    \"$@\"\n",
+  "test": "bash linux/scripts/tests/test-app-packaging-api.sh",
+  "why": "flatpak-builder needs a session bus, which a CI container does not start"
+ },
+ {
+  "id": "lib.app-packaging-declared-dispatch",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "  binary_name=\"$(app_packaging_detect_bundle_binary \"$bundle_dir\")\"",
+  "replace": "  binary_name=aaa-helper",
+  "test": "bash linux/scripts/tests/test-app-packaging-entrypoint.sh",
+  "why": "Declared application selection must reach real rendered launcher targets; stub builders do not prove compression, installation or GPU execution."
+ },
+ {
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "test": "bash linux/scripts/tests/test-app-packaging-entrypoint.sh",
+  "why": "Copied packaging libraries must import the canonical executable selector and require its export before rendering; no package or GPU acceptance is established.",
+  "id": "lib.app-packaging-entrypoint-required-import",
+  "find": "source \"${_APP_PACKAGING_DIR}/app-packaging-entrypoint.sh\" || return $?\n",
+  "replace": ":\n"
+ },
+ {
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "test": "bash linux/scripts/tests/test-app-packaging-entrypoint.sh",
+  "why": "Copied packaging libraries must import the canonical executable selector and require its export before rendering; no package or GPU acceptance is established.",
+  "id": "lib.app-packaging-entrypoint-required-export",
+  "find": "declare -F app_packaging_detect_bundle_binary >/dev/null || { echo 'Error: app-packaging-entrypoint.sh lacks app_packaging_detect_bundle_binary' >&2; return 1; }\n",
+  "replace": ":\n"
+ },
+ {
+  "id": "packaging.bundle-tar-selected-tree",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "app_packaging_package_bundle_outputs_tar \"$bundle_source_dir\" \"$app_name\" \"$matrix_arch\"",
+  "replace": "app_packaging_package_bundle_outputs_tar \"build/linux/${matrix_arch}/release/bundle\" \"$app_name\" \"$matrix_arch\"",
+  "test": "bash linux/scripts/tests/test-app-packaging-api.sh",
+  "why": "The TAR must carry the selected relocated tree and its original ORT notices, including paths with spaces."
+ },
+ {
+  "id": "packaging.bundle-tar-resolver-status",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "bundle_source_dir=\"$(app_packaging_detect_bundle_dir \"$matrix_arch\")\" || return $?",
+  "replace": "bundle_source_dir=\"$(app_packaging_detect_bundle_dir \"$matrix_arch\")\"",
+  "test": "bash linux/scripts/tests/test-app-packaging-api.sh",
+  "why": "A resolver error must retain its raw status before staging or archive creation."
+ },
+ {
+  "id": "packaging.bundle-tar-resolver-arch",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "bundle_source_dir=\"$(app_packaging_detect_bundle_dir \"$matrix_arch\")\"",
+  "replace": "bundle_source_dir=\"$(app_packaging_detect_bundle_dir)\"",
+  "test": "bash linux/scripts/tests/test-app-packaging-api.sh",
+  "why": "The shared resolver must receive the requested architecture for default bundle selection."
+ },
+ {
+  "id": "packaging.bundle-tar-empty-selection",
+  "target": "linux/scripts/lib/app-packaging.sh",
+  "find": "${APP_PACKAGING_BUNDLE_DIR:-build/linux/${matrix_arch}/release/bundle}",
+  "replace": "${APP_PACKAGING_BUNDLE_DIR-build/linux/${matrix_arch}/release/bundle}",
+  "test": "bash linux/scripts/tests/test-app-packaging-api.sh",
+  "why": "An empty override retains the documented default Flutter tree rather than becoming an empty path."
+ }
+]

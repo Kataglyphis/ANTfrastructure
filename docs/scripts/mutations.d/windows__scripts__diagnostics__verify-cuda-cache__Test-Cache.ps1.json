@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.cuda-probe-nonce-in-code",
+  "target": "windows/scripts/diagnostics/verify-cuda-cache/Test-Cache.ps1",
+  "find": "(\"__device__ const char cachetest_nonce[] = `\"$nonce`\";`n\" + ",
+  "replace": "(\"// nonce: $nonce`n\" + ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Diagnostics.CudaCacheProbe.Tests.ps1 -ResultFile logs/code-quality/cuda-probe-mutation.json",
+  "why": "a comment nonce is stripped by preprocessing, so a warm cache hits twice and the probe proves no write"
+ },
+ {
+  "id": "lib.cuda-probe-requires-miss",
+  "target": "windows/scripts/diagnostics/verify-cuda-cache/Test-Cache.ps1",
+  "find": "if ($misses -lt 1) { throw 'NO CACHE MISS on the nonce compile - the probe did not reach sccache' }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Diagnostics.CudaCacheProbe.Tests.ps1 -ResultFile logs/code-quality/cuda-probe-mutation.json",
+  "why": "without the miss check two warm hits pass and the write path goes unproven"
+ }
+]

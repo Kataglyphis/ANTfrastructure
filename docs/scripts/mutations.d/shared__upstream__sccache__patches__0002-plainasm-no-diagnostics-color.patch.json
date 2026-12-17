@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sccache.hub-plain-asm-no-color",
+  "target": "shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch",
+  "find": "ColorMode::Auto => parsed_args.language != Language::Assembler,",
+  "replace": "ColorMode::Auto => true,",
+  "test": "bash linux/scripts/tests/test-sccache-hub-build.sh",
+  "why": "clang leaves the colour flag unused on a plain .s, and emcc's -Werror system libraries then fail"
+ }
+]

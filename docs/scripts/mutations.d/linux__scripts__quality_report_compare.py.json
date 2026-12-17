@@ -1,0 +1,42 @@
+[
+ {
+  "id": "quality-report.comparison-removed",
+  "target": "linux/scripts/quality_report_compare.py",
+  "find": "        before = (baseline or {}).get(metric.name)\n",
+  "replace": "        before = None\n",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k Grading",
+  "why": "a record must be graded against its baseline"
+ },
+ {
+  "id": "quality-report.direction-inverted",
+  "target": "linux/scripts/quality_report_compare.py",
+  "find": "    worse = now > old if metric.better == LOWER else now < old",
+  "replace": "    worse = now < old if metric.better == LOWER else now > old",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k Grading",
+  "why": "a lower-is-better metric that rises must regress"
+ },
+ {
+  "id": "quality-report.incomplete-as-ok",
+  "target": "linux/scripts/quality_report_compare.py",
+  "find": "            return \"incomplete\"",
+  "replace": "            return \"ok\"",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k Grading",
+  "why": "a failed collector must make the verdict incomplete, never ok"
+ },
+ {
+  "id": "quality-report.set-as-count",
+  "target": "linux/scripts/quality_report_compare.py",
+  "find": "    if metric.members is not None and isinstance(members, list):",
+  "replace": "    if metric.members is None and isinstance(members, list):",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k Grading",
+  "why": "a new set member must regress even when the count holds"
+ },
+ {
+  "id": "quality-report.queue-left-empty",
+  "target": "linux/scripts/quality_report_compare.py",
+  "find": "        items = sorted(metric.items, key=lambda i: (-i.weight, i.path, i.line))[:QUEUE_DEPTH]",
+  "replace": "        items = []",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k Grading",
+  "why": "a nonzero lower-is-better metric must queue its located items"
+ }
+]

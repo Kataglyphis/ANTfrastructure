@@ -1,0 +1,50 @@
+[
+ {
+  "id": "stdout-returns.unconsumed-not-a-finding",
+  "target": "linux/scripts/verify_stdout_returns.py",
+  "find": "        if name not in consumed or STDOUT_LOGGERS.match(name + \" \"):",
+  "replace": "        if STDOUT_LOGGERS.match(name + \" \"):",
+  "test": "bash linux/scripts/tests/test-stdout-returns.sh",
+  "why": "only a function whose stdout is someone's return value can leak a log line into it"
+ },
+ {
+  "id": "stdout-returns.redirect-is-the-fix",
+  "target": "linux/scripts/verify_stdout_returns.py",
+  "find": "if STDOUT_LOGGERS.match(line) and \">&2\" not in line:",
+  "replace": "if STDOUT_LOGGERS.match(line):",
+  "test": "bash linux/scripts/tests/test-stdout-returns.sh",
+  "why": "a logger already redirected to fd 2 must not be reported"
+ },
+ {
+  "id": "stdout-returns.command-position",
+  "target": "linux/scripts/verify_stdout_returns.py",
+  "find": "STDOUT_LOGGERS = re.compile(r\"^\\s*(log|info)\\s\")",
+  "replace": "STDOUT_LOGGERS = re.compile(r\"(log|info)\\s\")",
+  "test": "bash linux/scripts/tests/test-stdout-returns.sh",
+  "why": "the logger must OPEN the line; matching mid-line flags every message that mentions a log"
+ },
+ {
+  "id": "stdout-returns.verdict-not-discarded",
+  "target": "linux/scripts/verify_stdout_returns.py",
+  "find": "    return 1\n",
+  "replace": "    return 0\n",
+  "test": "bash linux/scripts/tests/test-stdout-returns.sh",
+  "why": "printing the findings is not enough; the gate must exit non-zero"
+ },
+ {
+  "id": "stdout-returns.root-argument-is-the-tree",
+  "target": "linux/scripts/verify_stdout_returns.py",
+  "find": "        root = Path(gate_scope.resolve_root(args.root, str(ROOT)))",
+  "replace": "        root = ROOT",
+  "test": "bash linux/scripts/tests/test-stdout-returns.sh",
+  "why": "the argument is the only thing that puts a consumer's tree in front of this gate; ignoring it grades ANTfrastructure -- which is clean and frozen -- and reports that verdict as the consumer's, which is a green run over a tree nobody looked at"
+ },
+ {
+  "id": "stdout-returns.one-line-function-body",
+  "target": "linux/scripts/verify_stdout_returns.py",
+  "find": "(?:([^\\n]*)\\}[ \\t]*$|(.*?)^\\})",
+  "replace": "(?:()(?!)|(.*?)^\\})",
+  "test": "bash linux/scripts/tests/test-stdout-returns.sh",
+  "why": "a one-line function read to the next column-0 brace takes a later function's log lines as its own"
+ }
+]

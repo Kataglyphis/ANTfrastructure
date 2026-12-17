@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -22,6 +23,9 @@ from compiler_plan_profile import (
     validate_input_changes,
     validate_patch_binding,
 )
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import load_source
 
 if TYPE_CHECKING:
     from proof_types import Json
@@ -98,7 +102,7 @@ comparison = {'status':('reviewed-GNU-closure-equal-LLVM-closure-intentionally-c
               'scope':'Byte comparisons establish cache-key boundaries only. Actual cache results are required from the new canonical solve.'}
 if args.profile == unique.NAME:
     comparison['status'] = 'reviewed-GNU-closure-equal-exact-GNU-UNIQUE-lineage-only'
-registry = json.loads((source / 'docs/scripts/mutations.json').read_text())
+registry = load_source(str(source))
 production = ['linux/scripts/02-toolchain/llvm.sh', 'linux/scripts/02-toolchain/llvm-cross.sh', 'linux/scripts/06-packaging/smoke-toolchain.sh']
 cache_note = 'Measure actual GNU/LLVM/Rust/Python cache behavior; input equality is not a cache hit and new LLVM backends intentionally rekey the LLVM RUN.'
 if args.profile == unique.NAME:

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.llguidance-lock-apply-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock.sh",
+  "find": "|| err \"cannot apply llguidance's lock bumps to $1\"",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "A lock the patch does not fit must stop the Linux build."
+ },
+ {
+  "id": "lib.genai-llguidance-crates-fetch",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock.sh",
+  "find": "(cd \"$1\" && CARGO_HOME=\"${home}\" \"${GENAI_CARGO:-cargo}\" fetch --locked)",
+  "replace": "(cd \"$1\" && CARGO_HOME=\"${home}\" true)",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "the build downloads only what it compiles, so without the fetch cargo metadata --offline fails on the crates it skipped"
+ },
+ {
+  "id": "lib.genai-llguidance-crates-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock.sh",
+  "find": "    || failed=\"cannot stage the licence texts of llguidance's crates from $1 into ${dest}\"",
+  "replace": "    || true",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "a crate without a licence text or with an unreviewed AND expression must stop the GenAI stage, not ship a partial inventory"
+ }
+]

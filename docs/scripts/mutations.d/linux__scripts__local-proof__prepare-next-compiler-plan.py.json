@@ -1,0 +1,98 @@
+[
+ {
+  "id": "compiler-llvm-tools.plan-required-transport-review",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "transport_review = reviewed_transport(source, args.profile)",
+  "replace": "transport_review = None",
+  "test": "bash linux/scripts/tests/test-compiler-plan-profile.sh",
+  "why": "Native planning must execute the pinned transport review before accepting control changes."
+ },
+ {
+  "id": "compiler-llvm-tools.plan-required-control-review",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "control_changes = storage_changes(source, audit['files_sha256'], transport_review)",
+  "replace": "control_changes = {}",
+  "test": "bash linux/scripts/tests/test-compiler-plan-profile.sh",
+  "why": "The planner must execute all storage-control checks before recording current hashes."
+ },
+ {
+  "id": "compiler-llvm-tools.plan-required-input-review",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "validate_input_changes(differences, args.profile, transport_review)",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-compiler-plan-profile.sh",
+  "why": "The planner must reject additional source deltas rather than merely report them."
+ },
+ {
+  "id": "compiler-llvm-tools.plan-GNU-closure-unchanged",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "assert gnu_mounts and set(gnu_mounts) <= unchanged.keys()",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-compiler-plan-profile.sh",
+  "why": "A changed transport or any other changed input cannot be advertised as an unchanged GNU mount."
+ },
+ {
+  "id": "compiler-llvm-tools.plan-manager-storage-flags",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "assert all(name not in manager for name in audit['manager_keys_unset'])",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-compiler-plan-profile.sh",
+  "why": "Ambient storage flags remain refused in the new profile."
+ },
+ {
+  "id": "compiler-llvm-tools.plan-reserve-floor",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "assert old['required_bytes'] == 193273528320",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-compiler-plan-profile.sh",
+  "why": "An unexpected predecessor disk-floor contract must refuse rather than be silently normalized."
+ },
+ {
+  "id": "compiler-llvm-tools.plan-publication-refusal",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "assert '--push' not in command and command[-1] == str(compiler_output / 'logs')",
+  "replace": "assert command[-1] == str(compiler_output / 'logs')",
+  "test": "bash linux/scripts/tests/test-compiler-plan-profile.sh",
+  "why": "Plan preparation must not emit a publishing command with a false publication verdict."
+ },
+ {
+  "id": "compiler-llvm-tools.plan-honest-control-verdict",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "source_control_files_equal_previous_audit=not control_changes",
+  "replace": "source_control_files_equal_previous_audit=True",
+  "test": "bash linux/scripts/tests/test-compiler-plan-profile.sh",
+  "why": "The audit must record the reviewed control change instead of laundering it as equality."
+ },
+ {
+  "id": "compiler-llvm-tools.plan-default-profile-stable",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "choices=PROFILES, default='clang-wrapper-repair'",
+  "replace": "choices=PROFILES, default='native-amdgpu'",
+  "test": "bash linux/scripts/tests/test-compiler-plan-profile.sh",
+  "why": "The additional profile remains an explicit opt-in and preserves default callers."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-planner-patch-call",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "validate_patch_binding(source, head, args.profile, targeted, commit)\n",
+  "replace": "pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "Both normal entrypoints call the shared patch validator unconditionally."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-all-production-inputs",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "    production = sorted(set(production) | unique.INPUTS)\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The plan records every reviewed new compiler input rather than only its earlier subset."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-honest-comparison-status",
+  "target": "linux/scripts/local-proof/prepare-next-compiler-plan.py",
+  "find": "    comparison['status'] = 'reviewed-GNU-closure-equal-exact-GNU-UNIQUE-lineage-only'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The GNU_UNIQUE receipt states its actual reviewed lineage instead of an older transport profile."
+ }
+]

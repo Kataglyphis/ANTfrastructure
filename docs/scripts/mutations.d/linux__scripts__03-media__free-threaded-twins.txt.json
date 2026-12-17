@@ -1,0 +1,10 @@
+[
+ {
+  "id": "wheels.ft-table-pin-recheck",
+  "target": "linux/scripts/03-media/free-threaded-twins.txt",
+  "find": "av|twin|PYAV_VERSION=19.0.2|",
+  "replace": "av|twin|PYAV_VERSION=19.0.0|",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "a pin bump would keep a verdict read at another release, on both lanes, which read this one file"
+ }
+]

@@ -1,0 +1,122 @@
+[
+ {
+  "id": "code-size.new-offender",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "        if was is None:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "an unfrozen oversized subject must fail"
+ },
+ {
+  "id": "code-size.growth",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "        elif count > was:",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "growth past the frozen number must fail"
+ },
+ {
+  "id": "code-size.unrecorded-shrink",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "        elif count < was:",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "an improvement must be recorded, not silent"
+ },
+ {
+  "id": "code-size.stale-freeze",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "        if key not in seen:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "a freeze must not outlive its subject"
+ },
+ {
+  "id": "gate-registry.new-unproven",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "    if new:\n        rc = 1",
+  "replace": "    if new:\n        rc = 0",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "a NEW unproven slug must fail, not just be listed (two-way rule, NEW half)"
+ },
+ {
+  "id": "gate-registry.stale-frozen",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "    if stale:\n        rc = 1",
+  "replace": "    if stale:\n        rc = 0",
+  "test": "bash linux/scripts/tests/test-gate-registry.sh",
+  "why": "a frozen slug that gained a proof must fail as STALE so the list only ratchets down"
+ },
+ {
+  "id": "code-complexity.new-offender",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "        if was is None:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "an unfrozen knot must fail"
+ },
+ {
+  "id": "code-complexity.growth",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "        elif count > was:",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "complexity growth past the frozen number must fail"
+ },
+ {
+  "id": "code-complexity.unrecorded-shrink",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "        elif count < was:",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "an untangled function must be recorded"
+ },
+ {
+  "id": "code-complexity.stale-freeze",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "        if key not in seen:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a freeze must not outlive its knot"
+ },
+ {
+  "id": "dead-functions.stale-freeze",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "    stale = sorted(frozen - set(keys))",
+  "replace": "    stale = []",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k root",
+  "why": "a freeze must not outlive its subject"
+ },
+ {
+  "id": "shellcheck-warnings.allow-row-shape",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "            if at < 1 or len(parts) < at + 2 or not parts[at].isdigit():",
+  "replace": "            if False:",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "a malformed allow row must be a gate message naming the file and line at exit 2, never the ValueError traceback it was until 2026-09-04"
+ },
+ {
+  "id": "shellcheck-warnings.allow-keys-from-left",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "            at = len(parts) - 2 if keys is None else keys",
+  "replace": "            at = len(parts) - 2",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "a declared key arity is what lets a reason carry |; counting from the right instead makes the reason shift into the count column"
+ },
+ {
+  "id": "shellcheck-warnings.allow-inline-hash-kept",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "            line = raw.strip()",
+  "replace": "            line = raw.split(\"#\", 1)[0].strip()",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "stripping an inline # truncates a reason silently -- file-size.allow already carries a docs anchor in one"
+ },
+ {
+  "id": "shellcheck-warnings.allow-reader-yields-rows",
+  "target": "linux/scripts/quality_allow.py",
+  "find": "    return {key: (count, reason) for key, count, reason, _num in iter_rows(path, keys, fmt)}",
+  "replace": "    return dict.fromkeys((k for k, _c, _r, _n in iter_rows(path, keys, fmt)), (0, \"\"))",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "load_rows is the dict VIEW of iter_rows; dropping the count and reason it carries makes every frozen budget 0"
+ }
+]

@@ -41,7 +41,7 @@ METADATA = {'AGENTS.md', 'README.md', 'CHANGELOG.md', 'BACKLOG.md', 'docs/code-q
 
 
 def meaningful_paths(paths: list[str]) -> set[str]:
-    return {name for name in paths if name not in METADATA and not name.startswith('linux/scripts/tests/')}
+    return {name for name in paths if name not in METADATA and not name.startswith(('linux/scripts/tests/', 'docs/scripts/mutations.d/'))}
 
 
 def git_paths(source: Path, before: str, after: str) -> set[str]:

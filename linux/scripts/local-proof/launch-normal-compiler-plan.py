@@ -15,6 +15,9 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import load_source
+
 if TYPE_CHECKING:
     from proof_types import Json
 
@@ -61,7 +64,7 @@ for path, head in [
 ]:
     assert run(["git", "-C", str(path), "rev-parse", "HEAD"]).stdout.strip() == head
     assert not run(["git", "-C", str(path), "status", "--porcelain"]).stdout.strip()
-registry = json.loads((source / 'docs/scripts/mutations.json').read_text())
+registry = load_source(str(source))
 assert len(registry) == plan['full_registry'] and len({row['id'] for row in registry}) == len(registry)
 full = json.loads(Path(plan['full_source_preflight_proof']).read_text())
 assert full['status'] == 'passed-complete-Linux-source-preflight-only'

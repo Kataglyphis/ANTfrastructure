@@ -1,0 +1,58 @@
+[
+ {
+  "id": "sccache.codec-meson-shim",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": "    return New-SccacheCompilerShim -Sccache $Sccache.Source -Compiler (Get-Command clang-cl.exe -ErrorAction Stop).Source -OutDir $ShimDir",
+  "replace": "    return 'clang-cl'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "dav1d and x264 must reach meson through the sccache shim, not a bare clang-cl."
+ },
+ {
+  "id": "sccache.codec-dav1d-compiler",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": "'-Denable_asm=true') -Compiler $codecCc",
+  "replace": "'-Denable_asm=true')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "dav1d must compile with the shim the script built."
+ },
+ {
+  "id": "sccache.codec-x264-compiler",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": "@('-Dcli=false') -Compiler $codecCc",
+  "replace": "@('-Dcli=false')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "x264 must compile with the shim the script built."
+ },
+ {
+  "id": "intel-gpu.libvpl-pc-prefix",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": "$lines[$pcFile.Index] = \"prefix=$($Prefix -replace '\\\\', '/')\"",
+  "replace": "$lines[$pcFile.Index] = \"prefix=$Prefix\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegLibvpl.Tests.ps1 -ResultFile logs/test-results/ffmpeg-libvpl-mutation.json",
+  "why": "make's shell strips backslashes, so vpl.pc must name a forward-slash prefix."
+ },
+ {
+  "id": "intel-gpu.libvpl-pc-pcfiledir",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": "    if ($left.Count -gt 0) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegLibvpl.Tests.ps1 -ResultFile logs/test-results/ffmpeg-libvpl-mutation.json",
+  "why": "A vpl.pc still resolving through pcfiledir must refuse."
+ },
+ {
+  "id": "intel-gpu.libvpl-qsv-symbols",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": "'CONFIG_HEVC_QSV_ENCODER', 'CONFIG_AV1_QSV_DECODER', 'CONFIG_AV1_QSV_ENCODER'",
+  "replace": "'CONFIG_AV1_QSV_DECODER'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegLibvpl.Tests.ps1 -ResultFile logs/test-results/ffmpeg-libvpl-mutation.json",
+  "why": "FFmpeg's config.mak must be checked for every QSV encoder."
+ },
+ {
+  "id": "intel-gpu.libvpl-enable-flag",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": "'--enable-libx265', '--enable-libvpl')",
+  "replace": "'--enable-libx265')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegLibvpl.Tests.ps1 -ResultFile logs/test-results/ffmpeg-libvpl-mutation.json",
+  "why": "FFmpeg must be configured with libvpl."
+ }
+]

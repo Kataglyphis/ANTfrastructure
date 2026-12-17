@@ -1,0 +1,18 @@
+[
+ {
+  "id": "windows-lane.webdav-env-precedence",
+  "target": "windows/scripts/modules/WindowsWebDav.Common.psm1",
+  "find": "Host   = & $first 'WEBDAV_HOSTNAME', 'WEB_DAV_HOSTNAME'",
+  "replace": "Host   = & $first 'WEB_DAV_HOSTNAME', 'WEBDAV_HOSTNAME'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsWebDav.Environment.Tests.ps1",
+  "why": "a stale WEB_DAV_HOSTNAME would beat the WEBDAV_HOSTNAME CI sets"
+ },
+ {
+  "id": "windows-lane.webdav-env-needs-password",
+  "target": "windows/scripts/modules/WindowsWebDav.Common.psm1",
+  "find": "@('Host', 'User', 'Pass', 'Remote' |",
+  "replace": "@('Host', 'User', 'Remote' |",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsWebDav.Environment.Tests.ps1",
+  "why": "a run without the password would start a download that cannot authenticate"
+ }
+]

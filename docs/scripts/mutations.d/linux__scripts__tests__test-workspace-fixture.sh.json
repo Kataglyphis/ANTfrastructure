@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.fixture-workspace-exit-cleanup",
+  "target": "linux/scripts/tests/test-workspace-fixture.sh",
+  "find": "    trap 'rm -rf \"${_TEST_FIXTURE_WORKSPACE}\"' EXIT",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "disposable suite inputs must be removed when the child shell exits"
+ },
+ {
+  "id": "lib.fixture-explicit-repository-root",
+  "target": "linux/scripts/tests/test-workspace-fixture.sh",
+  "find": "${BASH_SOURCE[0]%/*}/../../..",
+  "replace": "${BASH_SOURCE[0]%/*}/../..",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "explicit repository-root outputs must resolve the hub rather than its Linux subtree"
+ }
+]

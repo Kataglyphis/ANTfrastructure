@@ -1,0 +1,130 @@
+[
+ {
+  "id": "lib.mgx-rocmlir-build-compile-mode",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "require(\"-c\" in args, \"Object rule has no compile command\")",
+  "replace": "require(True, \"Object rule has no compile command\")",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_empty_incomplete_unknown_or_uncompiled_object_records_refuse",
+  "why": "An object record without a real compile action cannot pass the cache census."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-unknown-output",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "require(not (\"-c\" in args and (source in CXX | {\".c\", \".s\", \".S\"} or compiler)),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_empty_incomplete_unknown_or_uncompiled_object_records_refuse",
+  "why": "A compiler action with another output kind cannot disappear while a healthy C++ action keeps the census green."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-unknown-language",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "require(suffix == \".c\" or suffix in CXX,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_empty_incomplete_unknown_or_uncompiled_object_records_refuse",
+  "why": "Unknown source language cannot be counted as checked C++."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-assembly-compiler",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "require(args[0] == clang + \"/bin/clang\",",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_empty_incomplete_unknown_or_uncompiled_object_records_refuse",
+  "why": "Separately recorded assembly still uses the selected source compiler."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-cache-compiler",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "require(args[:2] == [launcher, compiler],",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_each_c_or_cxx_cache_compiler_and_toolchain_drift_refuses",
+  "why": "Every planned C and C++ action retains its selected cache launcher, native compiler and GCC toolchain."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-gcc-toolchain",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "require(\"--gcc-toolchain=\" + gcc in args,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_each_c_or_cxx_cache_compiler_and_toolchain_drift_refuses",
+  "why": "Every planned C and C++ action retains its selected cache launcher, native compiler and GCC toolchain."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-checked-cxx",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "require(counts[\"cxx\"] > 0,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_empty_incomplete_unknown_or_uncompiled_object_records_refuse",
+  "why": "A plan without checked C++ actions cannot be a successful cache proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-record-source",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "for key in (\"file\", \"command\", \"output\")",
+  "replace": "for key in (\"command\", \"output\")",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_empty_incomplete_unknown_or_uncompiled_object_records_refuse",
+  "why": "Every Ninja record retains its source identity, including the fat-library plan record."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-mri-unique",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "len(selected) == 1",
+  "replace": "len(selected) >= 1",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_missing_duplicate_empty_or_malformed_fat_archive_loop_refuses",
+  "why": "The selected package retains one recognizable fat-library generator with nonempty unique static archive members."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-mri-loop-unique",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "len(positions) == 1",
+  "replace": "len(positions) >= 1",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_missing_duplicate_empty_or_malformed_fat_archive_loop_refuses",
+  "why": "The selected package retains one recognizable fat-library generator with nonempty unique static archive members."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-members-nonempty",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "bool(members) and len(set(members))",
+  "replace": "True and len(set(members))",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_missing_duplicate_empty_or_malformed_fat_archive_loop_refuses",
+  "why": "The selected package retains one recognizable fat-library generator with nonempty unique static archive members."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-members-unique",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "len(set(members)) == len(members)",
+  "replace": "True",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_missing_duplicate_empty_or_malformed_fat_archive_loop_refuses",
+  "why": "The selected package retains one recognizable fat-library generator with nonempty unique static archive members."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-members-static",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "all(name.endswith(\".a\") for name in members)",
+  "replace": "True",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_missing_duplicate_empty_or_malformed_fat_archive_loop_refuses",
+  "why": "The selected package retains one recognizable fat-library generator with nonempty unique static archive members."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-input-preservation",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "require(before == {name: fingerprint(args.build / name) for name in inputs},",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_metadata_transport_raw_status_fresh_output_and_input_preservation",
+  "why": "Metadata observation cannot change configured source inputs and still write a passed receipt."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-tool-raw",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "return result.returncode",
+  "replace": "return 0",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_metadata_transport_raw_status_fresh_output_and_input_preservation",
+  "why": "A failed Ninja subtool stops before builds or a passed plan receipt and preserves its raw failure."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-fresh-output",
+  "target": "linux/scripts/03-media/build/migraphx/inspect-rocmlir-build.py",
+  "find": "args.output.mkdir()",
+  "replace": "args.output.mkdir(exist_ok=True)",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildPlanTests.test_metadata_transport_raw_status_fresh_output_and_input_preservation",
+  "why": "A prior receipt-only output directory must not be overwritten by a later observation."
+ }
+]

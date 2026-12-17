@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sccache.forward-shim-quoting",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
+  "find": "ForEach-Object { '\"' + $_ + '\"' }",
+  "replace": "ForEach-Object { $_ }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-shim-mutation.json",
+  "why": "Each part of the forwarded command must be quoted, or a path with a space splits."
+ }
+]

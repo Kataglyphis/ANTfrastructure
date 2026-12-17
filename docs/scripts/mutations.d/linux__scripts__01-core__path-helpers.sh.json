@@ -1,0 +1,82 @@
+[
+ {
+  "id": "lib.path-containment-root-boundary",
+  "target": "linux/scripts/01-core/path-helpers.sh",
+  "find": "case \"$path\" in \"$root\" | \"$root\"/*) return 0 ;; esac",
+  "replace": "case \"$path\" in \"$root\"*) return 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-path-containment.sh",
+  "why": "A lexical root must not authorize its prefix siblings."
+ },
+ {
+  "id": "lib.path-containment-trim-one",
+  "target": "linux/scripts/01-core/path-helpers.sh",
+  "find": "if [ \"$policy\" = trim-one ]; then root=\"${root%/}\"; fi",
+  "replace": "if false; then root=\"${root%/}\"; fi",
+  "test": "bash linux/scripts/tests/test-path-containment.sh",
+  "why": "Provenance removes exactly one slash while GST preserves verbatim roots."
+ },
+ {
+  "id": "lib.path-containment-empty-root",
+  "target": "linux/scripts/01-core/path-helpers.sh",
+  "find": "    [ -n \"$root\" ] || continue",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-path-containment.sh",
+  "why": "Empty roots never authorize arbitrary absolute paths."
+ },
+ {
+  "id": "lib.guarded-link-existing-destination",
+  "target": "linux/scripts/01-core/path-helpers.sh",
+  "find": "  [ ! -e \"$2\" ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "existing destination files must survive staging unchanged"
+ },
+ {
+  "id": "lib.guarded-link-dangling-destination",
+  "target": "linux/scripts/01-core/path-helpers.sh",
+  "find": "  [ ! -e \"$2\" ] || return 0",
+  "replace": "  [ ! -e \"$2\" ] && [ ! -L \"$2\" ] || return 0",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "dangling destinations still attempt the caller-specific ln operation"
+ },
+ {
+  "id": "lib.guarded-link-source-check-timing",
+  "target": "linux/scripts/01-core/path-helpers.sh",
+  "find": "path_symlink_missing() {",
+  "replace": "path_symlink_missing() {\n  [ -e \"$1\" ] || return 0",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "callers retain the original source check before basename without a new race-changing recheck"
+ },
+ {
+  "id": "lib.guarded-link-lazy-sudo",
+  "target": "linux/scripts/01-core/path-helpers.sh",
+  "find": "path_symlink_missing() {",
+  "replace": "path_symlink_missing() {\n  : \"$SUDO\"",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "an already present destination must not expand a missing required SUDO variable"
+ },
+ {
+  "id": "lib.guarded-link-required-sudo",
+  "target": "linux/scripts/01-core/path-helpers.sh",
+  "find": "    $SUDO ln \"$3\" \"$1\" \"$2\"",
+  "replace": "    ${SUDO:-} ln \"$3\" \"$1\" \"$2\"",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "GCC keeps its required SUDO expansion rather than accepting an unset prefix"
+ },
+ {
+  "id": "lib.guarded-link-optional-sudo",
+  "target": "linux/scripts/01-core/path-helpers.sh",
+  "find": "    ${SUDO:-} ln \"$3\" \"$1\" \"$2\"",
+  "replace": "    $SUDO ln \"$3\" \"$1\" \"$2\"",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "Vulkan accepts an unset optional SUDO prefix"
+ },
+ {
+  "id": "lib.guarded-link-ln-status",
+  "target": "linux/scripts/01-core/path-helpers.sh",
+  "find": "    $SUDO ln \"$3\" \"$1\" \"$2\"",
+  "replace": "    $SUDO ln \"$3\" \"$1\" \"$2\" || true",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "unconditional GCC staging propagates link failure while conditional callers retain their historical continuation"
+ }
+]

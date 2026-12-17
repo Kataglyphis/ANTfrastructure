@@ -1,0 +1,1002 @@
+[
+ {
+  "id": "python-types.strict-verdict",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  exit \"${rc}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "A typed return mismatch in a quality script must fail the CI type gate, even when the full-tree report is advisory."
+ },
+ {
+  "id": "python-types.verifier-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/scripts/verify_*.py'",
+  "replace": "'linux/scripts/verify_none_*.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Every tracked Python verifier must remain in the strict type scope."
+ },
+ {
+  "id": "python-types.test-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/scripts/tests/*.py'",
+  "replace": "'linux/scripts/tests/no_matches_*.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Every tracked Python test helper must remain in the strict type scope."
+ },
+ {
+  "id": "python-types.framework-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/scripts/05-frameworks/*.py'",
+  "replace": "'linux/scripts/05-frameworks/no_matches_*.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Framework Python scripts must remain in the strict Linux type scope."
+ },
+ {
+  "id": "python-types.flutter-web-artifact-type-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/05-frameworks/flutter/check-web-artefacts.py' \\",
+  "replace": "  'linux/scripts/05-frameworks/flutter/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The Flutter web artifact checker must remain in the fatal ty quality scope."
+ },
+ {
+  "id": "python-types.flutter-web-artifact-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/05-frameworks/flutter/check-web-artefacts.py' \\",
+  "replace": "  'linux/scripts/05-frameworks/flutter/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The Flutter web artifact checker must remain in the fatal Ruff parameter and public-return scope."
+ },
+ {
+  "id": "python-types.chain-ort-fixture-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/chain-ort-fixtures.py' \\",
+  "replace": "  'linux/scripts/tests/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The chain ORT fixture must retain fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.sudo-policy-test-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/sudo-policy-tests.py' \\",
+  "replace": "  'linux/scripts/tests/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The sudo policy test helpers must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.raw-pin-reader-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/raw_pin_reader_tests.py' \\",
+  "replace": "  'linux/scripts/tests/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The raw pin reader test must retain fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.gateway-e2e-client-and-ops-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/llm-stack/tests/gateway_e2e/conftest.py' \\\n  'linux/llm-stack/tests/gateway_e2e/gw_client.py' \\\n  'linux/llm-stack/tests/gateway_e2e/test_e2e_ops.py' \\\n  'linux/llm-stack/tests/gateway_e2e/test_e2e_routing.py' \\",
+  "replace": "  'linux/llm-stack/tests/gateway_e2e/subject.py' \\\n  'linux/llm-stack/tests/gateway_e2e/subject.py' \\\n  'linux/llm-stack/tests/gateway_e2e/subject.py' \\\n  'linux/llm-stack/tests/gateway_e2e/test_e2e_routing.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The gateway E2E fixture, HTTP client and operations tests must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.cross-active-registration-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/cross_active_registration_tests.py' \\",
+  "replace": "  'linux/scripts/tests/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The cross-active registration fixture must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.compiler-candidate-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/compiler_candidate_tests.py' \\",
+  "replace": "  'linux/scripts/tests/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The mocked compiler candidate test must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.media-file-set-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/media_file_set_tests.py' \\",
+  "replace": "  'linux/scripts/tests/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The media file-set fixture must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.host-python-pins-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/host_python_pin_tests.py' \\",
+  "replace": "  'linux/scripts/tests/host_python_pin_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Host Python pin receipts and policy tests must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.validator-probe-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/validator_probe_tests.py' \\",
+  "replace": "  'linux/scripts/tests/validator_probe_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Validator probe receipts and test methods must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.runtime-child-stop-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/runtime_child_stop_tests.py' \\",
+  "replace": "  'linux/scripts/tests/runtime_child_stop_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Runtime child-stop receipts and tests must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.wheel-tag-resolution-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/wheel_tag_resolution_tests.py' \\",
+  "replace": "  'linux/scripts/tests/wheel_tag_resolution_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Wheel tag resolution rows and captures must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.runtime-sdk-help-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/runtime_sdk_help_tests.py' \\",
+  "replace": "  'linux/scripts/tests/runtime_sdk_help_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Runtime SDK help tests and fixture helpers must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.triplet-query-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/triplet_query_tests.py' \\",
+  "replace": "  'linux/scripts/tests/triplet_query_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Triplet query cases, captures and API contract must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.advertised-keys-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/verify_advertised_keys.py' \\",
+  "replace": "  'linux/scripts/verify_advertised_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Advertised version-key verification helpers must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.cli-help-exit-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/cli_help_exit_tests.py' \\",
+  "replace": "  'linux/scripts/tests/cli_help_exit_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "CLI help exit fixtures and receipt methods must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.image-ref-cli-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/image_ref_cli_tests.py' \\",
+  "replace": "  'linux/scripts/tests/image_ref_cli_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Image-reference CLI receipts and test methods must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.smoke-native-dispatch-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/smoke_native_dispatch_tests.py' \\",
+  "replace": "  'linux/scripts/tests/smoke_native_dispatch_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Native smoke dispatch fixtures and callbacks must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.nerdctl-service-receipt-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/nerdctl_service_receipt_tests.py' \\",
+  "replace": "  'linux/scripts/tests/nerdctl_service_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Nerdctl service section receipts must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.binfmt-probe-controls-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/binfmt_probe_controls.py' \\",
+  "replace": "  'linux/scripts/tests/binfmt_probe_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Binfmt mutation controls must retain typed process and receipt callbacks in the fatal Ruff scope."
+ },
+ {
+  "id": "python-types.native-gcc-environment-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/native_gcc_env_tests.py' \\",
+  "replace": "  'linux/scripts/tests/native_gcc_env_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Native GCC environment receipts and tests must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.dockerfile-env-order-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/verify_dockerfile_env_order.py' \\",
+  "replace": "  'linux/scripts/verify_dockerfile_env_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Dockerfile ENV ordering parser helpers must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.image-consumer-bootstrap-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/test-image-consumer-bootstrap.py' \\",
+  "replace": "  'linux/scripts/tests/image-consumer-bootstrap-subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Image consumer bootstrap setup and test helpers must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.npm-python-transport-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/npm_python_transport_tests.py' \\",
+  "replace": "  'linux/scripts/tests/npm_python_transport_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "NPM Python transport fixtures and tests must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.python-provider-context-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/python-provider-context-tests.py' \\",
+  "replace": "  'linux/scripts/tests/python-provider-context-subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Python provider context receipts and copied-owner controls must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.serving-stack-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/llm-stack/tests/test_serving_stack.py' \\",
+  "replace": "  'linux/llm-stack/tests/serving-stack-subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Serving stack contract tests must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.llm-network-guard-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/llm-stack/tests/conftest.py' \\",
+  "replace": "  'linux/llm-stack/tests/network-guard-subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The LLM test network guard must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.libcamera-report-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/libcamera-report-tests.py' \\",
+  "replace": "  'linux/scripts/tests/libcamera-report-subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Libcamera report receipts and dynamic scope checks must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.consumer-quality-wiring-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/consumer_quality_wiring_tests.py' \\",
+  "replace": "  'linux/scripts/tests/consumer_quality_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Consumer quality wiring fixtures and failure tests must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.embedded-python-extractor-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/extract_embedded_python.py' \\",
+  "replace": "  'linux/scripts/extract_embedded_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Embedded Python extraction helpers must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.corrosion-toolchain-test-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/test-corrosion-toolchain.py' \\",
+  "replace": "  'linux/scripts/tests/corrosion-toolchain-subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Corrosion toolchain fixtures must keep their configure and test methods in fatal Ruff annotation coverage."
+ },
+ {
+  "id": "python-types.sudo-policy-closure-test-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/sudo_policy_closure_tests.py' \\",
+  "replace": "  'linux/scripts/tests/sudo_policy_closure_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Sudo policy closure tests must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.wheel-archive-transport-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/wheel_archive_transport_tests.py' \\",
+  "replace": "  'linux/scripts/tests/wheel_archive_transport_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Wheel archive transport receipts and helpers must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.webdav-download-test-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/webdav_download_tests.py' \\",
+  "replace": "  'linux/scripts/tests/webdav_download_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "WebDAV client receipt tests must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.meson-bound-provider-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/meson_bound_provider_tests.py' \\",
+  "replace": "  'linux/scripts/tests/meson_bound_provider_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Meson provider binding receipts must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.flutter-trace-summary-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/05-frameworks/flutter/flutter-trace-summary.py' \\",
+  "replace": "  'linux/scripts/05-frameworks/flutter/flutter-trace-subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Flutter trace summary parsing and span reporting must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.wheelhouse-manifest-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/wheelhouse_manifest_tests.py' \\",
+  "replace": "  'linux/scripts/tests/wheelhouse_manifest_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Wheelhouse manifest receipts and methods must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.host-cargo-preparation-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/host_cargo_preparation_tests.py' \\",
+  "replace": "  'linux/scripts/tests/host_cargo_preparation_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The host Cargo fixture's shared capture contract must stay under fatal parameter and public-return checks."
+ },
+ {
+  "id": "python-types.target-cargo-pipeline-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/target_cargo_pipeline_tests.py' \\",
+  "replace": "  'linux/scripts/tests/target_cargo_pipeline_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The target Cargo pipeline receipt fixture must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.meson-dispatch-test-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/meson_dispatch_tests.py' \\",
+  "replace": "  'linux/scripts/tests/meson_dispatch_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The Meson dispatch fixture must keep typed case rows and capture results inside the fatal Ruff scope."
+ },
+ {
+  "id": "python-types.binfmt-probe-test-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/binfmt_probe_tests.py' \\",
+  "replace": "  'linux/scripts/tests/binfmt_probe_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The binfmt probe test's subprocess receipts and helpers must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.frontend-perf-report-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/05-frameworks/flutter/frontend-perf-report.py' \\",
+  "replace": "  'linux/scripts/05-frameworks/flutter/subject-report.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The frontend performance reporter must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.clang-job-policy-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/clang_job_policy_tests.py' \\",
+  "replace": "  'linux/scripts/tests/clang_job_subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The Clang job policy receipt fixture must keep its explicit types in the fatal Ruff scope."
+ },
+ {
+  "id": "python-types.smoke-query-contract-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/tests/smoke-query-contract-tests.py' \\",
+  "replace": "  'linux/scripts/tests/smoke-query-no-contract-tests.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The smoke query contract suite must keep its case shapes and helper signatures in the fatal Ruff scope."
+ },
+ {
+  "id": "python-types.jetson-webcam-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/jetson-webcam/app.py' \\",
+  "replace": "  'linux/jetson-webcam/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The Jetson webcam's threaded frame transport and HTTP entry points must keep fatal parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.windows-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'windows/scripts/certificates/*.py'",
+  "replace": "'windows/scripts/certificates/no_matches_*.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Windows Python source must retain a strict Windows-platform type check."
+ },
+ {
+  "id": "python-types.llm-test-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/llm-stack/tests/*.py'",
+  "replace": "'linux/llm-stack/tests/no_matches_*.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "LLM stack tests must remain in the strict type scope."
+ },
+ {
+  "id": "python-types.wheel-test-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/scripts/02-toolchain/python/free-threaded-wheel-tests.py'",
+  "replace": "'linux/scripts/02-toolchain/python/no-matches.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Free-threaded wheel tests must remain in the strict type scope."
+ },
+ {
+  "id": "python-types.renovate-audit-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/scripts/renovate_audit.py' 'linux/scripts/renovate_cmake.py' 'linux/scripts/renovate_gradle.py' \\",
+  "replace": "'linux/scripts/no-renovate-audit.py' 'linux/scripts/renovate_cmake.py' 'linux/scripts/renovate_gradle.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Renovate's YAML audit must remain in the strict type scope."
+ },
+ {
+  "id": "python-types.markdown-parser-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/lib/dartdoc-guides.py' \\",
+  "replace": "  'linux/scripts/lib/no-dartdoc-guides.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The Markdown parser helper must remain in the strict type scope."
+ },
+ {
+  "id": "python-types.locked-environment-wiring",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--python \"${quality_python}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "ty must resolve the locked quality environment so selected third-party imports are checked."
+ },
+ {
+  "id": "python-types.staticmethod-annotation-gate",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--select ANN002,ANN003,ANN204,ANN205,ANN206",
+  "replace": "--select ANN002,ANN003,ANN204,ANN206",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "A missing staticmethod return annotation must fail the full tracked-tree gate."
+ },
+ {
+  "id": "python-types.classmethod-annotation-gate",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--select ANN002,ANN003,ANN204,ANN205,ANN206",
+  "replace": "--select ANN002,ANN003,ANN204,ANN205",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "A missing classmethod return annotation must fail the full tracked-tree gate."
+ },
+ {
+  "id": "python-types.constructor-annotation-gate",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--select ANN002,ANN003,ANN204,ANN205,ANN206",
+  "replace": "--select ANN002,ANN003,ANN205,ANN206",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "A missing constructor return annotation must fail the full tracked-tree gate."
+ },
+ {
+  "id": "python-types.variadic-annotation-gate",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--select ANN002,ANN003,ANN204,ANN205,ANN206",
+  "replace": "--select ANN003,ANN204,ANN205,ANN206",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "A missing variadic positional annotation must fail the full tracked-tree gate."
+ },
+ {
+  "id": "python-types.keyword-annotation-gate",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--select ANN002,ANN003,ANN204,ANN205,ANN206",
+  "replace": "--select ANN002,ANN204,ANN205,ANN206",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "A missing variadic keyword annotation must fail the full tracked-tree gate."
+ },
+ {
+  "id": "python-types.private-return-gate",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--select ANN202 --output-format concise",
+  "replace": "--select ANN204 --output-format concise",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "A missing private return annotation in any tracked Python file must fail the Ruff gate."
+ },
+ {
+  "id": "python-types.private-return-full-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--select ANN202 --output-format concise \"${py_files[@]}\"",
+  "replace": "--select ANN202 --output-format concise \"${quality_files[@]}\"",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Windows and image-only Python outside ty's quality subset must remain in the strict ANN202 scan."
+ },
+ {
+  "id": "python-types.ty-pin-env-override",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": ". linux/scripts/01-core/load-ty-tool.sh\nunset RUFF_VERSION\nload_ty_tool linux/scripts/01-core/tool-pins.env",
+  "replace": ". linux/scripts/01-core/load-versions-env.sh\nunset RUFF_VERSION\nload_versions_env linux/scripts/01-core/tool-pins.env",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "An ambient ty version must not replace the repository pin in the strict type gate."
+ },
+ {
+  "id": "python-types.ruff-pin-env-override",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "unset RUFF_VERSION",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "An ambient Ruff version must not replace the repository pin in the annotation gate."
+ },
+ {
+  "id": "python-types.parameter-annotation-gate",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--select ANN001,ANN201 --output-format concise",
+  "replace": "--select ANN201 --output-format concise",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Missing parameter types in all 37 selected Python files must fail the strict Ruff gate."
+ },
+ {
+  "id": "python-types.public-return-annotation-gate",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--select ANN001,ANN201 --output-format concise",
+  "replace": "--select ANN001 --output-format concise",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Missing public return types in all 37 selected Python files must fail the strict Ruff gate."
+ },
+ {
+  "id": "python-types.parameter-return-file-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'docs/scripts/verify_code_dupes.py' 'docs/scripts/verify_doc_dupes.py'",
+  "replace": "'docs/scripts/verify_code_dupes.py' 'docs/scripts/subject.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "All 37 typed Python files must remain in the strict parameter and public-return scope."
+ },
+ {
+  "id": "python-types.complexity-file-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/scripts/verify_code_complexity.py'",
+  "replace": "'linux/scripts/subject.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The complexity scanner must remain in the strict parameter and public-return scope."
+ },
+ {
+  "id": "python-types.venv-probe-file-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/06-packaging/venv-version-probe.py' \\",
+  "replace": "  'linux/scripts/06-packaging/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The runtime venv version probe must remain in the fatal parameter and public-return scope."
+ },
+ {
+  "id": "python-types.data-lock-fetcher-file-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/lib/fetch-data-lock.py' \\",
+  "replace": "  'linux/scripts/lib/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The SHA-256 data-lock fetcher must remain in the fatal parameter and public-return scope."
+ },
+ {
+  "id": "python-types.gstreamer-metadata-file-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/03-media/build/gstreamer/common/gst-python-build-config.py' \\",
+  "replace": "  'linux/scripts/03-media/build/gstreamer/common/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The GStreamer metadata helper must remain in the fatal parameter and public-return scope."
+ },
+ {
+  "id": "python-types.ort-census-file-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/03-media/runtime/ort-venv-census.py' \\",
+  "replace": "  'linux/scripts/03-media/runtime/subject.py' \\",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The shared Linux and Windows ORT census must keep strict parameter and public-return annotations."
+ },
+ {
+  "id": "python-types.docs-conf-file-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "git ls-files -z -- 'docs/conf.py'",
+  "replace": "git ls-files -z -- 'docs/scripts/subject.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "A type error in docs/conf.py must fail the theme-aware docs type gate."
+ },
+ {
+  "id": "python-types.docs-conf-theme-path",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--extra-search-path \"${theme}\"",
+  "replace": "--extra-search-path \"${ROOT}/docs/scripts\"",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The strict docs type gate must resolve the pinned theme source instead of reporting its import as unresolved."
+ },
+ {
+  "id": "python-types.chain-sibling-pid-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/scripts/tests/chain_sibling_pid_tests.py'",
+  "replace": "'linux/scripts/subject.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Chain sibling PID receipts must remain in the fatal parameter and public-return annotation scope."
+ },
+ {
+  "id": "python-types.log-dir-consumer-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/scripts/tests/log_dir_consumer_tests.py'",
+  "replace": "'linux/scripts/subject.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Log-directory consumer receipts must remain in the fatal parameter and public-return annotation scope."
+ },
+ {
+  "id": "python-types.gateway-logtail-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/llm-stack/tests/test_gateway_logtail.py'",
+  "replace": "'linux/scripts/subject.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Gateway log-tail tests must remain in the fatal parameter and public-return annotation scope."
+ },
+ {
+  "id": "python-types.webdav-downloader-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/scripts/verify_consumer_inventory.py' 'linux/scripts/verify_package_names.py' \\\n  'linux/scripts/01-core/download-webdav-files.py' \\\n  'linux/llm-stack/gateway/render_apisix.py'",
+  "replace": "'linux/scripts/verify_consumer_inventory.py' 'linux/scripts/verify_package_names.py' \\\n  'linux/scripts/subject.py' \\\n  'linux/llm-stack/gateway/render_apisix.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The WebDAV downloader must remain in the fatal parameter and public-return annotation scope."
+ },
+ {
+  "id": "python-types.docs-conf-report-partition",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'docs/conf.py'",
+  "replace": "  'docs/scripts/subject.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The docs configuration must stay in its theme-aware type gate instead of the generic report environment."
+ },
+ {
+  "id": "python-types.jetson-app-report-partition",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "linux_environment_checked_files=(\n  'docs/conf.py'\n  'linux/jetson-webcam/app.py'",
+  "replace": "linux_environment_checked_files=(\n  'docs/conf.py'\n  'linux/scripts/subject.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The Jetson app must stay in the assembled runtime type gate instead of the generic report environment."
+ },
+ {
+  "id": "python-types.webdav-report-partition",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/jetson-webcam/app.py'\n  'linux/scripts/01-core/download-webdav-files.py'\n  'linux/scripts/06-packaging/venv-version-probe.py'",
+  "replace": "  'linux/jetson-webcam/app.py'\n  'linux/scripts/subject.py'\n  'linux/scripts/06-packaging/venv-version-probe.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The WebDAV downloader must stay in its pinned-client type gate instead of the generic report environment."
+ },
+ {
+  "id": "python-types.venv-probe-report-partition",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/01-core/download-webdav-files.py'\n  'linux/scripts/06-packaging/venv-version-probe.py'\n)",
+  "replace": "  'linux/scripts/01-core/download-webdav-files.py'\n  'linux/scripts/subject.py'\n)",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The runtime venv probe must stay in its assembled environment type gate instead of the generic report."
+ },
+ {
+  "id": "python-types.litert-report-partition",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "windows_environment_checked_files=('windows/scripts/build/litert-wheel-smoke.py')",
+  "replace": "windows_environment_checked_files=('windows/scripts/subject.py')",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The LiteRT smoke must stay in its installed-wheel type gate instead of the generic Windows report."
+ },
+ {
+  "id": "python-types.dedicated-source-existence",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  [ -f \"$file\" ] || {",
+  "replace": "  true || {",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "A file removed from an environment-specific type gate must fail before the common report skips it."
+ },
+ {
+  "id": "python-types.jetson-build-source-mount",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "source=linux/jetson-webcam/app.py,target=/tmp/venv-probe-ty/jetson-webcam-app.py,ro",
+  "replace": "source=linux/jetson-webcam/subject.py,target=/tmp/venv-probe-ty/jetson-webcam-app.py,ro",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The Jetson app must be mounted into the runtime dependency type gate."
+ },
+ {
+  "id": "python-types.jetson-build-typecheck",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "bash /tmp/venv-probe-ty/check.sh /opt/venv /tmp/venv-probe-ty/jetson-webcam-app.py",
+  "replace": "bash /tmp/venv-probe-ty/check.sh /opt/venv /tmp/venv-probe-ty/subject.py",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The Jetson app must be type-checked against the assembled torch environment."
+ },
+ {
+  "id": "python-types.generic-report-fatal",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "      printf '%s failed (exit 1); %s\\n' \"${label}\" \"${report}\" >&2\n      return 1",
+  "replace": "      printf '%s failed (exit 1); %s\\n' \"${label}\" \"${report}\" >&2\n      return 0",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Findings in dynamically discovered Linux and Windows Python files must fail the compatible ty report."
+ },
+ {
+  "id": "python-types.annotation-report-fatal",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  printf 'Ruff annotation gate failed (exit 1); %s\\n' \"${annotations_report}\" >&2\n  exit 1",
+  "replace": "  printf 'Ruff annotation gate failed (exit 1); %s\\n' \"${annotations_report}\" >&2\n  exit 0",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Any Ruff ANN finding in the full tracked-Python scan must fail the quality gate."
+ },
+ {
+  "id": "python-types.native-image-proof-strict-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' \\\n",
+  "replace": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "the isolated type fixture must detect removing the native proof driver from mandatory checks"
+ },
+ {
+  "id": "python-types.native-image-proof-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "replace": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "the isolated type fixture must detect removing the native proof driver from mandatory checks"
+ },
+ {
+  "id": "python-types.cargo-helper-strict-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/06-packaging/stage-cargo-native-helper.py' \\\n  'linux/scripts/06-packaging/python-app-selftest.py' \\\n",
+  "replace": "  'linux/scripts/06-packaging/python-app-selftest.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The native helper stager must remain in the real checker scope; a complete isolated fixture must reject its type and annotation defects."
+ },
+ {
+  "id": "python-types.cargo-helper-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/06-packaging/stage-cargo-native-helper.py' \\\n  'linux/scripts/06-packaging/venv-version-probe.py' \\\n",
+  "replace": "  'linux/scripts/06-packaging/venv-version-probe.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The native helper stager must remain in the real checker scope; a complete isolated fixture must reject its type and annotation defects."
+ },
+ {
+  "id": "python-types.runtime-owned-nerdctl-args-1",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/owned_containers.py' 'linux/scripts/cleanup-owned-containers.py' \\\n  'linux/scripts/owned_nerdctl_args.py' 'linux/scripts/owned-nerdctl.py' \\\n",
+  "replace": "  'linux/scripts/owned_containers.py' 'linux/scripts/cleanup-owned-containers.py' \\\n   'linux/scripts/owned-nerdctl.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Independent fixture type and annotation errors must fail when either runtime ownership companion leaves its mandatory scope; no runtime or cleanup execution is proved."
+ },
+ {
+  "id": "python-types.runtime-owned-nerdctl-args-2",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n  'linux/scripts/owned_nerdctl_args.py' 'linux/scripts/owned-nerdctl.py' \\\n",
+  "replace": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n  'linux/scripts/owned-nerdctl.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Independent fixture type and annotation errors must fail when either runtime ownership companion leaves its mandatory scope; no runtime or cleanup execution is proved."
+ },
+ {
+  "id": "python-types.runtime-owned-nerdctl-1",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/owned_containers.py' 'linux/scripts/cleanup-owned-containers.py' \\\n  'linux/scripts/owned_nerdctl_args.py' 'linux/scripts/owned-nerdctl.py' \\\n",
+  "replace": "  'linux/scripts/owned_containers.py' 'linux/scripts/cleanup-owned-containers.py' \\\n  'linux/scripts/owned_nerdctl_args.py'  \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Independent fixture type and annotation errors must fail when either runtime ownership companion leaves its mandatory scope; no runtime or cleanup execution is proved."
+ },
+ {
+  "id": "python-types.runtime-owned-nerdctl-2",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n  'linux/scripts/owned_nerdctl_args.py' 'linux/scripts/owned-nerdctl.py' \\\n",
+  "replace": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n  'linux/scripts/owned_nerdctl_args.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Independent fixture type and annotation errors must fail when either runtime ownership companion leaves its mandatory scope; no runtime or cleanup execution is proved."
+ },
+ {
+  "id": "python-types.image-acceptance-local-strict-type-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py'",
+  "replace": "'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The isolated real type fixture must catch removal of the local FINAL module from strict ty; no real consumer/image proof."
+ },
+ {
+  "id": "python-types.image-acceptance-local-strict-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py'",
+  "replace": "'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py'",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The isolated annotation fixture must catch removal of the local FINAL module from mandatory ANN001/ANN201; coverage expands without diagnostic exceptions."
+ },
+ {
+  "id": "python-types.runtime-storage-module-strict-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' \\\n",
+  "replace": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The isolated fixture must reject a real bad return and missing parameter or public-return annotation when either storage guardian helper leaves mandatory coverage; no actual pruning or runtime proof."
+ },
+ {
+  "id": "python-types.runtime-storage-cli-strict-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' \\\n",
+  "replace": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-local-final.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The isolated fixture must reject a real bad return and missing parameter or public-return annotation when either storage guardian helper leaves mandatory coverage; no actual pruning or runtime proof."
+ },
+ {
+  "id": "python-types.runtime-storage-module-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "replace": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The isolated fixture must reject a real bad return and missing parameter or public-return annotation when either storage guardian helper leaves mandatory coverage; no actual pruning or runtime proof."
+ },
+ {
+  "id": "python-types.runtime-storage-cli-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "replace": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The isolated fixture must reject a real bad return and missing parameter or public-return annotation when either storage guardian helper leaves mandatory coverage; no actual pruning or runtime proof."
+ },
+ {
+  "id": "python-types.bounded-local-final-strict-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' \\\n",
+  "replace": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The isolated real bad-return and annotation controls must keep the FINAL launcher in fatal coverage; this proves no actual image or consumer acceptance."
+ },
+ {
+  "id": "python-types.bounded-local-final-annotation-scope",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "replace": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The isolated real bad-return and annotation controls must keep the FINAL launcher in fatal coverage; this proves no actual image or consumer acceptance."
+ },
+ {
+  "id": "python-types.runtime-terminal-scope-1",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' \\\n",
+  "replace": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Independent sealed-observer and journal controls must reject a broken binding; no real runtime, consumer acceptance, licence closure or GPU inference is established."
+ },
+ {
+  "id": "python-types.runtime-terminal-scope-2",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "replace": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Independent sealed-observer and journal controls must reject a broken binding; no real runtime, consumer acceptance, licence closure or GPU inference is established."
+ },
+ {
+  "id": "python-types.consumer-source-preserver-scope-1",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' \\\n",
+  "replace": "  'linux/scripts/develop_red.py' 'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The new source preserver remains in strict ty and parameter/return annotation scopes; the isolated fixture must reject a wrong return type or missing annotations."
+ },
+ {
+  "id": "python-types.consumer-source-preserver-scope-2",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/preserve-consumer-sources.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "replace": "  'linux/scripts/image-acceptance.py' 'linux/scripts/image-acceptance-ci.py' 'linux/scripts/image_acceptance_local.py' 'linux/scripts/runtime_terminal_evidence.py' 'linux/scripts/runtime_storage_guard.py' 'linux/scripts/launch-runtime-storage-guard.py' 'linux/scripts/launch-local-final.py' 'docs/scripts/verify_mutations.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The new source preserver remains in strict ty and parameter/return annotation scopes; the isolated fixture must reject a wrong return type or missing annotations."
+ },
+ {
+  "id": "python-types.profile-root-runtime",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  --extra-search-path linux/scripts/03-media/runtime\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Real ty fixtures must fail when a required sibling root or compiler-profile strict scope is removed; runtime imports and image acceptance remain separate."
+ },
+ {
+  "id": "python-types.profile-root-packaging",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  --extra-search-path linux/scripts/06-packaging\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Real ty fixtures must fail when a required sibling root or compiler-profile strict scope is removed; runtime imports and image acceptance remain separate."
+ },
+ {
+  "id": "python-types.profile-root-tests",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  --extra-search-path linux/scripts/tests\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Real ty fixtures must fail when a required sibling root or compiler-profile strict scope is removed; runtime imports and image acceptance remain separate."
+ },
+ {
+  "id": "python-types.profile-root-gateway",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  --extra-search-path linux/llm-stack/tests/gateway_e2e\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Real ty fixtures must fail when a required sibling root or compiler-profile strict scope is removed; runtime imports and image acceptance remain separate."
+ },
+ {
+  "id": "python-types.profile-root-local-proof",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  --extra-search-path linux/scripts/local-proof)\n",
+  "replace": ")\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Real ty fixtures must fail when a required sibling root or compiler-profile strict scope is removed; runtime imports and image acceptance remain separate."
+ },
+ {
+  "id": "python-types.profile-quality-subject",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/local-proof/proof_subject.py' 'linux/scripts/local-proof/native-oci-handoff.py' \\\n",
+  "replace": "  'linux/scripts/local-proof/native-oci-handoff.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Real ty fixtures must fail when a required sibling root or compiler-profile strict scope is removed; runtime imports and image acceptance remain separate."
+ },
+ {
+  "id": "python-types.profile-annotations-subject",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/local-proof/proof_subject.py' \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Real ty fixtures must fail when a required sibling root or compiler-profile strict scope is removed; runtime imports and image acceptance remain separate."
+ },
+ {
+  "id": "python-types.profile-quality-oci",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/local-proof/proof_subject.py' 'linux/scripts/local-proof/native-oci-handoff.py' \\\n",
+  "replace": "  'linux/scripts/local-proof/proof_subject.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Real ty fixtures must fail when a required sibling root or compiler-profile strict scope is removed; runtime imports and image acceptance remain separate."
+ },
+ {
+  "id": "python-types.profile-annotations-oci",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/local-proof/native-oci-handoff.py' \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "Real ty fixtures must fail when a required sibling root or compiler-profile strict scope is removed; runtime imports and image acceptance remain separate."
+ },
+ {
+  "id": "python-types.operational-memory-strict",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/source-ci.py' 'linux/scripts/source_ci/*.py' \\\n  'linux/scripts/append-operational-memory.py' 'linux/scripts/operational_memory*.py' \\\n",
+  "replace": "  'linux/scripts/source-ci.py' 'linux/scripts/source_ci/*.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The appender and both companions must remain inside this enforced type scope."
+ },
+ {
+  "id": "python-types.operational-memory-annotations",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  'linux/scripts/develop_red.py' 'linux/scripts/layer-audit.py' \\\n  'linux/scripts/append-operational-memory.py' 'linux/scripts/operational_memory*.py' \\\n",
+  "replace": "  'linux/scripts/develop_red.py' 'linux/scripts/layer-audit.py' \\\n",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The appender and both companions must remain inside this enforced type scope."
+ },
+ {
+  "id": "python-types.shared-test-sibling-root",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "  --extra-search-path shared/python/tests\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The complete independent fixture import chain needs the shared Python test sibling root; a missing root must fail rather than suppress unresolved fixture imports."
+ },
+ {
+  "id": "python-types.consumer-archive-strict-types",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "quality_files+=(\"${archive_proof_files[@]}\")",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The existing isolated type fixture must retain the archive restorer in strict types and public annotations; this does not restore sources or execute builds."
+ },
+ {
+  "id": "python-types.consumer-archive-public-annotations",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "parameter_return_files+=(\"${archive_proof_files[@]}\")",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The existing isolated type fixture must retain the archive restorer in strict types and public annotations; this does not restore sources or execute builds."
+ },
+ {
+  "id": "python-types.oci-archive-dedup-annotations",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "parameter_return_files+=(\"${oci_archive_files[@]}\")",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The isolated type fixture retains both archive cleanup modules and the cross-owner test import; it does not modify real archives."
+ },
+ {
+  "id": "python-types.oci-archive-dedup-imports",
+  "target": "linux/scripts/lint-python-types.sh",
+  "find": "--extra-search-path linux/host-config",
+  "replace": "--extra-search-path linux/scripts/tests",
+  "test": "bash linux/scripts/tests/test-python-types.sh",
+  "why": "The isolated type fixture retains both archive cleanup modules and the cross-owner test import; it does not modify real archives."
+ }
+]

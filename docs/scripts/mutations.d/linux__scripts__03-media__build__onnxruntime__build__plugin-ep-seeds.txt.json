@@ -1,0 +1,10 @@
+[
+ {
+  "id": "intel-gpu.openvino-googletest-seeded",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/plugin-ep-seeds.txt",
+  "find": "openvino|googletest|ORT_OPENVINO_EP_GOOGLETEST_VERSION|ORT_OPENVINO_EP_GOOGLETEST_SHA256|https://github.com/google/googletest/archive/refs/tags/v{0}.tar.gz|https://github.com/google/googletest.git|v{0}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "the plugin makes googletest available with its tests off; unseeded it fetches unpinned"
+ }
+]

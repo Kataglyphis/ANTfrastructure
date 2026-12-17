@@ -1,0 +1,10 @@
+[
+ {
+  "id": "ordered-jobs.meet-can-say-alone",
+  "target": "linux/scripts/tests/meet.sh",
+  "find": "    [ \"${i}\" -lt \"${ticks}\" ] || { echo alone; return 1; }\n",
+  "replace": "    break\n",
+  "test": "bash linux/scripts/tests/test-run-tests.sh",
+  "why": "a rendezvous that says met without its peers proves every serial run parallel"
+ }
+]

@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.mgx-rocmlir-cleanup-status",
+  "target": "linux/scripts/03-media/build/migraphx/proof-cleanup.sh",
+  "find": "local status=\"$1\"",
+  "replace": "local status=0",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_worker_cleanup_retains_status_and_ownership_failures",
+  "why": "Shared proof cleanup preserves raw command/import failures and refuses failed ownership or status-receipt writes, including conditional shell calls."
+ },
+ {
+  "id": "lib.mgx-rocmlir-cleanup-import",
+  "target": "linux/scripts/03-media/build/migraphx/proof-cleanup.sh",
+  "find": "source \"${core}/bind-mount-ownership.sh\" || exit \"$?\"",
+  "replace": "source \"${core}/bind-mount-ownership.sh\"",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_worker_cleanup_retains_status_and_ownership_failures",
+  "why": "Shared proof cleanup preserves raw command/import failures and refuses failed ownership or status-receipt writes, including conditional shell calls."
+ },
+ {
+  "id": "lib.mgx-rocmlir-cleanup-owner",
+  "target": "linux/scripts/03-media/build/migraphx/proof-cleanup.sh",
+  "find": "fix_bind_mount_ownership \"${path}\" \"${evidence}\" || exit 1",
+  "replace": "fix_bind_mount_ownership \"${path}\" \"${evidence}\"",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_worker_cleanup_retains_status_and_ownership_failures",
+  "why": "Shared proof cleanup preserves raw command/import failures and refuses failed ownership or status-receipt writes, including conditional shell calls."
+ },
+ {
+  "id": "lib.mgx-rocmlir-cleanup-receipt",
+  "target": "linux/scripts/03-media/build/migraphx/proof-cleanup.sh",
+  "find": "> \"${evidence}/command-status.txt\" || exit \"$?\"",
+  "replace": "> \"${evidence}/command-status.txt\"",
+  "test": "python3 linux/scripts/tests/migraphx_configure_launcher_tests.py MigraphxConfigureLauncherTests.test_cleanup_cannot_pass_when_status_receipt_cannot_be_written",
+  "why": "Shared proof cleanup preserves raw command/import failures and refuses failed ownership or status-receipt writes, including conditional shell calls."
+ }
+]

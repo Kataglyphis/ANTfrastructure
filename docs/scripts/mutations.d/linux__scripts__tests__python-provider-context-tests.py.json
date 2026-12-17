@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.python-provider-cold-complete-closure",
+  "target": "linux/scripts/tests/python-provider-context-tests.py",
+  "find": "for name in (\"cross-python.sh\", \"platform.sh\"):",
+  "replace": "for name in (\"cross-python.sh\",):",
+  "test": "bash linux/scripts/tests/test-python-provider-context.sh",
+  "why": "A complete copied owner must initialize before old or partial owner rejection is accepted."
+ }
+]

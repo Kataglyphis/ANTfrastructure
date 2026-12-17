@@ -1,0 +1,34 @@
+[
+ {
+  "id": "slim.smoke-ldd-closure",
+  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
+  "find": "  _is \"${missing}\" 0\n}\n_workspace_writable",
+  "replace": "  return 0\n}\n_workspace_writable",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "The ldd-closure row must fail on a missing library."
+ },
+ {
+  "id": "slim.smoke-no-toolchain",
+  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
+  "find": "  _is \"${found}\" 0\n}",
+  "replace": "  return 0\n}",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A compiler on PATH breaks the slim image's subset promise."
+ },
+ {
+  "id": "slim.smoke-exit-status",
+  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
+  "find": "[ \"${_slim_bad}\" -eq 0 ]\n",
+  "replace": "true\n",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A failed row must fail the slim-smoke gate."
+ },
+ {
+  "id": "slim.python-pin",
+  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
+  "find": "_python_pin() { _is \"$(python3 -c 'import platform; print(platform.python_version())')\" \"${PYTHON_VERSION}\"; }",
+  "replace": "_python_pin() { true; }",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "The slim Python must be the versions.env pin."
+ }
+]

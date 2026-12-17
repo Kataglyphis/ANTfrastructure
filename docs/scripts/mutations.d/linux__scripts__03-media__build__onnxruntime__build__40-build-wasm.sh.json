@@ -1,0 +1,178 @@
+[
+ {
+  "id": "lib.onnx-wasm-collector-extra-pattern",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "for pattern in \"$@\"; do names+=(-o -name \"$pattern\"); done",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
+ },
+ {
+  "id": "lib.onnx-wasm-collector-null-boundaries",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "'(' \"${names[@]}\" ')' -print0",
+  "replace": "'(' \"${names[@]}\" ')' -print",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
+ },
+ {
+  "id": "lib.onnx-wasm-collector-copy-advisory",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "if [ \"${status}\" -ne 0 ] && [ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then return \"${status}\"; fi",
+  "replace": "if [ \"${status}\" -ne 0 ]; then return \"${status}\"; fi",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
+ },
+ {
+  "id": "lib.onnx-wasm-mandatory-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "\"${BUILD_SH}\" \"${COMMON_ARGS[@]}\" --enable_wasm_simd --enable_wasm_threads\n",
+  "replace": "\"${BUILD_SH}\" \"${COMMON_ARGS[@]}\" --enable_wasm_simd --enable_wasm_threads || true\n",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
+ },
+ {
+  "id": "lib.onnx-wasm-optional-fatal-optin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "[ \"${ORT_WEB_REQUIRED:-0}\" = \"1\" ]",
+  "replace": "[ \"${ORT_WEB_REQUIRED:-0}\" = \"0\" ]",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
+ },
+ {
+  "id": "lib.onnx-wasm-jspi-exception-policy",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "[ \"${_arg}\" = \"--disable_wasm_exception_catching\" ] || JSPI_COMMON_ARGS+=(\"${_arg}\")",
+  "replace": "JSPI_COMMON_ARGS+=(\"${_arg}\")",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "Offline characterization preserves ordered host/target profiles, mandatory versus optional builds and exact best-effort WASM artifact collection."
+ },
+ {
+  "id": "lib.onnx-webgpu-wasm-asyncify-plugin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "--use_webgpu static_plugin --use_webnn \"$@\" --target onnxruntime_webassembly",
+  "replace": "--use_webgpu --use_webnn \"$@\" --target onnxruntime_webassembly",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "The common C++ WebGPU flavor driver must retain static_plugin for both Asyncify and JSPI."
+ },
+ {
+  "id": "lib.onnx-webgpu-wasm-jspi-plugin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "  run_webgpu_flavor_pass \"Pass 4: WebGPU (JSPI)\" jspi JSPI_COMMON_ARGS --enable_wasm_jspi",
+  "replace": "  run_webgpu_flavor_pass \"Pass 4: WebGPU (JSPI)\" jspi JSPI_COMMON_ARGS",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "The JSPI flavor must retain its JSPI flag while reusing the common static-plugin build and its own exception policy."
+ },
+ {
+  "id": "lib.onnx-webgpu-wasm-config-verdict",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "  if \"$@\" && assert_onnx_webgpu_static_plugin \"${BUILD_DIR}/${WASM_CONFIG}\" ON OFF; then",
+  "replace": "  if \"$@\"; then",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "A successful builder with legacy WebGPU flags cannot be collected as a passing plugin flavor; preserve ORT_WEB_REQUIRED and optional failure policy."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-required-reset",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "  rm -rf \"${BUILD_DIR}\" || return $?\n  if \"$@\" && assert_onnx_webgpu_static_plugin",
+  "replace": "  rm -rf \"${BUILD_DIR}\"\n  if \"$@\" && assert_onnx_webgpu_static_plugin",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "A failed fresh-tree reset cannot reach a conditionally invoked compiler with stale outputs."
+ },
+ {
+  "id": "lib.onnx-wasm-collector-no-bak",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "-type f ! -name '*.bak' '('",
+  "replace": "-type f '('",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "a loader's pre-rewrite *.mjs.bak never reaches the web output"
+ },
+ {
+  "id": "lib.onnx-wasm-ort-license-texts",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "  cp \"${ORT_SRC_DIR}/LICENSE\" \"${ORT_SRC_DIR}/ThirdPartyNotices.txt\" \"${WASM_OUTPUT_DIR}/\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "ORT's LICENSE and ThirdPartyNotices ship beside its web output"
+ },
+ {
+  "id": "probe.wasm-webgpu-build-hook-forwarding",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "\"CMAKE_PROJECT_TOP_LEVEL_INCLUDES=${CMAKE_PROJECT_TOP_LEVEL_INCLUDES:+${CMAKE_PROJECT_TOP_LEVEL_INCLUDES};}${SCRIPT_DIR}/lib/webgpu-factory-probe/wasm.cmake\"",
+  "replace": "\"CMAKE_PROJECT_TOP_LEVEL_INCLUDES=${SCRIPT_DIR}/lib/webgpu-factory-probe/wasm.cmake\"",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "The required factory hook retains the operator list and path boundaries."
+ },
+ {
+  "id": "lib.onnx-wasm-pass-cpu-receipt",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "record_wasm_receipt \"Pass 1: SIMD + Threads\" cpu\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "the CPU pass must leave its receipt"
+ },
+ {
+  "id": "lib.onnx-wasm-pass-jsep-receipt",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "record_wasm_receipt \"Pass 2: JSEP (WebGPU/WebNN)\" jsep\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "the JSEP pass must leave its receipt"
+ },
+ {
+  "id": "lib.onnx-wasm-pass-required-receipt",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "    if [ \"${ORT_WEB_REQUIRED:-0}\" = 1 ]; then return \"${status}\"; fi\n    warn \"$1: no valid compiled-product receipt",
+  "replace": "    warn \"$1: no valid compiled-product receipt",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "ORT_WEB_REQUIRED=1 must stop on a pass without a receipt, not warn"
+ },
+ {
+  "id": "sccache.wasm-keeps-the-cmake-launcher",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "export EM_COMPILER_WRAPPER\n",
+  "replace": "export EM_COMPILER_WRAPPER\nunset CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER\n",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "ORT Web's em++ compiles would leave the compiler cache's one path, and the build would stop proving the hub sccache's emcc patch"
+ },
+ {
+  "id": "lib.onnx-wasm-emcc-through-the-resolver",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "export EM_COMPILER_WRAPPER\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "an unexported wrapper never reaches emcc, and the wasm RUN compiles thousands of objects uncached"
+ },
+ {
+  "id": "lib.onnx-wasm-no-uncached-fallback",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "EM_COMPILER_WRAPPER=\"$(compiler_cache_launcher)\" || exit $?\n",
+  "replace": "EM_COMPILER_WRAPPER=\"$(compiler_cache_launcher)\" || true\n",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "sccache is mandatory, so a wasm build without it must fail rather than compile thousands of objects uncached"
+ },
+ {
+  "id": "lib.onnx-wasm-launcher-env-in-this-shell",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "compiler_cache_launcher_env || exit $?\nEM_COMPILER_WRAPPER=",
+  "replace": "EM_COMPILER_WRAPPER=",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "the server address set inside the launcher's command substitution never reaches the compiles"
+ },
+ {
+  "id": "lib.onnx-wasm-emsdk-ready",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "ort_emsdk_ready \"${EMSDK_DIR}\" || err",
+  "replace": ": \"${EMSDK_DIR}\" || err",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "no WASM pass runs before the pinned, verified emsdk is confirmed installed"
+ },
+ {
+  "id": "lib.onnx-wasm-emsdk-version-arg",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/40-build-wasm.sh",
+  "find": "  \"--emsdk_version\" \"${ORT_EMSDK_VERSION}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-wasm-passes.sh",
+  "why": "build.py installs the pinned emsdk version, not its own default"
+ }
+]

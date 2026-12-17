@@ -1,0 +1,26 @@
+[
+ {
+  "id": "gate-fixture.gpu-variant-context-isolated",
+  "target": "linux/scripts/tests/test-gpu-variant.sh",
+  "find": "export RUNTIME_CONTEXT_ROOT=\"${_VARIANT_WORK}/runtime-contexts\"",
+  "replace": "export RUNTIME_CONTEXT_ROOT=\"${_VARIANT_WORK}/wrong-context\"",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "graph fixtures must use their disposable runtime context rather than a runner cache"
+ },
+ {
+  "id": "gate-fixture.gpu-variant-cli-refusal",
+  "target": "linux/scripts/tests/test-gpu-variant.sh",
+  "find": "t_assert_eq '' \"$(cat \"${VARIANT_CONTAINER_CALLS}\")\"",
+  "replace": "nerdctl forbidden-call >/dev/null 2>&1 || true\nt_assert_eq '' \"$(cat \"${VARIANT_CONTAINER_CALLS}\")\"",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "a container command hidden by an advisory exit status must still fail the dry-run fixture"
+ },
+ {
+  "id": "lib.onnx-wasm-proof-gpu-fixture-isolation",
+  "target": "linux/scripts/tests/test-gpu-variant.sh",
+  "find": "unset ENABLE_NVIDIA ENABLE_AMD ONNX_PACKAGE PYTORCH_EXTRA",
+  "replace": ":",
+  "test": "env ENABLE_NVIDIA=true ENABLE_AMD=true ONNX_PACKAGE=onnxruntime PYTORCH_EXTRA=pytorch-rocm10 bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "GPU image defaults cannot contaminate CPU baselines or explicit variant-conflict cases."
+ }
+]

@@ -1,0 +1,58 @@
+[
+ {
+  "id": "lib.mgx-selected-python-probe-runtime-version",
+  "target": "linux/scripts/03-media/build/migraphx/run-python-probe.py",
+  "find": "if platform.python_version() != version:",
+  "replace": "if False:",
+  "test": "python3 linux/scripts/tests/migraphx_python_probe_tests.py MigraphxPythonProbeTests.test_wrong_interpreter_ABI_or_outside_module_refuses_before_load",
+  "why": "The controlled probe fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-probe-contained-module",
+  "target": "linux/scripts/03-media/build/migraphx/run-python-probe.py",
+  "find": "not module_path.is_relative_to(build.resolve())",
+  "replace": "False",
+  "test": "python3 linux/scripts/tests/migraphx_python_probe_tests.py MigraphxPythonProbeTests.test_wrong_interpreter_ABI_or_outside_module_refuses_before_load",
+  "why": "The controlled probe fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-probe-extension-ABI",
+  "target": "linux/scripts/03-media/build/migraphx/run-python-probe.py",
+  "find": "module_path.name != \"migraphx_python_probe\" + sysconfig.get_config_var(\"EXT_SUFFIX\")",
+  "replace": "False",
+  "test": "python3 linux/scripts/tests/migraphx_python_probe_tests.py MigraphxPythonProbeTests.test_wrong_interpreter_ABI_or_outside_module_refuses_before_load",
+  "why": "The controlled probe fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-probe-value",
+  "target": "linux/scripts/03-media/build/migraphx/run-python-probe.py",
+  "find": "module.constant_value() != 42",
+  "replace": "False",
+  "test": "python3 linux/scripts/tests/migraphx_python_probe_tests.py MigraphxPythonProbeTests.test_wrong_return_or_module_origin_cannot_pass",
+  "why": "The controlled probe fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-probe-origin",
+  "target": "linux/scripts/03-media/build/migraphx/run-python-probe.py",
+  "find": "not isinstance(origin, str) or Path(origin).resolve() != module_path",
+  "replace": "False",
+  "test": "python3 linux/scripts/tests/migraphx_python_probe_tests.py MigraphxPythonProbeTests.test_wrong_return_or_module_origin_cannot_pass",
+  "why": "The controlled probe fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-probe-module-bytes",
+  "target": "linux/scripts/03-media/build/migraphx/run-python-probe.py",
+  "find": "before != hashlib.sha256(module_path.read_bytes()).hexdigest()",
+  "replace": "False",
+  "test": "python3 linux/scripts/tests/migraphx_python_probe_tests.py MigraphxPythonProbeTests.test_changed_native_bytes_cannot_pass",
+  "why": "The controlled probe fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-probe-GIL-preservation",
+  "target": "linux/scripts/03-media/build/migraphx/run-python-probe.py",
+  "find": "(not gil_before and gil_after)",
+  "replace": "False",
+  "test": "python3 linux/scripts/tests/migraphx_python_probe_tests.py MigraphxPythonProbeTests.test_disabled_GIL_remains_disabled_and_reenable_is_fatal",
+  "why": "The controlled probe fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ }
+]

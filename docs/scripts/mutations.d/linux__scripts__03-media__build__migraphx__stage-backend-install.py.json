@@ -1,0 +1,410 @@
+[
+ {
+  "id": "lib.mgx-backend-build-prefix-absolute",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(prefix.is_absolute(),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_fresh_absolute_prefix_only_and_alias_refusals",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-prefix-fresh",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(not prefix.is_symlink() and not prefix.exists(),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_fresh_absolute_prefix_only_and_alias_refusals",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-prefix-resolved",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(not prefix.resolve().exists(),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_fresh_absolute_prefix_only_and_alias_refusals",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-manifest-nonempty-files",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(path.is_absolute() and path.is_file() and path.stat().st_size > 0,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_selected_header_and_config_cannot_be_empty",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-manifest-contained",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(path.resolve().is_relative_to(root),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_unlisted_files_and_directory_links_and_foreign_library_links_refuse",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-manifest-unique",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(relative not in records,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_manifest_empty_repeated_relative_foreign_or_incomplete_refuses",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-manifest-complete",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(actual == set(records),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_unlisted_files_and_directory_links_and_foreign_library_links_refuse",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-payloads-required",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(name in records,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_every_selected_payload_and_python_extension_is_required",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-python-required",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(len(modules) == 1 and Path(modules[0]).name == expected_module,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_every_selected_payload_and_python_extension_is_required",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-native-identity",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(ELF_TARGET(stream.read(20)) == native,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_bad_empty_or_foreign_ELF_and_wrong_missing_or_duplicate_version_refuse",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-version-pin",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(\".\".join(parts) == version,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_bad_empty_or_foreign_ELF_and_wrong_missing_or_duplicate_version_refuse",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-prefixes-unique",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(all(values) and len(set(values)) == len(values),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_missing_ambiguous_or_empty_dependency_prefixes_refuse",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-prefixes-absolute",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(all(root.is_absolute() and root.is_dir() for root in roots),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_missing_ambiguous_or_empty_dependency_prefixes_refuse",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-notice-owner",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(len(matches) == 1,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_missing_ambiguous_or_empty_dependency_prefixes_refuse",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-notice-policy-unique",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(name not in expected and component in sources,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_policy_duplicates_traversal_bad_hash_or_missing_named_notice_refuses",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-notice-hashes",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(not file.is_symlink() and file.is_file() and digest(file) == sha256, \"Original notice bytes differ: \" + name)",
+  "replace": "require(True, \"Original notice bytes differ: \" + name)",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_every_known_original_notice_rejects_corruption_or_symlinks",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-notice-policy-complete",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(set(expected) == NOTICE_NAMES,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_policy_duplicates_traversal_bad_hash_or_missing_named_notice_refuses",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-archive-pin",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(digest(archive) == expected_archive,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_archive_pin_primary_notice_and_source_identity_must_match",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-archive-primary",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(len(members) == 1 and members[0].isfile(),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_ambiguous_archive_primary_and_symlinked_original_notice_refuse",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-archive-original",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(not license_file.is_symlink() and license_file.is_file() and license_file.stat().st_size > 0\n            and digest(license_file) == expected,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_archive_pin_primary_notice_and_source_identity_must_match",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-source-id",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(re.fullmatch(r\"[0-9a-f]{40}\", args.source_commit) and re.fullmatch(r\"[0-9a-f]{64}\", args.source_sha256),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_archive_pin_primary_notice_and_source_identity_must_match",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-rocmlir-policy",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require((rocmlir / \"SOURCE-NOTICE-SHA256SUMS\").read_bytes() == rocmlir_policy.read_bytes(),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_rocmlir_policy_and_original_per_file_notices_remain_required",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-rocmlir-originals",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(not file.is_symlink() and file.is_file() and digest(file) == sha256, \"rocMLIR original notice differs\")",
+  "replace": "require(True, \"rocMLIR original notice differs\")",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_rocmlir_policy_and_original_per_file_notices_remain_required",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-staging-notice-hashes",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(digest(target) == notice_hashes[name] == digest(source),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_notice_or_symlink_drift_during_copy_never_publishes_receipt",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-staging-library-stability",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(digest(file) == expected[\"sha256\"],",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_copy_failures_and_changed_installed_bytes_never_publish_receipt",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-licence-review-false",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "\"complete_binary_licence_review\": False",
+  "replace": "\"complete_binary_licence_review\": True",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_complete_install_stages_exact_originals_patch_and_false_review_verdict",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-preserve-source-patch",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "notices[\"migraphx/applied.patch\"] = args.patch",
+  "replace": "pass",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_complete_install_stages_exact_originals_patch_and_false_review_verdict",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-selected-python-stage-patch-copy",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "notices[\"migraphx/python-selection.patch\"] = args.python_patch",
+  "replace": "notices[\"migraphx/python-selection.patch\"] = args.patch",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_complete_install_stages_exact_originals_patch_and_false_review_verdict",
+  "why": "The controlled stage fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-stage-patch-hash",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "\"python_selection_patch_sha256\": digest(args.python_patch)",
+  "replace": "\"python_selection_patch_sha256\": digest(args.patch)",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_complete_install_stages_exact_originals_patch_and_false_review_verdict",
+  "why": "The controlled stage fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-stage-exact-ABI",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "len(modules) == 1 and Path(modules[0]).name == expected_module",
+  "replace": "bool(modules)",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_python_extension_rejects_foreign_or_additional_ABIs",
+  "why": "The controlled stage fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-pybind-notice-version",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "package.version == expected_version",
+  "replace": "True",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-pybind-notice-missing-package",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "raise ValueError(\"Selected Python has no pybind11 distribution\") from error",
+  "replace": "return work",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-pybind-notice-unique-original",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(len(candidates) == 1, \"Missing or ambiguous original pybind11 notice\")",
+  "replace": "require(bool(candidates), \"Missing or ambiguous original pybind11 notice\")",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-pybind-notice-relative-path",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "not relative.is_absolute() and \"..\" not in relative.parts",
+  "replace": "True",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-pybind-notice-regular-original",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "not notice.is_symlink() and notice.is_file()",
+  "replace": "True",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-pybind-notice-cmake-origin",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "Path(selected[0]).resolve() == cmake_dir.resolve()",
+  "replace": "True",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-pybind-notice-cmake-exists",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "(cmake_dir / \"pybind11Config.cmake\").is_file()",
+  "replace": "True",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-pybind-notice-stage-required",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "    sources[\"pybind11\"] = pybind_notice_root(args.work, args.pybind_version)\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-pybind-notice-receipt-version",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "\"pybind11_version\": args.pybind_version",
+  "replace": "\"pybind11_version\": \"wrong\"",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-pybind-notice-cli-pin-required",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "\"version\", \"pybind_version\", \"source_commit\"",
+  "replace": "\"version\", \"source_commit\"",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-install-manifest-exact-repeat",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "for value in dict.fromkeys(rows):",
+  "replace": "for value in rows:",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_cmake_exact_repeated_paths_keep_complete_file_and_symlink_bindings",
+  "why": "Exact CMake repeats and private-layout bindings need executable positive and negative controls; fixtures do not prove an image, complete licences or GPU inference."
+ },
+ {
+  "id": "lib.mgx-install-private-libraries",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "for directory in (\"lib\", \"lib/migraphx/lib\")",
+  "replace": "for directory in (\"lib\",)",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_private_rocm_libraries_and_repeated_manifest_stage_original_notices",
+  "why": "Exact CMake repeats and private-layout bindings need executable positive and negative controls; fixtures do not prove an image, complete licences or GPU inference."
+ },
+ {
+  "id": "lib.mgx-install-ambiguous-library",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(len(candidates) == 1, \"Missing or ambiguous installed backend library: \" + library)",
+  "replace": "require(bool(candidates), \"Missing or ambiguous installed backend library: \" + library)",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests.test_missing_or_ambiguous_private_libraries_refuse",
+  "why": "Exact CMake repeats and private-layout bindings need executable positive and negative controls; fixtures do not prove an image, complete licences or GPU inference."
+ },
+ {
+  "id": "lib.mgx-load-prefix-absolute",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "prefix.is_absolute() and prefix.is_dir() and not prefix.is_symlink()",
+  "replace": "prefix.is_dir() and not prefix.is_symlink()",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Actual library loading requires an absolute installed prefix; tiny native DSO fixtures do not prove a vendor backend or hardware acceptance."
+ },
+ {
+  "id": "lib.mgx-load-prefix-directory",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "prefix.is_absolute() and prefix.is_dir() and not prefix.is_symlink()",
+  "replace": "prefix.is_absolute() and not prefix.is_symlink()",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Missing or non-directory prefixes refuse before provenance reads; native fixture success does not establish full ABI or licence closure."
+ },
+ {
+  "id": "lib.mgx-load-prefix-alias",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "prefix.is_absolute() and prefix.is_dir() and not prefix.is_symlink()",
+  "replace": "prefix.is_absolute() and prefix.is_dir()",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "A symlinked prefix cannot masquerade as the selected installation; fixture loading is separate from actual image acceptance."
+ },
+ {
+  "id": "lib.mgx-load-contained-target",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(path.resolve().is_relative_to(prefix.resolve()), \"Backend load path escapes its prefix\")",
+  "replace": "require(True, \"Backend load path escapes its prefix\")",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Even matching bytes cannot redirect an entry-library load outside its installed prefix; selected loads do not prove the full dependency closure."
+ },
+ {
+  "id": "lib.mgx-load-installed-bytes",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "require(digest(path) == files[name][\"sha256\"], \"Backend load bytes differ from installation\")",
+  "replace": "require(True, \"Backend load bytes differ from installation\")",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Entry-library bytes must match the staged install record before loading; this does not authenticate the record or prove complete binary licences."
+ },
+ {
+  "id": "lib.mgx-load-every-entry",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "    for name in selected_libraries(files):",
+  "replace": "    for name in selected_libraries(files)[:2]:",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "All seven independently expected entry libraries must load, including the GPU target; fixture DSOs do not run GPU inference."
+ },
+ {
+  "id": "lib.mgx-load-real-loader",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "        handles.append(ctypes.CDLL(str(path)))",
+  "replace": "        handles.append(str(path))",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Hash and path checks cannot replace an actual dynamic-library load or its missing-dependency failure; no complete ABI proof is claimed."
+ },
+ {
+  "id": "lib.mgx-load-cli-dispatch",
+  "target": "linux/scripts/03-media/build/migraphx/stage-backend-install.py",
+  "find": "            verify_loads(args.prefix)",
+  "replace": "            pass",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "The real CLI must execute its loader gate before emitting success; command fixtures do not accept a finished image."
+ }
+]

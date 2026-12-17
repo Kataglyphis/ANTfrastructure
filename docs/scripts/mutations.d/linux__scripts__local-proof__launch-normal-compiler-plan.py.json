@@ -1,0 +1,10 @@
+[
+ {
+  "id": "compiler-llvm-tools.unique-plan-launcher-patch-call",
+  "target": "linux/scripts/local-proof/launch-normal-compiler-plan.py",
+  "find": "validate_patch_binding(source, plan['source_revision'], plan.get('planner_profile','clang-wrapper-repair'), targeted, commit)\n",
+  "replace": "pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "Both normal entrypoints call the shared patch validator unconditionally."
+ }
+]

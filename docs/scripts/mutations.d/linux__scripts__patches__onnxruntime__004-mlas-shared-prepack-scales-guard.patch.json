@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.ort-mlas-scale-guard-hunk",
+  "target": "linux/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch",
+  "find": "+#if !defined(MLAS_TARGET_AMD64_IX86)\n",
+  "replace": "+#if defined(MLAS_TARGET_ARM64)\n",
+  "test": "bash linux/scripts/tests/test-onnx-mlas-scale-guard.sh",
+  "why": "a patch that keeps the ARM64-only guard applies cleanly and fixes nothing"
+ }
+]

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.module-bootstrap-sdk-companion-copy",
+  "target": "linux/scripts/script-closures/core-common.txt",
+  "find": "01-core/module-bootstrap.sh|core/module-bootstrap.sh\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-module-bootstrap.sh",
+  "why": "the SDK must ship the bootstrap companion used before setup-dependencies loads its modules"
+ },
+ {
+  "id": "lib.guarded-link-sdk-fresh-copy",
+  "target": "linux/scripts/script-closures/core-common.txt",
+  "find": "01-core/path-helpers.sh|core/path-helpers.sh\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "the SDK refreshes the exact shared helper beside the newly copied callers"
+ },
+ {
+  "id": "lib.cross-active-sdk-closure",
+  "target": "linux/scripts/script-closures/core-common.txt",
+  "find": "01-core/cross-active-fallback.sh|core/cross-active-fallback.sh\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-active-registration.sh",
+  "why": "The SDK common refresh includes its new required owner even over an older compiler ancestor."
+ },
+ {
+  "id": "lib.sudo-policy-sdk-companion",
+  "target": "linux/scripts/script-closures/core-common.txt",
+  "find": "01-core/sudo-policy.sh|core/sudo-policy.sh\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-sudo-policy-closures.sh",
+  "why": "The SDK copies the current source-only policy alongside its current common owner."
+ },
+ {
+  "id": "lib.mgx-image-core-companion",
+  "target": "linux/scripts/script-closures/core-common.txt",
+  "find": "01-core/compiler-cache-utils.sh|core/compiler-cache-utils.sh\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ }
+]

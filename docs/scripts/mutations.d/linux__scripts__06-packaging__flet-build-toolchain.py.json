@@ -1,0 +1,50 @@
+[
+ {
+  "id": "flet-build.patch-match-once",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "if n != 1:",
+  "replace": "if n > 1:",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "a template rule that no longer matches would ship Flet's AGP 8, which Flutter 3.50's Gradle plugin cannot load"
+ },
+ {
+  "id": "flet-build.patch-missing-file",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "return f\"the template has no {', '.join(missing)}\" if missing else \"\"",
+  "replace": "return \"\"",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "a template that moved a patched file would render unpatched and fetch Gradle and an NDK at build time"
+ },
+ {
+  "id": "flet-build.pin-ndk",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "f'            android.ndkVersion = \"{ndk}\"\\n'",
+  "replace": "f'            android.ndkVersion = flutter.ndkVersion\\n'",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "Flutter's default NDK is not the image's, so AGP tries to install it into the read-only SDK"
+ },
+ {
+  "id": "flet-build.skip-seeded-downloads",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "name.startsWith(\"downloadDistArchive_\") || ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "serious_python's ETag check needs the network even when the seeded CPython tarball is there"
+ },
+ {
+  "id": "flet-build.pyo3-needs-libpython",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "if not lib.is_file():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "a PyO3 config naming a missing libpython fails only at the consumer's link step"
+ },
+ {
+  "id": "flet-build.apk-carries-every-abi",
+  "target": "linux/scripts/06-packaging/flet-build-toolchain.py",
+  "find": "    if missing:\n        sys.exit(f\"[flet-build] ERROR: {args.apk} lacks",
+  "replace": "    if False:\n        sys.exit(f\"[flet-build] ERROR: {args.apk} lacks",
+  "test": "bash linux/scripts/tests/test-flet-build.sh",
+  "why": "a warm build that dropped an ABI would still pass as proof that both build"
+ }
+]
