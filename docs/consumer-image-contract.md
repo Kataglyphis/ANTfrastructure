@@ -846,7 +846,7 @@ on `FLUTTER_VERSION` ([below](#flets-desktop-and-web-client)), so flet_desktop d
 
 ### The dartdoc guide renderer's parser
 
-`/opt/venv` holds markdown-it-py at the version `dartdoc-guides.requirements.txt` pins. A docs
+`/opt/venv` holds markdown-it-py at the version `quality/dartdoc/uv.lock` pins. A docs
 build that renders its guides with `dartdoc-build.sh` therefore downloads nothing. The runtime
 smoke's `DARTDOC-PARSER` row checks the version:
 [`shared-script-libraries.md` § The parser in the image](shared-script-libraries.md#the-parser-in-the-image).

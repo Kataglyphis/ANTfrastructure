@@ -52,6 +52,10 @@ jobs:
           version="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)"
           [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          # setup-uv installs the versions.env uv, the one uv-lock-export.sh expects.
+          uv="$(sed -n 's/^UV_VERSION=//p' linux/scripts/01-core/versions.env)"
+          [ -n "${uv}" ] || { echo 'missing pinned uv version' >&2; exit 2; }
+          echo "uv=${uv}" >> "${GITHUB_OUTPUT}"
       - name: Install pinned Python
         if: steps.receipt.outputs.proved != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -61,6 +65,8 @@ jobs:
       - name: Install uv (provides uvx for the python-lint gate)
         if: steps.receipt.outputs.proved != 'true'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ steps.python.outputs.uv }}
       - name: Ensure PE icon test tools
         if: steps.receipt.outputs.proved != 'true'
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
@@ -79,10 +85,10 @@ jobs:
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
         if: steps.receipt.outputs.proved != 'true'
         run: pip install --quiet pyyaml
-      # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
+      # Hash-pinned from quality/dartdoc's uv.lock, exported here: dartdoc-guides imports it, and setup-python's interpreter has none.
       - name: Install markdown-it-py (dartdoc-guides' parser)
         if: steps.receipt.outputs.proved != 'true'
-        run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
+        run: bash linux/scripts/01-core/uv-lock-export.sh quality/dartdoc "${RUNNER_TEMP}/dartdoc-guides.txt" && pip install --quiet --require-hashes -r "${RUNNER_TEMP}/dartdoc-guides.txt"
       - name: Verify locked compatibility exports
         if: steps.receipt.outputs.proved != 'true'
         run: bash linux/scripts/verify-uv-exports.sh
@@ -129,6 +135,10 @@ jobs:
           version="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)"
           [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          # setup-uv installs the versions.env uv, the one uv-lock-export.sh expects.
+          uv="$(sed -n 's/^UV_VERSION=//p' linux/scripts/01-core/versions.env)"
+          [ -n "${uv}" ] || { echo 'missing pinned uv version' >&2; exit 2; }
+          echo "uv=${uv}" >> "${GITHUB_OUTPUT}"
       - name: Install pinned Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -136,6 +146,8 @@ jobs:
       # Same setup as preflight: without pytest and PyYAML the baselines fail unmutated.
       - name: Install uv (provides uvx for the python-lint gate)
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ steps.python.outputs.uv }}
       - name: Ensure PE icon test tools
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
       # The shard's ELF and deb tests read these GL dispatch libraries from the host.
@@ -147,9 +159,9 @@ jobs:
         run: pip install --quiet pytest
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
         run: pip install --quiet pyyaml
-      # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
+      # Hash-pinned from quality/dartdoc's uv.lock, exported here: dartdoc-guides imports it, and setup-python's interpreter has none.
       - name: Install markdown-it-py (dartdoc-guides' parser)
-        run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
+        run: bash linux/scripts/01-core/uv-lock-export.sh quality/dartdoc "${RUNNER_TEMP}/dartdoc-guides.txt" && pip install --quiet --require-hashes -r "${RUNNER_TEMP}/dartdoc-guides.txt"
       - name: Mutation gate, shard ${{ matrix.shard }} of 12
         run: PREFLIGHT_ONLY=mutations PREFLIGHT_MUTATION_SHARD="${{ matrix.shard }}/12" PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh
 
@@ -170,6 +182,10 @@ jobs:
           version="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)"
           [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          # setup-uv installs the versions.env uv, the one uv-lock-export.sh expects.
+          uv="$(sed -n 's/^UV_VERSION=//p' linux/scripts/01-core/versions.env)"
+          [ -n "${uv}" ] || { echo 'missing pinned uv version' >&2; exit 2; }
+          echo "uv=${uv}" >> "${GITHUB_OUTPUT}"
       - name: Install pinned Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -177,6 +193,8 @@ jobs:
       # The shards' setup, so an integration suite sees the runner preflight saw.
       - name: Install uv (provides uvx for the python-lint gate)
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ steps.python.outputs.uv }}
       - name: Ensure PE icon test tools
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
       - name: Install the host GL dispatch libraries
@@ -188,9 +206,9 @@ jobs:
         run: pip install --quiet pytest
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
         run: pip install --quiet pyyaml
-      # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
+      # Hash-pinned from quality/dartdoc's uv.lock, exported here: dartdoc-guides imports it, and setup-python's interpreter has none.
       - name: Install markdown-it-py (dartdoc-guides' parser)
-        run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
+        run: bash linux/scripts/01-core/uv-lock-export.sh quality/dartdoc "${RUNNER_TEMP}/dartdoc-guides.txt" && pip install --quiet --require-hashes -r "${RUNNER_TEMP}/dartdoc-guides.txt"
       - name: Integration suites
         run: RUN_TESTS_TIER=integration bash linux/scripts/tests/run-tests.sh
 
@@ -232,6 +250,10 @@ jobs:
           version="$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)"
           [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          # setup-uv installs the versions.env uv, the one uv-lock-export.sh expects.
+          uv="$(sed -n 's/^UV_VERSION=//p' linux/scripts/01-core/versions.env)"
+          [ -n "${uv}" ] || { echo 'missing pinned uv version' >&2; exit 2; }
+          echo "uv=${uv}" >> "${GITHUB_OUTPUT}"
       - name: Install pinned Python
         if: steps.receipt.outputs.proved != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -249,6 +271,8 @@ jobs:
       - name: Install uv (provides uvx for the python-lint gate)
         if: steps.receipt.outputs.proved != 'true'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ steps.python.outputs.uv }}
       - name: Ensure PE icon test tools
         if: steps.receipt.outputs.proved != 'true'
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
@@ -266,10 +290,10 @@ jobs:
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
         if: steps.receipt.outputs.proved != 'true'
         run: pip install --quiet pyyaml
-      # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
+      # Hash-pinned from quality/dartdoc's uv.lock, exported here: dartdoc-guides imports it, and setup-python's interpreter has none.
       - name: Install markdown-it-py (dartdoc-guides' parser)
         if: steps.receipt.outputs.proved != 'true'
-        run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
+        run: bash linux/scripts/01-core/uv-lock-export.sh quality/dartdoc "${RUNNER_TEMP}/dartdoc-guides.txt" && pip install --quiet --require-hashes -r "${RUNNER_TEMP}/dartdoc-guides.txt"
       - name: Mutation gate over the pull request's changes
         if: steps.scope.outputs.scope == 'selected' && steps.receipt.outputs.proved != 'true'
         env:

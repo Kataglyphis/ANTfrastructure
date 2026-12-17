@@ -1,10 +1,26 @@
 [
  {
-  "id": "python.uv-compatibility-export-drift",
+  "id": "python.uv-lock-guard-runs",
   "target": "linux/scripts/verify-uv-exports.sh",
-  "find": "  if ! cmp -s \"${tmp}/requirements.txt\" \"${root}/${output}\"; then",
-  "replace": "  if false; then",
-  "test": "bash linux/scripts/tests/test-uv-export-drift.sh",
-  "why": "a stale compatibility export must fail CI even when the locked export succeeds"
+  "find": "\"${python[@]}\" \"${script_dir}/uv_lock_single_source.py\" check \"${root}\"\n",
+  "replace": ":\n",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a committed export must fail CI before any lock is exported"
+ },
+ {
+  "id": "python.uv-lock-verify-locked",
+  "target": "linux/scripts/verify-uv-exports.sh",
+  "find": "  uv_lock_export --locked \"${root}/${project}\"",
+  "replace": "  uv_lock_export \"${root}/${project}\"",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "--frozen accepts a lock its manifest has moved past, which every reader would then ship"
+ },
+ {
+  "id": "python.uv-lock-verify-some-project",
+  "target": "linux/scripts/verify-uv-exports.sh",
+  "find": "[ -n \"${projects}\" ] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a guard that finds no reader proves nothing about the locks they read"
  }
 ]

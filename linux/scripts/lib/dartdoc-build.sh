@@ -38,12 +38,23 @@ _dartdoc_build_parser_pin() {
   sed -n 's/^markdown-it-py==\([0-9][0-9.]*\).*/\1/p' "$1" | head -n 1
 }
 
+# _dartdoc_build_locked_pin [project]: the pin from quality/dartdoc's uv.lock, read from a throwaway export.
+_dartdoc_build_locked_pin() {
+  local project="${1:-${_DARTDOC_BUILD_LIB_DIR}/../../../quality/dartdoc}" req pin="" rc=0
+  req="$(mktemp "${TMPDIR:-/tmp}/dartdoc-guides.XXXXXX")" || return 1
+  bash "${_DARTDOC_BUILD_LIB_DIR}/../01-core/uv-lock-export.sh" "${project}" "${req}" >&2 || rc=$?
+  [ "${rc}" -ne 0 ] || pin="$(_dartdoc_build_parser_pin "${req}")"
+  rm -f -- "${req}"
+  printf '%s\n' "${pin}"
+  return "${rc}"
+}
+
 # _dartdoc_build_has_parser <python> <version>: does it import markdown_it at exactly that version?
 _dartdoc_build_has_parser() {
   "$1" -c 'import sys, markdown_it; sys.exit(markdown_it.__version__ != sys.argv[1])' "$2" >/dev/null 2>&1
 }
 
-# _dartdoc_build_host_venv <requirements>: a workstation without the image; the one path that downloads.
+# _dartdoc_build_host_venv [requirements]: a workstation without the image; the one path that downloads.
 _dartdoc_build_host_venv() {
   local venv_dir python
   venv_dir="${DARTDOC_BUILD_VENV_DIR:-${TMPDIR:-/tmp}/kataglyphis-dartdoc-venv}"
@@ -75,10 +86,15 @@ dartdoc_build_prepare_python_env() {
     info "Using the caller's interpreter: ${DARTDOC_BUILD_PYTHON}"
     return 0
   fi
-  requirements="${DARTDOC_BUILD_REQUIREMENTS:-${_DARTDOC_BUILD_LIB_DIR}/dartdoc-guides.requirements.txt}"
-  pin="$(_dartdoc_build_parser_pin "${requirements}")"
+  if [[ -n "${DARTDOC_BUILD_REQUIREMENTS:-}" ]]; then
+    requirements="${DARTDOC_BUILD_REQUIREMENTS}"
+    pin="$(_dartdoc_build_parser_pin "${requirements}")"
+  else
+    requirements="quality/dartdoc's uv.lock"
+    pin="$(_dartdoc_build_locked_pin)" || pin=""
+  fi
   if [[ -z "${pin}" ]]; then
-    err "No markdown-it-py==<version> line in ${requirements}."
+    err "No markdown-it-py==<version> pin in ${requirements}."
   fi
   python="$(command -v python3 || true)"
   if [[ -n "${python}" ]] && _dartdoc_build_has_parser "${python}" "${pin}"; then
@@ -86,7 +102,7 @@ dartdoc_build_prepare_python_env() {
   elif [[ "${CI:-}" == "true" || -d "${_DARTDOC_BUILD_IMAGE_VENV}" ]]; then
     err "python3 (${python:-not found}) lacks markdown-it-py ${pin}; CI and the image never download it. Put it in the image from ${requirements}, or set DARTDOC_BUILD_PYTHON."
   else
-    _dartdoc_build_host_venv "${requirements}" || return 1
+    _dartdoc_build_host_venv "${DARTDOC_BUILD_REQUIREMENTS:-}" || return 1
     python="${DARTDOC_BUILD_PYTHON}"
   fi
   DARTDOC_BUILD_PYTHON="${python}"

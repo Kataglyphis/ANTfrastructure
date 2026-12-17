@@ -421,11 +421,11 @@ So `uv_sync_project()` and `uv_pip_install_requirements()` pin `--python <venv>/
 is load-bearing, not tidiness. Pin any new uv entry point too, and end it in
 `uv_reconcile_chain_ort` (Trap 3).
 
-`uv_pip_install_locked_project` is the non-destructive tool-only path: it exports a pinned uv
-lock, installs only its hashed packages into the requested venv and leaves unrelated packages
+`uv_pip_install_locked_project` is the non-destructive tool-only path: it exports a lock
+through `uv-lock-export.sh`, installs only its hashed packages into the venv and leaves the rest
 there. It ignores inherited uv project and working-directory overrides, including for relative
 project and venv paths. When a chain store is active, it refuses an export containing ONNX Runtime. It requires
-`uv-image-overlay.sh` beside `python_uv.sh` for checked temporary-file cleanup; missing companions,
+`uv-lock-export.sh`, and `uv-image-overlay.sh` for checked temporary-file cleanup, beside `python_uv.sh`; missing companions,
 empty exports, stale locks and installation failures are fatal. Windows offers the corresponding
 `Install-UvLockedProject` and `-UvProjectPath` formatting option; the existing requirements-file
 option remains supported for older consumers.

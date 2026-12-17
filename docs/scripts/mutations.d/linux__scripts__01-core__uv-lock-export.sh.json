@@ -1,0 +1,90 @@
+[
+ {
+  "id": "lib.uv-lock-export-frozen",
+  "target": "linux/scripts/01-core/uv-lock-export.sh",
+  "find": "  local mode=--frozen status=0",
+  "replace": "  local mode=--locked status=0",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "--locked may re-resolve, which the offline image cannot; the lock as written is the input"
+ },
+ {
+  "id": "lib.uv-lock-export-hashes",
+  "target": "linux/scripts/01-core/uv-lock-export.sh",
+  "find": " || ! grep -q -- '--hash=sha256:' \"${output}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a hashless export would make every --require-hashes install fail later, far from its cause"
+ },
+ {
+  "id": "lib.uv-lock-export-clears-groups",
+  "target": "linux/scripts/01-core/uv-lock-export.sh",
+  "find": "env -u UV_NO_GROUP -u UV_NO_DEFAULT_GROUPS -u UV_NO_DEV ",
+  "replace": "env -u UV_NO_GROUP -u UV_NO_DEFAULT_GROUPS ",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a caller's UV_NO_DEV must not change what the lock yields"
+ },
+ {
+  "id": "lib.uv-lock-export-status",
+  "target": "linux/scripts/01-core/uv-lock-export.sh",
+  "find": "--format requirements-txt --output-file \"${output}\" >/dev/null || status=$?",
+  "replace": "--format requirements-txt --output-file \"${output}\" >/dev/null || true",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a failed export must not pass over a file an earlier run left"
+ },
+ {
+  "id": "lib.uv-lock-export-project",
+  "target": "linux/scripts/01-core/uv-lock-export.sh",
+  "find": "  if [ ! -f \"${project}/pyproject.toml\" ] || [ ! -f \"${project}/uv.lock\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a path without a uv project must fail by name, not as an opaque uv error"
+ },
+ {
+  "id": "lib.uv-lock-export-names-other-uv",
+  "target": "linux/scripts/01-core/uv-lock-export.sh",
+  "find": "\" != \"${want}\" ]; then",
+  "replace": "\" = \"${want}\" ]; then",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a uv other than the pin must be visible in the log that a lock-format failure points at"
+ },
+ {
+  "id": "lib.uv-lock-export-locked-mode",
+  "target": "linux/scripts/01-core/uv-lock-export.sh",
+  "find": "      --locked) mode=--locked; shift ;;",
+  "replace": "      --locked) shift ;;",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "verify-uv-exports.sh checks each lock against its manifest through --locked; without it the gate reads the lock as written"
+ },
+ {
+  "id": "lib.uv-lock-export-python",
+  "target": "linux/scripts/01-core/uv-lock-export.sh",
+  "find": "python=(--python \"$2\")",
+  "replace": "python=()",
+  "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
+  "why": "a tool install exports for its venv's interpreter; dropping --python resolves markers for another one"
+ },
+ {
+  "id": "lib.uv-lock-export-exit-status",
+  "target": "linux/scripts/01-core/uv-lock-export.sh",
+  "find": "    return \"${status}\"",
+  "replace": "    return 1",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "uv's own exit code reaches the caller, so a tool install fails with the export's status"
+ },
+ {
+  "id": "python.locked-project-empty-export",
+  "target": "linux/scripts/01-core/uv-lock-export.sh",
+  "find": "  if ! grep -qE '^[[:space:]]*[[:alnum:]][[:alnum:]_.-]*(\\[[^]]+\\])?==' \"${output}\" || ! grep -q -- '--hash=sha256:' \"${output}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "a successful but empty export cannot produce a green tool install; the shared export refuses it"
+ },
+ {
+  "id": "python.tool-export-working-directory-isolation",
+  "target": "linux/scripts/01-core/uv-lock-export.sh",
+  "find": "-u UV_WORKING_DIR -u UV_PROJECT -u UV_PYTHON",
+  "replace": "-u UV_PROJECT -u UV_PYTHON",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "relative tool projects must use the caller's working directory"
+ }
+]

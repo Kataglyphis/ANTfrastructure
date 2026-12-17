@@ -7,7 +7,10 @@ source "${TESTS_DIR}/test-harness.sh"
 LIB="$(cd "${TESTS_DIR}/../lib" && pwd)"
 REAL_PY="$(command -v "${PREFLIGHT_PYTHON:-python3}")"
 t_source_functions "${LIB}/dartdoc-build.sh" _dartdoc_build_parser_pin || exit 1
-PIN="$(_dartdoc_build_parser_pin "${LIB}/dartdoc-guides.requirements.txt")"
+t_needs uv command -v uv
+# The real export of the real lock: the pin every probe below compares against.
+PIN="$(bash -c 'source "$1/dartdoc-build.sh" && _dartdoc_build_locked_pin' _ "${LIB}")"
+LOCK="$(cd "${LIB}/../../../quality/dartdoc" && pwd)/uv.lock"
 _WORK="$(mktemp -d)"
 trap 'rm -rf "${_WORK}"' EXIT
 
@@ -38,8 +41,9 @@ _prepare() {
 NO_IMAGE="${_WORK}/no-image"
 IMAGE="${_WORK}"
 
-t_case "the pin is read from the one requirements file"
-t_assert_eq 1 "$(printf '%s\n' "${PIN}" | grep -cE '^[0-9]+\.[0-9]+')" "dartdoc-guides.requirements.txt must pin markdown-it-py==X.Y"
+t_case "the pin is read from quality/dartdoc's uv.lock, the one copy"
+t_assert_eq 1 "$(printf '%s\n' "${PIN}" | grep -cE '^[0-9]+\.[0-9]+')" "the export of quality/dartdoc must pin markdown-it-py==X.Y"
+t_assert_eq "${PIN}" "$(sed -n '/^name = "markdown-it-py"$/{n;s/^version = "\(.*\)"$/\1/p;}' "${LOCK}")" "the pin is the lock's markdown-it-py"
 
 t_case "a python3 that imports the pinned parser is used, inside or outside the image"
 out="$(_prepare "${PIN}" "${IMAGE}" CI=true)"
@@ -74,6 +78,12 @@ t_case "a requirements file without the pin fails before any probe"
 printf 'something-else==1.0\n' > "${_WORK}/req.txt"
 t_assert_contains "$(_prepare "${PIN}" "${NO_IMAGE}" DARTDOC_BUILD_REQUIREMENTS="${_WORK}/req.txt")" "rc=1"
 
+t_case "a lock that does not export fails before any probe, even with the parser at hand"
+mkdir -p "${_WORK}/bad-uv"
+printf '#!/usr/bin/env bash\n[ "$1" = --version ] && { echo "uv 0.0.0"; exit 0; }\nexit 3\n' > "${_WORK}/bad-uv/uv"
+chmod +x "${_WORK}/bad-uv/uv"
+t_assert_contains "$(_prepare "${PIN}" "${NO_IMAGE}" PATH="${_WORK}/bad-uv:${PATH}")" "rc=1"
+
 mkdir -p "${_WORK}/host/linux/scripts/lib" "${_WORK}/host/linux/scripts/01-core"
 export DARTDOC_TEST_RC=0
 cat > "${_WORK}/host/linux/scripts/01-core/python_uv.sh" <<'STUB'
@@ -87,8 +97,8 @@ _host_prepare() {
     source "$1/dartdoc-build.sh"
     _DARTDOC_BUILD_LIB_DIR="$2"
     warn() { :; }
-    _dartdoc_build_host_venv "$3" || exit $?
-    printf "python=%s\n" "$DARTDOC_BUILD_PYTHON"' _ "${LIB}" "${_WORK}/host/linux/scripts/lib" "${_WORK}/req.txt"
+    _dartdoc_build_host_venv "${DARTDOC_BUILD_REQUIREMENTS:-}" || exit $?
+    printf "python=%s\n" "$DARTDOC_BUILD_PYTHON"' _ "${LIB}" "${_WORK}/host/linux/scripts/lib"
 }
 
 t_case "the default host installation uses the shared locked project"
@@ -106,13 +116,19 @@ t_assert_rc 1 _host_prepare DARTDOC_TEST_RC=42 DARTDOC_BUILD_REQUIREMENTS="${_WO
 STV="${TESTS_DIR}/../06-packaging/setup-torch-venv.sh"
 _STV_FNS="$(t_fn_src "${STV}" cross_skip && t_fn_src "${STV}" install_dartdoc_guide_parser \
   && t_fn_src "${STV}" dartdoc_guide_parser_requirers_met)" || exit 1
-# _image_install [VAR=value...]: install_dartdoc_guide_parser under the script's set -e, each uv call recorded into uv.log; UV_CHECK_* is uv pip check's report.
+# _image_install [VAR=value...]: install_dartdoc_guide_parser under the script's set -e, the export and each uv call recorded into uv.log; UV_CHECK_* is uv pip check's report.
 _image_install() {
-  rm -f "${_WORK}/uv.log"
-  env UV_LOG="${_WORK}/uv.log" UV_RC=0 UV_CHECK_RC=0 UV_CHECK_OUT="Checked 3 packages in 1ms" "$@" bash -c '
+  rm -f "${_WORK}/uv.log" "${_WORK}/req.last"
+  env UV_LOG="${_WORK}/uv.log" UV_RC=0 EXPORT_RC=0 UV_CHECK_RC=0 UV_CHECK_OUT="Checked 3 packages in 1ms" REQ_LAST="${_WORK}/req.last" "$@" bash -c '
     set -euo pipefail
     eval "$1"
     VENV=/opt/venv
+    uv_lock_export() {
+      printf "export %s\n" "$1" >> "${UV_LOG}"
+      printf "%s" "$2" > "${REQ_LAST}"
+      printf "markdown-it-py==1.0 \\\n    --hash=sha256:00\n" > "$2"
+      return "${EXPORT_RC}"
+    }
     uv() {
       printf "%s\n" "$*" >> "${UV_LOG}"
       [ "$2" = check ] || return "${UV_RC}"
@@ -122,11 +138,15 @@ _image_install() {
     install_dartdoc_guide_parser' _ "${_STV_FNS}"
 }
 
-t_case "the image installs the parser from the copied requirements file, by hash"
+t_case "the image installs the parser from an export of the copied lock, by hash"
 t_assert_rc 0 _image_install BUILD_MODE=native
-t_assert_eq "pip install --python /opt/venv/bin/python --require-hashes -r /opt/scripts/packaging/dartdoc-guides.requirements.txt"$'\n'"pip check --python /opt/venv/bin/python" \
-  "$(cat "${_WORK}/uv.log" 2>/dev/null)" "every file the pin names is checked against its hash, then the venv's requirers"
+_req="$(cat "${_WORK}/req.last" 2>/dev/null)"
+t_assert_eq "export /opt/scripts/packaging/dartdoc"$'\n'"pip install --python /opt/venv/bin/python --require-hashes -r ${_req}"$'\n'"pip check --python /opt/venv/bin/python" \
+  "$(cat "${_WORK}/uv.log" 2>/dev/null)" "the lock is exported, every file it names is checked against its hash, then the venv's requirers"
+t_assert_eq gone "$([ -n "${_req}" ] && [ ! -e "${_req}" ] && echo gone || echo "left:${_req}")" "the export is removed after the install"
 t_assert_fails _image_install BUILD_MODE=native UV_RC=7
+t_assert_fails _image_install BUILD_MODE=native EXPORT_RC=1
+t_assert_eq "export /opt/scripts/packaging/dartdoc" "$(cat "${_WORK}/uv.log" 2>/dev/null)" "a failed export installs nothing"
 t_assert_rc 0 _image_install BUILD_MODE=cross
 t_assert_eq absent "$([ -e "${_WORK}/uv.log" ] && echo present || echo absent)" "a pure cross artifact has no venv to install into"
 
@@ -170,11 +190,15 @@ t_assert_eq "setup_torch_app install_dartdoc_guide_parser bytecompile_venv" \
   "$(printf '%s\n' "${_MAIN}" | grep -oE '^  (setup_torch_app|install_dartdoc_guide_parser|bytecompile_venv)$' | xargs)" \
   "an earlier install loses to the extras' markdown-it-py; a later one ships without .pyc"
 
-t_case "Dockerfile.torch copies the requirements file to that path before the venv RUN"
+t_case "Dockerfile.torch copies the lock and the export helper to those paths before the venv RUN"
 DF="${TESTS_DIR}/../../Dockerfile.torch"
-_copy="$(grep -nxF 'COPY linux/scripts/lib/dartdoc-guides.requirements.txt /opt/scripts/packaging/dartdoc-guides.requirements.txt' "${DF}" | cut -d: -f1)"
 _run="$(grep -nE 'bash /opt/scripts/packaging/setup-torch-venv\.sh$' "${DF}" | cut -d: -f1)"
-t_assert_eq before "$([ -n "${_copy}" ] && [ -n "${_run}" ] && [ "${_copy}" -lt "${_run}" ] && echo before || echo "copy=${_copy:-none} run=${_run:-none}")"
+for _line in 'COPY quality/dartdoc/pyproject.toml quality/dartdoc/uv.lock /opt/scripts/packaging/dartdoc/' \
+  'COPY --chmod=755 linux/scripts/01-core/uv-lock-export.sh /opt/scripts/core/uv-lock-export.sh'; do
+  _copy="$(grep -nxF "${_line}" "${DF}" | cut -d: -f1)"
+  t_assert_eq before "$([ -n "${_copy}" ] && [ -n "${_run}" ] && [ "${_copy}" -lt "${_run}" ] && echo before || echo "copy=${_copy:-none} run=${_run:-none}")" "${_line}"
+done
+t_assert_contains "$(cat "${STV}")" "/opt/scripts/core/uv-lock-export.sh" "setup-torch-venv.sh sources the helper from the path the Dockerfile copies it to"
 
 t_case "the runtime smoke holds /opt/venv to the pin the renderer reads"
 _SB="$(t_rt_sandbox)"
@@ -182,7 +206,7 @@ trap 'rm -rf "${_WORK}" "${_SB}"' EXIT
 t_assert_contains "$(t_fn_src "${TESTS_DIR}/../06-packaging/smoke-runtime-image.sh" main)" 'check_python_runtime "${image_tag}" "${target_arch}"'
 t_assert_contains "$(t_fn_src "${TESTS_DIR}/../06-packaging/check-python-runtime.sh" check_python_runtime)" 'check_dartdoc_guide_parser "$1" "$2"'
 t_assert_eq "${LIB}" "$(bash -c 'source "$1" >/dev/null 2>&1; cd "${_PYRT_DARTDOC_LIB}" && pwd' _ "${TESTS_DIR}/../06-packaging/check-python-runtime.sh")" \
-  "the smoke reads the hub's own requirements file"
+  "the smoke reads the hub's own lock"
 _smoke() { t_rt_recorded "${_SB}" "$1" "_PYRT_DARTDOC_LIB=$(printf '%q' "${2:-${LIB}}")" check_dartdoc_guide_parser img amd64; }
 t_assert_contains "$(_smoke $'entrypoint banner\nmarkdown_it '"${PIN}")" "FAILURES=0"
 t_assert_contains "$(_smoke 'markdown_it 0.0.1')" "FAILURES=1" "another version is not the pinned one"
@@ -190,6 +214,6 @@ t_assert_contains "$(_smoke "markdown_it ${PIN}.post1")" "FAILURES=1" "a version
 t_assert_contains "$(_smoke "ModuleNotFoundError: No module named 'markdown_it'")" "FAILURES=1"
 _out="$(_smoke "markdown_it ${PIN}" "${_WORK}/no-lib")"
 t_assert_contains "${_out}" "FAILURES=1" "without a pin the image goes unchecked, which is no pass"
-t_assert_contains "${_out}" "no markdown-it-py pin read from ${_WORK}/no-lib/dartdoc-guides.requirements.txt"
+t_assert_contains "${_out}" "no markdown-it-py pin read from quality/dartdoc's uv.lock beside ${_WORK}/no-lib"
 
 t_summary
