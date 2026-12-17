@@ -177,11 +177,10 @@ owns this workflow; cleanup does not create source, image or hardware acceptance
 ## Proof-workflow fixture companions
 
 The proof-workflow harness carries `tests/proof_workflow_ft_tests.py`,
-`tests/proof_workflow_capture_tests.py` and `tests/proof_workflow_cleanup_tests.py`
-beside `proof_workflow_tests.py`. The
+`tests/proof_workflow_capture_tests.py`, `tests/proof_workflow_cleanup_tests.py` and
+`tests/proof_workflow_volume_tests.py` beside `proof_workflow_tests.py`. The
 runner supplies the selected script root and owns each engine fixture lifetime;
-all free-threaded bootstrap and owned-container refusal cases remain in the
-same discovered suite. These fixtures do not qualify a real build or GPU.
+every case remains in the same discovered suite. These fixtures do not qualify a real build or GPU.
 
 ## Complete preflight transcripts
 

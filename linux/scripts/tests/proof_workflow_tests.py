@@ -19,6 +19,7 @@ from unittest.mock import patch
 import proof_workflow_capture_tests as capture_checks
 import proof_workflow_cleanup_tests as cleanup_checks
 import proof_workflow_ft_tests as ft_checks
+import proof_workflow_volume_tests as volume_checks
 
 SCRIPTS = Path(sys.argv.pop(1)).resolve()
 FIXTURE = Path(sys.argv.pop(1)).resolve()
@@ -74,7 +75,12 @@ class EngineFixture(unittest.TestCase):
         self.addCleanup(self.origin.stop)
 
 
-class RunnerTests(capture_checks.WorkerTranscriptChecks, ft_checks.FreeThreadedBootstrapChecks, EngineFixture):
+class RunnerTests(
+    capture_checks.WorkerTranscriptChecks,
+    ft_checks.FreeThreadedBootstrapChecks,
+    volume_checks.VolumeHandOverChecks,
+    EngineFixture,
+):
     scripts = SCRIPTS
 
     def runner_args(self) -> argparse.Namespace:
@@ -622,7 +628,7 @@ class RunnerTests(capture_checks.WorkerTranscriptChecks, ft_checks.FreeThreadedB
         self.assertEqual(sorted(steps, key=script.find), steps)
         self.assertNotIn(-1, [script.find(step) for step in steps])
         self.assertIn(b"run-in-ci-image.sh: user ci, as in CI;", result.stderr)
-        self.assertIn(["ci", "/c"], [call[-2:] for call in calls if "chown" in call])
+        self.assertIn(["ci", "/c"], [call[-2:] for call in volume_checks.handed_volumes(calls)])
         for root in ("", "0", "root"):
             _, calls = self.helper(PROOF_ENGINE_IMAGE_USER=root, **env)
             self.assertIn("TAR_OPTIONS=--no-same-owner", calls[-1], root)
@@ -641,58 +647,6 @@ class RunnerTests(capture_checks.WorkerTranscriptChecks, ft_checks.FreeThreadedB
             result.stderr,
         )
         self.assertNotIn(["pull", "example.invalid/image"], calls)
-
-    def test_a_named_volume_is_handed_to_the_user_the_run_has(self) -> None:
-        handed = lambda calls: [
-            call for call in calls if call[0] == "run" and "chown" in call
-        ]
-        result, calls = self.helper(
-            "--user",
-            "1000:1000",
-            "--volume",
-            "cache:/cache",
-            "--platform",
-            "linux/arm64",
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        first = handed(calls)
-        self.assertEqual(len(first), 1)
-        self.assertEqual(
-            first[0][-4:], ["example.invalid/image", "chown", "1000:1000", "/cache"]
-        )
-        self.assertEqual(first[0][first[0].index("--user") + 1], "0:0")
-        self.assertIn("type=volume,source=cache,target=/cache", first[0])
-        self.assertEqual(first[0][first[0].index("--platform") + 1], "linux/arm64")
-        self.assertLess(calls.index(first[0]), len(calls) - 1)
-        for root in ("0:0", "0", "root", "root:root"):
-            result, calls = self.helper("--user", root, "--volume", "cache:/cache")
-            self.assertEqual(handed(calls), [], root)
-        result, calls = self.helper("--user", "1000:1000")
-        self.assertEqual(handed(calls), [])
-        # Without --user the image's own user runs, and only a local copy names it.
-        result, calls = self.helper(
-            "--volume",
-            "cache:/cache",
-            PROOF_ENGINE_CREATED="2026-10-01T08:00:00Z",
-            PROOF_ENGINE_IMAGE_USER="1001",
-        )
-        self.assertEqual(handed(calls)[0][-2:], ["1001", "/cache"])
-        self.assertNotIn("pull", [call[0] for call in calls])
-        result, calls = self.helper(
-            "--volume",
-            "cache:/cache",
-            "--platform",
-            "linux/arm64",
-            PROOF_ENGINE_IMAGE_USER="1001",
-        )
-        self.assertIn(
-            ["pull", "--platform", "linux/arm64", "example.invalid/image"], calls
-        )
-        self.assertEqual(handed(calls)[0][-2:], ["1001", "/cache"])
-        result, calls = self.helper(
-            "--volume", "cache:/cache", PROOF_ENGINE_CREATED="2026-10-01T08:00:00Z"
-        )
-        self.assertEqual(handed(calls), [])
 
 
 class CleanupTests(cleanup_checks.OwnedContainerCleanupChecks, EngineFixture):
