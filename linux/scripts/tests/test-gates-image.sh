@@ -111,6 +111,7 @@ _build_arch() {
   ADDON_NAME="$1" REPO_ROOT=/hub bash -c "${fn}"'
     addon_parent_ref() { printf "src@sha256:c"; }
     append_common_build_args() { :; }
+    append_script_closure_context() { :; }
     ancestry_label_args() { :; }
     addon_dockerfile() { printf "linux/Dockerfile.%s" "${ADDON_NAME}"; }
     addon_image_tag() { printf "img:latest-%s-%s" "$1" "$2"; }
