@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/local-proof-workflows.md | avg-sentence | 15.1
+docs/local-proof-workflows.md | long-share | 2.5
+docs/local-proof-workflows.md | ids-per-k | 0.1
+docs/local-proof-workflows.md | bold-per-k | 0.0
+docs/local-proof-workflows.md | words | 13568

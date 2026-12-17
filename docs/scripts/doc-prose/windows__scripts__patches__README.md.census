@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+windows/scripts/patches/README.md | avg-sentence | 19.1
+windows/scripts/patches/README.md | long-share | 15.6
+windows/scripts/patches/README.md | ids-per-k | 2.0
+windows/scripts/patches/README.md | bold-per-k | 11.0

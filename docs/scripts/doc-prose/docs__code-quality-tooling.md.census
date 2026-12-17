@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/code-quality-tooling.md | avg-sentence | 11.6
+docs/code-quality-tooling.md | long-share | 5.8
+docs/code-quality-tooling.md | ids-per-k | 2.0
+docs/code-quality-tooling.md | bold-per-k | 1.0

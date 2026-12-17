@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/windows-rocm.md | avg-sentence | 15.0
+docs/windows-rocm.md | long-share | 5.1
+docs/windows-rocm.md | ids-per-k | 4.0
+docs/windows-rocm.md | bold-per-k | 11.9
+docs/windows-rocm.md | words | 17120

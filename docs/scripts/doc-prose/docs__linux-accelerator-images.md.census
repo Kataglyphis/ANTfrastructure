@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/linux-accelerator-images.md | avg-sentence | 17.2
+docs/linux-accelerator-images.md | long-share | 7.9
+docs/linux-accelerator-images.md | ids-per-k | 4.5
+docs/linux-accelerator-images.md | bold-per-k | 4.2
+docs/linux-accelerator-images.md | words | 26120

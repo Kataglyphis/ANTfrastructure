@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/gen1-riscv64-genai.md | avg-sentence | 19.1
+docs/gen1-riscv64-genai.md | long-share | 13.2
+docs/gen1-riscv64-genai.md | ids-per-k | 4.3
+docs/gen1-riscv64-genai.md | bold-per-k | 20.3
+docs/gen1-riscv64-genai.md | words | 5972

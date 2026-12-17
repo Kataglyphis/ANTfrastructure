@@ -114,6 +114,11 @@ The first release of the hub itself. From here on a tag names a state of the hub
 - Every reader moved to it: `verify_mutations.py`, `mutation_push.py`, `merge_mutation_recipes.py`, the gate registry, the pre-commit and pre-merge-commit hooks, `test-doc-numbers.sh`, `seal-mutation-unit.py`, `source_ci` and the `local-proof` tools. The append-only merge driver covers every fragment. The gate registry now credits a gate with the modules its imports import too, so `strict_json.py` stays the mutation gate's.
 - New suite `test-mutation-manifest.sh`, with 12 new mutants; 7 recipes re-pointed at the moved text.
 
+## 2026-12-16 — The doc-prose census is one file per page
+
+- `docs/scripts/doc-prose.census` is split into `docs/scripts/doc-prose/`, one file per page (`docs/x.md` → `docs__x.md.census`, the `*` row in `_all-pages.census`), so two pull requests share a census file only when they edit the same page (decision D9 of the test-tiering plan). The split is lossless: the loaded rows are identical, 462 rows in 119 files.
+- `verify_doc_prose.py` reads and writes either form: the hub's directory, or a consumer's single `doc-prose.census`, which is unchanged. It refuses a row in another page's file, a stray file and an empty file, and `--write` deletes the file of a page that is gone. `test-doc-prose.sh -k fragments` covers it, with five new mutants.
+
 ## 2026-12-16 — Android GenAI reads its ORT from the AAR layout
 
 - The first chain to reach `build-genai-android.sh` (riscv64 autopilot at `d1408c6`) stopped in GenAI's configure: on Android GenAI's `ortlib.cmake` reads `ORT_HOME/headers` and `ORT_HOME/jni/<ABI>`, and the script staged `include/` and `lib/`. `genai_android_stage_ort` now stages the AAR layout for `ANDROID_ABI`; `test-genai-android-ort-layout.sh` checks it, with two mutation entries.

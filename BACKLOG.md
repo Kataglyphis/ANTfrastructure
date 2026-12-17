@@ -3172,7 +3172,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `docs/image-acceptance.md` 3658, `docs/windows-agentic-loop.md` 3555, `docs/language-ai.md` 3406,
       `linux/sccache-s3/README.md` 3347, `linux/monitoring/README.md` 3233, `cmake/README.md` 3199, `linux/llm-stack/README.md` 3139,
       `shared/config/README.md` 3048.
-      Done when `docs/scripts/doc-prose.census` holds no `words` row but the `*` row.
+      Done when `docs/scripts/doc-prose/` holds no `words` row but the `*` row.
 
 - [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py
       --audit-coverage` lists who moves each pin, and every `renovate-local.sh` run prints its brief form. On

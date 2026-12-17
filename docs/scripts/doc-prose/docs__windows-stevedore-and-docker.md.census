@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/windows-stevedore-and-docker.md | avg-sentence | 13.0
+docs/windows-stevedore-and-docker.md | long-share | 1.4
+docs/windows-stevedore-and-docker.md | ids-per-k | 1.0
+docs/windows-stevedore-and-docker.md | bold-per-k | 1.7
+docs/windows-stevedore-and-docker.md | words | 3335

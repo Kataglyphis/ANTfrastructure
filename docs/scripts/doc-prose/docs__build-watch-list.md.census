@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/build-watch-list.md | avg-sentence | 17.6
+docs/build-watch-list.md | long-share | 7.9
+docs/build-watch-list.md | ids-per-k | 9.0
+docs/build-watch-list.md | bold-per-k | 17.0

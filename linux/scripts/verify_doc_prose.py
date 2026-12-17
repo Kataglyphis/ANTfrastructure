@@ -20,7 +20,7 @@ import gate_scope
 from verify_comment_size import GENERATED, SKIP
 
 HUB = Path(__file__).resolve().parents[2]
-HUB_CENSUS = Path("docs/scripts/doc-prose.census")
+HUB_CENSUS = Path("docs/scripts/doc-prose")
 CONSUMER_CENSUS = Path("doc-prose.census")
 PATTERNS = ["*.md", "*.rst"]
 METRICS = ("avg-sentence", "long-share", "ids-per-k", "bold-per-k")
@@ -244,7 +244,52 @@ def measure(root: Path) -> dict[str, Metrics]:
     return measured
 
 
+FRAGMENT = ".census"
+ALL_PAGES_FRAGMENT = "_all-pages" + FRAGMENT
+
+
+def fragment_name(page: str) -> str:
+    """The file that holds one page's rows in a census directory; '/' becomes '__'."""
+    return ALL_PAGES_FRAGMENT if page == ALL_PAGES else page.replace("/", "__") + FRAGMENT
+
+
 def load_census(path: Path, spec: CensusSpec = PROSE) -> Census:
+    """One census file, or a directory of one file per page so two pull requests rarely share one."""
+    if not path.is_dir():
+        return _load_rows(path, spec)
+    rows: Census = {}
+    for frag in sorted(path.iterdir()):
+        if not frag.name.endswith(FRAGMENT) or not frag.is_file():
+            raise CensusError(f"{path.name}/{frag.name}: not a census fragment; a stray file is never skipped")
+        part = _load_rows(frag, spec)
+        if not part:
+            raise CensusError(f"{path.name}/{frag.name}: no rows; delete the file instead")
+        for page, _metric in part:
+            if fragment_name(page) != frag.name:
+                raise CensusError(f"{path.name}/{frag.name}: a row for {page}, whose file is {fragment_name(page)}")
+        rows.update(part)
+    return rows
+
+
+def write_census(path: Path, rows: Census, spec: CensusSpec = PROSE) -> None:
+    """Write a census file, or each page's fragment, removing the fragments of pages left without rows."""
+    if not path.is_dir():
+        path.write_text(render(rows, spec), encoding="utf-8", newline="\n")
+        return
+    pages: dict[str, Census] = {}
+    for key, value in rows.items():
+        pages.setdefault(fragment_name(key[0]), {})[key] = value
+    for frag in path.iterdir():
+        if frag.name not in pages:
+            frag.unlink()
+    for name, part in pages.items():
+        text = render(part, spec)
+        target = path / name
+        if not target.exists() or target.read_text(encoding="utf-8") != text:
+            target.write_text(text, encoding="utf-8", newline="\n")
+
+
+def _load_rows(path: Path, spec: CensusSpec) -> Census:
     """`<page> | <metric> | <value>` rows; a malformed or repeated row is an error, never a skip."""
     rows: Census = {}
     for num, raw in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
@@ -300,7 +345,7 @@ def seed_words(census_path: Path, census: Census, measured: dict[str, Metrics], 
     added = {(page, WORDS): values[WORDS] for page, values in measured.items()
              if WORDS in values and (page, WORDS) not in census and values[WORDS] > word_limit(page, census, hub)}
     rows = {**census, **added, (ALL_PAGES, WORDS): float(PAGE_WORDS)}
-    census_path.write_text(render(rows), encoding="utf-8", newline="\n")
+    write_census(census_path, rows)
     print(f"doc-prose: --seed-words wrote {len(added)} words row(s) and the {PAGE_WORDS}-word limit to {census_path.name}")
     return rows
 
@@ -385,7 +430,9 @@ def run(root: Path, census_path: Path, hub: bool, args: argparse.Namespace) -> i
     if args.seed:
         if census_path.exists():
             raise CensusError(f"{census_path} exists; --seed writes a first census only, --write lowers this one")
-        census_path.write_text(render(seeded(measured, hub)), encoding="utf-8", newline="\n")
+        if hub:
+            census_path.mkdir(parents=True)
+        write_census(census_path, seeded(measured, hub))
         print(f"doc-prose: seeded {census_path} with {len(measured)} page(s)")
     if not census_path.exists():
         if hub:
@@ -400,7 +447,7 @@ def run(root: Path, census_path: Path, hub: bool, args: argparse.Namespace) -> i
         census = seed_words(census_path, census, measured, hub)
     if args.write:
         census = lowered(census, measured, hub)
-        census_path.write_text(render(census), encoding="utf-8", newline="\n")
+        write_census(census_path, census)
     if args.report:
         report(measured, census)
     problems, notes = grade(measured, census, hub)
@@ -416,7 +463,7 @@ def run(root: Path, census_path: Path, hub: bool, args: argparse.Namespace) -> i
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--root", help="the repository to grade (default: this hub)")
-    parser.add_argument("--census", type=Path, help="the census file (default: docs/scripts/doc-prose.census in the hub, "
+    parser.add_argument("--census", type=Path, help="the census file or directory (default: docs/scripts/doc-prose/ in the hub, "
                                                     "<root>/doc-prose.census in a consumer)")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--write", action="store_true", help="lower each row to its measurement; never raises or adds one")

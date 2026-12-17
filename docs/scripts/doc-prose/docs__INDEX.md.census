@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/INDEX.md | avg-sentence | 13.2
+docs/INDEX.md | long-share | 0.0
+docs/INDEX.md | ids-per-k | 0.0
+docs/INDEX.md | bold-per-k | 0.0

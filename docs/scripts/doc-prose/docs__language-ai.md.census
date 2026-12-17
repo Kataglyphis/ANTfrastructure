@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/language-ai.md | avg-sentence | 19.7
+docs/language-ai.md | long-share | 14.3
+docs/language-ai.md | ids-per-k | 11.1
+docs/language-ai.md | bold-per-k | 6.7
+docs/language-ai.md | words | 3406

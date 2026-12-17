@@ -20,7 +20,7 @@ Fix a finding by moving a procedure, table or piece of history to `docs/` and li
 - `grew`: move the new detail to the page that owns it.
 - `fell`: lower the row in the same commit with
   `python3 linux/scripts/verify_readme_length.py --write`. It lowers rows and deletes a row that
-  reached its limit. It never raises a row or adds one.
+  reached its limit. It never raises or adds a row.
 - `over the … a README without a row may have`: shorten the README until it fits.
 
 | metric | what it counts | limit |
@@ -292,11 +292,10 @@ measures are in [`writing-docs.md`](writing-docs.md).
 
 Fix a finding by its word:
 
-- `grew`: rewrite the new text. Use shorter sentences, move dates and ids to the records, and drop
-  bold.
+- `grew`: rewrite the new text: shorter sentences, dates and ids to the records, no bold.
 - `fell`: lower the row in the same commit with
   `python3 linux/scripts/verify_doc_prose.py --write`. It lowers rows and deletes the rows of pages
-  that are gone. It never raises a row or adds one.
+  that are gone. It never raises or adds a row.
 - `over the … a page without census rows may have`: rewrite the page until it fits the limits.
 - `over the 3000 a page without a words row may have`: split the page by topic or cut it.
 - `its words row … is within the … limit`: a note; `--write` deletes the row.
@@ -327,21 +326,21 @@ Fix a finding by its word:
 - The page ceiling: every other graded page holds at most 3000 words. A page over it has a words
   row that may only fall, and `--write` deletes the row once the page fits. The census row
   `* | words | 3000` turns the ceiling on; no census may set it higher.
-- A consumer whose census predates the ceiling has no `*` row. Its long pages without a words row
-  then only print a note, so a hub pin move turns nothing red. One command records them and turns
-  the ceiling on, without changing any existing row:
+- A consumer census older than the ceiling has no `*` row, so its long pages only print a note.
+  One command records them and turns the ceiling on, changing no row:
   `python3 third_party/ANTfrastructure/linux/scripts/verify_doc_prose.py --root . --seed-words`.
   The hub holds the ceiling with or without the row.
 
 Where it runs:
 
 - Here as the preflight slug `doc-prose`, in the commit hook's fast set, against
-  `docs/scripts/doc-prose.census`. The hub fails without its census.
+  `docs/scripts/doc-prose/`, one file per page (`docs/x.md` has `docs__x.md.census`, the `*`
+  row `_all-pages.census`). The hub fails without it. Only one page's edits share a file.
 - In every consumer through `run-lint-gates.sh`. It only reports until the consumer seeds
   `<root>/doc-prose.census` with
   `python3 third_party/ANTfrastructure/linux/scripts/verify_doc_prose.py --root . --seed`, which
   writes the `*` row and refuses to overwrite an existing census.
-- `--report` lists every page's figures, longest sentences first.
+- `--report` lists each page's figures, longest sentences first.
 
 Not covered: whether a sentence is true or clear, run ids and hashes, prose inside a table, and
 Markdown's indented code blocks, which count as prose. The word count does not tell prose from code,

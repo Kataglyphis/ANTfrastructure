@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+shared/agentic-loop/system-prompts/executor.md | avg-sentence | 15.7
+shared/agentic-loop/system-prompts/executor.md | long-share | 6.2
+shared/agentic-loop/system-prompts/executor.md | ids-per-k | 1.0
+shared/agentic-loop/system-prompts/executor.md | bold-per-k | 18.0

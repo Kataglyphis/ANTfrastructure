@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/windows-build-invariants.md | avg-sentence | 19.8
+docs/windows-build-invariants.md | long-share | 16.5
+docs/windows-build-invariants.md | ids-per-k | 5.8
+docs/windows-build-invariants.md | bold-per-k | 8.5
+docs/windows-build-invariants.md | words | 14208

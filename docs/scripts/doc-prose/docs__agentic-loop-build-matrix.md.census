@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/agentic-loop-build-matrix.md | avg-sentence | 19.7
+docs/agentic-loop-build-matrix.md | long-share | 14.3
+docs/agentic-loop-build-matrix.md | ids-per-k | 0.0
+docs/agentic-loop-build-matrix.md | bold-per-k | 8.2

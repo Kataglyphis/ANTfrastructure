@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/iree-two-stage-build.md | avg-sentence | 20.9
+docs/iree-two-stage-build.md | long-share | 25.0
+docs/iree-two-stage-build.md | ids-per-k | 4.8
+docs/iree-two-stage-build.md | bold-per-k | 2.4

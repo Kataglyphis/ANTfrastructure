@@ -414,5 +414,45 @@
   "replace": "        pass",
   "test": "bash linux/scripts/tests/test-doc-prose.sh -k words -k seed_words -k words_row -k star",
   "why": "--write must keep the all-pages row, which measures no page"
+ },
+ {
+  "id": "doc-prose.census-fragment-page-check",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "            if fragment_name(page) != frag.name:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k fragments",
+  "why": "a row filed under another page's fragment brings back the shared-file conflict and hides the row from its page"
+ },
+ {
+  "id": "doc-prose.census-stray-refused",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "if not frag.name.endswith(FRAGMENT) or not frag.is_file():",
+  "replace": "if not frag.is_file():",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k fragments",
+  "why": "a misnamed census file would be read with the wrong rows or skipped"
+ },
+ {
+  "id": "doc-prose.census-empty-refused",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "        if not part:\n            raise",
+  "replace": "        if False:\n            raise",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k fragments",
+  "why": "an empty fragment is a file that holds nothing yet looks like a page's census"
+ },
+ {
+  "id": "doc-prose.census-write-drops-gone",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "        if frag.name not in pages:\n            frag.unlink()",
+  "replace": "        if False:\n            frag.unlink()",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k fragments",
+  "why": "--write must delete a gone page's rows, or the next run fails on rows nothing measures"
+ },
+ {
+  "id": "doc-prose.hub-census-is-directory",
+  "target": "linux/scripts/verify_doc_prose.py",
+  "find": "HUB_CENSUS = Path(\"docs/scripts/doc-prose\")",
+  "replace": "HUB_CENSUS = Path(\"docs/scripts/doc-prose.census\")",
+  "test": "bash linux/scripts/tests/test-doc-prose.sh -k hub -k hub_words -k fragments",
+  "why": "the hub reads its census from the fragment directory, not the old single file"
  }
 ]

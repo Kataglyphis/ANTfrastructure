@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+linux/homeassistant/README.md | avg-sentence | 20.8
+linux/homeassistant/README.md | long-share | 16.1
+linux/homeassistant/README.md | ids-per-k | 9.4
+linux/homeassistant/README.md | bold-per-k | 4.3

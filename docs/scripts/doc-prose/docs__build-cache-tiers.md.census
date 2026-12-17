@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/build-cache-tiers.md | avg-sentence | 20.1
+docs/build-cache-tiers.md | long-share | 17.3
+docs/build-cache-tiers.md | ids-per-k | 4.5
+docs/build-cache-tiers.md | bold-per-k | 7.7
+docs/build-cache-tiers.md | words | 22224

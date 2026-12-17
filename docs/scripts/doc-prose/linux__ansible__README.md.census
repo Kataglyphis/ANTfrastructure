@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+linux/ansible/README.md | avg-sentence | 17.7
+linux/ansible/README.md | long-share | 13.4
+linux/ansible/README.md | ids-per-k | 2.0
+linux/ansible/README.md | bold-per-k | 12.3
+linux/ansible/README.md | words | 5047

@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/github-cli-pipeline-monitoring.md | avg-sentence | 17.3
+docs/github-cli-pipeline-monitoring.md | long-share | 9.9
+docs/github-cli-pipeline-monitoring.md | ids-per-k | 2.3
+docs/github-cli-pipeline-monitoring.md | bold-per-k | 5.2

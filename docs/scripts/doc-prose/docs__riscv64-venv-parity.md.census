@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/riscv64-venv-parity.md | avg-sentence | 21.4
+docs/riscv64-venv-parity.md | long-share | 20.0
+docs/riscv64-venv-parity.md | ids-per-k | 2.0
+docs/riscv64-venv-parity.md | bold-per-k | 4.0
