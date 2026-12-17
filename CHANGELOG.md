@@ -24,6 +24,13 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-17 — Windows builds keep the RDNA4 GPU enabled; the log clip never deadlocked
+
+- AMD driver 26.11.2 fixed docker/for-win#14977, and the issue is closed. On a Windows 11 build 26300 host with Adrenalin 26.20.29.02 (driver package 32.0.32029.2010) and an enabled RX 9070 XT, `docker run --rm --isolation process` on the `:winamd64` image passed 3 of 3, and a BuildKit RUN step through `buildctl` passed 3 of 3, with no `ActivateLayer 0x20`.
+- `Assert-NoActiveRdna4Gpu` is replaced by `Assert-Rdna4DriverFloor` (W-HOST-07): an enabled RDNA4 GPU now fails the preflight only when Adrenalin's release, read from `CNVersion` under `HKLM:\SOFTWARE\AMD\CN`, is older than 26.11.2, missing, or a 32.0.x driver package version in its place. `-SkipRdna4Gate` keeps its name and meaning. `Set-Rdna4Gpu.ps1`, `Test-Rdna4LayerLock.ps1`, `Set-Rdna4DeviceState` and their tests and mutation recipes are deleted; no family repository names them. hcsshim#2553 (W-HOST-06) is closed by the same driver.
+- New suite `BuildDriver.Rdna4DriverFloor.Tests.ps1`, 12 tests; four new mutation recipes (the comparison, the floor value, the package-scheme guard and the `CNVersion` read) and the reworked in-suite case are all caught.
+- W-BK-01: `windows-failures.md`, `windows-host-setup.md`, `windows-diagnostic-probes.md` and `windows-build-lanes.md` no longer say the 2 MiB step-log clip deadlocks a step. BuildKit's `util/progress/logs/logs.go` drops the bytes past the clip, and a RUN that printed 200,000 lines (about 10 MiB) through `buildctl` on the Windows host finished in 178 s. `BUILDKIT_STEP_LOG_MAX_SIZE=-1` and `Assert-BuildkitdStepLogEnv` stay, so a heavy step's verdicts and stats still reach the log.
+
 ## 2026-12-17 — The upstream inventories carry the verification pass's verdicts
 
 - Today's verification pass re-checked 175 rows of the Linux, Windows and consumer upstream inventories against upstream's current code: 80 send, 13 filed, 29 unclear, 20 fixed, 33 skip. Each owning page now ends with a Verification table (verdict, a one-line reason, the evidence link), and `docs/upstreamable-patches.md` defines the five verdicts once.

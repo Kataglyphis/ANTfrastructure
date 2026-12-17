@@ -79,7 +79,6 @@ Upstream already has these fixes. Each goes when its pin moves past the fix:
 - CPython: the `get_platform()` half of the `sitecustomize.py` shim.
 - sccache: the C++20 module gate, the nvcc opt-in and the stall watchdog.
 - LiteRT-LM: the Highway pin rewrite, once its WORKSPACE names Highway 1.4.0.
-- The RDNA4 GPU gate, after the host's AMD driver update.
 - MIGraphX: the zero-pad patch, with the ROCm bump ([#5537](upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp)).
 
 ## Already filed
