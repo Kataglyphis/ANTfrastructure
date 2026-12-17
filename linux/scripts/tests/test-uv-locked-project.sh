@@ -67,10 +67,14 @@ cp "${core}/python_uv.sh" "${core}/logging.sh" "${core}/python-probe.sh" "${core
 : > "${WORK}/project with spaces/uv.lock"
 : > "${WORK}/calls"
 t_assert_rc 1 run_with_core "${WORK}/bad-core"
+# The shared export is present here, so only the overlay without its cleanup API can refuse.
+cp "${core}/uv-lock-export.sh" "${WORK}/bad-core/"
 printf 'return 0\n' > "${WORK}/bad-core/uv-image-overlay.sh"
 t_assert_rc 1 run_with_core "${WORK}/bad-core"
+t_assert_contains "$(run_with_core "${WORK}/bad-core" 2>&1)" 'uv-image-overlay cleanup is missing'
 t_assert_eq '' "$(cat "${WORK}/calls")"
 cp "${core}/uv-image-overlay.sh" "${WORK}/bad-core/"
+rm "${WORK}/bad-core/uv-lock-export.sh"
 t_assert_rc 1 run_with_core "${WORK}/bad-core"
 t_assert_contains "$(run_with_core "${WORK}/bad-core" 2>&1)" 'uv-lock-export.sh is missing' 'the shared export is a named companion'
 t_assert_eq '' "$(cat "${WORK}/calls")"
