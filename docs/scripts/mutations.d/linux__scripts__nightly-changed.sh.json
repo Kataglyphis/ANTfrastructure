@@ -1,0 +1,74 @@
+[
+ {
+  "id": "release.nightly-changed-excludes-own-run",
+  "target": "linux/scripts/nightly-changed.sh",
+  "find": "  if [ \"${id}\" = \"${RUN_ID}\" ]; then continue; fi",
+  "replace": "  true",
+  "test": "bash linux/scripts/tests/test-nightly-changed.sh",
+  "why": "a rerun that compares with itself always reads develop as unmoved"
+ },
+ {
+  "id": "release.nightly-changed-skips-cancelled",
+  "target": "linux/scripts/nightly-changed.sh",
+  "find": "  if [ \"${conclusion}\" = cancelled ]; then continue; fi",
+  "replace": "  true",
+  "test": "bash linux/scripts/tests/test-nightly-changed.sh",
+  "why": "a cancelled run graded nothing, so its commit must not count as checked"
+ },
+ {
+  "id": "release.nightly-changed-force",
+  "target": "linux/scripts/nightly-changed.sh",
+  "find": "elif [ \"${force}\" = true ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-nightly-changed.sh",
+  "why": "force is the only way to grade an unmoved develop again"
+ },
+ {
+  "id": "release.nightly-changed-moved",
+  "target": "linux/scripts/nightly-changed.sh",
+  "find": "elif [ \"${previous_sha}\" != \"${SHA}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-nightly-changed.sh",
+  "why": "a moved develop that skips its lanes copies a verdict of another commit"
+ },
+ {
+  "id": "release.nightly-changed-no-earlier-run",
+  "target": "linux/scripts/nightly-changed.sh",
+  "find": "if [ -z \"${previous_sha}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-nightly-changed.sh",
+  "why": "the first nightly run has nothing to compare with and must say so"
+ },
+ {
+  "id": "release.nightly-changed-other-branch",
+  "target": "linux/scripts/nightly-changed.sh",
+  "find": "if [ \"${REF}\" != refs/heads/develop ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-nightly-changed.sh",
+  "why": "a dispatch on a feature branch compared with develop's runs could skip its lanes"
+ },
+ {
+  "id": "release.nightly-changed-fails-closed",
+  "target": "linux/scripts/nightly-changed.sh",
+  "find": "could not be read\\n' \"${workflow_file}\"\n  exit 1",
+  "replace": "could not be read\\n' \"${workflow_file}\"\n  runs=\"\"",
+  "test": "bash linux/scripts/tests/test-nightly-changed.sh",
+  "why": "an unreadable runs list must fail the run, not decide without the history"
+ },
+ {
+  "id": "release.nightly-changed-run-line-shape",
+  "target": "linux/scripts/nightly-changed.sh",
+  "find": "  if ! [[ \"${id}\" =~ ^[0-9]+$ && \"${head}\" =~ ^[0-9a-f]{40}$ ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-nightly-changed.sh",
+  "why": "a line the jq filter did not shape is no run to compare with"
+ },
+ {
+  "id": "release.nightly-changed-workflow-file",
+  "target": "linux/scripts/nightly-changed.sh",
+  "find": "if ! [[ \"${workflow_file}\" =~ ^[A-Za-z0-9._-]+\\.ya?ml$ ]]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-nightly-changed.sh",
+  "why": "the file name goes into the API path, so only a workflow file name is taken"
+ }
+]

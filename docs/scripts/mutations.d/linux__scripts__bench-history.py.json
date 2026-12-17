@@ -1,0 +1,130 @@
+[
+ {
+  "id": "bench-history.doubling-passes",
+  "target": "linux/scripts/bench-history.py",
+  "find": "            return cell, f\"{name} {change}\"",
+  "replace": "            return cell, None",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k criterion",
+  "why": "a gated metric that doubled against enough history must fail the run"
+ },
+ {
+  "id": "bench-history.short-history-fails",
+  "target": "linux/scripts/bench-history.py",
+  "find": "        if len(earlier) >= MIN_HISTORY_TO_FAIL:",
+  "replace": "        if earlier:",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k criterion",
+  "why": "fewer than MIN_HISTORY_TO_FAIL earlier results only warn, so one odd runner is no yardstick"
+ },
+ {
+  "id": "bench-history.direction-inverted",
+  "target": "linux/scripts/bench-history.py",
+  "find": "    return ratio >= FAIL_RATIO if rule.direction == \"lower\" else ratio <= 1 / FAIL_RATIO",
+  "replace": "    return ratio >= FAIL_RATIO if rule.direction == \"higher\" else ratio <= 1 / FAIL_RATIO",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k criterion",
+  "why": "a higher-is-better metric fails when it halves, a lower-is-better one when it doubles"
+ },
+ {
+  "id": "bench-history.missing-result-passes",
+  "target": "linux/scripts/bench-history.py",
+  "find": "            raise InputError(f\"{path}: missing or empty\")",
+  "replace": "            return {}",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k inputs",
+  "why": "a missing or empty result file must fail, not print an empty table"
+ },
+ {
+  "id": "bench-history.failed-record-counted",
+  "target": "linux/scripts/bench-history.py",
+  "find": "        if doc.get(\"verdict\", \"ok\") != \"ok\":",
+  "replace": "        if doc.get(\"verdict\", \"ok\") == \"never\":",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k criterion",
+  "why": "a stored failed run must not pull the median towards its own slowdown"
+ },
+ {
+  "id": "bench-history.expired-artifact-read",
+  "target": "linux/scripts/bench-history.py",
+  "find": "            if not isinstance(run, dict) or row.get(\"expired\") or row.get(\"name\") != f\"{ARTIFACT_PREFIX}{key}\":",
+  "replace": "            if not isinstance(run, dict) or row.get(\"name\") != f\"{ARTIFACT_PREFIX}{key}\":",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch",
+  "why": "an expired artifact cannot be downloaded and must not be chosen"
+ },
+ {
+  "id": "bench-history.other-branch-read",
+  "target": "linux/scripts/bench-history.py",
+  "find": "            if run.get(\"head_branch\") == branch and run_id not in (\"\", current) and newer:",
+  "replace": "            if run_id not in (\"\", current) and newer:",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch",
+  "why": "only default-branch results form the history, never a PR branch's"
+ },
+ {
+  "id": "bench-history.mean-not-median",
+  "target": "linux/scripts/bench-history.py",
+  "find": "    median = statistics.median(earlier)",
+  "replace": "    median = statistics.fmean(earlier)",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch",
+  "why": "the yardstick is the median, which one outlier run cannot move"
+ },
+ {
+  "id": "bench-history.keep-ignored",
+  "target": "linux/scripts/bench-history.py",
+  "find": "    chosen = _candidates(slug, args.key, branch, args.pages)[: args.keep]",
+  "replace": "    chosen = _candidates(slug, args.key, branch, args.pages)",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch",
+  "why": "--keep bounds the history to the newest results"
+ },
+ {
+  "id": "bench-history.failed-download-retried",
+  "target": "linux/scripts/bench-history.py",
+  "find": "    for attempt in range(DOWNLOAD_TRIES):",
+  "replace": "    for attempt in range(1):",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch_failures",
+  "why": "one 502 from the artifact store must not cost the comparison an earlier record"
+ },
+ {
+  "id": "bench-history.failed-download-left-out",
+  "target": "linux/scripts/bench-history.py",
+  "find": "            return None\n        found = sorted(",
+  "replace": "            raise github.Broken(failure)\n        found = sorted(",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch_failures",
+  "why": "one earlier record that cannot be downloaded ended the step, and the run's own result never reached the history"
+ },
+ {
+  "id": "bench-history.left-out-is-named",
+  "target": "linux/scripts/bench-history.py",
+  "find": "            print(f\"::warning title=Benchmark history incomplete::left out after {DOWNLOAD_TRIES} tries: {failure}\",\n                  file=sys.stderr)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch_failures",
+  "why": "a median over fewer records than asked for must say which one is missing"
+ },
+ {
+  "id": "bench-history.retry-pauses",
+  "target": "linux/scripts/bench-history.py",
+  "find": "            time.sleep(pause)",
+  "replace": "            time.sleep(0)",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch_failures",
+  "why": "three tries in the same instant meet the same outage"
+ },
+ {
+  "id": "bench-history.count-is-what-was-read",
+  "target": "linux/scripts/bench-history.py",
+  "find": "read {len(read)} earlier",
+  "replace": "read {len(chosen)} earlier",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch_failures",
+  "why": "the count line is how a reader sees that the median spans fewer records"
+ },
+ {
+  "id": "bench-history.unreadable-list-fails",
+  "target": "linux/scripts/bench-history.py",
+  "find": "            print(f\"::error title=Benchmark history unreadable::{exc}\", file=sys.stderr)\n            return EXIT_INPUT",
+  "replace": "            print(f\"::error title=Benchmark history unreadable::{exc}\", file=sys.stderr)\n            return 0",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch",
+  "why": "an artifact list that cannot be read is no empty history: the step must fail, unlike one record's download"
+ },
+ {
+  "id": "bench-history.download-tries-once-per-loop",
+  "target": "linux/scripts/bench-history.py",
+  "find": "            github.download(slug, run_id, name, tmp, tries=1)",
+  "replace": "            github.download(slug, run_id, name, tmp)",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k fetch_failures",
+  "why": "bench-history keeps its own retry loop; the helper's three tries inside it would make nine."
+ }
+]

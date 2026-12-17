@@ -1,0 +1,58 @@
+[
+ {
+  "id": "lib.bump-coverage-commit-not-hidden",
+  "target": "docs/scripts/bump_coverage.py",
+  "find": "    r\"|_MIRROR_REPO$)\"  # our source mirrors; the pinned commit beside them is the version",
+  "replace": "    r\"|_COMMIT$|_ASSET$|_MIRROR_REPO$)\"  # our source mirrors; the pinned commit beside them is the version",
+  "test": "bash linux/scripts/tests/test-bump-coverage.sh",
+  "why": "A new commit or asset pin must need an owner instead of passing as a non-version."
+ },
+ {
+  "id": "lib.bump-coverage-mirror-not-a-version",
+  "target": "docs/scripts/bump_coverage.py",
+  "find": "    r\"|_MIRROR_REPO$)\"  # our source mirrors; the pinned commit beside them is the version",
+  "replace": "    r\")\"",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "A source mirror URL is no version; unclassified it turns the real pin audit red."
+ },
+ {
+  "id": "lib.bump-coverage-drift-needs-set-pin",
+  "target": "docs/scripts/bump_coverage.py",
+  "find": "        if env.get(key) and classes.get(key, (\"\",))[0] == \"hand\"",
+  "replace": "        if classes.get(key, (\"\",))[0] == \"hand\"",
+  "test": "bash linux/scripts/tests/test-bump-coverage.sh",
+  "why": "An empty commit pin follows its tag and must not be reported as drift."
+ },
+ {
+  "id": "lib.bump-coverage-stale-follows-row",
+  "target": "docs/scripts/bump_coverage.py",
+  "find": "        elif classes[key] != (\"hand\", f\"with {owner}\"):",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-bump-coverage.sh",
+  "why": "A FOLLOWS row another class already covers must be deleted, not kept as stale debt."
+ },
+ {
+  "id": "lib.bump-coverage-unclassified-fails",
+  "target": "docs/scripts/bump_coverage.py",
+  "find": "    bad = [k for k, (c, _) in classes.items() if c == \"UNCLASSIFIED\"] + stale_rows(env, classes)",
+  "replace": "    bad = stale_rows(env, classes)",
+  "test": "bash linux/scripts/tests/test-bump-coverage.sh",
+  "why": "The coverage audit must fail on a pin with no class."
+ },
+ {
+  "id": "lib.bump-coverage-held-drift-named",
+  "target": "docs/scripts/bump_coverage.py",
+  "find": "{', held' if key in holds else ''}",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bump-coverage.sh",
+  "why": "A held drift pin must say it is held, so nobody expects the call to move it."
+ },
+ {
+  "id": "lib.bump-coverage-quoted-literals-overlap",
+  "target": "docs/scripts/bump_coverage.py",
+  "find": "_QUOTED = re.compile(r\"(?=[\\\"']([A-Za-z0-9_]+)[\\\"'])\")",
+  "replace": "_QUOTED = re.compile(r\"[\\\"']([A-Za-z0-9_]+)[\\\"']\")",
+  "test": "bash linux/scripts/tests/test-bump-coverage.sh",
+  "why": "one findall without the lookahead consumes a closing quote and misses a key literal written right after another, a coverage a per-key search found"
+ }
+]

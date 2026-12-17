@@ -1,0 +1,66 @@
+[
+ {
+  "id": "harvest.failure-is-fatal",
+  "target": "linux/scripts/01-core/parallel-loop.sh",
+  "find": "    parallel_loop_harvest \"${flagdir}\" || failed=1",
+  "replace": "    parallel_loop_harvest \"${flagdir}\" || true",
+  "test": "bash linux/scripts/tests/test-parallel-loop.sh",
+  "why": "successful workers cannot hide a failed parent result harvest"
+ },
+ {
+  "id": "lib.child-stop-signal",
+  "target": "linux/scripts/01-core/parallel-loop.sh",
+  "find": "for _psca_action in kill wait; do",
+  "replace": "for _psca_action in wait; do",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "signaling is attempted before reaping an advisory child"
+ },
+ {
+  "id": "lib.child-stop-reap",
+  "target": "linux/scripts/01-core/parallel-loop.sh",
+  "find": "for _psca_action in kill wait; do",
+  "replace": "for _psca_action in kill; do",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "the child is reaped even when signaling reports it already exited"
+ },
+ {
+  "id": "lib.child-stop-order",
+  "target": "linux/scripts/01-core/parallel-loop.sh",
+  "find": "for _psca_action in kill wait; do",
+  "replace": "for _psca_action in wait kill; do",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "signal precedes the wait rather than blocking on a still-running child"
+ },
+ {
+  "id": "lib.child-stop-advisory",
+  "target": "linux/scripts/01-core/parallel-loop.sh",
+  "find": "    \"${_psca_action}\" \"$1\" 2>/dev/null || true",
+  "replace": "    \"${_psca_action}\" \"$1\" 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "signal and wait failures stay advisory while timer commands retain their own status"
+ },
+ {
+  "id": "lib.child-stop-diagnostics",
+  "target": "linux/scripts/01-core/parallel-loop.sh",
+  "find": "    \"${_psca_action}\" \"$1\" 2>/dev/null || true",
+  "replace": "    \"${_psca_action}\" \"$1\" || true",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "expected cleanup errors remain silent while command stdout is preserved"
+ },
+ {
+  "id": "lib.child-stop-quoted-pid",
+  "target": "linux/scripts/01-core/parallel-loop.sh",
+  "find": "    \"${_psca_action}\" \"$1\" 2>/dev/null || true",
+  "replace": "    \"${_psca_action}\" $1 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "literal supplied PID strings remain one argument without glob expansion"
+ },
+ {
+  "id": "lib.child-stop-required-api",
+  "target": "linux/scripts/01-core/parallel-loop.sh",
+  "find": "if ! declare -F parallel_stop_child_advisory >/dev/null; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "an incomplete shared process owner is refused before child work starts"
+ }
+]

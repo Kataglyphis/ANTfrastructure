@@ -1,0 +1,58 @@
+[
+ {
+  "id": "ort-chain.gst-lib-foreign",
+  "target": "linux/scripts/03-media/build/gstreamer/common/gst-onnx-ort.sh",
+  "find": "_gst_onnx_under \"${real}\" \"$@\" || echo \"LIB ${t} -> '${real:-unresolved}' is not a chain ORT\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a non-chain libonnxruntime in the gstonnx link must fail"
+ },
+ {
+  "id": "ort-chain.gst-l-flag",
+  "target": "linux/scripts/03-media/build/gstreamer/common/gst-onnx-ort.sh",
+  "find": "-lonnxruntime) name=\"libonnxruntime.so\" ;;",
+  "replace": "-lonnxruntime) continue ;;",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "-lonnxruntime must be resolved through -L and LIBRARY_PATH"
+ },
+ {
+  "id": "ort-chain.gst-no-refs",
+  "target": "linux/scripts/03-media/build/gstreamer/common/gst-onnx-ort.sh",
+  "find": "[ \"${refs}\" -gt 0 ] || echo",
+  "replace": "true || echo",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a gstonnx link naming no ORT must fail"
+ },
+ {
+  "id": "ort-chain.gst-header",
+  "target": "linux/scripts/03-media/build/gstreamer/common/gst-onnx-ort.sh",
+  "find": "|| echo \"HDR ${d} provides onnxruntime_c_api.h but is not a chain include dir\"",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a non-chain ORT header dir must fail"
+ },
+ {
+  "id": "ort-chain.gst-header-none",
+  "target": "linux/scripts/03-media/build/gstreamer/common/gst-onnx-ort.sh",
+  "find": "[ \"${hits}\" -gt 0 ] || echo",
+  "replace": "true || echo",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "no ORT header dir at all must fail"
+ },
+ {
+  "id": "lib.path-containment-gst-policy",
+  "target": "linux/scripts/03-media/build/gstreamer/common/gst-onnx-ort.sh",
+  "find": "path_under_roots verbatim \"$@\"",
+  "replace": "path_under_roots trim-one \"$@\"",
+  "test": "bash linux/scripts/tests/test-path-containment.sh",
+  "why": "GST must retain verbatim root matching even for trailing slashes."
+ },
+ {
+  "id": "lib.path-containment-gst-companion",
+  "target": "linux/scripts/03-media/build/gstreamer/common/gst-onnx-ort.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/../../../../01-core/path-helpers.sh\" || return $?",
+  "replace": "source \"$(dirname \"${BASH_SOURCE[0]}\")/../../../../01-core/path-helpers.sh\" || true",
+  "test": "bash linux/scripts/tests/test-path-containment.sh",
+  "why": "A missing companion must stop GST loading before its gate API is declared."
+ }
+]

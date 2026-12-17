@@ -1,0 +1,146 @@
+[
+ {
+  "id": "lib.qnn-ep-ninja-msvc-only",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "Update-NinjaFile -NinjaFile (Join-Path $buildDir 'build.ninja') -OrtMsvcOnlyFlags\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtQnnEp.Tests.ps1 -ResultFile logs/code-quality/qnn-ep-mutation.json",
+  "why": "the fork's /experimental:external and -WX stop clang-cl on the first TU that names them"
+ },
+ {
+  "id": "lib.qnn-ep-pin-sha-required",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "    if (\"$Sha256\" -notmatch '^[0-9A-Fa-f]{64}$') { throw \"ORT_QNN_EP_SOURCE_SHA256='$Sha256' is not a 64-hex SHA256: refusing to fetch the QNN plugin unverified\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtQnnEp.Tests.ps1 -ResultFile logs/code-quality/qnn-ep-mutation.json",
+  "why": "without the hash check the fork tarball downloads unverified"
+ },
+ {
+  "id": "lib.qnn-ep-foreign-core-bytes",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "-ne $sha[$file.Name]) { $found += $file.FullName }",
+  "replace": "-eq 'never') { $found += $file.FullName }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtQnnEp.Tests.ps1 -ResultFile logs/code-quality/qnn-ep-mutation.json",
+  "why": "an ORT core the fork built itself would ship beside the chain's"
+ },
+ {
+  "id": "lib.qnn-ep-link-output",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "    $built = Get-Item -LiteralPath (Join-Path $BuildDir 'onnxruntime_providers_qnn.dll') -ErrorAction SilentlyContinue\n",
+  "replace": "    $built = Get-ChildItem -LiteralPath $BuildDir -Recurse -Filter 'onnxruntime_providers_qnn.dll' | Select-Object -Last 1\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtQnnEp.Tests.ps1 -ResultFile logs/code-quality/qnn-ep-mutation.json",
+  "why": "a recursive pick finds the fork's wheel-tree copy as well, and staging stops on two DLLs or takes the wrong one"
+ },
+ {
+  "id": "lib.qnn-ep-module-exports",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "    $found = @(Get-OrtPluginEpExportGap -Path $Dll)\n",
+  "replace": "    $found = @()\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtQnnEp.Tests.ps1 -ResultFile logs/code-quality/qnn-ep-mutation.json",
+  "why": "a module without the plugin entry points cannot be registered, and the shared export gap must reach the finding"
+ },
+ {
+  "id": "windows-lane.qnn-source-committed-archive",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "\"--output=$archive\" $Commit | Out-Host",
+  "replace": "\"--output=$archive\" HEAD | Out-Host",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The archive uses the checked commit even when the repository HEAD has moved."
+ },
+ {
+  "id": "windows-lane.qnn-source-archive-line-endings",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "-c core.autocrlf=false -c core.eol=lf ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "Host autocrlf must not change canonical header bytes or break the upstream patches."
+ },
+ {
+  "id": "windows-lane.qnn-source-archive-status",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "    if ($LASTEXITCODE -ne 0) { throw \"QNN ort_core archive failed (exit $LASTEXITCODE).\" }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "A failed native archive command remains fatal."
+ },
+ {
+  "id": "windows-lane.qnn-source-archive-hash",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "$Archive -Algorithm SHA256 -ErrorAction Stop",
+  "replace": "$Archive -Algorithm SHA384 -ErrorAction Stop",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The local archive hash and CMake algorithm must agree exactly."
+ },
+ {
+  "id": "windows-lane.qnn-source-dependency-cardinality",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "$entries.Count -ne 1 -or $entries[0].Value -cnotmatch $change.Expected",
+  "replace": "$entries.Count -eq 0 -or $entries[0].Value -cnotmatch $change.Expected",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "Duplicate dependency declarations must refuse before substitution."
+ },
+ {
+  "id": "windows-lane.qnn-source-dependency-release",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "[regex]::Escape($Version)",
+  "replace": "'1.31.1'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The dependency release comes from the unchanged QNN fork, separately from the newer chain core."
+ },
+ {
+  "id": "windows-lane.qnn-source-original-digest-shape",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "'\\.zip;[0-9a-f]{40}$'",
+  "replace": "'\\.zip;[0-9a-f]+$'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "An unverified original dependency declaration is not silently replaced."
+ },
+ {
+  "id": "windows-lane.qnn-source-persisted-substitution",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "return $entries.Count -eq 1 -and $entries[0].Value -ceq $change.Replacement",
+  "replace": "return $true",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "A helper that writes nothing must fail the persisted archive metadata check."
+ },
+ {
+  "id": "windows-lane.qnn-source-cmake-sha256",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "Replacement = 'URL_HASH SHA256=${DEP_SHA1_ort_core}'",
+  "replace": "Replacement = 'URL_HASH SHA1=${DEP_SHA1_ort_core}'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "CMake verifies the new local archive with SHA256 without dropping its patch population."
+ },
+ {
+  "id": "windows-lane.qnn-source-fork-core-version",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "$coreVersion = Get-OrtQnnEpCoreVersion -ForkRoot $forkRoot",
+  "replace": "$coreVersion = '1.31.1'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The executable source path must read the fork-declared header release before cloning."
+ },
+ {
+  "id": "windows-lane.qnn-source-clone-unconditional",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "$null = Invoke-OrtSourceClone -SourceDir $coreSource -Version $coreVersion -ExpectedCommit $env:ORT_QNN_EP_CORE_COMMIT",
+  "replace": "if ($false) { $null = Invoke-OrtSourceClone -SourceDir $coreSource -Version $coreVersion -ExpectedCommit $env:ORT_QNN_EP_CORE_COMMIT }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The exact-commit source identity check must execute before archiving and configuring."
+ },
+ {
+  "id": "windows-lane.qnn-source-substitution-unconditional",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "Set-OrtQnnEpCoreArchive -ForkRoot $forkRoot -Archive $coreArchive -Version $coreVersion",
+  "replace": "if ($false) { Set-OrtQnnEpCoreArchive -ForkRoot $forkRoot -Archive $coreArchive -Version $coreVersion }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The original unavailable download cannot remain selected at configure time."
+ },
+ {
+  "id": "windows-lane.qnn-source-archive-pin",
+  "target": "windows/scripts/build/Build-OrtQnnEpFromSource.ps1",
+  "find": "$coreArchive = Save-OrtQnnEpCoreArchive -SourceDir $coreSource -Root $SourceDir -Version $coreVersion -Commit $env:ORT_QNN_EP_CORE_COMMIT",
+  "replace": "$coreArchive = Save-OrtQnnEpCoreArchive -SourceDir $coreSource -Root $SourceDir -Version $coreVersion -Commit $env:ONNXRUNTIME_WINDOWS_SOURCE_COMMIT",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The archive and clone must use the same separate header commit."
+ }
+]

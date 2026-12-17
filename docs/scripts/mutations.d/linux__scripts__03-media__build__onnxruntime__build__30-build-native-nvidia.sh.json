@@ -1,0 +1,42 @@
+[
+ {
+  "id": "onnx-ep-tensorrt.cuda-ep-is-plugin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native-nvidia.sh",
+  "find": "  --cmake_extra_defines onnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "without the define ORT builds the legacy CUDA EP under the same file name, and only the exports gate downstream would notice"
+ },
+ {
+  "id": "onnx-ep-tensorrt.cuda-plugin-exports-asserted",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native-nvidia.sh",
+  "find": "  [ \"${syms}\" = \"CreateEpFactories ReleaseEpFactory \" ] || err",
+  "replace": "  [ -n \"${syms}\" ] || err",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "a legacy module exports GetProvider and would pass a presence check; the build must read the entry points"
+ },
+ {
+  "id": "lib.onnx-webgpu-config-nvidia-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native-nvidia.sh",
+  "find": "assert_onnx_webgpu_static_plugin \"${NATIVE_GPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}\" || exit 1",
+  "replace": ": \"${NATIVE_GPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}\" || exit 1",
+  "test": "bash linux/scripts/tests/test-onnx-native-lifecycle.sh",
+  "why": "The actual NVIDIA script tail must reject a configured mismatch while retaining its raw build failure status."
+ },
+ {
+  "id": "lib.webgpu-build-proof-nvidia-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native-nvidia.sh",
+  "find": "record_onnx_webgpu_build_products \"${NATIVE_GPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}\" \"${NATIVE_GPU_OUTPUT_DIR}\" gil BUILD_ARGS \\\n  || err \"ONNX Runtime: the native/GIL WebGPU build proof failed\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "Both production tails must bind GIL outputs before the FT pass changes their configured tree."
+ },
+ {
+  "id": "probe.native-webgpu-gpu-producer",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native-nvidia.sh",
+  "find": "build_onnx_webgpu_factory_probe \"${NATIVE_GPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}\" \"${NATIVE_GPU_OUTPUT_DIR}\" \\\n  || err \"ONNX Runtime: the target-native WebGPU factory probe build failed\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
+  "why": "The GPU producer must build its native probe before receipt publication and FT reconfiguration."
+ }
+]

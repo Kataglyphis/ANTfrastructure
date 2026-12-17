@@ -1,0 +1,10 @@
+[
+ {
+  "id": "probe.vulkan-sdk-path-order",
+  "target": "linux/scripts/06-packaging/smoke-vulkan.sh",
+  "find": "for root in \"${ACTIVE_LINK}\" \"${VULKAN_SDK_ROOT}/x86_64\" \"${VULKAN_SDK_ROOT}/aarch64\" \"${VULKAN_SDK_ROOT}/riscv64\"; do",
+  "replace": "for root in \"${VULKAN_SDK_ROOT}/x86_64\" \"${VULKAN_SDK_ROOT}/aarch64\" \"${VULKAN_SDK_ROOT}/riscv64\"; do",
+  "test": "bash linux/scripts/tests/test-vulkan-sdk-smoke-paths.sh",
+  "why": "the selected active SDK must take precedence over architecture fallback directories"
+ }
+]

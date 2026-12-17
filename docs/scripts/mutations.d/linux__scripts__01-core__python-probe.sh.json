@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.venv-probe-bin-precedes-scripts",
+  "target": "linux/scripts/01-core/python-probe.sh",
+  "find": "\"$venv/bin/python\" \"$venv/Scripts/python.exe\"",
+  "replace": "\"$venv/Scripts/python.exe\" \"$venv/bin/python\"",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "the POSIX interpreter wins when both executable layouts exist"
+ },
+ {
+  "id": "lib.venv-probe-requires-executable",
+  "target": "linux/scripts/01-core/python-probe.sh",
+  "find": "if [ -x \"$candidate\" ]",
+  "replace": "if [ -f \"$candidate\" ]",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "a regular nonexecutable interpreter must fall through rather than reach uv"
+ },
+ {
+  "id": "lib.venv-probe-broken-status",
+  "target": "linux/scripts/01-core/python-probe.sh",
+  "find": "  done\n  return 1\n}",
+  "replace": "  done\n  return 0\n}",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "a missing interpreter must return failure without handing callers a broken path"
+ },
+ {
+  "id": "lib.ci-image-python-marker",
+  "target": "linux/scripts/01-core/python-probe.sh",
+  "find": "[ -z \"${PYTHON_MAJOR_MINOR:-}\" ]",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "a runnable host interpreter alone must not satisfy the family image requirement"
+ },
+ {
+  "id": "lib.ci-image-python-runs",
+  "target": "linux/scripts/01-core/python-probe.sh",
+  "find": "! (PREFLIGHT_PYTHON=\"$python\"; preflight_python_require \"$caller\") >/dev/null 2>&1",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "an executable but broken interpreter must fail before consumer tests begin"
+ }
+]

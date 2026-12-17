@@ -1,0 +1,10 @@
+[
+ {
+  "id": "renovate.lock-maintenance-once-per-lock",
+  "target": "linux/scripts/renovate-lockmaint.sh",
+  "find": "  rl_has \"$4\" ${MAINT_SEEN[@]+\"${MAINT_SEEN[@]}\"} && return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
+  "why": "every workspace member reports its own package file but shares the root lock; without the dedup a cargo workspace ran cargo update once per member"
+ }
+]

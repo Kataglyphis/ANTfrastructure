@@ -1,0 +1,34 @@
+[
+ {
+  "id": "rocm-stack.windows-migraphx-pad-required",
+  "target": "windows/scripts/build/Build-MigraphxFromSource.ps1",
+  "find": "    Invoke-RequiredSourcePatch -PatchFile $PadPoolingPatchFile -SourceDir $sourceRoot",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPadPooling.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-pooling.json",
+  "why": "A missing required source patch call must fail the source-order and exact-call assertions."
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-unconditional",
+  "target": "windows/scripts/build/Build-MigraphxFromSource.ps1",
+  "find": "    Invoke-RequiredSourcePatch -PatchFile $PadPoolingPatchFile -SourceDir $sourceRoot",
+  "replace": "    if ($false) { Invoke-RequiredSourcePatch -PatchFile $PadPoolingPatchFile -SourceDir $sourceRoot }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPadPooling.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-pooling.json",
+  "why": "A disabled required call must fail the AST unconditional-call assertion."
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-primary-source",
+  "target": "windows/scripts/build/Build-MigraphxFromSource.ps1",
+  "find": "    Invoke-RequiredSourcePatch -PatchFile $PadPoolingPatchFile -SourceDir $sourceRoot",
+  "replace": "    Invoke-RequiredSourcePatch -PatchFile $PadPoolingPatchFile -SourceDir $WorkDir",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPadPooling.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-pooling.json",
+  "why": "The patch must target the downloaded primary tree rather than the scratch parent."
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-repository-default",
+  "target": "windows/scripts/build/Build-MigraphxFromSource.ps1",
+  "find": "..\\..\\..\\shared\\upstream\\migraphx\\patches\\0001-preserve-zero-pad-maxpool.patch",
+  "replace": "..\\..\\..\\shared\\upstream\\migraphx\\patches\\absent.patch",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPadPooling.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-pooling.json",
+  "why": "Direct repository invocations must resolve the actual shared patch."
+ }
+]

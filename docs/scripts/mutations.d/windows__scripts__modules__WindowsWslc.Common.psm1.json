@@ -1,0 +1,58 @@
+[
+ {
+  "id": "host.wslc-version-banner-only",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "if ($line -match '\\bwslc\\s+v?(\\d+",
+  "replace": "if ($line -match '(\\d+",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "WSL's own version line is not wslc's; reading it would pass a host whose wslc is older"
+ },
+ {
+  "id": "host.wslc-floor-must-be-pinned",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "if (-not $pins.Contains('WSLC_MIN_VERSION')) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a floor that silently reads empty lets any wslc pass"
+ },
+ {
+  "id": "host.wslc-install-dir-fallback",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "    return (Join-ExistingPath -Root $ProgramFiles -Child 'WSL\\wslc.exe' -PathType Leaf)",
+  "replace": "    return $null",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "right after 'wsl --update' this shell's PATH has no wslc, and the installer would call the update failed"
+ },
+ {
+  "id": "host.wslc-failing-exe-no-version",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "    if ($LASTEXITCODE -ne 0) { return $null }\n    ConvertFrom-WslcVersionText",
+  "replace": "    ConvertFrom-WslcVersionText",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a wslc that errors is not a working engine, whatever it printed"
+ },
+ {
+  "id": "host.wslc-rancher-distros",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "$_ -like 'rancher-desktop*'",
+  "replace": "$_ -like 'never*'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "Rancher's distros hold its disk; a host check that cannot see them reports a clean host"
+ },
+ {
+  "id": "host.wslc-rancher-folder",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "if ($data) { $found +=",
+  "replace": "if ($false) { $found +=",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "the data folder outlives the distros and held 392 GB here"
+ },
+ {
+  "id": "host.wslc-current-at-floor",
+  "target": "windows/scripts/modules/WindowsWslc.Common.psm1",
+  "find": "Current    = [bool]($version -and $version -ge $MinVersion)",
+  "replace": "Current    = [bool]($version)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a wslc below the floor lacks what the drivers are proven on"
+ }
+]

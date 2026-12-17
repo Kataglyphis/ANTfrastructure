@@ -1,0 +1,10 @@
+[
+ {
+  "id": "consumer-inventory.ratchets-required",
+  "target": "linux/scripts/verify_consumer_quality_wiring.py",
+  "find": "    if ratchets != \"true\" or _inactive(job) or _nonfatal(job):",
+  "replace": "    if _inactive(job) or _nonfatal(job):",
+  "test": "bash linux/scripts/tests/test-consumer-quality-wiring.sh",
+  "why": "A declared consumer quality call with the measurement ratchets disabled must fail the weekly inventory."
+ }
+]

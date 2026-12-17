@@ -1,0 +1,10 @@
+[
+ {
+  "id": "qairt.android-guard-unreachable",
+  "target": "linux/scripts/03-media/build/litert/android/build-android.sh",
+  "find": "_litert_disable_qairt_header_download \"${PWD}\"",
+  "replace": ": # guard call removed",
+  "test": "bash linux/scripts/tests/test-litert-qairt-guard.sh",
+  "why": "the android lane clones its own tree, so the cross lane's patch cannot cover it -- YA"
+ }
+]

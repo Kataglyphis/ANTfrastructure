@@ -1,0 +1,18 @@
+[
+ {
+  "why": "the app's setup.py copies hub modules at build time, so a checkout without the hub submodule fails uv sync in the torch stage",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.Checkout.Tests.ps1 -ResultFile logs/code-quality/torch-app-hub-mutation.json",
+  "id": "windows-lane.torch-app-hub-submodule",
+  "target": "windows/scripts/build/Build-TorchApp.ps1",
+  "replace": "status",
+  "find": "submodule update --init --depth 1 third_party/ANTfrastructure"
+ },
+ {
+  "id": "windows-lane.torch-app-frontend-extra-unchecked",
+  "target": "windows/scripts/build/Build-TorchApp.ps1",
+  "find": "    if ($missing) { throw \"the app venv lacks the frontend extra's $(@($missing) -join ', ')\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only TorchApp.FrontendExtra.Tests.ps1",
+  "why": "an app venv without Flet passes verify"
+ }
+]

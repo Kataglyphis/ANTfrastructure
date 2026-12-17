@@ -1,0 +1,138 @@
+[
+ {
+  "id": "package.binary-linux-tar-dispatch",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "elif tarfile.is_tarfile(args.package):",
+  "replace": "elif False:",
+  "test": "bash linux/scripts/tests/test-package-binary-linux.sh",
+  "why": "Actual TAR payloads must reach the streaming exact-byte reader."
+ },
+ {
+  "id": "package.binary-linux-deb-dispatch",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "elif args.package.suffix.lower() == \".deb\":",
+  "replace": "elif False:",
+  "test": "bash linux/scripts/tests/test-package-binary-linux.sh",
+  "why": "Actual Debian payloads must reach the checked native transport."
+ },
+ {
+  "id": "package.binary-linux-directory-dispatch",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "if args.package.is_dir():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-package-binary-linux.sh",
+  "why": "Native extracted files must reach the exact directory reader."
+ },
+ {
+  "id": "package.binary-complete-stream",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "while chunk := stream.read(1024 * 1024):",
+  "replace": "if chunk := stream.read(1024 * 1024):",
+  "test": "bash linux/scripts/tests/test-package-binary-verifier.sh",
+  "why": "A final-byte change beyond the first buffer must remain visible in both source and package hashes."
+ },
+ {
+  "id": "package.binary-unique-member",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "def require_member_count(name: str, count: int) -> None:\n    if count != 1:",
+  "replace": "def require_member_count(name: str, count: int) -> None:\n    if False:",
+  "test": "bash linux/scripts/tests/test-package-binary-linux.sh",
+  "why": "Duplicate TAR and directory aliases must not stand for one selected member."
+ },
+ {
+  "id": "package.binary-exact-member-name",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "if actual_name != name:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-package-binary-linux.sh",
+  "why": "A normalized matching key does not authorize an aliased raw selected path."
+ },
+ {
+  "id": "package.binary-regular-member",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "if not regular:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-package-binary-verifier.sh",
+  "why": "Selected ZIP symlinks cannot substitute for delivered regular binary members."
+ },
+ {
+  "id": "package.binary-exact-hash",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "if actual != expected:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-package-binary-linux.sh",
+  "why": "A changed final byte cannot satisfy an exact selected native payload rule."
+ },
+ {
+  "id": "package.binary-case-conflicts",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "return names.get(canonical.casefold())",
+  "replace": "return names.get(canonical)",
+  "test": "bash linux/scripts/tests/test-package-binary-verifier.sh",
+  "why": "Case-conflicting entries remain part of the selected-member ambiguity check."
+ },
+ {
+  "id": "package.binary-zip-file-kind",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "not entry.is_dir() and mode_type in (0, stat.S_IFREG)",
+  "replace": "not entry.is_dir() and mode_type != stat.S_IFLNK",
+  "test": "bash linux/scripts/tests/test-package-binary-verifier.sh",
+  "why": "An explicitly special ZIP member cannot stand for a delivered regular binary."
+ },
+ {
+  "id": "package.binary-directory-root",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "if path.is_symlink():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-package-binary-linux.sh",
+  "why": "An extracted package root cannot redirect selection through a symlink."
+ },
+ {
+  "id": "package.image-source-originals-empty-default",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "if not expected[1] and name not in (allow_empty or set()):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-package-binary-verifier.sh",
+  "why": "An empty archive source still refuses without explicit exact-member permission."
+ },
+ {
+  "id": "package.image-source-originals-empty-specific",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "name not in (allow_empty or set())",
+  "replace": "not allow_empty",
+  "test": "bash linux/scripts/tests/test-package-binary-verifier.sh",
+  "why": "Permission for one selected member cannot permit another empty member."
+ },
+ {
+  "id": "package.image-source-originals-empty-selected",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "if allow_empty and not allow_empty <= rules.keys():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-package-binary-verifier.sh",
+  "why": "An allowance cannot refer to a member outside the selected rule set."
+ },
+ {
+  "id": "package.image-source-originals-empty-duplicate",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "len(args.allow_empty) != len(set(args.allow_empty))",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-package-binary-verifier.sh",
+  "why": "Duplicate empty-source permissions are rejected before verification."
+ },
+ {
+  "id": "package.image-source-originals-flatpak-dispatch",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "elif args.package.suffix.lower() == \".flatpak\":",
+  "replace": "elif args.package.suffix.lower() == \".unused\":",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k package",
+  "why": "Exact Flatpak bytes use the shared private checkout rather than an unsupported fallback."
+ },
+ {
+  "id": "packaging.nsis-binary-branch",
+  "target": "linux/scripts/verify_package_binary.py",
+  "find": "elif args.package.suffix.lower() == \".exe\":",
+  "replace": "elif args.package.suffix.lower() == \".exe-off\":",
+  "test": "python3 linux/scripts/tests/test_package_nsis_setup.py",
+  "why": "The binary verifier reads a -setup.exe as an NSIS setup."
+ }
+]

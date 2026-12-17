@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.native-worker.rust-module-refusal",
+  "target": "shared/rust/tests/dart_child_owner_probe.rs",
+  "find": "        Ok(_) => 22,",
+  "replace": "        Ok(_) => 0,",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "A compiled mismatched module result remains a refusal rather than success."
+ }
+]

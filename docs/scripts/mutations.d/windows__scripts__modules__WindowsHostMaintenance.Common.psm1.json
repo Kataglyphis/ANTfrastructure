@@ -1,0 +1,154 @@
+[
+ {
+  "id": "windows-lane.delegation-marker-value",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "$label.Value -ceq 'true'",
+  "replace": "$label.Value -eq 'true'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
+  "why": "The disposable label value is exact and case-sensitive"
+ },
+ {
+  "id": "windows-lane.delegation-marker-key",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "$label.Name -ceq (Get-HostDisposableContainerLabel)",
+  "replace": "$true",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
+  "why": "The disposable label name is exact and case-sensitive"
+ },
+ {
+  "id": "windows-lane.delegation-running-type",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "if ($Container.State.Running -isnot [bool])",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
+  "why": "A string false does not prove a stopped container"
+ },
+ {
+  "id": "windows-lane.task-absent-booleans",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "if ($State.$name -isnot [bool] -or $State.$name)",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.ContainerState.Tests.ps1",
+  "why": "A task-absent container must have three typed false activity flags."
+ },
+ {
+  "id": "windows-lane.task-absent-numbers",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "if (($State.$name -isnot [int] -and $State.$name -isnot [long]) -or $State.$name -ne 0)",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.ContainerState.Tests.ps1",
+  "why": "Task absence requires typed zero PID and exit status."
+ },
+ {
+  "id": "windows-lane.task-absent-text",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "if ($State.$name -isnot [string] -or $State.$name -cne '')",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.ContainerState.Tests.ps1",
+  "why": "Task absence refuses error text, timestamps and missing or non-string values."
+ },
+ {
+  "id": "windows-lane.task-absent-proof",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "        Assert-HostTaskAbsentState $State",
+  "replace": "        # Mutant: omit task absence proof.",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.ContainerState.Tests.ps1",
+  "why": "An empty status alone cannot authorize inactive-container retirement."
+ },
+ {
+  "id": "windows-lane.task-absent-state",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "        $status = 'created'",
+  "replace": "        $status = 'exited'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.ContainerState.Tests.ps1",
+  "why": "The derived status must preserve the documented task-absent state."
+ },
+ {
+  "id": "windows-lane.container-known-status",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "if ($status -cnotin @('created', 'exited', 'stopped', 'dead', 'running', 'paused', 'restarting'))",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.ContainerState.Tests.ps1",
+  "why": "Nonempty unknown status values must still refuse."
+ },
+ {
+  "id": "windows-lane.container-read-diagnostics",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "$raw -ne 0 -or $diagnostics.Count",
+  "replace": "$raw -ne 0",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.ContainerState.Tests.ps1",
+  "why": "A successful partial container query with stderr cannot prove task absence."
+ },
+ {
+  "id": "windows-lane.container-read-raw-status",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "$raw -ne 0 -or $diagnostics.Count",
+  "replace": "$diagnostics.Count",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.ContainerState.Tests.ps1",
+  "why": "Raw native read failure remains fatal even without diagnostics."
+ },
+ {
+  "id": "windows-lane.build-step-id-length",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "$Container.Id -cmatch '^[0-9a-z]{25}$'",
+  "replace": "$Container.Id -cmatch '^[0-9a-z]{25,}$'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Containers.Tests.ps1 -ResultFile logs/test-results/stevedore-containers-mutation.json",
+  "why": "only the 25-character id BuildKit generates names a build step"
+ },
+ {
+  "id": "windows-lane.build-step-empty-image",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "-and $Container.Image -ceq '' -and $unlabeled",
+  "replace": "-and $unlabeled",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Containers.Tests.ps1 -ResultFile logs/test-results/stevedore-containers-mutation.json",
+  "why": "a container with an image is never classified as a build step"
+ },
+ {
+  "id": "windows-lane.build-step-unlabeled",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": " -and $unlabeled) { return 'buildkit-step' }",
+  "replace": ") { return 'buildkit-step' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Containers.Tests.ps1 -ResultFile logs/test-results/stevedore-containers-mutation.json",
+  "why": "a labelled container was made by a client, not by the BuildKit executor"
+ },
+ {
+  "id": "host.maintenance-empty-sum",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "    return $total",
+  "replace": "    return (@($InputObject) | Measure-Object -Sum).Sum",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only HostMaintenance.Common.Tests.ps1 -ResultFile logs/test-results/host-empty-sum-mutation.json",
+  "why": "a null input must sum to zero, not fail"
+ },
+ {
+  "id": "host.maintenance-optional-value-absent",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "    if ($null -eq $property) { return $null }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only HostMaintenance.Common.Tests.ps1 -ResultFile logs/test-results/host-maintenance-common-mutation.json",
+  "why": "an absent member must read as null, or StrictMode fails the whole store inventory"
+ },
+ {
+  "id": "host.maintenance-optional-value-whole",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "    return , $property.Value",
+  "replace": "    return $property.Value",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only HostMaintenance.Common.Tests.ps1 -ResultFile logs/test-results/host-maintenance-common-mutation.json",
+  "why": "a one-element array value must not unroll into its element"
+ },
+ {
+  "id": "host.maintenance-record-labels-optional",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "$label = if ($null -ne $labels) { $labels.PSObject.Properties[(Get-HostDisposableContainerLabel)] }",
+  "replace": "$label = if ($null -ne $Container.Config.Labels) { $Container.Config.Labels.PSObject.Properties[(Get-HostDisposableContainerLabel)] }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Containers.Tests.ps1 -ResultFile logs/test-results/stevedore-containers-mutation.json",
+  "why": "a BuildKit step container has no Config.Labels member, and a strict read failed the live reclaim"
+ },
+ {
+  "id": "host.maintenance-distinct-list",
+  "target": "windows/scripts/modules/WindowsHostMaintenance.Common.psm1",
+  "find": "if (@($Value | Sort-Object -Unique).Count -ne @($Value).Count) { throw $Message }",
+  "replace": "if ($false) { throw $Message }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only HostMaintenance.Common.Tests.ps1 -ResultFile logs/test-results/host-maintenance-common-mutation.json",
+  "why": "a repeated husk path or manifest file would be planned or trusted twice"
+ }
+]

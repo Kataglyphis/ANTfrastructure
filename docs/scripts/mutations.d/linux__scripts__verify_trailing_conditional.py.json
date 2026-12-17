@@ -1,0 +1,106 @@
+[
+ {
+  "id": "trailing-conditional.explicit-or-tail",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "    if fallback >= 0:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "`... && x || true` is how a deliberate no-op path is spelled; without the escape hatch the gate reports every one of them and the allow file becomes cover"
+ },
+ {
+  "id": "trailing-conditional.double-bracket-is-not-a-pipeline",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "        if two == \"[[\":\n            bracket += 1",
+  "replace": "        if two == \"[[\":\n            bracket += 0",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "an || INSIDE [[ ... ]] is an operator of the test, not a fallback arm -- read as top level it silences every double-bracket finding"
+ },
+ {
+  "id": "trailing-conditional.last-semicolon-statement",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "    for cut in reversed([i for i, op in top_ops(stmt) if op == \";\"]):",
+  "replace": "    for cut in reversed([]):",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "a `;` ends a statement, so `y=1; [ -n \"$x\" ]` returns the test -- judging the whole line instead reads the assignment as the return and misses it"
+ },
+ {
+  "id": "trailing-conditional.continuation-joined-first",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "CONT_END = (\"\\\\\", \"&&\", \"||\", \"|\", \"(\", \"then\", \"do\", \"else\")",
+  "replace": "CONT_END = (\"&&\", \"||\", \"|\", \"(\", \"then\", \"do\", \"else\")",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "a backslash-continued line read on its own loses the `a ||` that precedes it and the gate reports a finding the author already handled"
+ },
+ {
+  "id": "trailing-conditional.one-line-body",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "    brace = lines[-1].rfind(\"}\")",
+  "replace": "    brace = -1",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "the closing-brace trim is what gives a one-line `f() { ...; }` a body at all; without it the last statement reads as `... ; }` and the `;` cut hands back the brace, so every one-line predicate goes silently missing"
+ },
+ {
+  "id": "trailing-conditional.block-closer-verdict",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "        if stmt and not closes_a_block(stmt):",
+  "replace": "        if stmt:",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "a loop returns its last iteration and an if returns the branch it took, so stopping at `done`/`fi`/`esac` is how reconcile_local_wheels' shape stayed invisible; judging the closer word itself reports nothing, ever"
+ },
+ {
+  "id": "trailing-conditional.closer-not-in-a-pipeline",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "    return is_simple(stmt) and stmt.split()[0] in CLOSERS",
+  "replace": "    return stmt.split()[0] in CLOSERS",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "`done | sort -u` returns the PIPELINE, not the loop body; opening the block there reports the loop's guarded action as the function's status and invents a finding the author already handled"
+ },
+ {
+  "id": "trailing-conditional.separator-only-line-skipped",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "        if last < 0:\n            break",
+  "replace": "        if not stmt:\n            break",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "a case arm's `;;` line strips to nothing once separators are trimmed; treating that empty result as end-of-body abandons the walk one line short and every `esac` finding disappears"
+ },
+ {
+  "id": "trailing-conditional.or-last-arm-judged",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "        return is_finding(stmt[fallback + 2:].strip())",
+  "replace": "        return False",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "an author who wrote a fallback arm is trusted only for WHAT THEY WROTE THERE: `do_thing || [ -n \"$x\" ]` still returns a condition, and `a || b && c` is SC2015's own shape"
+ },
+ {
+  "id": "trailing-conditional.delegate-hop",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "        elif delegate(stmt):",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "a function ending on a bare call to a predicate returns that predicate; without the hop cross_build_is_active and its two aliases read clean while carrying the exact hazard the gate exists for"
+ },
+ {
+  "id": "trailing-conditional.group-is-unwrapped",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "    inner = unwrap_group(stmt)\n    if inner:\n        return is_finding(inner)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "a brace group returns its LAST inner statement's status; judging the group by its first word `{` misses every predicate inside one"
+ },
+ {
+  "id": "trailing-conditional.brace-not-a-continuation",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "CONT_END = (\"\\\\\", \"&&\", \"||\", \"|\", \"(\", \"then\", \"do\", \"else\")",
+  "replace": "CONT_END = (\"\\\\\", \"&&\", \"||\", \"|\", \"{\", \"(\", \"then\", \"do\", \"else\")",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "a `{` on its own line joined forward, so the predicate after it read as `{ [ -n .. ]` and hid behind the closer arm"
+ },
+ {
+  "id": "trailing-conditional.root-argument-is-the-tree",
+  "target": "linux/scripts/verify_trailing_conditional.py",
+  "find": "        root = gate_scope.resolve_root(args.root, ROOT)",
+  "replace": "        root = os.path.abspath(ROOT)",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "the argument is the only thing that puts a consumer's tree in front of this gate; ignoring it grades ANTfrastructure -- which is clean and frozen -- and reports that verdict as the consumer's, which is a green run over a tree nobody looked at"
+ }
+]

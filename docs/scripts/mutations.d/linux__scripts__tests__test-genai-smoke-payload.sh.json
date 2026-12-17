@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.genai-stub-binding-overrides",
+  "target": "linux/scripts/tests/test-genai-smoke-payload.sh",
+  "find": "STUB_GENAI_EXT=\"${STUB}/onnxruntime_genai/ext_x86_64.so\" \"$@\"",
+  "replace": "STUB_GENAI_EXT=\"${STUB}/onnxruntime_genai/ext_x86_64.so\"",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "shared healthy-binding fixtures must forward per-case version, architecture, extension and API-failure overrides"
+ }
+]

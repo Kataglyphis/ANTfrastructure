@@ -1,0 +1,26 @@
+[
+ {
+  "id": "flutter.lane-sdk-first-on-path",
+  "target": "linux/scripts/05-frameworks/flutter/lane-prologue.sh",
+  "find": "    *) export PATH=\"${flutter_dir}/bin:${PATH}\" ;;\n",
+  "replace": "    *) export PATH=\"${PATH}:${flutter_dir}/bin\" ;;\n",
+  "test": "bash linux/scripts/tests/test-flutter-lane-api.sh",
+  "why": "another flutter earlier on PATH would build with a toolchain the image does not ship"
+ },
+ {
+  "id": "flutter.lane-pub-cache-in-repo",
+  "target": "linux/scripts/05-frameworks/flutter/lane-prologue.sh",
+  "find": "  export PUB_CACHE=\"${PUB_CACHE:-${repo_root}/.pub-cache}\"\n",
+  "replace": "  export PUB_CACHE=\"${PUB_CACHE:-${HOME}/.pub-cache}\"\n",
+  "test": "bash linux/scripts/tests/test-flutter-lane-api.sh",
+  "why": "a root-owned HOME refuses the cache, and phases of one run could not share packages"
+ },
+ {
+  "id": "flutter.web-build-release",
+  "target": "linux/scripts/05-frameworks/flutter/lane-prologue.sh",
+  "find": "  local -a args=(build web --release)\n",
+  "replace": "  local -a args=(build web)\n",
+  "test": "bash linux/scripts/tests/test-flutter-lane-api.sh",
+  "why": "a debug web build is several times larger and is what the sites would publish"
+ }
+]

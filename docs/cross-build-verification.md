@@ -465,9 +465,9 @@ membership and run order**; the table groups slugs by kind.
 `crlf-guard` and `stage-graph` run inline in `preflight.sh`; every other check runs standalone.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
 whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 27 fast slugs in
-`_FAST_SLUGS` (`:155-158`), 6.4 s combined — and then three blocks scoped to the
+`_FAST_SLUGS` (`:156-159`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
-plus the warning ratchet on staged `.sh` files (`:179-196`, the binary resolved
+plus the warning ratchet on staged `.sh` files (`:180-197`, the binary resolved
 through `lint-shell.sh --print-bin`, its one owner), the doc-duplication gate
 when `docs/*.md` moved, and `verify_mutations.py` on a SAMPLE of the entries whose
 find sits on a changed staged line — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and

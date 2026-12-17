@@ -1,0 +1,218 @@
+[
+ {
+  "id": "code-dupes.shrunk-budget",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "            if n < budget[0]:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "a budget above the measurement must fail and name the new budget"
+ },
+ {
+  "id": "code-dupes.stale-row",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "    stale = [k for k in allow if k not in per_file]",
+  "replace": "    stale = []",
+  "test": "bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "a row whose pair is no longer over the threshold must fail as stale"
+ },
+ {
+  "id": "code-dupes.stale-wording",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "} is no longer over the threshold \"",
+  "replace": "} no longer overlaps \"",
+  "test": "bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "a pair still overlapping at or under the threshold must not be reported as no overlap"
+ },
+ {
+  "id": "code-dupes.stale-count",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "{measured.get(k, (0,))[0]} shared",
+  "replace": "{0} shared",
+  "test": "bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "the stale line must print the count measured BEFORE the threshold cut, not zero"
+ },
+ {
+  "id": "code-dupes.bookkeeping-exit",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "    return 1 if shrunk or stale else 0",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "printing a shrunk or stale row is not enough; the gate must exit 1"
+ },
+ {
+  "id": "code-dupes.bookkeeping-before-findings",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "    bookkeeping = _print_bookkeeping(shrunk, stale, measured, args.threshold)\n\n    verdict = _finding_verdict(args, findings, bookkeeping, runs, texts, ranked)\n    if verdict is None:",
+  "replace": "    verdict = _finding_verdict(args, findings, 0, runs, texts, ranked)\n    if verdict is None:\n        bookkeeping = _print_bookkeeping(shrunk, stale, measured, args.threshold)\n        verdict = (0 if args.report_only else 1) if bookkeeping else None\n    if verdict is None:",
+  "test": "bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "one run must show every bookkeeping error, not hide them behind the first new finding"
+ },
+ {
+  "id": "code-dupes.duplicate-row",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "        if key in allow:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "two rows for one unordered pair must exit 2 naming both, never silently last-wins"
+ },
+ {
+  "id": "code-dupes.kind-scopes-allow",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "             if all(file_kind(Path(f).name) in kinds for f in k)}",
+  "replace": "             if True}",
+  "test": "bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "--kind must not call every other kind's row stale"
+ },
+ {
+  "id": "code-dupes.baseline-keeps-reason",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "{allow.get(key, (0, fresh))[1]}",
+  "replace": "{fresh}",
+  "test": "bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "--baseline must carry an existing row's reason over verbatim"
+ },
+ {
+  "id": "code-dupes.baseline-refuses-kind",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "    scope = ap.add_mutually_exclusive_group()",
+  "replace": "    scope = ap",
+  "test": "bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "a scoped --baseline must refuse, not rewrite the whole allow file from one kind's pairs"
+ },
+ {
+  "id": "code-dupes.allow-keys-declared",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "    for pair, budget, why, n in iter_rows(str(ALLOW_FILE), 2, ALLOW_FMT):",
+  "replace": "    for pair, budget, why, n in iter_rows(str(ALLOW_FILE)):",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "the pair is two declared key columns, so a | in the reason cannot shift the budget; counting from the right keys the row on four columns and it matches no measured pair"
+ },
+ {
+  "id": "code-dupes.allow-rows-not-folded",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "    for pair, budget, why, n in iter_rows(str(ALLOW_FILE), 2, ALLOW_FMT):",
+  "replace": "    for (pair, (budget, why)), n in zip(load_rows(str(ALLOW_FILE), 2, ALLOW_FMT).items(), range(1, 999)):",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "the shared reader must hand this gate every ROW: a dict view folds two identical rows into one before the duplicate check can see them"
+ },
+ {
+  "id": "code-dupes.ps-kind-recognised",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "    if name.endswith((\".ps1\", \".psm1\")):\n        return \"ps\"",
+  "replace": "    if False:\n        return \"ps\"",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "50,862 lines of .ps1/.psm1 the gate cannot even name a kind for are 50,862 lines it cannot guard"
+ },
+ {
+  "id": "code-dupes.ps-before-dockerfile",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "    if name.endswith((\".ps1\", \".psm1\")):\n        return \"ps\"\n    if name.startswith(\"Dockerfile\"):\n        return \"docker\"",
+  "replace": "    if name.startswith(\"Dockerfile\"):\n        return \"docker\"\n    if name.endswith((\".ps1\", \".psm1\")):\n        return \"ps\"",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "windows/scripts/tests/Dockerfile.EolAttributes.Tests.ps1 is a Pester suite; read as a Dockerfile it yields no instruction and is guarded by nothing"
+ },
+ {
+  "id": "code-dupes.ps-windows-in-scope",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "KIND_SKIP_DIRS = {\"shell\": {\"windows\"}, \"docker\": {\"windows\"}, \"md\": {\"windows\"}}",
+  "replace": "KIND_SKIP_DIRS = {\"shell\": {\"windows\"}, \"docker\": {\"windows\"}, \"md\": {\"windows\"}, \"ps\": {\"windows\"}}",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "the windows skip was blanket only while no kind could read PowerShell; keeping it for ps leaves the whole lane unscanned again"
+ },
+ {
+  "id": "code-dupes.ps-block-comment-blanked",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "    text = PS_BLOCK_COMMENT.sub(lambda m: \"\\n\" * m.group(0).count(\"\\n\"),\n                                path.read_text(encoding=\"utf-8\", errors=\"replace\"))",
+  "replace": "    text = path.read_text(encoding=\"utf-8\", errors=\"replace\")",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "an unbalanced brace inside a <# #> comment ends the function there, splitting one copied block into stubs no threshold reaches"
+ },
+ {
+  "id": "code-dupes.ps-brace-may-open-next-line",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "PS_FUNC = re.compile(r\"^\\s*(?:function|filter)\\s+([^\\s({]+)\\s*(?:\\([^)]*\\))?\\s*\\{?\\s*$\",",
+  "replace": "PS_FUNC = re.compile(r\"^\\s*(?:function|filter)\\s+([^\\s({]+)\\s*(?:\\([^)]*\\))?\\s*\\{\\s*$\",",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "PowerShell opens a body on the header line or the next one; demanding it on the header turns every other-styled function into loose chunks"
+ },
+ {
+  "id": "code-dupes.ps-scope-var-folded",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "KIND_FOLD = {\"ps\": lambda text: PS_SCOPE_VAR.sub(\"$\", text)}",
+  "replace": "KIND_FOLD = {}",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "$env:X is one variable; left as $V : X a copy that renamed it stops matching, which is exactly the type-2 clone this gate exists for"
+ },
+ {
+  "id": "code-dupes.ps-param-block-idiom",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "    marked = mark_spans(text, ps_param_spans(structure))",
+  "replace": "    marked = text",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "a param block is the language's parameter list; counted, two functions that only take the same inputs read as a copy that nothing short of retyping the parameters can shrink"
+ },
+ {
+  "id": "code-dupes.ps-param-pairs-skip-idiom",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "        counted = _pair_holders(shingle, holders, param_only)",
+  "replace": "        counted = holders",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "the census keeps the param-block holders on purpose, so the pair count must drop them itself or the block still counts"
+ },
+ {
+  "id": "code-dupes.ps-param-stays-in-census",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "                owners[sh].add(unit)\n                if j == 0:",
+  "replace": "                if j not in touching:\n                    owners[sh].add(unit)\n                if j == 0:",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "out of the census, parameter shapes stop pushing the same shapes elsewhere past MAX_OWNERS, so pairs nobody touched grow and fail"
+ },
+ {
+  "id": "code-dupes.root-argument-is-the-tree",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "        root = Path(gate_scope.resolve_root(arg, str(HUB_ROOT)))",
+  "replace": "        root = HUB_ROOT",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "the argument is the only thing that puts a consumer's tree in front of this gate; ignoring it grades ANTfrastructure -- which is clean and frozen -- and reports that verdict as the consumer's, which is a green run over a tree nobody looked at"
+ },
+ {
+  "id": "code-dupes.explain-reversed-files",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "if a_file != b_file or x < y:",
+  "replace": "if x < y:",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "Diagnostic overlap counts must remain visible when the caller supplies the two files in reverse lexical order."
+ },
+ {
+  "id": "code-dupes.explain-self-once",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "if a_file != b_file or x < y:",
+  "replace": "if True:",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "Same-file diagnostics must report each distinct unit pair once and must not compare a function with itself."
+ },
+ {
+  "id": "code-dupes.shell-quoted-brace-boundaries",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "return _brace_units(lines, SHELL_FUNC, code_lines(lines))",
+  "replace": "return _brace_units(lines, SHELL_FUNC)",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "Quoted braces must not merge later shell functions and hide real duplication pairs."
+ },
+ {
+  "id": "code-dupes.extra-never-fatal",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": "        code_dupes_extra.finish(args, files, texts, per_file, findings, allowed, allow, suppressed)\n    return verdict",
+  "replace": "        code_dupes_extra.finish(args, files, texts, per_file, findings, allowed, allow, suppressed)\n        return 1\n    return verdict",
+  "test": "bash linux/scripts/tests/test-scanner-json.sh -k DupesJson",
+  "why": "report-only Python duplicate pairs must never change the exit status"
+ },
+ {
+  "id": "code-dupes.nested-checkout-is-another-tree",
+  "target": "docs/scripts/verify_code_dupes.py",
+  "find": " and not os.path.lexists(os.path.join(base, d, \".git\"))",
+  "replace": "",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-code-dupes.sh",
+  "why": "three agent worktrees under .claude/worktrees made every file a copied block, so the gate failed on a tree it does not own"
+ }
+]

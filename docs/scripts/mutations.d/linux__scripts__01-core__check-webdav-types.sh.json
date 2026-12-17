@@ -1,0 +1,10 @@
+[
+ {
+  "id": "python.webdav-ty-literal-minor",
+  "target": "linux/scripts/01-core/check-webdav-types.sh",
+  "find": "--python-version \"$(pinned_python_major_minor \"${core_dir}/versions.env\")\"",
+  "replace": "--python-version 3.14",
+  "test": "bash linux/scripts/tests/test-webdav-types.sh",
+  "why": "the WebDAV type gate checks against the versions.env Python, not a literal minor"
+ }
+]

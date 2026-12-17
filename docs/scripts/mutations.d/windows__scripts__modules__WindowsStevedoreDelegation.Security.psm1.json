@@ -1,0 +1,34 @@
+[
+ {
+  "id": "windows-lane.delegation-active-task-state",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Security.psm1",
+  "find": "$Task.State -notin @(1, 3) -or ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Instance.Tests.ps1",
+  "why": "Filtered enumeration cannot override queued running or unknown scheduler state."
+ },
+ {
+  "id": "windows-lane.delegation-schema-upgrade",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Security.psm1",
+  "find": "if ($manifest.schema -eq 1)",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Manifest.Tests.ps1 -ResultFile logs/test-results/delegation-manifest-mutation.json",
+  "why": "an old installation tells the operator the one command that upgrades it"
+ },
+ {
+  "id": "windows-lane.revoke-preview",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Security.psm1",
+  "find": "if (-not $Apply) { return [ordered]@{ state = 'preview'",
+  "replace": "if ($false) { return [ordered]@{ state = 'preview'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Install.Tests.ps1",
+  "why": "a revocation preview changes nothing"
+ },
+ {
+  "id": "windows-lane.revoke-active",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Security.psm1",
+  "find": "foreach ($task in $tasks) { if (Test-DelegatedMaintenanceTaskActive $task) { throw 'Maintenance is active; nothing stopped or removed.' } }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Install.Tests.ps1",
+  "why": "a running maintenance task is never revoked"
+ }
+]

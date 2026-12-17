@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.proof-source-dispatch-exclusive",
+  "target": "linux/scripts/source_ci/dispatch.py",
+  "find": "Path(args.output).open(\"x\", encoding=\"utf-8\")",
+  "replace": "Path(args.output).open(\"w\", encoding=\"utf-8\")",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "an interrupted ambiguous dispatch must never be retried by overwriting its record"
+ },
+ {
+  "id": "lib.proof-source-dispatch-checkpoint",
+  "target": "linux/scripts/source_ci/dispatch.py",
+  "find": "row[\"state\"] = \"dispatching-once-do-not-repeat-if-interrupted\"",
+  "replace": "row[\"state\"] = \"pending\"",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "persist the ambiguous request state before sending the workflow write"
+ }
+]

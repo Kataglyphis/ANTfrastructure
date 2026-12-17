@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.resource-sampler-without-vmmem",
+  "target": "windows/scripts/build/Build-ResourceSampler.ps1",
+  "find": "$vmmemGB = if ($vmmemProcs) {",
+  "replace": "$vmmemGB = if ($true) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildDriver.ResourceSampleRow.Tests.ps1 -ResultFile logs/code-quality/resource-sampler-without-vmmem.json",
+  "why": "with no WSL VM running every sample threw on the empty vmmem sum, and whole chains left only sample-error rows"
+ }
+]

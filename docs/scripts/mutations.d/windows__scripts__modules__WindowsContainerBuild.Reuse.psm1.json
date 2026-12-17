@@ -1,0 +1,10 @@
+[
+ {
+  "id": "host.reuse-nerdctl-no-rancher",
+  "target": "windows/scripts/modules/WindowsContainerBuild.Reuse.psm1",
+  "find": "        $(if ($onPath.Count -gt 0) { $onPath[0] })\n    ) | Where-Object { $_ }",
+  "replace": "        $(if ($onPath.Count -gt 0) { $onPath[0] }),\n        $(Join-Path $env:ProgramFiles 'Rancher Desktop\\resources\\resources\\win32\\bin\\nerdctl.exe')\n    ) | Where-Object { $_ }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsContainerBuild.Reuse.Tests.ps1 -ResultFile logs/code-quality/reuse-nerdctl-mutation.json",
+  "why": "Rancher Desktop is retired on Windows; its nerdctl must not be picked up behind PATH"
+ }
+]

@@ -1,0 +1,67 @@
+[
+ {
+  "id": "lib.cmake-build-empty-positional",
+  "target": "linux/scripts/lib/cli-value-options.sh",
+  "find": "_cpo_remaining+=(\"$@\")",
+  "replace": "_cpo_remaining+=(\"${@:2}\")",
+  "test": "bash linux/scripts/tests/test-lib-smoke.sh",
+  "why": "an empty positional preset must retain its array entry and caller default instead of aborting on an empty associative-array key"
+ },
+ {
+  "id": "lib.value-option-requires-argument",
+  "target": "linux/scripts/lib/cli-value-options.sh",
+  "find": "[ \"${_cvo_count}\" -ge 2 ] || err \"${_cvo_flag} expects a value\"",
+  "replace": "[ \"${_cvo_count}\" -ge 0 ] || err \"${_cvo_flag} expects a value\"",
+  "test": "bash linux/scripts/tests/test-cli-value-options.sh",
+  "why": "a missing value must exit promptly rather than repeat the same unconsumed flag"
+ },
+ {
+  "id": "lib.value-option-delimiter",
+  "target": "linux/scripts/lib/cli-value-options.sh",
+  "find": "3) shift; break ;;",
+  "replace": "3) break ;;",
+  "test": "bash linux/scripts/tests/test-cli-value-options.sh",
+  "why": "the delimiter ends option parsing without becoming an argument of the launched app or ctest"
+ },
+ {
+  "id": "lib.cli-nonempty-arguments",
+  "target": "linux/scripts/lib/cli-value-options.sh",
+  "find": "[[ -n \"${_cna_value}\" ]] || continue",
+  "replace": ": \"${_cna_value}\"",
+  "test": "bash linux/scripts/tests/test-quality-cli-arguments.sh",
+  "why": "quality and coverage argv skip empty configured elements without changing their arrays"
+ },
+ {
+  "id": "lib.cli-prefixed-arguments",
+  "target": "linux/scripts/lib/cli-value-options.sh",
+  "find": "_cna_args+=(\"${_cna_prefix}\")",
+  "replace": ": \"${_cna_prefix}\"",
+  "test": "bash linux/scripts/tests/test-quality-cli-arguments.sh",
+  "why": "each nonempty coverage exclusion retains its own --exclude flag before all extra arguments"
+ },
+ {
+  "id": "lib.proof-cli-argument-minimum",
+  "target": "linux/scripts/lib/cli-value-options.sh",
+  "find": "\"$#\" -lt \"${_crp_min}\"",
+  "replace": "\"$#\" -lt 0",
+  "test": "bash linux/scripts/tests/test-capture-sccache-command.sh",
+  "why": "missing positional arguments must fail before creating evidence or expanding unset arguments"
+ },
+ {
+  "id": "lib.proof-cli-help",
+  "target": "linux/scripts/lib/cli-value-options.sh",
+  "find": "if [[ \"${1:-}\" == --help ]]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-capture-sccache-command.sh",
+  "why": "help must exit before creating an output directory or running a command"
+ },
+ {
+  "id": "lib.parity-shared-cli-unconditional-callback",
+  "target": "linux/scripts/lib/cli-value-options.sh",
+  "find": "      \"${_cpo_handler:1}\" _cpo_consumed \"$@\"",
+  "replace": "      \"${_cpo_handler:1}\" _cpo_consumed \"$@\" || _cpo_consumed=$?",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "An active strict caller must retain the raw failing usage status through the selected bound callback.",
+  "timeout": 30
+ }
+]

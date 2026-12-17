@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.python-ci-fixture-carries-probe",
+  "target": "linux/scripts/tests/python-ci-fixture.sh",
+  "find": " 01-core/python-probe.sh ",
+  "replace": " ",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "the canonical copied CI fixture must include the mandatory uv companion instead of producing missing-module failures"
+ },
+ {
+  "id": "lib.verified-installer-ci-copy",
+  "target": "linux/scripts/tests/python-ci-fixture.sh",
+  "find": "01-core/python-probe.sh 01-core/verified-script-install.sh",
+  "replace": "01-core/python-probe.sh",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "the real Python CI fixture carries the new mandatory leaf alongside its copied UV module"
+ },
+ {
+  "id": "python.compile-cache.copied-helper",
+  "target": "linux/scripts/tests/python-ci-fixture.sh",
+  "find": "02-toolchain/python/ci-compiler-cache.sh \"${@:3}\"",
+  "replace": "\"${@:3}\"",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "Copied Python packaging fixtures carry the required production companion."
+ }
+]

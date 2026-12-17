@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lib.sccache-evict-reads-whole-list",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "  free > 0 || $1 < cutoff { print \"rm",
+  "replace": "  { if (free <= 0) exit; print \"rm",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "an awk that leaves early kills sort with SIGPIPE, pipefail ends the script before any delete, and the bucket grows past its cap on a disk shared with Nextcloud"
+ },
+ {
+  "id": "lib.sccache-evict-waits-for-resync",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "[ \"$QUEUE\" -gt 1000 ] && SHORT=0",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "space a resync is still freeing would be deleted for again on every run, emptying the cache for a shortfall that is already solved"
+ },
+ {
+  "id": "lib.sccache-evict-keeps-floor",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "[ \"$DISK_TARGET\" -lt \"$FLOOR\" ] && DISK_TARGET=$FLOOR",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "a disk filled by something else would delete the whole cache without freeing enough to matter"
+ },
+ {
+  "id": "lib.sccache-evict-shrinks-for-disk",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "[ \"$DISK_TARGET\" -lt \"$TARGET\" ] && TARGET=$DISK_TARGET",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "under the cap with little free space the bucket would keep its size while the shared disk fills"
+ },
+ {
+  "id": "lib.sccache-evict-read-refreshes-age",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "if (r[$3] > t) { t = r[$3]; s = \"r\" }",
+  "replace": "if (0) { t = r[$3]; s = \"r\" }",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "a hit never changes LastModified, so without the read the most used objects go first once they are old"
+ },
+ {
+  "id": "lib.sccache-evict-journal-shows-ansi",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "-o short-iso -a -q",
+  "replace": "-o short-iso -q",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "journalctl prints Garage's coloured lines as blob data, no read is ever recorded and eviction silently falls back to upload order"
+ },
+ {
+  "id": "lib.sccache-evict-empty-reads-by-filename",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "FILENAME == ARGV[1] {",
+  "replace": "NR == FNR {",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "with no reads recorded the listing is taken for the reads, nothing is aged and the bucket is never cut"
+ },
+ {
+  "id": "lib.sccache-evict-keeps-survivor-reads",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "  $4 == \"r\" { print $1, $3 > kept }",
+  "replace": "  0 { print $1, $3 > kept }",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "each eviction forgets every read, so an object read before it goes next time by its upload date"
+ },
+ {
+  "id": "lib.sccache-evict-alert-rate-limit",
+  "target": "linux/sccache-s3/sccache-s3-evict",
+  "find": "-ge $(( ${ALERT_EVERY_H:-6} * 3600 ))",
+  "replace": "-ge 0",
+  "test": "bash linux/scripts/tests/test-sccache-evict.sh",
+  "why": "a disk under MIN_FREE_GB would send an alert every 10 minutes until it is ignored"
+ }
+]

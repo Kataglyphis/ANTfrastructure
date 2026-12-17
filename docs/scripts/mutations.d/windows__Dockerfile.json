@@ -1,0 +1,34 @@
+[
+ {
+  "id": "flet-build.dockerfile-flet-pub-cache-mount-back",
+  "target": "windows/Dockerfile",
+  "find": "& 'C:\\temp\\nsis-install\\Install-Nsis.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\\nsis'; `",
+  "replace": "--mount=type=cache,target=C:\\flet-client-pub,id=flet-client-pub-winamd64,sharing=locked `\n    & 'C:\\temp\\nsis-install\\Install-Nsis.ps1' -TempDir $env:TEMP_DIR -InstallDir 'C:\\nsis'; `",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-pub-mutation.json",
+  "why": "a whole-directory cache mount under pub's cache makes its create-then-rename fail with os error 3"
+ },
+ {
+  "id": "flet-build.dockerfile-flet-pub-cache-dir-back",
+  "target": "windows/Dockerfile",
+  "find": "$env:PUB_CACHE = 'C:\\temp\\flet-pub'; `",
+  "replace": "$env:PUB_CACHE = 'C:\\flet-client-pub'; `",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-pub-mutation.json",
+  "why": "pub's cache on a cache mount hits create-then-rename os error 3 once an earlier RUN populated it"
+ },
+ {
+  "id": "windows-lane.nsis-final-path-first",
+  "target": "windows/Dockerfile",
+  "find": "    PATH=C:\\nsis\\Bin;$PATH",
+  "replace": "    PATH=$PATH;C:\\nsis\\Bin",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Install.Tests.ps1",
+  "why": "The pinned makensis must precede base's floating scoop copy on PATH."
+ },
+ {
+  "id": "flet-build.dockerfile-trim-python-venv-back",
+  "target": "windows/Dockerfile",
+  "find": "-Python \"$env:PYTHON_BUILD_BIN\\python.exe\"",
+  "replace": "-Python 'C:\\opt\\OrchestrANT\\.venv\\Scripts\\python.exe'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-pub-mutation.json",
+  "why": "the cross lane drops the torch stage, so a trim run by its venv's python fails the arm64 final stage"
+ }
+]

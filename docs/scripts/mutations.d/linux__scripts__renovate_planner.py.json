@@ -1,0 +1,74 @@
+[
+ {
+  "id": "renovate.rollback-survives-a-raising-audit",
+  "target": "linux/scripts/renovate_planner.py",
+  "find": "        problems = _audited(files)\n    except BaseException as exc:                   # noqa: BLE001 -- see above\n        sys.exit(_refused(\n            [f\"  the audit itself raised {type(exc).__name__}: {exc}\"],\n            files))",
+  "replace": "        problems = _audited(files)\n    except BaseException:\n        raise",
+  "test": "bash linux/scripts/tests/test-renovate-audit.sh",
+  "why": "an exception from the audit travelled past _put_back(), so a hostile write stayed on disk at rc 1; the rollback must not rest on the audit finishing"
+ },
+ {
+  "id": "renovate.dry-run-predicts-the-write",
+  "target": "linux/scripts/renovate_planner.py",
+  "find": "    \"verify\": lambda a: predict(_verify(cast(list[PlanEdit], load(a[1])), a[0])),",
+  "replace": "    \"verify\": lambda a: _verify(cast(list[PlanEdit], load(a[1])), a[0]),",
+  "test": "bash linux/scripts/tests/test-renovate-audit.sh",
+  "why": "without the prediction --dry-run printed a clean plan at rc 0 for a write --apply then refused, while claiming to show the exact writes it would make"
+ },
+ {
+  "id": "renovate.rollback-restores-the-mtime",
+  "target": "linux/scripts/renovate_planner.py",
+  "find": "            was = target[\"stat\"]\n            os.utime(target[\"path\"], ns=(was.st_atime_ns, was.st_mtime_ns))",
+  "replace": "            _was = target[\"stat\"]",
+  "test": "bash linux/scripts/tests/test-renovate-audit.sh",
+  "why": "a rolled-back manifest stamped with now is a change to every timestamp-driven tool downstream, over an edit that was undone"
+ },
+ {
+  "id": "renovate.by-design-skips-are-counted-not-listed",
+  "target": "linux/scripts/renovate_planner.py",
+  "find": "        if why in BY_DESIGN:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-renovate-local.sh",
+  "why": "every path dependency in the NOT CHECKED list would bury the one invalid value that actually hides a pin"
+ },
+ {
+  "id": "renovate.lockfile-only-skips-are-by-design",
+  "target": "linux/scripts/renovate_planner.py",
+  "find": "             \"contains-variable\", \"lockfile-only\"}\n",
+  "replace": "             \"contains-variable\"}\n",
+  "test": "bash linux/scripts/tests/test-renovate-local.sh",
+  "why": "Renovate lists every package only uv.lock names as lockfile-only, so every uv consumer's report would exit 1 and its --apply refuse all of its real updates"
+ },
+ {
+  "id": "renovate.value-pin-ignores-npm-integrity",
+  "target": "linux/scripts/renovate_planner.py",
+  "find": "            \"newDigest\": (up.get(\"newDigest\") or \"\") if dep.get(\"currentDigest\") else \"\",",
+  "replace": "            \"newDigest\": up.get(\"newDigest\") or \"\",",
+  "test": "bash linux/scripts/tests/test-renovate-local.sh",
+  "why": "npm reports the tarball's sha512 integrity as newDigest on every update; preferring it wrote 'sha512-...' over RENOVATE_VERSION's 44.140.0"
+ },
+ {
+  "id": "renovate.lock-maintenance-is-opt-in",
+  "target": "linux/scripts/renovate_planner.py",
+  "find": "    on = isinstance(top, dict) and top.get(\"enabled\") is True",
+  "replace": "    on = True",
+  "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
+  "why": "Renovate ships lockFileMaintenance off; reading it as on would rewrite every lock of a repo whose config never asked for it"
+ },
+ {
+  "id": "lib.fixture-sharing-audit-rollback-mtime",
+  "target": "linux/scripts/renovate_planner.py",
+  "find": "os.utime(target[\"path\"], ns=(was.st_atime_ns, was.st_mtime_ns))",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-renovate-audit.sh",
+  "why": "Shared fixtures retain oldest-first and in-flight safety checks and parser refusal and rollback assertions."
+ },
+ {
+  "id": "renovate.from-context-needs-its-dl3006-proof",
+  "target": "linux/scripts/renovate_planner.py",
+  "find": "        \"# hadolint ignore=DL3006\": re.compile(rf\"^\\s*FROM\\s+{ref}\\s+AS\\s+\\S+\\s*$\", re.IGNORECASE),\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-skipped.sh",
+  "why": "a FROM over a named build context read as an unchecked image, so one hub-scripts stage refused every Renovate apply"
+ }
+]

@@ -1,0 +1,74 @@
+[
+ {
+  "id": "rust.rustup-required-retries",
+  "target": "linux/scripts/02-toolchain/install-rust.sh",
+  "find": "  for attempt in 1 2 3; do\n",
+  "replace": "  for attempt in 1; do\n",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "a single qemu-user SIGABRT in rustup's download would again cost the whole arm64 package stage"
+ },
+ {
+  "id": "rust.rustup-required-propagates",
+  "target": "linux/scripts/02-toolchain/install-rust.sh",
+  "find": "    [ \"${attempt}\" -eq 3 ] || sleep 5\n  done\n  return 1\n",
+  "replace": "    [ \"${attempt}\" -eq 3 ] || sleep 5\n  done\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "three failed attempts must fail the installer; a required component silently missing ships an image whose cargo fmt or clippy gate cannot run"
+ },
+ {
+  "id": "lib.raw-pin-rust-key-binding",
+  "target": "linux/scripts/02-toolchain/install-rust.sh",
+  "find": "load_raw_pin_if_empty RUSTUP_INIT_SHA256 RUSTUP_INIT_SHA256 /opt/scripts/core/versions.env",
+  "replace": "load_raw_pin_if_empty RUSTUP_INIT_SHA256 ANDROID_CMDLINE_TOOLS_SHA256 /opt/scripts/core/versions.env",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "Rust reads its own rustup-init digest without borrowing the Android pin."
+ },
+ {
+  "id": "lib.raw-pin-rust-required-export",
+  "target": "linux/scripts/02-toolchain/install-rust.sh",
+  "find": "if ! declare -F load_raw_pin_if_empty >/dev/null 2>&1; then",
+  "replace": "if ! declare -F version_has_numeric_parts >/dev/null 2>&1; then",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "An older numeric-only owner cannot satisfy the installer raw pin API requirement."
+ },
+ {
+  "id": "lib.raw-pin-rust-import-status",
+  "target": "linux/scripts/02-toolchain/install-rust.sh",
+  "find": "_rust_pin_source_status=$?",
+  "replace": "_rust_pin_source_status=0",
+  "test": "bash linux/scripts/tests/test-raw-pin-reader.sh",
+  "why": "A module that defines the function but returns failure remains fatal under a conditional caller."
+ },
+ {
+  "id": "lib.verified-installer-rust-source-status",
+  "target": "linux/scripts/02-toolchain/install-rust.sh",
+  "find": "if [ \"${_rust_installer_source_status}\" -ne 0 ]; then exit \"${_rust_installer_source_status}\"; fi",
+  "replace": "if [ \"${_rust_installer_source_status}\" -ne 0 ]; then :; fi",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "a companion that defines its export then fails must retain its raw status under conditional source"
+ },
+ {
+  "id": "lib.verified-installer-rust-export",
+  "target": "linux/scripts/02-toolchain/install-rust.sh",
+  "find": "if ! declare -F verified_script_install >/dev/null; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "an empty copied companion must fail at import before later declarations can hide the missing API"
+ },
+ {
+  "id": "lib.verified-installer-rust-import",
+  "target": "linux/scripts/02-toolchain/install-rust.sh",
+  "find": "source /opt/scripts/core/verified-script-install.sh",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "the copied Rust closure must actually import its mandatory installer companion"
+ },
+ {
+  "id": "lib.verified-installer-rust-binding",
+  "target": "linux/scripts/02-toolchain/install-rust.sh",
+  "find": "-y --profile minimal --default-toolchain \"${RUST_VERSION}\"",
+  "replace": "-y --profile minimal",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "Rust retains its explicit pinned default toolchain rather than selecting current upstream stable"
+ }
+]

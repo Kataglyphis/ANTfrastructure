@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.torchvision-cache-patch-required",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "    Invoke-RequiredSourcePatch -PatchFile (Join-Path $PatchRoot 'pytorch\\001-torchvision-host-sccache.patch')",
+  "replace": "    & { param($PatchFile, $SourceDir) } -PatchFile (Join-Path $PatchRoot 'pytorch\\001-torchvision-host-sccache.patch')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torchvision.RocmCache.Tests.ps1",
+  "why": "the build venv must actually receive its required reviewed patch before a launcher is accepted"
+ },
+ {
+  "id": "lib.torchvision-cache-missing-tool",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "    if (-not $SccachePath) { return }",
+  "replace": "    if ($false) { return }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torchvision.RocmCache.Tests.ps1",
+  "why": "missing sccache must preserve the existing unpatched optional-cache path"
+ },
+ {
+  "id": "lib.torchvision-cache-launcher-value",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "    $BuildEnv['TORCHVISION_CXX_COMPILER_LAUNCHER'] = $SccachePath",
+  "replace": "    $BuildEnv['TORCHVISION_CXX_COMPILER_LAUNCHER'] = 'sccache ' + $SccachePath",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torchvision.RocmCache.Tests.ps1",
+  "why": "the launcher must remain one real executable path, without a shell-style compiler prefix"
+ },
+ {
+  "id": "lib.torchvision-cache-builder-call",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "Enable-TorchvisionRocmCompilerCache -WorkDir $WorkDir -BuildEnv $visionEnv -SccachePath $sccachePath -PatchRoot (Join-Path $scriptAssetRoot 'patches')",
+  "replace": "Write-Verbose 'compiler cache unwired'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torchvision.RocmCache.Tests.ps1",
+  "why": "the unconditional cache setup must happen before publishing environment and building the wheel"
+ },
+ {
+  "id": "linker-select.torchvision-lld-link-shims",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "    $env:PATH = \"$(New-TorchvisionLinkerShim -WorkDir $WorkDir);$env:PATH\"\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "setuptools would link torchvision's modules with MSVC's link.exe again."
+ },
+ {
+  "id": "linker-select.torchvision-rich-gate",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "    Assert-LldLinkedModule -Label 'torchvision' -BuildDir (Join-Path $visionSrc 'build')\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "a bypassed shim would ship an MSVC-linked module unseen."
+ }
+]

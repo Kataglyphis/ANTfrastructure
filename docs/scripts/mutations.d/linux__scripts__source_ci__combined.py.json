@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.proof-source-security-gate",
+  "target": "linux/scripts/source_ci/combined.py",
+  "find": "re.search(r\"security-audit: .*mode gate\", path.read_text(encoding=\"utf-8\"))",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "a report-only security run is not the required gate"
+ },
+ {
+  "id": "lib.proof-source-workflow-skips",
+  "target": "linux/scripts/source_ci/combined.py",
+  "find": "row[\"file\"] == \"docs.yml\" and job[\"name\"] == \"docs / Publish the site\"",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "only the explicit docs publication job may be skipped"
+ },
+ {
+  "id": "lib.proof-source-log-binding",
+  "target": "linux/scripts/source_ci/combined.py",
+  "find": "fingerprint(args.directory / f\"source-ci-{job_id}.log\") == row[\"log_sha256\"]",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "later log edits must invalidate the joined source proof"
+ }
+]

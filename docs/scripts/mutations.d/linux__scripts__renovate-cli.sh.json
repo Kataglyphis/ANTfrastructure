@@ -1,0 +1,34 @@
+[
+ {
+  "id": "probe.renovate-local-dry-run",
+  "target": "linux/scripts/renovate-cli.sh",
+  "find": "local:--dry-run) assign_renovate_options DRY_RUN 1 ;;",
+  "replace": "local:--dry-run) assign_renovate_options DRY_RUN 1 MODE apply ;;",
+  "test": "bash linux/scripts/tests/test-renovate-cli.sh",
+  "why": "local dry-run must preserve report mode"
+ },
+ {
+  "id": "probe.renovate-fleet-dry-run",
+  "target": "linux/scripts/renovate-cli.sh",
+  "find": "fleet:--dry-run) assign_renovate_options DRY_RUN 1 MODE apply ;;",
+  "replace": "fleet:--dry-run) assign_renovate_options DRY_RUN 1 ;;",
+  "test": "bash linux/scripts/tests/test-renovate-cli.sh",
+  "why": "fleet dry-run must select the apply plan"
+ },
+ {
+  "id": "probe.renovate-cli-missing-value",
+  "target": "linux/scripts/renovate-cli.sh",
+  "find": "[ \"$#\" -gt 1 ] || err \"${option} needs a value\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-renovate-cli.sh",
+  "why": "missing values must fail with the option diagnostic"
+ },
+ {
+  "id": "renovate.no-bump-is-local",
+  "target": "linux/scripts/renovate-cli.sh",
+  "find": "    local:--no-bump) assign_renovate_options BUMP 0 ;;\n",
+  "replace": "    fleet:--no-bump) assign_renovate_options BUMP 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-renovate-cli.sh",
+  "why": "the opt-out belongs to the hub driver that runs the sweep"
+ }
+]

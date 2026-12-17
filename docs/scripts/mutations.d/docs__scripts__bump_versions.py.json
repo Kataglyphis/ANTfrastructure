@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.full-preflight-rocm-ck-owner",
+  "target": "docs/scripts/bump_versions.py",
+  "find": "    \"MIGRAPHX_ROCM_CMAKE_VERSION\", \"MIGRAPHX_CK_HOST_VERSION\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "New source package versions are deliberately slaved to MIGraphX requirements and must keep an explicit manual owner without exempting their hashes. Source/fixture contracts do not prove actual GPU/image acceptance."
+ },
+ {
+  "id": "lib.full-preflight-rocmlir-api-owner",
+  "target": "docs/scripts/bump_versions.py",
+  "find": "    \"MIGRAPHX_ROCMLIR_VERSION\", \"MIGRAPHX_ROCMLIR_DIALECT_API_VERSION\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "New source package versions are deliberately slaved to MIGraphX requirements and must keep an explicit manual owner without exempting their hashes. Source/fixture contracts do not prove actual GPU/image acceptance."
+ },
+ {
+  "id": "version-bump.report-tier-write-mode",
+  "target": "docs/scripts/bump_versions.py",
+  "find": "            WRITE_MODE = args.write_all or (args.write and approved(key))\n",
+  "replace": "            WRITE_MODE = args.write or args.write_all\n",
+  "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
+  "why": "--write discards report-tier extras, so fetching them only lets a moved upstream file (LiteRT-LM 0.20) fail the run"
+ },
+ {
+  "id": "version-bump.only-selects-report-keys",
+  "target": "docs/scripts/bump_versions.py",
+  "find": "        if only and key not in only:\n",
+  "replace": "        if only and (report or key not in only):\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "--only skipped every report key, so moving CUDA meant writing the whole tier, LiteRT-LM's failing lookup included"
+ },
+ {
+  "id": "version-bump.approve-writes-report-key",
+  "target": "docs/scripts/bump_versions.py",
+  "find": "    if write_all or (WRITE_MODE and approved(key)):",
+  "replace": "    if write_all:",
+  "test": "bash linux/scripts/tests/test-bump-approve.sh",
+  "why": "an approved report key moves in the same call, with its checksums, or the owner edits it by hand again"
+ },
+ {
+  "id": "version-bump.flutter-riscv64-held-row",
+  "target": "docs/scripts/bump_versions.py",
+  "find": "HELD (bump:hold in versions.env){held_note(key, cur, latest, env)}",
+  "replace": "HELD (bump:hold in versions.env)",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "the report's held row would drop the switch-back note even though the helper still computes it"
+ }
+]

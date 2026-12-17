@@ -1,0 +1,58 @@
+[
+ {
+  "id": "mutations.parse-unparsable-mutant-refused",
+  "target": "docs/scripts/mutation_parse.py",
+  "find": "            if err and (edit.target, edit.original) not in broken:\n",
+  "replace": "            if False:\n",
+  "test": "bash linux/scripts/tests/test-mutation-parse.sh",
+  "why": "a mutant that no longer parses would bite for its syntax error alone, and the removed guarantee would pass as proven"
+ },
+ {
+  "id": "mutations.parse-broken-target-not-refused",
+  "target": "docs/scripts/mutation_parse.py",
+  "find": "            if err and (edit.target, edit.original) not in broken:\n",
+  "replace": "            if err:\n",
+  "test": "bash linux/scripts/tests/test-mutation-parse.sh",
+  "why": "a target that already fails to parse makes every mutant fail too; refusing those blames the recipe for the file"
+ },
+ {
+  "id": "mutations.parse-crlf-stripped",
+  "target": "docs/scripts/mutation_parse.py",
+  "find": "input=text.replace(\"\\r\", \"\")",
+  "replace": "input=text",
+  "test": "bash linux/scripts/tests/test-mutation-parse.sh",
+  "why": "bash -n rejects every CRLF file, so a Windows checkout's target would count as unparsed and its broken mutant would pass"
+ },
+ {
+  "id": "mutations.parse-shebang-is-shell",
+  "target": "docs/scripts/mutation_parse.py",
+  "find": "if name.endswith(\".sh\") or _SHELL_SHEBANG.match(text.split(\"\\n\", 1)[0]):",
+  "replace": "if name.endswith(\".sh\"):",
+  "test": "bash linux/scripts/tests/test-mutation-parse.sh",
+  "why": "hooks and entry points without an extension are shell too; their broken mutants would go unchecked"
+ },
+ {
+  "id": "mutations.parse-python-compiled",
+  "target": "docs/scripts/mutation_parse.py",
+  "find": "            return f\"compile(): line {exc.lineno}: {exc.msg}\"\n",
+  "replace": "            return None\n",
+  "test": "bash linux/scripts/tests/test-mutation-parse.sh",
+  "why": "a Python mutant that no longer compiles would bite on the SyntaxError its import raises"
+ },
+ {
+  "id": "mutations.parse-pwsh-missing-fails",
+  "target": "docs/scripts/mutation_parse.py",
+  "find": "    if pwsh is None:\n        raise MissingParser(",
+  "replace": "    if pwsh is None:\n        return [None] * len(texts)\n        raise MissingParser(",
+  "test": "bash linux/scripts/tests/test-mutation-parse.sh",
+  "why": "a host without pwsh would wave every PowerShell mutant through as parsed"
+ },
+ {
+  "id": "mutations.parse-pwsh-once",
+  "target": "docs/scripts/mutation_parse.py",
+  "find": "        answers = _errors(kind, originals + [(e.target, e.mutated) for e in group])\n",
+  "replace": "        answers = _errors(kind, originals) + _errors(kind, [(e.target, e.mutated) for e in group])\n",
+  "test": "bash linux/scripts/tests/test-mutation-parse.sh",
+  "why": "pwsh takes about a second to start; a second process per call doubles that cost in every shard and pre-commit run"
+ }
+]

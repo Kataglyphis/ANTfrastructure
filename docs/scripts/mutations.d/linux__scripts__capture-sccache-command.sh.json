@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.proof-cache-command-raw-failure",
+  "target": "linux/scripts/capture-sccache-command.sh",
+  "find": "  exit \"${result}\"",
+  "replace": "  exit \"${cache_result}\"",
+  "test": "bash linux/scripts/tests/test-capture-sccache-command.sh",
+  "why": "successful cache statistics cannot hide a failed wrapped command"
+ }
+]

@@ -1,0 +1,378 @@
+[
+ {
+  "id": "trailing-return.derive-cxx-empty-path",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  [ -x \"${cxx}\" ] || return 0\n  printf '%s' \"${cxx}\"",
+  "replace": "  [ -x \"${cxx}\" ] && printf '%s' \"${cxx}\"",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "the documented contract is empty output; returning 1 kills resolve_cross_cc_cxx_for_arch's caller under set -e instead of letting it report the missing compiler"
+ },
+ {
+  "id": "cross-build.compiler-foreign-nonempty",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "_compiler_target_is_foreign() {\n  [ -n \"$1\" ] || return 1",
+  "replace": "_compiler_target_is_foreign() {\n  :",
+  "test": "bash linux/scripts/tests/test-compiler-foreign-target.sh",
+  "why": "An empty target must skip host and triplet probes."
+ },
+ {
+  "id": "cross-build.compiler-foreign-comparison",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if [ \"$1\" != \"$(build_arch_oci 2>/dev/null || echo amd64)\" ]; then return 0; fi",
+  "replace": "  if [ \"$1\" = \"$(build_arch_oci 2>/dev/null || echo amd64)\" ]; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-compiler-foreign-target.sh",
+  "why": "Native targets must skip library repair while foreign targets reach their own triplet policy."
+ },
+ {
+  "id": "cross-build.compiler-foreign-fallback",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if [ \"$1\" != \"$(build_arch_oci 2>/dev/null || echo amd64)\" ]; then return 0; fi",
+  "replace": "  if [ \"$1\" != \"$(build_arch_oci 2>/dev/null || echo arm64)\" ]; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-compiler-foreign-target.sh",
+  "why": "A failed build-architecture probe retains the existing amd64 fallback."
+ },
+ {
+  "id": "cross-build.compiler-foreign-raw-target",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if [ \"$1\" != \"$(build_arch_oci 2>/dev/null || echo amd64)\" ]; then return 0; fi",
+  "replace": "  if [ \"$(arch_normalize \"$1\")\" != \"$(build_arch_oci 2>/dev/null || echo amd64)\" ]; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-compiler-foreign-target.sh",
+  "why": "The existing guard compares raw target spelling rather than normalizing aliases."
+ },
+ {
+  "id": "lib.triplet-query-pin-api-status",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  triplet=\"$(deb_multiarch_triplet_best_effort \"${arch}\")\" || return $?",
+  "replace": "  triplet=\"$(deb_multiarch_triplet_best_effort \"${arch}\")\"",
+  "test": "bash linux/scripts/tests/test-triplet-query.sh",
+  "why": "A missing or broken shared query API must retain its failure under conditional callers instead of reaching path or link fallbacks."
+ },
+ {
+  "id": "lib.triplet-query-pin-argument",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  triplet=\"$(deb_multiarch_triplet_best_effort \"${arch}\")\" || return $?",
+  "replace": "  triplet=\"$(deb_multiarch_triplet_best_effort amd64)\" || return $?",
+  "test": "bash linux/scripts/tests/test-triplet-query.sh",
+  "why": "Compiler pinning maps the resolved target architecture rather than the build host."
+ },
+ {
+  "id": "lib.compiler-candidate-ordered-names",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "_resolve_build_gcc_candidates _rhcf_found \"${compiler}\" \"${alternate}\"",
+  "replace": "_resolve_build_gcc_candidates _rhcf_found \"${alternate}\" \"${compiler}\"",
+  "test": "bash linux/scripts/tests/test-compiler-candidates.sh",
+  "why": "the primary GCC name remains authoritative over its cc or c++ alias"
+ },
+ {
+  "id": "lib.compiler-candidate-test-order",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "    case \"${_rbg_first}\" in\n      1) _rbg_first=0 ;;\n      *) [ -n \"${resolved}\" ] && break ;;\n    esac",
+  "replace": "    [ -n \"${resolved}\" ] && break",
+  "test": "bash linux/scripts/tests/test-compiler-candidates.sh",
+  "why": "the ordered loop retains the exact nonempty-test count and placement between producer calls"
+ },
+ {
+  "id": "lib.compiler-candidate-first-result",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "*) [ -n \"${resolved}\" ] && break ;;",
+  "replace": "*) [ -n \"${resolved}\" ] && : ;;",
+  "test": "bash linux/scripts/tests/test-compiler-candidates.sh",
+  "why": "a valid first candidate stops resolution before the alternate producer can replace it"
+ },
+ {
+  "id": "lib.compiler-candidate-producer-advisory",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "resolve_build_gcc_tool \"${_rbg_tool}\" 2>/dev/null || true",
+  "replace": "resolve_build_gcc_tool \"${_rbg_tool}\" 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-compiler-candidates.sh",
+  "why": "partial output from a failed optional producer remains usable without changing its historical status normalization"
+ },
+ {
+  "id": "lib.compiler-candidate-producer-quiet",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "resolve_build_gcc_tool \"${_rbg_tool}\" 2>/dev/null || true",
+  "replace": "resolve_build_gcc_tool \"${_rbg_tool}\" || true",
+  "test": "bash linux/scripts/tests/test-compiler-candidates.sh",
+  "why": "optional resolver stderr stays suppressed while candidate stdout is preserved"
+ },
+ {
+  "id": "lib.compiler-candidate-live-result",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "resolved=\"$(resolve_build_gcc_tool \"${_rbg_tool}\" 2>/dev/null || true)\"",
+  "replace": "_rbg_shadow=\"$(resolve_build_gcc_tool \"${_rbg_tool}\" 2>/dev/null || true)\"",
+  "test": "bash linux/scripts/tests/test-compiler-candidates.sh",
+  "why": "captures update the same caller-local resolved binding that subsequent resolver hooks observe"
+ },
+ {
+  "id": "lib.compiler-candidate-publication-signal",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "_rbg_found=1;",
+  "replace": "_rbg_found=2;",
+  "test": "bash linux/scripts/tests/test-compiler-candidates.sh",
+  "why": "successful publication tells the public resolver to return instead of appending an unrelated fallback path"
+ },
+ {
+  "id": "lib.compiler-candidate-caller-return",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "case \"${_rhcf_found}\" in 1) return 0 ;; esac",
+  "replace": "case \"${_rhcf_found}\" in 1) : ;; esac",
+  "test": "bash linux/scripts/tests/test-compiler-candidates.sh",
+  "why": "publishing a build-tool path prevents any triplet, filesystem or PATH fallback"
+ },
+ {
+  "id": "lib.compiler-candidate-direct-publication",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "_resolve_build_gcc_candidates _rhcf_found \"${compiler}\" \"${alternate}\"",
+  "replace": "_rhcf_capture=\"$(_resolve_build_gcc_candidates _rhcf_found \"${compiler}\" \"${alternate}\")\"",
+  "test": "bash linux/scripts/tests/test-compiler-candidates.sh",
+  "why": "publication and its found flag stay in the caller shell rather than being lost in an extra capture"
+ },
+ {
+  "id": "lib.compiler-candidate-printf-failure",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "printf '%s' \"${resolved}\"; _rbg_found=1;",
+  "replace": "printf '%s' \"${resolved}\" || true; _rbg_found=1;",
+  "test": "bash linux/scripts/tests/test-compiler-candidates.sh",
+  "why": "strict printf failure remains fatal while conditional callers retain the original forced-success behavior"
+ },
+ {
+  "id": "lib.compiler-candidate-late-producer-binding",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "$(resolve_build_gcc_tool \"${_rbg_tool}\" 2>/dev/null || true)",
+  "replace": "$(command resolve_build_gcc_tool \"${_rbg_tool}\" 2>/dev/null || true)",
+  "test": "bash linux/scripts/tests/test-compiler-candidates.sh",
+  "why": "late aliases and caller-provided resolver functions retain their original lookup precedence"
+ },
+ {
+  "id": "lib.host-cargo-preparation-compiler-required",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "prepare_and_publish_host_cargo_compiler() {\n  local -n _pphc_wrapper=\"$1\"\n  local _pphc_compiler=\"$2\" _pphc_prepare=\"$3\" _pphc_publish=\"$4\"\n  if [ -n \"${_pphc_compiler}\" ]; then\n    _pphc_wrapper=\"$(\"${_pphc_prepare}\")\"\n    \"${_pphc_publish}\"\n  fi\n  return $?\n}",
+  "replace": "prepare_and_publish_host_cargo_compiler() {\n  local -n _pphc_wrapper=\"$1\"\n  local _pphc_compiler=\"$2\" _pphc_prepare=\"$3\" _pphc_publish=\"$4\"\n  if true; then\n    _pphc_wrapper=\"$(\"${_pphc_prepare}\")\"\n    \"${_pphc_publish}\"\n  fi\n  return $?\n}",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Empty compiler resolution skips wrapper creation and publication without touching the caller slots."
+ },
+ {
+  "id": "lib.host-cargo-preparation-wrapper-required",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "    _pphc_wrapper=\"$(\"${_pphc_prepare}\")\"",
+  "replace": "    _pphc_wrapper=\"\"",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Selected compiler wrappers must be prepared before the caller publishes their paths."
+ },
+ {
+  "id": "lib.host-cargo-preparation-publication-required",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "    \"${_pphc_publish}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Host compiler bindings are published in the parent after wrapper creation."
+ },
+ {
+  "id": "lib.host-cargo-preparation-wrapper-raw-failure",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "    _pphc_wrapper=\"$(\"${_pphc_prepare}\")\"",
+  "replace": "    _pphc_wrapper=\"$(\"${_pphc_prepare}\" || true)\"",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "A failed captured wrapper retains direct strict failure and conditional partial-publication behavior."
+ },
+ {
+  "id": "lib.host-cargo-preparation-publication-unconditional",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "    \"${_pphc_publish}\"",
+  "replace": "    \"${_pphc_publish}\" || true",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "A failed publication remains strict when the original caller was strict."
+ },
+ {
+  "id": "lib.host-cargo-preparation-wrapper-isolated",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "    _pphc_wrapper=\"$(\"${_pphc_prepare}\")\"",
+  "replace": "    \"${_pphc_prepare}\"",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Wrapper stdout is captured and wrapper mutations stay in the original subshell rather than leaking to the parent."
+ },
+ {
+  "id": "lib.host-cargo-preparation-output-slot",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  local -n _pphc_wrapper=\"$1\"",
+  "replace": "  local -n _pphc_wrapper=cargo_host_cc",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "The prepared wrapper updates the original selected wrapper slot rather than the resolved compiler slot."
+ },
+ {
+  "id": "lib.host-cargo-preparation-publication-order",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "    _pphc_wrapper=\"$(\"${_pphc_prepare}\")\"\n    \"${_pphc_publish}\"",
+  "replace": "    \"${_pphc_publish}\"\n    _pphc_wrapper=\"$(\"${_pphc_prepare}\")\"",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Publication observes the completed wrapper assignment and retains compiler and language order."
+ },
+ {
+  "id": "lib.target-cargo-target-required",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if [ -n \"${_ctp_target}\" ] && \"${_ctp_available}\"; then",
+  "replace": "  if \"${_ctp_available}\"; then",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "An empty Rust target must skip resolver availability, captures and publication."
+ },
+ {
+  "id": "lib.target-cargo-availability-required",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if [ -n \"${_ctp_target}\" ] && \"${_ctp_available}\"; then",
+  "replace": "  if [ -n \"${_ctp_target}\" ]; then",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "A missing target resolver skips the selected preparation path."
+ },
+ {
+  "id": "lib.target-cargo-body-required",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "    \"${_ctp_prepare_publish}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "The selected target path performs preparation and parent publication."
+ },
+ {
+  "id": "lib.target-cargo-body-parent-scope",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "    \"${_ctp_prepare_publish}\"",
+  "replace": "    _ctp_unused=\"$(\"${_ctp_prepare_publish}\")\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Preparation and publication run in the original parent rather than a newly captured child."
+ },
+ {
+  "id": "lib.target-cargo-body-unconditional",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "    \"${_ctp_prepare_publish}\"",
+  "replace": "    \"${_ctp_prepare_publish}\" || true",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "The selected body keeps original strict failures and ignored-errexit partial publication."
+ },
+ {
+  "id": "lib.target-cargo-body-once",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "    \"${_ctp_prepare_publish}\"",
+  "replace": "    \"${_ctp_prepare_publish}\"\n    \"${_ctp_prepare_publish}\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Each selected path performs its original one Rice or two independent GStreamer resolver captures once."
+ },
+ {
+  "id": "lib.target-cargo-body-raw-result",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "cargo_target_pipeline() {\n  local _ctp_target=\"$1\" _ctp_available=\"$2\" _ctp_prepare_publish=\"$3\"\n  if [ -n \"${_ctp_target}\" ] && \"${_ctp_available}\"; then\n    \"${_ctp_prepare_publish}\"\n  fi\n  return $?\n}",
+  "replace": "cargo_target_pipeline() {\n  local _ctp_target=\"$1\" _ctp_available=\"$2\" _ctp_prepare_publish=\"$3\"\n  if [ -n \"${_ctp_target}\" ] && \"${_ctp_available}\"; then\n    \"${_ctp_prepare_publish}\"\n  fi\n  return 0\n}",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "A failed publisher diagnostic retains its raw selected-body status for the caller."
+ },
+ {
+  "id": "lib.target-cargo-availability-once",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if [ -n \"${_ctp_target}\" ] && \"${_ctp_available}\"; then",
+  "replace": "  if [ -n \"${_ctp_target}\" ] && \"${_ctp_available}\" && \"${_ctp_available}\"; then",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Availability callbacks and their parent mutations occur once, before preparation."
+ },
+ {
+  "id": "lib.target-cargo-target-quoted",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if [ -n \"${_ctp_target}\" ] && \"${_ctp_available}\"; then",
+  "replace": "  if [ -n ${_ctp_target} ] && \"${_ctp_available}\"; then",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Raw Rust target values retain whitespace, newlines and literal glob characters."
+ },
+ {
+  "id": "lib.target-cargo-resolver-stdout-quiet",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if \"${_crcf_resolve}\" >/dev/null 2>&1; then",
+  "replace": "  if \"${_crcf_resolve}\" 2>/dev/null; then",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Resolver stdout is diagnostic noise and cannot become a compiler path."
+ },
+ {
+  "id": "lib.target-cargo-resolver-stderr-quiet",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if \"${_crcf_resolve}\" >/dev/null 2>&1; then",
+  "replace": "  if \"${_crcf_resolve}\" >/dev/null; then",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Resolver stderr remains suppressed without suppressing the projected compiler value."
+ },
+ {
+  "id": "lib.target-cargo-resolver-success-required",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if \"${_crcf_resolve}\" >/dev/null 2>&1; then",
+  "replace": "  if \"${_crcf_resolve}\" >/dev/null 2>&1 || true; then",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "A failed resolver cannot publish its partial CC or CXX mutation."
+ },
+ {
+  "id": "lib.target-cargo-resolver-noarg-context",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if \"${_crcf_resolve}\" >/dev/null 2>&1; then",
+  "replace": "  if \"${_crcf_resolve}\" \"${_crcf_field}\" >/dev/null 2>&1; then",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Bound resolver callbacks receive the original empty positional context, not the field selector."
+ },
+ {
+  "id": "lib.target-cargo-resolver-once",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "  if \"${_crcf_resolve}\" >/dev/null 2>&1; then",
+  "replace": "  if \"${_crcf_resolve}\" >/dev/null 2>&1; then :; fi\n  if \"${_crcf_resolve}\" >/dev/null 2>&1; then",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "The field projection retains the original resolver call count and order in each existing capture."
+ },
+ {
+  "id": "lib.target-cargo-CC-field",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "      CC) \"${_crcf_printf}\" \"${CC:-}\" ;;",
+  "replace": "      CC) \"${_crcf_printf}\" \"${CXX:-}\" ;;",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "CC projection reads CC from that successful resolver call."
+ },
+ {
+  "id": "lib.target-cargo-CXX-field",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "      CXX) \"${_crcf_printf}\" \"${CXX:-}\" ;;",
+  "replace": "      CXX) \"${_crcf_printf}\" \"${CC:-}\" ;;",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "CXX projection reads CXX from its separate successful resolver call."
+ },
+ {
+  "id": "lib.target-cargo-invalid-field",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "      *) return 2 ;;",
+  "replace": "      *) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Unknown field selectors fail explicitly rather than producing a successful empty projection."
+ },
+ {
+  "id": "lib.target-cargo-resolver-raw-status",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "cargo_resolved_compiler_field() {\n  local _crcf_field=\"$1\" _crcf_resolve=\"$2\" _crcf_printf=\"$3\"\n  if \"${_crcf_resolve}\" >/dev/null 2>&1; then\n    case \"${_crcf_field}\" in\n      CC) \"${_crcf_printf}\" \"${CC:-}\" ;;\n      CXX) \"${_crcf_printf}\" \"${CXX:-}\" ;;\n      *) return 2 ;;\n    esac\n  else\n    return $?\n  fi\n  return $?\n}",
+  "replace": "cargo_resolved_compiler_field() {\n  local _crcf_field=\"$1\" _crcf_resolve=\"$2\" _crcf_printf=\"$3\"\n  if \"${_crcf_resolve}\" >/dev/null 2>&1; then\n    case \"${_crcf_field}\" in\n      CC) \"${_crcf_printf}\" \"${CC:-}\" ;;\n      CXX) \"${_crcf_printf}\" \"${CXX:-}\" ;;\n      *) return 2 ;;\n    esac\n  else\n    return 1\n  fi\n  return $?\n}",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Raw resolver failures retain their original status in the surrounding assignment."
+ },
+ {
+  "id": "lib.target-cargo-printf-raw-status",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "cargo_resolved_compiler_field() {\n  local _crcf_field=\"$1\" _crcf_resolve=\"$2\" _crcf_printf=\"$3\"\n  if \"${_crcf_resolve}\" >/dev/null 2>&1; then\n    case \"${_crcf_field}\" in\n      CC) \"${_crcf_printf}\" \"${CC:-}\" ;;\n      CXX) \"${_crcf_printf}\" \"${CXX:-}\" ;;\n      *) return 2 ;;\n    esac\n  else\n    return $?\n  fi\n  return $?\n}",
+  "replace": "cargo_resolved_compiler_field() {\n  local _crcf_field=\"$1\" _crcf_resolve=\"$2\" _crcf_printf=\"$3\"\n  if \"${_crcf_resolve}\" >/dev/null 2>&1; then\n    case \"${_crcf_field}\" in\n      CC) \"${_crcf_printf}\" \"${CC:-}\" ;;\n      CXX) \"${_crcf_printf}\" \"${CXX:-}\" ;;\n      *) return 2 ;;\n    esac\n  else\n    return $?\n  fi\n  return 0\n}",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "A failing captured printf retains its raw assignment failure instead of a partial successful compiler path."
+ },
+ {
+  "id": "lib.target-cargo-CC-value-quoted",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "      CC) \"${_crcf_printf}\" \"${CC:-}\" ;;",
+  "replace": "      CC) \"${_crcf_printf}\" ${CC:-} ;;",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Compiler path whitespace remains one scalar value for the bound formatter."
+ },
+ {
+  "id": "lib.target-cargo-owner-exports-visible",
+  "target": "linux/scripts/01-core/compiler-resolution.sh",
+  "find": "cargo_target_pipeline() {",
+  "replace": "return 0\n\ncargo_target_pipeline() {",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "A real fresh module import must reach both target pipeline exports rather than only exposing their text to fixture extraction."
+ }
+]

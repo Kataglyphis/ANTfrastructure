@@ -1,0 +1,82 @@
+[
+ {
+  "id": "compiler-llvm-tools.media-controls-proof-inputs",
+  "target": "linux/scripts/local-proof/run-media-lane-controls.sh",
+  "find": "test -d \"${proof_dir}\"\ntest -f \"${selected_manifest}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Isolated command fixtures require fresh inputs, original evidence, raw child failure and source drift refusal before success. They do not execute actual source suites, build images or qualify GPU hardware."
+ },
+ {
+  "id": "compiler-llvm-tools.media-controls-preserve-patch",
+  "target": "linux/scripts/local-proof/run-media-lane-controls.sh",
+  "find": "test ! -e \"${proof_dir}/as-tested-source.patch\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Isolated command fixtures require fresh inputs, original evidence, raw child failure and source drift refusal before success. They do not execute actual source suites, build images or qualify GPU hardware."
+ },
+ {
+  "id": "compiler-llvm-tools.media-controls-preserve-manifest",
+  "target": "linux/scripts/local-proof/run-media-lane-controls.sh",
+  "find": "test ! -e \"${proof_dir}/selected-mutations.json\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Isolated command fixtures require fresh inputs, original evidence, raw child failure and source drift refusal before success. They do not execute actual source suites, build images or qualify GPU hardware."
+ },
+ {
+  "id": "compiler-llvm-tools.media-controls-raw-phase-status",
+  "target": "linux/scripts/local-proof/run-media-lane-controls.sh",
+  "find": "set -euo pipefail",
+  "replace": "set -uo pipefail",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Isolated command fixtures require fresh inputs, original evidence, raw child failure and source drift refusal before success. They do not execute actual source suites, build images or qualify GPU hardware."
+ },
+ {
+  "id": "compiler-llvm-tools.media-controls-patch-drift",
+  "target": "linux/scripts/local-proof/run-media-lane-controls.sh",
+  "find": "cmp \"${proof_dir}/as-tested-source.patch\" \"${proof_dir}/source-after.patch\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Isolated command fixtures require fresh inputs, original evidence, raw child failure and source drift refusal before success. They do not execute actual source suites, build images or qualify GPU hardware."
+ },
+ {
+  "id": "compiler-llvm-tools.media-controls-index-drift",
+  "target": "linux/scripts/local-proof/run-media-lane-controls.sh",
+  "find": "cmp \"${proof_dir}/index-before.bin\" \"${proof_dir}/index-after.bin\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Isolated command fixtures require fresh inputs, original evidence, raw child failure and source drift refusal before success. They do not execute actual source suites, build images or qualify GPU hardware."
+ },
+ {
+  "id": "compiler-llvm-tools.media-controls-worktree-drift",
+  "target": "linux/scripts/local-proof/run-media-lane-controls.sh",
+  "find": "test -z \"${dirty_worktree}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Isolated command fixtures require fresh inputs, original evidence, raw child failure and source drift refusal before success. They do not execute actual source suites, build images or qualify GPU hardware."
+ },
+ {
+  "id": "compiler-llvm-tools.media-controls-raw-git-status",
+  "target": "linux/scripts/local-proof/run-media-lane-controls.sh",
+  "find": "dirty_worktree=\"$(git diff --name-only --ignore-submodules=all)\"",
+  "replace": "dirty_worktree=\"$(git diff --name-only --ignore-submodules=all || true)\"",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "A failing final Git probe must retain its raw47 status and cannot publish a success sentinel. Isolated command fixtures do not prove actual source or image acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-controls-mirror-suite",
+  "target": "linux/scripts/local-proof/run-media-lane-controls.sh",
+  "find": " proof-workflows relocate-quality-venv; do",
+  "replace": " relocate-quality-venv; do",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Synthetic refusal and transport controls must fail when the guarded rule is removed; no network availability, host reclamation, image acceptance or hardware inference is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.media-controls-relocation-suite",
+  "target": "linux/scripts/local-proof/run-media-lane-controls.sh",
+  "find": " proof-workflows relocate-quality-venv; do",
+  "replace": " proof-workflows; do",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Synthetic refusal and transport controls must fail when the guarded rule is removed; no network availability, host reclamation, image acceptance or hardware inference is proved."
+ }
+]

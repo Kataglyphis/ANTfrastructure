@@ -1,0 +1,18 @@
+[
+ {
+  "id": "sccache.meson-fails-without-resolver",
+  "target": "linux/scripts/01-core/cross-meson.sh",
+  "find": "    printf 'ERROR: the Meson files need 01-core/common.sh, the one compiler-cache resolver\\n' >&2\n    return 1\n",
+  "replace": "    return 0\n",
+  "test": "bash linux/scripts/tests/test-meson-files.sh",
+  "why": "GStreamer and libcamera compiled uncached when the resolver was not loaded"
+ },
+ {
+  "id": "sccache.meson-native-propagates-failure",
+  "target": "linux/scripts/01-core/cross-meson.sh",
+  "find": "  _ensure_meson_cache_native_file || return $?\n",
+  "replace": "  _ensure_meson_cache_native_file || return 0\n",
+  "test": "bash linux/scripts/tests/test-meson-files.sh",
+  "why": "a native Meson build swallowed a dead sccache and compiled uncached"
+ }
+]

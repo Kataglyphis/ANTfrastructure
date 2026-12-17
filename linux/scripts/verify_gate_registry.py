@@ -9,7 +9,7 @@ import os
 import re
 import shlex
 import sys
-from typing import TypedDict
+from typing import TypedDict, cast
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from quality_allow import check_keys, load_keys
@@ -21,6 +21,7 @@ PREFLIGHT = os.path.join(HERE, "preflight.sh")
 ALLOW = os.path.join(HERE, "gate-proofs.allow")
 TESTS_DIR = os.path.join(HERE, "tests")
 MUTATIONS = os.path.join(ROOT, "docs", "scripts", "mutations.json")
+FRAGMENTS = os.path.join(ROOT, "docs", "scripts", "mutations.d")
 HOOK_DIR = os.path.join(ROOT, "linux", "host-config", "git-hooks")
 REGISTRY = os.path.join(ROOT, "docs", "code-quality-gates.md")
 BY_CONSTRUCTION = ("script-tests", "mutations")
@@ -167,15 +168,19 @@ def allow_files(rel: str, text: str) -> list[str]:
 
 
 def imported_modules(rel: str, text: str) -> list[str]:
+    """The sibling modules a Python gate imports, and theirs in turn: a helper's helper is still the gate's code."""
     if not rel.endswith(".py"):
         return []
     script_dir = os.path.dirname(rel)
-    out = []
-    for mod in IMPORT.findall(text):
-        # Posix spelling: compared to mutations.json targets.
-        cand = (script_dir + "/" + mod + ".py") if script_dir else mod + ".py"
-        if os.path.isfile(os.path.join(ROOT, cand)):
-            out.append(cand)
+    out: list[str] = []
+    todo = [text]
+    while todo:
+        for mod in IMPORT.findall(todo.pop()):
+            # Posix spelling: compared to mutation recipe targets.
+            cand = (script_dir + "/" + mod + ".py") if script_dir else mod + ".py"
+            if cand != rel and cand not in out and os.path.isfile(os.path.join(ROOT, cand)):
+                out.append(cand)
+                todo.append(_read(os.path.join(ROOT, cand)))
     return out
 
 
@@ -184,6 +189,12 @@ def mentions(needle: str, text: str) -> bool:
 
 
 def mutation_entries() -> list[MutationEntry]:
+    if os.path.isdir(FRAGMENTS):
+        # A fixture tree without fragments has no such module, so the import waits for the directory.
+        sys.path.insert(0, os.path.dirname(FRAGMENTS))
+        from mutation_manifest import load
+
+        return cast("list[MutationEntry]", load(FRAGMENTS))
     return json.loads(_read(MUTATIONS)) if os.path.isfile(MUTATIONS) else []
 
 

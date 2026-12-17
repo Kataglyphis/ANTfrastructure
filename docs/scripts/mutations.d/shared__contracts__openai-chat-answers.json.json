@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.openai-chat-answers-shape",
+  "target": "shared/contracts/openai-chat-answers.json",
+  "find": "\"expect\": {\"text\": \"Paris\", \"thinking\": \"\", \"finish\": \"stop\", \"usage\": [7, 2]}",
+  "replace": "\"expect\": {\"text\": \"Paris\", \"finish\": \"stop\", \"usage\": [7, 2]}",
+  "test": "bash linux/scripts/tests/test-openai-stream-lines.sh",
+  "why": "a binding compares the whole outcome; a case without thinking passes a partial check in one language and fails another"
+ }
+]

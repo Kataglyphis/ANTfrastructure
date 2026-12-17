@@ -1,0 +1,18 @@
+[
+ {
+  "id": "host.install-wslc-reportonly",
+  "target": "windows/scripts/host/Install-Wslc.ps1",
+  "find": "    if ($ReportOnly) { Write-Step \"wslc       : $have",
+  "replace": "    if ($false) { Write-Step \"wslc       : $have",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "-ReportOnly must change nothing, not even WSL"
+ },
+ {
+  "id": "host.install-wslc-recheck",
+  "target": "windows/scripts/host/Install-Wslc.ps1",
+  "find": "    if (-not $after.Current) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "an update that did not reach the floor must fail, not report success"
+ }
+]

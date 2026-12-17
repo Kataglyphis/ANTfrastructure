@@ -1,0 +1,98 @@
+[
+ {
+  "id": "python.free-threaded-toolchain-smoke-needs-pc",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "    if [ -x \"${root}/bin/python${PYTHON_MAJOR_MINOR}t\" ] && [ -f \"${root}/lib/pkgconfig/python-${PYTHON_MAJOR_MINOR}t.pc\" ]; then",
+  "replace": "    if [ -x \"${root}/bin/python${PYTHON_MAJOR_MINOR}t\" ]; then",
+  "test": "bash linux/scripts/tests/test-build-python-variants.sh",
+  "why": "a staged tree without its python-3.14t.pc is the half-staged shape a cp314t wheel build against it fails on"
+ },
+ {
+  "id": "probe.compiler-defaults.smoke-cxx",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "  check_clang_version clang++ \"${LLVM_RELEASE}\" \"clang++\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-llvm-alternatives.sh",
+  "why": "Both default Clang languages require exact patch checks."
+ },
+ {
+  "id": "probe.native-llvm-smoke-call",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "  check_native_llvm_tools\n  check_rust",
+  "replace": "  :\n  check_rust",
+  "test": "bash linux/scripts/tests/test-llvm-alternatives.sh",
+  "why": "The final compiler image must actually execute the broad native tool gate."
+ },
+ {
+  "id": "probe.native-llvm-smoke-status",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "--native-llvm-prefix \"/opt/llvm-target-$(smoke_host_arch)\"; then",
+  "replace": "--native-llvm-prefix \"/opt/llvm-target-$(smoke_host_arch)\" || true; then",
+  "test": "bash linux/scripts/tests/test-llvm-alternatives.sh",
+  "why": "A failed native inventory must increment the outer smoke failure count."
+ },
+ {
+  "id": "smoke.clang-cross-both-drivers",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "for driver in clang clang++; do",
+  "replace": "for driver in clang; do",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "Both the C and C++ wrapper drivers require their own pin and target compiler probes."
+ },
+ {
+  "id": "smoke.clang-cross-full-pin",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "    check_clang_version \"${compiler}\" \"${LLVM_RELEASE}\" \"${driver} (${target_arch} wrapper)\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "A same-major or bootstrap wrapper must not escape the exact successful Clang version gate."
+ },
+ {
+  "id": "smoke.clang-cross-codegen",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "    validate_compiler_for_target \"${compiler}\" \"${target_arch}\" \"${driver} (${target_arch} wrapper)\" cross",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "Version output alone cannot prove target object emission, linking and the existing QEMU execution checks."
+ },
+ {
+  "id": "smoke.clang-cross-mode",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "    validate_compiler_for_target \"${compiler}\" \"${target_arch}\" \"${driver} (${target_arch} wrapper)\" cross",
+  "replace": "    validate_compiler_for_target \"${compiler}\" \"${target_arch}\" \"${driver} (${target_arch} wrapper)\" native",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "A cross wrapper is a host program; retain cross-mode object and executable checks."
+ },
+ {
+  "id": "smoke.clang-cross-wired",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "  check_cross_clang \"${target_arch}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "The ordinary toolchain target loop must execute the Clang wrapper gates."
+ },
+ {
+  "id": "smoke.clang-cross-version-raw-failure",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "    check_clang_version \"${compiler}\" \"${LLVM_RELEASE}\" \"${driver} (${target_arch} wrapper)\"",
+  "replace": "    check_clang_version \"${compiler}\" \"${LLVM_RELEASE}\" \"${driver} (${target_arch} wrapper)\" || true",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "An unexpected version callback failure must still stop the unconditional compiler smoke."
+ },
+ {
+  "id": "smoke.clang-cross-codegen-raw-failure",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "    validate_compiler_for_target \"${compiler}\" \"${target_arch}\" \"${driver} (${target_arch} wrapper)\" cross",
+  "replace": "    validate_compiler_for_target \"${compiler}\" \"${target_arch}\" \"${driver} (${target_arch} wrapper)\" cross || true",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "An unexpected target-compiler callback failure must stop before a later successful driver can hide it."
+ },
+ {
+  "id": "smoke.clang-cross-host-wired",
+  "target": "linux/scripts/06-packaging/smoke-toolchain.sh",
+  "find": "  check_llvm_clang\n  check_cross_clang \"${host_arch}\"\n",
+  "replace": "  check_llvm_clang\n",
+  "test": "bash linux/scripts/tests/test-llvm-host-selection.sh",
+  "why": "The foreign-target loop skips the build host, so its architecture wrappers need their own unconditional exact-pin and real compiler probes."
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.migraphx-node-sanitizer-control",
+  "target": "linux/scripts/tests/ort_migraphx_patch_fixture.py",
+  "find": "\"-fsanitize=address\", ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-nodes.sh",
+  "why": "The mandatory unpatched control must prove the sanitizer is active."
+ },
+ {
+  "id": "lib.migraphx-registry-leak-control",
+  "target": "linux/scripts/tests/ort_migraphx_patch_fixture.py",
+  "find": "detect_leaks=1:alloc_dealloc_mismatch=1:new_delete_type_mismatch=1",
+  "replace": "detect_leaks=0:alloc_dealloc_mismatch=1:new_delete_type_mismatch=1",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-factory.sh",
+  "why": "The original raw registry must prove leak detection is active."
+ }
+]

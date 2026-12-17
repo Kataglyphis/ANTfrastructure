@@ -1,0 +1,114 @@
+[
+ {
+  "id": "shellcheck.extensionless-arm",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "    *)\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "replace": "    *)\n      continue\n      # No extension at all \u2014 admit it only on a shell shebang. LOAD-BEARING: the live hook has none.",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "without the extension-less arm the live commit hook is linted by nothing, and the scan reports 'no shell scripts to check' -- a miss that looks like a pass"
+ },
+ {
+  "id": "shellcheck.ansible-default-scope",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "\"${REPO_ROOT}/linux/ansible\"",
+  "replace": "\"${REPO_ROOT}/linux/scripts\"",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "the default scan and warning ratchet must not report green while tracked Ansible shell scripts are missing"
+ },
+ {
+  "id": "shellcheck.list-files-first",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "if [ \"${LIST_FILES}\" -eq 1 ]; then",
+  "replace": "if [ \"${LIST_FILES}\" -eq 1 ] && [ \"${#CHECK[@]}\" -gt 0 ]; then",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "--list-files output is a file list; falling through to the 'no shell scripts' banner makes an ANSI line a scope entry"
+ },
+ {
+  "id": "shellcheck.crlf-shebang",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "| head -n 1 | tr -d '\\r')\" in",
+  "replace": "| head -n 1)\" in",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "a wholly-CRLF extension-less script leaves the CR on the shebang, matches no arm, and is invisible to this gate and to crlf-guard, which reads its scope from here"
+ },
+ {
+  "id": "shellcheck.default-sweep-includes-hooks",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "-o -path \"${REPO_ROOT}/linux/host-config/git-hooks/*\"",
+  "replace": "-o -path \"${REPO_ROOT}/linux/host-config/no-such-dir/*\"",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "the hook must be in the DEFAULT scope, which is the set the shellcheck-warnings ratchet asks for"
+ },
+ {
+  "id": "shellcheck.consumer-scope-is-tracked-files",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "< <(lint_root_tracked \"${SCAN_ROOT}\" '*.sh')",
+  "replace": "< <(cd \"${SCAN_ROOT}\" && find . -name '*.sh' -type f -print0)",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "git ls-files is what makes a vendored submodule a gitlink instead of a subtree; a find sweep grades the hub's own scripts AS the consumer's, which is the wrong-tree bug from the other direction"
+ },
+ {
+  "id": "shellcheck.empty-root-scope-is-an-error",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "  [ \"${LINT_ROOT_GIVEN}\" -eq 0 ] \\\n    || err \"no shell script to check under ${SCAN_ROOT}; a root was given explicitly, so reporting green over an empty file list would be a verdict about nothing.\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "this gate skips paths that do not exist, so a scope built from a wrong prefix arrives here empty; the 'no shell scripts to check' pass then reports green over a tree nobody read"
+ },
+ {
+  "id": "shellcheck.parallel-files",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "    | xargs -0 -r -n 1 -P \"${LINT_JOBS}\" bash -c \\",
+  "replace": "    | xargs -0 -r -n 1 -P 1 bash -c \\",
+  "test": "bash linux/scripts/tests/test-lint-shell-parallel.sh",
+  "why": "the 547 files are checked side by side, one process each"
+ },
+ {
+  "id": "shellcheck.incomplete-run-refused",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "  [ \"${n}\" -eq \"${#CHECK[@]}\" ] || err",
+  "replace": "  true || err",
+  "test": "bash linux/scripts/tests/test-lint-shell-parallel.sh",
+  "why": "a runner that dies early leaves files unchecked, which must not read as clean"
+ },
+ {
+  "id": "shellcheck.failing-files-named",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "  mapfile -t _sff_out < <(printf '%s\\n' \"${verdicts}\" | sed -n 's/^fail //p' | LC_ALL=C sort)",
+  "replace": "  mapfile -t _sff_out < <(printf '%s\\n' \"${verdicts}\" | sed -n 's/^failed //p' | LC_ALL=C sort)",
+  "test": "bash linux/scripts/tests/test-lint-shell-parallel.sh",
+  "why": "the gate fails on exactly the files shellcheck failed"
+ },
+ {
+  "id": "shellcheck.fatal-replay-arguments",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "\"${SHELLCHECK_BIN}\" \"$@\" \"${f}\" 2>&1 | sed",
+  "replace": "\"${SHELLCHECK_BIN}\" \"${f}\" 2>&1 | sed",
+  "test": "bash linux/scripts/tests/test-lint-shell-verdicts.sh",
+  "why": "fatal diagnostic replays retain the error or SC2215 flag policy and quoted file path"
+ },
+ {
+  "id": "shellcheck.fatal-report-exit",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "    done\n    exit 1\n  fi\n}\n\n# The gate:",
+  "replace": "    done\n    exit 0\n  fi\n}\n\n# The gate:",
+  "test": "bash linux/scripts/tests/test-lint-shell-verdicts.sh",
+  "why": "error and SC2215 findings remain fatal even when diagnostic replay commands fail"
+ },
+ {
+  "id": "shellcheck.scope-init-entry",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": ". \"${CORE_DIR}/lint-scope-init.sh\" || exit 1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-lint-scope-init.sh",
+  "why": "each lint driver initializes the selected consumer scope and remaining arguments"
+ },
+ {
+  "id": "shellcheck.consumer-hook-templates-linted",
+  "target": "linux/scripts/lint-shell.sh",
+  "find": "    \"${REPO_ROOT}/shared/linux\" \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "every consumer runs the hook templates and the copied bootstrap; outside the sweep no gate lints them"
+ }
+]

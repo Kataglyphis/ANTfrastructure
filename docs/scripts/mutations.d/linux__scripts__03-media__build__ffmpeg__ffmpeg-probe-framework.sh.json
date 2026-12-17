@@ -1,0 +1,42 @@
+[
+ {
+  "id": "probe.ffmpeg-compile-only",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-probe-framework.sh",
+  "find": "cmd+=(\"${cflags[@]}\" -c \"${source_file}\" -o \"${output_file}\")",
+  "replace": "cmd+=(\"${cflags[@]}\" \"${source_file}\" -o \"${output_file}\")",
+  "test": "bash linux/scripts/tests/test-ffmpeg-probes.sh",
+  "why": "a preprocessor probe must compile without requiring a main or linker dependencies"
+ },
+ {
+  "id": "probe.ffmpeg-compiler-verdict",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-probe-framework.sh",
+  "find": "\"${cmd[@]}\" >/dev/null 2>&1 || status=1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ffmpeg-probes.sh",
+  "why": "a failed compiler must return a failed feature probe after cleanup"
+ },
+ {
+  "id": "probe.ffmpeg-cross-search",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-probe-framework.sh",
+  "find": "ffmpeg_append_cross_search_flags cmd",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ffmpeg-probes.sh",
+  "why": "cross feature probes must carry the target include and library search paths"
+ },
+ {
+  "id": "probe.ffmpeg-host-language",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-probe-framework.sh",
+  "find": "    resolve_host_compiler_for_lang c\n",
+  "replace": "    resolve_host_compiler_for_lang cxx\n",
+  "test": "bash linux/scripts/tests/test-ffmpeg-probes.sh",
+  "why": "FFmpeg host generators need the C resolver and must retain its failure status"
+ },
+ {
+  "id": "lib.compiler-tool-toggle-ffmpeg-delegation",
+  "target": "linux/scripts/03-media/build/ffmpeg/ffmpeg-probe-framework.sh",
+  "find": "if compiler_tool_enabled ld.lld \"${USE_LLD:-true}\"; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-ffmpeg-probes.sh",
+  "why": "Enabled lld is appended before compile and library flags in real FFmpeg probes."
+ }
+]

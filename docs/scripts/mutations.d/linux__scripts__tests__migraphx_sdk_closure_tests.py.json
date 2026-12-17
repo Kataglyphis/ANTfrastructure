@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.full-preflight-sdk-fixture-redirect",
+  "target": "linux/scripts/tests/migraphx_sdk_closure_tests.py",
+  "find": "shlex.quote(str(self.root / \"dispatch.log\"))",
+  "replace": "str(self.root / \"dispatch.log\")",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "A path with spaces remains one redirection target and must not become extra child argv or an unowned temporary file. Source/fixture contracts do not prove actual GPU/image acceptance."
+ }
+]

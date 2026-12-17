@@ -1,0 +1,154 @@
+[
+ {
+  "id": "arg-consistency.arg-default-drift-fatal",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "_finish_fatal_check \"${VALUE_ERRORS}\"",
+  "replace": "_finish_fatal_check 0",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "a Dockerfile ARG default that drifts from versions.env wins silently on any non-orchestrated docker build"
+ },
+ {
+  "id": "arg-consistency.defaultless-arg-fatal",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "_finish_fatal_check \"${DEFAULTLESS_ERRORS}\"",
+  "replace": "_finish_fatal_check 0",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "the LITERTJS_VERSION class: a default-less ARG builds with an EMPTY value and the image ships built against nothing"
+ },
+ {
+  "id": "arg-consistency.derived-arg-skipped",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "      case \"$val_raw\" in '${'*) continue ;; esac",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "an ARG computed from another ARG has no literal to compare; reporting it is a permanent false red nobody can fix"
+ },
+ {
+  "id": "arg-consistency.digit-arg-names-checked",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "pattern='^\\s*ARG\\s+\\K[A-Z][A-Z0-9_]*=(",
+  "replace": "pattern='^\\s*ARG\\s+\\K[A-Z_]+=(",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "a [A-Z_]+ name pattern skipped every ARG with a digit, so PY_PYBIND11_VERSION's default could drift unseen"
+ },
+ {
+  "id": "arg-consistency.gcc-case-mapping-pinned",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "    echo \"  ERROR: gcc.sh case default for major ${_gcc_major} does not map to ${_gcc_full} (versions.env GCC_VERSION)\"\n    LITERAL_ERRORS=$((LITERAL_ERRORS + 1))",
+  "replace": "    echo \"  ERROR: gcc.sh case default for major ${_gcc_major} does not map to ${_gcc_full} (versions.env GCC_VERSION)\"",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "the case arm OVERRIDES the real version and no ARG check can see it; printing without counting leaves the drift shipping"
+ },
+ {
+  "id": "arg-consistency.llvm-mapping-pinned",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "    echo \"  ERROR: common.sh llvm_release_version mapping does not contain ${_llvm_full} (versions.env LLVM_RELEASE)\"\n    LITERAL_ERRORS=$((LITERAL_ERRORS + 1))",
+  "replace": "    echo \"  ERROR: common.sh llvm_release_version mapping does not contain ${_llvm_full} (versions.env LLVM_RELEASE)\"",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "the second case-mapped literal drifts exactly as silently as the first, and misreports the LLVM the image carries"
+ },
+ {
+  "id": "arg-consistency.gcc-literal-drift-fatal",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"\n      GCC_LITERAL_ERRORS=$((GCC_LITERAL_ERRORS + 1))",
+  "replace": "      echo \"  ERROR: ${_loc#\"${REPO_ROOT}/\"}  ${_expr}  \u2260  expected ${_var} default ${_want}\"",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "these ~25 sites all name the same /opt/gcc-<ver> toolchain, so unlike the generic scan there is no legitimate divergence to be advisory about"
+ },
+ {
+  "id": "arg-consistency.scan-vacuity-floor",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "  if [ \"${_gcc_sites}\" -lt 10 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "a refactor that rewrites the literals into a shape the pattern cannot see makes the gate find nothing and print OK -- the stale-gate class twice over"
+ },
+ {
+  "id": "arg-consistency.handforward-fatal",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "_finish_fatal_check \"${HANDFWD_ERRORS}\"",
+  "replace": "_finish_fatal_check 0",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "XC7: a literal --build-arg beside the auto-forward is a second channel that survives refactors of the first and then diverges"
+ },
+ {
+  "id": "arg-consistency.handforward-excludes-tests",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "done < <(grep -rnP --include='*.sh' --exclude-dir=tests \\",
+  "replace": "done < <(grep -rnP --include='*.sh' \\",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "a suite quotes the pattern as assertion text; counting that makes the gate red for describing itself, which is how a gate gets deleted"
+ },
+ {
+  "id": "arg-consistency.forwarding-check-advisory",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "  echo \"Remove the # noforward marker in versions.env or drop the Dockerfile ARG\"",
+  "replace": "  echo \"Remove the # noforward marker in versions.env or drop the Dockerfile ARG\"; exit 1",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "the noforward marker is an orchestrator choice; gating a build on a comment turns a hint into a blocker"
+ },
+ {
+  "id": "arg-consistency.pin-fallback-exit",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "  _fail_arg_consistency \"Replace the literal",
+  "replace": "  echo \"Replace the literal",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "the pin scan is fatal; an advisory exit let 39 drift lines stand"
+ },
+ {
+  "id": "arg-consistency.shared-declaration-callback",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "      \"$checker\" \"$df\" \"$df_path\" \"$var\" \"$val_raw\" \"${_version_values[$var]}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "both defaulted and defaultless declaration traversals must execute the requested verifier"
+ },
+ {
+  "id": "arg-consistency.shared-empty-pins-skipped",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "      [ -n \"${_version_values[$var]:-}\" ] || continue",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "unrecognized and empty versions.env pins remain outside all declaration checks"
+ },
+ {
+  "id": "arg-consistency.defaultless-per-file-unique",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "grep -oP \"$pattern\" \"$df_path\" | sort -u || true",
+  "replace": "grep -oP \"$pattern\" \"$df_path\" || true",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "repeated defaultless declarations count once within each Dockerfile"
+ },
+ {
+  "id": "arg-consistency.forwarding-warning-count",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "    MISSING=$((MISSING + 1))",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "every unforwarded literal declaration contributes to the advisory summary count"
+ },
+ {
+  "id": "arg-consistency.default-drift-count",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "    VALUE_ERRORS=$((VALUE_ERRORS + 1))",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "all literal drifts contribute to the fatal total including repeated declarations and separate Dockerfiles"
+ },
+ {
+  "id": "arg-consistency.defaultless-error-count",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "    DEFAULTLESS_ERRORS=$((DEFAULTLESS_ERRORS + 1))",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "missing safety-net defaults increment the fatal count while Android guarded consumers remain exempt"
+ },
+ {
+  "id": "arg-consistency.fatal-summary-exits",
+  "target": "linux/scripts/01-core/verify-arg-consistency.sh",
+  "find": "_fail_arg_consistency() {\n  printf '%s\\n' \"$@\"\n  exit 1",
+  "replace": "_fail_arg_consistency() {\n  printf '%s\\n' \"$@\"\n  return 0",
+  "test": "bash linux/scripts/tests/test-arg-consistency.sh",
+  "why": "fatal default, GCC-literal and hand-forward verdicts must terminate before subsequent sections"
+ }
+]

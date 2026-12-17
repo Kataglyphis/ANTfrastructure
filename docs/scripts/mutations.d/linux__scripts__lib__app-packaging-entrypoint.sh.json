@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.app-packaging-declared-selection",
+  "target": "linux/scripts/lib/app-packaging-entrypoint.sh",
+  "find": "  if [[ -n \"$declared\" ]]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-app-packaging-entrypoint.sh",
+  "why": "Declared application selection must reach real rendered launcher targets; stub builders do not prove compression, installation or GPU execution."
+ },
+ {
+  "id": "lib.app-packaging-declared-basename",
+  "target": "linux/scripts/lib/app-packaging-entrypoint.sh",
+  "find": "    if [[ ! \"$declared\" =~ ^[a-zA-Z0-9_.+-]+$ || \"$declared\" == . || \"$declared\" == .. ]]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-app-packaging-entrypoint.sh",
+  "why": "Declared application selection must reach real rendered launcher targets; stub builders do not prove compression, installation or GPU execution."
+ },
+ {
+  "id": "lib.app-packaging-declared-executable",
+  "target": "linux/scripts/lib/app-packaging-entrypoint.sh",
+  "find": "    if [[ ! -f \"$bundle_dir/$declared\" || ! -x \"$bundle_dir/$declared\" || -L \"$bundle_dir/$declared\" ]]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-app-packaging-entrypoint.sh",
+  "why": "Declared application selection must reach real rendered launcher targets; stub builders do not prove compression, installation or GPU execution."
+ },
+ {
+  "id": "lib.app-packaging-entrypoint-logging-import",
+  "target": "linux/scripts/lib/app-packaging-entrypoint.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/log-bootstrap.sh\" || return $?",
+  "replace": ": \"missing canonical logging import\"",
+  "test": "bash linux/scripts/tests/test-lib-modules.sh",
+  "why": "The declared-entrypoint selector must import canonical logging when sourced standalone; a caller already loading logging cannot satisfy that library contract. This does not prove a real package or GPU execution."
+ }
+]

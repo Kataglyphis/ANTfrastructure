@@ -1,0 +1,10 @@
+[
+ {
+  "id": "env-knob-default.registry-row-deleted",
+  "target": "linux/scripts/lint-env-knobs.allow",
+  "find": "\nSTV_ASSERT_ONLY\n",
+  "replace": "\nSTV_ASSERT_ONLY\nMEDIA_STRIP\n",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a knob that defaults at its reader must not also carry a registry row"
+ }
+]

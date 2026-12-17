@@ -1,0 +1,138 @@
+[
+ {
+  "id": "lib.mgx-deps-required-cache",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "[[ -n \"${CMAKE_COMPILER_CACHE_PIN:-}\" ]]",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "Parser dependencies require a selected compiler-cache pin."
+ },
+ {
+  "id": "lib.mgx-deps-cache-verdict",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "cmake_assert_compiler_cache_pin \"${dep_work}/${dep}-build\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "A replaced compiler-cache launcher must fail before compilation."
+ },
+ {
+  "id": "lib.mgx-deps-static-verdict",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "cmake_assert_configured_entries \"${dep_work}/${dep}-build\" bool \\",
+  "replace": "true \\",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "Static PIC and offline configuration facts are verified before compilation."
+ },
+ {
+  "id": "lib.mgx-deps-compiler-verdict",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "cmake_assert_configured_entries \"${dep_work}/${dep}-build\" first \\",
+  "replace": "true \\",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "Configured compiler and C++ standard must match the selected tools."
+ },
+ {
+  "id": "lib.mgx-deps-offline-flag",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "-DFETCHCONTENT_FULLY_DISCONNECTED:BOOL=ON",
+  "replace": "-DFETCHCONTENT_FULLY_DISCONNECTED:BOOL=OFF",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "A dependency configure cannot acquire unpinned sources."
+ },
+ {
+  "id": "lib.mgx-deps-local-protobuf",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "-Dprotobuf_LOCAL_DEPENDENCIES_ONLY:BOOL=ON",
+  "replace": "-Dprotobuf_LOCAL_DEPENDENCIES_ONLY:BOOL=OFF",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "Protobuf refuses absent local Abseil instead of fetching."
+ },
+ {
+  "id": "lib.mgx-deps-protoc",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "-Dprotobuf_BUILD_PROTOC_BINARIES:BOOL=ON",
+  "replace": "-Dprotobuf_BUILD_PROTOC_BINARIES:BOOL=OFF",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "The same source build supplies protoc for parser generation."
+ },
+ {
+  "id": "lib.mgx-deps-abseil-export",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "-DABSL_ENABLE_INSTALL:BOOL=ON",
+  "replace": "-DABSL_ENABLE_INSTALL:BOOL=OFF",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "Protobuf consumes the installed Abseil CMake package."
+ },
+ {
+  "id": "lib.mgx-deps-configure-raw",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "cmake \"${selected_args[@]}\" || return",
+  "replace": "cmake \"${selected_args[@]}\" || true",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "Failed configuration retains raw status and stops before build."
+ },
+ {
+  "id": "lib.mgx-deps-build-raw",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "cmake --build \"${dep_work}/${dep}-build\" --parallel \"${JOBS:-2}\" || return",
+  "replace": "cmake --build \"${dep_work}/${dep}-build\" --parallel \"${JOBS:-2}\" || true",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "Failed compilation cannot become successful installation."
+ },
+ {
+  "id": "lib.mgx-deps-install-raw",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "cmake --install \"${dep_work}/${dep}-build\" || return",
+  "replace": "cmake --install \"${dep_work}/${dep}-build\" || true",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "Failed installation cannot become successful dependency result."
+ },
+ {
+  "id": "lib.mgx-deps-notice-raw",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "cp \"${dep_work}/${dep}-source/LICENSE\" \"${notice_root}/${dep}/LICENSE\" || return",
+  "replace": "cp \"${dep_work}/${dep}-source/LICENSE\" \"${notice_root}/${dep}/LICENSE\" || true",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "Missing original Abseil or Protobuf license text stays fatal."
+ },
+ {
+  "id": "lib.mgx-deps-utf8-notice",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "cp \"${dep_work}/protobuf-source/third_party/utf8_range/LICENSE\" \"${notice_root}/utf8_range/LICENSE\" || return",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-migraphx-source-deps.sh",
+  "why": "The bundled utf8_range original notice is retained separately."
+ },
+ {
+  "id": "lib.mgx-ck-cxx20",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "printf '20\\n'",
+  "replace": "printf '17\\n'",
+  "test": "python3 linux/scripts/tests/migraphx_source_deps_tests.py MigraphxSourceDepsTests.test_independent_static_pic_offline_and_compiler_arguments",
+  "why": "CK host retains its upstream C++20 selection independently of the shared cache check."
+ },
+ {
+  "id": "lib.mgx-ck-codegen",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "dep_source+=\"/codegen\"",
+  "replace": "dep_source+=\"/unused\"",
+  "test": "python3 linux/scripts/tests/migraphx_source_deps_tests.py MigraphxSourceDepsTests.test_independent_static_pic_offline_and_compiler_arguments",
+  "why": "CK configures the pinned host code generator rather than its GPU kernel project."
+ },
+ {
+  "id": "lib.mgx-ck-embed-ld",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "-DEMBED_USE:STRING=CArrays",
+  "replace": "-DEMBED_USE:STRING=LD",
+  "test": "python3 linux/scripts/tests/migraphx_source_deps_tests.py MigraphxSourceDepsTests.test_independent_static_pic_offline_and_compiler_arguments",
+  "why": "CK retains the upstream static-library embedding mode; LD lacks a complete install export."
+ },
+ {
+  "id": "lib.mgx-ck-tests-off",
+  "target": "linux/scripts/03-media/build/migraphx/source-deps.sh",
+  "find": "dep_args+=(-DEMBED_USE:STRING=CArrays -DBUILD_TESTING:BOOL=OFF)",
+  "replace": "dep_args+=(-DEMBED_USE:STRING=CArrays -DBUILD_TESTING:BOOL=ON)",
+  "test": "python3 linux/scripts/tests/migraphx_source_deps_tests.py MigraphxSourceDepsTests.test_independent_static_pic_offline_and_compiler_arguments",
+  "why": "The bounded host dependency does not silently add the separate upstream test build."
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "python.uv-compatibility-export-drift",
+  "target": "linux/scripts/verify-uv-exports.sh",
+  "find": "  if ! cmp -s \"${tmp}/requirements.txt\" \"${root}/${output}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-uv-export-drift.sh",
+  "why": "a stale compatibility export must fail CI even when the locked export succeeds"
+ }
+]

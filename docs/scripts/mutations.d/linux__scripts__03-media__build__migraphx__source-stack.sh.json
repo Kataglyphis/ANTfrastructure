@@ -1,0 +1,90 @@
+[
+ {
+  "id": "lib.mgx-stack-pins-before-network",
+  "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
+  "find": "[[ \"${revision}\" =~ ^[A-Za-z0-9._+-]+$ && \"${digest}\" =~ ^[0-9a-f]{64}$ ]]",
+  "replace": "[[ 1 == 1 ]]",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_every_pin_and_key_is_required_before_fetch",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-exact-seven-inputs",
+  "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
+  "find": "[[ \"${#seen[@]}\" -eq 7 ]]",
+  "replace": "[[ 1 == 1 ]]",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_empty_duplicate_unknown_or_missing_required_table_entry_refuses",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-all-required-names",
+  "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
+  "find": "[[ \"${seen[${required}]:-}\" == 1 ]]",
+  "replace": "[[ 1 == 1 ]]",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_empty_duplicate_unknown_or_missing_required_table_entry_refuses",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-distinct-table-names",
+  "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
+  "find": "-z \"${seen[${name}]:-}\"",
+  "replace": "1 == 1",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_empty_duplicate_unknown_or_missing_required_table_entry_refuses",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-https-and-version-template",
+  "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
+  "find": " && \"${url}\" == https://*'{0}'*",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_empty_duplicate_unknown_or_missing_required_table_entry_refuses",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-all-version-placeholders",
+  "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
+  "find": "url=\"${url//\\{0\\}/${revision}}\"",
+  "replace": "url=\"${url/\\{0\\}/${revision}}\"",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_seven_exact_URLs_hash_names_and_order_are_planned_before_network",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-content-addressed-cache",
+  "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
+  "find": "${cache}/${digest}.tar.gz",
+  "replace": "${cache}/${name}.tar.gz",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_seven_exact_URLs_hash_names_and_order_are_planned_before_network",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-matching-cache-required",
+  "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
+  "find": "if [[ -f \"${archive}\" ]] && download_verify_sha256 \"${digest}\" \"${archive}\"; then",
+  "replace": "if [[ -f \"${archive}\" ]]; then",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_bad_cache_refetches_and_failed_or_wrong_fetch_never_passes",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-cache-symlink-refusal",
+  "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
+  "find": "[[ ! -L \"${archive}\" ]]",
+  "replace": "[[ 1 == 1 ]]",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_symlinked_cache_cannot_supply_an_archive_even_with_matching_bytes",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-download-raw-status",
+  "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
+  "find": "download_verified_file \"${url}\" \"${digest}\" \"${archive}\" || return",
+  "replace": "download_verified_file \"${url}\" \"${digest}\" \"${archive}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_bad_cache_refetches_and_failed_or_wrong_fetch_never_passes",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ },
+ {
+  "id": "lib.mgx-stack-fetched-bytes-reverified",
+  "target": "linux/scripts/03-media/build/migraphx/source-stack.sh",
+  "find": "      download_verify_sha256 \"${digest}\" \"${archive}\" || return",
+  "replace": "      :",
+  "test": "python3 linux/scripts/tests/migraphx_stack_tests.py MigraphxStackTests.test_bad_cache_refetches_and_failed_or_wrong_fetch_never_passes",
+  "why": "Real hashing with explicit download/build doubles must reject this source-stack defect; no vendor binary,compiler-cache,licence closure or GPU/image acceptance is implied."
+ }
+]

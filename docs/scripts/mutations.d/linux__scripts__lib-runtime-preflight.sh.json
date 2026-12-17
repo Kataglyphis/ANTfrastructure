@@ -1,0 +1,50 @@
+[
+ {
+  "id": "runtime-gates.preflight-on-by-default",
+  "target": "linux/scripts/lib-runtime-preflight.sh",
+  "find": "runtime_switch_mode RUNTIME_INPUT_PREFLIGHT 1 ",
+  "replace": "runtime_switch_mode RUNTIME_INPUT_PREFLIGHT 0 ",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "the input preflight is the default; RUNTIME_INPUT_PREFLIGHT=0 is the switch back"
+ },
+ {
+  "id": "runtime-gates.preflight-installer-mismatch-fails",
+  "target": "linux/scripts/lib-runtime-preflight.sh",
+  "find": "      rc=1\n",
+  "replace": "      :\n",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "a rotated pinned installer must refuse the lane, not only print"
+ },
+ {
+  "id": "runtime-gates.preflight-apt-failure-fails",
+  "target": "linux/scripts/lib-runtime-preflight.sh",
+  "find": "\"${#preflight_arches[@]}\" \"${preflight_arches[@]}\" || failed=1",
+  "replace": "\"${#preflight_arches[@]}\" \"${preflight_arches[@]}\" || true",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "an arch whose apt set does not resolve must refuse the lane"
+ },
+ {
+  "id": "runtime-gates.preflight-worker-status",
+  "target": "linux/scripts/lib-runtime-preflight.sh",
+  "find": "  return \"${PIPESTATUS[0]}\"",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "the arch prefix pipe must not swallow the container's failure"
+ },
+ {
+  "id": "runtime-gates.preflight-per-arch-platform",
+  "target": "linux/scripts/lib-runtime-preflight.sh",
+  "find": "--platform \"linux/${arch}\"",
+  "replace": "--platform \"linux/amd64\"",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "each arch's plan resolves against that arch's archive, under QEMU for a foreign one"
+ },
+ {
+  "id": "runtime-gates.preflight-checks-only-executed-installers",
+  "target": "linux/scripts/lib-runtime-preflight.sh",
+  "find": "  \"RUSTUP_INIT_SHA256 https://sh.rustup.rs\"\n)",
+  "replace": "  \"RUSTUP_INIT_SHA256 https://sh.rustup.rs\"\n  \"UV_INSTALL_SH_SHA256 https://astral.sh/uv/install.sh\"\n)",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "a check on an installer no runtime stage runs refused the 2026-10-27 lane over uv's rotation"
+ }
+]

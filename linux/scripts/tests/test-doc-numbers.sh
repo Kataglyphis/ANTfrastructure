@@ -9,7 +9,6 @@ _mode=check
 [ "${1:-}" = "--update" ] && _mode=update
 
 _out="$(python3 - "${_mode}" "${ROOT}" <<'PY'
-import json
 import os
 import re
 import subprocess
@@ -17,8 +16,9 @@ import sys
 
 sys.path.insert(0, os.path.join(sys.argv[2], "docs", "scripts"))
 from merge_append_only import TOTALS
+from mutation_manifest import load as load_manifest
 
-MANIFEST = "docs/scripts/mutations.json"
+MANIFEST = "docs/scripts/mutations.d"
 HOOK = "linux/host-config/git-hooks/pre-commit"
 OWNER = "docs/code-quality-tooling.md"
 MUTATION_OWNER = "docs/mutation-gate.md"
@@ -75,7 +75,7 @@ def census(root):
 
 
 def truth(root):
-    entries = json.loads(read(root, MANIFEST))
+    entries = load_manifest(os.path.join(root, MANIFEST))
     fam = {}
     for entry in entries:
         key = entry["id"].split(".")[0]
@@ -92,7 +92,7 @@ def check_totals(root, t, out):
         return
     got = (int(hits[0][0]), int(hits[0][1]))
     if got != (t["total"], t["distinct"]):
-        out.append(f"totals: {MUTATION_OWNER} says {got}, mutations.json has ({t['total']}, {t['distinct']})")
+        out.append(f"totals: {MUTATION_OWNER} says {got}, the manifest has ({t['total']}, {t['distinct']})")
 
 
 def check_family(root, t, out):

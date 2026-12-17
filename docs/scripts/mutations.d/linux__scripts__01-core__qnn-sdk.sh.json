@@ -1,0 +1,66 @@
+[
+ {
+  "id": "lib.qnn-query-regular-type",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "find \"$1\" -maxdepth 1 -name \"$2\" -type f",
+  "replace": "find \"$1\" -maxdepth 1 -name \"$2\" -type d",
+  "test": "bash linux/scripts/tests/test-qnn-runtime-query.sh",
+  "why": "directories cannot satisfy the shallow regular backend library query"
+ },
+ {
+  "id": "lib.qnn-query-shallow",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "find \"$1\" -maxdepth 1 -name \"$2\" -type f",
+  "replace": "find \"$1\" -maxdepth 4 -name \"$2\" -type f",
+  "test": "bash linux/scripts/tests/test-qnn-runtime-query.sh",
+  "why": "a nested library does not satisfy the sibling backend library contract"
+ },
+ {
+  "id": "lib.qnn-query-find-status",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "find \"$1\" -maxdepth 1 -name \"$2\" -type f 2>/dev/null | grep -q .",
+  "replace": "find \"$1\" -maxdepth 1 -name \"$2\" -type f 2>/dev/null | grep -q . || true",
+  "test": "bash linux/scripts/tests/test-qnn-runtime-query.sh",
+  "why": "the shared query retains the original pipeline status rather than accepting a failed or empty producer"
+ },
+ {
+  "id": "lib.qnn-query-inherited-pipefail",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "    find \"$1\" -maxdepth 1 -name \"$2\" -type f",
+  "replace": "    set -o pipefail\n    find \"$1\" -maxdepth 1 -name \"$2\" -type f",
+  "test": "bash linux/scripts/tests/test-qnn-runtime-query.sh",
+  "why": "querying libraries must preserve the caller pipeline policy rather than turning it on globally"
+ },
+ {
+  "id": "lib.qnn-community-zip-fetched",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "        zip=\"$(qnn_pinned_community_zip)\"\n",
+  "replace": "        zip=\"\"\n",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "without the fetch an empty drop dir silently builds the arm64 image without QNN"
+ },
+ {
+  "id": "lib.qnn-community-sha-required",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "    [ -n \"${sha}\" ] || err \"QNN: QNN_SDK_VERSION=${version} without QNN_SDK_ZIP_SHA256 -- a pin moves with its sha (bump_versions.py spec_qnn_sdk)\"\n",
+  "replace": "    sha=\"${sha:-0}\"\n",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "a pinned version without its checksum would be downloaded unverified"
+ },
+ {
+  "id": "cross-build.qnn-fetch-renames-in-whole",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "        local part=\"${dest}.${BASHPID}.part\"\n",
+  "replace": "        local part=\"${dest}\"\n",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "the QNN cache mount is shared, so a stage could read the zip another stage is still writing"
+ },
+ {
+  "id": "cross-build.qnn-failed-fetch-leaves-nothing",
+  "target": "linux/scripts/01-core/qnn-sdk.sh",
+  "find": "            rm -f \"${part}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
+  "why": "a half-written download would sit in the shared cache mount for the next stage"
+ }
+]

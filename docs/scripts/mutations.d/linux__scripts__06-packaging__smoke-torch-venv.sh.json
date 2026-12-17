@@ -1,0 +1,146 @@
+[
+ {
+  "id": "runtime-smoke.tvm-codegen-no-llvm-fails",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    print(f\"TVM-CODEGEN FAIL: built without LLVM (USE_LLVM={llvm}), so nothing compiles\")\n    sys.exit(1)",
+  "replace": "    print(f\"TVM-CODEGEN SKIP: built without LLVM (USE_LLVM={llvm})\")\n    sys.exit(3)",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "a TVM built without LLVM proves no codegen, so the smoke must fail rather than skip green"
+ },
+ {
+  "id": "probe.app-parity-requires-flet-desktop",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    (\"flet-desktop\",       \"frontend\"),\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
+  "why": "APP-PARITY must fail a venv that lost flet-desktop, the package that starts the desktop client"
+ },
+ {
+  "id": "probe.app-parity-flet-web-riscv64-exempt",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "for dist, extra in REQUIRED if extra == \"frontend\"})",
+  "replace": "for dist, extra in REQUIRED if extra == \"never\"})",
+  "test": "bash linux/scripts/tests/test-app-venv-frontend.sh",
+  "why": "riscv64's absent flet-web is a recorded decision; without the row APP-PARITY fails a correct riscv64 image"
+ },
+ {
+  "id": "tvm-llvm.smoke-shared-llvm-mapped",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "if \"Shared library: [libLLVM\" in dynamic:\n",
+  "replace": "if \"Shared library: [libLLVM\" in dynamic and False:\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "the shipped smoke must fail a libtvm_compiler that needs a shared libLLVM another LLVM can interpose"
+ },
+ {
+  "id": "tvm-llvm.smoke-assert-only-codegen",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    assert_app_venv_parity\n    assert_tvm_codegen\n",
+  "replace": "    assert_app_venv_parity\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "the runtime-image gate runs only the assert-only smoke, so the TVM check must run there to reach the shipped venv"
+ },
+ {
+  "id": "smoke.build-backends-assert-only",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    assert_tvm_codegen\n    assert_build_backends\n    assert_rocm_torch\n    assert_openblas_torch\n    smoke_summary\n",
+  "replace": "    assert_tvm_codegen\n    assert_rocm_torch\n    assert_openblas_torch\n    smoke_summary\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "the runtime-image gate runs only the assert-only smoke, so without the call there the image can lose setuptools or wheel unseen"
+ },
+ {
+  "id": "smoke.build-backends-full",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "  done\n  assert_build_backends\n",
+  "replace": "  done\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "a standalone run of the venv smoke must check what uv-lock-in-image.sh imports, like the runtime gate"
+ },
+ {
+  "id": "smoke.build-backends-probe-imports-wheel",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "try_import \"setuptools, wheel\" \"setuptools and wheel\" \"setuptools.__version__, wheel.__version__\" 1 || true\n",
+  "replace": "try_import \"setuptools\" \"setuptools and wheel\" \"setuptools.__version__\" 1 || true\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "a setuptools that stops vendoring wheel leaves uv-lock-in-image.sh to install it, which a non-root run cannot"
+ },
+ {
+  "id": "smoke.build-backends-probe-setuptools-first",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "try_import \"setuptools, wheel\" \"setuptools and wheel\" \"setuptools.__version__, wheel.__version__\" 1 || true\n",
+  "replace": "try_import \"wheel, setuptools\" \"setuptools and wheel\" \"setuptools.__version__, wheel.__version__\" 1 || true\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "the image's wheel is setuptools' vendored copy, importable only after setuptools, as uv-lock-in-image.sh probes it"
+ },
+ {
+  "id": "smoke.build-backends-probe-required",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "try_import \"setuptools, wheel\" \"setuptools and wheel\" \"setuptools.__version__, wheel.__version__\" 1 || true\n",
+  "replace": "try_import \"setuptools, wheel\" \"setuptools and wheel\" \"setuptools.__version__, wheel.__version__\" 0 || true\n",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "a missing setuptools or wheel must fail the gate, not print a SKIP that holds nothing"
+ },
+ {
+  "id": "smoke.rocm-torch-hip-is-images",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "want(bool(hipconfig) and hip == hipconfig.split(\"-\", 1)[0],",
+  "replace": "want(True,",
+  "test": "bash linux/scripts/tests/test-rocm-torch-smoke.sh",
+  "why": "a torch built on another HIP is a second ROCm, though it imports"
+ },
+ {
+  "id": "smoke.rocm-torch-maps-only-image-rocm",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "foreign = [path for path in rocm_maps if not os.path.realpath(path).startswith(root)]",
+  "replace": "foreign = []",
+  "test": "bash linux/scripts/tests/test-rocm-torch-smoke.sh",
+  "why": "a ROCm library loaded from outside /opt/rocm is the second ROCm the rule forbids"
+ },
+ {
+  "id": "smoke.rocm-torch-no-rocm-dists",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "want(not second, f\"no AMD runtime distribution in the venv:",
+  "replace": "want(True, f\"no AMD runtime distribution in the venv:",
+  "test": "bash linux/scripts/tests/test-rocm-torch-smoke.sh",
+  "why": "rocm-sdk or triton-rocm in the venv is pytorch.org's second ROCm coming back"
+ },
+ {
+  "id": "smoke.rocm-torch-gfx-targets",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "want(not missing, f\"torch's kernels cover ROCM_GFX_TARGETS",
+  "replace": "want(True, f\"torch's kernels cover ROCM_GFX_TARGETS",
+  "test": "bash linux/scripts/tests/test-rocm-torch-smoke.sh",
+  "why": "a torch without gfx1036 kernels fails on the iGPU with hipErrorInvalidImage"
+ },
+ {
+  "id": "smoke.openblas-torch-blas-info",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    (\"BLAS_INFO=open\" in config,",
+  "replace": "    (True or \"BLAS_INFO=open\" in config,",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "CON263: a torch on MKL is the bug this lane exists to fix"
+ },
+ {
+  "id": "smoke.openblas-torch-openmp-mapped",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    (bool(blas) and all(\"/openblas-openmp/\" in path for path in blas),",
+  "replace": "    (bool(blas),",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "CON263: the pthread OpenBLAS loads silently when the alternative is left at Debian's default"
+ },
+ {
+  "id": "smoke.openblas-torch-skips-all",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    *+openblas) ;;\n",
+  "replace": "    *+openblas-never) ;;\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a smoke that skips the chain torch it should check passes on any BLAS"
+ },
+ {
+  "id": "smoke.openblas-torch-dropped",
+  "target": "linux/scripts/06-packaging/smoke-torch-venv.sh",
+  "find": "    assert_rocm_torch\n    assert_openblas_torch\n",
+  "replace": "    assert_rocm_torch\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "the probe still exists and parses, so a dropped call retires the check silently"
+ }
+]

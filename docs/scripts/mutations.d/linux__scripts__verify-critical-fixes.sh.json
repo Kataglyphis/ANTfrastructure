@@ -1,0 +1,714 @@
+[
+ {
+  "id": "critical-fixes.smoke-vulkan-any-path",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "grep -rlE 'bash .*smoke-vulkan\\.sh'",
+  "replace": "grep -rlE 'bash[^\\n]*smoke-vulkan\\.sh'",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "[^\\n] is a NEGATED CHARACTER CLASS, not 'anything but a newline' - it excludes the letter n, so the realistic RUN bash /opt/scripts/06-packaging/smoke-vulkan.sh never matched and the check was dead"
+ },
+ {
+  "id": "critical-fixes.bare-sccache-scan",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "    if [ -n \"${_bad_sccache}\" ]; then",
+  "replace": "    if [ -z \"${_bad_sccache}\" ] && false; then",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the repo-wide bare-sccache scan is the always-sccache decision's only enforcement; a launcher pointing at bare sccache ABORTS a build where ccache would only miss"
+ },
+ {
+  "id": "critical-fixes.transient-classifier-runs",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "    eval \"${_fn}\"",
+  "replace": "    eval \"${_fn}\"; _cross_stage_push_error_is_transient() { true; }",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the classifier is EXTRACTED AND RUN, not grepped; a build error classified as transient retries a doomed push four times"
+ },
+ {
+  "id": "critical-fixes.numpy-reseed-ban",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "quiet _critical_source_no_match \\\n    -qE 'for pkg in .*\\bnumpy\\b'",
+  "replace": "quiet true \\\n    -qE 'for pkg in .*\\bnumpy\\b'",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "apt numpy seeded into the venv collides with uv's built wheel (bug E)"
+ },
+ {
+  "id": "critical-fixes.base-mount-scope",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "quiet _critical_source_no_match \\\n    -qE -- '--mount=type=bind,source=linux/scripts,target'",
+  "replace": "quiet true \\\n    -qE -- '--mount=type=bind,source=linux/scripts,target'",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a whole-tree scripts bind mount folds every script's checksum into the base cache key and busts the base layer on every edit"
+ },
+ {
+  "id": "critical-fixes.ort-is-called",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "fix10_libstdcxx_nostdinc_2026_08 fix11_ort_single_source_2026_09)",
+  "replace": "fix10_libstdcxx_nostdinc_2026_08)",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "fix11 is the only fast check that ORT stays chain-only; dropped from FIX_FUNCS every row below goes green unseen"
+ },
+ {
+  "id": "critical-fixes.ort-opencv-download-switch",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "download_onnxruntime(_gpu)?(:bool)?=",
+  "replace": "never_matches(_gpu)?(:bool)?=",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "DOWNLOAD_ONNXRUNTIME=ON forces OpenCV dnn to fetch a prebuilt 1.25.1 even with HAVE_ONNXRUNTIME pre-set"
+ },
+ {
+  "id": "critical-fixes.ort-binary-url",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "'(pythonhosted\\.org|pypi\\.org|nuget\\.org)/[^[:space:]]*onnxruntime|",
+  "replace": "'(never_matches)/x|",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a pinned SHA256 does not make a PyPI/NuGet ORT binary chain-built (the onnxruntime-ep-webgpu wheel was exactly that)"
+ },
+ {
+  "id": "critical-fixes.ort-nuget-id",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "'microsoft\\.ml\\.onnxruntime|microsoft",
+  "replace": "'never_matches|microsoft",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a NuGet Microsoft.ML.OnnxRuntime* install is how GenAI linked DirectML ORT 1.24.4"
+ },
+ {
+  "id": "critical-fixes.ort-inbox-untouched",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "'(system32|syswow64|winsxs|windir|systemroot|c:.windows)'",
+  "replace": "'(never_matches)'",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "deleting or patching the OS's in-box ORT in a layer silences smoke section 25's INBOX instead of keeping the base digest"
+ },
+ {
+  "id": "critical-fixes.ort-nuget-refusal-order",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "(g && t && n && t < n)",
+  "replace": "(n)",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the hub facility must throw on an ORT id BEFORE nuget install runs, or consumers can still pull NuGet ORT through it"
+ },
+ {
+  "id": "critical-fixes.ort-pypi-install",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "\"${tok}\" '--no-index'",
+  "replace": "\"${tok}\" '.'",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a pip/uv install of an onnxruntime* name without --no-index reaches PyPI"
+ },
+ {
+  "id": "critical-fixes.ort-apt",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "package list)\" \\\n    \"${tok}\"\n",
+  "replace": "package list)\" \\\n    \"never_matches${tok}\"\n",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "apt libonnxruntime1.23 was pulled into media-arm64 on 2026-08-27 and shadowed the chain build"
+ },
+ {
+  "id": "critical-fixes.ort-so-map-package",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "tolower($2) ~ /onnxruntime/ { print",
+  "replace": "0 { print",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a SONAME map row naming a distro ORT package is the resolver path that pulled libonnxruntime1.23"
+ },
+ {
+  "id": "critical-fixes.ort-so-map-deny-row",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "END { if (!d) print \"no libonnxruntime.so* -> source-built deny row\" }",
+  "replace": "END { }",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "without the deny row the resolver guesses ^libonnxruntime[0-9] from apt-cache again"
+ },
+ {
+  "id": "critical-fixes.ort-ffmpeg-vendor-pc",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "'ffmpeg_probe_pkg_config_feature[[:space:]]+\"?libonnxruntime'",
+  "replace": "'never_matches'",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "FFmpeg's vendor pkg-config fallback accepts ANY libonnxruntime.pc first on PKG_CONFIG_PATH"
+ },
+ {
+  "id": "critical-fixes.ort-rearm-download",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "grep -E -e ': (ort_lib_path|ort_strategy|ort_skip_download|cargo_net_offline|ort_offline)=' \\",
+  "replace": "grep -E -e ': (never_matches)=' \\",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "ort-sys reads ORT_LIB_PATH before ORT_LIB_LOCATION and CARGO_NET_OFFLINE before ORT_SKIP_DOWNLOAD"
+ },
+ {
+  "id": "critical-fixes.ort-env-owners",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "grep -E -e ': (ort_lib_location|ort_dylib_path)=' \\",
+  "replace": "grep -E -e ': (never_matches)=' \\",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a second writer of ORT_LIB_LOCATION/ORT_DYLIB_PATH can point the ort crate at a non-chain ORT"
+ },
+ {
+  "id": "critical-fixes.ort-opencv-have-preset",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "if (fn && !fb) bad = bad FP[f] \" \"",
+  "replace": "if (fn && fb < 0) bad = bad FP[f] \" \"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "OpenCV 5.0 dnn downloads ORT whenever HAVE_ONNXRUNTIME is not pre-set (dnn/CMakeLists.txt:141)"
+ },
+ {
+  "id": "critical-fixes.ort-opencv-silent-off",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "\"-dwith_onnxruntime(:bool)?=[\\\"${q}]?(off|0|false)",
+  "replace": "\"never_matches(:bool)?=[\\\"${q}]?(off|0|false)",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the silent WITH_ONNXRUNTIME=OFF fallback shipped OpenCV without the chain ORT instead of failing"
+ },
+ {
+  "id": "critical-fixes.ort-genai-ort-home",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "'-dort_home[:=]' 1+",
+  "replace": "'-dort_home[:=]' 0+",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "without ORT_HOME, GenAI ortlib.cmake FetchContents Microsoft.ML.OnnxRuntime.DirectML from the aiinfra feed"
+ },
+ {
+  "id": "critical-fixes.ort-genai-winml",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "'use_winml' '' '' ''",
+  "replace": "'never_matches' '' '' ''",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "USE_WINML overrides ORT_HOME with a Windows ML NuGet ORT"
+ },
+ {
+  "id": "critical-fixes.ort-genai-linux-ort-home",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "[ \"${no}\" -ge \"${nb}\" ]",
+  "replace": "[ \"${no}\" -ge 0 ]",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "one build.py call without --ort_home is one GenAI build that fetches ORT"
+ },
+ {
+  "id": "critical-fixes.ort-crate-env-windows",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "1 \"${w} sets ORT_SKIP_DOWNLOAD=1\"",
+  "replace": "0+ \"${w} sets ORT_SKIP_DOWNLOAD=1\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "G3: without ORT_SKIP_DOWNLOAD an unset location lets ort-sys fetch pyke's ORT"
+ },
+ {
+  "id": "critical-fixes.ort-crate-env-windows-location",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "1 \"${w} sets ORT_LIB_LOCATION to the chain lib dir\"",
+  "replace": "0+ \"${w} sets ORT_LIB_LOCATION to the chain lib dir\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "G3: ORT_LIB_LOCATION is what makes ort-sys link the chain instead of downloading"
+ },
+ {
+  "id": "critical-fixes.ort-crate-env-linux-dylib",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "1 \"${l} sets ORT_DYLIB_PATH to the chain library\"",
+  "replace": "0+ \"${l} sets ORT_DYLIB_PATH to the chain library\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "G3: without ORT_DYLIB_PATH ort load-dynamic opens whichever libonnxruntime.so the loader finds first"
+ },
+ {
+  "id": "critical-fixes.ort-crate-env-custody",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "1 \"ONNX_ROOT is the chain install\"",
+  "replace": "0+ \"ONNX_ROOT is the chain install\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "G3 names ONNX_ROOT; ONNX_ROOT must be where Build-OnnxFromSource.ps1 installs"
+ },
+ {
+  "id": "critical-fixes.ort-crate-env-smokes",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "'get-ortcrateenvfinding -onnxroot \\$env:onnx_root\\)' 1 \\",
+  "replace": "'get-ortcrateenvfinding -onnxroot \\$env:onnx_root\\)' 0+ \\",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "G3 is asserted on the shipped image by smoke section 19; unwired, the ENV can rot"
+ },
+ {
+  "id": "critical-fixes.ort-crate-env-linux-row",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "'^_consumer_contract_rows=.*[\" ]ort-crate-env[\" ]' 1 \\",
+  "replace": "'^_consumer_contract_rows=.*[\" ]ort-crate-env[\" ]' 0+ \\",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "G3 is asserted on the Linux image by the consumer contract; a dropped row asserts nothing"
+ },
+ {
+  "id": "critical-fixes.ort-gate-calls-present",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "\"(^|[^a-z0-9_-])${call}([^a-z0-9_-]|\\$)\" 1 \"${f##*/} calls",
+  "replace": "\"(^|[^a-z0-9_-])${call}([^a-z0-9_-]|\\$)\" 0+ \"${f##*/} calls",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "G2 and the consumer configure gates only protect a build that calls them"
+ },
+ {
+  "id": "critical-fixes.ort-gate-calls-once",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "\"(^|[^a-z0-9_-])${call}([^a-z0-9_-]|\\$)\" 1 \"${f##*/} calls",
+  "replace": "\"(^|[^a-z0-9_-])${call}([^a-z0-9_-]|\\$)\" 1+ \"${f##*/} calls",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a second call is a copy that drifts; exactly once, after configure"
+ },
+ {
+  "id": "critical-fixes.ort-gate-calls-definition",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "\"function[[:space:]]+${call}([^a-z0-9_-]|\\$)|(^|[[:space:]])${call}\\\\(\\\\)\"",
+  "replace": "\"\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a gate DEFINED in the consumer script must not count as its call"
+ },
+ {
+  "id": "critical-fixes.ort-g2-per-file-mount-windows",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "\"--mount=type=bind,source=${F11_WIN_G2_MODULE,,},\" '^windows/Dockerfile'",
+  "replace": "\".\" '^windows/Dockerfile'",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the G2 module in a buildmods COPY re-keys the ~75-min ONNX branch"
+ },
+ {
+  "id": "critical-fixes.ort-g2-per-file-mount-linux",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "\"--mount=type=bind,source=${F11_LINUX_G2_HELPER},\" '^linux/Dockerfile'",
+  "replace": "\".\" '^linux/Dockerfile'",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the G2 helper in the base COPY re-keys every media stage"
+ },
+ {
+  "id": "critical-fixes.ort-g2-closure",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "'^windows/scripts/(modules/WindowsSourceBuild\\.Common\\.psm1|build/Build-MediaCoreAll\\.ps1)$'",
+  "replace": "'^never$'",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "WindowsSourceBuild.Common and Build-MediaCoreAll are mounted by the ONNX branch; importing G2 there re-keys it"
+ },
+ {
+  "id": "critical-fixes.ort-g2-run-mount-windows",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "&& !index($0, wm) {",
+  "replace": "&& 0 {",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a consumer RUN without the G2 module fails with CommandNotFound hours into the chain"
+ },
+ {
+  "id": "critical-fixes.ort-g2-run-mount-linux",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "index($0, r[i]) && !index($0, lm)",
+  "replace": "index($0, r[i]) && 0",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a Linux consumer RUN without the G2 helper cannot source it"
+ },
+ {
+  "id": "critical-fixes.ort-g1-windows",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "'(get-ortcensusfinding|invoke-ort(image)?census|test-ortprovenancetree)' 1+",
+  "replace": "'(get-ortcensusfinding|invoke-ort(image)?census|test-ortprovenancetree)' 0+",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "G1 is the only check on the shipped bytes; unwired from the smoke it proves nothing"
+ },
+ {
+  "id": "critical-fixes.ort-g1-linux",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "check-ort-provenance\\.sh[[:space:]]+[^[:space:]]' 1+ \\",
+  "replace": "check-ort-provenance\\.sh[[:space:]]+[^[:space:]]' 0+ \\",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the Linux census must be CALLED by a runtime smoke, not merely sourced"
+ },
+ {
+  "id": "critical-fixes.ort-g5-heading",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "  _critical_source_pattern \"fix11: docs/windows-build-invariants.md carries the ORT single-source invariant (G5)\" \\\n    \"fix11: docs/windows-build-invariants.md lost '### ONNX Runtime has exactly one source: the chain (owner rule 2026-09-23)'\" \\\n    -qxF -e '### ONNX Runtime has exactly one source: the chain (owner rule 2026-09-23)' \"${REPO_ROOT}/docs/windows-build-invariants.md\"",
+  "replace": "  pass \"fix11: docs/windows-build-invariants.md carries the ORT single-source invariant (G5)\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the invariant is what stops the next agent simplifying a pre-set or a shim away"
+ },
+ {
+  "id": "critical-fixes.ort-census-root-windows",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "  if [ -n \"${win}\" ] && grep -qiF",
+  "replace": "  if true || grep -qiF",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a renamed SourceDir turns every chain build into FOREIGN for the census, hours later"
+ },
+ {
+  "id": "critical-fixes.ort-census-root-linux",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "  if [ -n \"${lin}\" ] && [ \"${lc}\" != \"${lc#*\"${lin}\"}\" ]; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a renamed ORT_SRC_DIR turns every chain build into FOREIGN for the Linux census"
+ },
+ {
+  "id": "critical-fixes.ort-cargo-default-features",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "deps && (l ~ (\"^[[:space:]]*\" Q \"?ort(-sys)?\" Q \"?[[:space:]]*=\") ||",
+  "replace": "deps && (0 ||",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "ort's DEFAULT features include download-binaries: a bare ort dependency is pyke's ORT"
+ },
+ {
+  "id": "critical-fixes.ort-cargo-download-binaries",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "/download-binaries/ { print",
+  "replace": "/never_matches/ { print",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "download-binaries spelled out is the same pyke fetch"
+ },
+ {
+  "id": "critical-fixes.ort-apt-context-free",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "package list)\" \\\n    \"${tok}\"\n",
+  "replace": "package list)\" \\\n    \"${tok}\" 'apt-get|dpkg'\n",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the hub's apt lists put package names on continuation lines with no apt-get on them; an apt-context rule never sees them"
+ },
+ {
+  "id": "critical-fixes.ort-apt-backslash-terminator",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "),;|]|\\\\\\\\|\\$)\"",
+  "replace": "),;|]|\\$)\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a package name glued to its line continuation (libonnxruntime-dev\\) is still that package"
+ },
+ {
+  "id": "critical-fixes.ort-rearm-skip-value",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "=(1|true)$' || true)\"",
+  "replace": "=.*$' || true)\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "ort-sys skips the download only on exactly 1/true; yes, on or an empty value re-arm pyke's fetch"
+ },
+ {
+  "id": "critical-fixes.ort-env-not-a-comparison",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "if (s !~ /^[=~]/) emit(m, s)",
+  "replace": "emit(m, s)",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a == or =~ test READS the variable; counting it as a write would refuse every smoke that checks it"
+ },
+ {
+  "id": "critical-fixes.ort-env-form-brace",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "N \"[}]?[[:space:]]*:?=\"",
+  "replace": "N \"[[:space:]]*:?=\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "${env:ORT_LIB_PATH} = ... is PowerShell's other assignment spelling"
+ },
+ {
+  "id": "critical-fixes.ort-env-form-environ-index",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "IX = Q N Q \"[[:space:]]*[]][[:space:]]*=\"",
+  "replace": "IX = \"never_matches\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "os.environ[\"CARGO_NET_OFFLINE\"] = \"false\" sets the variable for every cargo the script starts"
+ },
+ {
+  "id": "critical-fixes.ort-env-form-setenv",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "API = \"(setenvironmentvariable|setdefault|putenv|setenv)",
+  "replace": "API = \"(never_matches)",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "[Environment]::SetEnvironmentVariable('ORT_LIB_PATH', ...) sets it for the machine without an = in sight"
+ },
+ {
+  "id": "critical-fixes.ort-env-form-set-item",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "PRV = \"(set-item|new-item)",
+  "replace": "PRV = \"(never_matches)",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "Set-Item -Path Env:ORT_LIB_PATH is PowerShell's provider spelling of the same write"
+ },
+ {
+  "id": "critical-fixes.ort-env-set-item-not-a-read",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "[^$a-z0-9_{])?env:",
+  "replace": ".)?env:",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "New-Item -Path $env:ORT_LIB_LOCATION READS the variable; only an Env: provider path writes it"
+ },
+ {
+  "id": "critical-fixes.ort-env-form-setx",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "SETX = \"(^|[^a-z0-9_-])setx",
+  "replace": "SETX = \"(never_matches)setx",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "setx /M ORT_SKIP_DOWNLOAD 0 re-arms the download machine-wide"
+ },
+ {
+  "id": "critical-fixes.ort-env-form-yaml",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "if (p ~ /\\.(ya?ml|py|json)$/) each(",
+  "replace": "if (0) each(",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a workflow env: mapping (ORT_LIB_PATH: /opt/pyke) is how CI sets it, and it has no ="
+ },
+ {
+  "id": "critical-fixes.ort-env-yaml-key-position",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "MAP = \"(^[[:space:]]*(-[[:space:]]+)?|[{,][[:space:]]*)\" Q",
+  "replace": "MAP = \"(^|[^a-z0-9_])\" Q",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "echo \"ORT_LIB_PATH: $ORT_LIB_PATH\" in a run: step is a read; only a mapping KEY is a write"
+ },
+ {
+  "id": "critical-fixes.ort-env-form-legacy-dockerfile",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "if (p ~ /(^|\\/)Dockerfile[^\\/]*$/) each(",
+  "replace": "if (0) each(",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "ENV ORT_LIB_PATH /x (no =) and a bare ARG are Dockerfile writes too"
+ },
+ {
+  "id": "critical-fixes.ort-cargo-table-form",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "if (one != \"\" && isort && !df) print",
+  "replace": "if (0) print",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "[dependencies.ort] with version = only keeps the default features, download-binaries included"
+ },
+ {
+  "id": "critical-fixes.ort-cargo-table-df",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "one != \"\" && l ~ (\"^[[:space:]]*\" DF) { df = 1 }",
+  "replace": "0 { df = 1 }",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a [dependencies.ort] table that says default-features = false is the chain path and must pass"
+ },
+ {
+  "id": "critical-fixes.ort-cargo-renamed-table",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "one != \"\" && l ~ (\"^[[:space:]]*package[[:space:]]*=[[:space:]]*\" O) { isort = 1 }",
+  "replace": "0 { isort = 1 }",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "[dependencies.onnx] package = \"ort\" is ort under another name"
+ },
+ {
+  "id": "critical-fixes.ort-cargo-renamed-inline",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": " || l ~ (\"[{,][[:space:]]*package[[:space:]]*=[[:space:]]*\" O))",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "onnx = { package = \"ort\", version = ... } is ort under another name"
+ },
+ {
+  "id": "critical-fixes.ort-cargo-dotted",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "for (n in dort) if (!(n in ddf)) print",
+  "replace": "for (n in dort) if (0) print",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "ort.version = ... is a dotted-key dependency table with the default features"
+ },
+ {
+  "id": "critical-fixes.ort-cargo-deps-only",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "deps && (l ~ (",
+  "replace": "(l ~ (",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "ort = [\"dep:ort\"] under [features] is a feature, not a dependency; only dependency tables decide default features"
+ },
+ {
+  "id": "critical-fixes.ort-cargo-header-comment",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "sub(/#.*/, \"\", h); ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a comment after [dependencies.ort] must not hide the table"
+ },
+ {
+  "id": "critical-fixes.ort-judge-verdict-count",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "  if [ \"${seen}\" -ne \"${#_F11_RULES[@]}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "every corpus verdict comes out of ONE awk run; a run that dies or prints nothing would otherwise pass every rule it was handed"
+ },
+ {
+  "id": "critical-fixes.ort-judge-deny-verdict",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "else if (F[1] == \"deny\") verdict(!n,",
+  "replace": "else if (F[1] == \"deny\") verdict(1,",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a deny rule is judged by its hit count; a verdict that ignores it passes every download, NuGet and apt line in the tree"
+ },
+ {
+  "id": "critical-fixes.ort-judge-path-scope",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "if ((PI != \"\" && FP[f] !~ PI) || (PX != \"\" && FP[f] ~ PX)) continue",
+  "replace": "if (PX != \"\" && FP[f] ~ PX) continue",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "a require rule counts the lines of ONE file; unscoped, 'calls it exactly once' counts every consumer's call together"
+ },
+ {
+  "id": "critical-fixes.ort-judge-exactly",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "verdict(F[9] ~ /\\+$/ ? n >= F[9] + 0 : n == F[9] + 0,",
+  "replace": "verdict(n >= F[9] + 0,",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "'1' means exactly once and only '1+' means at least once; read as a floor, a second, drifting G2 call passes"
+ },
+ {
+  "id": "critical-fixes.ort-judge-count-reaches-bash",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "print \"N\\t\" F[2] \"\\t\" (n + 0)",
+  "replace": "print \"N\\t\" F[2] \"\\t\" 1",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the GenAI build.py/--ort_home ratio is judged in bash from the counted lines; a constant count hides a build.py call that fetches ORT"
+ },
+ {
+  "id": "critical-fixes.ort-env-prefilter-names",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "if (t !~ N) next",
+  "replace": "if (t !~ \"ort_lib_path\") next",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the prefilter skips lines naming no ort-sys variable; it must use the whole name set, or every other variable's write is skipped unread"
+ },
+ {
+  "id": "critical-fixes.summary-reaches-exit",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "done\n\nsmoke_summary",
+  "replace": "done\n\necho \"=== Results: ${FAILURES} failure(s) ===\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "every row runs an EXTRACTED fix, so only the real-gate Cargo case reaches the gate's own summary; a gate that prints its FAILs and exits 0 is green in preflight"
+ },
+ {
+  "id": "critical-fixes.source-pattern-probe-runs",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "_critical_source_verdict \"$1\" \"$2\" quiet grep \"${@:3}\"",
+  "replace": "_critical_source_verdict \"$1\" \"$2\" quiet true \"${@:3}\"",
+  "test": "bash linux/scripts/tests/test-critical-source-pattern.sh",
+  "why": "a missing match, missing file and invalid expression must not produce a success verdict"
+ },
+ {
+  "id": "critical-fixes.source-pattern-failure-recorded",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "    fail \"${failure}\"",
+  "replace": "    pass \"${failure}\"",
+  "test": "bash linux/scripts/tests/test-critical-source-pattern.sh",
+  "why": "a failed source assertion must contribute to the shared failure count and a nonzero final summary"
+ },
+ {
+  "id": "critical-fixes.source-pattern-arguments",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "_critical_source_verdict \"$1\" \"$2\" quiet grep \"${@:3}\"",
+  "replace": "_critical_source_verdict \"$1\" \"$2\" quiet grep \"${@:3:2}\"",
+  "test": "bash linux/scripts/tests/test-critical-source-pattern.sh",
+  "why": "the selected grep mode, literal pattern and source path including spaces must reach the probe intact"
+ },
+ {
+  "id": "critical-fixes.all-patterns-probed",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "    grep \"$1\" -- \"$2\" \"$3\" || return $?",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-critical-source-pattern.sh",
+  "why": "compound success requires every grep clause to execute and match"
+ },
+ {
+  "id": "critical-fixes.all-patterns-short-circuit",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "    grep \"$1\" -- \"$2\" \"$3\" || return $?",
+  "replace": "    grep \"$1\" -- \"$2\" \"$3\" || :",
+  "test": "bash linux/scripts/tests/test-critical-source-pattern.sh",
+  "why": "a missing earlier clause must fail the compound and stop later probes"
+ },
+ {
+  "id": "critical-fixes.batch-retains-later-verdicts",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "    shift 5",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-critical-source-pattern.sh",
+  "why": "batched positive checks keep later verdicts observable after an earlier failure"
+ },
+ {
+  "id": "critical-fixes.quiet-probe-diagnostics",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "    \"$@\" 2>/dev/null || result=$?",
+  "replace": "    \"$@\" || result=$?",
+  "test": "bash linux/scripts/tests/test-critical-source-pattern.sh",
+  "why": "quiet source probes retain their stderr suppression while still recording the failure"
+ },
+ {
+  "id": "critical-fixes.corpus-record-path",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "    p = substr(line, 1, index(line, \":\") - 1)",
+  "replace": "    p = \"\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "both corpus consumers preserve the source path while sharing record parsing"
+ },
+ {
+  "id": "critical-fixes.corpus-record-case",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "    t = tolower(substr(rest, index(rest, \":\") + 1))",
+  "replace": "    t = substr(rest, index(rest, \":\") + 1)",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "both the rule judge and environment-write reader normalize source text before case-insensitive matching"
+ },
+ {
+  "id": "critical-fixes.cache-contract-invoked",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "quiet _critical_cache_launcher_contract \\\n        \"${ccsh}\"",
+  "replace": "quiet true \\\n        \"${ccsh}\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "The cross-build guard must invoke shared launcher verification and aggregate its failures."
+ },
+ {
+  "id": "critical-fixes.cache-companion-required",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "  grep -qE '^source .*compiler-cache-utils\\.sh.*\\|\\| return 1$' \"${module}\" || return 1",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "The shared selector dependency must remain required by the compiler module."
+ },
+ {
+  "id": "critical-fixes.cache-delegation-required",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "  grep -qE '^[[:space:]]*compiler_cache_guarded_launcher[[:space:]]' \"${module}\" || return 1",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "The compiler module must delegate selection to its shared owner."
+ },
+ {
+  "id": "critical-fixes.cache-selector-behavior",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "    [ \"$(compiler_cache_guarded_launcher \"${fixture}/local\")\" = \"${expected}\" ] || return 1",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "The extracted selector must reject unusable candidates, prefer its local executable and retain bare fallback."
+ },
+ {
+  "id": "critical-fixes.cache-rust-fallback",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "      [ \"${RUSTC_WRAPPER}\" = \"${expected}\" ] || return 1",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "Rust must retain the guarded choice or sccache when the resolver yields ccache or an empty value."
+ },
+ {
+  "id": "critical-fixes.native-gcc-env-torch-binding",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "-q '^native_gcc_system_paths ' \"${stv}\"",
+  "replace": "-q 'torch-missing' \"${stv}\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "fix6 checks the real Torch setter call rather than only a correct uncalled helper"
+ },
+ {
+  "id": "critical-fixes.native-gcc-env-torch-import",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "-q 'source /opt/scripts/core/native-gcc-system-paths.sh' \"${stv}\"",
+  "replace": "-q 'torch-missing' \"${stv}\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "fix6 rejects a missing Torch companion import"
+ },
+ {
+  "id": "critical-fixes.native-gcc-env-profile-import",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "-q '^\\. /opt/scripts/core/native-gcc-system-paths.sh' \"${swp}\"",
+  "replace": "-q 'native_gcc_system_paths /usr/include/' \"${swp}\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "fix6 rejects a generated profile with no setter import"
+ },
+ {
+  "id": "critical-fixes.amd64-v3-pin",
+  "target": "linux/scripts/verify-critical-fixes.sh",
+  "find": "-q 'X86_64_GCC_ARCH-x86-64-v3}' \"${gcc}\" ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the source pin must see a changed amd64 default"
+ }
+]

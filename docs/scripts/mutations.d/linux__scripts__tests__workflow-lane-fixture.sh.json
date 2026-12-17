@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.workflow-query-interpreter",
+  "target": "linux/scripts/tests/workflow-lane-fixture.sh",
+  "find": "read -r -a _WORKFLOW_PYTHON <<< \"${4//$'\\n'/ }\"",
+  "replace": "_WORKFLOW_PYTHON=(python3)",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "The shared query driver preserves multiword interpreter selection rather than silently using a different Python."
+ },
+ {
+  "id": "lib.workflow-input-field-completeness",
+  "target": "linux/scripts/tests/workflow-lane-fixture.sh",
+  "find": "    shift 2",
+  "replace": "    shift \"$#\"",
+  "test": "python3 docs/scripts/verify_mutations.py --only windows-lane.powershell-lint-defaults-off --jobs 1",
+  "why": "A weak field loop must be caught by the existing default-off mutation rather than silently omitting later assertions."
+ }
+]

@@ -1,0 +1,50 @@
+[
+ {
+  "id": "package.ort-stage-bundled-libraries",
+  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
+  "find": "    libraries+=(--library \"$library\")",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "Stage notices for the actual bundled ORT files only."
+ },
+ {
+  "id": "package.ort-archive-notices",
+  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
+  "find": "  for name in LICENSE ThirdPartyNotices.txt; do\n    rules+=(--require",
+  "replace": "  for name in LICENSE; do\n    rules+=(--require",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "Every archive must contain both original notice texts."
+ },
+ {
+  "id": "package.ort-appimage-notices",
+  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
+  "find": "  for name in LICENSE ThirdPartyNotices.txt; do\n    bash \"${_ORT_WHEEL_LICENSE_DIR}/verify-native-appimage-license.sh\"",
+  "replace": "  for name in LICENSE; do\n    bash \"${_ORT_WHEEL_LICENSE_DIR}/verify-native-appimage-license.sh\"",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "A native AppImage must contain both original notice texts."
+ },
+ {
+  "id": "package.ort-appimage-failure",
+  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
+  "find": "\"${prefix:+${prefix%/}/}licenses/onnxruntime/${name}\" \"${bundle}/licenses/onnxruntime/${name}\" || return $?",
+  "replace": "\"${prefix:+${prefix%/}/}licenses/onnxruntime/${name}\" \"${bundle}/licenses/onnxruntime/${name}\" || true",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "AppImage extraction or content failures remain fatal."
+ },
+ {
+  "id": "package.ort-appimage-root-prefix",
+  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
+  "find": "  [ \"$prefix\" != . ] || prefix=''",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "An AppImage whose payload is at the root must still check both safe paths."
+ },
+ {
+  "id": "packaging.ort-restore-wrapper-mode",
+  "target": "linux/scripts/06-packaging/ort-wheel-licenses.sh",
+  "find": "stage_ort_wheel_originals() { stage_ort_wheel_licenses \"$1\" --restore-unstripped; }",
+  "replace": "stage_ort_wheel_originals() { stage_ort_wheel_licenses \"$1\"; }",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "The shared original-byte API must actually restore the native core rather than only stage its matching notices."
+ }
+]

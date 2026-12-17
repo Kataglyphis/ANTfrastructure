@@ -1,0 +1,50 @@
+[
+ {
+  "id": "compiler-llvm-tools.sdk-profile-ancestry-count",
+  "target": "linux/scripts/local-proof/native_oci_layout.py",
+  "find": "    assert count == expected_count and count >= 12 and len(manifest['layers']) >= count\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-ancestry-layers",
+  "target": "linux/scripts/local-proof/native_oci_layout.py",
+  "find": "    assert manifest['layers'][:count] == parent_manifest['layers'], 'Base layer ancestry differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-ancestry-diffIDs",
+  "target": "linux/scripts/local-proof/native_oci_layout.py",
+  "find": "    assert config['rootfs']['diff_ids'][:count] == parent_config['rootfs']['diff_ids'], 'Base diffID ancestry differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-blob-algorithm",
+  "target": "linux/scripts/local-proof/native_oci_layout.py",
+  "find": "    assert algorithm == 'sha256' and re.fullmatch(r'[0-9a-f]{64}', value), 'Invalid blob digest'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-blob-regular",
+  "target": "linux/scripts/local-proof/native_oci_layout.py",
+  "find": "    assert path.is_file() and not path.is_symlink(), 'Missing regular blob'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-blob-SHA256",
+  "target": "linux/scripts/local-proof/native_oci_layout.py",
+  "find": "    assert path.stat().st_size == descriptor['size'] and sha(path) == value, 'Blob bytes differ from descriptor'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ }
+]

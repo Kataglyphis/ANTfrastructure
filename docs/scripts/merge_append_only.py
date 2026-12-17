@@ -130,9 +130,16 @@ def totals_masked(base: str, ours: str, theirs: str, marker: str) -> str | None:
 
 RESOLVERS = {
     "CHANGELOG.md": appended_text(any_text),
-    "docs/scripts/mutations.json": appended_text(entries_from_one_side),
     "docs/mutation-gate.md": totals_masked,
 }
+FRAGMENT_DIR = "docs/scripts/mutations.d/"
+
+
+def resolver(path: str) -> Callable[[str, str, str, str], str | None] | None:
+    """The resolver for a path; every mutation fragment shares one, since each is a JSON list of recipes."""
+    if path.startswith(FRAGMENT_DIR) and path.endswith(".json"):
+        return appended_text(entries_from_one_side)
+    return RESOLVERS.get(path)
 
 
 def main(argv: list[str]) -> int:
@@ -143,7 +150,7 @@ def main(argv: list[str]) -> int:
     if rc == 0:
         write(ours_path, text)
         return 0
-    resolve = RESOLVERS.get(path.replace(os.sep, "/"))
+    resolve = resolver(path.replace(os.sep, "/"))
     resolved = resolve(base, ours, theirs, marker) if resolve else None
     if resolved is None:
         write(ours_path, text)

@@ -1,0 +1,74 @@
+[
+ {
+  "id": "host.wsl-compact-room-needs-reserve",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "$needBytes = $holeBytes + $ReserveBytes",
+  "replace": "$needBytes = $holeBytes",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "clearing the sparse flag must leave the reserve free, not just fit the holes"
+ },
+ {
+  "id": "host.wsl-compact-room-guard-refuses",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "Ok = ($FreeBytes -ge $needBytes)",
+  "replace": "Ok = $true",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "the free-space guard must refuse a drive that cannot take the filled holes"
+ },
+ {
+  "id": "host.wsl-compact-native-stderr-is-output",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "    $ErrorActionPreference = 'Continue'\n    $output",
+  "replace": "    $output",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "wsl's stderr note must not stop a 5.1 run whose exit code is 0"
+ },
+ {
+  "id": "host.wsl-compact-native-exit-code-decides",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if ($exitCode -ne 0) { throw",
+  "replace": "if ($exitCode -lt 0) { throw",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "a native step with a non-zero exit code must fail the run"
+ },
+ {
+  "id": "host.wsl-compact-wait-has-deadline",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if ((Get-Date) -ge $deadline) { throw",
+  "replace": "if ($false) { throw",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "the WSL stop wait must give up at its deadline"
+ },
+ {
+  "id": "host.wsl-compact-running-counts-known-names",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "Where-Object { $Known -contains $_ })",
+  "replace": "Where-Object { $_ })",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "wsl's no-distro sentence must not count as a running distro"
+ },
+ {
+  "id": "host.wsl-compact-strips-long-path-prefix",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "$basePath = $basePath -replace '^\\\\\\\\\\?\\\\', ''",
+  "replace": "$basePath = $basePath",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "diskpart and Get-Item do not take the registry's long-path form"
+ },
+ {
+  "id": "host.wsl-compact-unknown-distro-refused",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if ($match.Count -ne 1) { throw",
+  "replace": "if ($match.Count -gt 1) { throw",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.WslDiskCompact.Tests.ps1 -ResultFile logs/code-quality/wsl-disk-compact-mutation.json",
+  "why": "an unknown distro must be refused, not resolved to nothing"
+ },
+ {
+  "id": "host.elevation-guard-compact-wsl-disk-wired",
+  "target": "windows/scripts/host/Compact-WslDisk.ps1",
+  "find": "if (-not $WhatIfPreference) { Assert-HostAdministrator -Message",
+  "replace": "if (-not $WhatIfPreference) { Write-Verbose -Message",
+  "test": "mkdir -p logs/code-quality && pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsHostElevation.Common.Tests.ps1 -ResultFile logs/code-quality/host-elevation-mutation.json",
+  "why": "the WSL compact must stay behind the shared elevation guard"
+ }
+]

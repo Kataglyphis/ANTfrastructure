@@ -39,24 +39,26 @@ preflight_python_require pre-commit || exit 1
 _PY="${PREFLIGHT_PYTHON}"
 
 _MUTATION_CAP="${PRECOMMIT_MUTATION_CAP:-16}"
-_MUTATION_MANIFEST="${PRECOMMIT_MUTATION_MANIFEST:-docs/scripts/mutations.json}"
+_MUTATION_MANIFEST="${PRECOMMIT_MUTATION_MANIFEST:-docs/scripts/mutations.d}"
 
 # <cap> <manifest> <file listing staged paths> -> "plan <run> <matched>" then the
-# ids to run: entries whose find sits on a staged changed line, newest first (the
-# manifest is appended to), cut to <cap>; 0 = uncapped. git passes no arguments to a
+# ids to run: entries whose find sits on a staged changed line, newest first (each
+# fragment is appended to), cut to <cap>; 0 = uncapped. git passes no arguments to a
 # pre-commit hook, so --print-mutation-plan is a test entry point only.
 # docs/mutation-gate.md#the-pre-commit-hooks-cost-budget
 _mutation_plan() {
   # A Windows python prints CRLF; a kept \r makes every id unknown to verify_mutations.py.
   # shellcheck disable=SC2086  # a multi-word PREFLIGHT_PYTHON is a command line
-  ${_PY} - "$1" "$2" "$3" "${_index}" <<'PY' | tr -d '\r'
-import json
+  ${_PY} - "$1" "$2" "$3" "${_index}" "${_hook_dir}/../../../docs/scripts" <<'PY' | tr -d '\r'
 import os
 import re
 import subprocess
 import sys
 
 cap, manifest, staged_list, index = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+sys.path.insert(0, sys.argv[5])
+from mutation_manifest import load
+
 # commit -a and commit <path> stage into a temporary index that only GIT_INDEX_FILE names
 env = dict(os.environ)
 if index:
@@ -102,8 +104,7 @@ def sampled(entry, sides):
 
 with open(staged_list, encoding="utf-8") as fh:
     staged = {line.strip() for line in fh if line.strip()}
-with open(manifest, encoding="utf-8") as fh:
-    entries = json.load(fh)
+entries = load(manifest)
 sides = {}
 matched = [e["id"] for e in entries if e["target"] in staged and sampled(e, sides)]
 matched.reverse()
@@ -221,7 +222,7 @@ fi
 # append to the manifest, and its quoted total once went stale while this hook
 # said OK (CI run 36022089345). The digits are rewritten by --update, never typed.
 _staged_dn="$(printf '%s\n' "${_staged_any}" \
-  | grep -E '^(docs/scripts/mutations\.json|linux/host-config/git-hooks/pre-commit|docs/code-quality-tooling\.md|docs/cross-build-verification\.md|AGENTS\.md)$' || true)"
+  | grep -E '^(docs/scripts/mutations\.d/.*|linux/host-config/git-hooks/pre-commit|docs/code-quality-tooling\.md|docs/cross-build-verification\.md|AGENTS\.md)$' || true)"
 if [ -n "${_staged_dn}" ]; then
   echo "pre-commit: derived doc numbers…"
   bash linux/scripts/tests/test-doc-numbers.sh >/dev/null 2>&1 || {

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "delete-guard.quote-aware-split",
+  "target": ".claude/hooks/guard-destructive-deletes.py",
+  "find": "    out, buf, quote = [], [], \"\"",
+  "replace": "    return re.split(r\"[;&|\\n]+\", text)\n    out, buf, quote = [], [], \"\"",
+  "test": "bash linux/scripts/tests/test-delete-guard.sh",
+  "why": "splitting through a quote misreads prose as a delete"
+ },
+ {
+  "id": "delete-guard.unexpected-json-errors-propagate",
+  "target": ".claude/hooks/guard-destructive-deletes.py",
+  "find": "    except json.JSONDecodeError:",
+  "replace": "    except Exception:",
+  "test": "bash linux/scripts/tests/test-delete-guard.sh",
+  "why": "invalid hook JSON stays non-blocking while unexpected parser failures remain visible"
+ }
+]

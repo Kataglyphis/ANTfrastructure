@@ -1,0 +1,50 @@
+[
+ {
+  "id": "windows-lane.download-user-agent-param",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "$wc = New-DownloadWebClient -UserAgent $UserAgent -Headers $Headers",
+  "replace": "$wc = New-DownloadWebClient -UserAgent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' -Headers $Headers",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Shared.DownloadUserAgent.Tests.ps1",
+  "why": "-UserAgent is accepted and ignored, so SourceForge still serves its HTML page"
+ },
+ {
+  "id": "windows-lane.download-user-agent-header",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "$wc.Headers.Add('User-Agent', $UserAgent)",
+  "replace": "$wc.Headers.Add('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Shared.DownloadUserAgent.Tests.ps1",
+  "why": "the WebClient always sends the browser agent, whatever the caller asked for"
+ },
+ {
+  "id": "windows-lane.download-user-agent-default",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "[ValidateNotNullOrEmpty()][string]$UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'",
+  "replace": "[ValidateNotNullOrEmpty()][string]$UserAgent = 'kataglyphis-build'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Shared.DownloadUserAgent.Tests.ps1",
+  "why": "every other download loses the browser agent the CDNs that sniff it expect"
+ },
+ {
+  "id": "windows-lane.openssl-pin-takes-any-sha",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "if ($row[2] -notmatch '^[0-9a-fA-F]{64}$')",
+  "replace": "if ($row[2] -notmatch '^[0-9a-fA-F]+$')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "a truncated SHA256 pins nothing yet looks pinned"
+ },
+ {
+  "id": "lib.native-marker-check-needs-marker",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "if ($code -ne 0 -or -not ($output -match $Pattern)) {",
+  "replace": "if ($code -ne 0) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.NativeMarkerCheck.Tests.ps1 -ResultFile logs/code-quality/native-marker-check-mutation.json",
+  "why": "a device or wheel smoke that exits 0 without its marker line proved nothing and must still fail"
+ },
+ {
+  "id": "lib.native-marker-check-needs-exit",
+  "target": "windows/scripts/modules/WindowsScripts.Shared.psm1",
+  "find": "if ($code -ne 0 -or -not ($output -match $Pattern)) {",
+  "replace": "if (-not ($output -match $Pattern)) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Shared.NativeMarkerCheck.Tests.ps1 -ResultFile logs/code-quality/native-marker-check-mutation.json",
+  "why": "a marker printed before a crash must not pass a run that exited non-zero"
+ }
+]

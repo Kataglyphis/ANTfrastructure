@@ -1,0 +1,10 @@
+[
+ {
+  "id": "probe.opencv-android-version-pin-required",
+  "target": "linux/scripts/03-media/build/opencv/android/build-android.sh",
+  "find": "OPENCV_VERSION=\"${OPENCV_VERSION:-${1:?OPENCV_VERSION not forwarded",
+  "replace": "OPENCV_VERSION=\"${OPENCV_VERSION:-${1:-5.0.0}}\" #${1:?OPENCV_VERSION not forwarded",
+  "test": "bash linux/scripts/tests/test-opencv-version-pin.sh",
+  "why": "the Android OpenCV built a literal 5.0.0 whatever versions.env said, because the stage never received the pin"
+ }
+]

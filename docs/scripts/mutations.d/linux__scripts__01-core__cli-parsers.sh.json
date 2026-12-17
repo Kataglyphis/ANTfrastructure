@@ -1,0 +1,66 @@
+[
+ {
+  "id": "probe.cli-common-global",
+  "target": "linux/scripts/01-core/cli-parsers.sh",
+  "find": "_parse_global_flags \"$5\" \"$6\" || _pcbf_rc=$?",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-cli-parsers.sh",
+  "why": "both public parsers must preserve dry-run and parallelism flags and their consumed argument counts"
+ },
+ {
+  "id": "probe.cli-common-mirror",
+  "target": "linux/scripts/01-core/cli-parsers.sh",
+  "find": "_parse_mirror_flags \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" || _pcbf_rc=$?",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-cli-parsers.sh",
+  "why": "mirror enablement and the selected URL must reach both parser callers without changing the other URL"
+ },
+ {
+  "id": "probe.cli-common-arches",
+  "target": "linux/scripts/01-core/cli-parsers.sh",
+  "find": "--target-arches|--architectures) _pcbf_arches=\"$6\"; return 2 ;;",
+  "replace": "--target-arches|--architectures) _pcbf_arches=\"$6\"; return 1 ;;",
+  "test": "bash linux/scripts/tests/test-cli-parsers.sh",
+  "why": "architecture aliases consume a value so the dispatcher can reject missing or swallowed values"
+ },
+ {
+  "id": "probe.cli-common-help",
+  "target": "linux/scripts/01-core/cli-parsers.sh",
+  "find": "-h|--help) return 255 ;;",
+  "replace": "-h|--help) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-cli-parsers.sh",
+  "why": "help must propagate the special return code instead of looking like an unknown flag"
+ },
+ {
+  "id": "probe.cli-named-assignment",
+  "target": "linux/scripts/01-core/cli-parsers.sh",
+  "find": "    _pnbf_value=\"$6\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-cli-parsers.sh",
+  "why": "every named project flag writes its designated caller variable, including raw empty and option-shaped values"
+ },
+ {
+  "id": "probe.cli-named-consumption",
+  "target": "linux/scripts/01-core/cli-parsers.sh",
+  "find": "    _pnbf_value=\"$6\"\n    return 2",
+  "replace": "    _pnbf_value=\"$6\"\n    return 1",
+  "test": "bash linux/scripts/tests/test-cli-parsers.sh",
+  "why": "named value options consume two arguments so dispatcher validation rejects empty and swallowed values"
+ },
+ {
+  "id": "probe.cli-empty-unknown",
+  "target": "linux/scripts/01-core/cli-parsers.sh",
+  "find": "  [ -n \"$5\" ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-cli-parsers.sh",
+  "why": "empty arguments remain quiet unknown inputs rather than becoming invalid associative subscripts"
+ },
+ {
+  "id": "probe.cli-runtime-wrapper-alias",
+  "target": "linux/scripts/01-core/cli-parsers.sh",
+  "find": "[--torch-dockerfile]=\"$6\"",
+  "replace": "[--torch-dockerfile]=\"$5\"",
+  "test": "bash linux/scripts/tests/test-cli-parsers.sh",
+  "why": "the legacy torch Dockerfile alias writes the wrapper destination and leaves the package destination alone"
+ }
+]

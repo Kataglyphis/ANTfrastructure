@@ -1,0 +1,138 @@
+[
+ {
+  "id": "doc-dupes.over-threshold-fails",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "if 1 < len(holders) <= MAX_OWNERS:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "a passage shared by two pages must be counted, or the gate reports every tree clean"
+ },
+ {
+  "id": "doc-dupes.owner-cutoff",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "        if 1 < len(holders) <= MAX_OWNERS:",
+  "replace": "        if 1 < len(holders):",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "a phrase held by more paragraphs than MAX_OWNERS is shared vocabulary; without the cutoff the gate reports every stock sentence as a copy"
+ },
+ {
+  "id": "doc-dupes.badge-block-not-prose",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "        if fence or block or line",
+  "replace": "        if fence or line",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "the generated badge block is markup, never a copied passage"
+ },
+ {
+  "id": "doc-dupes.word-floor",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "            if len(words) < MIN_WORDS:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "a paragraph too short to carry a shingle must never be indexed, or the scanned count stops meaning what it says"
+ },
+ {
+  "id": "doc-dupes.stale-row-fails",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "    if not stale:\n        return 0",
+  "replace": "    if True:\n        return 0",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "an allow row whose overlap is gone must fail; a silent stale row is cover for the next copy"
+ },
+ {
+  "id": "doc-dupes.report-lists-allowed",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "    for n, a, b, why in allowed:\n        print(f\"  allowed {n:4d}",
+  "replace": "    for n, a, b, why in []:\n        print(f\"  allowed {n:4d}",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "--report exists to show the allowed pairs and their reasons; a report that lists none is a blank page that still exits 0"
+ },
+ {
+  "id": "doc-dupes.root-argument-is-the-tree",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "        REPO_ROOT = Path(gate_scope.resolve_root(args.root, str(HUB_ROOT)))",
+  "replace": "        REPO_ROOT = HUB_ROOT",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "the argument is the only thing that puts a consumer's tree in front of this gate; ignoring it grades ANTfrastructure -- which is clean and frozen -- and reports that verdict as the consumer's, which is a green run over a tree nobody looked at"
+ },
+ {
+  "id": "doc-dupes.badges-are-not-prose",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "        if fence or block or line.startswith((\"|\", \"#\", \"<!--\", \"-->\", \"[![\", \"![\")):",
+  "replace": "        if fence or block or line.startswith((\"|\", \"#\", \"<!--\", \"-->\")):",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "every family README opens with a badge row of the same URL shape; read as prose it makes every consumer restate the hub's README"
+ },
+ {
+  "id": "doc-dupes.hub-pairs-cross-side-only",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "        if n <= threshold or a[0].startswith(HUB_TAG) == b[0].startswith(HUB_TAG):",
+  "replace": "        if n <= threshold:",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "--against-hub judges consumer <-> hub pairs only; counting two consumer pages, or two hub pages, against each other reports what the plain mode already owns"
+ },
+ {
+  "id": "doc-dupes.hub-off-until-seeded",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "    if not seeded:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "a consumer that has not seeded doc-dupes-hub.allow is reported, not failed; without the switch the first pin bump reds every consumer at once"
+ },
+ {
+  "id": "doc-dupes.hub-finding-fails",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "        _print_findings(findings, texts, HUB_ADVICE)\n        return 1",
+  "replace": "        _print_findings(findings, texts, HUB_ADVICE)\n        return 0",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "a seeded consumer restating a hub page must fail; printing the copy and exiting 0 is a gate that cannot go red"
+ },
+ {
+  "id": "doc-dupes.hub-budget-under-root",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "    ALLOW_FILE = REPO_ROOT / HUB_ALLOW_NAME",
+  "replace": "    ALLOW_FILE = HUB_ROOT / HUB_ALLOW_NAME",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "the budget is the consumer's, in its own diff; read from the hub, no consumer could ever seed or budget the gate"
+ },
+ {
+  "id": "doc-dupes.hub-stale-row-fails",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "    if _print_bookkeeping(sorted(set(allow) - used)):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "a budget row whose overlap is gone must fail, or it covers the next copy of the same pair"
+ },
+ {
+  "id": "doc-dupes.hub-root-refused",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "        return gate_scope.die(gate_scope.ScopeError(\"--against-hub grades a consumer's --root; the hub is its own reference\"))",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "the hub graded against itself pairs every page with its own copy; a run without --root must stop, not report"
+ },
+ {
+  "id": "doc-dupes.hub-off-skips-the-scan",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "    if not seeded and not args.report:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "an unseeded consumer must not need the hub's git: run-lint-gates.sh reaches this step in the git-less mutation mirror, where listing the hub's pages exits 2"
+ },
+ {
+  "id": "doc-dupes.same-page-pairs",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "                shared[(a, b)] += 1",
+  "replace": "                shared[(a, b)] += a[0] != b[0]",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "a passage stated twice on one page has two owners as surely as one copied to a second page"
+ },
+ {
+  "id": "doc-dupes.self-pair-allow-key",
+  "target": "docs/scripts/verify_doc_dupes.py",
+  "find": "        key = frozenset((a[0], b[0]))",
+  "replace": "        key = (a[0], b[0])",
+  "test": "bash linux/scripts/tests/test-doc-dupes.sh",
+  "why": "a budget row names a same-page pair with the page twice, which folds to a one-path key; the lookup must fold the same way"
+ }
+]

@@ -1,0 +1,154 @@
+[
+ {
+  "id": "lib.compiler-cache-guarded-fixture",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "      printf '%s' \"${_scl}\"",
+  "replace": "      printf '%s' sccache",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "Shared fixtures retain configured extension isolation, all roots, caller arrays, guarded launchers and parent-shell address exports."
+ },
+ {
+  "id": "lib.cache-utils-off-spellings",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "    False) [ \"${2:-}\" != tool ] ;;\n    0|false|FALSE|no|NO|off|OFF) return 0 ;;",
+  "replace": "    false) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-compiler-cache-policy.sh",
+  "why": "all previous off spellings disable cache and linker configuration while empty and unknown values retain their enabled policy"
+ },
+ {
+  "id": "lib.cache-utils-guarded-launcher",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "    *sccache*)",
+  "replace": "    sccache)",
+  "test": "bash linux/scripts/tests/test-compiler-cache-policy.sh",
+  "why": "a guarded sccache launcher path must select sccache statistics rather than ccache output"
+ },
+ {
+  "id": "lib.cache-utils-filter-argument",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "grep -E \"$2\"",
+  "replace": "cat",
+  "test": "bash linux/scripts/tests/test-compiler-cache-policy.sh",
+  "why": "media and GCC retain their distinct statistic row filters"
+ },
+ {
+  "id": "lib.cache-utils-best-effort-status",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "    *sccache*) sccache --show-stats 2>/dev/null | grep -E \"$2\" || true ;;",
+  "replace": "    *sccache*) sccache --show-stats 2>/dev/null | grep -E \"$2\" ;;",
+  "test": "bash linux/scripts/tests/test-compiler-cache-policy.sh",
+  "why": "phase statistics remain advisory when a cache command fails under pipefail"
+ },
+ {
+  "id": "lib.cache-utils-tool-diagnostics",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "sccache --show-stats 2>/dev/null |",
+  "replace": "sccache --show-stats |",
+  "test": "bash linux/scripts/tests/test-compiler-cache-policy.sh",
+  "why": "raw cache diagnostics remain suppressed while selected human statistics retain the caller stream"
+ },
+ {
+  "id": "lib.cache-utils-side-effect-free",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "_flag_disabled() {",
+  "replace": "export CCACHE_DIR=/unexpected-cache-default\n_flag_disabled() {",
+  "test": "bash linux/scripts/tests/test-compiler-cache-policy.sh",
+  "why": "sourcing shared predicates into the CMake leaf must not initialize or export cache defaults"
+ },
+ {
+  "id": "lib.cache-readiness-health-required",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "  sccache --show-stats >/dev/null 2>&1\n}",
+  "replace": "  return 0\n}",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "A started or stale server must answer stats before the compiler launcher is selected."
+ },
+ {
+  "id": "lib.cache-readiness-stats-quiet",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "  sccache --show-stats >/dev/null 2>&1\n}",
+  "replace": "  sccache --show-stats\n}",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "Health-probe output must not contaminate launcher stdout or diagnostics."
+ },
+ {
+  "id": "lib.cache-readiness-hook-policy",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "  if [ \"$1\" = hook ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "Compiler cache initialization retains its configured S3 startup hook."
+ },
+ {
+  "id": "lib.cache-readiness-start-best-effort",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "  else\n    sccache --start-server >/dev/null 2>&1 || true",
+  "replace": "  else\n    sccache --start-server >/dev/null 2>&1 || return $?",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "A failed start request may still have a healthy running server and must reach the health check."
+ },
+ {
+  "id": "lib.layer-order-cache-utility-leaf",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "# shellcheck shell=bash",
+  "replace": "# shellcheck shell=bash\nsource /opt/scripts/core/common.sh",
+  "test": "bash linux/scripts/tests/test-layer-order.sh",
+  "why": "Classifying the utility as L0 must reject a future higher-layer dependency instead of exempting the utility from source-graph checks."
+ },
+ {
+  "id": "lib.compiler-tool-toggle-titlecase-policy",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "_flag_disabled \"${2:-true}\" tool",
+  "replace": "_flag_disabled \"${2:-true}\"",
+  "test": "bash linux/scripts/tests/test-compiler-tool-toggles.sh",
+  "why": "Tool checks historically accept False while default cache setup disables it."
+ },
+ {
+  "id": "lib.compiler-tool-toggle-missing-tool",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "if command -v \"$1\" >/dev/null 2>&1; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-compiler-tool-toggles.sh",
+  "why": "Missing optional tools must not enable linker or cache arguments."
+ },
+ {
+  "id": "lib.compiler-tool-toggle-tool-diagnostics",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "if command -v \"$1\" >/dev/null 2>&1; then",
+  "replace": "if command -v \"$1\"; then",
+  "test": "bash linux/scripts/tests/test-compiler-tool-toggles.sh",
+  "why": "Optional tool availability must suppress both lookup streams."
+ },
+ {
+  "id": "lib.compiler-tool-toggle-availability-status",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "    status=$?\n  fi\n  return \"$status\"",
+  "replace": "    status=1\n  fi\n  return \"$status\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache-policy.sh",
+  "why": "Raw command availability failures remain observable to direct helper callers."
+ },
+ {
+  "id": "lib.lld-literal-false-exact-spelling",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "      literal-false) if [ \"${2:-true}\" = false ]; then status=1; fi ;;",
+  "replace": "      literal-false) if [ \"${2:-true}\" = FALSE ]; then status=1; fi ;;",
+  "test": "bash linux/scripts/tests/test-lld-literal-false-policy.sh",
+  "why": "The literal false policy remains case-sensitive and does not normalize other spellings."
+ },
+ {
+  "id": "lib.lld-literal-false-lookup-first",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "compiler_tool_enabled() {\n  local status=0",
+  "replace": "compiler_tool_enabled() {\n  local status=0\n  if [ \"${3:-}\" = literal-false ] && [ \"${2:-true}\" = false ]; then return 1; fi",
+  "test": "bash linux/scripts/tests/test-lld-literal-false-policy.sh",
+  "why": "A failed lookup status is retained even for false, and the probe must happen before evaluating the flag."
+ },
+ {
+  "id": "lib.lld-literal-false-raw-status",
+  "target": "linux/scripts/01-core/compiler-cache-utils.sh",
+  "find": "    status=$?\n  fi\n  return \"$status\"",
+  "replace": "    status=1\n  fi\n  return \"$status\"",
+  "test": "bash linux/scripts/tests/test-lld-literal-false-policy.sh",
+  "why": "Optional-tool lookup statuses7 and127 must not be collapsed into a flag refusal1."
+ }
+]

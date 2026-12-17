@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.proof-source-download-status",
+  "target": "linux/scripts/source_ci/fetch.py",
+  "find": "capture_output=True, check=True, timeout=60",
+  "replace": "capture_output=True, check=False, timeout=60",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "a failed raw HTTP response cannot become preserved log bytes"
+ }
+]

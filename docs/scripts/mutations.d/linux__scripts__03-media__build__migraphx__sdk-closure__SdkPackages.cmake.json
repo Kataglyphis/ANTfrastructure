@@ -1,0 +1,58 @@
+[
+ {
+  "id": "lib.mgx-sdk-rocmlir",
+  "target": "linux/scripts/03-media/build/migraphx/sdk-closure/SdkPackages.cmake",
+  "find": "\"rocMLIR@1.0.0\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "The independently required rocMLIR package is never replaced by ordinary MLIR metadata."
+ },
+ {
+  "id": "lib.mgx-sdk-ck-host",
+  "target": "linux/scripts/03-media/build/migraphx/sdk-closure/SdkPackages.cmake",
+  "find": "\"composable_kernel_host@1.0.0\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "Composable-kernel host codegen stays mandatory for the selected GPU configuration."
+ },
+ {
+  "id": "lib.mgx-sdk-version",
+  "target": "linux/scripts/03-media/build/migraphx/sdk-closure/SdkPackages.cmake",
+  "find": "find_package(\n      ${mgx_package}\n      \"${mgx_version}\"\n      QUIET\n      CONFIG)",
+  "replace": "find_package(\n      ${mgx_package}\n      \n      QUIET\n      CONFIG)",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "Both versioned development packages satisfy their requested minimum."
+ },
+ {
+  "id": "lib.mgx-sdk-found-fact",
+  "target": "linux/scripts/03-media/build/migraphx/sdk-closure/SdkPackages.cmake",
+  "find": "if(mgx_found)",
+  "replace": "if(TRUE)",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "A missing or rejected package cannot be reported found."
+ },
+ {
+  "id": "lib.mgx-sdk-missing-list",
+  "target": "linux/scripts/03-media/build/migraphx/sdk-closure/SdkPackages.cmake",
+  "find": "list(APPEND missing \"${dependency}\")",
+  "replace": "message(STATUS \"missing aggregate mutation\")",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "Missing identities reach the failing aggregate."
+ },
+ {
+  "id": "lib.mgx-sdk-fatal",
+  "target": "linux/scripts/03-media/build/migraphx/sdk-closure/SdkPackages.cmake",
+  "find": "message(FATAL_ERROR \"MIGraphX SDK development packages missing: ${diagnostic}\")",
+  "replace": "message(STATUS \"MIGraphX SDK development packages missing: ${diagnostic}\")",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "Incomplete SDK resolution retains a failing CMake result."
+ },
+ {
+  "id": "lib.mgx-sdk-namespace",
+  "target": "linux/scripts/03-media/build/migraphx/sdk-closure/SdkPackages.cmake",
+  "find": "function(migraphx_sdk_find mgx_package mgx_version)\n  if(NOT\n     \"${mgx_version}\"\n     STREQUAL\n     \"\")\n    find_package(\n      ${mgx_package}\n      \"${mgx_version}\"\n      QUIET\n      CONFIG)\n  else()\n    find_package(${mgx_package} QUIET CONFIG)\n  endif()\n  set(mgx_found\n      \"${${mgx_package}_FOUND}\"\n      PARENT_SCOPE)\nendfunction()",
+  "replace": "macro(migraphx_sdk_find mgx_package mgx_version)\n  if(NOT\n     \"${mgx_version}\"\n     STREQUAL\n     \"\")\n    find_package(\n      ${mgx_package}\n      \"${mgx_version}\"\n      QUIET\n      CONFIG)\n  else()\n    find_package(${mgx_package} QUIET CONFIG)\n  endif()\n  set(mgx_found\n      \"${${mgx_package}_FOUND}\"\n     )\nendmacro()",
+  "test": "python3 linux/scripts/tests/migraphx_sdk_closure_tests.py MigraphxSDKClosureTests.test_provider_variables_cannot_erase_an_earlier_missing_fact",
+  "why": "A provider config cannot erase a previous missing-package fact from the caller."
+ }
+]

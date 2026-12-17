@@ -1,0 +1,26 @@
+[
+ {
+  "id": "rocm-stack.windows-ort-webgpu-check-registration-unchecked",
+  "target": "windows/scripts/build/rocm-checks/OrtWebGpu.ps1",
+  "find": "    if ($reg) { return \"${tag}: $reg\" }",
+  "replace": "    if ($false) { return \"${tag}: $reg\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.OrtWebGpu.Check.Tests.ps1",
+  "why": "the smoke gate would pass a rocm image whose ORT lacks the WebGPU plugin"
+ },
+ {
+  "id": "rocm-stack.windows-ort-webgpu-deviceless-anywhere",
+  "target": "windows/scripts/build/rocm-checks/OrtWebGpu.ps1",
+  "find": "    $deviceless = \"$($Report['devices'])\" -ceq '0'",
+  "replace": "    $deviceless = $true",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.OrtWebGpu.Check.Tests.ps1",
+  "why": "a session that found a device but failed would pass as device-less"
+ },
+ {
+  "id": "rocm-stack.windows-ort-webgpu-deviceless-genai-any",
+  "target": "windows/scripts/build/rocm-checks/OrtWebGpu.ps1",
+  "find": "$Outcome.Contains('WebGPU execution provider is not supported in this build')",
+  "replace": "$Outcome.Contains('execution provider is not supported in this build')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.OrtWebGpu.Check.Tests.ps1",
+  "why": "another EP's refusal would pass as the WebGPU device-less fallback"
+ }
+]

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.ghcr-version-tag-lookup",
+  "target": "linux/host-config/ghcr_metadata.py",
+  "find": "    return version.get(\"metadata\", {}).get(\"container\", {}).get(\"tags\", [])",
+  "replace": "    return []",
+  "test": "bash linux/scripts/tests/test-ghcr-prune-keepset.sh",
+  "why": "tagged inventory versions must remain visible to the keep-set and minimum-tag sanity gate"
+ },
+ {
+  "id": "lib.ghcr-inventory-tag-column",
+  "target": "linux/host-config/ghcr_metadata.py",
+  "find": "            tags = \",\".join(version_tags(version))",
+  "replace": "            tags = \"\"",
+  "test": "bash linux/scripts/tests/test-ghcr-prune-keepset.sh",
+  "why": "the shared inventory renderer preserves every tag and alias in the TSV column"
+ },
+ {
+  "id": "lib.ghcr-current-tag-count",
+  "target": "linux/host-config/ghcr_metadata.py",
+  "find": "        print(len(version_tags(payload)))",
+  "replace": "        print(0)",
+  "test": "bash linux/scripts/tests/test-ghcr-prune-keepset.sh",
+  "why": "the immediate pre-delete reread must skip a version that gained a tag after inventory"
+ }
+]

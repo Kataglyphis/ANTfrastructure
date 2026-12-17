@@ -1,0 +1,10 @@
+[
+ {
+  "id": "windows-lane.result-file-parent",
+  "target": "windows/scripts/tests/Invoke-Tests.ps1",
+  "find": "    if ($resultParent) { $null = New-Item -ItemType Directory -Force -Path $resultParent -ErrorAction Stop }",
+  "replace": "    $null = $resultParent",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Runner.ResultFile.Tests.ps1 -ResultFile logs/code-quality/result-file-mutation.json",
+  "why": "An isolated mutation mirror must create the requested result parent before writing the real tally."
+ }
+]

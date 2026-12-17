@@ -9,9 +9,13 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from proof_commands import command_bytes
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import load_source
 
 
 def checked(command: list[str]) -> str:
@@ -46,7 +50,7 @@ def launch(args: argparse.Namespace) -> None:
     git(source, "add", "--", *args.paths)
     paths = set(git(source, "diff", "--cached", "--name-only").splitlines())
     assert paths == set(args.paths) and not git(source, "diff", "--name-only").strip()
-    recipes = json.loads((source / "docs/scripts/mutations.json").read_text())
+    recipes = load_source(str(source))
     assert not any(row["target"] in paths for row in recipes), "Use the regular mutation sealer when staged recipes exist"
     cache = Path.home() / ".cache" / args.unit.removesuffix(".service")
     assert not cache.exists() and not any((parent / ".git").exists() for parent in (cache, *cache.parents))

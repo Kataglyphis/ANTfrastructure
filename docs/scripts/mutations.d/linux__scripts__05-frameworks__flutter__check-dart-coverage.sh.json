@@ -1,0 +1,18 @@
+[
+ {
+  "id": "dart-coverage.floor-compare",
+  "target": "linux/scripts/05-frameworks/flutter/check-dart-coverage.sh",
+  "find": "    if (pct < min) {",
+  "replace": "    if (pct < min - 1) {",
+  "test": "bash linux/scripts/tests/test-check-dart-coverage.sh",
+  "why": "one point under the floor must fail"
+ },
+ {
+  "id": "dart-coverage.exclude-ignored",
+  "target": "linux/scripts/05-frameworks/flutter/check-dart-coverage.sh",
+  "find": "if (skip[i] != \"\" && index(file, skip[i]) == 1) own = 0",
+  "replace": "if (0) own = 0",
+  "test": "bash linux/scripts/tests/test-check-dart-coverage.sh",
+  "why": "generated trees must stay out of the count"
+ }
+]

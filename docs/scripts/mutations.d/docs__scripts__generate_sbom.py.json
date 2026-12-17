@@ -1,0 +1,42 @@
+[
+ {
+  "id": "sbom.check-fails-when-stale",
+  "target": "docs/scripts/generate_sbom.py",
+  "find": "    print(\"Curated SBOM is out of date.\", file=sys.stderr)\n    print(\"Run: python docs/scripts/generate_sbom.py --write\", file=sys.stderr)\n    return 1",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-curated-sbom.sh",
+  "why": "the published corresponding-source record is only as good as the check that it matches the tree it claims to describe"
+ },
+ {
+  "id": "sbom.check-is-byte-equality",
+  "target": "docs/scripts/generate_sbom.py",
+  "find": "    if OUT_FILE.exists() and OUT_FILE.read_text(encoding=\"utf-8\") == content:",
+  "replace": "    if OUT_FILE.exists():",
+  "test": "bash linux/scripts/tests/test-curated-sbom.sh",
+  "why": "existence is not currency: a committed document edited by hand would pass a check that only asks whether the file is there"
+ },
+ {
+  "id": "sbom.timestamp-is-frozen",
+  "target": "docs/scripts/generate_sbom.py",
+  "find": "            \"created\": \"1970-01-01T00:00:00Z\",",
+  "replace": "            \"created\": __import__(\"datetime\").datetime.now().isoformat() + \"Z\",",
+  "test": "bash linux/scripts/tests/test-curated-sbom.sh",
+  "why": "a wall-clock stamp makes --check fail on every run, and a gate that is always red is a gate that gets switched off"
+ },
+ {
+  "id": "sbom.stdout-writes-nothing",
+  "target": "docs/scripts/generate_sbom.py",
+  "find": "        sys.stdout.buffer.write(content.encode(\"utf-8\"))\n        return 0",
+  "replace": "        sys.stdout.buffer.write(content.encode(\"utf-8\"))\n        OUT_DIR.mkdir(parents=True, exist_ok=True)\n        OUT_FILE.write_text(content, encoding=\"utf-8\", newline=\"\\n\")\n        return 0",
+  "test": "bash linux/scripts/tests/test-curated-sbom.sh",
+  "why": "--stdout is the read-only mode; writing from it would make the check pass by rewriting the thing it was about to compare"
+ },
+ {
+  "id": "sbom.tracks-versions-env",
+  "target": "docs/scripts/generate_sbom.py",
+  "find": "    content = render(build_document(parse_versions_env()))",
+  "replace": "    content = render(build_document({}))",
+  "test": "bash linux/scripts/tests/test-curated-sbom.sh",
+  "why": "the curated half exists to name the source-built versions; a document that ignores versions.env drifts silently from the image it describes"
+ }
+]

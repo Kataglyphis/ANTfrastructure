@@ -1,0 +1,18 @@
+[
+ {
+  "id": "advert-keys.unprobed-row",
+  "target": "linux/scripts/verify_advertised_keys.py",
+  "find": "    if new_unprobed:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-advertised-keys.sh",
+  "why": "a table row with no ADV probe can only SKIP"
+ },
+ {
+  "id": "advert-keys.healed-baseline",
+  "target": "linux/scripts/verify_advertised_keys.py",
+  "find": "    if healed:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-advertised-keys.sh",
+  "why": "a probed key must leave the frozen baseline"
+ }
+]

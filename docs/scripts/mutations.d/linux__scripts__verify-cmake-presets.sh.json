@@ -1,0 +1,42 @@
+[
+ {
+  "id": "cmake-presets.gate-visible-refused",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "$bad.Add(\"$line is visible; a base holds hidden presets only\")",
+  "replace": "$null = \"$line\"",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a visible preset in the base would appear in every consumer's preset list, so the gate must refuse it"
+ },
+ {
+  "id": "cmake-presets.gate-prefix-refused",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "if (-not $name.StartsWith(\"kataglyphis-\", [StringComparison]::Ordinal))",
+  "replace": "if ($false)",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a base name outside kataglyphis- can collide with a consumer's own preset, which CMake refuses as a duplicate"
+ },
+ {
+  "id": "cmake-presets.gate-issues-reported",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "foreach ($issue in @(Get-CMakePresetIssue -Graph $graph))",
+  "replace": "foreach ($issue in @())",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a missing or cyclic parent in the base breaks every consumer preset that inherits it"
+ },
+ {
+  "id": "cmake-presets.gate-exit-code",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "if ($bad.Count -gt 0) { exit 1 }",
+  "replace": "if ($bad.Count -lt 0) { exit 1 }",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "a finding printed but not turned into the exit code passes preflight"
+ },
+ {
+  "id": "cmake-presets.gate-no-pwsh-refused",
+  "target": "linux/scripts/verify-cmake-presets.sh",
+  "find": "  exit 2\nfi\n[ -f",
+  "replace": "  exit 0\nfi\n[ -f",
+  "test": "bash linux/scripts/tests/test-cmake-presets-gate.sh",
+  "why": "without pwsh the gate checks nothing, so it must fail rather than pass"
+ }
+]

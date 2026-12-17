@@ -1,0 +1,362 @@
+[
+ {
+  "id": "ort-census.foreign",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  if [ -n \"${foreign}\" ]; then printf 'FOREIGN",
+  "replace": "  if false; then printf 'FOREIGN",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a foreign build root must be FOREIGN"
+ },
+ {
+  "id": "ort-census.stale",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  elif [ \"${chain}\" = 1 ]; then printf 'STALE",
+  "replace": "  elif false; then printf 'STALE",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a chain-rooted non-chain copy must be STALE"
+ },
+ {
+  "id": "ort-census.relative",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  elif [ \"${relative}\" = 1 ]; then printf 'FOREIGN",
+  "replace": "  elif false; then printf 'FOREIGN",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "remapped source paths are not the chain"
+ },
+ {
+  "id": "ort-census.unproven",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  else printf 'UNPROVEN\\t%s\\tan ORT-named",
+  "replace": "  else : 'UNPROVEN\\t%s\\tan ORT-named",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an unfingerprinted foreign ORT name must fail"
+ },
+ {
+  "id": "ort-census.unread",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "      UNREAD) printf 'UNPROVEN",
+  "replace": "      UNREAD) : 'UNPROVEN",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an unreadable ORT file is not a clean one"
+ },
+ {
+  "id": "ort-census.elsewhere",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  _ort_under \"${2%%!*}\" \"${_ORTC_ALLOW[@]}\" || printf 'ELSEWHERE",
+  "replace": "  true || printf 'ELSEWHERE",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a chain copy outside its homes must fail"
+ },
+ {
+  "id": "ort-census.unregistered",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "      USE) if [ \"${b}\" = \"-\" ] && [ -z \"${_ORTC_REF[${e}]:-}\" ]; then",
+  "replace": "      USE) if false; then",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an ORT user outside the contract must fail"
+ },
+ {
+  "id": "ort-census.stamp-armed",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "      STAMP) if [ \"$2\" = 1 ]; then _ort_stamp_verdict",
+  "replace": "      STAMP) if false; then _ort_stamp_verdict",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an armed STAMP arm must grade the stamps"
+ },
+ {
+  "id": "ort-census.stamp-core",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "[ -z \"${_ORTC_CORE[${s}]:-}\" ] || return 0",
+  "replace": "return 0",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a stamp must name THIS chain's core lib"
+ },
+ {
+  "id": "ort-census.dist",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  if [ \"${#owners[@]}\" -gt 1 ]; then printf 'DIST",
+  "replace": "  if [ \"${#owners[@]}\" -gt 9 ]; then printf 'DIST",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "two onnxruntime distributions must fail"
+ },
+ {
+  "id": "ort-census.unresolved-none",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    printf 'UNRESOLVED\\t%s\\tno %s on its ld.so search path",
+  "replace": "    : 'UNRESOLVED\\t%s\\tno %s on its ld.so search path",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an import nothing satisfies must fail"
+ },
+ {
+  "id": "ort-census.unresolved-foreign",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  elif [ -z \"${_ORTC_REF[$4]:-}\" ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an import that lands on a non-chain file must fail"
+ },
+ {
+  "id": "ort-census.none-probe",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  [ \"${_ORTC_DONE}\" = 1 ] || printf 'NONE",
+  "replace": "  true || printf 'NONE",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a probe that did not finish is not a pass"
+ },
+ {
+  "id": "ort-census.none-reference",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  [ \"${#_ORTC_REF[@]}\" -gt 0 ] || printf 'NONE",
+  "replace": "  true || printf 'NONE",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "no reference means nothing is proven"
+ },
+ {
+  "id": "ort-census.none-scan",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  [ \"${_ORTC_NBIN}\" -gt 0 ] || printf 'NONE",
+  "replace": "  true || printf 'NONE",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a scan that found no ORT is vacuous"
+ },
+ {
+  "id": "ort-census.reference-self",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "      REF) _ort_ref_verdict \"${b}\" \"${c}\" ;;",
+  "replace": "      REF) : ;;",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the reference itself must carry a chain root"
+ },
+ {
+  "id": "ort-census.exempt-stale",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    else printf \"EXEMPT-STALE",
+  "replace": "    else : \"EXEMPT-STALE",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an exemption that matches nothing must fail"
+ },
+ {
+  "id": "ort-census.exempt-arch",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    [ \"${e_arch}\" = '*' ] || [ \"${e_arch}\" = \"${arch}\" ] || continue",
+  "replace": "    true",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an exemption only waives its own arch"
+ },
+ {
+  "id": "ort-census.under-boundary",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    case \"${p}\" in \"${q}\" | \"${q}\"/* | \"${q}\"\\\\*) return 0 ;; esac",
+  "replace": "    case \"${p}\" in \"${q}\"*) return 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "/opt/onnxruntime-androidx is not under /opt/onnxruntime"
+ },
+ {
+  "id": "ort-census.crlf",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  local probe=\"${1//$'\\r'/}\"",
+  "replace": "  local probe=\"$1\"",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "CRLF probe text must read the same"
+ },
+ {
+  "id": "ort-census.main-exit",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  if [ \"${bad}\" -gt 0 ]; then echo \"ORT census FAILED",
+  "replace": "  if false; then echo \"ORT census FAILED",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the consumer CLI must exit 1 on a finding"
+ },
+ {
+  "id": "ort-census.manifest-graded",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  if [ \"${_ORTC_REF[$1]}\" = m ] && ! _ort_roots_chain \"$3\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a manifest row carries no roots, so the bytes matching it must name a chain root (check (a))"
+ },
+ {
+  "id": "ort-census.manifest-row-kind",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "REF) if [ \"${c}\" = '?' ]; then",
+  "replace": "REF) if false; then",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a manifest-only sha must stay marked ungraded, or its bytes are trusted outright"
+ },
+ {
+  "id": "ort-chain.g2-census-arm",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "local g2=\"${_ORT_CENSUS_HERE}/../03-media/ort-provenance.sh\"",
+  "replace": "local g2=\"${_ORT_CENSUS_HERE}/../03-media/core/ort-provenance.sh\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "the census arms STAMP on G2's real path"
+ },
+ {
+  "id": "ort-census.relative-dot",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    if [ -z \"${r}\" ] || [ \"${r}\" = . ]; then relative=1",
+  "replace": "    if [ -z \"${r}\" ]; then relative=1",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "'.' is the probe's relative root"
+ },
+ {
+  "id": "ort-census.unproven-def",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  elif [ \"${3:-}\" = def ]; then printf 'UNPROVEN",
+  "replace": "  elif [ \"${3:-}\" = def ]; then : 'UNPROVEN",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an unfingerprinted ORT under another name must fail, and say why"
+ },
+ {
+  "id": "ort-census.ft-store-ort-only",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    /opt/wheels-free-threaded/onnxruntime*.whl!*) return 0 ;;\n",
+  "replace": "    /opt/wheels-free-threaded/*.whl!*) return 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "any twin in the store could carry a chain ORT copy unnoticed"
+ },
+ {
+  "id": "ort-census.ft-manifests-read",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": " /usr/local/lib/onnxruntime-cpu/ort-provenance-free-threaded.sha256 /usr/local/lib/onnxruntime-gpu/ort-provenance-free-threaded.sha256\"",
+  "replace": "\"",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "G1 would call the shipped ORT twin's pybind module STALE"
+ },
+ {
+  "id": "ort-census.library-path-reaches-probe",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  if [ -n \"${4:-}\" ]; then printf '%s\\n' --ld-library-path \"$4\"; fi",
+  "replace": "  if false; then printf '%s\\n' --ld-library-path \"$4\"; fi",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the launcher's library path must reach the probe, or a module that may not be patched stays UNRESOLVED"
+ },
+ {
+  "id": "ort-census.library-path-root-relative",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "      \"${base}\"/*) inside=\"${inside#\"${base}\"}\" ;;",
+  "replace": "      \"${base}\"/*) ;;",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the probe joins a library path to its --root itself; a host path is searched below the bundle and finds nothing"
+ },
+ {
+  "id": "ort-census.library-path-absolute",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "      //*) echo \"check-ort-provenance: --library-path entry '${entry}' is absolute",
+  "replace": "      //NEVER*) echo \"check-ort-provenance: --library-path entry '${entry}' is absolute",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an absolute path that also names a bundle directory (/lib) would be read as the bundle's own"
+ },
+ {
+  "id": "ort-census.library-path-dotdot",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "      */../*) echo \"check-ort-provenance: --library-path entry '${entry}' leaves the bundle",
+  "replace": "      */NEVER/*) echo \"check-ort-provenance: --library-path entry '${entry}' leaves the bundle",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a '..' from the bundle root leaves the bundle or hides which of its directories is meant; it is refused by name"
+ },
+ {
+  "id": "ort-census.library-path-exists",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "&& pwd -P)\" || inside=\"\"",
+  "replace": "&& pwd -P)\" || inside=\"${base}/${entry}\"",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a directory the bundle lacks is a stale statement about its launcher, not an empty search"
+ },
+ {
+  "id": "ort-census.library-path-physical",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "cd -- \"$1/${entry}\" 2>/dev/null && pwd -P)",
+  "replace": "cd -- \"$1/${entry}\" 2>/dev/null && pwd)",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a link out of the bundle names a directory the package does not carry; only its physical path shows that"
+ },
+ {
+  "id": "ort-census.library-path-empty",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    *::* | *$'\\n'*) echo \"check-ort-provenance: --library-path needs",
+  "replace": "    NEVER) echo \"check-ort-provenance: --library-path needs",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an empty entry is named as one; left to the next check it reads as an absolute path"
+ },
+ {
+  "id": "ort-census.library-path-image",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    if [ \"${libset}\" = 1 ]; then\n      echo \"check-ort-provenance: --library-path describes",
+  "replace": "    if false; then\n      echo \"check-ort-provenance: --library-path describes",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "--image reads the running system's LD_LIBRARY_PATH; a stated path would be dropped without a word"
+ },
+ {
+  "id": "ort-census.library-path-label",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    label+=\" (library path ${libpath})\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the verdict line names the library path it assumed, or a green log hides the caller's statement"
+ },
+ {
+  "id": "onnx-ep-qnn.census-knows-the-fork-root",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": " /tmp/onnxruntime-ep-qnn/seeds/onnxruntime-qnn /tmp/onnxruntime-ep-qnn/build/Release/_deps/ort_core-src\n",
+  "replace": "\n",
+  "why": "the census reads the build root out of the module; without the fork's work dir among the chain roots the plugin is FOREIGN and the runtime smoke fails on arm64",
+  "test": "bash linux/scripts/tests/test-ort-census.sh"
+ },
+ {
+  "id": "onnx-ep-amdgpu.census-contract-entry",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    'amdgpu-ep|libmigraphx-ep.so|/usr/local/lib/onnxruntime-ep-amdgpu/ort-provenance/amdgpu-ep.json' \\\n",
+  "replace": "",
+  "why": "without its contract entry the image census reports the plugin UNREGISTERED, which stopped the fourth rocm proof chain at its runtime gate",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh"
+ },
+ {
+  "id": "onnx-ep-tensorrt.census-contract-entry",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    'tensorrt-ep|libonnxruntime_ep_tensorrt.so|/usr/local/lib/onnxruntime-ep-tensorrt/ort-provenance/tensorrt-ep.json' \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "the plugin imports the chain ORT; without its contract entry the image census reports it UNREGISTERED"
+ },
+ {
+  "id": "intel-gpu.openvino-census-contract",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": " \\\n    'openvino-ep|libonnxruntime_providers_openvino_plugin.so|/usr/local/lib/onnxruntime-ep-openvino/ort-provenance/openvino-ep.json'",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "an unregistered ORT consumer fails the census as UNREGISTERED"
+ },
+ {
+  "id": "ort-census.explicit-loader-cli",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "loader_args=$'--ld-library-path\\n'\"${2?--ld-library-path needs a bundle-relative loader path}\"",
+  "replace": "loader_args=\"\"",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "An explicit launcher path must reach the tree probe; a no-RUNPATH plugin still fails without it."
+ },
+ {
+  "id": "ort-census.explicit-loader-probe",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  mapfile -t args <<< \"$3${4:+$'\\n'}$4\"",
+  "replace": "  mapfile -t args <<< \"$3\"",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "Dropping the forwarded loader path must break the actual synthetic plugin lookup, rather than pass a source-only assertion."
+ },
+ {
+  "id": "ort-census.bundle-loader-argument-boundary",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "\"${probe_path}\")\" \"${loader_args}\" \"$@\"",
+  "replace": "\"${probe_path}\")\" \"$@\"",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "Both explicit bundle loader interfaces must retain the loader slot before exemptions; filesystem fixtures do not prove an installed launcher or GPU inference."
+ },
+ {
+  "id": "packaging.bundle-library-path-validated",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  _ort_path=\"$(_ort_census_library_path \"$2\" \"$3\")\" || return 2\n",
+  "replace": "  _ort_path=\"$3\"\n",
+  "test": "bash linux/scripts/tests/test-elf-closure.sh",
+  "why": "the walker and the launcher take a launcher path only as the census does: relative, physical, inside the bundle"
+ }
+]

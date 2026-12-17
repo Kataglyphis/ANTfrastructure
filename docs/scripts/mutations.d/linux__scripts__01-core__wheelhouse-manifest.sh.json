@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.wheelhouse-sorted-manifest",
+  "target": "linux/scripts/01-core/wheelhouse-manifest.sh",
+  "find": "LC_ALL=C sort -z",
+  "replace": "LC_ALL=C sort -rz",
+  "test": "bash linux/scripts/tests/test-wheelhouse-manifest.sh",
+  "why": "independent expected byte manifests retain lexical file order"
+ },
+ {
+  "id": "lib.wheelhouse-regular-files",
+  "target": "linux/scripts/01-core/wheelhouse-manifest.sh",
+  "find": "find . -type f -print0",
+  "replace": "find . -type f ! -name \"* *\" -print0",
+  "test": "bash linux/scripts/tests/test-wheelhouse-manifest.sh",
+  "why": "spaced file names remain in the null-safe manifest"
+ },
+ {
+  "id": "lib.wheelhouse-binary-separator",
+  "target": "linux/scripts/01-core/wheelhouse-manifest.sh",
+  "find": "\"  \" substr($0, 67)",
+  "replace": "\" *\" substr($0, 67)",
+  "test": "bash linux/scripts/tests/test-wheelhouse-manifest.sh",
+  "why": "binary sha256 separators normalize to the exact receipt protocol"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.mgx-HIP-kernel",
+  "target": "linux/scripts/03-media/build/migraphx/hip-compiler-probe.hip",
+  "find": "extern \"C\" __global__ void",
+  "replace": "extern \"C\" void",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "The tracked probe must actually contain a HIP device kernel."
+ }
+]

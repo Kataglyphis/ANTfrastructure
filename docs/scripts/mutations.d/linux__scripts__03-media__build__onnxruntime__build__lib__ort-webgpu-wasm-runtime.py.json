@@ -1,0 +1,90 @@
+[
+ {
+  "id": "probe.wasm-webgpu-runtime-binding",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-runtime.py",
+  "find": "if (proof.get(\"schema_version\") != 1 or proof.get(\"flavor\") != flavor\n            or proof.get(\"product\") != product or proof.get(\"source\") != source\n            or proof.get(\"recipe\") != recipe(digest)):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "A factory receipt binds its source, flavor, exact products and current recipe."
+ },
+ {
+  "id": "probe.wasm-webgpu-child-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-runtime.py",
+  "find": "if (type(proof.get(\"returncode\")) is not int or proof[\"returncode\"] != 0\n            or proof.get(\"timed_out\") is not False or proof.get(\"unchanged_inputs\") is not True\n            or not re.fullmatch(r\"[0-9a-f]{64}\", proof.get(\"node_sha256\", \"\"))):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "A false/failed status, timeout or changed inputs cannot be a runtime pass."
+ },
+ {
+  "id": "probe.wasm-webgpu-output-bound",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-runtime.py",
+  "find": "if not isinstance(stdout, str) or not isinstance(stderr, str) or len(stdout) + len(stderr) > 2 * 1024 * 1024:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "Unbounded or malformed child output is not a valid receipt."
+ },
+ {
+  "id": "probe.wasm-webgpu-one-c-sentinel",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-runtime.py",
+  "find": "len(success) != 1",
+  "replace": "not success",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "Two C success markers cannot be accepted as one invocation."
+ },
+ {
+  "id": "probe.wasm-webgpu-inner-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-runtime.py",
+  "find": "any(marker in stdout + stderr for marker in failed)",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "An inner failure remains fatal even beside a successful C marker."
+ },
+ {
+  "id": "probe.wasm-webgpu-c-mode-version",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-runtime.py",
+  "find": "if not match or (re.fullmatch(r\"v?[0-9]+\\.[0-9]+\\.[0-9]+\", source_ref)\n                     and match[2] != source_ref.removeprefix(\"v\")):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "C output must identify the requested enabled mode and pinned version."
+ },
+ {
+  "id": "probe.wasm-webgpu-one-node-identity",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-runtime.py",
+  "find": "if len(metadata) != 1:",
+  "replace": "if not metadata:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "Duplicate runtime identities cannot be normalized to the first line."
+ },
+ {
+  "id": "probe.wasm-webgpu-node-capability",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-runtime.py",
+  "find": "if (not re.fullmatch(r\"v[0-9]+\\.[0-9]+\\.[0-9]+\", node[\"version\"])\n            or type(node[\"jspiSupported\"]) is not bool or (flavor == \"jspi\" and not node[\"jspiSupported\"])):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "JSPI requires a real supported Node capability and typed runtime identity."
+ },
+ {
+  "id": "probe.wasm-webgpu-bounded-child",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-runtime.py",
+  "find": "timeout=120",
+  "replace": "timeout=1200",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "The child has its own bounded deadline rather than relying on the outer source unit."
+ },
+ {
+  "id": "probe.wasm-webgpu-unchanged-inputs",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-runtime.py",
+  "find": "return before == [digest(path) for path in paths] and before_recipe == recipe(digest)",
+  "replace": "return True",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "Changes during execution invalidate the raw proof."
+ },
+ {
+  "id": "probe.wasm-webgpu-recipe-before-child",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-wasm-runtime.py",
+  "find": "\"recipe\": before_recipe",
+  "replace": "\"recipe\": {}",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-runtime.sh",
+  "why": "An executed proof must retain its complete source-owned runtime recipe."
+ }
+]

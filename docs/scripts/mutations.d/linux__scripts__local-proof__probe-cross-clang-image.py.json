@@ -1,0 +1,210 @@
+[
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-01",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    assert len(backends) == 4 and set(backends) == BACKENDS, 'Native LLVM must carry exactly the three CPU backends and AMDGPU'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-02",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    assert set(payload['wrappers']) == expected, 'Every actual architecture wrapper is required'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-03",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "        assert row['selected'] == '/usr/local/bin/' + name, 'PATH selected another architecture wrapper'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-04",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "        assert shlex.split(lines[1]) == ['exec', f'{PREFIX}/bin/{driver}', '--target=' + triplet,\n                                        '--sysroot=' + sysroot, f'--gcc-toolchain=/opt/gcc-{gcc_pin}', '$@'], 'Wrapper does not bind the source driver and target contract'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-05",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    assert '=== Results: 0 failure(s) ===' in smoke and not re.search(r'^\\s*FAIL ', smoke, re.MULTILINE), 'The actual baked toolchain smoke must pass'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-06",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "                assert smoke.count(f'  PASS {label}: {suffix}\\n') == 1, 'Missing actual wrapper compiler assertion: ' + label\n",
+  "replace": "                pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-07",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "            assert re.search(r'^  PASS ' + re.escape(label) + r': object ELF machine=.+$', smoke, re.MULTILINE), 'Missing target object ELF assertion'\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-08",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "                assert re.search(r'^  PASS ' + re.escape(label) + r': static binary RUNS under \\S+ \\(exit 42\\)$', smoke, re.MULTILINE), 'Actual foreign static execution is required'\n",
+  "replace": "                pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-09",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    assert set(payload['native_programs']) == {'c', 'cxx'}, 'Both real native languages are required'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-10",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "        assert output(row['execution']) == '42', 'Native executable returned the wrong result: ' + name\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-11",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "        assert re.search(r'^\\s*Machine:\\s+Advanced Micro Devices X86-64\\s*$', output(row['elf']), re.MULTILINE), 'Native executable has the wrong ELF machine'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-12",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    assert not payload['environment'].get('LD_PRELOAD'), 'Preload cannot qualify the ordinary image'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.preserved-probe-guard-13",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "        helpers['llvm_facts']({'version':row['version']}, llvm_pin)",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The versioned qualification boundary must refuse the independently constructed incomplete receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.image-probe-filesystem-root-arm64",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "'arm64': ('aarch64-linux-gnu', '/')",
+  "replace": "'arm64': ('aarch64-linux-gnu', '/usr/aarch64-linux-gnu')",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The independent positive fixture must reject restoring the obsolete foreign sysroot expectation."
+ },
+ {
+  "id": "compiler-llvm-tools.image-probe-filesystem-root-riscv64",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "'riscv64': ('riscv64-linux-gnu', '/')",
+  "replace": "'riscv64': ('riscv64-linux-gnu', '/usr/riscv64-linux-gnu')",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k receipt_refusals",
+  "why": "The independent positive fixture must reject restoring the obsolete foreign sysroot expectation."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-known-profile",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    assert profile in PROFILES, 'Unknown compiler image probe profile'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-payload-profile",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    assert payload.get('profile', 'compiler') == profile, 'Image probe profile differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-alias-facts",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    assert isinstance(materialized, dict), 'SDK materialization facts are required'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-alias-target",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    assert materialized['alias_is_symlink'] is True and materialized['alias_target'] == '/opt/llvm-target', 'SDK native architecture alias differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-architecture-prefixes",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    assert materialized['architecture_prefixes'] == expected, 'SDK architecture prefixes differ'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-driver-pair",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    assert set(materialized['drivers']) == {'clang', 'clang++'}, 'Both SDK driver byte comparisons are required'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-driver-bytes",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "        assert re.fullmatch(r'[0-9a-f]{64}', row['alias_sha256']) and row['alias_sha256'] == row['target_sha256'], 'SDK architecture alias selects different compiler bytes'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-alias-dispatch",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "    if profile != 'compiler':\n        sdk_materialization(payload, arch, helpers)\n",
+  "replace": "    if False:\n        sdk_materialization(payload, arch, helpers)\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.foreign-sdk-target-driver-elf",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "            assert re.search(rf'^\\s*Machine:\\s+{machine}\\s*$', helpers['output'](row['elf']), re.MULTILINE), 'Target-native SDK driver has the wrong ELF machine'\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "Foreign SDK driver bytes must match its target architecture."
+ },
+ {
+  "id": "compiler-llvm-tools.foreign-sdk-retain-host-toolchain",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "        assert materialized['host_prefix_is_real'] is True, 'Foreign SDK must retain its host-native tool prefix'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The build host must retain its original native LLVM prefix."
+ },
+ {
+  "id": "compiler-llvm-tools.foreign-sdk-static-executions",
+  "target": "linux/scripts/local-proof/probe-cross-clang-image.py",
+  "find": "2 * len(targets.keys() - {'amd64'})",
+  "replace": "2 * (len(targets) - 1)",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "A selected foreign SDK needs both target static executions even when there is only one active target."
+ }
+]

@@ -1,0 +1,218 @@
+[
+ {
+  "find": "[[ \"${!v:-}\" =~ ^[0-9a-f]{64}$ ]] || echo \"${v}='${!v:-}' is not a 64-hex sha256\"",
+  "id": "deepstream.pin-sha256-shape",
+  "replace": "true",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "a malformed sha256 pin must be refused before any download"
+ },
+ {
+  "find": "^10(\\.[0-9]+){3}$",
+  "id": "deepstream.trt10-only",
+  "replace": "^[0-9]+(\\.[0-9]+){3}$",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "DeepStream 9.1 does not build against TensorRT 11, so a non-10 pin must be refused"
+ },
+ {
+  "find": "    arm64) ds_sbsa_problem ;;",
+  "id": "deepstream.arch-arm64",
+  "replace": "    arm64) return 0 ;;",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "arm64 without the staged SBSA libraries has no route and must be refused"
+ },
+ {
+  "find": "[ \"${ENABLE_NVIDIA:-false}\" = \"true\" ] || { echo \"ENABLE_DEEPSTREAM=true needs",
+  "id": "deepstream.needs-nvidia",
+  "replace": "true || { echo \"ENABLE_DEEPSTREAM=true needs",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "DeepStream outside the nvidia variant must be refused"
+ },
+ {
+  "find": "  \"src/gst-plugins/gst-nvinferserver|Triton: links libnvds_infer_server.so (src/utils/nvdsinferserver)\"\n",
+  "id": "deepstream.exclusion-triton",
+  "replace": "",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "a component that cannot build here must stay excluded"
+ },
+ {
+  "find": "[ ! -e \"${DS_OPT}\" ] ||",
+  "id": "deepstream.assert-absent",
+  "replace": "true ||",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "an ENABLE_DEEPSTREAM=false image carrying the tree must fail"
+ },
+ {
+  "find": "  [ -z \"${pulled}\" ] || ds_die \"these packages would install a distro GStreamer",
+  "id": "deepstream.no-distro-gstreamer",
+  "replace": "  true || ds_die \"these packages would install a distro GStreamer",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "a build dependency that pulls a distro GStreamer puts a second copy beside /opt/gstreamer"
+ },
+ {
+  "find": "    CXX:gcc|CXX:cc|CC:*) ;;",
+  "id": "deepstream.c-compiler-kept",
+  "replace": "    CXX:gcc|CXX:cc|CC:*) base=g++ ;;",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "each Makefile's own compiler must survive: CXX:=gcc compiles C, and CC:=g++ links C++"
+ },
+ {
+  "id": "deepstream.link-builder-resources",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "    ln -sfn \"${f}\" \"${dir}/${f##*/}\"\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "libnvinfer.so.10 dlopen()s its builder resources by file name, which ld.so.cache never holds; without the links no engine builds"
+ },
+ {
+  "id": "deepstream.link-v4l2-plugin",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "  ln -sfn \"${plugin}\" \"${dir}/libcuvidv4l2_plugin.so\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "the distro libv4l2 loads plugins only from its own dir; without the link nvv4l2decoder opens /dev/nvidia0 as a plain V4L2 node"
+ },
+ {
+  "id": "deepstream.stage-runtime-links-v4l2",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "  if [ \"$(ds_arch)\" = amd64 ]; then ds_link_v4l2_plugin; else ds_log",
+  "replace": "  if false; then ds_link_v4l2_plugin; else ds_log",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "the package stage is the only place the amd64 NVDEC plugin gets linked"
+ },
+ {
+  "id": "deepstream.trt-headers-build-only",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "  cp -a \"${tmp}/trt-dev/usr/include/$(ds_multiarch)/.\" \"${sdk}/include/\"\n",
+  "replace": "  cp -a \"${tmp}/trt-dev/usr/include/$(ds_multiarch)/.\" \"${sdk}/include/\"\n  mkdir -p \"${prefix}/include\"; cp -a \"${sdk}/include/.\" \"${prefix}/include/\"\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "TensorRT 10's headers serve the component build only; the SLA names only the runtime .so files distributable (owner 2026-10-21)"
+ },
+ {
+  "id": "deepstream.trt-dev-links-build-only",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "    ln -sfn \"${prefix}/lib/${lib}.so.10\" \"${sdk}/lib/${lib}.so\"",
+  "replace": "    ln -sfn \"${lib}.so.10\" \"${prefix}/lib/${lib}.so\"",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "the published :latest-nvidia shipped three dev links in DeepStream's TensorRT prefix; they belong in the build's tmp"
+ },
+ {
+  "id": "deepstream.sbsa-pinned-bytes",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "[ \"${have}\" = \"${!key:-}\" ] || echo \"${dir}/${f} is not the pinned ${key} (sha256 ${have})\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "a staged SBSA library with other bytes than the pin must be refused, never shipped"
+ },
+ {
+  "id": "deepstream.cross-multiarch-headers",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "  DS_CROSS_SYSFLAGS=\"-idirafter /usr/include/${multiarch} -idirafter /usr/include -L/usr/lib/${multiarch}\"\n",
+  "replace": "  DS_CROSS_SYSFLAGS=\"-L/usr/lib/${multiarch}\"\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "without the -idirafter pair the cross GCC (sysroot /usr/<triplet>) never sees apt's :arm64 headers and the SBSA civetweb build dies on zconf.h"
+ },
+ {
+  "id": "deepstream.sbsa-lib-install-dir",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "  local -a mk=(make -C \"${src}/${dir}\" -j\"${jobs}\" \"CUDA_VER=${DS_CUDA_VER}\" \"CXX=${cxx}\" \"CC=${cc}\" \"LIB_INSTALL_DIR=${lib_dir}\"\n",
+  "replace": "  local -a mk=(make -C \"${src}/${dir}\" -j\"${jobs}\" \"CUDA_VER=${DS_CUDA_VER}\" \"CXX=${cxx}\" \"CC=${cc}\"\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "without the explicit lib dir the aarch64 Makefiles install into L4T's tegra dir, which the SBSA image does not have"
+ },
+ {
+  "id": "deepstream.build-dir-stable",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "  tmp=\"${TMPDIR:-/tmp}/deepstream-build\"; rm -rf \"${tmp}\"; mkdir -p \"${tmp}\"\n",
+  "replace": "  tmp=\"$(mktemp -d \"${TMPDIR:-/tmp}/deepstream.XXXXXX\")\"\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "a random build dir changes every preprocessed line marker, so sccache misses every DeepStream compile on every run"
+ },
+ {
+  "id": "deepstream.plugin-dir-multiarch-link",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "  gst_dir=\"${GSTREAMER_PREFIX:-/opt/gstreamer}/lib/multiarch/gstreamer-1.0\"\n",
+  "replace": "  gst_dir=\"${GSTREAMER_PREFIX:-/opt/gstreamer}/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/gstreamer-1.0\"\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "the cross-built arm64 GStreamer has no lib/<triplet> dir, so the triplet form fails the arm64 package stage on a directory that does not exist"
+ },
+ {
+  "id": "deepstream.sbsa-trt-sdk-before-sysflags",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "  [ -z \"${DS_TARGET_DEVICE:-}\" ] || { DS_CROSS_CC=\"${CC} ${DS_TRT_LINK_FLAGS} ${DS_CROSS_SYSFLAGS}\"; DS_CROSS_CXX=\"${CXX} ${DS_TRT_LINK_FLAGS} ${DS_CROSS_SYSFLAGS}\"; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "with the sysflags' -L/usr/lib/<triplet> first, the cross components link the image's TensorRT 11 instead of DeepStream's 10"
+ },
+ {
+  "id": "deepstream.sbsa-runpaths-set",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "    if ! grep -qE 'RUNPATH|RPATH' <<<\"${dyn}\"; then patchelf --set-rpath \"\\$ORIGIN:${root}/lib\" \"${f}\"; n=$((n + 1)); fi\n",
+  "replace": "    if ! grep -qE 'RUNPATH|RPATH' <<<\"${dyn}\"; then n=$((n + 1)); fi\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "without the RUNPATH the Jetson .deb's files resolve none of DeepStream's own libraries, which are kept off ld.so.conf"
+ },
+ {
+  "id": "deepstream.sbsa-bufferpool-soname",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "    case \"${f}\" in *.so.1.0.0) cp \"${dir}/${f}\" \"${lib}/${f}\" ;; *) cp \"${dir}/${f}\" \"${lib}/${f}.1.0.0\"; f=\"${f}.1.0.0\" ;; esac\n",
+  "replace": "    cp \"${dir}/${f}\" \"${lib}/${f}\"\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "staged under its bare name, libnvdsbufferpool.so resolves for nothing that NEEDs its SONAME, and four plugins fail to register on every arm64 package stage"
+ },
+ {
+  "id": "deepstream.sbsa-bare-cuda-needs",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "      [ -z \"${soname}\" ] || patchelf --replace-needed \"${bare}\" \"${soname}\" \"${f}\"\n",
+  "replace": "      :\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "a bare CUDA NEEDED (libcufft.so, libcublas.so, libnppi*.so) names a dev link the package stage does not ship; unrewritten it stays BROKEN in the closure"
+ },
+ {
+  "id": "deepstream.sbsa-origin-runpath",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "patchelf --set-rpath \"\\$ORIGIN:${root}/lib\" \"${f}\"",
+  "replace": "patchelf --set-rpath \"${root}/lib\" \"${f}\"",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "without $ORIGIN libnvdsgst_deepstream_bins.so resolves none of the nine sibling plugins it NEEDs: nine BROKEN closure rows on every arm64 package stage"
+ },
+ {
+  "id": "deepstream.sbsa-host-cuda-sonames",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "  for d in \"$2\" \"$3\"; do\n",
+  "replace": "  for d in \"$2\"; do\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "the staged arm64 runtime holds cudart's dev link only; without the host toolkit libcufft.so, libcublas.so and libnppi*.so stay bare and BROKEN"
+ },
+ {
+  "id": "deepstream.dsexample-literal-gcc-patched",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "  sed -i 's/^\\tgcc /\\t$(CC) /' \"$1\"\n",
+  "replace": "  true\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "a sub-make that still spells gcc builds an x86-64 object into the arm64 plugin's archive"
+ },
+ {
+  "id": "deepstream.sbsa-missing-file",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "if [ ! -f \"${dir}/${f}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "an unstaged SBSA library must name the staging script, not fall through to a sha256sum of nothing"
+ },
+ {
+  "id": "deepstream.trt-pin-arm64",
+  "target": "linux/scripts/05-frameworks/deepstream.sh",
+  "find": "[ \"$(ds_arch)\" != arm64 ] || key=\"DEEPSTREAM_TRT_$1_ARM64_SHA256\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "the arm64 route must verify the sbsa debs against their own pins, not amd64's"
+ }
+]

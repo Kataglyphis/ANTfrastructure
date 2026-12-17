@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.lint-consumer-docker-gitlink",
+  "target": "linux/scripts/tests/lint-consumer-fixture.sh",
+  "find": "t_consumer_fixture \"${_work}\" _lint_consumer_plant \"$@\"",
+  "replace": "t_consumer_fixture \"${_work}\" _lint_consumer_plant \"$1\"",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "The shared consumer fixture must actually plant its requested broken vendored checkout before asserting that lint scope excludes it."
+ },
+ {
+  "id": "lib.lint-consumer-python-gitlink",
+  "target": "linux/scripts/tests/lint-consumer-fixture.sh",
+  "find": "t_consumer_fixture \"${_work}\" _lint_consumer_plant \"$@\"",
+  "replace": "t_consumer_fixture \"${_work}\" _lint_consumer_plant \"$1\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "The shared consumer fixture must actually plant its requested broken vendored checkout before asserting that lint scope excludes it."
+ }
+]

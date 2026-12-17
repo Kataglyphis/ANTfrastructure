@@ -1,0 +1,10 @@
+[
+ {
+  "id": "docs-site.404-home-link",
+  "target": "linux/webserver/templates/docs-site-404.html",
+  "find": "<a href=\"/\">",
+  "replace": "<a href=\"/home.html\">",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "the 404 page is served at any depth, so its way back must be root-absolute and exist"
+ }
+]

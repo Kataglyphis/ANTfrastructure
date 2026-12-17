@@ -1,0 +1,226 @@
+[
+ {
+  "id": "docs-site.ort-web-generate-feeds-present-back",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "    past = presentNames.map((name) => out[name]);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "without the present cache fed back each step sees no past, which a real decoder answers wrongly"
+ },
+ {
+  "id": "docs-site.ort-web-generate-eos-stops",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "    if (stopIds.has(next)) { finish = 'stop'; break; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "the end token ends the answer with finish stop, as GenAI does"
+ },
+ {
+  "id": "docs-site.ort-web-generate-tie-lowest-id",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "for (let i = 1; i < row.length; i++) if (row[i] > row[best]) best = i;",
+  "replace": "for (let i = 1; i < row.length; i++) if (row[i] >= row[best]) best = i;",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a tie keeps the lowest id, as GenAI's top-1 does"
+ },
+ {
+  "id": "docs-site.ort-web-generate-mask-applied",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "sampleToken(constraint ? maskRow(row, constraint.mask()) : row, sampling, draw)",
+  "replace": "sampleToken(row, sampling, draw)",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "without the mask the model's own pick wins, and the schema's one answer never comes"
+ },
+ {
+  "id": "docs-site.ort-web-generate-mask-commits",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "    if (constraint) constraint.commit(next);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "the grammar must see each drawn id, or its next mask is for the wrong prefix"
+ },
+ {
+  "id": "docs-site.ort-web-generate-mask-empty-fails",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  if (!allowed) throw new TextGenerationError('generation_failed', 'the grammar allows no token of the vocabulary');\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a mask with no token would draw a -Infinity id instead of failing by name"
+ },
+ {
+  "id": "docs-site.ort-web-generate-guide-refusal-named",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  try { return guide(schema); } catch (error) { throw new TextGenerationError('generation_failed', `the grammar compiler refused the schema: ${(error && error.message) || error}`); }",
+  "replace": "  return guide(schema);",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a schema the compiler refuses is generation_failed, the contract's name, as GenAI reports it"
+ },
+ {
+  "id": "docs-site.ort-web-generate-constraint-freed",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "    if (constraint && typeof constraint.free === 'function') constraint.free();\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a wasm constraint holds wasm memory until freed, also when the run fails"
+ },
+ {
+  "id": "docs-site.ort-web-generate-context-edge",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  if (promptIds.length + budget > spec.context) {",
+  "replace": "  if (promptIds.length + budget >= spec.context) {",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a prompt and budget exactly at the context still run"
+ },
+ {
+  "id": "docs-site.ort-web-generate-schema-refused",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "    if (typeof guide !== 'function') throw new TextGenerationError('json_schema_unsupported',",
+  "replace": "    if (false) throw new TextGenerationError('json_schema_unsupported',",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a valid schema is refused by name, never silently ignored"
+ },
+ {
+  "id": "docs-site.ort-web-generate-mask-covers-past",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "int64(ort, new Array(total + step.length).fill(1), [1, total + step.length])",
+  "replace": "int64(ort, new Array(step.length).fill(1), [1, step.length])",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "the attention mask spans the past and the new tokens"
+ },
+ {
+  "id": "docs-site.ort-web-generate-cancel",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "    if (signal && signal.aborted) { finish = 'cancelled'; break; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a cancel ends the loop with finish cancelled"
+ },
+ {
+  "id": "docs-site.ort-web-generate-deadline",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "    if (now() - started >= deadline) break;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "max_millis ends the loop with finish length"
+ },
+ {
+  "id": "docs-site.ort-web-generate-max-millis-range",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "!(finite(maxMillis) && maxMillis >= 0)",
+  "replace": "!(maxMillis >= -1)",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a negative or NaN max_millis is refused"
+ },
+ {
+  "id": "docs-site.ort-web-generate-positions-continue",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "step.map((_, i) => total + i)",
+  "replace": "step.map((_, i) => i)",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "position ids continue after the past"
+ },
+ {
+  "id": "docs-site.ort-web-generate-nan-temperature",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  if (!finite(temperature) || temperature < 0) throw",
+  "replace": "  if (temperature < 0) throw",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a NaN temperature is invalid_options, as the fixture says"
+ },
+ {
+  "id": "docs-site.ort-web-generate-seed-used",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  const draw = random ?? seededRandom(options.seed ?? Math.floor(Math.random() * SEED_MAX));",
+  "replace": "  const draw = random ?? seededRandom(Math.floor(Math.random() * SEED_MAX));",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "the same seed must give the same ids, or no sampled test can repeat"
+ },
+ {
+  "id": "docs-site.ort-web-generate-top-k",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  if (topK > 0) ids = ids.slice(0, topK);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "top_k keeps only the k highest candidates"
+ },
+ {
+  "id": "docs-site.ort-web-generate-top-p",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "if (mass >= topP) { kept = i + 1; break; }",
+  "replace": "if (mass >= 1) { kept = i + 1; break; }",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "top_p keeps the smallest nucleus that reaches its mass"
+ },
+ {
+  "id": "docs-site.ort-web-generate-temperature-divides",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  const weights = ids.map((id) => Math.exp(row[id] / temperature - top));",
+  "replace": "  const weights = ids.map((id) => Math.exp(row[id] - top * temperature));",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "the temperature scales every logit, so a low one sharpens the draw"
+ },
+ {
+  "id": "docs-site.ort-web-generate-greedy-at-zero",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  if (temperature === 0) return argmax(row);\n",
+  "replace": "  if (temperature === 0) temperature = 1;\n",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "temperature 0 is greedy and ignores top_p, top_k and the seed"
+ },
+ {
+  "id": "docs-site.ort-web-generate-top-p-range",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "topP <= 0 || topP > 1)",
+  "replace": "topP < 0 || topP > 1)",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a top_p of 0 keeps nothing and is invalid_options"
+ },
+ {
+  "id": "docs-site.ort-web-generate-seed-range",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "seed >= 0 && seed <= SEED_MAX)",
+  "replace": "seed >= 0)",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "GenAI reads the seed as a signed 32-bit integer, so a larger one is refused as there"
+ },
+ {
+  "id": "docs-site.ort-web-generate-stop-ids",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  const stopIds = new Set([...spec.eos, ...(options.stop_token_ids ?? [])]);",
+  "replace": "  const stopIds = new Set(spec.eos);",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a stop token id ends the answer like the end token"
+ },
+ {
+  "id": "docs-site.ort-web-generate-stop-string-cut",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "      if (at >= 0) { text = text.slice(0, at); finish = 'stop'; break; }",
+  "replace": "      if (at >= 0) { finish = 'stop'; break; }",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "the text ends before the stop string, which is never shown"
+ },
+ {
+  "id": "docs-site.ort-web-generate-stop-needs-decode",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  if (stops.length && typeof decode !== 'function') throw",
+  "replace": "  if (false) throw",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a stop string without a decode could never match, so it is refused instead of dropped"
+ },
+ {
+  "id": "docs-site.ort-web-generate-gpu-kv",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "  if (provider !== 'webgpu') return {};",
+  "replace": "  return {};",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "on WebGPU the cache stays on the GPU instead of a copy back each token"
+ },
+ {
+  "id": "docs-site.ort-web-generate-gpu-dispose",
+  "target": "shared/web/javascript/ort-web-generate.mjs",
+  "find": "    for (const old of past) if (old.location === 'gpu-buffer' && typeof old.dispose === 'function') old.dispose();\n    past = presentNames",
+  "replace": "    past = presentNames",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "each replaced GPU past is freed, or the GPU memory grows by a cache per token"
+ }
+]

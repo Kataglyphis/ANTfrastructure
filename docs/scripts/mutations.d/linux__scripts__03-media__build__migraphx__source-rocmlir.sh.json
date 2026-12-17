@@ -1,0 +1,314 @@
+[
+ {
+  "id": "lib.mgx-rocmlir-source-version",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "grep -Fx \"project(rocMLIR VERSION ${MIGRAPHX_ROCMLIR_VERSION} LANGUAGES CXX C)\" \"${tree}/CMakeLists.txt\" || return",
+  "replace": ":",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_exact_version_and_each_vendored_source_are_required",
+  "why": "A different rocMLIR version or missing root must fail before preparation continues."
+ },
+ {
+  "id": "lib.mgx-rocmlir-vendored-llvm",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "external/llvm-project/llvm/CMakeLists.txt",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_exact_version_and_each_vendored_source_are_required",
+  "why": "Each required vendored source tree must be present; an installed generic MLIR package is insufficient."
+ },
+ {
+  "id": "lib.mgx-rocmlir-vendored-mlir",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "external/llvm-project/mlir/CMakeLists.txt",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_exact_version_and_each_vendored_source_are_required",
+  "why": "Each required vendored source tree must be present; an installed generic MLIR package is insufficient."
+ },
+ {
+  "id": "lib.mgx-rocmlir-vendored-lld",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "external/llvm-project/lld/CMakeLists.txt",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_exact_version_and_each_vendored_source_are_required",
+  "why": "Each required vendored source tree must be present; an installed generic MLIR package is insufficient."
+ },
+ {
+  "id": "lib.mgx-rocmlir-vendored-triton",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "external/triton/CMakeLists.txt",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_exact_version_and_each_vendored_source_are_required",
+  "why": "Each required vendored source tree must be present; an installed generic MLIR package is insufficient."
+ },
+ {
+  "id": "lib.mgx-rocmlir-vendored-triton-wiring",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "cmake/triton.cmake",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_exact_version_and_each_vendored_source_are_required",
+  "why": "Each required vendored source tree must be present; an installed generic MLIR package is insufficient."
+ },
+ {
+  "id": "lib.mgx-rocmlir-fresh-notice-destination",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "mkdir \"${dest}\" || return",
+  "replace": "mkdir -p \"${dest}\" || return",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_original_notice_bytes_and_policy_are_preserved",
+  "why": "A reused destination can mix stale notices with this source."
+ },
+ {
+  "id": "lib.mgx-rocmlir-hash-required",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "download_verify_sha256 \"${digest}\" \"${dest}/${relative}\" || return",
+  "replace": ":",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_hash_mismatch_never_deletes_or_changes_original_source",
+  "why": "A full valid policy with one bad digest must fail instead of producing a receipt."
+ },
+ {
+  "id": "lib.mgx-rocmlir-hash-original-protected",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "download_verify_sha256 \"${digest}\" \"${dest}/${relative}\" || return",
+  "replace": "download_verify_sha256 \"${digest}\" \"${tree}/${relative}\" || return",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_hash_mismatch_never_deletes_or_changes_original_source",
+  "why": "Checksum cleanup may delete a staged copy, never the preserved original input."
+ },
+ {
+  "id": "lib.mgx-rocmlir-cp-raw-failure",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "cp -- \"${tree}/${relative}\" \"${dest}/${relative}\" || return",
+  "replace": "cp -- \"${tree}/${relative}\" \"${dest}/${relative}\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_copy_and_hash_failures_keep_raw_status",
+  "why": "Conditional shell callers must retain raw transport failure and stop later notice publication."
+ },
+ {
+  "id": "lib.mgx-rocmlir-hash-raw-failure",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "download_verify_sha256 \"${digest}\" \"${dest}/${relative}\" || return",
+  "replace": "download_verify_sha256 \"${digest}\" \"${dest}/${relative}\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_copy_and_hash_failures_keep_raw_status",
+  "why": "Conditional shell callers must retain raw transport failure and stop later notice publication."
+ },
+ {
+  "id": "lib.mgx-rocmlir-policy-validation",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "[[ \"${digest}\" =~ ^[0-9a-f]{64}$ && -n \"${relative}\" ]]",
+  "replace": "true",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_empty_incomplete_missing_and_invalid_policy_refuse",
+  "why": "Malformed policy rows fail before copying unverified originals."
+ },
+ {
+  "id": "lib.mgx-rocmlir-policy-path",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "/*|../*|*/../*|*/..)",
+  "replace": "__invalid_pattern__)",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_empty_incomplete_missing_and_invalid_policy_refuse",
+  "why": "Absolute and parent traversal paths are refused before source or destination access."
+ },
+ {
+  "id": "lib.mgx-rocmlir-primary-root",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "for required in LICENSE external/llvm-project/LICENSE.TXT external/triton/LICENSE; do",
+  "replace": "for required in external/llvm-project/LICENSE.TXT external/triton/LICENSE; do",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_empty_incomplete_missing_and_invalid_policy_refuse",
+  "why": "Each primary original text remains independently mandatory even when other valid policy rows copy successfully."
+ },
+ {
+  "id": "lib.mgx-rocmlir-primary-llvm",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "for required in LICENSE external/llvm-project/LICENSE.TXT external/triton/LICENSE; do",
+  "replace": "for required in LICENSE external/triton/LICENSE; do",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_empty_incomplete_missing_and_invalid_policy_refuse",
+  "why": "Each primary original text remains independently mandatory even when other valid policy rows copy successfully."
+ },
+ {
+  "id": "lib.mgx-rocmlir-primary-triton",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "for required in LICENSE external/llvm-project/LICENSE.TXT external/triton/LICENSE; do",
+  "replace": "for required in LICENSE external/llvm-project/LICENSE.TXT; do",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_empty_incomplete_missing_and_invalid_policy_refuse",
+  "why": "Each primary original text remains independently mandatory even when other valid policy rows copy successfully."
+ },
+ {
+  "id": "lib.mgx-rocmlir-plan-fat",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "-DBUILD_FAT_LIBROCKCOMPILER:BOOL=ON",
+  "replace": "-DBUILD_FAT_LIBROCKCOMPILER:BOOL=OFF",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_independent_fat_static_pic_offline_source_compiler_plan",
+  "why": "Recorded source/build, fat static/PIC, compiler, offline, host-Python and own ROCm-CMake arguments retain independent expectations."
+ },
+ {
+  "id": "lib.mgx-rocmlir-plan-static",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "-DBUILD_SHARED_LIBS:BOOL=OFF",
+  "replace": "-DBUILD_SHARED_LIBS:BOOL=ON",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_independent_fat_static_pic_offline_source_compiler_plan",
+  "why": "Recorded source/build, fat static/PIC, compiler, offline, host-Python and own ROCm-CMake arguments retain independent expectations."
+ },
+ {
+  "id": "lib.mgx-rocmlir-plan-pic",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "-DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON",
+  "replace": "-DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=OFF",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_independent_fat_static_pic_offline_source_compiler_plan",
+  "why": "Recorded source/build, fat static/PIC, compiler, offline, host-Python and own ROCm-CMake arguments retain independent expectations."
+ },
+ {
+  "id": "lib.mgx-rocmlir-plan-offline",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "-DTRITON_OFFLINE_BUILD:BOOL=ON",
+  "replace": "-DTRITON_OFFLINE_BUILD:BOOL=OFF",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_independent_fat_static_pic_offline_source_compiler_plan",
+  "why": "Recorded source/build, fat static/PIC, compiler, offline, host-Python and own ROCm-CMake arguments retain independent expectations."
+ },
+ {
+  "id": "lib.mgx-rocmlir-plan-targets",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "-DLLVM_TARGETS_TO_BUILD=X86;AMDGPU",
+  "replace": "-DLLVM_TARGETS_TO_BUILD=AMDGPU",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_independent_fat_static_pic_offline_source_compiler_plan",
+  "why": "Recorded source/build, fat static/PIC, compiler, offline, host-Python and own ROCm-CMake arguments retain independent expectations."
+ },
+ {
+  "id": "lib.mgx-rocmlir-plan-python",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "\"-DPython3_EXECUTABLE=$6\"",
+  "replace": "\"-DPython3_EXECUTABLE=/foreign/python\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_independent_fat_static_pic_offline_source_compiler_plan",
+  "why": "Recorded source/build, fat static/PIC, compiler, offline, host-Python and own ROCm-CMake arguments retain independent expectations."
+ },
+ {
+  "id": "lib.mgx-rocmlir-plan-rocm-cmake",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "\"-DROCmCMakeBuildTools_DIR=${selected_work}/host-tools/share/rocmcmakebuildtools/cmake\"",
+  "replace": "\"-DROCmCMakeBuildTools_DIR=/foreign/cmake\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_independent_fat_static_pic_offline_source_compiler_plan",
+  "why": "Recorded source/build, fat static/PIC, compiler, offline, host-Python and own ROCm-CMake arguments retain independent expectations."
+ },
+ {
+  "id": "lib.mgx-rocmlir-plan-plan-record",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "\"${selected_work}/cmake-argv.nul\"",
+  "replace": "\"${selected_work}/wrong-argv.nul\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_independent_fat_static_pic_offline_source_compiler_plan",
+  "why": "Recorded source/build, fat static/PIC, compiler, offline, host-Python and own ROCm-CMake arguments retain independent expectations."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-prefix-nonempty",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "[[ -s \"${required}\" ]]",
+  "replace": "[[ -e \"${required}\" ]]",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_each_required_installed_payload_must_be_nonempty",
+  "why": "Each required installed archive, CMake export and header must contain real bytes."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-archive-raw",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "\"${ar}\" t \"${prefix}/lib/librockCompiler.a\" > \"${record}\" || return",
+  "replace": "\"${ar}\" t \"${prefix}/lib/librockCompiler.a\" > \"${record}\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_prefix_raw_archive_failure_and_reused_receipt_under_conditional_calls",
+  "why": "A conditional caller retains the actual selected archive inspector failure."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-archive-fresh",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "[[ ! -e \"${record}\" ]]",
+  "replace": "true",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_prefix_raw_archive_failure_and_reused_receipt_under_conditional_calls",
+  "why": "An earlier archive receipt must be preserved rather than reused."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-archive-members",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "[[ -s \"${record}\" ]]",
+  "replace": "true",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_prepare_jobs_plan_build_install_and_archive_failures_remain_raw",
+  "why": "A successful archive inspector with no members cannot prove the required static library."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-required-payload-0",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "replace": "  selected_files=(\n     lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_each_required_installed_payload_is_mandatory",
+  "why": "Every independently expected installed static archive, CMake package file and public/external header remains mandatory."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-required-payload-1",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "replace": "  selected_files=(\n    lib/librockCompiler.a  lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_each_required_installed_payload_is_mandatory",
+  "why": "Every independently expected installed static archive, CMake package file and public/external header remains mandatory."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-required-payload-2",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "replace": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake \n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_each_required_installed_payload_is_mandatory",
+  "why": "Every independently expected installed static archive, CMake package file and public/external header remains mandatory."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-required-payload-3",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "replace": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n     include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_each_required_installed_payload_is_mandatory",
+  "why": "Every independently expected installed static archive, CMake package file and public/external header remains mandatory."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-required-payload-4",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "replace": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake \n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_each_required_installed_payload_is_mandatory",
+  "why": "Every independently expected installed static archive, CMake package file and public/external header remains mandatory."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-required-payload-5",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "replace": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n     include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_each_required_installed_payload_is_mandatory",
+  "why": "Every independently expected installed static archive, CMake package file and public/external header remains mandatory."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-required-payload-6",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h include/rocmlir/external/include/mlir-c/IR.h\n  )",
+  "replace": "  selected_files=(\n    lib/librockCompiler.a lib/cmake/rocmlir/rocmlir-config.cmake lib/cmake/rocmlir/rocmlir-config-version.cmake\n    lib/cmake/rocmlir/rocmlir-targets.cmake include/rocmlir/mlir-c/RegisterRocMLIR.h\n    include/rocmlir/mlir-c/Dialect/MIGraphX.h \n  )",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_each_required_installed_payload_is_mandatory",
+  "why": "Every independently expected installed static archive, CMake package file and public/external header remains mandatory."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-notice-policy",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "  cmp -- \"$1/SOURCE-NOTICE-SHA256SUMS\" \"$2\" || return",
+  "replace": "  : \"$1/SOURCE-NOTICE-SHA256SUMS\" \"$2\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_shell_worker_refuses_raw_failures_input_drift_and_invalid_api",
+  "why": "Original-notice and selected-payload failures remain observable even under conditional shell callers."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-notice-hashes",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "  (cd \"$1\" && sha256sum --check \"$2\")",
+  "replace": "  : \"$1\" \"$2\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_shell_worker_refuses_raw_failures_input_drift_and_invalid_api",
+  "why": "Original-notice and selected-payload failures remain observable even under conditional shell callers."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-payload-selector-raw",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "  migraphx_rocmlir_payload_files required_files \"${prefix}\" || return",
+  "replace": "  migraphx_rocmlir_payload_files required_files \"${prefix}\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_prefix_raw_archive_failure_and_reused_receipt_under_conditional_calls",
+  "why": "Original-notice and selected-payload failures remain observable even under conditional shell callers."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-payload-empty",
+  "target": "linux/scripts/03-media/build/migraphx/source-rocmlir.sh",
+  "find": "  (( ${#required_files[@]} > 0 )) || { printf 'Empty rocMLIR payload selection\\n' >&2; return 1; }",
+  "replace": "  :",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_prefix_raw_archive_failure_and_reused_receipt_under_conditional_calls",
+  "why": "Original-notice and selected-payload failures remain observable even under conditional shell callers."
+ }
+]

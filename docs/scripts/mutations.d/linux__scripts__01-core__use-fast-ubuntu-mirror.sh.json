@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.ubuntu-mirror-source-files-fast-wiring",
+  "target": "linux/scripts/01-core/use-fast-ubuntu-mirror.sh",
+  "find": "  ubuntu_mirror_source_files source_files \"${sources_root}\"",
+  "replace": "  source_files=()",
+  "test": "bash linux/scripts/tests/test-ubuntu-mirror-source-files.sh",
+  "why": "Both callers must use the shared enumeration with their own root."
+ }
+]

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "version-snapshot.sync-unquotes-once",
+  "target": "docs/scripts/pin_rewrite.py",
+  "find": "        return value[1:-1]",
+  "replace": "        return value",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "a quoted versions.env value (CUDA_ARCHITECTURES has to be quoted) re-quotes its target on every run, so --write is never idempotent and --check never goes green"
+ },
+ {
+  "id": "version-snapshot.sync-writes-only-on-change",
+  "target": "docs/scripts/pin_rewrite.py",
+  "find": "    if not dry_run and changed:",
+  "replace": "    if not dry_run:",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "rewriting every scanned file on every --write churns files nothing changed in, and the shared owner is now the only place that decision lives"
+ },
+ {
+  "id": "version-snapshot.resolve-value-fallback-is-a-pin",
+  "target": "docs/scripts/pin_rewrite.py",
+  "find": "            return _resolve_value_default(line, versions)\n",
+  "replace": "            return None\n",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "Install-Tensorrt.ps1 kept CUDA 13.4 and Install-ScoopTools.ps1 git 2.56.0 after their pins moved; no gate read that shape"
+ },
+ {
+  "id": "version-snapshot.resolve-value-reads-windows-aliases",
+  "target": "docs/scripts/pin_rewrite.py",
+  "find": "    pins = {**versions, **{alias: transform_value(versions[key], tf)\n                           for alias, (key, tf) in _ARG_NAME_ALIASES_WINDOWS.items() if key in versions}}\n",
+  "replace": "    pins = versions\n",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "CUDA_VERSION_MAJOR_MINOR is an alias, not a versions.env key; without it the TensorRT fallback is never checked"
+ },
+ {
+  "id": "version-snapshot.empty-fallback-stays-empty",
+  "target": "docs/scripts/pin_rewrite.py",
+  "find": "    if not m.group(2) or m.group(1) not in pins:\n",
+  "replace": "    if m.group(1) not in pins:\n",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "an empty fallback makes the script demand the pin from the environment; filling it hides a missing build arg"
+ }
+]

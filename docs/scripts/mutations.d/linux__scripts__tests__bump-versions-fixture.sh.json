@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.bump-offline-fixture-argv",
+  "target": "linux/scripts/tests/bump-versions-fixture.sh",
+  "find": "| python3 - \"${REPO}\" \"$@\"",
+  "replace": "| python3 - \"${REPO}\"",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "Shared offline snippets must execute the real bump module with every fixture argument while preserving all pin and error assertions."
+ },
+ {
+  "id": "lib.bump-offline-fixture-module",
+  "target": "linux/scripts/tests/bump-versions-fixture.sh",
+  "find": "import bump_versions as bv",
+  "replace": "import bump_versions as absent_module",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "Shared offline snippets must execute the real bump module with every fixture argument while preserving all pin and error assertions."
+ },
+ {
+  "id": "lib.bump-offline-tag-fixture",
+  "target": "linux/scripts/tests/bump-versions-fixture.sh",
+  "find": "printf 'bv.ls_remote_tags = lambda repo: %s\\n' \"$tags\"",
+  "replace": "printf 'bv.ls_remote_tags = lambda repo: %s\\n' '[]'",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "Shared release-tag fixtures must expose the exact candidate sets before each asset and write-policy assertion."
+ }
+]

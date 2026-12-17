@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.dartdoc-python-smoke-in-main",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "  check_dartdoc_guide_parser \"$1\" \"$2\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "an image without the pinned parser would publish, and the first docs build in it would fail"
+ },
+ {
+  "id": "lib.dartdoc-python-smoke-version-checked",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "*$'\\n'\"markdown_it ${pin}\"$'\\n'*",
+  "replace": "*$'\\n'\"markdown_it \"*",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "any markdown_it that imports is not the version the renderer is written against"
+ },
+ {
+  "id": "lib.dartdoc-python-smoke-exact-version",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "*$'\\n'\"markdown_it ${pin}\"$'\\n'*",
+  "replace": "*$'\\n'\"markdown_it ${pin}\"*",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "4.2.0.post1 starts with the pin and is still another release"
+ },
+ {
+  "id": "lib.dartdoc-python-smoke-pin-required",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "  if [ -z \"${pin}\" ]; then\n    fail \"DARTDOC-PARSER: no markdown-it-py pin",
+  "replace": "  if false; then\n    fail \"DARTDOC-PARSER: no markdown-it-py pin",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a smoke that cannot read the pin must say so instead of reporting a version mismatch"
+ },
+ {
+  "id": "lib.dartdoc-python-smoke-hub-pin",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "_PYRT_DARTDOC_LIB=\"${_PYRT_HERE}/../lib\"",
+  "replace": "_PYRT_DARTDOC_LIB=\"${_PYRT_HERE}/lib\"",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the smoke must read the pin from the hub's own requirements file, the one dartdoc-build.sh reads"
+ },
+ {
+  "id": "python.relocate.smoke-row",
+  "target": "linux/scripts/06-packaging/check-python-runtime.sh",
+  "find": "&& $'\\n'\"${out}\" != *$'\\nFAIL: '* ]]",
+  "replace": "]]",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "a FAIL line from the relocation check would pass the runtime smoke"
+ }
+]

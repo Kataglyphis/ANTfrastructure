@@ -1,0 +1,58 @@
+[
+ {
+  "id": "rust.cargo-doc-workspace-default",
+  "target": "linux/scripts/02-toolchain/rust/cargo_build_doc.sh",
+  "find": "    printf '%s\\n' --workspace\n",
+  "replace": "    return 0\n",
+  "test": "bash linux/scripts/tests/test-cargo-build-doc.sh",
+  "why": "without --workspace cargo doc documents the root package alone, and every member crate is missing from the site"
+ },
+ {
+  "id": "rust.cargo-doc-caller-scope-wins",
+  "target": "linux/scripts/02-toolchain/rust/cargo_build_doc.sh",
+  "find": "            -p* | --package | --package=* | --workspace | --all) return 0 ;;",
+  "replace": "            --no-such-flag) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-cargo-build-doc.sh",
+  "why": "a caller that names its packages must not get the whole workspace added, or --workspace twice"
+ },
+ {
+  "id": "rust.cargo-doc-workspace-only",
+  "target": "linux/scripts/02-toolchain/rust/cargo_build_doc.sh",
+  "find": "    grep -qE '^\\[workspace\\]' Cargo.toml || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cargo-build-doc.sh",
+  "why": "a single-package manifest must build exactly as before, without a --workspace it never asked for"
+ },
+ {
+  "id": "rust.cargo-doc-nightly-toolchain",
+  "target": "linux/scripts/02-toolchain/rust/cargo_build_doc.sh",
+  "find": "cargo \"+${RUST_NIGHTLY_TOOLCHAIN}\" doc \"${DOC_MAP[@]}\" --no-deps",
+  "replace": "cargo doc \"${DOC_MAP[@]}\" --no-deps",
+  "test": "bash linux/scripts/tests/test-cargo-build-doc.sh",
+  "why": "-Zrustdoc-map is a nightly cargo flag; stable cargo refuses it and the site is never built"
+ },
+ {
+  "id": "rust.cargo-doc-rustdoc-map",
+  "target": "linux/scripts/02-toolchain/rust/cargo_build_doc.sh",
+  "find": "DOC_MAP=(-Zrustdoc-map --config 'doc.extern-map.registries.crates-io=\"https://docs.rs/\"')",
+  "replace": "DOC_MAP=()",
+  "test": "bash linux/scripts/tests/test-cargo-build-doc.sh",
+  "why": "without the map rustdoc leaves every link into a dependency as raw text, a dead link on every type page"
+ },
+ {
+  "id": "rust.cargo-doc-missing-nightly-refused",
+  "target": "linux/scripts/02-toolchain/rust/cargo_build_doc.sh",
+  "find": "if ! cargo \"+${RUST_NIGHTLY_TOOLCHAIN}\" --version >/dev/null 2>&1; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-cargo-build-doc.sh",
+  "why": "a host without the pinned nightly must hear which toolchain to install, not a bare cargo error"
+ },
+ {
+  "id": "rust.cargo-doc-nightly-from-versions-env",
+  "target": "linux/scripts/02-toolchain/rust/cargo_build_doc.sh",
+  "find": "load_raw_pin_if_empty RUST_NIGHTLY_TOOLCHAIN RUST_NIGHTLY_TOOLCHAIN \"$SCRIPT_DIR/../../01-core/versions.env\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-cargo-build-doc.sh",
+  "why": "the image carries no RUST_NIGHTLY_TOOLCHAIN variable, so the pin must come from versions.env"
+ }
+]

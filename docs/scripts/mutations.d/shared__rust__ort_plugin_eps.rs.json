@@ -1,0 +1,130 @@
+[
+ {
+  "id": "lib.ort-plugin-rust-advertised-precedence",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "advertised.filter(|root| !root.is_empty())",
+  "replace": "advertised.filter(|root| !root.is_empty() && false)",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "A valid advertised image module wins over the bundle and malformed advertisements cannot fall back."
+ },
+ {
+  "id": "lib.ort-plugin-rust-absolute-root",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "if !root.is_absolute() {",
+  "replace": "if false {",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "Advertised roots must be absolute, even when a valid bundled module exists."
+ },
+ {
+  "id": "lib.ort-plugin-rust-absolute-bundle",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "if !bundled.is_absolute() {",
+  "replace": "if false {",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "The owning core bundle directory cannot be a relative search path."
+ },
+ {
+  "id": "lib.ort-plugin-rust-dangling-module",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "error.kind() == ErrorKind::NotFound && absent",
+  "replace": "error.kind() == ErrorKind::NotFound && (absent || true)",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "A dangling bundled module must not count as an absent optional module."
+ },
+ {
+  "id": "lib.ort-plugin-rust-regular-module",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "if !path.is_file() {",
+  "replace": "if false {",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "A directory at the module path cannot be registered as a plugin library."
+ },
+ {
+  "id": "lib.ort-plugin-rust-path-freeze",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "if previous != &path {",
+  "replace": "if false {",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "A successful registration freezes the canonical path behind its name."
+ },
+ {
+  "id": "lib.ort-plugin-rust-registration-status",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "self.binding.register_library(plugin.name, &path)?;",
+  "replace": "let _ = self.binding.register_library(plugin.name, &path);",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "Failed native registration remains visible and retryable, without poisoning the success cache."
+ },
+ {
+  "id": "lib.ort-plugin-rust-provider-match",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": ".filter(|device| device.provider == plugin.name)",
+  "replace": ".filter(|device| !device.provider.is_empty())",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "Matching-provider ordinal selection must ignore devices from unrelated providers."
+ },
+ {
+  "id": "lib.ort-plugin-rust-device-index",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "devices.get(index)",
+  "replace": "devices.first()",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "The selected matching device index must not silently become device zero."
+ },
+ {
+  "id": "lib.ort-plugin-rust-enumeration-status",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "            .devices()?\n            .into_iter()",
+  "replace": "            .devices()\n            .unwrap_or_default()\n            .into_iter()",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "An enumeration error must retain its cause rather than become a missing-device verdict."
+ },
+ {
+  "id": "lib.ort-plugin-rust-attachment-status",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": ".append_provider(options, &selected.device, values)",
+  "replace": ".append_provider(options, &selected.device, values).or_else(|_| Ok(()))",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "A failed V2 attachment must fail without hiding its original reason."
+ },
+ {
+  "id": "lib.ort-plugin-rust-poisoned-cache",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "        let mut registered = self\n            .registered\n            .lock()\n            .map_err(|_| \"Plugin registry lock is poisoned\".to_string())?;",
+  "replace": "        let mut registered = self.registered.lock().unwrap_or_else(|poison| poison.into_inner());",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "A panic while changing registration state cannot silently reuse the poisoned cache."
+ },
+ {
+  "id": "lib.ort-plugin-rust-reuse-skips-registration",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "        {\n            return Ok(());\n        }\n        self.binding.register_library",
+  "replace": "        {\n        }\n        self.binding.register_library",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "a device another library registered must be attached without registering the module again"
+ },
+ {
+  "id": "lib.ort-plugin-rust-reuse-opt-in",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "        self.append(options, &request, false)\n",
+  "replace": "        self.append(options, &request, true)\n",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "the ordinary append owns its registration; reuse of an external one is an explicit opt-in"
+ },
+ {
+  "id": "lib.ort-plugin-rust-reuse-selected",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "        self.append(options, &request, true)\n",
+  "replace": "        self.append(options, &request, false)\n",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "the reusing append must not register over a device another library already listed"
+ },
+ {
+  "id": "lib.ort-plugin-rust-reuse-enumeration-error",
+  "target": "shared/rust/ort_plugin_eps.rs",
+  "find": "                .devices()?\n                .iter()",
+  "replace": "                .devices()\n                .unwrap_or_default()\n                .iter()",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "an enumeration failure must stay an error, never read as no external device"
+ }
+]

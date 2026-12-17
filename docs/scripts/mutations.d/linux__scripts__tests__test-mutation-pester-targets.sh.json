@@ -1,0 +1,18 @@
+[
+ {
+  "id": "gate-fixture.pester-target-guard-fails",
+  "target": "linux/scripts/tests/test-mutation-pester-targets.sh",
+  "find": "sys.exit(1 if found else 0)",
+  "replace": "sys.exit(0)",
+  "test": "bash linux/scripts/tests/test-mutation-pester-targets.sh",
+  "why": "a recipe on a Pester-style suite skips on the Linux shards and fails every run; the guard must refuse it before CI does"
+ },
+ {
+  "id": "gate-fixture.pester-target-lane-exempt",
+  "target": "linux/scripts/tests/test-mutation-pester-targets.sh",
+  "find": "            if pester.search(text) and not lane.search(text):",
+  "replace": "            if pester.search(text):",
+  "test": "bash linux/scripts/tests/test-mutation-pester-targets.sh",
+  "why": "a Pester suite marked for the Windows lane is proven there, so the Linux-only rule must let it through"
+ }
+]

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "python.preamble-fallback-is-the-pin",
+  "target": "linux/scripts/01-core/install-deps-preamble.sh",
+  "find": "2>/dev/null && return 0\n",
+  "replace": "2>/dev/null || echo \"3.12\"; return 0\n",
+  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
+  "why": "a fallback with its own version builds against an interpreter the image does not carry"
+ },
+ {
+  "id": "lib.media-deps-python-ready",
+  "target": "linux/scripts/01-core/install-deps-preamble.sh",
+  "find": "&& cross_target_python_dev_ready; then",
+  "replace": "; then",
+  "test": "bash linux/scripts/tests/test-media-python-dependencies.sh",
+  "why": "A present readiness helper that rejects missing staged headers must select the unavailable diagnostic."
+ },
+ {
+  "id": "lib.media-deps-python-explicit-empty",
+  "target": "linux/scripts/01-core/install-deps-preamble.sh",
+  "find": "if [ \"$#\" -ge 4 ]; then",
+  "replace": "if [ \"$#\" -ge 4 ] && [ -n \"$4\" ]; then",
+  "test": "bash linux/scripts/tests/test-media-python-dependencies.sh",
+  "why": "An explicitly empty OpenCV version must not trigger the GST/LiteRT lazy fallback."
+ },
+ {
+  "id": "lib.cross-active-native-source-failure",
+  "target": "linux/scripts/01-core/install-deps-preamble.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/cross-active-fallback.sh\" || { unset _INSTALL_DEPS_PREAMBLE_LOADED; return 1; }",
+  "replace": "source \"$(dirname \"${BASH_SOURCE[0]}\")/cross-active-fallback.sh\"",
+  "test": "bash linux/scripts/tests/test-cross-active-registration.sh",
+  "why": "A failed source defining the API cannot turn green; its caller loaded flag clears for retry."
+ },
+ {
+  "id": "lib.cross-active-native-registration-failure",
+  "target": "linux/scripts/01-core/install-deps-preamble.sh",
+  "find": "register_cross_active_fallback native || { unset _INSTALL_DEPS_PREAMBLE_LOADED; return 1; }",
+  "replace": "register_cross_active_fallback native",
+  "test": "bash linux/scripts/tests/test-cross-active-registration.sh",
+  "why": "Missing exports and failed registration cannot poison the loaded flag or bypass a failing import."
+ }
+]

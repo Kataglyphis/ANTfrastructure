@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.lint-scope-python-root",
+  "target": "linux/scripts/01-core/lint-root.sh",
+  "find": "_lsb_root=\"${LINT_ROOT_PATH}\"",
+  "replace": "_lsb_root=\"$1\"",
+  "test": "bash linux/scripts/tests/test-python-lint-gate.sh",
+  "why": "the root is the only thing that puts a consumer's Python in front of ruff at all; ignoring it grades ANTfrastructure -- which is clean -- and reports OK for 65 files nobody linted"
+ },
+ {
+  "id": "lib.lint-scope-shell-root",
+  "target": "linux/scripts/01-core/lint-root.sh",
+  "find": "_lsb_root=\"${LINT_ROOT_PATH}\"",
+  "replace": "_lsb_root=\"$1\"",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "a submodule checkout puts this script inside the consumer; ignoring the root grades ANTfrastructure and reports OK for a tree nobody looked at"
+ },
+ {
+  "id": "shellcheck.non-git-root-refused",
+  "target": "linux/scripts/01-core/lint-root.sh",
+  "find": "  git -C \"${LINT_ROOT_PATH}\" rev-parse --git-dir >/dev/null 2>&1 \\\n    || _lint_root_die \"--root ${LINT_ROOT_PATH} is not a git checkout; a consumer's scope is read from git ls-files.\" \\\n    || return 1",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "a consumer's scope is read from git ls-files, which answers NOTHING outside a checkout; accepting one silently turns every root-taking gate into a green verdict over an empty file list"
+ },
+ {
+  "id": "shellcheck.missing-root-refused",
+  "target": "linux/scripts/01-core/lint-root.sh",
+  "find": "  LINT_ROOT_PATH=\"$(cd \"${LINT_ROOT_RAW}\" 2>/dev/null && pwd)\" \\\n    || _lint_root_die \"lint root not found: ${LINT_ROOT_RAW}\" || return 1",
+  "replace": "  LINT_ROOT_PATH=\"$(cd \"${LINT_ROOT_RAW}\" 2>/dev/null && pwd)\" || LINT_ROOT_PATH=\"$1\"",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "a mistyped root that falls back to ANTfrastructure grades a clean tree and reports OK for the checkout the caller actually named -- the wrong-tree bug this whole contract exists to stop"
+ },
+ {
+  "id": "lib.lint-scope-dockerfile-root",
+  "target": "linux/scripts/01-core/lint-root.sh",
+  "find": "_lsb_root=\"${LINT_ROOT_PATH}\"",
+  "replace": "_lsb_root=\"$1\"",
+  "test": "bash linux/scripts/tests/test-dockerfile-env-order.sh",
+  "why": "a submodule checkout puts this script inside the consumer; ignoring the root grades this repo's own 24 Dockerfiles -- which are clean -- and reports their verdict as the consumer's"
+ },
+ {
+  "id": "lib.lint-scope-preserves-rest",
+  "target": "linux/scripts/01-core/lint-root.sh",
+  "find": "  lint_root_begin \"$@\" || return 1",
+  "replace": "  lint_root_begin \"$1\" || return 1",
+  "test": "bash linux/scripts/tests/test-lint-scope-handshake.sh",
+  "why": "scope publication consumes only root options and preserves every other argument in order"
+ }
+]

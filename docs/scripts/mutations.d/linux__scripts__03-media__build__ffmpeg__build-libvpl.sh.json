@@ -1,0 +1,66 @@
+[
+ {
+  "id": "intel-gpu.libvpl-static",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "-DBUILD_SHARED_LIBS=OFF",
+  "replace": "-DBUILD_SHARED_LIBS=ON",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "a shared dispatcher adds libvpl.so.2, a soname the runtime denies"
+ },
+ {
+  "id": "intel-gpu.libvpl-sha-pin",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "pin_format_ok LIBVPL_SHA256 '^[0-9a-f]{64}$'",
+  "replace": "pin_format_ok LIBVPL_SHA256 '^[0-9a-f]*$'",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "an empty or odd sha256 would mean an unverified download"
+ },
+ {
+  "id": "intel-gpu.libvpl-installed-check",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "    [ -f \"${prefix}/lib/libvpl.a\" ] && [ -f \"${prefix}/lib/pkgconfig/vpl.pc\" ] \\\n        ||",
+  "replace": "    true \\\n        ||",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "an install that produced no archive must fail here, not at configure"
+ },
+ {
+  "id": "intel-gpu.libvpl-build-fatal",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "|| die \"amd64 ships Quick Sync, but the pinned libvpl",
+  "replace": "|| true \"amd64 ships Quick Sync, but the pinned libvpl",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "a failed dispatcher build must stop the media stage"
+ },
+ {
+  "id": "intel-gpu.libvpl-amd64-only",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "    [ \"$(cross_target_arch)\" = amd64 ] || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "Quick Sync is x86 only; arm64 and riscv64 build no dispatcher"
+ },
+ {
+  "id": "intel-gpu.libvpl-pkgconfig-first",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "export PKG_CONFIG_PATH=\"${prefix}/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}\"",
+  "replace": "export PKG_CONFIG_PATH=\"${PKG_CONFIG_PATH:-}\"",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "configure must find the pinned vpl.pc"
+ },
+ {
+  "id": "intel-gpu.libvpl-cxx-lib",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "\n        -DCXX_LIB=-lstdc++)",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "upstream's static vpl.pc leaves libstdc++ out, so FFmpeg's C link check of the dispatcher fails"
+ },
+ {
+  "id": "intel-gpu.libvpl-cxx-checked",
+  "target": "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh",
+  "find": "    grep -E '^Libs:.* -lstdc\\+\\+' \"${prefix}/lib/pkgconfig/vpl.pc\" >/dev/null \\\n        ||",
+  "replace": "    true \\\n        ||",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "a vpl.pc without libstdc++ must fail at the dispatcher, not as a vague configure miss"
+ }
+]

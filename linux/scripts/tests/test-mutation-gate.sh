@@ -12,7 +12,7 @@ GATE="${REPO}/docs/scripts/verify_mutations.py"
 _tmp="$(mktemp -d)" && export KATAGLYPHIS_SCRATCH_DIR="${_tmp}"
 trap 'if [ -s "${_tmp}/hold-pid" ]; then kill -TERM "$(cat "${_tmp}/hold-pid")" 2>/dev/null || :; fi; rm -rf "${_work}" "${_tmp}"' EXIT
 # Gate mutants written to "${_tmp}" import their sibling modules from there.
-cp "${REPO}/docs/scripts/mutation_parse.py" "${REPO}/docs/scripts/mutation_shards.py" "${REPO}/docs/scripts/mutation_push.py" "${REPO}/docs/scripts/mutation_workspace.py" "${REPO}/docs/scripts/strict_json.py" "${_tmp}/"
+cp "${REPO}/docs/scripts/mutation_parse.py" "${REPO}/docs/scripts/mutation_shards.py" "${REPO}/docs/scripts/mutation_push.py" "${REPO}/docs/scripts/mutation_workspace.py" "${REPO}/docs/scripts/mutation_manifest.py" "${REPO}/docs/scripts/strict_json.py" "${_tmp}/"
 
 # _fixture <find> <replace> <yes|witness|broken|no> [dir]: "${_work}" is outside any copy, "." inside it.
 _fixture() {

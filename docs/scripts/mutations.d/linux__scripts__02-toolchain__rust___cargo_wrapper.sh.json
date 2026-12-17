@@ -1,0 +1,42 @@
+[
+ {
+  "id": "rust.cargo-safe-directory-added",
+  "target": "linux/scripts/02-toolchain/rust/_cargo_wrapper.sh",
+  "find": "  git config --global --add safe.directory \"${_cargo_safe_dir}\" || true",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-cargo-wrapper.sh",
+  "why": "uid 1001 does not own the bind-mounted checkout; without the entry git refuses it as dubious ownership and a build that shells out to git fails"
+ },
+ {
+  "id": "rust.cargo-safe-directory-opt-out",
+  "target": "linux/scripts/02-toolchain/rust/_cargo_wrapper.sh",
+  "find": "if [ -n \"${_cargo_safe_dir}\" ] \\\n",
+  "replace": "if true \\\n",
+  "test": "bash linux/scripts/tests/test-cargo-wrapper.sh",
+  "why": "an empty CARGO_SAFE_DIRECTORY is the documented opt-out, as CMAKE_BUILD_SAFE_DIRECTORY's is; ignoring it adds an empty safe.directory entry"
+ },
+ {
+  "id": "rust.cargo-install-pinned-skips",
+  "target": "linux/scripts/02-toolchain/rust/_cargo_wrapper.sh",
+  "find": "  if [ \"${have}\" = \"${version}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-cargo-wrapper.sh",
+  "why": "the image ships cargo-audit, cargo-deny and cargo-tarpaulin at their pins (CON65); rebuilding them anyway costs every OxidANT run minutes of crates.io compiles"
+ },
+ {
+  "id": "rust.cargo-install-pinned-locked",
+  "target": "linux/scripts/02-toolchain/rust/_cargo_wrapper.sh",
+  "find": "  cargo install --locked --version \"${version}\" \"${crate}\"",
+  "replace": "  cargo install --version \"${version}\" \"${crate}\"",
+  "test": "bash linux/scripts/tests/test-cargo-wrapper.sh",
+  "why": "--version alone still resolves the crate's dependencies afresh, so a bare-host build would not be the pinned tool"
+ },
+ {
+  "id": "rust.cargo-safe-directory-once",
+  "target": "linux/scripts/02-toolchain/rust/_cargo_wrapper.sh",
+  "find": "   && ! { _cargo_safe_dirs=\"$(git config --global --get-all safe.directory 2>/dev/null)\" \\\n          && grep -qxF -- \"${_cargo_safe_dir}\" <<<\"${_cargo_safe_dirs}\"; }; then",
+  "replace": "   ; then",
+  "test": "bash linux/scripts/tests/test-cargo-wrapper.sh",
+  "why": "every driver run would append another copy to the global gitconfig"
+ }
+]

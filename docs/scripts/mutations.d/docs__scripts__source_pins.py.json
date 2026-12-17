@@ -1,0 +1,34 @@
+[
+ {
+  "id": "version-snapshot.source-pins-commit",
+  "target": "docs/scripts/source_pins.py",
+  "find": "    commit = versions[commit_key] if commit_key else fields[2]",
+  "replace": "    commit = fields[2]",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "the commit is the source's identity, so a row that checks only the tag can fetch other bytes"
+ },
+ {
+  "id": "version-snapshot.source-pins-mirror-first",
+  "target": "docs/scripts/source_pins.py",
+  "find": "    return [fields[0], tag, commit, \" \".join([mirror, *forks]), *fields[4:]]",
+  "replace": "    return [fields[0], tag, commit, fields[3], *fields[4:]]",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "our mirror is the first fallback only because the pin files put it there; a row without it never tries it"
+ },
+ {
+  "id": "version-snapshot.source-pins-extensions-mirror",
+  "target": "docs/scripts/source_pins.py",
+  "find": "    \"onnxruntime-extensions\": (\"\", \"\", \"ONNXRUNTIME_EXTENSIONS_MIRROR_REPO\"),\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "GenAI's extensions dependency answers 404 at Microsoft too; its row must name our mirror first"
+ },
+ {
+  "id": "version-snapshot.source-pins-missing-row",
+  "target": "docs/scripts/source_pins.py",
+  "find": "if seen.get(n, 0) != 1]",
+  "replace": "if seen.get(n, 0) > 1]",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "a deleted row compares nothing and must not read as a match"
+ }
+]

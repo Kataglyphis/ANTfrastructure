@@ -1,0 +1,34 @@
+[
+ {
+  "id": "intel-gpu.openvino-ort-version-floor",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/38-build-openvino-plugin-ep.sh",
+  "find": "if(PACKAGE_FIND_VERSION VERSION_GREATER PACKAGE_VERSION)",
+  "replace": "if(PACKAGE_FIND_VERSION VERSION_LESS PACKAGE_VERSION)",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "the plugin's find_package(onnxruntime 1.30.0) must refuse an older chain ORT"
+ },
+ {
+  "id": "intel-gpu.openvino-links-openvino",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/38-build-openvino-plugin-ep.sh",
+  "find": "ovep_closure_report 'libopenvino\\.so\\.[0-9.]+' libopenvino.so",
+  "replace": "ovep_closure_report '.*' libopenvino.so",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "a module that does not link OpenVINO is not the plugin this stage built"
+ },
+ {
+  "id": "intel-gpu.openvino-ep-amd64-only",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/38-build-openvino-plugin-ep.sh",
+  "find": "    amd64|x86_64) ;;\n    *) plugin_ep_skip",
+  "replace": "    amd64|x86_64|arm64) ;;\n    *) plugin_ep_skip",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "off amd64 the build must only leave the empty tree"
+ },
+ {
+  "id": "intel-gpu.openvino-ep-provenance-from-prefix",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/38-build-openvino-plugin-ep.sh",
+  "find": "\"source-sha256 ${OVEP_SHA}\" \"${ov}\"",
+  "replace": "\"source-sha256 ${OVEP_SHA}\" \"openvino\"",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "the plugin records the OpenVINO it was built against, read from that prefix, not a pin the stage never receives"
+ }
+]

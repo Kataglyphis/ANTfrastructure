@@ -1,0 +1,154 @@
+[
+ {
+  "id": "sccache.retry-once",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  sccache \"$@\" 2>\"${_err}\" 9>&-\n  _rc2=$?",
+  "replace": "  _rc2=1  # retry removed",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "Transient cache failures must be retried once while the server cannot hold the compile slot."
+ },
+ {
+  "id": "sccache.bypass-line-names-the-server",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "      printf 'sccache-launcher: sccache failed twice on its own account [server=%s]; compiled %s directly.\\n' \\\n        \"${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}\" \"${_bypass_out}\" >&2",
+  "replace": "      printf 'sccache-launcher: sccache failed twice on its own account; compiled %s directly.\\n' \"${_bypass_out}\" >&2",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "the address on the bypass line is what turns the next compile-heavy chain into the experiment: tcp:4226 in a bypass line is this bug still live in that step"
+ },
+ {
+  "id": "sccache.launcher-keeps-hyphenated-env",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "#!/usr/bin/env bash\n",
+  "replace": "#!/bin/sh\n",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "under dash a variable such as CARGO_BIN_EXE_burn-demos never reaches rustc, so a hyphenated binary's integration tests lose their path (CON132)"
+ },
+ {
+  "id": "lib.compile-governor-caps-slots",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "if [ -r \"${_gov_slot}\" ] && command exec 9<\"${_gov_slot}\" && flock -n 9; then",
+  "replace": "if [ -r \"${_gov_slot}\" ] && command exec 9<\"${_gov_slot}\"; then",
+  "test": "bash linux/scripts/tests/test-compile-governor.sh",
+  "why": "without the lock every launcher takes slot 0, and the fan-out peak of 39 compilers comes back"
+ },
+ {
+  "id": "lib.compile-governor-admits-by-memory",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "[ \"${_gov_avail:-0}\" -ge \"${KATAGLYPHIS_COMPILE_GOVERNOR_ADMIT_MB}\" ] 2>/dev/null && return 0",
+  "replace": "return 0",
+  "test": "bash linux/scripts/tests/test-compile-governor.sh",
+  "why": "a second slot must not start a compile the host has no memory for"
+ },
+ {
+  "id": "lib.compile-governor-slot-off-children",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "sccache \"$@\" 2>\"${_err}\" 9>&-\n_rc=$?",
+  "replace": "sccache \"$@\" 2>\"${_err}\"\n_rc=$?",
+  "test": "bash linux/scripts/tests/test-compile-governor.sh",
+  "why": "a sccache server the client autostarts would inherit the slot fd and hold the slot for good"
+ },
+ {
+  "id": "lib.compile-governor-waits-bounded",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "if [ $(( $(date +%s) - _gov_start )) -ge \"${KATAGLYPHIS_COMPILE_GOVERNOR_MAX_WAIT}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-compile-governor.sh",
+  "why": "a slot held forever must slow a compile, never stop the build"
+ },
+ {
+  "id": "lib.compile-governor-keeps-diagnostics",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "if [ -r \"${_gov_slot}\" ] && command exec 9<\"${_gov_slot}\" && flock -n 9; then",
+  "replace": "if [ -r \"${_gov_slot}\" ] && command exec 9<\"${_gov_slot}\" 2>/dev/null && flock -n 9; then",
+  "test": "bash linux/scripts/tests/test-compile-governor.sh",
+  "why": "a 2> on the bare exec stays on the shell and swallows every compiler message"
+ },
+ {
+  "id": "sccache.disabled-cache-runs-the-compiler-alone",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "if [ \"${SCCACHE_DISABLE:-0}\" = 1 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "SCCACHE_DISABLE=1 must start no sccache server and retry nothing; the 2026-10-30 uid 1001 build retried a dead server twice (CON187)"
+ },
+ {
+  "id": "sccache.disabled-cache-only-on-1",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "if [ \"${SCCACHE_DISABLE:-0}\" = 1 ]; then",
+  "replace": "if [ -n \"${SCCACHE_DISABLE:-}\" ]; then",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "SCCACHE_DISABLE=0 names a cache that stays on; any non-empty value must not switch it off"
+ },
+ {
+  "id": "sccache.disabled-cache-keeps-the-slot",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "if [ \"${SCCACHE_DISABLE:-0}\" = 1 ]; then\n  exec \"$@\"\nfi",
+  "replace": "if [ \"${SCCACHE_DISABLE:-0}\" = 1 ]; then\n  exec \"$@\" 9>&-\nfi",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a direct compile needs the same memory as a cached one, so it must keep the governor slot"
+ },
+ {
+  "id": "sccache.unwritable-log-falls-back",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  _log_writable \"${SCCACHE_ERROR_LOG:-}\" && return 0",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a log the server cannot open (the image's root-owned /tmp/sccache.log at uid 1001) stops every server start and costs the cache (CON187)"
+ },
+ {
+  "id": "sccache.writable-log-is-kept",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  _log_writable \"${SCCACHE_ERROR_LOG:-}\" && return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a writable log must stay where it is: the build tooling reads the server's /tmp/sccache.log"
+ },
+ {
+  "id": "sccache.log-check-survives-dash",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  command : 2>/dev/null >>\"$1\"",
+  "replace": "  : 2>/dev/null >>\"$1\"",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "dash ends the whole launcher on a refused redirection of a special builtin, so the compile would fail instead of falling back"
+ },
+ {
+  "id": "sccache.fallback-log-is-per-user",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  _log_user=\"${TMPDIR:-/tmp}/sccache-$(id -u).log\"",
+  "replace": "  _log_user=\"${TMPDIR:-/tmp}/sccache.log\"",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a shared fallback name is the same trap one uid later: the first uid to create it owns it"
+ },
+ {
+  "id": "sccache.no-writable-log-runs-without-one",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  unset SCCACHE_ERROR_LOG\n}",
+  "replace": "}",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "with no writable log anywhere sccache must start without one, not fail and lose the cache"
+ },
+ {
+  "id": "sccache.launcher-clears-emcc-wrapper",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "  emcc | em++ | emcc.py | em++.py) export EM_COMPILER_WRAPPER= ;;",
+  "replace": "  emcc-never) export EM_COMPILER_WRAPPER= ;;",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "an em++ compile behind the launcher would cache its object twice, once more through emcc's own wrapper"
+ },
+ {
+  "id": "sccache.bypass-counts-only-built-objects",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "    if [ \"${_rc3}\" -eq 0 ] && _bypass_out=\"$(_object_built \"$@\")\"; then",
+  "replace": "    if [ \"${_rc3}\" -eq 0 ] && _bypass_out=\"(no -o)\"; then",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a query that writes no object, meson's -c --print-search-dirs, lost no cache entry; counting it fails a green media step for nothing"
+ },
+ {
+  "id": "sccache.bypass-skips-failing-inputs",
+  "target": "linux/scripts/01-core/sccache-launcher.sh",
+  "find": "    if [ \"${_rc3}\" -eq 0 ] && _bypass_out=\"$(_object_built \"$@\")\"; then",
+  "replace": "    if _bypass_out=\"(no -o)\"; then",
+  "test": "bash linux/scripts/tests/test-sccache-launcher.sh",
+  "why": "a configure probe that fails without sccache too had nothing to cache; counting it is the noise that hid real bypasses"
+ }
+]

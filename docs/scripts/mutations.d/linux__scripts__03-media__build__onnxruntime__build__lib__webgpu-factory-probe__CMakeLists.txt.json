@@ -1,0 +1,34 @@
+[
+ {
+  "id": "probe.native-webgpu-configured-compiler",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/CMakeLists.txt",
+  "find": "    set(${setting}\n        \"${CORE_${setting}}\"\n        CACHE STRING \"Owning ORT compiler configuration\" FORCE)",
+  "replace": "    set(${setting}\n        \"${CORE_${setting}}\"\n        CACHE STRING \"Owning ORT compiler configuration\")",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "The core compiler wins over a conflicting explicit host compiler."
+ },
+ {
+  "id": "probe.native-webgpu-missing-compiler",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/CMakeLists.txt",
+  "find": "if(NOT CORE_CMAKE_C_COMPILER)\n  message(FATAL_ERROR \"The owning ORT C compiler is required\")\nendif()",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "A readable cache without its owning C compiler cannot fall back to the host."
+ },
+ {
+  "id": "probe.native-webgpu-missing-header",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/CMakeLists.txt",
+  "find": "if(NOT EXISTS \"${ORT_INCLUDE_DIR}/onnxruntime_c_api.h\")\n  message(FATAL_ERROR \"The owning ORT C API header is required\")\nendif()",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "Missing owning headers fail configuration before build/install."
+ },
+ {
+  "id": "probe.wasm-webgpu-native-mit-install",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/CMakeLists.txt",
+  "find": "install(FILES LICENSE DESTINATION share/licenses/ort-webgpu-factory-probe)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native.sh",
+  "why": "The shared native probe installs the same original notice beside its binary."
+ }
+]

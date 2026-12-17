@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.llguidance-lock-other-version",
+  "target": "shared/upstream/llguidance/check-cargo-lock.py",
+  "find": "for other in (v for v in locked if v != version):",
+  "replace": "for other in (v for v in locked if False):",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "A pinned crate at its vulnerable version must fail the lock check (CON333)."
+ },
+ {
+  "id": "lib.llguidance-lock-missing-crate",
+  "target": "shared/upstream/llguidance/check-cargo-lock.py",
+  "find": "        if not locked:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "A pin that names no locked crate must fail, so a renamed crate cannot pass silently."
+ }
+]

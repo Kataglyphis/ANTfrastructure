@@ -1,0 +1,10 @@
+[
+ {
+  "id": "vulkan.failed-verification-rejects-stale-archive",
+  "target": "linux/scripts/02-toolchain/vulkan-install.sh",
+  "find": "download_verified_file \"$url\" \"${VULKAN_SDK_SHA256}\" \"$tarball\" || die \"Failed to download/verify Vulkan SDK\"",
+  "replace": "download_verified_file \"$url\" \"${VULKAN_SDK_SHA256}\" \"$tarball\"",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a failed verification must not install an older archive left at the download path"
+ }
+]

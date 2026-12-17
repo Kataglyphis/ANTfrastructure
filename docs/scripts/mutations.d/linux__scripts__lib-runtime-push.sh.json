@@ -1,0 +1,98 @@
+[
+ {
+  "id": "runtime-push.async-default",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "runtime_switch_mode RUNTIME_ASYNC_PUSH 1 ",
+  "replace": "runtime_switch_mode RUNTIME_ASYNC_PUSH 0 ",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k knob",
+  "why": "the background pusher is the default; RUNTIME_ASYNC_PUSH=0 is the switch back to inline"
+ },
+ {
+  "id": "runtime-push.fifo-oldest-first",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "[[ \"${f}\" < \"${oldest}\" ]]",
+  "replace": "[[ \"${f}\" > \"${oldest}\" ]]",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k queue",
+  "why": "the first arch built uploads first, so its upload ends earliest"
+ },
+ {
+  "id": "runtime-push.reread-after-closed",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "      [ -n \"$(_runtime_push_next \"${dir}\")\" ] || return 0\n      continue",
+  "replace": "      return 0",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k queue",
+  "why": "an item queued between the pusher's empty read and the close would never be pushed"
+ },
+ {
+  "id": "runtime-push.rc-survives-errexit",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "{ rc=0; runtime_push_tag \"${tag}\" 2>&1 || rc=$?;",
+  "replace": "{ rc=0; runtime_push_tag \"${tag}\" 2>&1; rc=$?;",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k queue",
+  "why": "under errexit a failed push would end the pusher and strand every arch queued behind it"
+ },
+ {
+  "id": "runtime-push.enqueue-returns",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "  item=\"q.$(date +%s%N).${arch}\"",
+  "replace": "  runtime_push_tag \"${tag}\"\n  item=\"q.$(date +%s%N).${arch}\"",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
+  "why": "the whole point: the arch's lane hands its upload off and the next arch builds at once"
+ },
+ {
+  "id": "runtime-push.interrupt-stops",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "    chain_terminate_descendants TERM \"${RUNTIME_PUSHER_PID}\"\n    kill -TERM \"${RUNTIME_PUSHER_PID}\" 2>/dev/null || true",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
+  "why": "an interrupted lane must stop uploading, not wait out an hour-long push"
+ },
+ {
+  "id": "runtime-push.failure-fails-drain",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "    [ \"${rc}\" = 0 ] || failed=\"${failed:+${failed} }${arch}(rc=${rc:-none})\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
+  "why": "a wrapper that never reached the registry must fail the lane before the index lists it"
+ },
+ {
+  "id": "runtime-push.exit-drains",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "  trap_push 'runtime_push_queue_finish exit'",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
+  "why": "a lane that fails after a build still uploads that wrapper, as the inline push did"
+ },
+ {
+  "id": "runtime-push.owner-gone",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "    kill -0 \"${owner}\" 2>/dev/null || return 0\n    sleep",
+  "replace": "    sleep",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k lane",
+  "why": "a pusher whose lane was killed hard would poll forever"
+ },
+ {
+  "id": "runtime-push.start-refuses-bad-knob",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "  mode=\"$(runtime_push_mode)\" || return 2",
+  "replace": "  mode=\"$(runtime_push_mode)\" || mode=async",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k knob",
+  "why": "the runtime lanes learn of a bad RUNTIME_ASYNC_PUSH here, before their first build"
+ },
+ {
+  "id": "runtime-push.step-mark-on",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "      _runtime_push_mark \"${arch}\" on\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k queue",
+  "why": "a background upload names its arch in the resource samples it overlaps"
+ },
+ {
+  "id": "runtime-push.step-mark-off",
+  "target": "linux/scripts/lib-runtime-push.sh",
+  "find": "      _runtime_push_mark \"${arch}\" off\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k queue",
+  "why": "a finished upload drops its push marker"
+ }
+]

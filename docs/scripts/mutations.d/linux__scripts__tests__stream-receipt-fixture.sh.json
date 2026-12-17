@@ -1,0 +1,66 @@
+[
+ {
+  "id": "lib.stream-receipt-raw-exit",
+  "target": "linux/scripts/tests/stream-receipt-fixture.sh",
+  "find": "  t_run_fixture_worker \"$worker\" \"$@\" > \"$directory/out\" 2> \"$directory/err\" || _tsc_status=$?",
+  "replace": "  t_run_fixture_worker \"$worker\" \"$@\" > \"$directory/out\" 2> \"$directory/err\" || true",
+  "test": "bash linux/scripts/tests/test-stream-receipt-fixture.sh",
+  "why": "Separate-stream capture must transfer the child failure to the caller instead of manufacturing status zero."
+ },
+ {
+  "id": "lib.stream-receipt-comparison",
+  "target": "linux/scripts/tests/stream-receipt-fixture.sh",
+  "find": "    t_assert_eq \"$(t_stream_hex \"$directory/expected.$field\")\" \"$(t_stream_hex \"$directory/$field\")\"",
+  "replace": "    t_assert_eq \"$(t_stream_hex \"$directory/$field\")\" \"$(t_stream_hex \"$directory/$field\")\"",
+  "test": "bash linux/scripts/tests/test-stream-receipt-fixture.sh",
+  "why": "Independent expected bytes must be compared against actual output; matching prefixes or self-comparison are insufficient."
+ },
+ {
+  "id": "lib.stream-receipt-full-bytes",
+  "target": "linux/scripts/tests/stream-receipt-fixture.sh",
+  "find": "od -An -v -tx1 \"$1\"",
+  "replace": "od -An -v -N 1 -tx1 \"$1\"",
+  "test": "bash linux/scripts/tests/test-stream-receipt-fixture.sh",
+  "why": "Byte receipts preserve embedded NUL and trailing newlines and must inspect every byte."
+ },
+ {
+  "id": "lib.stream-receipt-conditional-return",
+  "target": "linux/scripts/tests/stream-receipt-fixture.sh",
+  "find": "  if [ \"${4:-0}\" -eq 1 ] || { [ \"$1\" = strict ] && [ \"$2\" = direct ]; }; then return 0; fi",
+  "replace": "  if [ \"${4:-0}\" -eq 1 ] || [ \"$1\" = strict ]; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-stream-receipt-fixture.sh",
+  "why": "Conditional calls retain a return marker after nonfatal failure even when the surrounding worker enables errexit."
+ },
+ {
+  "id": "lib.stream-workspace-receipt-reset",
+  "target": "linux/scripts/tests/stream-receipt-fixture.sh",
+  "find": "  [ -z \"$_tsw_receipt\" ] || : > \"$_tsw_receipt\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ort-name-selection.sh",
+  "why": "An explicit optional receipt is truncated at startup while an omitted receipt creates no output file."
+ },
+ {
+  "id": "lib.stream-workspace-named-output",
+  "target": "linux/scripts/tests/stream-receipt-fixture.sh",
+  "find": "  _tsw_receipt=\"${3:-}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ort-name-selection.sh",
+  "why": "Workspace startup assigns the caller receipt variable, including caller-local names and an omitted optional value."
+ },
+ {
+  "id": "lib.stream-workspace-failure-status",
+  "target": "linux/scripts/tests/stream-receipt-fixture.sh",
+  "find": "  t_fixture_workspace_init \"$1\" || return \"$?\"",
+  "replace": "  t_fixture_workspace_init \"$1\"",
+  "test": "bash linux/scripts/tests/test-ort-name-selection.sh",
+  "why": "Workspace creation failure must propagate before optional receipt handling can turn it into a successful initializer."
+ },
+ {
+  "id": "lib.stream-workspace-companion",
+  "target": "linux/scripts/tests/stream-receipt-fixture.sh",
+  "find": "  source \"${BASH_SOURCE[0]%/*}/test-workspace-fixture.sh\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ort-name-selection.sh",
+  "why": "The shared startup requires its workspace and EXIT-cleanup owner rather than assuming another suite imported it first."
+ }
+]

@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.image-ref-default",
+  "target": "linux/scripts/01-core/image-ref-args.sh",
+  "find": "_irca_tool=\"${NERDCTL_BIN:-nerdctl}\"",
+  "replace": "_irca_tool=\"nerdctl\"",
+  "test": "bash linux/scripts/tests/test-image-ref-cli.sh",
+  "why": "one-reference calls honor the configured tool as one executable path"
+ },
+ {
+  "id": "lib.image-ref-explicit",
+  "target": "linux/scripts/01-core/image-ref-args.sh",
+  "find": "    _irca_tool=\"$1\"\n",
+  "replace": "    _irca_tool=\"${NERDCTL_BIN:-nerdctl}\"\n",
+  "test": "bash linux/scripts/tests/test-image-ref-cli.sh",
+  "why": "explicit tool overrides the environment"
+ },
+ {
+  "id": "lib.image-ref-extras",
+  "target": "linux/scripts/01-core/image-ref-args.sh",
+  "find": "    _irca_ref=\"$2\"\n",
+  "replace": "    _irca_ref=\"${3:-$2}\"\n",
+  "test": "bash linux/scripts/tests/test-image-ref-cli.sh",
+  "why": "extra arguments remain ignored"
+ },
+ {
+  "id": "lib.image-ref-arity",
+  "target": "linux/scripts/01-core/image-ref-args.sh",
+  "find": "if [ \"$#\" -eq 1 ]; then",
+  "replace": "if [ \"$#\" -le 1 ]; then",
+  "test": "bash linux/scripts/tests/test-image-ref-cli.sh",
+  "why": "zero argument nounset and relaxed policies remain distinct"
+ }
+]

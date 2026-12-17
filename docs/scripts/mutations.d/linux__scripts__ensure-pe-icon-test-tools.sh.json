@@ -1,0 +1,26 @@
+[
+ {
+  "id": "package.pe-test-setup-failfast",
+  "target": "linux/scripts/ensure-pe-icon-test-tools.sh",
+  "find": "  pe_icon_as_root apt-get update || return $?",
+  "replace": "  pe_icon_as_root apt-get update",
+  "test": "bash linux/scripts/tests/test-pe-icon-tool-setup.sh",
+  "why": "Failed apt updates must not continue into installation."
+ },
+ {
+  "id": "package.pe-setup-requires-cargo",
+  "target": "linux/scripts/ensure-pe-icon-test-tools.sh",
+  "find": "  if ! command -v cargo >/dev/null; then echo cargo; fi",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pe-icon-tool-setup.sh",
+  "why": "Offline Cargo fixtures require Cargo independently of rustc."
+ },
+ {
+  "id": "package.pe-setup-requires-elf-lld",
+  "target": "linux/scripts/ensure-pe-icon-test-tools.sh",
+  "find": " || ! pe_icon_find_tool ld.lld >/dev/null",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pe-icon-tool-setup.sh",
+  "why": "Cross-architecture ELF fixtures require ld.lld even if lld-link is already installed."
+ }
+]

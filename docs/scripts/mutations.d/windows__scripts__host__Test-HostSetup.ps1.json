@@ -1,0 +1,26 @@
+[
+ {
+  "id": "host.host-setup-wslc-warns",
+  "target": "windows/scripts/host/Test-HostSetup.ps1",
+  "find": "    foreach ($item in $State.Leftover) {\n        Write-Check WARN",
+  "replace": "    foreach ($item in @()) {\n        Write-Check WARN",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a Rancher leftover the host check does not name stays on disk unnoticed"
+ },
+ {
+  "id": "host.host-setup-wslc-never-fails",
+  "target": "windows/scripts/host/Test-HostSetup.ps1",
+  "find": "    elseif ($State.Version) { Write-Check WARN",
+  "replace": "    elseif ($State.Version) { Write-Check FAIL",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "the Windows image build needs no Linux containers, so an old wslc must not fail the host"
+ },
+ {
+  "id": "host.host-setup-wslc-task-warns",
+  "target": "windows/scripts/host/Test-HostSetup.ps1",
+  "find": "else { Write-Check WARN 'no wslc storage task",
+  "replace": "else { Write-Check PASS 'no wslc storage task",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsWslc.Common.Tests.ps1 -ResultFile logs/code-quality/wslc-host-mutation.json",
+  "why": "a host without the storage task must be told its wslc disk only grows"
+ }
+]

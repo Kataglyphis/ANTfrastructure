@@ -1,0 +1,82 @@
+[
+ {
+  "id": "lib.triplet-query-gst-api-status",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gst-plugins-rs.sh",
+  "find": "  triplet=\"$(deb_multiarch_triplet_best_effort \"${TARGET_ARCH:-${TARGETARCH:-amd64}}\")\" || return $?",
+  "replace": "  triplet=\"$(deb_multiarch_triplet_best_effort \"${TARGET_ARCH:-${TARGETARCH:-amd64}}\")\"",
+  "test": "bash linux/scripts/tests/test-triplet-query.sh",
+  "why": "A missing or broken shared query API must retain its failure under conditional callers instead of reaching path or link fallbacks."
+ },
+ {
+  "id": "lib.triplet-query-gst-defaults",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gst-plugins-rs.sh",
+  "find": "\"${TARGET_ARCH:-${TARGETARCH:-amd64}}\"",
+  "replace": "\"${TARGETARCH:-${TARGET_ARCH:-amd64}}\"",
+  "test": "bash linux/scripts/tests/test-triplet-query.sh",
+  "why": "GStreamer preserves TARGET_ARCH precedence over TARGETARCH and its amd64 default."
+ },
+ {
+  "id": "lib.host-cargo-preparation-standalone-c-prepare-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gst-plugins-rs.sh",
+  "find": "_gsrh_prepare_c() {\n  prepare_cargo_host_linker_wrapper \"${cargo_host_cc}\"\n}",
+  "replace": "_gsrh_prepare_c() {\n  \"prepare_cargo_host_linker_wrapper\" \"${cargo_host_cc}\"\n}",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Literal wrapper prefixes bind at the original caller declaration with empty positional context and the original compiler argument."
+ },
+ {
+  "id": "lib.host-cargo-preparation-standalone-c-publish-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gst-plugins-rs.sh",
+  "find": "_gsrh_publish_c() {\n  export_cargo_compiler_binding \"X86_64_UNKNOWN_LINUX_GNU\" \"x86_64_unknown_linux_gnu\" c \"${cargo_host_linker}\"\n}",
+  "replace": "_gsrh_publish_c() {\n  \"export_cargo_compiler_binding\" \"X86_64_UNKNOWN_LINUX_GNU\" \"x86_64_unknown_linux_gnu\" c \"${cargo_host_linker}\"\n}",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Literal publication prefixes keep the original source binding, argument count and parent scope."
+ },
+ {
+  "id": "lib.host-cargo-preparation-standalone-cxx-prepare-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gst-plugins-rs.sh",
+  "find": "_gsrh_prepare_cxx() {\n  prepare_cargo_host_cxx_wrapper \"${cargo_host_cxx}\"\n}",
+  "replace": "_gsrh_prepare_cxx() {\n  \"prepare_cargo_host_cxx_wrapper\" \"${cargo_host_cxx}\"\n}",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Literal wrapper prefixes bind at the original caller declaration with empty positional context and the original compiler argument."
+ },
+ {
+  "id": "lib.host-cargo-preparation-standalone-cxx-publish-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gst-plugins-rs.sh",
+  "find": "_gsrh_publish_cxx() {\n  export_cargo_compiler_binding \"X86_64_UNKNOWN_LINUX_GNU\" \"x86_64_unknown_linux_gnu\" cxx \"${cargo_host_cxx_wrapper}\"\n}",
+  "replace": "_gsrh_publish_cxx() {\n  \"export_cargo_compiler_binding\" \"X86_64_UNKNOWN_LINUX_GNU\" \"x86_64_unknown_linux_gnu\" cxx \"${cargo_host_cxx_wrapper}\"\n}",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Literal publication prefixes keep the original source binding, argument count and parent scope."
+ },
+ {
+  "id": "lib.host-cargo-preparation-standalone-required-api",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gst-plugins-rs.sh",
+  "find": "    declare -F prepare_and_publish_host_cargo_compiler >/dev/null || { printf 'ERROR: compiler-resolution.sh lacks prepare_and_publish_host_cargo_compiler\\n' >&2; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "A selected host binding path must report a missing shared export before resolving any compiler."
+ },
+ {
+  "id": "lib.host-cargo-preparation-standalone-selected-api",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gst-plugins-rs.sh",
+  "find": "_gst_rs_host_cargo_config() {\n  if command -v prepare_host_cargo_toolchain_env >/dev/null 2>&1; then\n    prepare_host_cargo_toolchain_env\n  elif cross_build_is_active; then\n    declare -F prepare_and_publish_host_cargo_compiler >/dev/null || { printf 'ERROR: compiler-resolution.sh lacks prepare_and_publish_host_cargo_compiler\\n' >&2; return 1; }\n    cargo_host_cc=\"$(resolve_host_gcc_for_cargo)\"\n    prepare_and_publish_host_cargo_compiler cargo_host_linker \"${cargo_host_cc}\" _gsrh_prepare_c _gsrh_publish_c\n\n    cargo_host_cxx=\"$(resolve_host_gxx_for_cargo)\"\n    prepare_and_publish_host_cargo_compiler cargo_host_cxx_wrapper \"${cargo_host_cxx}\" _gsrh_prepare_cxx _gsrh_publish_cxx\n  fi\n\n}",
+  "replace": "_gst_rs_host_cargo_config() {\n    declare -F prepare_and_publish_host_cargo_compiler >/dev/null || { printf 'ERROR: compiler-resolution.sh lacks prepare_and_publish_host_cargo_compiler\\n' >&2; return 1; }\n  if command -v prepare_host_cargo_toolchain_env >/dev/null 2>&1; then\n    prepare_host_cargo_toolchain_env\n  elif cross_build_is_active; then\n    cargo_host_cc=\"$(resolve_host_gcc_for_cargo)\"\n    prepare_and_publish_host_cargo_compiler cargo_host_linker \"${cargo_host_cc}\" _gsrh_prepare_c _gsrh_publish_c\n\n    cargo_host_cxx=\"$(resolve_host_gxx_for_cargo)\"\n    prepare_and_publish_host_cargo_compiler cargo_host_cxx_wrapper \"${cargo_host_cxx}\" _gsrh_prepare_cxx _gsrh_publish_cxx\n  fi\n\n}",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Native operation and supplied standalone host setup do not require the unused fallback helper."
+ },
+ {
+  "id": "lib.host-cargo-preparation-standalone-c-selection",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gst-plugins-rs.sh",
+  "find": "    prepare_and_publish_host_cargo_compiler cargo_host_linker \"${cargo_host_cc}\" _gsrh_prepare_c _gsrh_publish_c",
+  "replace": "    prepare_and_publish_host_cargo_compiler cargo_host_linker \"${cargo_host_cc}\" _gsrh_prepare_cxx _gsrh_publish_c",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Each compiler language selects its original wrapper callback and output slot."
+ },
+ {
+  "id": "lib.host-cargo-preparation-standalone-cxx-selection",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gst-plugins-rs.sh",
+  "find": "    prepare_and_publish_host_cargo_compiler cargo_host_cxx_wrapper \"${cargo_host_cxx}\" _gsrh_prepare_cxx _gsrh_publish_cxx",
+  "replace": "    prepare_and_publish_host_cargo_compiler cargo_host_cxx_wrapper \"${cargo_host_cxx}\" _gsrh_prepare_c _gsrh_publish_cxx",
+  "test": "bash linux/scripts/tests/test-host-cargo-preparation.sh",
+  "why": "Each compiler language selects its original wrapper callback and output slot."
+ }
+]

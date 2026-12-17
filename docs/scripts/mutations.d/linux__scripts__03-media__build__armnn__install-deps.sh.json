@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.media-dev-symlink-arm-install-delegation",
+  "target": "linux/scripts/03-media/build/armnn/install-deps.sh",
+  "find": "media_missing_dev_symlink \"${_libdir}/libgomp.so\" libgomp.so.1",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "Every caller must retain the shared eligibility check without losing its own link operation."
+ },
+ {
+  "id": "lib.media-dev-symlink-arm-install-message-order",
+  "target": "linux/scripts/03-media/build/armnn/install-deps.sh",
+  "find": "    echo \"Creating ${_libdir}/libgomp.so -> libgomp.so.1 (libgomp1 ships no dev symlink)\"\n    ln -sf libgomp.so.1 \"${_libdir}/libgomp.so\"",
+  "replace": "    ln -sf libgomp.so.1 \"${_libdir}/libgomp.so\"\n    echo \"Creating ${_libdir}/libgomp.so -> libgomp.so.1 (libgomp1 ships no dev symlink)\"",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "Installer diagnostics precede ln even when the link operation subsequently fails."
+ }
+]

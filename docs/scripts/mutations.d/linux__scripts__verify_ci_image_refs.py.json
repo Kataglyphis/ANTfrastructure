@@ -1,0 +1,58 @@
+[
+ {
+  "id": "workflow-lint.action-default-drifted",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "        elif value != refs[platform]:",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "check A: each of the four container actions' `image` default is COMPARED with the ref versions.env composes FOR THAT ACTION'S PLATFORM; without the comparison a canonical-but-wrong default (the Windows ref on a Linux action) passes every other check and four copies drift away from the one owner"
+ },
+ {
+  "id": "workflow-lint.action-default-required",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "        if value is None:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "an `image` input with no default is not 'nothing to compare': every caller then re-types the tag, which is where the copies drift apart"
+ },
+ {
+  "id": "workflow-lint.every-image-input-graded",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "        for input_name, platform in sorted(inputs.items()):",
+  "replace": "        for input_name, platform in sorted(inputs.items())[:1]:",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "check A grades EVERY image input of an action, not its first: the Windows actions' `image-arm64` default is what every cross lane inherits, and a wrong or missing one would pass with only `image` graded"
+ },
+ {
+  "id": "workflow-lint.non-canonical-literal-fails",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "            if tag in canonical_tags:\n                continue",
+  "replace": "            if True:\n                continue",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "check B: every kataglyphis_beschleuniger:<tag> literal under .github/ must name one of the two canonical tags -- an arch-suffixed or stale ':latest' has to fail here rather than at docker pull in someone else's lane"
+ },
+ {
+  "id": "workflow-lint.call-site-platform-checked",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "            if found and found.group(1) != refs[platform].rsplit(\":\", 1)[1]:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "check C is the half check B cannot do: every tag is canonical, so a Linux action handed ':winamd64' passes B and runs the wrong operating system"
+ },
+ {
+  "id": "workflow-lint.call-site-input-platform",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "            platform = pending[0][image.group(1)]",
+  "replace": "            platform = next(iter(pending[0].values()))",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "check C takes the ref of the INPUT a literal is handed to: a Windows action's `image` and `image-arm64` want different images, and grading both against the first would wave the amd64 image through as a cross lane's bundle"
+ },
+ {
+  "id": "workflow-lint.no-yaml-is-a-refusal",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "    if not files:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "a root with no workflow or action YAML is the wrong root, not a clean repo; grading zero files and printing OK is the vacuous green this gate takes a root to avoid"
+ }
+]

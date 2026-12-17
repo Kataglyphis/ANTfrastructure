@@ -3,23 +3,25 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-MANIFEST="${TESTS_DIR}/../../../docs/scripts/mutations.json"
+MANIFEST="${TESTS_DIR}/../../../docs/scripts/mutations.d"
 WINDOWS_TESTS="${TESTS_DIR}/../../../windows/scripts/tests"
 
 # _pester_targets <manifest> <tests-dir>: prints "id -> suite" for each recipe that names a Pester-style suite; exit 1 if any.
 _pester_targets() {
-  python3 - "$1" "$2" <<'PY'
-import json
+  python3 - "$1" "$2" "${TESTS_DIR}/../../../docs/scripts" <<'PY'
 import pathlib
 import re
 import sys
 
 manifest, tests = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+sys.path.insert(0, str(pathlib.Path(sys.argv[3])))
+from mutation_manifest import load
+
 # Invoke-Tests.ps1's own detection: Pester-only keywords, never Describe, which the harness also exports.
 pester = re.compile(r"(?m)^\s*(BeforeAll|BeforeEach|AfterAll|AfterEach|Context)\s")
 lane = re.compile(r"(?m)^# mutation-gate: runs on the Windows lane$")
 found = []
-for entry in json.loads(manifest.read_text(encoding="utf-8")):
+for entry in load(str(manifest)):
     for names in re.findall(r"-Only\s+(\S+)", entry.get("test", "")):
         for name in names.split(","):
             suite = tests / name

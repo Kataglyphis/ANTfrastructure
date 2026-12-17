@@ -1,0 +1,50 @@
+[
+ {
+  "id": "version-forwarding.real-tree-nested-fallback-red",
+  "target": "linux/scripts/03-media/build/ffmpeg/fetch-ffmpeg.sh",
+  "find": "${FFMPEG_VERSION:?fetch-ffmpeg.sh: FFMPEG_VERSION unset}",
+  "replace": "${FFMPEG_VERSION:-n9.1}",
+  "test": "bash linux/scripts/01-core/verify-arg-consistency.sh",
+  "why": "the real gate must see a pin fallback nested inside FFMPEG_COMMIT's"
+ },
+ {
+  "id": "lib.ffmpeg-pin-tarball-unverified",
+  "target": "linux/scripts/03-media/build/ffmpeg/fetch-ffmpeg.sh",
+  "find": "    if ! _ffmpeg_pinned_tag \"${ref}\"; then\n        download_and_extract",
+  "replace": "    if true; then\n        download_and_extract",
+  "test": "bash linux/scripts/tests/test-ffmpeg-fetch.sh",
+  "why": "the pinned tag unpacked unhashed is an unverified download that still looks pinned"
+ },
+ {
+  "id": "lib.ffmpeg-pin-file-hash",
+  "target": "linux/scripts/03-media/build/ffmpeg/fetch-ffmpeg.sh",
+  "find": "\"${archive}\" stream; then",
+  "replace": "\"${archive}\"; then",
+  "test": "bash linux/scripts/tests/test-ffmpeg-fetch.sh",
+  "why": "GitHub may re-gzip the same tar, so only the stream hash is stable"
+ },
+ {
+  "id": "lib.ffmpeg-pin-clone-commit-unchecked",
+  "target": "linux/scripts/03-media/build/ffmpeg/fetch-ffmpeg.sh",
+  "find": "    if [[ \"${head}\" != \"${FFMPEG_TAG_COMMIT}\" ]]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-ffmpeg-fetch.sh",
+  "why": "a tag moved on a git remote would build other sources under the pinned name"
+ },
+ {
+  "id": "lib.ffmpeg-pin-empty-commit-allowed",
+  "target": "linux/scripts/03-media/build/ffmpeg/fetch-ffmpeg.sh",
+  "find": "[[ -z \"${FFMPEG_SHA256:-}\" || -z \"${FFMPEG_TAG_COMMIT:-}\" ]]",
+  "replace": "[[ -z \"${FFMPEG_SHA256:-}\" ]]",
+  "test": "bash linux/scripts/tests/test-ffmpeg-fetch.sh",
+  "why": "an empty commit pin would wave every clone fallback through"
+ },
+ {
+  "id": "lib.ffmpeg-pin-mirror-skipped",
+  "target": "linux/scripts/03-media/build/ffmpeg/fetch-ffmpeg.sh",
+  "find": "            _ffmpeg_clone \"${FFMPEG_GIT_MIRROR}\" \"${ref}\" || die",
+  "replace": "            false || die",
+  "test": "bash linux/scripts/tests/test-ffmpeg-fetch.sh",
+  "why": "the mirror is the last source when the canonical remote is down or its tag moved"
+ }
+]

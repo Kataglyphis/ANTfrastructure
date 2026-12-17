@@ -251,7 +251,7 @@ loud in both outputs. Language is a documented de/en stopword heuristic
 that admits "undecided" instead of guessing. 44 offline tests in
 [`linux/llm-stack/tests/test_nas_census.py`](https://github.com/Kataglyphis/OrchestrANT/tree/main/benchmarks/tests/test_nas_census.py)
 pin every classification gate on both sides of its threshold, and three new
-`census.*` entries in [`docs/scripts/mutations.json`](scripts/mutations.json)
+`census.*` entries in `docs/scripts/mutations.json` (now `docs/scripts/mutations.d/`)
 prove the text gate, the degenerate check and the 10 % gate can each fail.
 
 ## 2026-09-07 — YB answered from the log that already had the numbers, and the backlog re-groomed

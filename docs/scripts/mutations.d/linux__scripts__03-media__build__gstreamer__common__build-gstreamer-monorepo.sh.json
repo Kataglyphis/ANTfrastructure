@@ -1,0 +1,194 @@
+[
+ {
+  "id": "gst.tflite-parent-calls-fix-pc",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "\n  _gst_tflite_fix_pc\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-pkgconfig-file.sh",
+  "why": "the split must keep all three workarounds in the call path; dropping one from the parent is the exact way a decomposition silently loses a fix"
+ },
+ {
+  "id": "gst.tflite-idirafter",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "append_flag_if_missing CPPFLAGS \"-idirafter ${tflite_includedir}\"",
+  "replace": "append_flag_if_missing CPPFLAGS \"-I${tflite_includedir}\"",
+  "test": "bash linux/scripts/tests/test-pkgconfig-file.sh",
+  "why": "-idirafter, never -I: the target TFLite headers must lose to anything the cross toolchain already found"
+ },
+ {
+  "id": "gst.tflite-rpath-link",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "append_flag_if_missing LDFLAGS \"-Wl,-rpath-link,${tflite_libdir}\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-pkgconfig-file.sh",
+  "why": "-L alone lets the link start and the transitive resolve fail; -rpath-link is half the pair"
+ },
+ {
+  "id": "gst.tflite-probe-first-match",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "tflite_pkg_config_name=\"${dep}\"\n        break",
+  "replace": "tflite_pkg_config_name=\"${dep}\"",
+  "test": "bash linux/scripts/tests/test-pkgconfig-file.sh",
+  "why": "tensorflowlite_c must win over tensorflow-lite; without the break the last candidate silently wins instead"
+ },
+ {
+  "id": "gst.tflite-pc-sed-idempotent",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "sed -i 's/-ltensorflow-lite}/-ltensorflow-lite/g'",
+  "replace": "sed -i 's/-ltensorflow-lite/-ltensorflow-lite}/g'",
+  "test": "bash linux/scripts/tests/test-pkgconfig-file.sh",
+  "why": "the repair runs on every monorepo build, so a second pass must be a no-op rather than re-introducing the stray brace"
+ },
+ {
+  "id": "gst.tflite-symlink-static",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "ln -sf /usr/local/lib/libtensorflow-lite.a \"${_gcc_dir}/libtensorflow-lite.a\" 2>/dev/null || true",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-pkgconfig-file.sh",
+  "why": "Meson's -print-file-name probe asks for the static archive too; seeding only the .so leaves the static link unresolved"
+ },
+ {
+  "id": "gst.tflite-library-path",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "export LIBRARY_PATH=\"/usr/local/lib:${LIBRARY_PATH:-}\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-pkgconfig-file.sh",
+  "why": "the symlink farm and LIBRARY_PATH are one workaround; pkg-config's -L is precisely what -print-file-name ignores"
+ },
+ {
+  "id": "gst.tflite-symlink-cross-only",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "[ \"${BUILD_MODE:-native}\" = \"cross\" ] && [ -f /usr/local/lib/libtensorflow-lite.so ]",
+  "replace": "[ -f /usr/local/lib/libtensorflow-lite.so ]",
+  "test": "bash linux/scripts/tests/test-pkgconfig-file.sh",
+  "why": "a native build must not have foreign-arch symlinks planted into its own gcc search dirs"
+ },
+ {
+  "id": "ort-chain.gst-wired",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "  _gst_monorepo_meson_setup_run\n  _gst_monorepo_onnx_ort_gate\n",
+  "replace": "  _gst_monorepo_meson_setup_run\n",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "the gate must run between meson setup and compile"
+ },
+ {
+  "id": "ort-chain.gst-gate-exits",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "    exit 1\n  fi\n  echo \"gst onnx plugin:",
+  "replace": "    true\n  fi\n  echo \"gst onnx plugin:",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a gst finding must stop the build"
+ },
+ {
+  "id": "ort-chain.g2-gst-fatal",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "--log builddir/meson-logs/meson-log.txt || exit 1",
+  "replace": "--log builddir/meson-logs/meson-log.txt || true",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "GStreamer exits on a G2 finding"
+ },
+ {
+  "id": "ort-chain.g2-gst-called",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "  _gst_monorepo_install\n  _gst_monorepo_ort_provenance\n}",
+  "replace": "  _gst_monorepo_install\n}",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "the GStreamer build runs G2 after its install"
+ },
+ {
+  "id": "ort-chain.g2-gst-records",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": " --record builddir/meson-info/intro-dependencies.json",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "GStreamer hands G2 meson's dependency record as well as build.ninja"
+ },
+ {
+  "id": "no-libunwind.gstreamer",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "\"-Dgstreamer:libunwind=disabled\"",
+  "replace": "\"-Dgstreamer:libunwind=auto\"",
+  "test": "bash linux/scripts/tests/test-no-libunwind.sh",
+  "why": "libgstreamer's libunwind.so.8 ahead of libgcc_s turns an exception through std::call_once into a segfault"
+ },
+ {
+  "id": "probe.gstreamer-required-cross-guard",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "    return 1\n  fi\n\n  local host_arch=",
+  "replace": "    :\n  fi\n\n  local host_arch=",
+  "test": "bash linux/scripts/tests/test-gstreamer-meson-flags.sh",
+  "why": "monorepo setup must refuse an incomplete module closure instead of inventing a private cross-mode guard"
+ },
+ {
+  "id": "gst.cross-prepare-monorepo-wiring",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "  media_prepare_cross_compilers\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-gstreamer-meson-flags.sh",
+  "why": "The monorepo must retain compiler repair between Python configuration and Meson cross flags."
+ },
+ {
+  "id": "lib.meson-dispatch-gst-unconditional",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "  append_available_meson_toolchain_flags MESON_FLAGS _gst_monorepo_cross_pkgconfig _gst_monorepo_meson_cross _gst_monorepo_meson_native",
+  "replace": "  append_available_meson_toolchain_flags MESON_FLAGS _gst_monorepo_cross_pkgconfig _gst_monorepo_meson_cross _gst_monorepo_meson_native || true",
+  "test": "bash linux/scripts/tests/test-meson-dispatch.sh",
+  "why": "Dispatch remains unconditional so strict provider failures cannot continue through a conditional wrapper."
+ },
+ {
+  "id": "lib.meson-dispatch-gst-required-api",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "  declare -F append_available_meson_toolchain_flags append_available_meson_provider >/dev/null || { printf 'ERROR: common.sh does not provide append_available_meson_toolchain_flags\\n' >&2; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-meson-dispatch.sh",
+  "why": "A missing shared dispatch export must fail explicitly with the caller-specific return policy, including conditional sourcing."
+ },
+ {
+  "id": "lib.meson-dispatch-cross-file-present",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "  if [ -n \"${MESON_CROSS_FILE:-}\" ] && [ -f \"${MESON_CROSS_FILE}\" ]; then",
+  "replace": "  if [ -n \"${MESON_CROSS_FILE:-}\" ]; then",
+  "test": "bash linux/scripts/tests/test-meson-dispatch.sh",
+  "why": "GStreamer only edits an existing cross file; a missing optional file remains silent."
+ },
+ {
+  "id": "lib.meson-bound-gst-cross-literal",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "_gst_monorepo_meson_cross() {\n  local -a _gmmc_exec_argv=(\"$@\")\n  set --\n  append_meson_cross_flags \"${_gmmc_exec_argv[@]}\"\n}",
+  "replace": "_gst_monorepo_meson_cross() {\n  local -a _gmmc_exec_argv=(\"$@\")\n  set --\n  \"append_meson_cross_flags\" \"${_gmmc_exec_argv[@]}\"\n}",
+  "test": "bash linux/scripts/tests/test-meson-bound-providers.sh",
+  "why": "Provider aliases bind at the original gst source phase without changing command function scope."
+ },
+ {
+  "id": "lib.meson-bound-gst-native-literal",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "_gst_monorepo_meson_native() {\n  local -a _gmmn_exec_argv=(\"$@\")\n  set --\n  append_meson_native_flags \"${_gmmn_exec_argv[@]}\"\n}",
+  "replace": "_gst_monorepo_meson_native() {\n  local -a _gmmn_exec_argv=(\"$@\")\n  set --\n  \"append_meson_native_flags\" \"${_gmmn_exec_argv[@]}\"\n}",
+  "test": "bash linux/scripts/tests/test-meson-bound-providers.sh",
+  "why": "Provider aliases bind at the original gst source phase without changing command function scope."
+ },
+ {
+  "id": "lib.meson-bound-gst-primitive-required",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "  declare -F append_available_meson_toolchain_flags append_available_meson_provider >/dev/null || { printf 'ERROR: common.sh does not provide append_available_meson_toolchain_flags\\n' >&2; return 1; }",
+  "replace": "  declare -F append_available_meson_toolchain_flags >/dev/null || { printf 'ERROR: common.sh does not provide append_available_meson_toolchain_flags\\n' >&2; return 1; }",
+  "test": "bash linux/scripts/tests/test-meson-bound-providers.sh",
+  "why": "A guarded old core with a dispatcher but no provider primitive must fail explicitly before dispatch."
+ },
+ {
+  "id": "lib.meson-bound-gst-cross-caller-argv",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "_gst_monorepo_meson_cross() {\n  local -a _gmmc_exec_argv=(\"$@\")\n  set --\n  append_meson_cross_flags \"${_gmmc_exec_argv[@]}\"\n}",
+  "replace": "_gst_monorepo_meson_cross() {\n  local -a _gmmc_exec_argv=(\"$@\")\n  append_meson_cross_flags \"${_gmmc_exec_argv[@]}\"\n}",
+  "test": "bash linux/scripts/tests/test-meson-bound-providers.sh",
+  "why": "A prefix alias containing literal positional arguments sees the original caller argv while the provider still receives its one exact array-name argument."
+ },
+ {
+  "id": "lib.meson-bound-gst-native-caller-argv",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh",
+  "find": "_gst_monorepo_meson_native() {\n  local -a _gmmn_exec_argv=(\"$@\")\n  set --\n  append_meson_native_flags \"${_gmmn_exec_argv[@]}\"\n}",
+  "replace": "_gst_monorepo_meson_native() {\n  local -a _gmmn_exec_argv=(\"$@\")\n  append_meson_native_flags \"${_gmmn_exec_argv[@]}\"\n}",
+  "test": "bash linux/scripts/tests/test-meson-bound-providers.sh",
+  "why": "A prefix alias containing literal positional arguments sees the original caller argv while the provider still receives its one exact array-name argument."
+ }
+]

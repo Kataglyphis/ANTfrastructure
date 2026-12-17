@@ -15,6 +15,9 @@ from typing import TYPE_CHECKING
 from native_oci_layout import sha
 from proof_commands import checked_run
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import load_source
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -72,7 +75,7 @@ def full_source(source: Path, proof_path: Path, revision: str) -> Json:
     assert checked_run(['git', '-C', str(source), 'rev-parse', 'HEAD']).stdout.strip() == revision, 'Source revision differs'
     assert not checked_run(['git', '-C', str(source), 'status', '--porcelain']).stdout.strip(), 'Source must be clean'
     proof = json.loads(proof_path.read_text())
-    registry = json.loads((source / 'docs/scripts/mutations.json').read_text())
+    registry = load_source(str(source))
     assert proof['status'] == 'passed-complete-Linux-source-preflight-only' and proof['source_revision'] == revision, 'Complete exact source proof required'
     assert proof['actual_full_registry_mutations'] == len(registry) == len({row['id'] for row in registry}), 'Full mutation coverage differs'
     groups = proof['all_default_preflight_groups']

@@ -1,0 +1,114 @@
+[
+ {
+  "id": "lib.mgx-source-feature-verdict",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "cmake_assert_configured_entries \"${work}/build\" bool \"${required_features[@]}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-migraphx-source-plan.sh",
+  "why": "Every selected GPU feature must remain enabled in the configured cache."
+ },
+ {
+  "id": "lib.mgx-source-compiler-verdict",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "cmake_assert_configured_entries \"${work}/build\" first \\",
+  "replace": "true \\",
+  "test": "bash linux/scripts/tests/test-migraphx-source-plan.sh",
+  "why": "The configured C/C++ compilers must remain the explicitly selected source-built tools."
+ },
+ {
+  "id": "lib.mgx-source-hip-verdict",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "grep -E '^HAS_HIP:INTERNAL=(1|TRUE)$' \"${work}/build/CMakeCache.txt\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-migraphx-source-plan.sh",
+  "why": "The real HIP compiler test must succeed before configuration is reported ready."
+ },
+ {
+  "id": "lib.mgx-source-explicit-mlir",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "features=(MIGRAPHX_ENABLE_GPU MIGRAPHX_ENABLE_MLIR MIGRAPHX_USE_COMPOSABLEKERNEL",
+  "replace": "features=(MIGRAPHX_ENABLE_GPU MIGRAPHX_USE_COMPOSABLEKERNEL",
+  "test": "bash linux/scripts/tests/test-migraphx-source-plan.sh",
+  "why": "rocMLIR remains an explicit part of the full GPU selection."
+ },
+ {
+  "id": "lib.mgx-source-cache-pin",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "\"${CMAKE_COMPILER_CACHE_PIN:-}\"",
+  "replace": "\"\"",
+  "test": "bash linux/scripts/tests/test-migraphx-source-plan.sh",
+  "why": "An explicit selected compiler-cache launcher cannot be silently unverified."
+ },
+ {
+  "id": "lib.mgx-source-source-commit-shape",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "^[0-9a-f]{40}$",
+  "replace": ".*",
+  "test": "bash linux/scripts/tests/test-migraphx-source-plan.sh",
+  "why": "The declared source ref must be a full lowercase commit ID."
+ },
+ {
+  "id": "lib.mgx-source-source-sha-shape",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "^[0-9a-f]{64}$",
+  "replace": ".*",
+  "test": "bash linux/scripts/tests/test-migraphx-source-plan.sh",
+  "why": "The source checksum cannot be empty, shortened or nonhex."
+ },
+ {
+  "id": "lib.mgx-selected-python-prepare-runtime-pin",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "\"-DMIGRAPHX_REQUIRED_PYTHON_VERSION=${PYTHON_VERSION}\"",
+  "replace": "\"-DMIGRAPHX_REQUIRED_PYTHON_VERSION=0.0.0\"",
+  "test": "python3 linux/scripts/tests/migraphx_source_plan_tests.py MigraphxSourcePlanTests.test_full_feature_and_argument_contract",
+  "why": "The controlled plan fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-prepare-pybind-pin",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "\"-DMIGRAPHX_REQUIRED_PYBIND11_VERSION=${PY_PYBIND11_VERSION}\"",
+  "replace": "\"-DMIGRAPHX_REQUIRED_PYBIND11_VERSION=0.0.0\"",
+  "test": "python3 linux/scripts/tests/migraphx_source_plan_tests.py MigraphxSourcePlanTests.test_full_feature_and_argument_contract",
+  "why": "The controlled plan fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-prepare-pybind-root",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "\"-Dpybind11_DIR=${pybind_dir}\"",
+  "replace": "\"-Dpybind11_DIR=/foreign/pybind\"",
+  "test": "python3 linux/scripts/tests/migraphx_source_plan_tests.py MigraphxSourcePlanTests.test_full_feature_and_argument_contract",
+  "why": "The controlled plan fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-configured-interpreter",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "\"MIGRAPHX_SELECTED_PYTHON_EXECUTABLE=${HOST_PYTHON_BIN}\"",
+  "replace": "\"CMAKE_CXX_COMPILER=${clang_root}/bin/clang++\"",
+  "test": "python3 linux/scripts/tests/migraphx_source_plan_tests.py MigraphxSourcePlanTests.test_missing_duplicate_compiler_cache_and_hip_facts_refuse",
+  "why": "The controlled plan fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-patch-input-hash",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": " \"${python_patch_file}\" \"${work}/source/cmake/PythonModules.cmake\"",
+  "replace": " \"${work}/source/cmake/PythonModules.cmake\"",
+  "test": "python3 linux/scripts/tests/migraphx_source_plan_tests.py MigraphxSourcePlanTests.test_source_input_hashes_bind_both_patches_and_selected_Python_module",
+  "why": "The controlled plan fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-module-input-hash",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": " \"${work}/source/cmake/PythonModules.cmake\"",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_source_plan_tests.py MigraphxSourcePlanTests.test_source_input_hashes_bind_both_patches_and_selected_Python_module",
+  "why": "The controlled plan fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "rocm-stack.rocmlir-pin-held-to-requirements",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-build.sh",
+  "find": "grep -F \"ROCm/rocmlirTriton@${MIGRAPHX_ROCMLIR_COMMIT} \" \"${work}/source/requirements.txt\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-requirement-pins.sh",
+  "why": "the rocMLIR pin was the one fetched dependency never compared with MIGraphX's requirements.txt, so a ROCm bump could pair a stale rocMLIR"
+ }
+]

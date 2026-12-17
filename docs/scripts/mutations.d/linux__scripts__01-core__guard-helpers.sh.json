@@ -1,0 +1,66 @@
+[
+ {
+  "id": "guard-helpers.first-match",
+  "target": "linux/scripts/01-core/guard-helpers.sh",
+  "find": "-print -quit 2>/dev/null || true",
+  "replace": "-print -quit 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-guard-helpers.sh",
+  "why": "a missing dir must not abort a set -e caller"
+ },
+ {
+  "id": "trailing-return.csv-each-skips-empty-element",
+  "target": "linux/scripts/01-core/guard-helpers.sh",
+  "find": "    if [ -n \"${_item}\" ]; then \"${_fn}\" \"${_item}\"; fi",
+  "replace": "    [ -n \"${_item}\" ] && \"${_fn}\" \"${_item}\"",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "a CSV with a trailing comma makes the LAST iteration the empty one, so the loop -- and csv_each -- returns 1 and kills the caller under set -e, against the helper's own documented contract that empty elements are skipped"
+ },
+ {
+  "id": "lib.header-discovery-advisory-find",
+  "target": "linux/scripts/01-core/guard-helpers.sh",
+  "find": "\"${_fmu_find}\" \"${_fmu_path}\" \"$@\" -print -quit 2>/dev/null || true",
+  "replace": "\"${_fmu_find}\" \"${_fmu_path}\" \"$@\" -print -quit 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "a failed find keeps any partial header path and remains advisory exactly as before"
+ },
+ {
+  "id": "lib.header-discovery-quiet-find",
+  "target": "linux/scripts/01-core/guard-helpers.sh",
+  "find": "\"${_fmu_find}\" \"${_fmu_path}\" \"$@\" -print -quit 2>/dev/null || true",
+  "replace": "\"${_fmu_find}\" \"${_fmu_path}\" \"$@\" -print -quit || true",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "legacy first-match stderr remains suppressed while partial stdout survives"
+ },
+ {
+  "id": "lib.header-discovery-first-only",
+  "target": "linux/scripts/01-core/guard-helpers.sh",
+  "find": "\"${_fmu_find}\" \"${_fmu_path}\" \"$@\" -print -quit 2>/dev/null || true",
+  "replace": "\"${_fmu_find}\" \"${_fmu_path}\" \"$@\" -print 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "the shared query retains first-hit traversal and exact -print -quit arguments"
+ },
+ {
+  "id": "lib.header-discovery-legacy-required-path",
+  "target": "linux/scripts/01-core/guard-helpers.sh",
+  "find": "local _path=\"$1\"; shift",
+  "replace": "local _path=\"${1:-}\"; shift",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "legacy zero-argument nounset and empty-argument behavior remain distinct"
+ },
+ {
+  "id": "lib.header-discovery-legacy-shift",
+  "target": "linux/scripts/01-core/guard-helpers.sh",
+  "find": "local _path=\"$1\"; shift",
+  "replace": "local _path=\"$1\"",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "the legacy path operand is consumed once before forwarding predicate or additional-root arguments"
+ },
+ {
+  "id": "lib.header-discovery-legacy-find-binding",
+  "target": "linux/scripts/01-core/guard-helpers.sh",
+  "find": "first_match_using _first_match_find \"${_path}\" \"$@\"",
+  "replace": "first_match_using find \"${_path}\" \"$@\"",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "legacy first_match retains its owner-bound find alias and dynamic local _path visibility"
+ }
+]

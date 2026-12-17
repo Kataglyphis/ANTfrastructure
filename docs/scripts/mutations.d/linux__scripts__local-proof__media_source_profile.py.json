@@ -1,0 +1,90 @@
+[
+ {
+  "id": "handoff.media-source-upstream-inputs-refused",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": "    assert not differing, ",
+  "replace": "    assert True, ",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_mounted_file",
+  "why": "a Media source that changes a mounted compiler, SDK or GPU input must not reuse the old GPU parent"
+ },
+ {
+  "id": "handoff.media-source-closure-compared",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": "    assert _closures(producer) == _closures(source), ",
+  "replace": "    assert True, ",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_closure_member",
+  "why": "the SDK and GPU selected-script contexts are image inputs too"
+ },
+ {
+  "id": "handoff.media-source-expanded-prefix",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": "    return head if head == path else head.rsplit('/', 1)[0]",
+  "replace": "    return path",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_change_under_an_expanded",
+  "why": "an ARG-expanded mount must be compared over every expansion, not as a literal that never exists"
+ },
+ {
+  "id": "handoff.media-source-copy-sources",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": "        paths |= {_literal_prefix(word) for word in words[:-1] if not word.startswith('--')}",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_copied_directory",
+  "why": "COPY sources are image inputs as much as bind mounts"
+ },
+ {
+  "id": "handoff.media-source-dockerfiles-fixed",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": "    inputs = {*FIXED_INPUTS, *dockerfiles}",
+  "replace": "    inputs = set(FIXED_INPUTS)",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_upstream_dockerfile",
+  "why": "an upstream Dockerfile edit re-keys its stage even when no mounted script changes"
+ },
+ {
+  "id": "handoff.media-source-ancestry",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": "    checked_run(['git', '-C', str(source), 'merge-base', '--is-ancestor', parent, head])",
+  "replace": "    None",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_parent_source_must",
+  "why": "a Media source with unrelated history has no reviewed delta from its GPU parent"
+ },
+ {
+  "id": "handoff.media-source-other-revision",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": "    assert head != parent, ",
+  "replace": "    assert True, ",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_parent_source_must",
+  "why": "the unchanged source already has the normal inheritance path"
+ },
+ {
+  "id": "handoff.media-source-rocm-gpu-only",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": "    assert gpu['variant'] == 'rocm' and gpu['stage'] == 'gpu', ",
+  "replace": "    assert True, ",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_only_reviewed",
+  "why": "the reviewed input list covers the ROCm GPU chain only"
+ },
+ {
+  "id": "handoff.media-source-distinct",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": "    assert source != producer, 'Alternate source must be distinct'",
+  "replace": "    assert True, 'Alternate source must be distinct'",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_only_reviewed",
+  "why": "the GPU source itself is no alternate"
+ },
+ {
+  "id": "handoff.media-source-full-proof",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": "    full = full_source(source, proof_path, head)",
+  "replace": "    full = {'actual_full_registry_mutations': 17}",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_media_only_change",
+  "why": "the alternate source needs its own complete preflight proof"
+ },
+ {
+  "id": "handoff.media-profile-groups-measured",
+  "target": "linux/scripts/local-proof/media_source_profile.py",
+  "find": "'all_preflight_groups': full['actual_preflight_group_count'],",
+  "replace": "'all_preflight_groups': 0,",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh",
+  "why": "The Media review records the checked proof's group count, not a constant."
+ }
+]

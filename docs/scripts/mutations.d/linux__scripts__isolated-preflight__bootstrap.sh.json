@@ -1,0 +1,92 @@
+[
+ {
+  "id": "lib.native-worker-tools-isolated-setup",
+  "target": "linux/scripts/isolated-preflight/bootstrap.sh",
+  "find": "bash \"${task_source}/linux/scripts/ensure-native-worker-test-tools.sh\" /opt/preflight-native-tools",
+  "replace": ": native worker tools omitted",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "The isolated bootstrap must execute the shared required tool provisioner.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.native-worker-tools-isolated-path",
+  "target": "linux/scripts/isolated-preflight/bootstrap.sh",
+  "find": "PATH=/opt/preflight-native-tools/flutter/bin/cache/dart-sdk/bin:",
+  "replace": "PATH=",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "The nonroot isolated worker must receive the retained Dart executable on PATH.",
+  "timeout": 30
+ },
+ {
+  "id": "compiler-llvm-tools.preflight-mirror-bootstrap-enabled",
+  "target": "linux/scripts/isolated-preflight/bootstrap.sh",
+  "find": "if [ -n \"${ISOLATED_PREFLIGHT_UBUNTU_MIRROR_URL:-}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Synthetic refusal and transport controls must fail when the guarded rule is removed; no network availability, host reclamation, image acceptance or hardware inference is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.preflight-mirror-bootstrap-optin",
+  "target": "linux/scripts/isolated-preflight/bootstrap.sh",
+  "find": "USE_FAST_UBUNTU_MIRROR=true",
+  "replace": "USE_FAST_UBUNTU_MIRROR=false",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Synthetic refusal and transport controls must fail when the guarded rule is removed; no network availability, host reclamation, image acceptance or hardware inference is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.preflight-mirror-bootstrap-order",
+  "target": "linux/scripts/isolated-preflight/bootstrap.sh",
+  "find": "configure_preflight_mirror /source/linux/scripts\n# shellcheck source=../01-core/ubuntu-mirror.sh\nsource /source/linux/scripts/01-core/ubuntu-mirror.sh\napt_update_retry apt-get update",
+  "replace": "# shellcheck source=../01-core/ubuntu-mirror.sh\nsource /source/linux/scripts/01-core/ubuntu-mirror.sh\napt_update_retry apt-get update\nconfigure_preflight_mirror /source/linux/scripts",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Synthetic refusal and transport controls must fail when the guarded rule is removed; no network availability, host reclamation, image acceptance or hardware inference is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.preflight-mirror-bootstrap-raw-failure",
+  "target": "linux/scripts/isolated-preflight/bootstrap.sh",
+  "find": "      bash \"$1/01-core/use-fast-ubuntu-mirror.sh\"",
+  "replace": "      bash \"$1/01-core/use-fast-ubuntu-mirror.sh\" || true",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Synthetic refusal and transport controls must fail when the guarded rule is removed; no network availability, host reclamation, image acceptance or hardware inference is proved."
+ },
+ {
+  "id": "host.proof-ft-source-pin-cleared",
+  "target": "linux/scripts/isolated-preflight/bootstrap.sh",
+  "find": "unset UV_VERSION PYTHON_VERSION",
+  "replace": "unset UV_VERSION",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "The isolated full preflight must retain source-pinned genuine free-threaded prerequisites and raw refusals so its real extension case cannot silently skip."
+ },
+ {
+  "id": "host.proof-ft-install",
+  "target": "linux/scripts/isolated-preflight/bootstrap.sh",
+  "find": "UV_PYTHON_INSTALL_DIR=/opt/preflight-ft-python uv python install \"${PYTHON_VERSION:?}t\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "The isolated full preflight must retain source-pinned genuine free-threaded prerequisites and raw refusals so its real extension case cannot silently skip."
+ },
+ {
+  "id": "host.proof-ft-managed-resolution",
+  "target": "linux/scripts/isolated-preflight/bootstrap.sh",
+  "find": "uv python find --managed-python \"${PYTHON_VERSION}t\"",
+  "replace": "uv python find \"${PYTHON_VERSION}t\"",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "The isolated full preflight must retain source-pinned genuine free-threaded prerequisites and raw refusals so its real extension case cannot silently skip."
+ },
+ {
+  "id": "host.proof-ft-version-check",
+  "target": "linux/scripts/isolated-preflight/bootstrap.sh",
+  "find": "\"${task_ft_python}\" -I -c 'import sys; assert sys.version.split()[0] == sys.argv[1]' \"${PYTHON_VERSION}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "The isolated full preflight must retain source-pinned genuine free-threaded prerequisites and raw refusals so its real extension case cannot silently skip."
+ },
+ {
+  "id": "host.proof-ft-worker-environment",
+  "target": "linux/scripts/isolated-preflight/bootstrap.sh",
+  "find": "FT_PYTHON=\"${task_ft_python}\"",
+  "replace": "FT_PYTHON=\"\"",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "The isolated full preflight must retain source-pinned genuine free-threaded prerequisites and raw refusals so its real extension case cannot silently skip."
+ }
+]

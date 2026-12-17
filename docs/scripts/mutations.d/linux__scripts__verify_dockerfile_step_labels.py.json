@@ -1,0 +1,26 @@
+[
+ {
+  "id": "dockerfile-lint.step-labels-unlabelled-run-fails",
+  "target": "linux/scripts/verify_dockerfile_step_labels.py",
+  "find": "            if pending is None:\n",
+  "replace": "            if False:\n",
+  "test": "bash linux/scripts/tests/test-dockerfile-step-labels.sh",
+  "why": "a RUN without a step label would pass, and its layer would read as its ENV list again"
+ },
+ {
+  "id": "dockerfile-lint.step-labels-label-before-a-copy-fails",
+  "target": "linux/scripts/verify_dockerfile_step_labels.py",
+  "find": "        elif head in LAYERED:\n",
+  "replace": "        elif False:\n",
+  "test": "bash linux/scripts/tests/test-dockerfile-step-labels.sh",
+  "why": "a label followed by a COPY would name the COPY layer, not the RUN it was written for"
+ },
+ {
+  "id": "dockerfile-lint.step-labels-repeated-name-fails",
+  "target": "linux/scripts/verify_dockerfile_step_labels.py",
+  "find": "            elif name in seen:\n",
+  "replace": "            elif False:\n",
+  "test": "bash linux/scripts/tests/test-dockerfile-step-labels.sh",
+  "why": "two layers could carry one name and layer-audit.py could not tell them apart"
+ }
+]

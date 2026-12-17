@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.torchvision-cache-patch-mount",
+  "target": "windows/Dockerfile.torch",
+  "find": "source=windows/scripts/patches/pytorch/001-torchvision-host-sccache.patch,target=C:\\bkmnt\\patches\\pytorch\\001-torchvision-host-sccache.patch",
+  "replace": "source=windows/scripts/patches/pytorch/not-installed.patch,target=C:\\bkmnt\\patches\\pytorch\\001-torchvision-host-sccache.patch",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.Rocm.Dockerfile.Tests.ps1 -Jobs 1 -ResultFile logs/mutation-results/torchvision-cache-mount.json",
+  "why": "the torchvision RUN must carry the exact patch without re-keying the torch RUN"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-table-mount",
+  "target": "windows/Dockerfile.torch",
+  "find": "    --mount=type=bind,source=linux/scripts/03-media/free-threaded-twins.txt,target=C:\\bkmnt\\free-threaded-twins.txt `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "without the per-file mount the RUN reads no twin table and fails before the twin"
+ },
+ {
+  "id": "windows-lane.ft-torch-twin-not-mounted",
+  "target": "windows/Dockerfile.torch",
+  "find": "    --mount=type=bind,from=torch-rocm-wheels,source=/torch-rocm-wheels-free-threaded,target=C:\\bkmnt\\torch-rocm-wheels-free-threaded `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torch.RocmFreeThreadedShip.Tests.ps1",
+  "why": "rocm-1 never sees the twin, so the image ships none"
+ },
+ {
+  "id": "linker-select.torchvision-shim-module-mount",
+  "target": "windows/Dockerfile.torch",
+  "find": "    --mount=type=bind,source=windows/scripts/modules/WindowsSccacheShim.Build.psm1,target=C:\\bkmnt\\modules\\WindowsSccacheShim.Build.psm1 `\n    & 'C:\\bkmnt\\Build-TorchvisionRocmFromSource.ps1'",
+  "replace": "    & 'C:\\bkmnt\\Build-TorchvisionRocmFromSource.ps1'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "without the mount the RUN cannot import the shim module and fails at its first line."
+ }
+]

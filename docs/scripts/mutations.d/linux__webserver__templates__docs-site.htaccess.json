@@ -1,0 +1,106 @@
+[
+ {
+  "id": "docs-site.fileinfo-only",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "ErrorDocument 404 /404.html\n",
+  "replace": "ErrorDocument 404 /404.html\nOptions -Indexes\n",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "Options needs AllowOverride Options, which nothing proves the host grants; a refused directive is a 500 on every page"
+ },
+ {
+  "id": "docs-site.https-redirect",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "every family site answered plain http with 200 (curl, 2026-10-19); the redirect is what moves a reader to https"
+ },
+ {
+  "id": "docs-site.proxy-loop-guard",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "    RewriteCond %{HTTP:X-Forwarded-Proto} !=https\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "behind a proxy that ends TLS, HTTPS is off on every request, so the redirect would loop for ever"
+ },
+ {
+  "id": "docs-site.hsts-year",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "max-age=31536000",
+  "replace": "max-age=300",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "HSTS under a year is not preload-grade and lapses between a reader's visits"
+ },
+ {
+  "id": "docs-site.nosniff",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "    Header always set X-Content-Type-Options \"nosniff\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "without nosniff a browser may run an uploaded text file as script"
+ },
+ {
+  "id": "docs-site.sync-state-denied",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "    RedirectMatch 404 (^|/)\\.ftp-deploy-sync-state\\.json$\n",
+  "replace": "    RedirectMatch 404 ^/\\.ftp-deploy-sync-state\\.json$\n",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "the state file lists every published file with its hash; a server-dir below the root keeps one too"
+ },
+ {
+  "id": "docs-site.error-document",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "ErrorDocument 404 /404.html\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "without it a dead link shows Apache's bare default page instead of the site's way back"
+ },
+ {
+  "id": "docs-site.wasm-type",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "    AddType application/wasm .wasm\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "WebAssembly.instantiateStreaming rejects a wasm under any type but application/wasm, so the demo would not start on a host whose mime.types lacks it"
+ },
+ {
+  "id": "docs-site.glb-type",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "    AddType model/gltf-binary .glb\n",
+  "replace": "    AddType application/octet-stream .glb\n",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "a .glb typed by whatever the host's mime.types says falls outside the DEFLATE line, and the 61 MB scene goes out whole"
+ },
+ {
+  "id": "docs-site.gltf-type",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "    AddType model/gltf+json .gltf\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "a .gltf scene needs its registered type to fall under the DEFLATE line"
+ },
+ {
+  "id": "docs-site.glb-compressed",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": " model/gltf-binary model/gltf+json\n",
+  "replace": " model/gltf+json\n",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "the host gzips text only; the 61 MB demo scene would go out at full size instead of 30 MB"
+ },
+ {
+  "id": "docs-site.wasm-compressed",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "DEFLATE application/wasm ",
+  "replace": "DEFLATE ",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "the host serves application/wasm uncompressed (curl, 2026-11-15), so the 7 MB demo binary would too"
+ },
+ {
+  "id": "docs-site.deflate-guarded",
+  "target": "linux/webserver/templates/docs-site.htaccess",
+  "find": "<IfModule mod_filter.c>\n",
+  "replace": "<IfModule mod_mime.c>\n",
+  "test": "bash linux/scripts/tests/test-docs-site-htaccess.sh",
+  "why": "without mod_filter AddOutputFilterByType is an unknown directive, and an unknown directive in .htaccess is a 500 on every page"
+ }
+]

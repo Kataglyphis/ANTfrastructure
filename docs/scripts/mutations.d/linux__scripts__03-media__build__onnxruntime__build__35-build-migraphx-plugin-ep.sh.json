@@ -1,0 +1,178 @@
+[
+ {
+  "id": "onnx-ep-amdgpu.seed-sha-stays-local",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "  local work=\"$1\" seeded=\"$2\" name vkey skey fmt url sha dir\n",
+  "replace": "  local work=\"$1\" seeded=\"$2\" name vkey skey fmt url dir\n",
+  "why": "a seed loop that writes the caller's sha makes provenance.txt record the last seed's hash as the source's, as the first rocm proof image did",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
+ },
+ {
+  "id": "onnx-ep-amdgpu.placeholder-tree-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "then plugin_ep_skip \"${MGXEP_OUTPUT_DIR}\" \"Skipping the MIGraphX plugin EP",
+  "replace": "then echo \"Skipping the MIGraphX plugin EP",
+  "why": "without the empty tree the media merge's COPY --from=onnxruntime fails on every chain that does not build the plugin",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
+ },
+ {
+  "id": "onnx-ep-amdgpu.seed-gate-reads-under-media-ifs",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "  while IFS=' ' read -r name source; do\n",
+  "replace": "  while read -r name source; do\n",
+  "why": "under the media scripts' IFS=newline-tab a plain read puts the whole line into name, and the gate compares nothing (the first rocm run after cc6ea51b fetched '' '')",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
+ },
+ {
+  "id": "onnx-ep-amdgpu.drifted-seed-refused",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "    elif [ \"${seed}\" != \"${source}\" ]; then bad=\"${bad}; ${name} is declared as ${source} but the seed pins ${seed}\"; fi\n",
+  "replace": "    fi\n",
+  "why": "a seed at another URL than upstream declares would pin bytes the build never reads while the real fetch stays unpinned",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
+ },
+ {
+  "id": "onnx-ep-amdgpu.exports-both-checked",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "  for sym in CreateEpFactories ReleaseEpFactory; do\n",
+  "replace": "  for sym in CreateEpFactories; do\n",
+  "why": "ORT's plugin loader calls both entry points; a module without ReleaseEpFactory registers and then leaks or crashes",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
+ },
+ {
+  "id": "onnx-ep-amdgpu.one-top-level-dir",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "  [ -n \"${top}\" ] && [ \"$(find \"${dir}.x\" -mindepth 1 -maxdepth 1 | wc -l)\" -eq 1 ] || { printf 'ERROR: %s does not hold one top-level directory\\n' \"${archive}\" >&2; return 1; }\n",
+  "replace": "  [ -n \"${top}\" ] || { printf 'ERROR: %s does not hold one top-level directory\\n' \"${archive}\" >&2; return 1; }\n",
+  "why": "an archive with two top-level entries would seed half a dependency silently",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
+ },
+ {
+  "id": "onnx-ep-amdgpu.pin-token-shape",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "    *[!A-Za-z0-9._+-]*) printf 'ERROR: %s=%s is not a plain version token\\n' \"${key}\" \"${value}\" >&2; return 1 ;;\n",
+  "replace": "",
+  "why": "a pin that is not a plain token would be spliced into a URL and a shell command",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
+ },
+ {
+  "id": "onnx-ep-tensorrt.declared-name-lowercased",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "GIT_TAG[[:space:]]+\"?([^[:space:]\")]+).*/\\L\\1\\E \\2 \\3/p'",
+  "replace": "GIT_TAG[[:space:]]+\"?([^[:space:]\")]+).*/\\L\\1 \\2 \\3/p'",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "lower-casing past the name turns GSL.git into gsl.git and the seed gate refuses a correct pin (the second in-image run)"
+ },
+ {
+  "id": "onnx-ep-tensorrt.verify-needs-tensorrt-link",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "    || { printf 'ERROR: %s does not link %s\\n' \"$1\" \"$4\" >&2; rc=1; }\n",
+  "replace": "    || true\n",
+  "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
+  "why": "a module that does not link TensorRT is not the TensorRT EP, whatever it exports"
+ },
+ {
+  "id": "lib.plugin-closure-inspector-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "  if [ \"${rc}\" -ne 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "A failed native inspector cannot produce a resolved closure verdict."
+ },
+ {
+  "id": "lib.migraphx-node-source-patch-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "  mgxep_apply_source_patch || return\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "The source phase must apply the cleanup fix before compilation."
+ },
+ {
+  "id": "lib.migraphx-node-source-patch-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "  mgxep_apply_source_patch || return\n",
+  "replace": "  mgxep_apply_source_patch\n",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "A patch failure under a conditional caller must retain its raw status and skip seeding."
+ },
+ {
+  "id": "lib.migraphx-registry-source-patch",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "for source_patch in 001-node-compute-info-lifetime.patch 002-kernel-registry-lifetime.patch; do",
+  "replace": "for source_patch in 001-node-compute-info-lifetime.patch; do",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "The source phase must patch registry ownership before seeding."
+ },
+ {
+  "id": "lib.migraphx-registry-first-patch-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "\"MIGraphX ownership ${source_patch}\" || return",
+  "replace": "\"MIGraphX ownership ${source_patch}\"",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "A failed earlier patch cannot be hidden by a successful later patch."
+ },
+ {
+  "id": "lib.plugin-ep-cmake-offline",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": " -DFETCHCONTENT_FULLY_DISCONNECTED=ON \"${@:4}\")",
+  "replace": " \"${@:4}\")",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "a plugin configure that may reach the network builds whatever upstream serves, not the hash-pinned seeds"
+ },
+ {
+  "id": "lib.mgx-selected-python-plugin-HIP-root",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "rocm=\"${ROCM_HOME:-/opt/rocm}\"",
+  "replace": "rocm=\"${MIGRAPHX_HOME}\"",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "The controlled plugin fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-plugin-HIP-core",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "if [ -f \"${rocm}/core/lib/cmake/hip/hip-config.cmake\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "The controlled plugin fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-plugin-HIP-early-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "|| { err \"no hip-config.cmake under ${ROCM_HOME:-/opt/rocm}\"; return; }",
+  "replace": "|| err \"no hip-config.cmake under ${ROCM_HOME:-/opt/rocm}\"",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "The controlled plugin fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "lib.mgx-selected-python-plugin-HIP-cmake-prefix",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "\"-DCMAKE_PREFIX_PATH=${mgx};${rocm}\"",
+  "replace": "\"-DCMAKE_PREFIX_PATH=${mgx}\"",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "The controlled plugin fixture must reject this semantic defect; separate compiled-backend, free-threaded and GPU acceptance evidence is still required."
+ },
+ {
+  "id": "onnx-ep-amdgpu.build-tree-rpath-options",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF\n",
+  "replace": "",
+  "why": "without the build-tree options CMake pads the module's RUNPATH with an empty entry, which glibc reads as the current directory",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh"
+ },
+ {
+  "id": "onnx-ep-amdgpu.link-path-run-path",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF",
+  "replace": "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "the link path puts /opt/rocm and the ORT lib dir on the module's RUNPATH, which a relocatable bundle refuses for the byte-graded plugin"
+ },
+ {
+  "id": "onnx-ep-amdgpu.closure-without-ort-dir",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh",
+  "find": "plugin_ep_verify_library \"$1\" mgxep_closure_with_ort; }",
+  "replace": "plugin_ep_verify_library \"$1\" mgxep_closure_ok; }",
+  "test": "bash linux/scripts/tests/test-migraphx-plugin-ep.sh",
+  "why": "with no RUNPATH the closure check must search the chain ORT's lib dir, as the image's 000-onnxruntime.conf does"
+ }
+]

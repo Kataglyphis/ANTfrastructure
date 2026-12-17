@@ -1,0 +1,26 @@
+[
+ {
+  "id": "linux-lane.needs-verdict-bad-needs-exits-2",
+  "target": "linux/scripts/lib/needs-verdict.sh",
+  "find": "\"$3\"\n  return 2\n",
+  "replace": "\"$3\"\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a malformed needs object must stop both verdicts, never fall through to a judgement over nothing"
+ },
+ {
+  "id": "linux-lane.needs-verdict-red-returns-1",
+  "target": "linux/scripts/lib/needs-verdict.sh",
+  "find": "done <<<\"${red}\"\n  return 1\n",
+  "replace": "done <<<\"${red}\"\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "both verdicts exit on this status; a red job that returns 0 leaves the check green"
+ },
+ {
+  "id": "linux-lane.needs-verdict-names-every-job",
+  "target": "linux/scripts/lib/needs-verdict.sh",
+  "find": "while IFS= read -r line; do printf",
+  "replace": "while IFS= read -r line; do break; printf",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a red check that names no job sends the reader to the raw logs of every one"
+ }
+]

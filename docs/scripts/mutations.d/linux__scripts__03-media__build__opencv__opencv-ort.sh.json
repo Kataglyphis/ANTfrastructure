@@ -1,0 +1,98 @@
+[
+ {
+  "id": "ort-chain.opencv-missing-chain",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "if [ ! -d \"${chain}/include\" ] || [ ! -e \"${chain}/lib/libonnxruntime.so\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a missing chain ORT must stop OpenCV, not build it without ORT"
+ },
+ {
+  "id": "ort-chain.opencv-download-line",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "-e 'DNN: Downloading ONNX Runtime' ",
+  "replace": "-e 'DNN: NEVER-PRINTED' ",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "dnn's 1.25.1 download line must fail the configure gate"
+ },
+ {
+  "id": "ort-chain.opencv-enabled-line",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "|| echo \"configure log: no 'DNN: ONNX Runtime enabled' (dnn did not take ORT)\"",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "dnn must positively report ORT enabled"
+ },
+ {
+  "id": "ort-chain.opencv-summary-version",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "| grep -qF -e \"YES (ver ${ver})\"",
+  "replace": "| grep -qF -e \"YES (ver\"",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "the summary must name the chain version, not 1.25.1"
+ },
+ {
+  "id": "ort-chain.opencv-root-dir",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "[ \"${v}\" = \"${compat}\" ] || echo \"CMakeCache: ONNXRT_ROOT_DIR",
+  "replace": "true || echo \"CMakeCache: ONNXRT_ROOT_DIR",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a FORCEd ONNXRT_ROOT_DIR (the download branch) must fail"
+ },
+ {
+  "id": "ort-chain.opencv-cached-version",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "[ \"${v}\" = \"${ver}\" ] || echo \"CMakeCache: ONNX_VERSION",
+  "replace": "true || echo \"CMakeCache: ONNX_VERSION",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "ONNX_VERSION must be the chain's"
+ },
+ {
+  "id": "ort-chain.opencv-lib-in-chain",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "        *) echo \"${what}='${v}' resolves to '${lib}', not into ${chain_real}\" ;;",
+  "replace": "        *) ;;",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "the linked ORT must resolve into the chain lib dir"
+ },
+ {
+  "id": "ort-chain.opencv-static",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "*.a) echo \"${what}='${v}' is a static ORT (a second ORT inside OpenCV)\" ;;",
+  "replace": "*.a) ;;",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a static ORT inside OpenCV must fail"
+ },
+ {
+  "id": "ort-chain.opencv-cmake-package",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "*) echo \"CMakeCache: ${key}='${v}' (a CMake ORT package was found)\" ;;",
+  "replace": "*) ;;",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a found ORT CMake package must fail"
+ },
+ {
+  "id": "ort-chain.opencv-forward-refuses",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "if [ ! -L \"${f}\" ] && ! cmp -s \"${f}\" \"${chain_lib}/${name}\"; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "bytes the chain lacks must never be forwarded"
+ },
+ {
+  "id": "ort-chain.opencv-install-copy",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "echo \"COPY ${f} (a second ORT file; only links into the chain are allowed)\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a real ORT file under /opt/opencv5 must fail"
+ },
+ {
+  "id": "ort-chain.opencv-install-foreign",
+  "target": "linux/scripts/03-media/build/opencv/opencv-ort.sh",
+  "find": "_opencv_ort_lib_finding \"installed\" \"${f}\" \"${chain_real}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "a link out of the chain must fail"
+ }
+]

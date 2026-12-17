@@ -1,0 +1,74 @@
+[
+ {
+  "id": "version-snapshot.consumer-pins-uv-exclusions",
+  "target": "docs/scripts/consumer_pins.py",
+  "find": "    if path == (\"tool\", \"uv\", \"exclude-dependencies\"):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-pins-toml.sh",
+  "why": "uv exclusion names must not be misreported as unpinned declared dependencies"
+ },
+ {
+  "id": "version-snapshot.consumer-pins-invalid-toml",
+  "target": "docs/scripts/consumer_pins.py",
+  "find": "            except tomllib.TOMLDecodeError as exc:",
+  "replace": "            except TypeError as exc:",
+  "test": "bash linux/scripts/tests/test-consumer-pins-toml.sh",
+  "why": "a malformed manifest must fail with the TOML error rather than an uncaught exception"
+ },
+ {
+  "id": "version-snapshot.consumer-pins-tag-prefix",
+  "target": "docs/scripts/consumer_pins.py",
+  "find": "    return re.sub(r\"^v(?=\\d)\", \"\", version)",
+  "replace": "    return version",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "versions.env spells PYTORCH_VERSION, TORCHVISION_VERSION and ONNXRUNTIME_GENAI_VERSION as GitHub tags (v2.14.0) while a consumer pins the bare number, so without the strip every correctly pinned consumer reads as drifted and the gate is red on a tree that agrees with the hub"
+ },
+ {
+  "id": "version-snapshot.consumer-pins-torch-row",
+  "target": "docs/scripts/consumer_pins.py",
+  "find": "        r'\"torch(?=[=<>~!\\[\",;])',",
+  "replace": "        r'\"torch(?=NEVER)',",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "a torch row that never finds its mention skips silently, so a consumer pinning an older torch than the image force-installs passes the gate and a dev box and the image run different torch with nothing red"
+ },
+ {
+  "id": "version-snapshot.consumer-pins-flet-extras",
+  "target": "docs/scripts/consumer_pins.py",
+  "find": "        r'\"flet(?:\\[[^\\]]*\\])?==([^\"\\s;,]+)',",
+  "replace": "        r'\"flet==([^\"\\s;,]+)',",
+  "test": "bash linux/scripts/tests/test-consumer-pins-toml.sh",
+  "why": "OrchestrANT pins the SDK as flet[desktop]==; a row that cannot read the extras form reports it unpinned or skips it, and the client and SDK drift apart with nothing red"
+ },
+ {
+  "id": "version-snapshot.consumer-pins-uv-floor-above",
+  "target": "docs/scripts/consumer_pins.py",
+  "find": "    if not pinned or parts(match.group(1)) > parts(pinned):",
+  "replace": "    if not pinned:",
+  "test": "bash linux/scripts/tests/test-consumer-pins-toml.sh",
+  "why": "a required-version above the image's uv makes every uv command in the image refuse the project"
+ },
+ {
+  "id": "version-snapshot.consumer-pins-uv-floor-form",
+  "target": "docs/scripts/consumer_pins.py",
+  "find": "    match = re.fullmatch(r\">=\\s*(\\d+(?:\\.\\d+)*)\", str(floor).strip())",
+  "replace": "    match = re.search(r\"(\\d+(?:\\.\\d+)*)\", str(floor).strip())",
+  "test": "bash linux/scripts/tests/test-consumer-pins-toml.sh",
+  "why": "an exact uv pin breaks on the next image; only a lower bound passes"
+ },
+ {
+  "id": "version-snapshot.consumer-cuda-extra-name",
+  "target": "docs/scripts/consumer_pins.py",
+  "find": "    if names != [want]:\n",
+  "replace": "    if not names:\n",
+  "test": "bash linux/scripts/tests/test-consumer-pins-toml.sh",
+  "why": "a consumer extra named for another CUDA line installs nothing on the nvidia image, which asks for pytorch-<PYTORCH_CUDA_INDEX>"
+ },
+ {
+  "id": "version-snapshot.consumer-lock-torch-base-version",
+  "target": "docs/scripts/consumer_pins.py",
+  "find": "        if found != want:\n",
+  "replace": "        if not found:\n",
+  "test": "bash linux/scripts/tests/test-consumer-pins-toml.sh",
+  "why": "a uv.lock torch off the pin makes the wrapper re-install torch over the locked one"
+ }
+]

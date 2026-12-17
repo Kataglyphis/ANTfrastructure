@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.renovate-listing-prefix",
+  "target": "linux/scripts/renovate-say.sh",
+  "find": "printf '%s%s\\n' \"${prefix}\" \"${item}\"",
+  "replace": "printf '%s%s\\n' '' \"${item}\"",
+  "test": "bash linux/scripts/tests/test-renovate-reporting.sh",
+  "why": "Shared listings must retain caller indentation and literal percent signs."
+ },
+ {
+  "id": "lib.renovate-listing-advice-conditional",
+  "target": "linux/scripts/renovate-say.sh",
+  "find": "if note_listing \"$@\"; then note \"${advice}\"; fi",
+  "replace": "note_listing \"$@\" || true; note \"${advice}\"",
+  "test": "bash linux/scripts/tests/test-renovate-reporting.sh",
+  "why": "An empty report must not emit advice or blank lines."
+ },
+ {
+  "id": "lib.renovate-listing-advice-content",
+  "target": "linux/scripts/renovate-say.sh",
+  "find": "then note \"${advice}\"; fi",
+  "replace": "then :; fi",
+  "test": "bash linux/scripts/tests/test-renovate-reporting.sh",
+  "why": "Populated refusal and collateral reports must retain their final advice."
+ },
+ {
+  "id": "lib.renovate-listing-empty-status",
+  "target": "linux/scripts/renovate-say.sh",
+  "find": "[ $# -gt 0 ] || return 1",
+  "replace": "[ $# -gt 0 ] || return 0",
+  "test": "bash linux/scripts/tests/test-renovate-reporting.sh",
+  "why": "Empty listing status must remain distinguishable from a populated report."
+ }
+]

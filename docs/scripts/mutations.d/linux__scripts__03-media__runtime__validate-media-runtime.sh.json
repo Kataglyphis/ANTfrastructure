@@ -1,0 +1,82 @@
+[
+ {
+  "id": "ort-chain.rt-denied-in-code",
+  "target": "linux/scripts/03-media/runtime/validate-media-runtime.sh",
+  "find": "  ort_is_denied_soname \"${so_name}\" && return 2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "ORT sonames must be denied even with no map"
+ },
+ {
+  "id": "ort-chain.rt-validate-plan-wired",
+  "target": "linux/scripts/03-media/runtime/validate-media-runtime.sh",
+  "find": "  ort_apt_plan_gate \"${UNIQ_PKGS[@]}\" || exit 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "the repair must simulate before it installs"
+ },
+ {
+  "id": "ort-chain.rt-validate-dpkg-wired",
+  "target": "linux/scripts/03-media/runtime/validate-media-runtime.sh",
+  "find": "ort_dpkg_gate || exit 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "validate-media-runtime must end with the dpkg gate"
+ },
+ {
+  "id": "lib.runtime-needed-empty-lines",
+  "target": "linux/scripts/03-media/runtime/validate-media-runtime.sh",
+  "find": "    [ -n \"${so_name}\" ] || continue\n    if [ \"${diagnostics}\"",
+  "replace": "    : \"${so_name}\"\n    if [ \"${diagnostics}\"",
+  "test": "bash linux/scripts/tests/test-runtime-needed-verdicts.sh",
+  "why": "Only nonempty complete SONAME records contribute, while duplicates and whitespace remain intact."
+ },
+ {
+  "id": "lib.runtime-needed-diagnostics",
+  "target": "linux/scripts/03-media/runtime/validate-media-runtime.sh",
+  "find": "if [ \"${diagnostics}\" = yes ]; then echo \"  MISSING:",
+  "replace": "if [ \"${diagnostics}\" = no ]; then echo \"  MISSING:",
+  "test": "bash linux/scripts/tests/test-runtime-needed-verdicts.sh",
+  "why": "Binary scans retain individual missing-name stderr and plugin scans retain their aggregate-only diagnostics."
+ },
+ {
+  "id": "lib.runtime-needed-resolver-arguments",
+  "target": "linux/scripts/03-media/runtime/validate-media-runtime.sh",
+  "find": "done < <(elf_unresolved_needed \"${binary}\" \"${LIB_DIRS[@]}\")",
+  "replace": "done < <(elf_unresolved_needed \"${binary}\")",
+  "test": "bash linux/scripts/tests/test-runtime-needed-verdicts.sh",
+  "why": "Every selected binary retains all ordered search roots, including spaces and duplicates."
+ },
+ {
+  "id": "lib.runtime-needed-complete-lines",
+  "target": "linux/scripts/03-media/runtime/validate-media-runtime.sh",
+  "find": "  while IFS= read -r so_name; do\n    [ -n \"${so_name}\" ] || continue\n    if [ \"${diagnostics}\"",
+  "replace": "  while IFS= read -r so_name || [ -n \"${so_name}\" ]; do\n    [ -n \"${so_name}\" ] || continue\n    if [ \"${diagnostics}\"",
+  "test": "bash linux/scripts/tests/test-runtime-needed-verdicts.sh",
+  "why": "The shared collector preserves the original complete-line-only read contract."
+ },
+ {
+  "id": "lib.runtime-needed-advisory-resolver",
+  "target": "linux/scripts/03-media/runtime/validate-media-runtime.sh",
+  "find": "  done < <(elf_unresolved_needed \"${binary}\" \"${LIB_DIRS[@]}\")\n}",
+  "replace": "  done < <(elf_unresolved_needed \"${binary}\" \"${LIB_DIRS[@]}\")\n  elf_unresolved_needed \"${binary}\" \"${LIB_DIRS[@]}\" >/dev/null\n}",
+  "test": "bash linux/scripts/tests/test-runtime-needed-verdicts.sh",
+  "why": "A failing NEEDED resolver remains advisory after emitting useful partial records, even under active errexit."
+ },
+ {
+  "id": "lib.runtime-needed-summary-count",
+  "target": "linux/scripts/03-media/runtime/validate-media-runtime.sh",
+  "find": "echo \"=== ${severity}: $# ${description} ===\"",
+  "replace": "echo \"=== ${severity}: $(( $# + 1 )) ${description} ===\"",
+  "test": "bash linux/scripts/tests/test-runtime-needed-verdicts.sh",
+  "why": "Each summary count equals its complete emitted name list without changing duplicate-name semantics."
+ },
+ {
+  "id": "lib.runtime-needed-denied-severity",
+  "target": "linux/scripts/03-media/runtime/validate-media-runtime.sh",
+  "find": "_vmr_report_missing FAIL 'source-built dependencies unresolved (apt repair denied)'",
+  "replace": "_vmr_report_missing WARNING 'source-built dependencies unresolved (apt repair denied)'",
+  "test": "bash linux/scripts/tests/test-runtime-needed-verdicts.sh",
+  "why": "Source-built unresolved dependencies keep their distinct failing summary before the final denial gate."
+ }
+]

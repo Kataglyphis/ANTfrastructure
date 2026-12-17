@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.proof-source-mutation-union",
+  "target": "linux/scripts/source_ci/linux.py",
+  "find": "collections.Counter(all_ids) == collections.Counter(expected)",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "every executed mutation must match exactly one source manifest ID"
+ },
+ {
+  "id": "lib.proof-source-mutation-delegation",
+  "target": "linux/scripts/source_ci/linux.py",
+  "find": "delegated == skipped == 0",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "delegated or skipped mutations cannot prove this run"
+ },
+ {
+  "id": "lib.proof-source-tree-binding",
+  "target": "linux/scripts/source_ci/linux.py",
+  "find": "binding[\"tree\"] == git(args.root, \"rev-parse\", f\"{args.head}^{{tree}}\").decode().strip()",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "the tested checkout must match the exact local Git tree"
+ }
+]

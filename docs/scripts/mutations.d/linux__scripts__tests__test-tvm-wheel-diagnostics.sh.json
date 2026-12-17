@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.tvm-wheel-fixture-builder-status",
+  "target": "linux/scripts/tests/test-tvm-wheel-diagnostics.sh",
+  "find": "|| _rc=$?",
+  "replace": "|| _rc=0",
+  "test": "bash linux/scripts/tests/test-tvm-wheel-diagnostics.sh",
+  "why": "Shared fixtures preserve builder and reader statuses, selected pipefail mode, staged runtime bytes and explicit provenance requests."
+ },
+ {
+  "id": "lib.tvm-wheel-fixture-pipefail-mode",
+  "target": "linux/scripts/tests/test-tvm-wheel-diagnostics.sh",
+  "find": "set \"$pipefail_option\" pipefail",
+  "replace": "set -o pipefail",
+  "test": "bash linux/scripts/tests/test-tvm-wheel-diagnostics.sh",
+  "why": "Shared fixtures preserve builder and reader statuses, selected pipefail mode, staged runtime bytes and explicit provenance requests."
+ },
+ {
+  "id": "lib.tvm-wheel-fixture-runtime-bytes",
+  "target": "linux/scripts/tests/test-tvm-wheel-diagnostics.sh",
+  "find": ": > \"${prefix}/$2/$3\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-tvm-wheel-diagnostics.sh",
+  "why": "Shared fixtures preserve builder and reader statuses, selected pipefail mode, staged runtime bytes and explicit provenance requests."
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.ancestry-fixture-reader-status",
+  "target": "linux/scripts/tests/test-ancestry.sh",
+  "find": "return \"$reader_status\"",
+  "replace": "return 0",
+  "test": "bash linux/scripts/tests/test-ancestry.sh",
+  "why": "Shared fixtures preserve builder and reader statuses, selected pipefail mode, staged runtime bytes and explicit provenance requests."
+ },
+ {
+  "id": "lib.ancestry-fixture-requested-run",
+  "target": "linux/scripts/tests/test-ancestry.sh",
+  "find": "CROSS_RUN_ID=\"$requested\" runtime_assert_provenance_stamped",
+  "replace": "CROSS_RUN_ID=\"\" runtime_assert_provenance_stamped",
+  "test": "bash linux/scripts/tests/test-ancestry.sh",
+  "why": "Shared fixtures preserve builder and reader statuses, selected pipefail mode, staged runtime bytes and explicit provenance requests."
+ }
+]

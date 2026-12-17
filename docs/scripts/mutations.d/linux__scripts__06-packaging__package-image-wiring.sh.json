@@ -1,0 +1,194 @@
+[
+ {
+  "id": "packaging.clang-cfg-beside-every-link",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "find -L \"${link_dirs[@]}\" -maxdepth 1 -samefile \"${real}\" -printf '%h\\n' 2>/dev/null || true;",
+  "replace": "true;",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "clang-tidy reaches clang through /usr/bin, so the cfg pair must sit there too (CON39)"
+ },
+ {
+  "id": "packaging.legacy-rt-link",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "        ln -sfn \"../${triple}/${src}\" \"${resdir}/lib/linux/libclang_rt.${rt}-${arch}.a\"",
+  "replace": "        :",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "atheris probes lib/linux/libclang_rt.fuzzer_no_main-<arch>.a only (CON38)"
+ },
+ {
+  "id": "packaging.legacy-rt-suffixed-source",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "        [ -f \"${resdir}/lib/${triple}/${src}\" ] || src=\"libclang_rt.${rt}-${arch}.a\"",
+  "replace": "        :",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "TheRock's staged fuzzer_no_main carries only the suffixed name (CON38)"
+ },
+ {
+  "id": "packaging.gtk4-prefix-dev-packages",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "        printf '%s\\n' libgraphene-1.0-dev libvulkan-dev",
+  "replace": "        printf '%s\\n' libgtk-4-dev",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "amd64 would take the distro libgtk-4-dev, and with it the distro GStreamer runtime CON21 drops (CON129)"
+ },
+ {
+  "id": "packaging.gtk4-floor",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    if ! pkg-config --atleast-version=\"${floor}\" gtk4 2>/dev/null || ! pkg-config --cflags --libs gtk4 >/dev/null; then",
+  "replace": "    if ! pkg-config --cflags --libs gtk4 >/dev/null; then",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "a gtk4 older than gtk4-rs 0.11's v4_10 would ship, and OxidANT's GTK GUI would fail in a consumer lane (CON129)"
+ },
+ {
+  "id": "packaging.gtk4-every-requires",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    if ! pkg-config --atleast-version=\"${floor}\" gtk4 2>/dev/null || ! pkg-config --cflags --libs gtk4 >/dev/null; then",
+  "replace": "    if ! pkg-config --atleast-version=\"${floor}\" gtk4 2>/dev/null; then",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "--modversion answers while a Requires is missing; :latest's amd64 gtk4.pc lacked graphene-gobject-1.0 (CON129)"
+ },
+ {
+  "id": "packaging.gtk4-library-loads",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    if [ -n \"${unresolved}\" ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "a libgtk-4.so.1 with an unresolved NEEDED builds gtk4-rs and fails at its first start (CON129)"
+ },
+ {
+  "id": "packaging.pwsh-asset-arch",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "        x86_64)  arch=x64;   key=PWSH_LINUX_X64_SHA256 ;;",
+  "replace": "        x86_64)  arch=amd64; key=PWSH_LINUX_X64_SHA256 ;;",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "PowerShell names its amd64 tarball linux-x64; the package stage would fetch a 404 (CON131)"
+ },
+ {
+  "id": "packaging.pwsh-pins-required",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    if [ -n \"${version}\" ] && [ -n \"${sha}\" ]; then\n        printf",
+  "replace": "    if true; then\n        printf",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "pwsh or PSScriptAnalyzer without its SHA-256 pin would reach the download instead of stopping the stage (CON131)"
+ },
+ {
+  "id": "packaging.pwsh-report-compares",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    [ \"${report}\" = \"$1\" ] && return 0\n",
+  "replace": "    return 0\n",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "a pwsh that does not start, or answers another version, would pass as the pin (CON131)"
+ },
+ {
+  "id": "packaging.pwsh-reports-its-pin",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    _pwsh_reports \"${version}\" pwsh \"${bindir}/pwsh\" '$PSVersionTable.PSVersion.ToString()' || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "pwsh would ship unchecked against PWSH_VERSION (CON131)"
+ },
+ {
+  "id": "packaging.pssa-listed-at-its-pin",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    _pwsh_reports \"${version}\" \"pwsh's ${name}\" \"${prefix}/pwsh\" \\\n        \"(Get-Module -ListAvailable -Name ${name}).Version.ToString()\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "a module pwsh cannot list, or lists at another version, would ship; the lab's analyzer test would skip (CON131)"
+ },
+ {
+  "id": "packaging.pwsh-riscv64-note",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "        *) echo \"NOTE: PowerShell publishes no ${machine} build; no pwsh on this arch (docs/image-decisions.md)\"; return 0 ;;",
+  "replace": "        *) echo \"NOTE: PowerShell publishes no ${machine} build; no pwsh on this arch (docs/image-decisions.md)\"; return 1 ;;",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "riscv64, which upstream does not build, would fail its package stage (CON131)"
+ },
+ {
+  "id": "packaging.pssa-drops-packaging-parts",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    rm -rf \"${mod:?}/_rels\" \"${mod:?}/package\" \"${mod:?}/[Content_Types].xml\" \"${mod:?}/${name}.nuspec\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "the nupkg's OPC parts would sit in the module directory, which Install-Module never leaves (CON131)"
+ },
+ {
+  "id": "packaging.pwsh-installs-pssa",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    install_psscriptanalyzer \"${env_file}\" \"${prefix}\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "pwsh would ship without PSScriptAnalyzer, and the lab's analyzer test would skip (CON131)"
+ },
+ {
+  "id": "packaging.pwsh-unverified-lands-nothing",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    download_verified_file \"${url}\" \"${sha}\" \"${dir}/asset\" && rm -rf \"${dest}\" && mkdir -p \"${dest}\" || rc=1\n",
+  "replace": "    download_verified_file \"${url}\" \"${sha}\" \"${dir}/asset\"; rm -rf \"${dest}\" && mkdir -p \"${dest}\" || rc=1\n",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "an asset that failed its SHA-256 check would still be unpacked and installed (CON131)"
+ },
+ {
+  "id": "packaging.glib-yield-only-when-older",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    if [ ! -f \"${theirs}\" ] || [ \"$(printf '%s\\n' \"${theirs##*/}\" \"${ours##*/}\" | sort -V | tail -n 1)\" = \"${ours##*/}\" ]; then",
+  "replace": "    if [ ! -f \"${theirs}\" ]; then",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "a prefix GLib as new as the distro's would be deleted too, against the rule that our build wins its soname (CON129)"
+ },
+ {
+  "id": "packaging.glib-yield-removes-the-family",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    rm -f \"${dir}\"/lib{glib,gobject,gio,gmodule,gthread,girepository}-2.0.so* \\",
+  "replace": "    rm -f \"${dir}\"/libglib-2.0.so* \\",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "half a GLib in the prefix: riscv64 would load the prefix's 2.86 gobject/gio beside Ubuntu's 2.88 glib (CON129)"
+ },
+ {
+  "id": "packaging.pinned-llvm-usr-bin-names",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "            ln -sfn \"${dir}/${name}\" \"${tool}\"\n",
+  "replace": "            :\n",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "a diverted /usr/bin name must point into the pinned LLVM, or clang-format & co. vanish instead of moving to 23 (CON71)"
+ },
+ {
+  "id": "packaging.pinned-llvm-keeps-nn-aliases",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "        case \"${f##*/}\" in *-[0-9] | *-[0-9][0-9] | *-[0-9]*.py | rust-*) continue ;; esac\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "clang-tidy-21 and rustc's rust-* names ask for that LLVM by name; diverting them breaks explicit callers (CON71)"
+ },
+ {
+  "id": "packaging.pinned-llvm-stash-off-path",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "--divert \"${stash}/${name}\"",
+  "replace": "--divert \"${tool}.distro-llvm\"",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "a diverted original left in /usr/bin is still a distro LLVM on PATH (CON71)"
+ },
+ {
+  "id": "lib.torch-setup-mounted-lists-preserved",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "mountpoint -q /var/lib/apt || rm -rf /var/lib/apt/lists/*",
+  "replace": "mountpoint -q /var/lib/apt && rm -rf /var/lib/apt/lists/*",
+  "test": "bash linux/scripts/tests/test-torch-setup-lifecycle.sh",
+  "why": "Shared apt cache mounts retain lists and unmounted lists are cleaned in both setup paths."
+ },
+ {
+  "id": "lib.torch-setup-cleanup-status",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "mountpoint -q /var/lib/apt || rm -rf /var/lib/apt/lists/*",
+  "replace": "mountpoint -q /var/lib/apt || rm -rf /var/lib/apt/lists/* || true",
+  "test": "bash linux/scripts/tests/test-torch-setup-lifecycle.sh",
+  "why": "Cleanup errors retain the existing fatal status under active errexit."
+ },
+ {
+  "id": "packaging.pwsh-installs-pester",
+  "target": "linux/scripts/06-packaging/package-image-wiring.sh",
+  "find": "    install_pester \"${env_file}\" \"${prefix}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "pwsh would ship without Pester, so Invoke-Tests.ps1 skips every suite in the image and no pwsh recipe proves there (CON273)"
+ }
+]

@@ -1,0 +1,66 @@
+[
+ {
+  "id": "mutations.manifest-wrong-fragment",
+  "target": "docs/scripts/mutation_manifest.py",
+  "find": "if not isinstance(target, str) or fragment_name(target) != name:",
+  "replace": "if not isinstance(target, str):",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "a recipe in another target's fragment gives two pull requests one file again and hides it from its target's reader"
+ },
+ {
+  "id": "mutations.manifest-empty-fragment",
+  "target": "docs/scripts/mutation_manifest.py",
+  "find": "    if not entries:\n        raise SystemExit(f\"{where}: an empty fragment",
+  "replace": "    if False:\n        raise SystemExit(f\"{where}: an empty fragment",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "an empty fragment is a file that guards nothing yet reads as a recipe home"
+ },
+ {
+  "id": "mutations.manifest-stray-refused",
+  "target": "docs/scripts/mutation_manifest.py",
+  "find": "    if stray:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "a recipe file misnamed .jsn would be skipped and its mutants never run"
+ },
+ {
+  "id": "mutations.manifest-both-forms-refused",
+  "target": "docs/scripts/mutation_manifest.py",
+  "find": "if os.path.isdir(frag) and os.path.exists(legacy):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "a stale mutations.json beside the fragments would be silently ignored, or silently preferred"
+ },
+ {
+  "id": "mutations.manifest-name-order",
+  "target": "docs/scripts/mutation_manifest.py",
+  "find": "names = sorted(os.listdir(directory))",
+  "replace": "names = sorted(os.listdir(directory), reverse=True)",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "the load order is the shard and report order; it must not depend on the filesystem"
+ },
+ {
+  "id": "mutations.manifest-save-drops-empty",
+  "target": "docs/scripts/mutation_manifest.py",
+  "find": "        if name not in want:\n            os.unlink",
+  "replace": "        if False:\n            os.unlink",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "a recipe moved to another target would stay in its old fragment too, as a duplicate id"
+ },
+ {
+  "id": "mutations.manifest-revision-legacy",
+  "target": "docs/scripts/mutation_manifest.py",
+  "find": "FRAGMENTS_REL if has_dir else LEGACY_REL",
+  "replace": "FRAGMENTS_REL",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "a push or proof whose base predates the split must still read the base's single file"
+ },
+ {
+  "id": "mutations.manifest-digest-every-fragment",
+  "target": "docs/scripts/mutation_manifest.py",
+  "find": "h.update(name.encode() + b\"\\0\" + fh.read() + b\"\\0\")",
+  "replace": "h.update(name.encode())",
+  "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
+  "why": "a sealed receipt must change when a fragment's recipes change"
+ }
+]

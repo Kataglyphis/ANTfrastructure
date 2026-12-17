@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lib.migraphx-padding-input-values",
+  "target": "linux/scripts/prepare-migraphx-padding-reproducer.py",
+  "find": "struct.pack(\"<4f\", -1, -2, -3, -4)",
+  "replace": "struct.pack(\"<4f\", -5, -2, -3, -4)",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "The saved negative input is the independently chosen four-value contract."
+ },
+ {
+  "id": "lib.migraphx-padding-expected-values",
+  "target": "linux/scripts/prepare-migraphx-padding-reproducer.py",
+  "find": "struct.pack(\"<4f\", -1, 0, 0, 0)",
+  "replace": "struct.pack(\"<4f\", -1, -2, -3, -4)",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "The expected output includes zero contributions at all three padded boundaries."
+ },
+ {
+  "id": "lib.migraphx-padding-pad-output",
+  "target": "linux/scripts/prepare-migraphx-padding-reproducer.py",
+  "find": "\"padded\", api.TensorProto.FLOAT, [1, 1, 3, 3]",
+  "replace": "\"other\", api.TensorProto.FLOAT, [1, 1, 3, 3]",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "The padded tensor remains a second graph output so CPU is a valid isolation baseline."
+ },
+ {
+  "id": "lib.migraphx-padding-pad-shape",
+  "target": "linux/scripts/prepare-migraphx-padding-reproducer.py",
+  "find": "\"padded\", api.TensorProto.FLOAT, [1, 1, 3, 3]",
+  "replace": "\"padded\", api.TensorProto.FLOAT, [1, 1, 2, 3]",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "The retained padded tensor reports its full 3x3 shape."
+ },
+ {
+  "id": "lib.migraphx-padding-pad-values",
+  "target": "linux/scripts/prepare-migraphx-padding-reproducer.py",
+  "find": "[8], [0, 0, 0, 0, 0, 0, 1, 1]",
+  "replace": "[8], [0, 0, 1, 1, 0, 0, 0, 0]",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "Only the bottom and right sides receive explicit zero padding."
+ },
+ {
+  "id": "lib.migraphx-padding-kernel",
+  "target": "linux/scripts/prepare-migraphx-padding-reproducer.py",
+  "find": "kernel_shape=[2, 2]",
+  "replace": "kernel_shape=[1, 2]",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "The pooling window remains exactly 2x2."
+ },
+ {
+  "id": "lib.migraphx-padding-cpu-output-check",
+  "target": "linux/scripts/prepare-migraphx-padding-reproducer.py",
+  "find": "api.checker.check_model(model)",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "An unchecked graph must not be presented as a prepared fixture."
+ },
+ {
+  "id": "lib.migraphx-padding-serialization",
+  "target": "linux/scripts/prepare-migraphx-padding-reproducer.py",
+  "find": "SerializeToString(deterministic=True)",
+  "replace": "SerializeToString(deterministic=False)",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "Model bytes are serialized deterministically."
+ },
+ {
+  "id": "lib.migraphx-padding-new-evidence",
+  "target": "linux/scripts/prepare-migraphx-padding-reproducer.py",
+  "find": "output.mkdir()",
+  "replace": "output.mkdir(exist_ok=True)",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "Existing evidence directories refuse before writing any artifact."
+ }
+]

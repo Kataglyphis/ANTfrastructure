@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.torchvision-cache-host-launcher",
+  "target": "windows/scripts/patches/pytorch/001-torchvision-host-sccache.patch",
+  "find": "+        cxx = [os.environ['TORCHVISION_CXX_COMPILER_LAUNCHER'], compiler]",
+  "replace": "+        cxx = [compiler]",
+  "test": "bash linux/scripts/tests/test-torchvision-cache-patch.sh",
+  "why": "the actual patch must place the launcher before the real host compiler as separate arguments"
+ },
+ {
+  "id": "lib.torchvision-cache-windows-scope",
+  "target": "windows/scripts/patches/pytorch/001-torchvision-host-sccache.patch",
+  "find": "+    if IS_WINDOWS and IS_HIP_EXTENSION and os.environ.get(",
+  "replace": "+    if IS_HIP_EXTENSION and os.environ.get(",
+  "test": "bash linux/scripts/tests/test-torchvision-cache-patch.sh",
+  "why": "a Windows host compiler launcher must not change the Linux HIP route"
+ },
+ {
+  "id": "lib.torchvision-cache-hip-scope",
+  "target": "windows/scripts/patches/pytorch/001-torchvision-host-sccache.patch",
+  "find": "+    if IS_WINDOWS and IS_HIP_EXTENSION and os.environ.get(",
+  "replace": "+    if IS_WINDOWS and os.environ.get(",
+  "test": "bash linux/scripts/tests/test-torchvision-cache-patch.sh",
+  "why": "the ROCm builder patch must not change the Windows non-HIP route"
+ }
+]

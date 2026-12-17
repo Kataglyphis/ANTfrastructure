@@ -1,0 +1,58 @@
+[
+ {
+  "id": "gpu-runtime.provenance-needs-notices",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "    if not notices:\n        raise",
+  "replace": "    if False:\n        raise",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a vendor stack whose packages own no notice text must stop the package stage"
+ },
+ {
+  "id": "gpu-runtime.provenance-needs-shipped-lib",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "    if not any(line.split(\"\\t\")[2] == \"yes\" for line in libraries):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a record none of whose libraries ship as packaged describes nothing in the image"
+ },
+ {
+  "id": "gpu-runtime.provenance-skips-links",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "if link or not path.is_file():",
+  "replace": "if not path.is_file():",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a soname link is the same bytes, not a second library"
+ },
+ {
+  "id": "gpu-runtime.provenance-links-under-root",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "real, link = inside(args.root, listed)",
+  "replace": "real, link = PurePosixPath(listed), False",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "an absolute link in the artifact must resolve under the artifact, not the build container"
+ },
+ {
+  "id": "gpu-runtime.provenance-admindir",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "command = [args.dpkg_query, f\"--admindir={args.root / 'var/lib/dpkg'}\", *rest]",
+  "replace": "command = [args.dpkg_query, *rest]",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the artifact's dpkg database, not the package image's, names the GPU packages"
+ },
+ {
+  "id": "gpu-runtime.provenance-replaced-said",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "state = \"yes\" if digest(shipped, \"sha256\") == sha else \"replaced\"",
+  "replace": "state = \"yes\"",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a copy the package stage replaced must not be recorded as the package's bytes"
+ },
+ {
+  "id": "gpu-runtime.provenance-unrecorded-deb-accepted",
+  "target": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "find": "        if key not in recorded:\n            raise ProvenanceError(",
+  "replace": "        if False:\n            raise ProvenanceError(",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a vendor package the GPU stage did not hash would reach the shipped record without its .deb SHA-256"
+ }
+]

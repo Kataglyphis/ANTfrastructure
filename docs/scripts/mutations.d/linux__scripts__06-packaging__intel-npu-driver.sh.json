@@ -1,0 +1,34 @@
+[
+ {
+  "id": "intel-gpu.openvino-npu-no-firmware",
+  "target": "linux/scripts/06-packaging/intel-npu-driver.sh",
+  "find": "INTEL_NPU_DRIVER_DEBS=\"intel-level-zero-npu intel-driver-compiler-npu\"",
+  "replace": "INTEL_NPU_DRIVER_DEBS=\"intel-level-zero-npu intel-driver-compiler-npu intel-fw-npu\"",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the firmware is the host kernel's; in a container it only shadows the host's"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-files-checked",
+  "target": "linux/scripts/06-packaging/intel-npu-driver.sh",
+  "find": "[ -e \"${f}\" ] || {",
+  "replace": "true || {",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "a deb that installs nothing the plugin loads must fail here, not at first inference"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-x86-only",
+  "target": "linux/scripts/06-packaging/intel-npu-driver.sh",
+  "find": "[ \"${machine}\" = x86_64 ] ||",
+  "replace": "[ \"${machine}\" != none ] ||",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "Intel publishes no NPU driver for another arch"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-build-pin",
+  "target": "linux/scripts/06-packaging/intel-npu-driver.sh",
+  "find": "^[0-9]{8}-[0-9]+$",
+  "replace": "^.*$",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the asset name carries the build id; an odd one fetches nothing or the wrong asset"
+ }
+]

@@ -1,0 +1,194 @@
+[
+ {
+  "id": "consumer-inventory.shared-filename-alias",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    alias_value = path.name if alias == \"filename\" else path.stem",
+  "replace": "    alias_value = path.stem",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "a dynamically constructed shared filename must not vanish from the inventory"
+ },
+ {
+  "id": "consumer-inventory.shared-ambiguous-basename",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        return entry[\"conservative_alias\"] or entry[\"alias_name\"] not in ctx[\"basenames\"]",
+  "replace": "        return entry[\"alias_name\"] not in ctx[\"basenames\"]",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "a same-named local file cannot prove that an ambiguous basename is not the hub file"
+ },
+ {
+  "id": "consumer-inventory.shared-alias-evidence",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "            if entry[\"conservative_alias\"] and matched != needle and not ctx[\"is_self\"]:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "an ambiguous basename is a mention, not evidence of an actual hub call"
+ },
+ {
+  "id": "consumer-inventory.unrecorded-doc-link-fails",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    broken_paths += len(doc_links)\n",
+  "replace": "    broken_paths += 0\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "the weekly run is the only place every consumer is scanned; a stale list lets a renamed hub page pass the doc-links gate"
+ },
+ {
+  "id": "consumer-inventory.root-file-boundary",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    if entry[\"root_file\"]:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "a suffix like cmake-format.requirements.txt or another project's generated requirements file is not a caller of the hub root file"
+ },
+ {
+  "id": "consumer-inventory.external-is-not-self",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    external = [r for r in reached_by if not r[1]]",
+  "replace": "    external = reached_by",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "hub-internal use is not a consumer: counting the hub's own repository as an external caller marks every internal helper 'load-bearing outside this repository' and the report stops answering the question it exists for"
+ },
+ {
+  "id": "consumer-inventory.mention-is-not-a-call",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    if Path(rel).suffix.lower() in DOC_SUFFIXES:\n        return MENTIONED",
+  "replace": "    if False:\n        return MENTIONED",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "a hub script named in a consumer's README or CHANGELOG keeps nothing alive; graded as a call it makes a dead entry point look load-bearing, which is how a deletion gets refused forever"
+ },
+ {
+  "id": "consumer-inventory.self-mention-is-not-a-caller",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if ctx[\"is_self\"] and (rel == needle or rel.startswith(needle + \"/\")):\n            continue  # only the hub's own file naming itself is not a caller; a consumer's namesake calls it",
+  "replace": "        if False:\n            continue  # only the hub's own file naming itself is not a caller; a consumer's namesake calls it",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "an entry point that names its own path (a usage line, a self-referential log message) would otherwise be its own caller, and nothing in the hub could ever be reported as unreferenced"
+ },
+ {
+  "id": "consumer-inventory.dangling-fails-the-run",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    broken_paths = print_dangling(dangling)",
+  "replace": "    broken_paths = 0",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "a consumer calling a hub path that no longer exists must FAIL the run; printed and exited 0 it is a broken build for someone else, filed as a paragraph in a report nobody reads"
+ },
+ {
+  "id": "consumer-inventory.dangling-only-counts-executable-positions",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "            if use_kind(rel, line) == REACHED:",
+  "replace": "            if True:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "a comment recording that a hub path was removed, or naming one as an example, is prose about a path -- failing the run on it makes every consumer's history a permanent red"
+ },
+ {
+  "id": "consumer-inventory.own-module-is-not-dangling",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "                    if name in have or name in own or not name.startswith(\"Windows\"):",
+  "replace": "                    if name in have or not name.startswith(\"Windows\"):",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "a consumer's own Windows* module resolves through Resolve-BuildModule's fallback; reporting it as a dangling hub module failed the whole inventory on OxidANT's WindowsOrtPayload.Common (run 36019965353)"
+ },
+ {
+  "id": "consumer-inventory.fixture-psm1-is-not-own",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    own = {Path(rel).stem for rel in files if rel.endswith(\".psm1\") and not is_fixture(rel)}",
+  "replace": "    own = {Path(rel).stem for rel in files if rel.endswith(\".psm1\")}",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "a .psm1 in a test tree is a fixture that exists to be absent from the hub; counting it as the consumer's own would hide a genuinely dangling module name"
+ },
+ {
+  "id": "consumer-inventory.empty-class-is-refused",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if not hits:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "an entry point class whose glob expands to zero files narrows the report below what it claims to cover, and the shrunken report still reads as complete"
+ },
+ {
+  "id": "consumer-inventory.self-consumer-required",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    if not [c for c in data[\"consumers\"] if c[\"self\"]]:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "with no consumer marked self:true nothing can tell hub-internal use from an external caller, and every hub-internal helper is reported as a published entry point"
+ },
+ {
+  "id": "consumer-inventory.unobtainable-consumer-says-so",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    if offline:\n        raise Failure(f\"{name}: --offline was given and no --local path was supplied \"\n                      \"for it. Skipping it would make the inventory lie.\")",
+  "replace": "    if offline:\n        return work / name",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "a consumer that cannot be obtained must fail AS ITSELF: degraded into some later 'not a git checkout' error the operator reads it as a broken fixture, not as the missing evidence that makes 'no caller found' a lie"
+ },
+ {
+  "id": "consumer-inventory.namesake-is-a-caller",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if ctx[\"is_self\"] and (rel == needle or rel.startswith(needle + \"/\")):",
+  "replace": "        if rel == needle or rel.startswith(needle + \"/\"):",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k namesake",
+  "why": "a consumer file named like its hub callee (a caller workflow, a wrapper) must count as a caller"
+ },
+ {
+  "id": "consumer-inventory.doc-link-stale-fails-without-refresh",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        return broken + stale\n",
+  "replace": "        return broken\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a run that is not refreshing the list has nowhere else to report a link it lacks"
+ },
+ {
+  "id": "consumer-inventory.doc-link-broken-fails-on-refresh",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    return broken\n\n\ndef main",
+  "replace": "    return []\n\n\ndef main",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a consumer link to a hub page that does not exist is a real defect; the refresh must not turn it green"
+ },
+ {
+  "id": "consumer-inventory.doc-link-broken-never-refreshed",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        scanned[spec[\"name\"]] = targets - bad\n",
+  "replace": "        scanned[spec[\"name\"]] = targets\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
+  "why": "a refreshed list recording a broken link would turn the hub's doc-links gate red on the bot's pull request"
+ },
+ {
+  "id": "consumer-inventory.ghcr-token-scope-check",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    if scopes is not None and not scopes & any_of:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "a classic GHCR_TOKEN without repo lists and clones only public repos, a partial view that passes green"
+ },
+ {
+  "id": "consumer-inventory.ghcr-token-scope-header-read",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if name.strip().lower() == \"x-oauth-scopes\":",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "a classic token read as fine-grained skips the scope check it needs"
+ },
+ {
+  "id": "consumer-inventory.ghcr-token-checked-before-clone",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if token and not args.offline:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "the scope check must run before the owned list is trusted and the first clone starts"
+ },
+ {
+  "id": "consumer-inventory.clone-redacts-ghcr-token",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "str(exc).replace(token, '***')",
+  "replace": "str(exc)",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "the findings file becomes an issue body, which GitHub's log masking never reaches"
+ },
+ {
+  "id": "consumer-inventory.clone-names-ghcr-token",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if not token:\n            raise\n",
+  "replace": "        raise\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "an unclonable consumer must name the secret and the read access it lacks"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "linker-select.image-gate-list-cargo",
+  "target": "windows/scripts/build/linker-prebuilt.psd1",
+  "find": "'C:\\Users\\ContainerAdministrator\\.cargo\\bin\\rust*.exe'",
+  "replace": "'C:\\Users\\ContainerAdministrator\\.cargo\\bin\\*.exe'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "the cargo-installed tools would pass as rustup proxies"
+ }
+]

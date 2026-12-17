@@ -1,0 +1,180 @@
+[
+ {
+  "id": "mutations.ci-plans-from-the-table",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": " PREFLIGHT_MUTATION_COSTS=docs/scripts/mutation-costs.json bash linux/scripts/preflight.sh",
+  "replace": " bash linux/scripts/preflight.sh",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
+  "why": "the mutations jobs must name the checked-in cost table, or the hub falls back to the round-robin split"
+ },
+ {
+  "id": "mutations.ci-shards-cover-the-manifest",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]",
+  "replace": "        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
+  "why": "a matrix that stops short of N-1 leaves a twelfth of the manifest proven by nobody, green"
+ },
+ {
+  "id": "mutations.ci-preflight-skips-the-slug",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "run: PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh",
+  "replace": "run: bash linux/scripts/preflight.sh",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
+  "why": "the whole gate inside the preflight job is what hit its 45-minute timeout on 2026-09-23"
+ },
+ {
+  "id": "mutations.ci-same-setup",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "      - name: Install pytest (mutation-gate baselines)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pyyaml\n      # Pinned by hash:",
+  "replace": "      # Pinned by hash:",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
+  "why": "without pytest and PyYAML the baselines fail unmutated and every entry under them reads vacuous (2026-09-07)"
+ },
+ {
+  "id": "linux-lane.hub-develop-running-proof-survives",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  cancel-in-progress: ${{ github.ref != 'refs/heads/develop' }}",
+  "replace": "  cancel-in-progress: true",
+  "test": "bash linux/scripts/tests/test-linux-x64-concurrency.sh",
+  "why": "a newer develop push must not cancel a nearly complete preflight and eight mutation shards before they produce a verdict"
+ },
+ {
+  "id": "lib.native-worker-tools-ci-preflight",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        uses: ./.github/actions/native-worker-test-tools\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
+  "replace": "      - name: Prepare mandatory native worker tests\n        if: steps.receipt.outputs.proved != 'true'\n        run: echo tools-omitted\n      # The runner image ships no pytest, and without it every mutation baseline fails unmutated.\n",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "Both source-CI lanes must provision the real VM/cache before their mandatory tests.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.native-worker-tools-ci-mutations",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "      - name: Prepare mandatory native worker tests\n        uses: ./.github/actions/native-worker-test-tools\n      - name: Install pytest (mutation-gate baselines)\n",
+  "replace": "      - name: Prepare mandatory native worker tests\n        run: echo tools-omitted\n      - name: Install pytest (mutation-gate baselines)\n",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "Both source-CI lanes must provision the real VM/cache before their mandatory tests.",
+  "timeout": 30
+ },
+ {
+  "id": "linux-lane.hub-mutations-not-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  mutations:\n    # A pull request proves only its own entries, in pr-mutations.\n    if: github.event_name != 'pull_request'\n",
+  "replace": "  mutations:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "twelve mutation shards on every pull request are the cost the nightly model removes; the pull request proves its own entries"
+ },
+ {
+  "id": "linux-lane.hub-callable",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  workflow_dispatch:\n  workflow_call:\n",
+  "replace": "  workflow_dispatch:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "nightly.yml cannot call a lane without workflow_call, and the whole run fails at start"
+ },
+ {
+  "id": "linux-lane.hub-no-push",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "on:\n  pull_request:\n",
+  "replace": "on:\n  push:\n    branches: [main, develop]\n  pull_request:\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to develop or main would run preflight and the shards again on a commit the nightly run grades"
+ },
+ {
+  "id": "linux-lane.hub-preflight-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  preflight:\n    runs-on: ubuntu-26.04\n",
+  "replace": "  preflight:\n    if: github.event_name != 'pull_request'\n    runs-on: ubuntu-26.04\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a pull request without preflight merged a hadolint red that only the nightly run saw"
+ },
+ {
+  "id": "linux-lane.pr-mutations-on-pr",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "  pr-mutations:\n    if: github.event_name == 'pull_request'\n",
+  "replace": "  pr-mutations:\n    if: github.event_name != 'pull_request'\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a scoped gate that skips the pull request let six survivors merge unseen"
+ },
+ {
+  "id": "linux-lane.pr-mutations-range",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "--push-range \"origin/${BASE_REF}...HEAD\"",
+  "replace": "--push-range \"HEAD...HEAD\"",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "an empty range selects nothing and the gate passes green on any pull request"
+ },
+ {
+  "id": "linux-lane.pr-mutations-no-delegation",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "--push-range \"origin/${BASE_REF}...HEAD\"",
+  "replace": "--push-range \"origin/${BASE_REF}...HEAD\" --delegate-webgpu",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "CI is where delegated entries are proved; a CI job that delegates proves them nowhere"
+ },
+ {
+  "id": "linux-lane.pr-mutations-full-history",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0\n",
+  "replace": "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a shallow merge commit has no origin/<base>, so the range fails instead of selecting"
+ },
+ {
+  "id": "linux-lane.pr-mutations-same-setup",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n      - name: Install pytest (mutation-gate baselines)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pytest\n",
+  "replace": "      # The runner image ships no pytest, and without it every baseline fails unmutated.\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "without pytest the baselines fail unmutated and every selected entry reads vacuous"
+ },
+ {
+  "id": "linux-lane.pr-verdict-always",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "    if: always() && github.event_name == 'pull_request'\n",
+  "replace": "    if: github.event_name == 'pull_request'\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict skipped behind a red job is a skipped required check, which GitHub counts as passed"
+ },
+ {
+  "id": "linux-lane.pr-verdict-needs-scoped-mutants",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "    needs: [preflight, pr-mutations, submodule-cycles]\n",
+  "replace": "    needs: [preflight, submodule-cycles]\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict that does not need the scoped gate is green while its survivors fail"
+ },
+ {
+  "id": "linux-lane.pr-verdict-name",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "    name: PR verdict\n",
+  "replace": "    name: Pull request verdict\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the develop protection requires the check by this name; a renamed job is a required check that never reports"
+ },
+ {
+  "id": "linux-lane.pr-verdict-base-ref",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "          BASE_REF: ${{ github.base_ref }}\n        run: bash linux/scripts/pr-verdict.sh\n",
+  "replace": "        run: bash linux/scripts/pr-verdict.sh\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "without the base the verdict cannot classify the pull request"
+ },
+ {
+  "id": "linux-lane.proof-receipt-step-guard",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        if: steps.receipt.outputs.proved != 'true'\n        run: PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh",
+  "replace": "        if: steps.receipt.outputs.proved == 'false'\n        run: PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "with no receipt step, as on the nightly run, a test for 'false' skips the preflight"
+ },
+ {
+  "id": "linux-lane.proof-receipt-wrapper-from-base",
+  "target": ".github/workflows/linux-x64.yml",
+  "find": "        run: git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh' > \"${RUNNER_TEMP}/receipt.sh\" && bash \"${RUNNER_TEMP}/receipt.sh\" preflight",
+  "replace": "        run: cp linux/scripts/ci-proof-receipt.sh \"${RUNNER_TEMP}/receipt.sh\" && bash \"${RUNNER_TEMP}/receipt.sh\" preflight",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the pull request's own copy of the receipt check could wave itself through"
+ }
+]

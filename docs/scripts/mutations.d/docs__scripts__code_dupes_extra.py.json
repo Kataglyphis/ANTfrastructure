@@ -1,0 +1,18 @@
+[
+ {
+  "id": "scanner-extras.dupes-json-drops-a-count",
+  "target": "docs/scripts/code_dupes_extra.py",
+  "find": "\"findings\": len(findings),",
+  "replace": "\"findings\": len(findings) - 1,",
+  "test": "bash linux/scripts/tests/test-scanner-json.sh -k DupesJson",
+  "why": "the JSON findings total must equal the copied-block count the text verdict prints"
+ },
+ {
+  "id": "quality-report.dupes-items-dropped",
+  "target": "docs/scripts/code_dupes_extra.py",
+  "find": "items=pair_items(per_file.values()), **sections)",
+  "replace": "items=[], **sections)",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_added_duplicate_regresses_and_queues",
+  "why": "the duplication record must locate each pair so the queue can name it"
+ }
+]

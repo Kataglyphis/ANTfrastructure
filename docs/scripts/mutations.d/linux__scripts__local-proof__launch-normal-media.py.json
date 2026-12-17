@@ -1,0 +1,42 @@
+[
+ {
+  "id": "compiler-llvm-tools.nvidia-handoff-media-entry",
+  "target": "linux/scripts/local-proof/launch-normal-media.py",
+  "find": "if args.variant == 'nvidia':",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "Each public launcher must dispatch the explicit NVIDIA profile on the selected target."
+ },
+ {
+  "id": "compiler-llvm-tools.rocm-handoff-media-disk",
+  "target": "linux/scripts/local-proof/launch-normal-media.py",
+  "find": "max(plan['required_bytes'], MEDIA_REQUIRED_BYTES)",
+  "replace": "plan['required_bytes']",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "The ordinary ROCm Media entry also retains the chain disk floor."
+ },
+ {
+  "id": "handoff.media-source-launcher-paired",
+  "target": "linux/scripts/local-proof/launch-normal-media.py",
+  "find": "    if (args.media_source is None) != (args.media_source_proof is None):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_launcher_requires",
+  "why": "a source without its proof, or a proof without its source, must refuse before any work"
+ },
+ {
+  "id": "handoff.media-source-launcher-rocm",
+  "target": "linux/scripts/local-proof/launch-normal-media.py",
+  "find": "        if args.media_source is not None:\n            parser.error('an alternate Media source is reviewed for ROCm only')",
+  "replace": "        if False:\n            parser.error('an alternate Media source is reviewed for ROCm only')",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_launcher_requires",
+  "why": "the NVIDIA lane has no reviewed alternate-source profile"
+ },
+ {
+  "id": "handoff.media-source-launcher-record",
+  "target": "linux/scripts/local-proof/launch-normal-media.py",
+  "find": "source_full_preflight_sha256=sha(proof), Media_source_review=review)",
+  "replace": "source_full_preflight_sha256=sha(proof))",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_launcher_binds",
+  "why": "the recorded review is what the Media export rechecks"
+ }
+]

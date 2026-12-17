@@ -1,0 +1,26 @@
+[
+ {
+  "id": "host.clone-eol-bytes-blind",
+  "target": "linux/scripts/lib/clone-eol.sh",
+  "find": "$1 ~ /^i\\/lf +w\\/crlf / && $1 !~ /eol=crlf/",
+  "replace": "$1 ~ /never-matches/",
+  "test": "bash linux/scripts/tests/test-dev-doctor.sh",
+  "why": "WSL's git cannot see the Windows config, so only the bytes on disk tell."
+ },
+ {
+  "id": "host.clone-eol-crlf-attr-counted",
+  "target": "linux/scripts/lib/clone-eol.sh",
+  "find": " && $1 !~ /eol=crlf/",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dev-doctor.sh",
+  "why": "An eol=crlf file asks for CRLF on disk."
+ },
+ {
+  "id": "host.clone-eol-config-blind",
+  "target": "linux/scripts/lib/clone-eol.sh",
+  "find": "if [ \"${setting}\" = true ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-dev-doctor.sh",
+  "why": "core.autocrlf=true writes CRLF at the next checkout, before any file shows it."
+ }
+]

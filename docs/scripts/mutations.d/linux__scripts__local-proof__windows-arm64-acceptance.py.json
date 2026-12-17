@@ -1,0 +1,34 @@
+[
+ {
+  "id": "image-acceptance.arm64-closure-windows-prefix",
+  "target": "linux/scripts/local-proof/windows-arm64-acceptance.py",
+  "find": "return '*' in inputs or path.startswith('windows/') or path in HOST_INPUTS",
+  "test": "python3 linux/scripts/tests/windows_arm64_acceptance_tests.py ClosureTests.test_each_windows_closure_path_blocks_reuse",
+  "replace": "return '*' in inputs or path in HOST_INPUTS",
+  "why": "a later commit that changes a Windows build script must not reuse an older ARM64 image for promotion"
+ },
+ {
+  "target": "linux/scripts/local-proof/windows-arm64-acceptance.py",
+  "id": "image-acceptance.arm64-receipt-masked-status",
+  "test": "python3 linux/scripts/tests/windows_arm64_acceptance_tests.py EvidenceTests.test_a_receipt_binds_source_run_attempt_status_and_immutable_image",
+  "find": "if receipt['Passed'] != (receipt['GateExitCode'] == 0):",
+  "why": "a receipt that reports passed beside a failing gate status must not promote the tag",
+  "replace": "if receipt is None:"
+ },
+ {
+  "target": "linux/scripts/local-proof/windows-arm64-acceptance.py",
+  "id": "image-acceptance.arm64-device-single-verdict",
+  "test": "python3 linux/scripts/tests/windows_arm64_acceptance_tests.py EvidenceTests.test_the_device_log_needs_every_step_at_the_original_floor",
+  "find": "if len(verdicts) != 1 or tuple(",
+  "why": "a device log must carry exactly one full verdict at the original floor",
+  "replace": "if not verdicts or tuple("
+ },
+ {
+  "id": "image-acceptance.arm64-closure-bind-mounts",
+  "target": "linux/scripts/local-proof/windows-arm64-acceptance.py",
+  "find": "if spec.get('type', 'bind') == 'bind' and 'from' not in spec:",
+  "test": "python3 linux/scripts/tests/windows_arm64_acceptance_tests.py InstructionTests.test_only_context_copies_and_bind_mounts_are_inputs",
+  "replace": "if spec.get('type', 'bind') == 'bind' and 'from' in spec:",
+  "why": "a file a Windows RUN mounts from the build context belongs to the image closure even though it lives outside windows/"
+ }
+]

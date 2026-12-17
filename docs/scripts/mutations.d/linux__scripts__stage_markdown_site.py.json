@@ -1,0 +1,162 @@
+[
+ {
+  "id": "docs-site.markdown-readme-order",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    return [\"README.md\", *first, *rest, *(t for t in TAIL if t in known)]",
+  "replace": "    return [\"README.md\", *sorted([*first, *rest]), *(t for t in TAIL if t in known)]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the sidebar follows the README's documentation table, not the alphabet: getting started comes first"
+ },
+ {
+  "id": "docs-site.markdown-linked-pages-only",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    queue = [\"README.md\", *sorted(f for f in known if f.startswith(\"docs/\"))]",
+  "replace": "    queue = [\"README.md\", *sorted(known - set(TAIL))]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a Markdown file nobody links to, such as a vendored licence text, is no page of the site"
+ },
+ {
+  "id": "docs-site.markdown-cards",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + self.cards(match.group(0)) + rest[at:]",
+  "replace": "            text = rest[:at].rstrip(\"\\n\") + \"\\n\\n\" + match.group(0) + rest[at:]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the documentation table is the start page's cards; as a table the site opens on a wall of rows"
+ },
+ {
+  "id": "docs-site.markdown-no-self-link",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            head = re.sub(rf\"(?m)^{home}\\s*$\\n?|{home} \u00b7 | \u00b7 {home}\", \"\", head)\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the README's link to the docs site would reload the page the reader is on"
+ },
+ {
+  "id": "docs-site.markdown-title-outside-fences",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if any(MD_H1.match(line) for line in prose_lines(text)):",
+  "replace": "    if any(MD_H1.match(line) for line in text.splitlines()):",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a shell comment in a code block is no title; read as one, the README keeps its centred header and logo"
+ },
+ {
+  "id": "docs-site.markdown-html-images",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        self.raw_images.add(path)\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "Sphinx copies no image an HTML <img> shows, so the page would show a broken picture"
+ },
+ {
+  "id": "docs-site.beside-keeps-own-index",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if {f\"{base}index.md\", f\"{base}index.rst\"} & set(files):",
+  "replace": "    if False:",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a site with a start page of its own would get a second one"
+ },
+ {
+  "id": "docs-site.beside-never-overwrites",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        if base + page in files:",
+  "replace": "        if False:",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a tracked page would be replaced by the root's page of the same name"
+ },
+ {
+  "id": "docs-site.beside-orphans",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    own = [f for f in own if not ORPHAN.match((root / f).read_text(encoding=\"utf-8\"))]\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a page that says it is no part of the sidebar would be in it"
+ },
+ {
+  "id": "docs-site.beside-own-address",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            return next((f for f in (stem + \".md\", stem + \".rst\") if f in self.files), path), frag",
+  "replace": "            return path, frag",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a README row that names a page by its address would list it as built elsewhere"
+ },
+ {
+  "id": "docs-site.beside-rst-anchor",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "\"\" if resolved.endswith(\".rst\") else frag)",
+  "replace": "frag)",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "MyST fails the build on an anchor of a reStructuredText page"
+ },
+ {
+  "id": "docs-site.beside-index-groups",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if index in guides:\n        grouped",
+  "replace": "    if False:\n        grouped",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the hub's 160 pages would stand in one list"
+ },
+ {
+  "id": "docs-site.markdown-badges-hidden",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    text = BADGES.sub(\"\", text)\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the generated badge table renders as a wall of images under the title; GitHub keeps it, the site has the sidebar"
+ },
+ {
+  "id": "docs-site.markdown-logo-once",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    rest = text[header.end() :].lstrip(\"\\n\")",
+  "replace": "    rest = block + text[header.end() :]",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the README header's logo repeats the one the sidebar already shows"
+ },
+ {
+  "id": "docs-site.markdown-hero",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "(f'<p class=\"hero-section\">{hero}</p>\\n\\n' if hero else \"\")",
+  "replace": "\"\"",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "without its tagline the start page opens on the first paragraph and says nowhere what the project is"
+ },
+ {
+  "id": "docs-site.markdown-family-site",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        if published:\n",
+  "replace": "        if False:\n",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a link into a family submodule must land on that repository's own docs site when it publishes the page"
+ },
+ {
+  "id": "docs-site.markdown-family-github",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "        return f\"https://github.com/{repo}/{kind}/develop/{inner}\".rstrip(\"/\") + anchor",
+  "replace": "        return \"\"",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "a submodule path is no page of this site, so without the GitHub URL the link fails the -W build"
+ },
+ {
+  "id": "docs-site.markdown-family-only",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "            if other.split(\"/\", 1)[0].lower() == owner",
+  "replace": "            if other",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "another project's docs layout is unknown, so its links are left as written"
+ },
+ {
+  "id": "docs-site.markdown-api-entry",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if start.api:\n        groups",
+  "replace": "    if False:\n        groups",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the api input's reference is reachable only through this sidebar entry"
+ },
+ {
+  "id": "docs-site.markdown-api-reserved",
+  "target": "linux/scripts/stage_markdown_site.py",
+  "find": "    if api and any(p.startswith(\"api/\") for p in pages):",
+  "replace": "    if False:",
+  "test": "python3 linux/scripts/tests/stage_markdown_site_tests.py",
+  "why": "the API reference is copied over api/, so a page there would vanish from the site"
+ }
+]

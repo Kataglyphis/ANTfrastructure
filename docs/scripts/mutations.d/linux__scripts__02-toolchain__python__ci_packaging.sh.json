@@ -1,0 +1,210 @@
+[
+ {
+  "id": "python.packaging.riscv64-ships-wheels-only",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  if [ \"$(uname -m)\" = \"riscv64\" ] || [ \"${CROSS_TARGET}\" = \"riscv64\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "the app packages would run under QEMU and die at the AppImage arch mapping mid-way through the packaging step, far from the arch check that caused it"
+ },
+ {
+  "id": "python.packaging.cross-mode-sets-the-target-tag",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  export PYTHON_HOST_PLATFORM_TARGET=\"${plat_tag/#linux_/linux-}\"",
+  "replace": "  export PYTHON_HOST_PLATFORM_TARGET=\"linux_x86_64\"",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "a host-tagged wheel installs on the target and never imports; the build command is what turns this value into the tag"
+ },
+ {
+  "id": "python.packaging.cross-headers-prefer-the-image-python",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  for dir in usr/local/include usr/include; do",
+  "replace": "  for dir in usr/include usr/local/include; do",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "the image ships PYTHON_VERSION under /usr/local; a distro python3.X header set of the same minor would build against a different interpreter"
+ },
+ {
+  "id": "python.packaging.cross-headers-name-the-sysroot",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "      printf '%s' \"${RISCV64_SYSROOT}/${dir}/python${PYTHON_VERSION}\"",
+  "replace": "      printf '%s' \"/${dir}/python${PYTHON_VERSION}\"",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "--sysroot does not reroot a plain -I, so a host path compiles the riscv64 extension against the amd64 container's own pyconfig.h"
+ },
+ {
+  "id": "python.packaging.cross-link-takes-the-sysroot-libc",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  export LDSHARED=\"${CC} -shared -L${RISCV64_SYSROOT}/lib/riscv64-linux-gnu -L${RISCV64_SYSROOT}/usr/lib/riscv64-linux-gnu\"",
+  "replace": "  export LDSHARED=\"${CC} -shared\"",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "without the sysroot's lib dirs first, -lc finds the host LIBDIR's libc.so, whose OUTPUT_FORMAT(elf64-x86-64) makes lld refuse every riscv64 object (runs 37196119524, 37329297990)"
+ },
+ {
+  "id": "linux-lane.packaging-honours-sync-extras",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "if [ -n \"${SYNC_EXTRAS:-}\" ]; then\n  export UV_SYNC_EXTRAS=\"${SYNC_EXTRAS}\"\nfi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "the packaging sync would ignore the lane's extras limit and build the full set under emulation"
+ },
+ {
+  "id": "python.packaging.gil-build-asks-for-gil",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "    python_ci_cached_command uv build --python \"$(uv_python_request \"${PYTHON_VERSION}\")\"\n",
+  "replace": "    python_ci_cached_command uv build\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "uv build ignores the venv, so the image's python3.14t becomes a candidate for the GIL wheel, which then ships cp314t only, as on Windows on 2026-10-01"
+ },
+ {
+  "id": "python.packaging.free-threaded-mode-is-validated",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  *) err \"PYTHON_FREE_THREADED_WHEEL must be auto, on or off, not '${FT_MODE}'\" ;;\n",
+  "replace": "  *) ;;\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "a typo such as PYTHON_FREE_THREADED_WHEEL=no would read as auto and build the wheel its operator meant to switch off"
+ },
+ {
+  "id": "python.packaging.free-threaded-off-skips",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  if [ \"${FT_MODE}\" = off ]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "off would be ignored for a declared project, so the escape hatch for an image without python3.14t would not open"
+ },
+ {
+  "id": "python.packaging.free-threaded-undeclared-skips",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "    auto:1) info \"free-threaded wheel skipped: the project does not declare support (${verdict})\"; return 1 ;;\n",
+  "replace": "    auto:1) ;;\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "every project would ship a cp314t wheel, including those whose code was never tested free-threaded"
+ },
+ {
+  "id": "python.packaging.free-threaded-never-downloads",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  FT_PYTHON=\"$(uv python find \"${FT_VERSION}\" 2>/dev/null)\" ||\n",
+  "replace": "  FT_PYTHON=\"$(uv python install \"${FT_VERSION}\" >/dev/null 2>&1; uv python find \"${FT_VERSION}\" 2>/dev/null)\" ||\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "a lane would fetch its interpreter at run time, so an image that lost python3.14t would still go green on a download"
+ },
+ {
+  "id": "python.packaging.free-threaded-wheel-is-cp3xyt",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "    *) err \"the free-threaded build produced ${name}, not a ${FT_ABI} wheel\" ;;\n",
+  "replace": "    *) mv \"${wheels[0]}\" dist/; FT_WHEEL=\"${name}\" ;;\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "a twin built on a GIL interpreter would overwrite the GIL wheel of the same name and ship no free-threaded one"
+ },
+ {
+  "id": "python.packaging.free-threaded-wheel-is-proved",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "if [ -n \"${FT_WHEEL}\" ]; then\n  prove_free_threaded_wheel\nfi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "the cp314t wheel would ship unproved, and a Cython module without freethreading_compatible re-enables the GIL on every import"
+ },
+ {
+  "id": "python.packaging.auditwheel-from-the-packaging-venv",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "[ -n \"${AUDITWHEEL}\" ] || [ ! -x \"${VENV_BINARIES}/bin/auditwheel\" ] || AUDITWHEEL=\"${VENV_BINARIES}/bin/auditwheel\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "the project's own auditwheel goes unused again, and every Cython wheel ships as linux_<arch>"
+ },
+ {
+  "id": "python.packaging.cross-env-stays-off-the-syncs",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "VENV_SOURCES=\"$WORKSPACE_ROOT/.venv_packaging_sources\"\n",
+  "replace": "[ -z \"${CROSS_TARGET}\" ] || packaging_cross_env \"${CROSS_TARGET}\"\nVENV_SOURCES=\"$WORKSPACE_ROOT/.venv_packaging_sources\"\n",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "the venv syncs would build their sdists with the riscv64 compiler and the host linker, so a C++ extension such as line-profiler fails to link (run 40613187784) and a C one installs a riscv64 module into the amd64 venv"
+ },
+ {
+  "id": "python.packaging.cross-env-ends-with-the-wheel",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "    (\n      packaging_cross_env \"${CROSS_TARGET}\" || exit 1\n      _PYTHON_HOST_PLATFORM=\"${PYTHON_HOST_PLATFORM_TARGET}\" python_ci_cached_command \"${venv}/bin/python\" -m pip wheel . --no-deps -w dist\n    )\n",
+  "replace": "    {\n      packaging_cross_env \"${CROSS_TARGET}\" || exit 1\n      _PYTHON_HOST_PLATFORM=\"${PYTHON_HOST_PLATFORM_TARGET}\" python_ci_cached_command \"${venv}/bin/python\" -m pip wheel . --no-deps -w dist\n    }\n",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "the first wheel's cross environment would outlive it, so the binary venv's sync builds its sdists for riscv64 again"
+ },
+ {
+  "id": "python.compile-cache.required-companion",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "source \"$SCRIPT_DIR/ci-compiler-cache.sh\" || { echo \"Error: failed to source ci-compiler-cache.sh\" >&2; exit 1; }",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "A copied packaging driver refuses its missing companion with the required import diagnostic."
+ },
+ {
+  "id": "python.compile-cache.companion-api",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "declare -F python_ci_cached_command >/dev/null || { echo \"Error: ci-compiler-cache.sh lacks its command API\" >&2; exit 1; }",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "A stale companion without its command API refuses before builds."
+ },
+ {
+  "id": "python.compile-cache.sdist-scope",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "    python_ci_cached_command uv build --sdist",
+  "replace": "    uv build --sdist",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "Every selected wheel-building branch retains compiler-cache transport."
+ },
+ {
+  "id": "python.compile-cache.cross-wheel-scope",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "      _PYTHON_HOST_PLATFORM=\"${PYTHON_HOST_PLATFORM_TARGET}\" python_ci_cached_command \"${venv}/bin/python\" -m pip wheel . --no-deps -w dist",
+  "replace": "      _PYTHON_HOST_PLATFORM=\"${PYTHON_HOST_PLATFORM_TARGET}\" \"${venv}/bin/python\" -m pip wheel . --no-deps -w dist",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "Every selected wheel-building branch retains compiler-cache transport."
+ },
+ {
+  "id": "python.compile-cache.native-wheel-scope",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "    python_ci_cached_command uv build --python \"$(uv_python_request \"${PYTHON_VERSION}\")\"",
+  "replace": "    uv build --python \"$(uv_python_request \"${PYTHON_VERSION}\")\"",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "Every selected wheel-building branch retains compiler-cache transport."
+ },
+ {
+  "id": "python.compile-cache.ft-wheel-scope",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  python_ci_cached_command uv build --python \"${FT_PYTHON}\" --out-dir \"${out}\" || err \"the free-threaded build failed\"",
+  "replace": "  uv build --python \"${FT_PYTHON}\" --out-dir \"${out}\" || err \"the free-threaded build failed\"",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "Every selected wheel-building branch retains compiler-cache transport."
+ },
+ {
+  "id": "python.compile-cache.source-sync",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "python_ci_cached_command uv_sync_project\n\npackage_build \"$VENV_SOURCES\"",
+  "replace": "uv_sync_project\n\npackage_build \"$VENV_SOURCES\"",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "Every editable sync can compile and therefore receives the same cache scope."
+ },
+ {
+  "id": "python.compile-cache.binary-sync",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "python_ci_cached_command uv_sync_project\n\npackage_build \"$VENV_BINARIES\"",
+  "replace": "uv_sync_project\n\npackage_build \"$VENV_BINARIES\"",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "Every editable sync can compile and therefore receives the same cache scope."
+ },
+ {
+  "id": "python.packaging.cross-rust-builds-for-the-target",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  export CARGO_BUILD_TARGET=\"riscv64gc-unknown-linux-gnu\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "without a Cargo target setuptools_rust builds the PyO3 extension for amd64 and names it riscv64, which the riscv64 wheel smoke cannot load"
+ },
+ {
+  "id": "python.packaging.cross-pyo3-python-version",
+  "target": "linux/scripts/02-toolchain/python/ci_packaging.sh",
+  "find": "  export PYO3_CROSS_PYTHON_VERSION=\"${PYTHON_VERSION}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-python-ci-packaging-arm.sh",
+  "why": "a cross PyO3 build without a version falls back to its oldest supported API instead of the pinned interpreter's"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "probe.compiler-defaults.installer-fixture-mode",
+  "target": "linux/scripts/tests/verified_installer_tests.py",
+  "find": "            env=dict(os.environ, BUILD_MODE=\"native\", RUST_VERSION=\"1 fixture\", CARGO_C_VERSION=\"fixture\"),",
+  "replace": "            env=dict(os.environ, RUST_VERSION=\"1 fixture\", CARGO_C_VERSION=\"fixture\"),",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "Cold installer imports own their build mode instead of failing early on an inherited cross image without CROSS_TARGETS."
+ }
+]

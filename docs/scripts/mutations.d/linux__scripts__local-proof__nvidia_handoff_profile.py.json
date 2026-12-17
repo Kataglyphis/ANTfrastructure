@@ -1,0 +1,66 @@
+[
+ {
+  "id": "compiler-llvm-tools.nvidia-handoff-sdk-target",
+  "target": "linux/scripts/local-proof/nvidia_handoff_profile.py",
+  "find": "    assert previous['target_arch'] == arch, 'NVIDIA parent target differs'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "A Linux amd64 host manifest cannot stand in for the same SDK or GPU target."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-handoff-arm64-sbsa",
+  "target": "linux/scripts/local-proof/nvidia_handoff_profile.py",
+  "find": "environment.append('CROSS_NVIDIA_SBSA=1')",
+  "replace": "environment.append('CROSS_NVIDIA_SBSA=0')",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "The ordinary arm64 GPU invocation must select NVIDIA cross SBSA."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-handoff-wasm",
+  "target": "linux/scripts/local-proof/nvidia_handoff_profile.py",
+  "find": "    validate_wasm_modes(invocation)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "The Media reader requires both Wasm modes on the receipt it is exporting."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-handoff-media-disk",
+  "target": "linux/scripts/local-proof/nvidia_handoff_profile.py",
+  "find": "max(plan['required_bytes'], MEDIA_REQUIRED_BYTES)",
+  "replace": "plan['required_bytes']",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "An eligible 180-GiB GPU plan cannot lower NVIDIA Media build admission."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-android-reader-suffix",
+  "target": "linux/scripts/local-proof/nvidia_handoff_profile.py",
+  "find": "assert context.name.endswith('-' + arch), 'NVIDIA Android context target suffix differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "The stopped Android proof reader checks the operating context target before downstream use."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-android-parent-layer-coverage",
+  "target": "linux/scripts/local-proof/nvidia_handoff_profile.py",
+  "find": "assert invocation['Media_layers_rehashed'] == parent['layers'], 'NVIDIA Android Media coverage differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "The NVIDIA Android producer receipt retains the complete same-target Media layer coverage."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-android-gpu-ancestor-coverage",
+  "target": "linux/scripts/local-proof/nvidia_handoff_profile.py",
+  "find": "assert invocation['GPU_layers_matched'] == parent['matched_GPU_layers_and_diffIDs'], 'NVIDIA Android GPU coverage differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "The Android profile retains the Media receipt\u2019s matched GPU ancestry."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-android-disk",
+  "target": "linux/scripts/local-proof/nvidia_handoff_profile.py",
+  "find": "required = max(MEDIA_REQUIRED_BYTES, plan['required_bytes'])",
+  "replace": "required = plan['required_bytes']",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "A smaller valid compiler plan cannot lower ordinary NVIDIA Android disk admission."
+ }
+]

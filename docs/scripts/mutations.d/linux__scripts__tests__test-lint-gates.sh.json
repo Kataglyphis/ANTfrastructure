@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.lint-fixture-tracked-files",
+  "target": "linux/scripts/tests/test-lint-gates.sh",
+  "find": "  git -C \"$1\" add -A >/dev/null 2>&1",
+  "replace": "  : \"$1\"",
+  "test": "bash linux/scripts/tests/test-lint-gates.sh",
+  "why": "consumer fixture files must be tracked before lint scope and shared-config declarations are judged"
+ }
+]

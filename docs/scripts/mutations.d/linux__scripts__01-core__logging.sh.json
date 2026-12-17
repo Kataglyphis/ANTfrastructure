@@ -1,0 +1,82 @@
+[
+ {
+  "id": "lib.logging-prefix-severity",
+  "target": "linux/scripts/01-core/logging.sh",
+  "find": "    WARN) color=';33' ;;",
+  "replace": "    WARN) color=';31' ;;",
+  "test": "bash linux/scripts/tests/test-logging-format.sh",
+  "why": "Warning colors must retain their exact ANSI sequence."
+ },
+ {
+  "id": "lib.logging-prefix-unknown",
+  "target": "linux/scripts/01-core/logging.sh",
+  "find": "    *) label=LOG ;;",
+  "replace": "    *) label=INFO ;;",
+  "test": "bash linux/scripts/tests/test-logging-format.sh",
+  "why": "Unrecognized levels retain the LOG label in both formats."
+ },
+ {
+  "id": "lib.logging-prefix-plain",
+  "target": "linux/scripts/01-core/logging.sh",
+  "find": "_log_prefix_plain() { _log_prefix \"$1\" plain; }",
+  "replace": "_log_prefix_plain() { _log_prefix \"$1\" color; }",
+  "test": "bash linux/scripts/tests/test-logging-format.sh",
+  "why": "Plain output must never acquire ANSI escapes."
+ },
+ {
+  "id": "lib.logging-prefix-no-color",
+  "target": "linux/scripts/01-core/logging.sh",
+  "find": "  if [ -n \"${NO_COLOR:-}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-logging-format.sh",
+  "why": "NO_COLOR must override LOG_COLOR=always."
+ },
+ {
+  "id": "lib.logging-trap-bare-action",
+  "target": "linux/scripts/01-core/logging.sh",
+  "find": "local action=\"${3:-${_LOG_TRAP_ACTION:-err}}\"",
+  "replace": "local action=\"${3:-warn}\"",
+  "test": "bash linux/scripts/tests/test-logging-err-trap.sh",
+  "why": "A bare re-armed trap must retain the installed error action, severity and failing status after its installer returns."
+ },
+ {
+  "id": "lib.cli-help-exit",
+  "target": "linux/scripts/01-core/logging.sh",
+  "find": "  exit 0\n",
+  "replace": "  return 0\n",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "help terminates its process instead of returning to caller work after rendering usage"
+ },
+ {
+  "id": "lib.cli-help-success",
+  "target": "linux/scripts/01-core/logging.sh",
+  "find": "  exit 0\n",
+  "replace": "  exit 1\n",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "a successful help request retains its exact zero status"
+ },
+ {
+  "id": "lib.cli-help-arguments",
+  "target": "linux/scripts/01-core/logging.sh",
+  "find": "  \"${1:?usage command required}\" \"${@:2}\"",
+  "replace": "  \"${1:?usage command required}\" ${*:2}",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "usage callback arguments retain spaces and explicitly empty values"
+ },
+ {
+  "id": "lib.cli-help-requires-command",
+  "target": "linux/scripts/01-core/logging.sh",
+  "find": "  \"${1:?usage command required}\" \"${@:2}\"",
+  "replace": "  \"${1:-:}\" \"${@:2}\"",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "the new usage exit API refuses a missing callback rather than silently succeeding"
+ },
+ {
+  "id": "lib.cli-help-strict-failure",
+  "target": "linux/scripts/01-core/logging.sh",
+  "find": "  \"${1:?usage command required}\" \"${@:2}\"",
+  "replace": "  \"${1:?usage command required}\" \"${@:2}\" || true",
+  "test": "bash linux/scripts/tests/test-cli-help-exit.sh",
+  "why": "the callback remains unconditional so strict help failures are not swallowed by an added OR wrapper"
+ }
+]

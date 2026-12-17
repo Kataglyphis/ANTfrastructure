@@ -1,0 +1,146 @@
+[
+ {
+  "id": "shellcheck-warnings.verdict-exit",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "        print(\"OK: shellcheck warnings match the baseline exactly\")\n    return rc",
+  "replace": "        print(\"OK: shellcheck warnings match the baseline exactly\")\n    return 0",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "a failing four-way verdict must reach the exit code, not just the log"
+ },
+ {
+  "id": "shellcheck-warnings.windows-argument-batches",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "    for batch in shellcheck_batches(shellcheck, files, limit):",
+  "replace": "    for batch in (files,):",
+  "test": "bash linux/scripts/tests/test-shellcheck-batching.sh",
+  "why": "Windows must split long ShellCheck argv while preserving every file and warning result."
+ },
+ {
+  "id": "shellcheck-warnings.level-filter",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "        if c.get(\"level\") != \"warning\" or (only is not None and c[\"file\"] not in only):",
+  "replace": "        if (only is not None and c[\"file\"] not in only):",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "only warning-level findings are this gate's business; error-level ones are lint-shell.sh's"
+ },
+ {
+  "id": "shellcheck-warnings.x-follow-sources",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "SHELLCHECK_ARGUMENTS = (\"-x\", \"-f\", \"json1\", \"-S\", \"warning\")",
+  "replace": "SHELLCHECK_ARGUMENTS = (\"-f\", \"json1\", \"-S\", \"warning\")",
+  "test": "bash linux/scripts/tests/test-shellcheck-batching.sh",
+  "why": "every bounded invocation must keep -x so source directives retain the same analysis"
+ },
+ {
+  "id": "shellcheck-warnings.files-count-filter",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "or (only is not None and c[\"file\"] not in only)",
+  "replace": "or False",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "--files must report the listed files only, whatever path the tool attributes a finding to"
+ },
+ {
+  "id": "shellcheck-warnings.files-restriction",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "        files = [f for f in in_scope if f in wanted]",
+  "replace": "        files = list(in_scope)",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "--files must check only the listed files, or the hook reports other people's files"
+ },
+ {
+  "id": "shellcheck-warnings.files-frozen-scope",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "        frozen = {k: n for k, n in frozen.items() if k[0] in only}",
+  "replace": "        frozen = dict(frozen)",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "--files must compare against the listed files' rows only, or every other row reads STALE"
+ },
+ {
+  "id": "shellcheck-warnings.scope-skip-note",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "        skipped = wanted - set(in_scope)",
+  "replace": "        skipped = set()",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "a file outside the lint-shell.sh scope must be skipped visibly, not silently"
+ },
+ {
+  "id": "shellcheck-warnings.abs-path-rel",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "    if os.path.isabs(path):\n        return os.path.relpath(path, ROOT)",
+  "replace": "    if os.path.isabs(path):\n        return path",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "an absolute --files path must resolve INTO the scope; unresolved it is merely skipped, which reads as a pass"
+ },
+ {
+  "id": "shellcheck-warnings.keep-reason",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "old.get(key, (0, f\"baseline {today}, not yet reviewed\"))[1]",
+  "replace": "(0, f\"baseline {today}, not yet reviewed\")[1]",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "--write-baseline must keep a reviewed reason, or every rewrite erases the review"
+ },
+ {
+  "id": "shellcheck-warnings.stamp-date",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "    today = datetime.date.today().isoformat()",
+  "replace": "    today = \"2000-01-01\"",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "a frozen row carries the day it was written; the midnight tolerance must not accept any date"
+ },
+ {
+  "id": "shellcheck-warnings.partial-rewrite",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "    keep = {k: v for k, v in old.items() if partial and k[0] not in checked}",
+  "replace": "    keep = {}",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "--write-baseline --files must leave unchecked files' rows alone"
+ },
+ {
+  "id": "shellcheck-warnings.list-files-exit2",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "    if proc.returncode != 0:",
+  "replace": "    if False:",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "a failing --list-files must be exit 2; an empty scope silently checks nothing and passes"
+ },
+ {
+  "id": "shellcheck-warnings.json-exit2",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "        raise SystemExit(2)\n    for c in comments:",
+  "replace": "        return counts\n    for c in comments:",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "shellcheck output that is not json1 must be exit 2, not zero findings"
+ },
+ {
+  "id": "shellcheck-warnings.tool-missing-exit",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "    if proc.returncode != 0 or not out:",
+  "replace": "    if False:",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "no usable shellcheck must be exit 2 with a message, not a traceback or a pass"
+ },
+ {
+  "id": "shellcheck-warnings.env-bin-override",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "    override = os.environ.get(\"SHELLCHECK_BIN\")",
+  "replace": "    override = None",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "SHELLCHECK_BIN must stay the first-choice override, so a caller can pin the binary the counts were frozen with"
+ },
+ {
+  "id": "shellcheck-warnings.bash-from-path",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "    return shutil.which(\"bash\") or \"bash\"",
+  "replace": "    return \"bash\"",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "on Windows a bare `bash` resolves to System32's WSL launcher before PATH; it mangles the C:\\ script path and the ratchet dies before grading anything"
+ },
+ {
+  "id": "shellcheck-warnings.root-argument-is-the-tree",
+  "target": "linux/scripts/verify_shellcheck_warnings.py",
+  "find": "        root = gate_scope.resolve_root(args.root, ROOT)",
+  "replace": "        root = os.path.abspath(ROOT)",
+  "test": "SKIP_REAL_TREE=1 bash linux/scripts/tests/test-shellcheck-warnings.sh",
+  "why": "the argument is the only thing that puts a consumer's tree in front of this gate; ignoring it grades ANTfrastructure -- which is clean and frozen -- and reports that verdict as the consumer's, which is a green run over a tree nobody looked at"
+ }
+]

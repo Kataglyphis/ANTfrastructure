@@ -1,0 +1,202 @@
+[
+ {
+  "id": "ort-chain.g2-genai-log-teed",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "--ort_home \"${ORT_HOME}\" 2>&1 | tee -a \"${GENAI_BUILD_LOG}\"",
+  "replace": "--ort_home \"${ORT_HOME}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "both GenAI build.py calls tee into the log G2 reads"
+ },
+ {
+  "id": "ort-chain.g2-genai-log-path",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "GENAI_BUILD_LOG=\"${GENAI_SRC_DIR}/build/genai-build.log\"",
+  "replace": "GENAI_BUILD_LOG=\"${GENAI_SRC_DIR}/genai-build.log\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "the GenAI build log sits where verify-genai-ort.sh reads it"
+ },
+ {
+  "id": "cuda-stack.genai-no-trt-rtx",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "  _genai_gpu_args=(--use_cuda --cuda_home \"${CUDA_HOME:-/usr/local/cuda}\")",
+  "replace": "  _genai_gpu_args=(--use_cuda --cuda_home \"${CUDA_HOME:-/usr/local/cuda}\" --use_trt_rtx)",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "--use_trt_rtx makes a wheel that requires onnxruntime-trt-rtx, which the chain never builds"
+ },
+ {
+  "id": "lib.genai-producer-header-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "[ -s \"$1/src/${hdr}\" ] || err \"GenAI header ${hdr} not found in $1/src\"",
+  "replace": "[ -s \"$1/src/${hdr}\" ] || continue",
+  "test": "bash linux/scripts/tests/test-genai-artifact-gate.sh",
+  "why": "a missing header used to warn and the stage shipped without it; the producer must stop the build"
+ },
+ {
+  "id": "lib.genai-producer-copy-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "cp \"$1/src/${hdr}\" \"$2/include/\" || err \"cannot copy GenAI header ${hdr} to $2/include\"",
+  "replace": "cp \"$1/src/${hdr}\" \"$2/include/\" 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-genai-artifact-gate.sh",
+  "why": "the old copy swallowed its own failure with || true, so an install tree without the C header looked complete"
+ },
+ {
+  "id": "lib.onnx-cross-genai-selector",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "'libonnxruntime-genai*.so*' '*.so'",
+  "replace": "'libonnxruntime*.so*' '*.so'",
+  "test": "bash linux/scripts/tests/test-onnx-cross-staging.sh",
+  "why": "GenAI may stage all unversioned shared objects but only its own versioned libraries."
+ },
+ {
+  "id": "lib.genai-extensions-source-define",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "GENAI_BASE_ARGS+=(--cmake_extra_defines \"FETCHCONTENT_SOURCE_DIR_ONNXRUNTIME_EXTENSIONS=${_genai_extensions_src}\")",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ort-source-fetch.sh -k wiring",
+  "why": "without the define GenAI's FetchContent clones the removed Microsoft repository"
+ },
+ {
+  "id": "lib.genai-extensions-source-required",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "[ -d \"${_genai_extensions_src}/.git\" ] || err",
+  "replace": "[ -d \"${_genai_extensions_src}/.git\" ] || true",
+  "test": "bash linux/scripts/tests/test-ort-source-fetch.sh -k wiring",
+  "why": "a missing verified extensions checkout must stop the GenAI build"
+ },
+ {
+  "id": "ort-chain.genai-run-path-slash",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "      *) entry=\"/${entry}\" ;;",
+  "replace": "      *) ;;",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the slash CMake strips off with CMAKE_SYSROOT=/ must come back"
+ },
+ {
+  "id": "ort-chain.genai-run-path-empty",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "      \"\") continue ;;",
+  "replace": "      \"\") ;;",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "CMake's padding entries must not reach the shipped run path"
+ },
+ {
+  "id": "ort-chain.genai-run-path-origin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "      /* | '$ORIGIN' | '$ORIGIN/'* | '${ORIGIN}' | '${ORIGIN}/'*) ;;",
+  "replace": "      /*) ;;",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "an $ORIGIN entry is already anchored and must not gain a slash"
+ },
+ {
+  "id": "ort-chain.genai-run-path-unchanged",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    [ \"${want}\" != \"${have}\" ] || continue",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a clean run path, or none, must not be rewritten"
+ },
+ {
+  "id": "ort-chain.genai-run-path-patchelf",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "      patchelf --set-rpath \"${want}\" \"${so}\" || err \"patchelf cannot set the run path of ${so}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the producer must write the absolute run path into each library"
+ },
+ {
+  "id": "ort-chain.genai-run-path-remove",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    if [ -n \"${want}\" ]; then",
+  "replace": "    if true; then",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a run path of only empty entries is removed, never written back empty"
+ },
+ {
+  "id": "ort-chain.genai-run-path-readback",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    [ \"${got}\" = \"${want}\" ] || err \"${so}: run path reads '${got}' after patchelf, not '${want}'\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the run path is proven by reading it back, not by patchelf's exit status"
+ },
+ {
+  "id": "ort-chain.genai-run-path-called",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "  genai_fix_run_paths \"${GENAI_OUTPUT_DIR}/lib\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the build must fix the copied libraries' run path"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-fixed",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    genai_fix_run_paths \"${pkg}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the library a GenAI wheel embeds must be fixed too"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-package",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    [ -n \"${pkg}\" ] || err \"${whl} has no onnxruntime_genai package\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a GenAI wheel without its package must stop the build"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-one",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    [ \"${#packed[@]}\" -eq 1 ] && [ -f \"${packed[0]}\" ] || err \"repacking ${whl} did not make exactly one wheel\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a repack must make exactly one wheel to replace the original with"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-replaced",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    mv -f \"${packed[0]}\" \"${whl}\" || err \"cannot replace ${whl}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the repacked wheel must replace the original"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-called",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "genai_fix_wheel_run_paths \"${GENAI_OUTPUT_DIR}/wheels\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "the build must fix the collected wheels"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-pack-dir",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    wheel_archive_run pack \"${pkg%/*}\" \"${tmp}\" \"${HOST_PYTHON}\" || err \"cannot repack ${whl}\"",
+  "replace": "    wheel_archive_run pack \"${pkg%/*}\" \"${tmp}/packed\" \"${HOST_PYTHON}\" || err \"cannot repack ${whl}\"",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "wheel pack writes only into a directory that already exists"
+ },
+ {
+  "id": "ort-chain.genai-wheel-run-path-clean-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    if [ \"${GENAI_RUN_PATHS_FIXED}\" -eq 0 ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a GenAI wheel with clean run paths must keep its bytes instead of being repacked"
+ },
+ {
+  "id": "ort-chain.genai-run-path-count",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "    GENAI_RUN_PATHS_FIXED=$((GENAI_RUN_PATHS_FIXED + 1))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "a patched library must mark its wheel for repacking, or the fix never reaches the wheel"
+ },
+ {
+  "id": "ort-chain.genai-run-path-count-reset",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh",
+  "find": "  GENAI_RUN_PATHS_FIXED=0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-run-path.sh",
+  "why": "each call must count from zero, or a clean wheel inherits an earlier wheel's patches"
+ }
+]

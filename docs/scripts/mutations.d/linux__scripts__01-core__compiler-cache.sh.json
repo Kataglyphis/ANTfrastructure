@@ -1,0 +1,146 @@
+[
+ {
+  "id": "sccache.cache-dir-owner-drift",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": ": \"${CCACHE_DIR:=/var/cache/ccache}\"",
+  "replace": ": \"${CCACHE_DIR:=/tmp/ccache}\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the library owns the path and the Dockerfile ENV is pinned to it; a change on the owner's side must fail too, not silently diverge into two values that agree by hand"
+ },
+ {
+  "id": "sccache.cap-owner-drift",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": ": \"${SCCACHE_CACHE_SIZE:=48G}\"",
+  "replace": ": \"${SCCACHE_CACHE_SIZE:=30G}\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the library owns the cap; a smaller default trims the shared sccache mount wherever base's ENV does not reach"
+ },
+ {
+  "id": "sccache.server-address-hoisted-setup-ccache",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  if _sccache_available && ! _flag_disabled \"${USE_SCCACHE}\"; then\n    sccache_export_server_address || return 1\n  fi\n  _cc_launcher=\"$(_resolve_compiler_cache_launcher)\" || return 1",
+  "replace": "  _cc_launcher=\"$(_resolve_compiler_cache_launcher)\" || return 1",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "YB root cause: with the address set only inside the $( ) resolver it never reaches ninja, every client falls back to TCP 4226 and concurrent BuildKit steps are served by each other's sccache server"
+ },
+ {
+  "id": "sccache.server-address-hoisted-setup-sccache",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  mkdir -p \"${SCCACHE_DIR}\" 2>/dev/null || true\n  sccache_export_server_address",
+  "replace": "  mkdir -p \"${SCCACHE_DIR}\" 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "same defect on the RUSTC_WRAPPER path: setup_sccache must export the address to its caller, not compute it inside the substitution"
+ },
+ {
+  "id": "sccache.media-setup-log-names-address",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": " [server=${SCCACHE_SERVER_UDS:-tcp:${SCCACHE_SERVER_PORT:-4226}}]\"",
+  "replace": "\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the media stages run the other setter; one grep must cover both or half the chain goes unread"
+ },
+ {
+  "id": "rust.web-lane-setup-sccache-exports-cc",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  export RUSTC_WRAPPER=\"${_sc_launcher}\"",
+  "replace": "  export RUSTC_WRAPPER=\"${_sc_launcher}\"\n  export CC=\"${_sc_launcher} ${CC:-}\"",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "the cache layer takes the cargo wrapper only, and never the compiler slot"
+ },
+ {
+  "id": "lib.compiler-cache-caller-address-fixture",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "mkdir -p \"${SCCACHE_DIR}\" 2>/dev/null || true\n  sccache_export_server_address || return 1",
+  "replace": "mkdir -p \"${SCCACHE_DIR}\" 2>/dev/null || true\n  (sccache_export_server_address) || return 1",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "Shared fixtures retain configured extension isolation, all roots, caller arrays, guarded launchers and parent-shell address exports."
+ },
+ {
+  "id": "lib.cache-utils-compiler-module-required",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "source \"${_CC_SH_DIR}/compiler-cache-utils.sh\" || return 1",
+  "replace": "source \"${_CC_SH_DIR}/compiler-cache-utils.sh\" || true",
+  "test": "bash linux/scripts/tests/test-compiler-cache-companions.sh",
+  "why": "a missing utility cannot make the compiler-cache module report successful loading even inside if"
+ },
+ {
+  "id": "lib.sccache-cap-bound-full-threshold",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "[ $(( _s * 10 )) -ge $(( _m * 9 )) ]",
+  "replace": "[ $(( _s * 10 )) -ge $(( _m * 8 )) ]",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a cache below 90 % of its cap keeps the dead-cache warning instead of blaming the cap"
+ },
+ {
+  "id": "lib.sccache-cap-bound-hit-ratio",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "[ $(( _h * 2 )) -lt \"${_r}\" ]",
+  "replace": "[ $(( _h * 2 )) -le \"${_r}\" ]",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a full cache that serves half its requests is not reported as thrashing"
+ },
+ {
+  "id": "lib.sccache-cap-bound-zero-cap",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  [ \"${_m}\" -gt 0 ] || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a zero or absent cap never reads as a full cache"
+ },
+ {
+  "id": "lib.sccache-cap-bound-wired",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "    if _sccache_cap_bound \"${_req}\" \"${_hits}\" \"${_size}\" \"${_max}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "a full cache that misses names the cap, not a dead cache"
+ },
+ {
+  "id": "lib.sccache-cap-bound-size-field",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "sed -n 's/.*\"cache_size\":",
+  "replace": "sed -n 's/.*cache_size\":",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "the cache size is read from cache_size, never from max_cache_size, which shares the suffix"
+ },
+ {
+  "id": "lib.sccache-cap-bound-mib",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "$(( _size / 1048576 ))",
+  "replace": "$(( _size / 1000000 ))",
+  "test": "bash linux/scripts/tests/test-sccache-cap-bound.sh",
+  "why": "the warning reports both sizes in MiB, as sccache and SCCACHE_CACHE_SIZE count them"
+ },
+ {
+  "id": "cross-build.standalone-resolver-fails",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "no other compiler cache is allowed\\n' >&2\n  return 1\n}",
+  "replace": "no other compiler cache is allowed\\n' >&2\n  printf ccache\n}",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "the standalone resolver fell back to ccache when sccache was absent or dead"
+ },
+ {
+  "id": "sccache.setup-sccache-stops-on-a-failed-pick",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  _sc_launcher=\"$(_resolve_compiler_cache_launcher)\" || return 1\n",
+  "replace": "  _sc_launcher=\"$(_resolve_compiler_cache_launcher)\" || _sc_launcher=sccache\n",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "a dead sccache server as RUSTC_WRAPPER fails every crate late; the stage must stop at setup"
+ },
+ {
+  "id": "sccache.report-fails-on-bypass",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "    _lost=1\n  fi\n  # Other cache errors",
+  "replace": "  fi\n  # Other cache errors",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "an object built without the cache must fail the step, not print a line a green step swallows"
+ },
+ {
+  "id": "sccache.report-fails-on-read-error",
+  "target": "linux/scripts/01-core/compiler-cache.sh",
+  "find": "  if [ \"${_read_errors:-0}\" -gt 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "a cache read error turns a stored hit into a compile; only the report sees it"
+ }
+]

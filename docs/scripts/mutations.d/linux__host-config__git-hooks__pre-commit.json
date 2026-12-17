@@ -1,0 +1,258 @@
+[
+ {
+  "id": "pre-commit.bare-shellcheck",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "\"${_sc_bin}\" -S error ${_staged_sh} || {",
+  "replace": "shellcheck -S error ${_staged_sh} || {",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "the hook must use lint-shell.sh's pinned binary, not whatever PATH has"
+ },
+ {
+  "id": "mutations.hook-callsite-isolated",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "    ${_PY} docs/scripts/verify_mutations.py \"${_only[@]}\" 2>&1 | tee \"${_mlog}\"",
+  "replace": "    ${_PY} docs/scripts/verify_mutations.py --in-place \"${_only[@]}\" 2>&1 | tee \"${_mlog}\"",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
+  "why": "the hook runs on the live working tree; --in-place there mutates files a concurrent build is snapshotting"
+ },
+ {
+  "id": "mutations.hook-runs-the-gate",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "    ${_PY} docs/scripts/verify_mutations.py \"${_only[@]}\" 2>&1 | tee \"${_mlog}\"",
+  "replace": "    true 2>&1 | tee \"${_mlog}\"",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
+  "why": "the commit decision must depend on the staged-file run of the gate, not on a stand-in"
+ },
+ {
+  "id": "pre-commit.mutation-cap",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "run = matched[:cap] if cap > 0 else matched",
+  "replace": "run = matched",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "without the cap the hook runs every matched entry -- the 5m22s mutation step"
+ },
+ {
+  "id": "pre-commit.sample-is-newest-first",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "matched.reverse()",
+  "replace": "matched = list(matched)",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a cut that keeps the OLDEST entries never runs the one just written"
+ },
+ {
+  "id": "pre-commit.sample-says-so",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "  if [ \"$1\" -lt \"$2\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a sampled run printing the full-coverage line is a green for work it did not do"
+ },
+ {
+  "id": "pre-commit.notice-is-printed",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "_mutation_notice \"${_run:-0}\" \"${_matched:-0}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "the SAMPLED notice is the only thing between a green hook and a false claim of full coverage; with the call gone a capped run prints nothing about its own scope"
+ },
+ {
+  "id": "pre-commit.notice-count-is-the-run",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "_mutation_notice \"${_run:-0}\" \"${_matched:-0}\"",
+  "replace": "_mutation_notice \"$(( ${_run:-0} + 2 ))\" \"${_matched:-0}\"",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a notice stating a larger sample than the ids actually passed to the gate is worse than no notice -- it reports coverage nobody paid for"
+ },
+ {
+  "id": "pre-commit.uncapped-claims-no-sample",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "_mutation_notice \"${_run:-0}\" \"${_matched:-0}\"",
+  "replace": "_mutation_notice \"${_run:-0}\" \"$(( ${_matched:-0} + 1 ))\"",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "an uncapped run that prints SAMPLED sends people to 'make preflight' for coverage the hook already gave them"
+ },
+ {
+  "id": "pre-commit.mutation-failure-aborts",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "      echo \"pre-commit: a recorded mutation SURVIVED -- a test here cannot fail\" >&2\n      exit 1",
+  "replace": "      echo \"pre-commit: a recorded mutation SURVIVED -- a test here cannot fail\" >&2\n      exit 0",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a surviving mutation must ABORT the commit, not merely print about it on the way to a green hook"
+ },
+ {
+  "id": "pre-commit.fast-tier-aborts",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || {\n  echo \"pre-commit: FAILED \u2014 fix the gate above, or 'git commit --no-verify' if you know why\" >&2\n  exit 1\n}",
+  "replace": "PREFLIGHT_ONLY=\"${_FAST_SLUGS}\" bash linux/scripts/preflight.sh || true",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a failing fast gate must REFUSE the commit, not print and continue"
+ },
+ {
+  "id": "pre-commit.shellcheck-aborts",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "  \"${_sc_bin}\" -S error ${_staged_sh} || {\n    echo \"pre-commit: shellcheck FAILED on staged files\" >&2\n    exit 1\n  }",
+  "replace": "  \"${_sc_bin}\" -S error ${_staged_sh} || true",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a shellcheck error on a staged file must refuse the commit"
+ },
+ {
+  "id": "pre-commit.ratchet-aborts",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "  ${_PY} linux/scripts/verify_shellcheck_warnings.py --files ${_staged_sh} || {\n    echo \"pre-commit: shellcheck warning ratchet FAILED on staged files\" >&2\n    exit 1\n  }",
+  "replace": "  ${_PY} linux/scripts/verify_shellcheck_warnings.py --files ${_staged_sh} || true",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a warning-ratchet regression must refuse the commit, not land as a frozen row later"
+ },
+ {
+  "id": "pre-commit.doc-dupes-aborts",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "  ${_PY} docs/scripts/verify_doc_dupes.py >/dev/null || { echo \"pre-commit: doc duplication FAILED\" >&2; exit 1; }",
+  "replace": "  ${_PY} docs/scripts/verify_doc_dupes.py >/dev/null || true",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a doc-duplication failure must refuse the commit"
+ },
+ {
+  "id": "pre-commit.doc-numbers-aborts",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "  bash linux/scripts/tests/test-doc-numbers.sh >/dev/null 2>&1 || {",
+  "replace": "  bash linux/scripts/tests/test-doc-numbers.sh >/dev/null 2>&1 || true || {",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "stale derived doc numbers must refuse the commit; printed and let through, the digit reaches CI and reds the preflight and every mutation shard (36022089345)"
+ },
+ {
+  "id": "pre-commit.doc-numbers-trigger-names-the-manifest",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "  | grep -E '^(docs/scripts/mutations\\.d/.*|linux/host-config",
+  "replace": "  | grep -E '^(docs/scripts/mutations-renamed\\.d/.*|linux/host-config",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "the manifest is the input most commits move; a trigger that stops naming it never runs the suite on exactly the commit that made the total stale"
+ },
+ {
+  "id": "pre-commit.doc-numbers-only-when-an-input-moves",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "if [ -n \"${_staged_dn}\" ]; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "the suite costs seconds and reads a whole-tree census; a commit that moves none of its inputs must not pay for it, or the hook drifts back toward the budget that taught --no-verify"
+ },
+ {
+  "id": "pre-commit.pinned-shellcheck-or-refuse",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || {\n    echo \"pre-commit: no pinned shellcheck \u2014 see lint-shell.sh --print-bin\" >&2\n    exit 1\n  }",
+  "replace": "  _sc_bin=\"$(bash linux/scripts/lint-shell.sh --print-bin)\" || _sc_bin=shellcheck",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "with no pinned binary the hook must REFUSE; falling back to whatever shellcheck PATH offers lints the commit against an unknown version and calls it green"
+ },
+ {
+  "id": "pre-commit.plan-strips-cr",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "<<'PY' | tr -d '\\r'",
+  "replace": "<<'PY'",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "on Windows python prints CRLF; a kept \\r makes every sampled id unknown and the commit aborts"
+ },
+ {
+  "id": "pre-commit.commit-a-reads-its-own-index",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "    GIT_INDEX_FILE=\"${_index}\" git diff --cached --name-only --diff-filter=ACM\n",
+  "replace": "    git diff --cached --name-only --diff-filter=ACM\n",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "git commit -a and git commit <path> keep the commit's index in a lock file; read from the plain index, the staged shellcheck, the doc gates and the mutation sample see no file"
+ },
+ {
+  "id": "pre-commit.unreadable-index-stops",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "_staged_any=\"$(_staged_paths)\" || {",
+  "replace": "_staged_any=\"$(_staged_paths || true)\" || {",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a staged list that cannot be read is empty, and an empty list passes every staged check"
+ },
+ {
+  "id": "pre-commit.image-reruns-only-pwsh-tests",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "        for _id in ${_ps}; do _again+=(--only \"${_id}\"); done\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a test written for the host fails in the container for the container's reasons; only the pwsh tests need the image"
+ },
+ {
+  "id": "pre-commit.changed-line-selects",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "return any(line in changed for line in range(first, last + 1))",
+  "replace": "return True",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "an entry whose edit touches no changed line must not be sampled"
+ },
+ {
+  "id": "pre-commit.changed-line-not-the-whole-file",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "return any(line in changed for line in range(first, last + 1))",
+  "replace": "return bool(changed)",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a change elsewhere in a file must not sample every entry that file holds"
+ },
+ {
+  "id": "pre-commit.unplaceable-is-sampled",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "if len(hits) != 1:\n        return True",
+  "replace": "if len(hits) != 1:\n        return False",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "an entry the hook cannot place on one line is sampled, so the gate refuses it instead of passing it"
+ },
+ {
+  "id": "pre-commit.span-runs-to-the-last-line",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "last = text.count(\"\\n\", 0, hits[0] + len(find) - 1) + 1",
+  "replace": "last = first",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a multi-line find is placed on every line it spans, not only on its first"
+ },
+ {
+  "id": "pre-commit.plan-reads-the-commit-index",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "env[\"GIT_INDEX_FILE\"] = index",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "commit -a stages into a temporary index; the plan has to read the one GIT_INDEX_FILE names"
+ },
+ {
+  "id": "pre-commit.crlf-find-is-adjusted",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "find = find.replace(\"\\n\", \"\\r\\n\")",
+  "replace": "find = find",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a CRLF file holds its multi-line finds with CRLF ends; without the adjustment they never place"
+ },
+ {
+  "id": "pre-commit.dockerfile-lint-verdict-kept",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "--staged \"${_staged_df}\" || _df_rc=$?",
+  "replace": "--staged \"${_staged_df}\" || true",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a hadolint finding the hook swallows reached develop once; the lint's status must stop the commit"
+ },
+ {
+  "id": "pre-commit.dockerfile-lint-stops",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "  if [ \"${_df_rc}\" -ne 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "a failed lint that only prints lets the commit through"
+ },
+ {
+  "id": "crlf-blobs.hook-reads-plain-index",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "GIT_INDEX_FILE=\"${_index:-$(git rev-parse --git-path index)}\" ${_PY}",
+  "replace": "GIT_INDEX_FILE=\"$(git rev-parse --git-path index)\" ${_PY}",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "git commit -a builds its index in a file the plain index path does not name."
+ },
+ {
+  "id": "crlf-blobs.hook-ignores-verdict",
+  "target": "linux/host-config/git-hooks/pre-commit",
+  "find": "linux/scripts/verify_blob_eol.py --staged || {",
+  "replace": "linux/scripts/verify_blob_eol.py --staged || true || {",
+  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
+  "why": "A refused blob must stop the commit."
+ }
+]

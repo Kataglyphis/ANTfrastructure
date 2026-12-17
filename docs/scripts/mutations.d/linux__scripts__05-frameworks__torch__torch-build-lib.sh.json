@@ -1,0 +1,66 @@
+[
+ {
+  "id": "wheels.torch-ft-args-afresh",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "    local -a cmake_args=()\n    python_sysconfig_export=\"$(ft_target_env)\"\n",
+  "replace": "    local -a cmake_args=()\n    python_sysconfig_export=\"$(ft_target_env)\"\n    local CROSS_PYTHON_INCLUDE_DIR=\"\" CROSS_PYTHON_LIBRARY=\"\"\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "the torch twin would compile against the target GIL headers again and ship the GIL libtorch_python.so under a cp314t name, which segfaults in dlopen"
+ },
+ {
+  "id": "wheels.torch-vision-clone-options",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "torch) git_clone_ref https://github.com/pytorch/pytorch.git \"${ref}\" \"${dest}\" --recursive --shallow-submodules ;;",
+  "replace": "torch) git_clone_ref https://github.com/pytorch/pytorch.git \"${ref}\" \"${dest}\" ;;",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "Torch must retain recursive shallow-submodule cloning while vision does not gain those options."
+ },
+ {
+  "id": "lib.torch-cmake-args-pin",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "append_cmake_compiler_cache_pin _tacc_ref \"${_tacc_launcher}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "torch's vendored pthreadpool FORCEs the launcher too, so its CMAKE_ARGS carry the pin"
+ },
+ {
+  "id": "wheels.torch-ft-drops-find-abi",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "        \"-U\" \"Python_FIND_ABI\" \"-U\" \"Python3_FIND_ABI\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "scikit-build-core's free-threaded FIND_ABI reaches CMake 4.4.5's cross FindPython, which finds no Development.Module, so torch ships a twin without torch_python or _C"
+ },
+ {
+  "id": "wheels.torch-ft-requires-build-python",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "    if ! grep -qx -e 'BUILD_PYTHON:BOOL=ON' \"${src_dir}/build/CMakeCache.txt\" 2>/dev/null; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "torch only warns when it turns BUILD_PYTHON off, so a twin without _C would be stored and fail only at the media stage's final store check"
+ },
+ {
+  "id": "wheels.torch-fetch-verified",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "    if ! download_verified_file \"${url}\" \"${sha}\" \"${archive}\" \"${mode}\"; then\n",
+  "replace": "    if ! download_verified_file \"${url}\" \"\" \"${archive}\" \"${mode}\"; then\n",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "a release tag's tarball is checked against its versions.env sha256"
+ },
+ {
+  "id": "wheels.torch-fetch-tag-is-tarball",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "    if [[ ! \"${ref}\" =~ ^v[0-9]+\\.[0-9]+ ]]; then\n",
+  "replace": "    if true; then\n",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "a release tag must be the verified tarball, not an unverified clone"
+ },
+ {
+  "id": "wheels-source.torch-extracts-without-owners",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "tar --no-same-owner -xzf",
+  "replace": "tar -xzf",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "root in the rootless media build cannot chown to the torch tarball's uid 454766, so the fetch fails"
+ }
+]

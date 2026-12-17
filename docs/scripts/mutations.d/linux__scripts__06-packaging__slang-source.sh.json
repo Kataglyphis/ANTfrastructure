@@ -1,0 +1,34 @@
+[
+ {
+  "id": "packaging.slang-source-commit-pinned",
+  "target": "linux/scripts/06-packaging/slang-source.sh",
+  "find": "  if [ \"${got}\" != \"$2\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-slang-source.sh",
+  "why": "a moved tag is a different source tree; only SLANG_SOURCE_COMMIT may be built"
+ },
+ {
+  "id": "packaging.slang-source-elf-arch-checked",
+  "target": "linux/scripts/06-packaging/slang-source.sh",
+  "find": "  [ \"${got}\" = \"${want}\" ] || { sls_err \"$1/bin/slangc is a",
+  "replace": "  true || { sls_err \"$1/bin/slangc is a",
+  "test": "bash linux/scripts/tests/test-slang-source.sh",
+  "why": "a cross build that silently produced a host binary would only fail at the package stage's emulated run, or not at all"
+ },
+ {
+  "id": "packaging.slang-source-release-decided-by-pin",
+  "target": "linux/scripts/06-packaging/slang-source.sh",
+  "find": "  [ -n \"${!key:-}\" ] || return 1\n",
+  "replace": "  [ -n \"${key}\" ] || return 1\n",
+  "test": "bash linux/scripts/tests/test-slang-source.sh",
+  "why": "the source build must run exactly where no SLANG_LINUX_<MACHINE>_SHA256 pins a release, or riscv64 ends with neither"
+ },
+ {
+  "id": "packaging.slang-source-cache-pin-gated",
+  "target": "linux/scripts/06-packaging/slang-source.sh",
+  "find": "  cmake_assert_compiler_cache_pin \"${build}\" \"${launcher}\"\n",
+  "replace": "  true\n",
+  "test": "bash linux/scripts/tests/test-slang-source.sh",
+  "why": "every compiling configure is gated on the cache launcher it was given (caching discipline rule 3)"
+ }
+]

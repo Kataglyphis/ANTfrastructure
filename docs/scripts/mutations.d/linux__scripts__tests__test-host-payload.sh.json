@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.tag-mode-host-fixture-closure",
+  "target": "linux/scripts/tests/test-host-payload.sh",
+  "find": "$(t_fn_src \"${SCRIPTS}/01-core/tag-naming.sh\" _runtime_reject_artifact_mode)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "The extracted host-payload resolver must retain the shared refusal helper and its exact diagnostic."
+ }
+]

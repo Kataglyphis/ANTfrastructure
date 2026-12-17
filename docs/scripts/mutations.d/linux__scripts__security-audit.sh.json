@@ -1,0 +1,18 @@
+[
+ {
+  "id": "security-audit.missing-scanner-fails",
+  "target": "linux/scripts/security-audit.sh",
+  "find": "[ -x \"${OSV_SCANNER}\" ] || err \"osv-scanner ${OSV_SCANNER} is not an executable file\"",
+  "replace": "[ -x \"${OSV_SCANNER}\" ] || { printf '{\"findings\": []}\\n' > \"${OUTPUT}\"; exit 0; }",
+  "test": "bash linux/scripts/tests/test-security-audit.sh -k scanner",
+  "why": "a missing scanner reported as zero findings is the false green this audit must never print"
+ },
+ {
+  "id": "security-audit.every-lockfile-kind",
+  "target": "linux/scripts/security-audit.sh",
+  "find": "LOCKFILE_NAMES=(uv.lock Cargo.lock pubspec.lock package-lock.json)",
+  "replace": "LOCKFILE_NAMES=(uv.lock Cargo.lock package-lock.json)",
+  "test": "bash linux/scripts/tests/test-security-audit.sh -k kinds",
+  "why": "a dropped lockfile kind leaves a whole ecosystem unscanned while the audit stays green"
+ }
+]

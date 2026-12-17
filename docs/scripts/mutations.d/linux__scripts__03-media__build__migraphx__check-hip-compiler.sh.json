@@ -1,0 +1,98 @@
+[
+ {
+  "id": "lib.mgx-HIP-backend-token",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "grep -Eq '(^|[[:space:]])AMDGPU([[:space:]]|$)' \"${work}/backends.txt\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "CPU-only or partial GPU backend names cannot pass the early gate."
+ },
+ {
+  "id": "lib.mgx-HIP-config-raw-status",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "exit \"${config_status}\"; fi",
+  "replace": "exit 1; fi",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "The exact llvm-config failure remains observable."
+ },
+ {
+  "id": "lib.mgx-HIP-source-GCC",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "\"--gcc-toolchain=${gcc_root}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "The HIP probe retains the selected source GCC toolchain and its argument boundary."
+ },
+ {
+  "id": "lib.mgx-HIP-selected-ROCm",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "\"--rocm-path=${rocm}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "The probe checks the selected ROCm device libraries rather than an ambient SDK."
+ },
+ {
+  "id": "lib.mgx-HIP-device-only",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "--cuda-device-only --no-gpu-bundle-output -std=c++17",
+  "replace": "--no-gpu-bundle-output -std=c++17",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "A host-only object is insufficient; retain the explicit device compile mode."
+ },
+ {
+  "id": "lib.mgx-HIP-selected-target",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "--offload-arch=gfx1030",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "The offline check uses a deliberate supported GPU architecture without requiring a device."
+ },
+ {
+  "id": "lib.mgx-HIP-language",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "-std=c++17 -x hip",
+  "replace": "-std=c++17 -x c++",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "Ordinary C++ compilation cannot prove HIP syntax and driver wiring."
+ },
+ {
+  "id": "lib.mgx-HIP-machine-verdict",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "[[ \"${hip_machine}\" == 'AMD GPU' ]]",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "The real ELF parser must refuse native CPU objects even after a successful compiler exit."
+ },
+ {
+  "id": "lib.mgx-HIP-raw-compile-status",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "then exit \"${compile_status}\"; fi",
+  "replace": "then exit 1; fi",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "The shared object lifecycle must not erase the actual compiler failure status."
+ },
+ {
+  "id": "lib.mgx-HIP-retained-object",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "  cp -- \"$1\" \"${work}/hip-device.o\" || return",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "Successful object evidence must remain available with its checked bytes."
+ },
+ {
+  "id": "lib.mgx-HIP-raw-device-output",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "--no-gpu-bundle-output ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "The ELF verifier requires raw device output rather than Clang's default HIP bundle; fixtures grade argv, not actual codegen."
+ },
+ {
+  "id": "lib.mgx-HIP-invalid-object-diagnostic",
+  "target": "linux/scripts/03-media/build/migraphx/check-hip-compiler.sh",
+  "find": "printf 'HIP probe output is not a readable ELF device object\\n' >&2; ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-hip-compiler.sh",
+  "why": "A non-ELF result must fail with an explicit inspection diagnostic rather than an unexplained green compile."
+ }
+]

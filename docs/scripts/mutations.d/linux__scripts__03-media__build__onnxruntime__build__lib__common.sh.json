@@ -1,0 +1,434 @@
+[
+ {
+  "id": "wheels.ort-summary-listing-cap",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  find \"${output_dir}/lib\" -maxdepth 1 -type f -name \"*.so*\" -printf '%f\\n' 2>/dev/null | head -20 || true",
+  "replace": "  find \"${output_dir}/lib\" -maxdepth 1 -type f -name \"*.so*\" -printf '%f\\n' 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "the summary lists at most 20 libraries; uncapped it buries the stage's own result under a shared-object dump"
+ },
+ {
+  "id": "wheels.ort-summary-advisory",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  info \"Wheels in ${output_dir}/wheels\"\n  ls -lh \"${output_dir}/wheels\"/*.whl 2>/dev/null || true",
+  "replace": "  info \"Wheels in ${output_dir}/wheels\"\n  ls -lh \"${output_dir}/wheels\"/*.whl 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "every line of the summary is advisory: under set -euo pipefail an unguarded ls kills a stage whose wheels directory it never fills"
+ },
+ {
+  "id": "wheels.ft-collect-tree-skips-twins",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "! -name \"*-cp3[0-9]*t-*.whl\" ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "a cp314t wheel left in an ORT build tree would be collected as a GIL wheel"
+ },
+ {
+  "id": "gpu-runtime.ort-install-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "\"${apt[@]}\" install \"${install[@]}\" libgcc-s1 || return \"$?\"",
+  "replace": "\"${apt[@]}\" install \"${install[@]}\" libgcc-s1",
+  "test": "bash linux/scripts/tests/test-duplicate-build-helpers.sh",
+  "why": "dependency installation failures retain their nonzero status even inside a conditional caller"
+ },
+ {
+  "id": "gpu-runtime.ort-cache-parent-environment",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  compiler_cache_launcher_env || return $?\n  _onnx_launcher_result=",
+  "replace": "  ( compiler_cache_launcher_env || return $? )\n  _onnx_launcher_result=",
+  "test": "bash linux/scripts/tests/test-duplicate-build-helpers.sh",
+  "why": "launcher resolution must retain cache setup exports in the caller and keep diagnostics out of the path"
+ },
+ {
+  "id": "ort-chain.onnx-launcher-required",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  _onnx_launcher_result=\"$(compiler_cache_launcher)\" || return $?\n",
+  "replace": "  _onnx_launcher_result=\"$(compiler_cache_launcher)\" || true\n",
+  "test": "bash linux/scripts/tests/test-duplicate-build-helpers.sh",
+  "why": "ONNX Runtime built uncached when sccache was unusable"
+ },
+ {
+  "id": "lib.onnx-native-build-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "cmake --build \"${build_dir}/${config}\" --config \"${config}\" --parallel 1 --verbose || true\n    fi\n    exit 1",
+  "replace": "cmake --build \"${build_dir}/${config}\" --config \"${config}\" --parallel 1 --verbose || true\n    fi\n    return 0",
+  "test": "bash linux/scripts/tests/test-onnx-native-lifecycle.sh",
+  "why": "native CPU and AMD build failures remain fatal after advisory cross diagnostics"
+ },
+ {
+  "id": "lib.onnx-native-collect-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  collect_wheels_from_tree \"${build_dir}\" \"${output_dir}\" \"${wheel_label}\"",
+  "replace": "  collect_wheels_from_tree \"${build_dir}\" \"${output_dir}\" \"${wheel_label}\" || true",
+  "test": "bash linux/scripts/tests/test-onnx-native-lifecycle.sh",
+  "why": "wheel collection failures must not silently continue to source fallback"
+ },
+ {
+  "id": "lib.onnx-native-cross-no-source-wheel",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "if [ -z \"$(ls -A \"${output_dir}/wheels\" 2>/dev/null || true)\" ] && { ! cross_build_is_active; }; then",
+  "replace": "if [ -z \"$(ls -A \"${output_dir}/wheels\" 2>/dev/null || true)\" ]; then",
+  "test": "bash linux/scripts/tests/test-onnx-native-lifecycle.sh",
+  "why": "source wheel fallback is native-only even when a cross build produced no wheel"
+ },
+ {
+  "id": "lib.onnx-cross-toolchain-argv",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "    CMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER",
+  "replace": "    CMAKE_FIND_ROOT_PATH_MODE_PROGRAM=ONLY",
+  "test": "bash linux/scripts/tests/test-onnx-cross-staging.sh",
+  "why": "Runtime and GenAI must keep host tools executable while target libraries and headers stay root-only."
+ },
+ {
+  "id": "lib.onnx-library-companion-required",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "stage_qnn_runtime apply_shared_library_action cmake_assert_configured_entries;",
+  "replace": "stage_qnn_runtime cmake_assert_configured_entries;",
+  "test": "bash linux/scripts/tests/test-onnx-library-companion.sh",
+  "why": "ORT bootstrap must reject a missing shared library traversal helper before a step can execute."
+ },
+ {
+  "id": "lib.compiler-tool-toggle-ort-delegation",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "if ! _flag_disabled \"${USE_CCACHE:-true}\" tool; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-compiler-tool-toggles.sh",
+  "why": "An enabled switch still configures the resolved compiler launcher in ONNX build arguments."
+ },
+ {
+  "id": "ort-chain.onnx-cache-needs-no-ccache-binary",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "if ! _flag_disabled \"${USE_CCACHE:-true}\" tool; then",
+  "replace": "if command -v ccache >/dev/null 2>&1 && ! _flag_disabled \"${USE_CCACHE:-true}\" tool; then",
+  "test": "bash linux/scripts/tests/test-compiler-tool-toggles.sh",
+  "why": "a missing ccache binary kept sccache off the ONNX Runtime build"
+ },
+ {
+  "id": "lib.lld-literal-false-onnx-policy",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "compiler_tool_enabled ld.lld \"${USE_LLD:-true}\" literal-false",
+  "replace": "compiler_tool_enabled ld.lld \"${USE_LLD:-true}\"",
+  "test": "bash linux/scripts/tests/test-lld-literal-false-policy.sh",
+  "why": "These build arguments disable only literal false; broader configure-probe spellings must not leak into this caller."
+ },
+ {
+  "id": "lib.ort-ccache-args-pin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "append_cmake_compiler_cache_pin build_args_ref \"${_ort_launcher}\" \"\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-compiler-tool-toggles.sh",
+  "why": "ONNX Runtime's build.py must receive the launcher and CCACHE_BINARY as defines"
+ },
+ {
+  "id": "lib.ort-native-build-gates-pin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  cmake_assert_compiler_cache_pin \"${build_dir}/${config}\" \"${_ort_launcher:-}\" || exit 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "an ONNX Runtime build that bypassed sccache must fail, not ship after 104 minutes uncached"
+ },
+ {
+  "id": "ort-chain.onnx-native-license-finalizer-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  stage_onnx_native_licenses \"${src_dir}\" \"${output_dir}\" || return $?",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-onnx-native-licenses.sh",
+  "why": "Every CPU and GPU native build must stage checked-out notices."
+ },
+ {
+  "id": "ort-chain.onnx-native-license-finalizer-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  stage_onnx_native_licenses \"${src_dir}\" \"${output_dir}\" || return $?",
+  "replace": "  stage_onnx_native_licenses \"${src_dir}\" \"${output_dir}\" || true",
+  "test": "bash linux/scripts/tests/test-onnx-native-licenses.sh",
+  "why": "Missing license or copy failure must prevent publication."
+ },
+ {
+  "id": "ort-chain.onnx-native-license-require-source",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "    if [[ ! -f \"${src_dir}/${file}\" || -L \"${src_dir}/${file}\" || ! -s \"${src_dir}/${file}\" || ! -r \"${src_dir}/${file}\" ]]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-onnx-native-licenses.sh",
+  "why": "Missing, empty or substituted checkout files must fail."
+ },
+ {
+  "id": "ort-chain.onnx-native-license-copy-notices",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  for file in LICENSE ThirdPartyNotices.txt; do\n    install -m 0644 \"${src_dir}/${file}\" \"${output_dir}/licenses/${file}\" || return $?\n  done",
+  "replace": "  for file in LICENSE; do\n    install -m 0644 \"${src_dir}/${file}\" \"${output_dir}/licenses/${file}\" || return $?\n  done",
+  "test": "bash linux/scripts/tests/test-onnx-native-licenses.sh",
+  "why": "Project license and upstream third-party notices must both be retained."
+ },
+ {
+  "id": "ort-chain.onnx-native-license-output-directory-symlink",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  if [[ -L \"${output_dir}/licenses\" ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-onnx-native-licenses.sh",
+  "why": "A symlinked output directory must be refused."
+ },
+ {
+  "id": "ort-chain.onnx-native-license-output-file-symlink",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "    if [[ -L \"${output_dir}/licenses/${file}\" ]]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-onnx-native-licenses.sh",
+  "why": "A symlinked output file must be refused."
+ },
+ {
+  "id": "lib.ort-cuda-standard-linux-patch",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "002-cuda-dynamic-sparse-attention-cstdint.patch 003-cuda-standard-sccache.patch",
+  "replace": "002-cuda-dynamic-sparse-attention-cstdint.patch",
+  "test": "bash linux/scripts/tests/test-onnx-cuda-standard.sh",
+  "why": "Both pinned CUDA source branches must be patched through the actual GPU policy."
+ },
+ {
+  "id": "lib.ort-cuda-standard-linux-count",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "[ \"$(grep -cF 'SHELL:-std=c++20>' \"$1\")\" = 2 ]",
+  "replace": "[ \"$(grep -cF 'SHELL:-std=c++20>' \"$1\")\" = 1 ]",
+  "test": "bash linux/scripts/tests/test-onnx-cuda-standard.sh",
+  "why": "The gate requires exactly the two upstream branches."
+ },
+ {
+  "id": "lib.ort-cuda-standard-linux-remainder",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "! grep -F 'SHELL:--std' \"$1\" >/dev/null || return 1",
+  "replace": "return 0",
+  "test": "bash linux/scripts/tests/test-onnx-cuda-standard.sh",
+  "why": "A remaining separated or equal long option must fail even beside two joined options."
+ },
+ {
+  "id": "lib.ort-cuda-standard-linux-postcondition",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "ort_cuda_standard_options_ok \"${ORT_SRC_DIR}/cmake/onnxruntime_providers_cuda_plugin.cmake\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-onnx-cuda-standard.sh",
+  "why": "The real patch pipeline must invoke its drift postcondition before configuration."
+ },
+ {
+  "id": "lib.onnx-webgpu-static-plugin-mode",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "build_args_ref+=(--use_webgpu static_plugin --use_external_dawn)",
+  "replace": "build_args_ref+=(--use_webgpu --use_external_dawn)",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "The native build must select the pinned CLI static_plugin mode, which enables EP API adapters as well as static plugin compilation."
+ },
+ {
+  "id": "lib.onnx-webgpu-config-use-webgpu",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "\"onnxruntime_USE_WEBGPU=${want}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "Each actual configured Boolean is mandatory; legacy in-tree WebGPU, missing adapters or a wrong Dawn mode must fail."
+ },
+ {
+  "id": "lib.onnx-webgpu-config-use-ep-api-adapters",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "\"onnxruntime_USE_EP_API_ADAPTERS=${want}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "Each actual configured Boolean is mandatory; legacy in-tree WebGPU, missing adapters or a wrong Dawn mode must fail."
+ },
+ {
+  "id": "lib.onnx-webgpu-config-webgpu-static-plugin",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "\"onnxruntime_WEBGPU_STATIC_PLUGIN=${want}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "Each actual configured Boolean is mandatory; legacy in-tree WebGPU, missing adapters or a wrong Dawn mode must fail."
+ },
+ {
+  "id": "lib.onnx-webgpu-config-use-external-dawn",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "\"onnxruntime_USE_EXTERNAL_DAWN=${dawn}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "Each actual configured Boolean is mandatory; legacy in-tree WebGPU, missing adapters or a wrong Dawn mode must fail."
+ },
+ {
+  "id": "lib.onnx-webgpu-config-optout",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "    want=OFF\n    if onnx_webgpu_enabled_for_target; then want=ON; fi",
+  "replace": "    want=ON\n    if onnx_webgpu_enabled_for_target; then want=ON; fi",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "Native and cross opt-outs prove every configured switch is OFF rather than silently retaining a previous enabled build."
+ },
+ {
+  "id": "lib.onnx-webgpu-config-cpu-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  assert_onnx_webgpu_static_plugin \"${build_dir}/${config}\" || exit 1",
+  "replace": "  : \"${build_dir}/${config}\" || exit 1",
+  "test": "bash linux/scripts/tests/test-onnx-native-lifecycle.sh",
+  "why": "The CPU build must reject a configured mismatch before collecting or publishing output."
+ },
+ {
+  "id": "lib.onnx-webgpu-config-free-threaded-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "    assert_onnx_webgpu_static_plugin \"${build_dir}/${config}\"",
+  "replace": "    : \"${build_dir}/${config}\"",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "A free-threaded reconfiguration gets its own verdict before a wheel can be retagged or stored."
+ },
+ {
+  "id": "lib.onnx-webgpu-free-threaded-build-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "    \"${ORT_SRC_DIR}/build.sh\" \"${_oft_args[@]}\" --cmake_extra_defines \"${ft_defines[@]}\" || exit $?",
+  "replace": "    \"${ORT_SRC_DIR}/build.sh\" \"${_oft_args[@]}\" --cmake_extra_defines \"${ft_defines[@]}\"",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "The added verdict must not mask a failed build inside a conditionally invoked subshell."
+ },
+ {
+  "id": "lib.onnx-webgpu-requires-cmake-reader",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "stage_qnn_runtime apply_shared_library_action cmake_assert_configured_entries; do",
+  "replace": "stage_qnn_runtime apply_shared_library_action; do",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "A missing shared CMake-reader API must fail at bootstrap before compilation begins."
+ },
+ {
+  "id": "lib.webgpu-build-proof-ft-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  record_onnx_webgpu_build_products \"${build_dir}/${config}\" \"${output_dir}\" free-threaded \"$4\" \\\n    || err \"ONNX Runtime: the free-threaded WebGPU build proof failed\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "The real FT pass must record its own final wheel."
+ },
+ {
+  "id": "lib.webgpu-build-proof-ft-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "|| err \"ONNX Runtime: the free-threaded WebGPU build proof failed\"",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "An unsuccessful FT receipt cannot report a successful build."
+ },
+ {
+  "id": "lib.webgpu-build-proof-wrapper-mode-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "assert_onnx_webgpu_static_plugin \"${config_dir}\" || return $?",
+  "replace": "assert_onnx_webgpu_static_plugin \"${config_dir}\" || true",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "The shared recorder must retain the configured gate failure before writing any receipt."
+ },
+ {
+  "id": "lib.webgpu-build-proof-wrapper-git-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "revision=\"$(git -C \"${ORT_SRC_DIR}\" rev-parse --verify HEAD)\" || return $?",
+  "replace": "revision=\"$(git -C \"${ORT_SRC_DIR}\" rev-parse --verify HEAD)\" || true",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "A failed source lookup retains its raw status instead of becoming another command result."
+ },
+ {
+  "id": "lib.webgpu-build-proof-required-companion",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "\"${_owbp_options[@]}\"\n",
+  "replace": "\"${_owbp_options[@]}\" || return 0\n",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "A missing recorder or failed publication cannot fall back to success."
+ },
+ {
+  "id": "probe.native-webgpu-required-helper",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "printf 'ERROR: native WebGPU probe requires %s\\n' \"${required}\" >&2\n      return 1",
+  "replace": "printf 'ERROR: native WebGPU probe requires %s\\n' \"${required}\" >&2\n      return 0",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
+  "why": "A missing required helper is fatal before selected tools run."
+ },
+ {
+  "id": "probe.native-webgpu-cache-resolver",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "append_cmake_cache_linker_args probe_args || return $?",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
+  "why": "Native probe compilation must resolve its compiler cache through the canonical helper."
+ },
+ {
+  "id": "probe.native-webgpu-configure-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "cmake \"${probe_args[@]}\" || return $?",
+  "replace": "cmake \"${probe_args[@]}\" || true",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
+  "why": "A failed configure cannot advance to build or installation under conditional callers."
+ },
+ {
+  "id": "probe.native-webgpu-cache-gate",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "cmake_assert_compiler_cache_pin \"${probe_build}\" \"${CMAKE_COMPILER_CACHE_PIN}\" || return $?",
+  "replace": "cmake_assert_compiler_cache_pin \"${probe_build}\" \"${CMAKE_COMPILER_CACHE_PIN}\" || true",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
+  "why": "A replaced or missing configured compiler launcher stops the producer."
+ },
+ {
+  "id": "probe.native-webgpu-build-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "run_cmake_build_with_fallback \"${probe_build}\" 1 || return $?",
+  "replace": "run_cmake_build_with_fallback \"${probe_build}\" 1 || true",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
+  "why": "A failed native probe compilation must not publish a prefix."
+ },
+ {
+  "id": "probe.native-webgpu-install-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "cmake --install \"${probe_build}\" --prefix \"${output_dir}\" || return $?",
+  "replace": "cmake --install \"${probe_build}\" --prefix \"${output_dir}\" || true",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
+  "why": "A failed native executable installation cannot reach the build receipt."
+ },
+ {
+  "id": "probe.native-webgpu-config-path",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "${1:?configured ORT build required}",
+  "replace": "${1-}",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
+  "why": "An empty config-path must fail before creating a build or installation path."
+ },
+ {
+  "id": "probe.native-webgpu-prefix-path",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "${2:?ORT output prefix required}",
+  "replace": "${2-}",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
+  "why": "An empty prefix-path must fail before creating a build or installation path."
+ },
+ {
+  "id": "probe.native-webgpu-cache-pin-scope",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "required CMAKE_COMPILER_CACHE_PIN=''",
+  "replace": "required; CMAKE_COMPILER_CACHE_PIN=''",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
+  "why": "The canonical cache callback must write the producer helper's local output slot without changing the caller's absent, empty or existing binding."
+ },
+ {
+  "id": "ort-chain.dnnl-install-tail-unwired",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "  stage_onnx_dnnl_runtime \"${build_dir}\" \"${build_config}\" \"${output_dir}\" || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the native install tail must stage libdnnl.so.3 beside the provider"
+ },
+ {
+  "id": "lib.ort-mlas-scale-guard-list",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "\"${2:-/opt/scripts/core/apply-patch.sh}\" \\\n    004-mlas-shared-prepack-scales-guard.patch\n",
+  "replace": "\"${2:-/opt/scripts/core/apply-patch.sh}\"\n",
+  "test": "bash linux/scripts/tests/test-onnx-mlas-scale-guard.sh",
+  "why": "an empty CPU patch list applies nothing and still returns success"
+ },
+ {
+  "id": "lib.ort-web-mandatory-amd64-sets",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "''|1) export ORT_WEB_REQUIRED=1 ;;",
+  "replace": "''|1) : ;;",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "amd64 must turn an unset policy into a required ORT Web build."
+ },
+ {
+  "id": "lib.ort-web-mandatory-amd64-refuses-0",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh",
+  "find": "*) err \"ORT_WEB_REQUIRED=${ORT_WEB_REQUIRED}: ORT Web is mandatory on amd64\" ;;",
+  "replace": "*) : ;;",
+  "test": "bash linux/scripts/tests/test-onnx-web-cache.sh",
+  "why": "ORT_WEB_REQUIRED=0 must not opt amd64 out of ORT Web."
+ }
+]

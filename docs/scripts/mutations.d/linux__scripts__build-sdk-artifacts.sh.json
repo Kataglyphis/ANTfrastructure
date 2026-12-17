@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.runtime-sdk-sdk-shared-delegation",
+  "target": "linux/scripts/build-sdk-artifacts.sh",
+  "find": "runtime_usage_row --parallel-archs 25 sdk",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "SDK help must actually render its shared parallel option"
+ }
+]

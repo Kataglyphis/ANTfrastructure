@@ -1,0 +1,90 @@
+[
+ {
+  "id": "wheels.torch-vision-vision-ref",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "_wheelhouse_prepare_torch_source torchvision torchvision \"${TORCHVISION_REF}\"",
+  "replace": "_wheelhouse_prepare_torch_source torchvision torch \"${PYTORCH_REF}\"",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "Vision must clone its own ref rather than the torch source ref."
+ },
+ {
+  "id": "wheels.torch-vision-vision-host",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    if ! install_host_torch_for_vision; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "Vision host installation remains before platform resolution and is a fatal precondition."
+ },
+ {
+  "id": "wheels.torch-vision-vision-patch",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    patch_torchvision_setup \"${src_dir}/setup.py\" || {",
+  "replace": "    true || {",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "Vision must patch its own source before resetting dist or running setup."
+ },
+ {
+  "id": "wheels.torch-vision-repair-order",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    _torch_ensure_c_extension \"${dist_dir}\" || return 1\n    _wheelhouse_collect_component torch PyTorch built_wheels",
+  "replace": "    :\n    _wheelhouse_collect_component torch PyTorch built_wheels",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "Torch C-extension repair must precede retagging and collection."
+ },
+ {
+  "id": "wheels.torch-vision-retag-failure",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    retag_directory_wheels \"${dist_dir}\" \"$component\" \"${wheel_platform}\" \"${BUILD_PYTHON}\" || return 1",
+  "replace": "    retag_directory_wheels \"${dist_dir}\" \"$component\" \"${wheel_platform}\" \"${BUILD_PYTHON}\" || true",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "Retagging failures must stop before copying a wheel with the wrong platform tag."
+ },
+ {
+  "id": "wheels.torch-vision-copy-failure",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    cp -a \"${collected_wheels[@]}\" \"${APP_WHEELHOUSE_DIR}/\" || return 1",
+  "replace": "    cp -a \"${collected_wheels[@]}\" \"${APP_WHEELHOUSE_DIR}/\" || true",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "Collection must not announce or extract a wheel after copying failed."
+ },
+ {
+  "id": "wheels.torch-vision-first-wheel",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    TARGET_TORCH_WHEEL=\"${APP_WHEELHOUSE_DIR}/$(basename \"${built_wheels[0]}\")\"",
+  "replace": "    TARGET_TORCH_WHEEL=\"${APP_WHEELHOUSE_DIR}/$(basename \"${built_wheels[1]}\")\"",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "Torch globals retain selection of the first wheel in collection order."
+ },
+ {
+  "id": "wheels.torch-vision-sysconfig-failure",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    [ \"$sysconfig_rc\" -eq 0 ] || return \"$sysconfig_rc\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "Failed target sysconfig resolution must not proceed to clone and build."
+ },
+ {
+  "id": "wheels.torch-vision-scope",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    local wheel_platform=\"\" src_dir=\"${APP_WHEELHOUSE_BUILD_ROOT}/$2\" dist_dir=\"${APP_WHEELHOUSE_BUILD_ROOT}/$3\"",
+  "replace": "    wheel_platform=\"\" src_dir=\"${APP_WHEELHOUSE_BUILD_ROOT}/$2\" dist_dir=\"${APP_WHEELHOUSE_BUILD_ROOT}/$3\"",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "Shared component state must remain local rather than overwrite the caller."
+ },
+ {
+  "id": "wheels.torch-vision-free-threaded-pass",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    _collect_torch_wheel || return 1\n    _torch_build_free_threaded_wheel",
+  "replace": "    _collect_torch_wheel || return 1\n    :",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "The free-threaded pass still follows successful torch collection and propagates its failure."
+ },
+ {
+  "id": "lib.wheel-tag-torch-policy",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    wheel_platform_tag_with_fallback best-effort",
+  "replace": "    wheel_platform_tag_with_fallback required",
+  "test": "bash linux/scripts/tests/test-wheel-tag-resolution.sh",
+  "why": "Torch preserves its best-effort fallback when the target resolver is absent."
+ }
+]

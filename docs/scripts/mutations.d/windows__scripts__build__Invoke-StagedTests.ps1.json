@@ -1,0 +1,26 @@
+[
+ {
+  "id": "windows-lane.staged-tests-debug-crt-path",
+  "target": "windows/scripts/build/Invoke-StagedTests.ps1",
+  "find": "    $env:PATH = Get-StagedEntryPath -Entry $entry -CrtSet $debugCrt -Path $runnerPath\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only StagedTests.DebugCrt.Tests.ps1",
+  "why": "the /MDd suite would run without the runner's debug CRT on PATH and die with STATUS_DLL_NOT_FOUND"
+ },
+ {
+  "id": "windows-lane.staged-tests-debug-crt-restore",
+  "target": "windows/scripts/build/Invoke-StagedTests.ps1",
+  "find": "        Pop-Location\n        $env:PATH = $runnerPath\n",
+  "replace": "        Pop-Location\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only StagedTests.DebugCrt.Tests.ps1",
+  "why": "every later entry would inherit the debug CRT directories meant for one suite"
+ },
+ {
+  "id": "windows-lane.staged-tests-debug-crt-refusal",
+  "target": "windows/scripts/build/Invoke-StagedTests.ps1",
+  "find": "    if (-not $crt) { throw \"no $Arch debug CRT under the runner VS; the staged ASan suite is a /MDd build\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only StagedTests.DebugCrt.Tests.ps1",
+  "why": "a runner without the debug CRT would report a DLL crash instead of naming what it lacks"
+ }
+]

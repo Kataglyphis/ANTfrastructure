@@ -1,0 +1,26 @@
+[
+ {
+  "id": "host.preserved-cache-identities",
+  "target": "linux/host-config/verify-safe-prune.py",
+  "find": "assert before['cachemount_ids'] == after['cachemount_ids']",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Removing the operational guard must fail the real assertion-bearing refusal fixture."
+ },
+ {
+  "id": "host.preserved-image-identities",
+  "target": "linux/host-config/verify-safe-prune.py",
+  "find": "assert image_identities(before) == image_identities(after)",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Removing the operational guard must fail the real assertion-bearing refusal fixture."
+ },
+ {
+  "id": "host.preserved-idle-store",
+  "target": "linux/host-config/verify-safe-prune.py",
+  "find": "    assert all(value['in_use'] == 0 for snapshot in [before, after] for value in snapshot['buildkit_record_types'].values())",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Removing the operational guard must fail the real assertion-bearing refusal fixture."
+ }
+]

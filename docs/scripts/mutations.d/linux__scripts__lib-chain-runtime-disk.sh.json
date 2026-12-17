@@ -1,0 +1,90 @@
+[
+ {
+  "id": "disk-guard.lane-images-first",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "  _disk_guard_image_store_fallback \"${bc_dir}\" \"${need}\" \"$(_disk_guard_stage_tags '' 1)\" 0\n  _disk_guard_trim_cache_export \"${bc_dir}\" \"${need}\" \"${protected}\" \"\" \"${CROSS_TRIM_KEEP_SLUGS:-3}\"\n",
+  "replace": "  _disk_guard_trim_cache_export \"${bc_dir}\" \"${need}\" \"${protected}\" \"\" \"${CROSS_TRIM_KEEP_SLUGS:-3}\"\n  _disk_guard_image_store_fallback \"${bc_dir}\" \"${need}\" \"$(_disk_guard_stage_tags '' 1)\" 0\n",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "the lane-entry gate spends the free image lever before the levers that cost rebuild time"
+ },
+ {
+  "id": "disk-guard.lane-gate-unwired",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "  _disk_guard_buildkit_fallback \"${bc_dir}\" \"${need}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "the gate that REFUSES the runtime lane must reach the store before it refuses; DISK1 shipped this reachable only from the sampler"
+ },
+ {
+  "id": "disk-guard.lane-gate-episode",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "  _disk_guard_reclaim_begin\n  # Images first: before",
+  "replace": "  # Images first: before",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "the once-per-caller latch is per PROCESS: a prune the base stage made would still be latched when the lane refuses hours later"
+ },
+ {
+  "id": "disk-guard.lane-need-arches-add-up",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "    need=$(( need + per ))\n",
+  "replace": "    [ \"${per}\" -gt \"${need}\" ] && need=\"${per}\"\n",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "every wrapper stays local until the gates after the arch loop, so a 3-arch lane needs the sum; one wrapper is how a 289G entry passed and the run used 376G (CON141)"
+ },
+ {
+  "id": "disk-guard.lane-need-amd64-figure",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "case \"$1\" in amd64) gb=165 ;; *) gb=105 ;; esac",
+  "replace": "case \"$1\" in amd64) gb=120 ;; *) gb=105 ;; esac",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "amd64 alone used 165G on 2026-10-21; the per-arch figure is the measurement, not a guess"
+ },
+ {
+  "id": "disk-guard.lane-need-local-wrapper-credit",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "      per=$(( per > credit ? per - credit : 0 ))\n",
+  "replace": "      :\n",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "a rerun replaces a local wrapper and releases its layers; without the credit a warm rerun is refused at the host's normal free space"
+ },
+ {
+  "id": "disk-guard.lane-need-watch-floor",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "need=$(( need + ${CROSS_DISK_GUARD_GB:-40} ))",
+  "replace": "need=$(( need + 0 ))",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "the lane must end above the in-stage watch threshold, or the watch trims mid-run"
+ },
+ {
+  "id": "disk-guard.release-stale-at-lane-entry",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "  _disk_guard_release_stale_records \"${bc_dir}\" \"${need}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-disk-threshold-policies.sh",
+  "why": "the lane entry is where the stopped chain's records refused a resume"
+ },
+ {
+  "id": "disk-guard.runtime-build-jobs-floor",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "[ \"${free}\" -ge $(( need + jobs * floor )) ]",
+  "replace": "[ \"${free}\" -ge \"${need}\" ]",
+  "test": "bash linux/scripts/tests/test-disk-threshold-policies.sh",
+  "why": "k concurrent builds drain the watch floor k times as fast; without the extra floor the lane trims mid-build"
+ },
+ {
+  "id": "disk-guard.runtime-build-jobs-cap-arches",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "  [ \"${cap}\" -le \"${n}\" ] || cap=\"${n}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-disk-threshold-policies.sh",
+  "why": "more builds than arches would divide the RAM by builds that never start"
+ },
+ {
+  "id": "disk-guard.runtime-build-jobs-typo",
+  "target": "linux/scripts/lib-chain-runtime-disk.sh",
+  "find": "''|*[!0-9]*|0) err \"RUNTIME_BUILD_JOBS",
+  "replace": "''|*[!0-9]*) err \"RUNTIME_BUILD_JOBS",
+  "test": "bash linux/scripts/tests/test-disk-threshold-policies.sh",
+  "why": "RUNTIME_BUILD_JOBS=0 is a typo, not a request for builds in turn"
+ }
+]

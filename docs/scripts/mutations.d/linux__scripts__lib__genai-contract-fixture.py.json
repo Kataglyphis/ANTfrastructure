@@ -1,0 +1,26 @@
+[
+ {
+  "id": "docs-site.genai-contract-fixture-generation-prompt",
+  "target": "linux/scripts/lib/genai-contract-fixture.py",
+  "find": "add_generation_prompt=True",
+  "replace": "add_generation_prompt=False",
+  "test": "bash linux/scripts/tests/test-genai-contract-fixture.sh",
+  "why": "the contract decodes after the generation prompt"
+ },
+ {
+  "id": "docs-site.genai-contract-fixture-must-contain",
+  "target": "linux/scripts/lib/genai-contract-fixture.py",
+  "find": "            word = \"contains\" if case[\"must_contain\"] in text else \"FAIL\"",
+  "replace": "            word = \"contains\"",
+  "test": "bash linux/scripts/tests/test-genai-contract-fixture.sh",
+  "why": "other ids pass only when their text holds must_contain"
+ },
+ {
+  "id": "docs-site.genai-contract-fixture-model-cases",
+  "target": "linux/scripts/lib/genai-contract-fixture.py",
+  "find": "    cases = [c for c in contract.get(\"cases\", []) if c.get(\"model\") == model_dir.name]",
+  "replace": "    cases = list(contract.get(\"cases\", []))",
+  "test": "bash linux/scripts/tests/test-genai-contract-fixture.sh",
+  "why": "a case for another model has other ids"
+ }
+]

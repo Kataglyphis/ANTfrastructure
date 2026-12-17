@@ -1,0 +1,138 @@
+[
+ {
+  "id": "python.app-bundle.exclude-provider-before-resolver",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "export_args+=(--no-emit-package \"${provider}\")",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-app-packages.sh",
+  "why": "a PyPI ORT provider in the exported requirements fails resolution on an ABI without a published wheel before the chain provider can replace it"
+ },
+ {
+  "id": "python.app-bundle.chain-provider-in-first-resolver",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "    --requirement \"${work}/requirements.lock.txt\" \"${ort}\" || return 1",
+  "replace": "    --requirement \"${work}/requirements.lock.txt\" || return 1",
+  "test": "bash linux/scripts/tests/test-python-app-packages.sh",
+  "why": "the first dependency transaction must resolve against the explicit chain wheel while retaining the other locked dependencies"
+ },
+ {
+  "id": "python.app-bundle.wheel-fits-the-runtime-abi",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "      *) others+=\" ${name}\" ;;\n",
+  "replace": "      *) printf '%s\\n' \"${wheel}\"; return 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "the GIL runtime would install whichever binary sorts first, the cp314t twin included, and no GIL interpreter imports that"
+ },
+ {
+  "id": "python.app-bundle.foreign-abi-is-no-fallback",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "      none) [ -n \"${others}\" ] || { printf '%s\\n' \"${wheel}\"; return 0; } ;;\n",
+  "replace": "      none) printf '%s\\n' \"${wheel}\"; return 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "a bundle would quietly ship the pure wheel while the binary for its ABI was never built"
+ },
+ {
+  "id": "python.app-bundle.runtime-follows-the-image",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  v=\"$(python3 -c 'import sys; print(\"%d.%d.%d\" % sys.version_info[:3])' 2>/dev/null)\" || v=\"\"\n",
+  "replace": "  v=\"\"\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "the pin runs ahead of the published image during an upgrade (CON90: 3.15.0 against an image on 3.14.8), and a runtime the wheels were not built for installs none of them"
+ },
+ {
+  "id": "python.bundle.image-runtime-default",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "PYTHON_RUNTIME=\"image\"",
+  "replace": "PYTHON_RUNTIME=\"standalone\"",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "the bundle would download python-build-standalone again instead of the interpreter that built the wheels"
+ },
+ {
+  "id": "packaging.python-bundle-license-required",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "app_packaging_validate_project_license \"${LICENSE_FILE}\" || err \"the Python app license is required\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
+  "why": "A missing license must stop before deleting an existing bundle."
+ },
+ {
+  "id": "packaging.python-bundle-license-staging",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "app_packaging_stage_project_license \"${LICENSE_FILE}\" \"${BUNDLE}\" || err \"could not stage the Python app license\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
+  "why": "Every Python app bundle must contain the original project license."
+ },
+ {
+  "id": "package.gpu-host-provider-required",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "*) err 'host GPU runtime requires CUDA or MIGraphX' ;;",
+  "replace": "*) : ;;",
+  "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
+  "why": "host GPU runtime mode cannot be enabled for a CPU bundle"
+ },
+ {
+  "id": "packaging.python-bundle-copies-plugin",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  cp -L \"${plugin_module}\" \"$(ort_python_provider_file \"${site_packages}/onnxruntime/capi\" migraphx)\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
+  "why": "an AMD bundle without the plugin module has no GPU EP at all; the self-test and the package proof must see it beside the core"
+ },
+ {
+  "id": "packaging.python-bundle-stages-plugin-core",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  ort_stage_plugin_core \"${site_packages}/onnxruntime/capi\" || err \"could not stage the chain ORT core the plugin MIGraphX EP links\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
+  "why": "OrchestrANT's AMD inventory stopped on capi/libmigraphx-ep.so -> libonnxruntime.so.1 unresolved (#276)"
+ },
+ {
+  "id": "packaging.python-bundle-closure-library-path",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  closure_args+=(--library-path \"${ort_library_path}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
+  "why": "the closure must take the launchers' library path, or the unpatched module's core reads as unresolved"
+ },
+ {
+  "id": "packaging.python-bundle-loader-library-path",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "if [ -n \"${ort_library_path}\" ]; then loader_args+=(--library-path \"${ort_library_path}\"); fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
+  "why": "the closure and G6 trust the stated path; a launcher without it leaves the module unloadable on a clean host"
+ },
+ {
+  "id": "packaging.python-bundle-census-library-path",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "if [ -n \"${ort_library_path}\" ]; then census_args+=(--library-path \"${ort_library_path}\"); fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
+  "why": "G6 must model the path the launcher hands the loader, or the module's import is UNRESOLVED"
+ },
+ {
+  "id": "packaging.python-bundle-plugin-notices",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "  stage_plugin_ep_notices \"$(ort_amdgpu_ep_root)\" \"${BUNDLE}/licenses/onnxruntime-ep-amdgpu\" || err \"could not stage the plugin MIGraphX EP's licence texts and provenance\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-bundle-license.sh",
+  "why": "a ROCm Python bundle ships the plugin module, so it ships the module's licence texts and provenance"
+ },
+ {
+  "id": "packaging.python-app-bundle-standalone-scrub",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "    python3 -I \"${SCRIPT_DIR}/python-relocate.py\" scrub --tree \"${RUNTIME}\" || err \"could not drop python-build-standalone's build-host run paths\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-relocate.sh",
+  "why": "the standalone runtime must be scrubbed before anything is installed into it"
+ },
+ {
+  "id": "python.app-bundle.launcher-flet-line",
+  "target": "linux/scripts/06-packaging/python-app-bundle.sh",
+  "find": "${gst_env}\n${flet_env}\nexec",
+  "replace": "${gst_env}\nexec",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a builder line the entry check does not expect fails every bundle's preload proof, the drift this suite exists for"
+ }
+]

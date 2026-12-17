@@ -1,0 +1,122 @@
+[
+ {
+  "id": "packaging.python-deb-search-order-direct",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "if uncertain:\n                raise ValueError(f\"unproven earlier ELF search path for {name}: {path}\")",
+  "replace": "if False and uncertain:\n                raise ValueError(f\"unproven earlier ELF search path for {name}: {path}\")",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
+  "why": "an earlier host search path must not be hidden by a later bundled candidate"
+ },
+ {
+  "id": "packaging.python-deb-search-order-environment",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "if environment_candidate and uncertain:",
+  "replace": "if False and environment_candidate and uncertain:",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
+  "why": "legacy RPATH must not be treated as lower priority than a launcher library path"
+ },
+ {
+  "id": "packaging.python-deb-reject-executable-library",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "kind != 3 or not elf.dynamic_segments",
+  "replace": "False or not elf.dynamic_segments",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
+  "why": "an executable named as a shared library aborts the loader rather than satisfying the dependency"
+ },
+ {
+  "id": "packaging.python-deb-reject-pie-library",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "value & 0x08000000",
+  "replace": "value & 0",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
+  "why": "an ET_DYN position-independent executable cannot be loaded as a shared library"
+ },
+ {
+  "id": "packaging.python-deb-startup-soname-binds-host",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "            host = host | {soname for soname in bundled if soname in startup and soname in cache and",
+  "replace": "            host = host | {soname for soname in bundled if False and soname in startup and soname in cache and",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
+  "why": "a plugin's bundled copy must not hide the host zlib that the program mapped at startup"
+ },
+ {
+  "id": "lib.deb-symbols-host-scope-lost",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "            if soname in host:\n                nodes.setdefault(soname, set()).update(wanted)\n",
+  "replace": "            nodes.setdefault(soname, set()).update(wanted)\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k minimums",
+  "why": "an ELF that gets the soname from the bundle must not raise the host package's minimum"
+ },
+ {
+  "id": "lib.deb-symbols-bound-not-emitted",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "        packages.add(f\"{owner} (>= {bound})\" if bound else owner)\n",
+  "replace": "        packages.add(owner)\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
+  "why": "an unversioned Depends is the CON188 failure: dpkg configures, then the loader fails"
+ },
+ {
+  "id": "packaging.python-deb-stated-library-path",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    stated = any(compatible_bundled_elf(directory / name, bundle, path) for directory in launcher_library_dirs(bundle))\n",
+  "replace": "    stated = False\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
+  "why": "the unpatched module's core in capi is bundled, not a host package the DEB must depend on"
+ },
+ {
+  "id": "packaging.python-deb-stated-suffix-parsed",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    suffix = library_suffix + ('${external_library_path}' if external else '')\n",
+  "replace": "    suffix = '${external_library_path}' if external else ''\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
+  "why": "a launcher with a stated library path must still parse, on both glibc paths"
+ },
+ {
+  "id": "lib.deb-depends-gl-package-dropped",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    owners.pop(\"libc6\", None)\n",
+  "replace": "    owners.pop(\"libc6\", None)\n    owners.pop(\"libopengl0\", None)\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k elf",
+  "why": "the GL dispatch libraries stay with the host, so the .deb must declare each of their packages"
+ },
+ {
+  "id": "lib.deb-depends-refs-unwired",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "            refs.setdefault(soname, set()).update(pairs)\n",
+  "replace": "            pass\n",
+  "test": "bash linux/scripts/tests/test-python-deb-depends.sh -k symbols",
+  "why": "the scanner must hand each importer's symbol references to the bound"
+ },
+ {
+  "id": "packaging.deb-entry-blank-stands-for-an-absent-block",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    if lines[start:start + 1] == [\"\"]:",
+  "replace": "    if lines[start:start + 1] == [\"#\"]:",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "the builder writes one blank line for an absent GStreamer or Flet block, so a launcher without either must still pass"
+ },
+ {
+  "id": "packaging.deb-entry-flet-block-accepted",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    (r'export FLET_VIEW_PATH=\"\\$root/[A-Za-z0-9_./-]+\"',",
+  "replace": "    (r'export FLET_VIEW_PATH=\"\\$root/flet\"',",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a flet_client bundle's launchers carry the two Flet exports and must pass"
+ },
+ {
+  "id": "packaging.deb-entry-gst-registry-per-copy",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "/gstreamer-\\$copy\\.bin\"',",
+  "replace": "/gstreamer\\.bin\"',",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a bundle with GStreamer plugins writes the per-copy registry export into every launcher, which must pass"
+ },
+ {
+  "id": "packaging.deb-entry-exec-is-the-last-line",
+  "target": "linux/scripts/06-packaging/python-app-deb-depends.py",
+  "find": "    return end == len(lines) - 1 and re.fullmatch(command, lines[-1]) is not None",
+  "replace": "    return re.fullmatch(command, lines[-1]) is not None",
+  "test": "bash linux/scripts/tests/test-python-app-launchers.sh",
+  "why": "a line between the blocks and exec, such as an LD_PRELOAD export, would pass unseen"
+ }
+]

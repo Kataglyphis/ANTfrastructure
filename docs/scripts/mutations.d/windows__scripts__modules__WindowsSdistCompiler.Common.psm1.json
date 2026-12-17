@@ -1,0 +1,50 @@
+[
+ {
+  "id": "sdist-compiler.msvc-build-passes",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "if ($msvc.Count) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/code-quality/sdist-compiler-mutation.json",
+  "why": "an MSVC-linked sdist is the failure this gate exists for"
+ },
+ {
+  "id": "sdist-compiler.lib-unset",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "LIB = $VsLib; ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/code-quality/sdist-compiler-mutation.json",
+  "why": "lld-link finds an explicit system library only through LIB"
+ },
+ {
+  "id": "sdist-compiler.gate-skipped",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "if ($SitePackages) { Assert-ClangClSdistBuild",
+  "replace": "if ($false) { Assert-ClangClSdistBuild",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/code-quality/sdist-compiler-mutation.json",
+  "why": "a lane that grades nothing cannot notice a bypassed shim"
+ },
+ {
+  "id": "sdist-compiler.empty-line-refused",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "[AllowEmptyString()][string[]]$SyncOutput",
+  "replace": "[string[]]$SyncOutput",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/code-quality/sdist-compiler-mutation.json",
+  "why": "uv's output has empty lines, and a mandatory string array refuses one"
+ },
+ {
+  "id": "sdist-compiler.sdist-shim-target",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "$(if ($Target) { \"--target=$Target \" })",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/test-results/sdist-compiler-mutation.json",
+  "why": "clang-cl without the target builds host objects for an arm64 wheel."
+ },
+ {
+  "id": "sdist-compiler.sdist-shim-cross-needs-lib",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "    if (-not $env:LIB) { throw 'the cross clang-cl shim",
+  "replace": "    if ($false) { throw 'the cross clang-cl shim",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/test-results/sdist-compiler-mutation.json",
+  "why": "without VsDevCmd's target LIB lld-link links the host's libraries or none."
+ }
+]

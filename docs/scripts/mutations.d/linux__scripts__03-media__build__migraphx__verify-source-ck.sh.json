@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.mgx-ck-consumer-header-compare",
+  "target": "linux/scripts/03-media/build/migraphx/verify-source-ck.sh",
+  "find": "cmp -- \"${original_header}\" \"${work}/embedded-header.hpp\"",
+  "replace": ": -- \"${original_header}\" \"${work}/embedded-header.hpp\"",
+  "test": "python3 linux/scripts/tests/migraphx_ck_consumer_tests.py CKConsumerTests.test_transport_retains_selected_raw_failures",
+  "why": "The selected embedded header must exactly match the original source bytes."
+ },
+ {
+  "id": "lib.mgx-ck-consumer-runtime-raw",
+  "target": "linux/scripts/03-media/build/migraphx/verify-source-ck.sh",
+  "find": "\"${work}/build/ck-host-consumer\" \"${work}/embedded-header.hpp\"",
+  "replace": "\"${work}/build/ck-host-consumer\" \"${work}/embedded-header.hpp\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_ck_consumer_tests.py CKConsumerTests.test_transport_retains_selected_raw_failures",
+  "why": "A selected host API failure cannot be replaced with a later comparison status."
+ }
+]

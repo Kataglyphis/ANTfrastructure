@@ -1,0 +1,74 @@
+[
+ {
+  "id": "no-libunwind.libcamera",
+  "target": "linux/scripts/03-media/build/libcamera/build-libcamera.sh",
+  "find": "  -Dlibunwind=disabled\n",
+  "replace": "  -Dlibunwind=auto\n",
+  "test": "bash linux/scripts/tests/test-no-libunwind.sh",
+  "why": "libcamera-base's libunwind.so.8 crashes a process the same way, even under RTLD_LOCAL"
+ },
+ {
+  "id": "lib.meson-dispatch-camera-unconditional",
+  "target": "linux/scripts/03-media/build/libcamera/build-libcamera.sh",
+  "find": "_libcamera_meson_cross() {\n  local -a _lcmc_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_cross_argv[@]}\"\n  append_meson_cross_flags \"${_lcmc_exec_argv[@]}\"\n}\nappend_available_meson_provider append_meson_cross_flags _libcamera_meson_cross MESON_SETUP_ARGS\n\n_libcamera_meson_native_argv=(\"$@\")\n_libcamera_meson_native() {\n  local -a _lcmn_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_native_argv[@]}\"\n  append_meson_native_flags \"${_lcmn_exec_argv[@]}\"\n}\nappend_available_meson_provider append_meson_native_flags _libcamera_meson_native MESON_SETUP_ARGS",
+  "replace": "_libcamera_meson_cross() {\n  local -a _lcmc_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_cross_argv[@]}\"\n  append_meson_cross_flags \"${_lcmc_exec_argv[@]}\"\n}\nappend_available_meson_provider append_meson_cross_flags _libcamera_meson_cross MESON_SETUP_ARGS || true\n\n_libcamera_meson_native_argv=(\"$@\")\n_libcamera_meson_native() {\n  local -a _lcmn_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_native_argv[@]}\"\n  append_meson_native_flags \"${_lcmn_exec_argv[@]}\"\n}\nappend_available_meson_provider append_meson_native_flags _libcamera_meson_native MESON_SETUP_ARGS || true",
+  "test": "bash linux/scripts/tests/test-meson-dispatch.sh",
+  "why": "Dispatch remains unconditional so strict provider failures cannot continue through a conditional wrapper."
+ },
+ {
+  "id": "lib.meson-dispatch-camera-required-api",
+  "target": "linux/scripts/03-media/build/libcamera/build-libcamera.sh",
+  "find": "declare -F append_available_meson_provider >/dev/null || { printf 'ERROR: common.sh does not provide append_available_meson_provider\\n' >&2; exit 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-meson-dispatch.sh",
+  "why": "A missing shared dispatch export must fail explicitly with the caller-specific exit policy, including conditional sourcing."
+ },
+ {
+  "id": "lib.meson-bound-camera-cross-literal",
+  "target": "linux/scripts/03-media/build/libcamera/build-libcamera.sh",
+  "find": "_libcamera_meson_cross() {\n  local -a _lcmc_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_cross_argv[@]}\"\n  append_meson_cross_flags \"${_lcmc_exec_argv[@]}\"\n}",
+  "replace": "_libcamera_meson_cross() {\n  local -a _lcmc_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_cross_argv[@]}\"\n  \"append_meson_cross_flags\" \"${_lcmc_exec_argv[@]}\"\n}",
+  "test": "bash linux/scripts/tests/test-meson-bound-providers.sh",
+  "why": "Provider aliases bind at the original camera source phase without changing command function scope."
+ },
+ {
+  "id": "lib.meson-bound-camera-native-literal",
+  "target": "linux/scripts/03-media/build/libcamera/build-libcamera.sh",
+  "find": "_libcamera_meson_native() {\n  local -a _lcmn_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_native_argv[@]}\"\n  append_meson_native_flags \"${_lcmn_exec_argv[@]}\"\n}",
+  "replace": "_libcamera_meson_native() {\n  local -a _lcmn_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_native_argv[@]}\"\n  \"append_meson_native_flags\" \"${_lcmn_exec_argv[@]}\"\n}",
+  "test": "bash linux/scripts/tests/test-meson-bound-providers.sh",
+  "why": "Provider aliases bind at the original camera source phase without changing command function scope."
+ },
+ {
+  "id": "lib.meson-bound-camera-native-phase",
+  "target": "linux/scripts/03-media/build/libcamera/build-libcamera.sh",
+  "find": "_libcamera_meson_cross() {\n  local -a _lcmc_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_cross_argv[@]}\"\n  append_meson_cross_flags \"${_lcmc_exec_argv[@]}\"\n}\nappend_available_meson_provider append_meson_cross_flags _libcamera_meson_cross MESON_SETUP_ARGS\n\n_libcamera_meson_native_argv=(\"$@\")\n_libcamera_meson_native() {\n  local -a _lcmn_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_native_argv[@]}\"\n  append_meson_native_flags \"${_lcmn_exec_argv[@]}\"\n}",
+  "replace": "_libcamera_meson_native() {\n  local -a _lcmn_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_native_argv[@]}\"\n  append_meson_native_flags \"${_lcmn_exec_argv[@]}\"\n}\n\n_libcamera_meson_cross() {\n  local -a _lcmc_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_cross_argv[@]}\"\n  append_meson_cross_flags \"${_lcmc_exec_argv[@]}\"\n}\nappend_available_meson_provider append_meson_cross_flags _libcamera_meson_cross MESON_SETUP_ARGS\n\n_libcamera_meson_native_argv=(\"$@\")\n",
+  "test": "bash linux/scripts/tests/test-meson-bound-providers.sh",
+  "why": "A cross hook may install the native alias before the second top-level block is parsed."
+ },
+ {
+  "id": "lib.meson-bound-camera-cross-caller-argv",
+  "target": "linux/scripts/03-media/build/libcamera/build-libcamera.sh",
+  "find": "_libcamera_meson_cross() {\n  local -a _lcmc_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_cross_argv[@]}\"\n  append_meson_cross_flags \"${_lcmc_exec_argv[@]}\"\n}",
+  "replace": "_libcamera_meson_cross() {\n  local -a _lcmc_exec_argv=(\"$@\")\n  append_meson_cross_flags \"${_lcmc_exec_argv[@]}\"\n}",
+  "test": "bash linux/scripts/tests/test-meson-bound-providers.sh",
+  "why": "A prefix alias containing literal positional arguments sees the original caller argv while the provider still receives its one exact array-name argument."
+ },
+ {
+  "id": "lib.meson-bound-camera-native-caller-argv",
+  "target": "linux/scripts/03-media/build/libcamera/build-libcamera.sh",
+  "find": "_libcamera_meson_native() {\n  local -a _lcmn_exec_argv=(\"$@\")\n  set -- \"${_libcamera_meson_native_argv[@]}\"\n  append_meson_native_flags \"${_lcmn_exec_argv[@]}\"\n}",
+  "replace": "_libcamera_meson_native() {\n  local -a _lcmn_exec_argv=(\"$@\")\n  append_meson_native_flags \"${_lcmn_exec_argv[@]}\"\n}",
+  "test": "bash linux/scripts/tests/test-meson-bound-providers.sh",
+  "why": "A prefix alias containing literal positional arguments sees the original caller argv while the provider still receives its one exact array-name argument."
+ },
+ {
+  "id": "packaging.libcamera-libdir-lib",
+  "target": "linux/scripts/03-media/build/libcamera/build-libcamera.sh",
+  "find": "  --libdir=lib\n  --buildtype",
+  "replace": "  --buildtype",
+  "test": "bash linux/scripts/tests/test-libcamera-libdir.sh",
+  "why": "native meson installs under lib/<triplet>, outside GST_PLUGIN_PATH and ld.so.conf, so amd64 bundles found no libcamera plugin"
+ }
+]

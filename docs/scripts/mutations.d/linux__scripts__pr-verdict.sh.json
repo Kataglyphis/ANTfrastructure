@@ -1,0 +1,42 @@
+[
+ {
+  "id": "linux-lane.pr-verdict-skipped-is-red",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "'.value.result != \"success\"' || exit 1",
+  "replace": "'.value.result == \"failure\"' || exit 1",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a skipped or cancelled job proved nothing and must not read as a pass"
+ },
+ {
+  "id": "linux-lane.pr-verdict-red-exits",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "'.value.result != \"success\"' || exit 1\n",
+  "replace": "'.value.result != \"success\"' || true\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "an annotation without a failing exit leaves the required check green"
+ },
+ {
+  "id": "linux-lane.pr-verdict-empty-needs",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "type == \"object\" and length > 0",
+  "replace": "type == \"object\"",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a verdict that needs nothing passes on every pull request"
+ },
+ {
+  "id": "linux-lane.pr-verdict-risky-needs-preflight",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "'.preflight.result == \"success\" and .[\"pr-mutations\"]",
+  "replace": "'.[\"pr-mutations\"]",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a preflight dropped from needs has no entry to be red, so a risky pull request passes without it"
+ },
+ {
+  "id": "linux-lane.pr-verdict-unknown-scope-risky",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "  [ \"${rc}\" = 1 ] && return 1\n",
+  "replace": "  [ \"${rc}\" != 0 ] && return 1\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a verdict that cannot diff the base must hold the risky rule, not waive it"
+ }
+]

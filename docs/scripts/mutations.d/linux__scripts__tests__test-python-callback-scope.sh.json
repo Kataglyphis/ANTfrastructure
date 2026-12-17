@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.python-callback-fixture-partial-status",
+  "target": "linux/scripts/tests/test-python-callback-scope.sh",
+  "find": "t_source_functions \"$COLLECTOR\" cross_collect_python_dev_paths\ncross_target_python_custom_field() { printf custom-partial; return 7; }",
+  "replace": "t_source_functions \"$COLLECTOR\" cross_collect_python_dev_paths\ncross_target_python_custom_field() { printf custom-partial; return 0; }",
+  "test": "bash linux/scripts/tests/test-python-callback-scope.sh",
+  "why": "The independent literal fake-provider contract requires failed partial output before the collector dynamically resolves the same provider."
+ }
+]

@@ -1,0 +1,98 @@
+[
+ {
+  "id": "host.reclaim-windows-floor-met-touches-nothing",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if drive_has_floor \"${WINDOWS_DRIVE}\" \"${WINDOWS_MIN_FREE_GB}\"; then\n    say",
+  "replace": "  if false; then\n    say",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "above the floor every Windows step costs a cold cache for no reason"
+ },
+ {
+  "id": "host.reclaim-windows-skips-while-a-build-runs",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if [ -n \"${busy}\" ]; then\n    wsay \"SKIPPED the Windows step",
+  "replace": "  if false; then\n    wsay \"SKIPPED the Windows step",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a prune under a running Windows build takes the layers it uses"
+ },
+ {
+  "id": "host.reclaim-windows-running-container-is-busy",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if [ -n \"${running}\" ]; then printf 'a Windows container is running",
+  "replace": "  if false; then printf 'a Windows container is running",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "the persistent build container stays up between builds, so a running one may be building"
+ },
+ {
+  "id": "host.reclaim-windows-client-process-is-busy",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if [ -n \"${clients}\" ]; then printf 'a container client runs on Windows",
+  "replace": "  if false; then printf 'a container client runs on Windows",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a docker.exe or buildctl.exe process is a build or pull in flight"
+ },
+ {
+  "id": "host.reclaim-windows-unknown-processes-are-busy",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "|| { printf 'tasklist.exe failed'; return 0; }",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a process check that cannot answer must not read as no build"
+ },
+ {
+  "id": "host.reclaim-windows-engine-must-run-windows",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "    windows) WINDOWS_DOCKER=1 ;;",
+  "replace": "    *) WINDOWS_DOCKER=1 ;;",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "an engine for Linux containers or none at all is not the Windows store this step frees"
+ },
+ {
+  "id": "host.reclaim-windows-user-scope-only",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "-File \"${script}\" -UserScopeOnly",
+  "replace": "-File \"${script}\"",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "unelevated, the full allowlist reaches stores and Windows temp it cannot or must not touch"
+ },
+ {
+  "id": "host.reclaim-windows-dry-run-reports-only",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  [ \"${DRY}\" = 1 ] || args+=(-Apply)",
+  "replace": "  args+=(-Apply)",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a dry run must not let Clear-DiskSpace.ps1 delete"
+ },
+ {
+  "id": "host.reclaim-windows-dry-run-prunes-nothing",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if [ \"${DRY}\" = 1 ]; then wsay \"would run: docker.exe $*\"; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a dry run must not remove images"
+ },
+ {
+  "id": "host.reclaim-windows-stops-at-the-floor",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if windows_floor_reached; then wsay \"floor met; stopping before the Windows container cache\"; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "past the floor each later step costs a rebuild or a pull"
+ },
+ {
+  "id": "host.reclaim-windows-images-last",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if windows_floor_reached; then wsay \"floor met; stopping before unused Windows images\"; return 0; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "tagged images cost a pull, so they go only when the cache was not enough"
+ },
+ {
+  "id": "host.reclaim-windows-still-below-fails",
+  "target": "linux/host-config/reclaim-windows-space.sh",
+  "find": "  if [ \"${WINDOWS_SHORT}\" = 1 ]; then printf 3;",
+  "replace": "  if [ \"${WINDOWS_SHORT}\" = 1 ]; then printf 0;",
+  "test": "bash linux/scripts/tests/test-reclaim-windows-space.sh",
+  "why": "a timer that cannot reach the Windows floor must show as failed"
+ }
+]

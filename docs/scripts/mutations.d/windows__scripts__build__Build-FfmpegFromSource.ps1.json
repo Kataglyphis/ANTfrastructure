@@ -1,0 +1,106 @@
+[
+ {
+  "id": "windows-lane.ffmpeg-pin-tarball-unchecked",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "        Assert-FfmpegTarballStream -Path $tarballPath -Expected $Sha256 -Tag $FfmpegVersion\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Artifact.Tests.ps1 -ResultFile logs/code-quality/ffmpeg-pin-mutation.json",
+  "why": "the pinned tag extracted unhashed is an unverified download that still looks pinned"
+ },
+ {
+  "id": "windows-lane.ffmpeg-pin-file-hash",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "HashData($stream)",
+  "replace": "HashData($file)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Artifact.Tests.ps1 -ResultFile logs/code-quality/ffmpeg-pin-mutation.json",
+  "why": "GitHub may re-gzip the same tar, so only the stream hash is stable"
+ },
+ {
+  "id": "windows-lane.ffmpeg-pin-shape-unchecked",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "if ($Expected -cnotmatch '^[0-9a-f]{64}$') {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.Artifact.Tests.ps1 -ResultFile logs/code-quality/ffmpeg-pin-mutation.json",
+  "why": "an empty pin must name the missing versions.env key, not read as a corrupt archive"
+ },
+ {
+  "id": "sccache.pyav-clang-target",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": ", $(if ($TargetTriple) { \"--target=$TargetTriple\" })",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "An arm64 PyAV object needs the target as an argument, so sccache keys it apart from amd64's."
+ },
+ {
+  "id": "sccache.pyav-clang-sccache",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "$(if ($Sccache) { $Sccache.Source }), ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "PyAV must compile through sccache when a remote backend exists."
+ },
+ {
+  "id": "sccache.pyav-shims-first",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "PATH = \"$ShimDir;$env:PATH\"",
+  "replace": "PATH = \"$env:PATH;$ShimDir\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "The shims must win setuptools' PATH lookup for cl, link and lib."
+ },
+ {
+  "id": "sccache.pyav-rich-gate-twin",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))\n        Assert-LldLinkedModule -Label 'PyAV' -BuildDir (Join-Path $pyavDir 'build')",
+  "replace": "                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "The free-threaded twin's modules must be graded too."
+ },
+ {
+  "id": "sccache.pyav-sdk-env",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "DISTUTILS_USE_SDK = '1'; MSSdk = '1' }",
+  "replace": "MSSdk = '1' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "Without DISTUTILS_USE_SDK setuptools asks vswhere for cl.exe and bypasses the shim."
+ },
+ {
+  "id": "sccache.pyav-scope",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "Invoke-WithProcessEnvironment -Environment $pyavCompilerEnv -ScriptBlock {",
+  "replace": "& {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "Both PyAV wheels must build inside the shim environment."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-llvm-lib",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "-CommandLine \"llvm-lib.exe /nologo /machine:$Machine",
+  "replace": "-CommandLine \"lib.exe /nologo /machine:$Machine",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "MSVC's lib.exe is the tool clang-cl everywhere removes."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-library-line",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "[string[]](@(\"LIBRARY $dll\") + @(",
+  "replace": "[string[]](@(",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "llvm-lib has no /name, so without the LIBRARY line the import library names no DLL."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-named-check",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "    if (-not $named) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "an import library that names no DLL links and then fails to load."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-wired",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "                New-FfmpegImportLib -DefPath $defFile.FullName -LibPath $libPath -Machine (Get-LibMachineArg -Arch $ffTargetArch)\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "unwired, a missing import library stays missing."
+ }
+]

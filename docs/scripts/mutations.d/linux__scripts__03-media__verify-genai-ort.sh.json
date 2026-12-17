@@ -1,0 +1,98 @@
+[
+ {
+  "id": "ort-chain.genai-home-missing",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "      echo \"${cache} has no ORT_HOME, so ortlib.cmake fetched its own ONNX Runtime\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "a cache without ORT_HOME means ortlib.cmake took its NuGet download branch"
+ },
+ {
+  "id": "ort-chain.genai-home-root",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "if [ \"${ok}\" != 1 ]; then echo",
+  "replace": "if false; then echo",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "an ORT_HOME outside the chain roots must fail"
+ },
+ {
+  "id": "ort-chain.genai-no-cache",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "if [ \"${have_cache}\" != 1 ]; then echo",
+  "replace": "if false; then echo",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "a tree with no top-level CMakeCache.txt proves nothing"
+ },
+ {
+  "id": "ort-chain.genai-cache-depth",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "-mindepth 3 -maxdepth 3 -name CMakeCache.txt",
+  "replace": "-name CMakeCache.txt",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "FetchContent sub-build caches carry no ORT_HOME; only build/<platform>/<config> is GenAI's"
+ },
+ {
+  "id": "ort-chain.genai-fetchcontent-dir",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "-prune -printf 'FetchContent populated ONNX Runtime content at %p\\n'",
+  "replace": "-prune -printf ''",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "an ortlib-*/onnxruntime-* FetchContent dir is a fetched ORT"
+ },
+ {
+  "id": "ort-chain.genai-archive",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "        echo \"an ONNX Runtime archive sits in the tree: ${f}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "an ORT archive in the tree is a download"
+ },
+ {
+  "id": "ort-chain.genai-anchor",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "[ -n \"${GENAI_ORT_CHAIN_SHA[${f}]:-}\" ] || echo \"no chain",
+  "replace": "true || echo \"no chain",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "an empty chain must fail, not pass the byte rule vacuously"
+ },
+ {
+  "id": "ort-chain.genai-artifacts-no-tree",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "    return 1\n  fi\n  echo \"GENAI-ORT SKIP",
+  "replace": "    return 0\n  fi\n  echo \"GENAI-ORT SKIP",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "GenAI artifacts with no build tree cannot be proven"
+ },
+ {
+  "id": "ort-chain.genai-findings-fail",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "    return 1\n  fi\n  echo \"GENAI-ORT OK",
+  "replace": "    return 0\n  fi\n  echo \"GENAI-ORT OK",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "any finding must fail the RUN"
+ },
+ {
+  "id": "ort-chain.g2-genai-called",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "  _genai_ort_g2 \"${src}\" \"${out}\" \"${roots[@]}\"",
+  "replace": "  : \"${src}\" \"${out}\" \"${roots[@]}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "the GenAI verify step runs G2 once its own gate passed"
+ },
+ {
+  "id": "ort-chain.g2-genai-log-passed",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "--tree \"${src}\" --log \"${src}/build/genai-build.log\" \"${g2[@]}\"",
+  "replace": "--tree \"${src}\" \"${g2[@]}\"",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "GenAI's G2 call reads the build log 60-build-genai.sh tees"
+ },
+ {
+  "id": "lib.ort-fetchcontent-genai-wildcard",
+  "target": "linux/scripts/03-media/verify-genai-ort.sh",
+  "find": "_ortg_fetchcontent_directory_names fetched_directory_names 'ortlib-*'",
+  "replace": "_ortg_fetchcontent_directory_names fetched_directory_names ortlib-src",
+  "test": "bash linux/scripts/tests/test-ort-fetchcontent-directories.sh",
+  "why": "GenAI retains its broader ortlib wildcard beneath _deps while provenance remains exact."
+ }
+]

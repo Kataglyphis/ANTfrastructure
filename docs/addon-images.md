@@ -62,7 +62,7 @@ Each add-on Dockerfile names its plan with `LABEL org.kataglyphis.build-script-c
 - a sibling file the script names is not mounted or copied beside it;
 - a RUN sets a variable to an `/opt/scripts` path, runs a script from there or from a path nothing mounts, or a script sources one there.
 
-`test-addon-script-closure.sh` holds its cases, and the `addon-closure.*` recipes in `docs/scripts/mutations.json` break each rule.
+`test-addon-script-closure.sh` holds its cases, and the `addon-closure.*` recipes in `docs/scripts/mutations.d/` break each rule.
 
 It does not cover:
 

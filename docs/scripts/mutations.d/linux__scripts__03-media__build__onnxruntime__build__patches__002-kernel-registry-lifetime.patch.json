@@ -1,0 +1,50 @@
+[
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-registry-owner",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/002-kernel-registry-lifetime.patch",
+  "find": "+    mutable Ort::KernelRegistry kernel_registry_{nullptr};",
+  "replace": "+    mutable OrtKernelRegistry* kernel_registry_{};",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "the cached registry needs its releasing owner"
+ },
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-registry-lock",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/002-kernel-registry-lifetime.patch",
+  "find": "+        const std::lock_guard lock{kernel_registry_mutex_};",
+  "replace": "+        (void)kernel_registry_mutex_;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "parallel registry creation must remain synchronized"
+ },
+ {
+  "id": "lib.migraphx-registry-owned-cache",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/002-kernel-registry-lifetime.patch",
+  "find": "+    mutable Ort::KernelRegistry kernel_registry_{nullptr};",
+  "replace": "+    mutable OrtKernelRegistry* kernel_registry_{nullptr};",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-factory.sh",
+  "why": "The registry must remain owned while its returned pointer is used and release at factory teardown."
+ },
+ {
+  "id": "lib.migraphx-registry-creation-lock",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/002-kernel-registry-lifetime.patch",
+  "find": "+        const std::lock_guard lock{kernel_registry_mutex_};",
+  "replace": "+        (void)kernel_registry_mutex_;",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-factory.sh",
+  "why": "Concurrent session creation must create exactly one cached registry."
+ },
+ {
+  "id": "lib.migraphx-registry-creation-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/002-kernel-registry-lifetime.patch",
+  "find": "+            RETURN_IF_ERROR(CreateKernelRegistry(ep_name, data_transfer_.get(), created));",
+  "replace": "+            (void)CreateKernelRegistry(ep_name, data_transfer_.get(), created);",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-factory.sh",
+  "why": "A failed creation retains its status and leaves the cache available for retry."
+ },
+ {
+  "id": "lib.migraphx-registry-destruction-order",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/002-kernel-registry-lifetime.patch",
+  "find": "     std::unique_ptr<hip::DataTransfer> data_transfer_;\n+    mutable std::mutex kernel_registry_mutex_;\n+    mutable Ort::KernelRegistry kernel_registry_{nullptr};",
+  "replace": "+    mutable Ort::KernelRegistry kernel_registry_{nullptr};\n     std::unique_ptr<hip::DataTransfer> data_transfer_;\n+    mutable std::mutex kernel_registry_mutex_;",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-factory.sh",
+  "why": "Kernel state remains alive while its registry is released."
+ }
+]

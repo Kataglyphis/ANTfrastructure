@@ -1,0 +1,58 @@
+[
+ {
+  "id": "pkg-names.unguarded-is-a-verdict",
+  "target": "linux/scripts/verify_package_names.py",
+  "find": "        return False, \"\"",
+  "replace": "        return True, \"\"",
+  "test": "bash linux/scripts/tests/test-package-names.sh",
+  "why": "if every call site reads guarded the gate can never FAIL at all; UNGUARDED IS the verdict -- it is the four-hours-in stage kill this gate exists to catch"
+ },
+ {
+  "id": "pkg-names.guard-precedence",
+  "target": "linux/scripts/verify_package_names.py",
+  "find": "    if block_guard:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-package-names.sh",
+  "why": "an install under an enclosing apt probe is guarded BY that probe, not by a condition of its own; lose the arm and the WARN names the wrong reason, pointing a reader at the wrong fix"
+ },
+ {
+  "id": "pkg-names.array-must-be-handed-over",
+  "target": "linux/scripts/verify_package_names.py",
+  "find": "    return {m.group(1) for m in ARRAY_REF_RE.finditer(text)}",
+  "replace": "    return set()",
+  "test": "bash linux/scripts/tests/test-package-names.sh",
+  "why": "an array counts as a request only when its file hands it to an installer; with no references every array-declared package silently leaves the scan and the gate reads green over names it never checked"
+ },
+ {
+  "id": "pkg-names.array-body-spans-lines",
+  "target": "linux/scripts/verify_package_names.py",
+  "find": "            if cut >= 0:",
+  "replace": "            if True:",
+  "test": "bash linux/scripts/tests/test-package-names.sh",
+  "why": "a NAME=( ... ) body spanning lines is the common shape in install-deps.sh; ending it on the first line reads one package and drops the rest of the list"
+ },
+ {
+  "id": "pkg-names.append-helper-destination",
+  "target": "linux/scripts/verify_package_names.py",
+  "find": "        args = args.strip().split(\" \", 1)[1] if \" \" in args.strip() else \"\"",
+  "replace": "        args = args",
+  "test": "bash linux/scripts/tests/test-package-names.sh",
+  "why": "append_unique_packages' first argument is the DESTINATION array, not a package; keep it and the gate demands a distro package by that name and fails on a name that was never requested"
+ },
+ {
+  "id": "pkg-names.cpython-dev-table",
+  "target": "linux/scripts/verify_package_names.py",
+  "find": "             if rel.endswith(\"01-core/cpython-dev-packages.sh\") else [])",
+  "replace": "             if False else [])",
+  "test": "bash linux/scripts/tests/test-package-names.sh",
+  "why": "the CPython dev-package table is a request shape no installer call site names; skip it and every package that decides which CPython extension modules build is never checked at all"
+ },
+ {
+  "id": "pkg-names.quoted-name-is-not-a-call",
+  "target": "linux/scripts/verify_package_names.py",
+  "find": "            if in_quotes(spans, m.start()):",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-package-names.sh",
+  "why": "an installer name inside a string is prose, not a call site; counting it invents requests out of echo text -- the exact MUST_NOT_FIND decoy shape the extractor self-check was built around"
+ }
+]

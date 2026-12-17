@@ -1,0 +1,10 @@
+[
+ {
+  "id": "windows-lane.qnn-fixture-committed-identity",
+  "target": "windows/scripts/tests/WindowsHarness.GitFixtures.psm1",
+  "find": "    if ($PassThru) { Invoke-TestGitCommand -Path $Path -ArgumentList @('rev-parse', 'HEAD') }",
+  "replace": "    if ($false) { }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Harness.GitFixtures.Tests.ps1",
+  "why": "Optional Git fixture commit results preserve the full actual identity while the default stays silent."
+ }
+]

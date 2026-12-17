@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.proof-native-runtime-distinct-profiles",
+  "target": "linux/scripts/audit-native-plugin-runtime.py",
+  "find": "profile.parent == directory.resolve() and profile not in profiles",
+  "replace": "profile.parent == directory.resolve()",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "two reported GPU sessions need distinct original profiles"
+ }
+]

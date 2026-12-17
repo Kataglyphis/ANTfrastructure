@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.mgx-ck-consumer-sdk-precedence",
+  "target": "linux/scripts/03-media/build/migraphx/check-source-sdk.sh",
+  "find": "prefix_path=\"${MIGRAPHX_DEPS_PREFIX};${prefix_path}\"",
+  "replace": "prefix_path=\"${prefix_path}\"",
+  "test": "python3 linux/scripts/tests/migraphx_sdk_closure_tests.py MigraphxSDKClosureTests.test_supplied_development_prefix_precedes_image_sdk_paths",
+  "why": "A genuine supplied development prefix precedes existing image SDK paths without losing the default list."
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.uv-image-unlocked-install",
+  "target": "linux/scripts/01-core/verify-uv-image-plan.py",
+  "find": "        if version not in allowed.get(key(name), set()):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-uv-image-overlay.sh",
+  "why": "a pip plan must not install a package or version absent from the uv lock"
+ },
+ {
+  "id": "lib.uv-image-image-version",
+  "target": "linux/scripts/01-core/verify-uv-image-plan.py",
+  "find": "        if name in image and Version(image[name]) != Version(specs[0].version):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-uv-image-overlay.sh",
+  "why": "an omitted image distribution must match the active uv lock version exactly"
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.g2-plugin-ep-binary-consumer",
+  "target": "windows/scripts/modules/WindowsOrtProvenance.Build.psm1",
+  "find": "(?:_(?!genai|extensions|ep_)[a-z0-9_]+)?",
+  "replace": "(?:_(?!genai|extensions)[a-z0-9_]+)?",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "the TensorRT plugin's own onnxruntime_ep_tensorrt.dll would read as an ORT the chain does not build, and its G2 gate would always fail"
+ },
+ {
+  "id": "lib.g2-plugin-ep-csharp-consumer",
+  "target": "windows/scripts/modules/WindowsOrtProvenance.Build.psm1",
+  "find": "microsoft\\.ml\\.onnxruntime(?!genai|\\.ep\\.)[a-z0-9.]*",
+  "replace": "microsoft\\.ml\\.onnxruntime(?!genai)[a-z0-9.]*",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "the plugin's C# package directory (Microsoft.ML.OnnxRuntime.EP.TensorRT) would read as a fetched NuGet ORT"
+ }
+]

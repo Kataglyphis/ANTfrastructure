@@ -1,0 +1,186 @@
+[
+ {
+  "id": "linux-lane.arches-default-keeps-both-rows",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "        default: x64 arm64",
+  "replace": "        default: x64",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "every caller written before the input would silently lose its arm64 row and stay green"
+ },
+ {
+  "id": "linux-lane.unknown-arch-fails",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "              *) echo \"::error::arches: unknown arch '${arch}' (known: x64 arm64 riscv64)\"; exit 1 ;;",
+  "replace": "              *) continue ;;",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "a typo like `x64 arn64` would run one row instead of two and report green"
+ },
+ {
+  "id": "linux-lane.repeated-arch-fails",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "              *\" ${arch} \"*) echo \"::error::arches: '${arch}' is listed twice\"; exit 1 ;;",
+  "replace": "              *\" ${arch} \"*) : ;;",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "two identical rows upload artifacts under the same name and fail half-way through the run, far from the input that caused it"
+ },
+ {
+  "id": "linux-lane.empty-arches-fails",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "          if [ -z \"${rows}\" ]; then",
+  "replace": "          if false; then",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "an empty list must be refused by the plan job, not handed to GitHub as an empty matrix"
+ },
+ {
+  "id": "linux-lane.arm-row-keeps-its-runner",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "row='{\"runs_on\":\"ubuntu-26.04-arm\",",
+  "replace": "row='{\"runs_on\":\"ubuntu-latest\",",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "the runner labels sit in a run: block the workflow-convention gate cannot read; a moving or wrong label there would pass every YAML gate"
+ },
+ {
+  "id": "linux-lane.build-reads-the-plan",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "    needs: plan\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "without needs: plan the build job cannot read the plan's output and its matrix evaluates to nothing"
+ },
+ {
+  "id": "linux-lane.multi-line-arches-keep-every-row",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "read -r -d '' -a want <<< \"${ARCHES}\" || true",
+  "replace": "read -r -a want <<< \"${ARCHES}\"",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "a caller that writes arches as a block scalar would get its first line's rows only, and the lane would stay green"
+ },
+ {
+  "id": "linux-lane.riscv64-packaging-stays-opt-in",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "      - name: Packaging application\n        if: matrix.arch != 'riscv64' || inputs.package-emulated\n",
+  "replace": "      - name: Packaging application\n        if: matrix.arch != 'riscv64'\n",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "the emulated row would lose its arch-specific wheel again, silently, because the caller's opt-in went nowhere"
+ },
+ {
+  "id": "linux-lane.riscv64-packaging-crosses",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "            ${{ matrix.arch == 'riscv64' && inputs.package-emulated && '-e PACKAGING_CROSS_TARGET=riscv64' || '' }}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "without the cross target the riscv64 wheel is built on the emulated image again, where a Cython unit hung four hours"
+ },
+ {
+  "id": "linux-lane.riscv64-packaging-syncs-the-limited-extras",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "            -e SYNC_EXTRAS=${{ matrix.arch == 'riscv64' && inputs.test-extras || '' }}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "the emulated packaging leg would silently sync all extras again and time out"
+ },
+ {
+  "id": "linux-lane.riscv64-steps-share-the-uv-cache",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "            -e SYNC_EXTRAS=${{ inputs.test-extras }}\n            ${{ matrix.arch == 'riscv64' && inputs.package-emulated && '-e UV_CACHE_DIR=/workspace/.uv-cache' || '' }}\n",
+  "replace": "            -e SYNC_EXTRAS=${{ inputs.test-extras }}\n",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "the packaging leg would rebuild the test leg's source builds from a cold cache"
+ },
+ {
+  "id": "python.lane-coverage-floor-forwarded",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "-e PYTHON_COVERAGE_MIN=${{ inputs.coverage-min }}",
+  "replace": "-e PYTHON_COVERAGE_MIN=0",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "The declared minimum coverage input must reach the test driver, not remain a dead workflow option."
+ },
+ {
+  "id": "python-ci.gpu-attempt-package-name",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "unverified-gpu-{0}-packages-linux-{1}-attempt-{2}",
+  "replace": "unverified-gpu-{0}-packages-linux-{1}",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "an attempt-scoped package must not reuse the previous attempt's name"
+ },
+ {
+  "id": "python-ci.gpu-scope-package-name",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "unverified-gpu-{0}-packages-linux-{1}-attempt-{2}{3}",
+  "replace": "unverified-gpu-{0}-packages-linux-{1}-attempt-{2}",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "overlapping scoped calls must not upload the same package name"
+ },
+ {
+  "id": "python-ci.gpu-scope-report-name",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "unverified-gpu-{0}-test-reports-{1}-attempt-{2}{3}",
+  "replace": "unverified-gpu-{0}-test-reports-{1}-attempt-{2}",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "always-uploaded reports must use the validated invocation scope"
+ },
+ {
+  "id": "python-ci.gpu-scope-validator",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "          python3 -I \"$helper\"\n",
+  "replace": "          true\n",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "nondefault scopes must be validated before package and report uploads"
+ },
+ {
+  "id": "python-ci.gpu-scope-case-sensitive-default",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "if: ${{ steps.rows.outputs.scope-required == 'true' }}\n        id: scope\n",
+  "replace": "if: ${{ inputs.gpu-invocation-scope != 'default' }}\n        id: scope\n",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "case-insensitive Actions comparisons must not skip scope validation for uppercase DEFAULT"
+ },
+ {
+  "id": "python-ci.gpu-attempt-immutable-upload",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "overwrite: ${{ inputs.host-gpu-runtime && !inputs.gpu-attempt-artifacts }}\n          path: logs/test-results/",
+  "replace": "overwrite: ${{ inputs.host-gpu-runtime }}\n          path: logs/test-results/",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "an attempt-scoped upload must not replace the previous artifact"
+ },
+ {
+  "id": "python-ci.gpu-attempt-opt-in-guard",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "[ \"${GPU_ATTEMPT_ARTIFACTS:-false}\" = true ] && [ \"${HOST_GPU_RUNTIME:-false}\" != true ]",
+  "replace": "[ \"${GPU_ATTEMPT_ARTIFACTS:-false}\" = true ] && [ \"${HOST_GPU_RUNTIME:-false}\" = true ]",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "attempt-scoped GPU uploads cannot silently be selected for a CPU build"
+ },
+ {
+  "id": "python.ci-tests-bench-no-switch",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "            -e FREE_THREADED_SYNC_EXTRAS=${{ inputs.free-threaded-extras }}\n",
+  "replace": "            -e PYTHON_BENCH_GATE=0\n            -e FREE_THREADED_SYNC_EXTRAS=${{ inputs.free-threaded-extras }}\n",
+  "test": "bash linux/scripts/tests/test-python-ci-bench.sh",
+  "why": "no caller may turn the benchmark gate off again; an older pinned ci_tests.sh would honour it"
+ },
+ {
+  "id": "python.lane-coverage-extra-forwarded",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "-e PYTHON_COVERAGE_EXTRA=${{ inputs.coverage-extra }}",
+  "replace": "-e PYTHON_COVERAGE_EXTRA=",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "The declared extra trees must reach the test driver, or a consumer's benchmarks/ floor is a dead option."
+ },
+ {
+  "find": "        type: number\n        default: 0\n",
+  "replace": "        type: number\n        default: 90\n",
+  "test": "python3 linux/scripts/tests/artifact_retention_tests.py RetentionTests.test_reusable_lanes_take_an_override_that_defaults_to_the_ref_policy",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "id": "python-ci.retention-input-default-by-ref",
+  "why": "a nonzero default would bypass the by-ref policy for every consumer that calls the lane at @develop"
+ },
+ {
+  "id": "linux-lane.ci-tests-step-in-the-image",
+  "target": ".github/workflows/python-ci-linux.yml",
+  "find": "        id: tests\n        uses: Kataglyphis/ANTfrastructure/.github/actions/run-in-linux-container@develop\n",
+  "replace": "        id: tests\n        run: bash scripts/linux/ci_tests.sh\n",
+  "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
+  "why": "an entry script on the bare runner has neither the image nor the marker, and the consumer refuses it"
+ }
+]

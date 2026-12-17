@@ -1,0 +1,184 @@
+[
+ {
+  "id": "rust.web-lane-switch-forwarded",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "_VERSION_BUILD_ARG_VARS+=(WEB_LANE_TOOLS_SOURCE WEB_LANE_TOOLS_CACHE WEB_LANE_TOOLS_CROSS_ARCHES)",
+  "replace": "_VERSION_BUILD_ARG_VARS+=()",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "an exported WEB_LANE_TOOLS_SOURCE=native must reach BuildKit, or the owner's native switch is a no-op"
+ },
+ {
+  "id": "hailo.forwarded",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "_VERSION_BUILD_ARG_VARS+=(HAILO_NESTED_CACHE HAILO_PYHAILORT_IPO)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "an exported switch reaches the wrapper build only through the forwarded set"
+ },
+ {
+  "id": "lib.cross-cli-raw-targets",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  _oct_targets=\"$1\"",
+  "replace": "  _oct_targets=\"${1%%,*}\"",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "The common callback preserves complete raw cross-target values, including commas, spaces, newlines and literal shell text."
+ },
+ {
+  "id": "lib.cross-cli-consumed-target-value",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "orchestrator_set_cross_targets() {\n  local -n _oct_targets=CROSS_TARGETS\n  _oct_targets=\"$1\"\n  _OARG_SHIFT=2\n}",
+  "replace": "orchestrator_set_cross_targets() {\n  local -n _oct_targets=CROSS_TARGETS\n  _oct_targets=\"$1\"\n  _OARG_SHIFT=1\n}",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Both callbacks consume the option and its value while retaining dynamic caller locals."
+ },
+ {
+  "id": "lib.runtime-push-selector-artifact-rejects-images-only",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "    --push-images) [ \"$mode\" = manifest ] || return 1 ;;",
+  "replace": "    --push-images) : ;;",
+  "test": "bash linux/scripts/tests/test-runtime-push-selectors.sh",
+  "timeout": 60,
+  "why": "Artifacts must reject the manifest-only images selector without materializing any push fields."
+ },
+ {
+  "id": "lib.runtime-push-selector-images-only-keeps-manifest",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  if [ \"$mode\" = manifest ] && [ \"$flag\" != --push-images ]; then",
+  "replace": "  if [ \"$mode\" = manifest ]; then",
+  "test": "bash linux/scripts/tests/test-runtime-push-selectors.sh",
+  "timeout": 60,
+  "why": "Images-only must retain the existing or unset manifest selector."
+ },
+ {
+  "id": "lib.runtime-push-selector-intermediates-only-for-all",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  if [ \"$flag\" = --push-all ]; then _orp_intermediates=1; fi",
+  "replace": "  if [ -n \"$flag\" ]; then _orp_intermediates=1; fi",
+  "test": "bash linux/scripts/tests/test-runtime-push-selectors.sh",
+  "timeout": 60,
+  "why": "Ordinary push selectors must preserve existing or unset intermediate policy."
+ },
+ {
+  "id": "lib.runtime-push-selector-assignment-order",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  _orp_images=1\n  if [ \"$mode\" = manifest ] && [ \"$flag\" != --push-images ]; then\n    local -n _orp_manifest=PUSH_MANIFEST\n    _orp_manifest=1\n  fi",
+  "replace": "  if [ \"$mode\" = manifest ] && [ \"$flag\" != --push-images ]; then\n    local -n _orp_manifest=PUSH_MANIFEST\n    _orp_manifest=1\n  fi\n  _orp_images=1",
+  "test": "bash linux/scripts/tests/test-runtime-push-selectors.sh",
+  "timeout": 60,
+  "why": "Manifest push retains images-before-manifest assignment order in caller dynamic scope."
+ },
+ {
+  "id": "lib.runtime-push-selector-consumed-one",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  _orp_shift=1",
+  "replace": "  _orp_shift=2",
+  "test": "bash linux/scripts/tests/test-runtime-push-selectors.sh",
+  "timeout": 60,
+  "why": "A recognized push selector consumes exactly one argument; a wrong shift must fail the callback fixture without looping."
+ },
+ {
+  "id": "lib.runtime-push-selector-unknown-is-inert",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "    --push-images) [ \"$mode\" = manifest ] || return 1 ;;\n    *) return 1 ;;",
+  "replace": "    --push-images) [ \"$mode\" = manifest ] || return 1 ;;\n    *) PUSH_IMAGES=1; return 1 ;;",
+  "test": "bash linux/scripts/tests/test-runtime-push-selectors.sh",
+  "timeout": 60,
+  "why": "Unknown options must preserve all fields and the preexisting consumed count, including unset state."
+ },
+ {
+  "id": "lib.log-dir-raw-value",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "orchestrator_consume_log_dir() {\n  LOG_DIR=\"$2\"\n  _OARG_SHIFT=2\n}",
+  "replace": "orchestrator_consume_log_dir() {\n  LOG_DIR=\"$1\"\n  _OARG_SHIFT=2\n}",
+  "test": "bash linux/scripts/tests/test-log-dir-consumer.sh",
+  "why": "The handler value is the second raw argument, including empty strings and newlines."
+ },
+ {
+  "id": "lib.log-dir-consumption",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "orchestrator_consume_log_dir() {\n  LOG_DIR=\"$2\"\n  _OARG_SHIFT=2\n}",
+  "replace": "orchestrator_consume_log_dir() {\n  LOG_DIR=\"$2\"\n  _OARG_SHIFT=1\n}",
+  "test": "bash linux/scripts/tests/test-log-dir-consumer.sh",
+  "why": "The log-directory flag consumes its value as well as the flag."
+ },
+ {
+  "id": "lib.log-dir-assignment-order",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "orchestrator_consume_log_dir() {\n  LOG_DIR=\"$2\"\n  _OARG_SHIFT=2\n}",
+  "replace": "orchestrator_consume_log_dir() {\n  _OARG_SHIFT=2\n  LOG_DIR=\"$2\"\n}",
+  "test": "bash linux/scripts/tests/test-log-dir-consumer.sh",
+  "why": "Readonly destinations and aliased shift state preserve assignment order."
+ },
+ {
+  "id": "chain-status.resource-monitor-phase-marks-the-step",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  runtime_step_mark index \"$1\" on\n  \"${@:2}\"\n",
+  "replace": "  \"${@:2}\"\n",
+  "test": "bash linux/scripts/tests/test-resource-monitor.sh",
+  "why": "a whole-lane phase without its marker is the stage=? sample this exists to end"
+ },
+ {
+  "id": "chain-status.resource-monitor-phase-drops-its-marker",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  set -- \"$?\" \"$1\"\n  runtime_step_mark index \"$2\" off\n",
+  "replace": "  set -- \"$?\" \"$1\"\n",
+  "test": "bash linux/scripts/tests/test-resource-monitor.sh",
+  "why": "a marker left behind names every later peak after a phase that has ended"
+ },
+ {
+  "id": "chain-status.resource-monitor-phase-returns-its-status",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  runtime_step_mark index \"$2\" off\n  return \"$1\"\n",
+  "replace": "  runtime_step_mark index \"$2\" off\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-resource-monitor.sh",
+  "why": "a phase that swallows its status would let a refused gate continue to publication"
+ },
+ {
+  "id": "chain-status.resource-monitor-orchestrator-step-dir",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  export RESOURCE_MONITOR_STEP_DIR\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-resource-monitor.sh",
+  "why": "the orchestrator hands its monitor and its child lanes the directory the lane marks its steps in"
+ },
+ {
+  "id": "chain-status.resource-monitor-child-keeps-parent-dir",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  if [ -z \"${RESOURCE_MONITOR_STEP_DIR:-}\" ]; then\n",
+  "replace": "  if :; then\n",
+  "test": "bash linux/scripts/tests/test-resource-monitor.sh",
+  "why": "a child lane marks where the parent chain's monitor reads, and must not wipe its live markers"
+ },
+ {
+  "id": "chain-status.runtime-step-mark-on",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  runtime_step_mark \"$1\" \"$2\" on\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
+  "why": "the marked command runs under its marker"
+ },
+ {
+  "id": "chain-status.runtime-step-mark-off",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "  runtime_step_mark \"$1\" \"$2\" off\n}",
+  "replace": "}",
+  "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
+  "why": "a finished step drops its marker, or every later sample names it"
+ },
+ {
+  "id": "chain-status.runtime-step-mark-off-on-failure",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "\"${@:3}\" || { set -- \"$?\" \"$1\" \"$2\"; runtime_step_mark \"$2\" \"$3\" off; return \"$1\"; }",
+  "replace": "\"${@:3}\" || return $?",
+  "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
+  "why": "a failed step drops its marker too"
+ },
+ {
+  "id": "chain-status.runtime-step-failure-status",
+  "target": "linux/scripts/lib-orchestrator.sh",
+  "find": "runtime_step_mark \"$2\" \"$3\" off; return \"$1\"; }",
+  "replace": "runtime_step_mark \"$2\" \"$3\" off; return 1; }",
+  "test": "bash linux/scripts/tests/test-runtime-heartbeat.sh",
+  "why": "the marked command's raw failure status reaches the timer"
+ }
+]

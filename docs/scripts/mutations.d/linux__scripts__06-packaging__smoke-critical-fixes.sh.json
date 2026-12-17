@@ -1,0 +1,26 @@
+[
+ {
+  "id": "probe.cf-pc-prefix-resolved",
+  "target": "linux/scripts/06-packaging/smoke-critical-fixes.sh",
+  "find": "        \"${PYTHON_CROSS_ROOT}/${arch}\"|\"${PYTHON_CROSS_ROOT}/${arch}\"/*)",
+  "replace": "        *)",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "the probe must judge where the .pc prefix LANDS; a prefix resolving out of the staging tree makes every cross gst-python link pick the host libpython"
+ },
+ {
+  "id": "probe.cf-absl-demander",
+  "target": "linux/scripts/06-packaging/smoke-critical-fixes.sh",
+  "find": "  if [ -n \"${demander}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "absl missing is only a defect where a shipped header includes it - and on the shipped runtime images 707 of them do"
+ },
+ {
+  "id": "probe.cf-absl-empty-stub",
+  "target": "linux/scripts/06-packaging/smoke-critical-fixes.sh",
+  "find": "    hit=\"$(grep -rlm1 --include='*.h' -e 'include \"absl/' \"${dir}\" 2>/dev/null | head -1 || true)\"",
+  "replace": "    hit=\"${dir}\"",
+  "test": "bash linux/scripts/tests/test-critical-fixes.sh",
+  "why": "/usr/local/include/tensorflow ships as an EMPTY two-directory stub on all three arches; treating a directory's existence as evidence is what made the old probe red against healthy images"
+ }
+]

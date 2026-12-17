@@ -1,0 +1,58 @@
+[
+ {
+  "id": "docs-site.ort-web-harness-isolation",
+  "target": "linux/scripts/ort-web-detector-parity.js",
+  "find": "'Cross-Origin-Embedder-Policy': 'require-corp',",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-web-parity.sh",
+  "why": "without COEP the page is not cross-origin isolated and the threaded builds have no SharedArrayBuffer"
+ },
+ {
+  "id": "docs-site.ort-web-harness-traversal",
+  "target": "linux/scripts/ort-web-detector-parity.js",
+  "find": "return file.startsWith(base + path.sep) ? file : null;",
+  "replace": "return file;",
+  "test": "bash linux/scripts/tests/test-ort-web-parity.sh",
+  "why": "the server answers below its roots only"
+ },
+ {
+  "id": "docs-site.ort-web-harness-js-dir-optional",
+  "target": "linux/scripts/ort-web-detector-parity.js",
+  "find": "if (root && pathname.startsWith(prefix)) {",
+  "replace": "if (pathname.startsWith(prefix)) {",
+  "test": "bash linux/scripts/tests/test-ort-web-parity.sh",
+  "why": "without --js-dir no JS layer may come from the working directory"
+ },
+ {
+  "id": "docs-site.ort-web-harness-wasm-paths",
+  "target": "linux/scripts/ort-web-detector-parity.js",
+  "find": "wasmPaths: at(o.wasmDir)",
+  "replace": "wasmPaths: undefined",
+  "test": "bash linux/scripts/tests/test-ort-web-parity.sh",
+  "why": "the bundle must load the staged build's loader and wasm, never one beside the bundle"
+ },
+ {
+  "id": "docs-site.ort-web-harness-verbose-log",
+  "target": "linux/scripts/ort-web-detector-parity.js",
+  "find": "logSeverityLevel: 0, logVerbosityLevel: 0",
+  "replace": "logSeverityLevel: 2, logVerbosityLevel: 0",
+  "test": "bash linux/scripts/tests/test-ort-web-parity.sh",
+  "why": "only the verbose session log names the provider of each node"
+ },
+ {
+  "id": "docs-site.ort-web-harness-runs",
+  "target": "linux/scripts/ort-web-detector-parity.js",
+  "find": "for (let i = 0; i < o.runs; i++) {",
+  "replace": "for (let i = 0; i < 1; i++) {",
+  "test": "bash linux/scripts/tests/test-ort-web-parity.sh",
+  "why": "the repeat is the second run of the same session"
+ },
+ {
+  "id": "docs-site.ort-web-harness-error-captured",
+  "target": "linux/scripts/ort-web-detector-parity.js",
+  "find": "result.error = String((error && error.stack) || error);",
+  "replace": "throw error;",
+  "test": "bash linux/scripts/tests/test-ort-web-parity.sh",
+  "why": "a build that fails must come back as a report with its error, not as a dead page"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "python.static-lane-fetches-docs-theme",
+  "target": ".github/workflows/python-static.yml",
+  "find": "          git -C \"${hub}\" submodule update --init --depth 1 -- third_party/DocumANTation\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-static-workflow.sh -k contract",
+  "why": "the caller checkout does not recurse into the hub, so its theme is absent unless the lane fetches it"
+ }
+]

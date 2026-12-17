@@ -1,0 +1,18 @@
+[
+ {
+  "id": "flutter.pin-exports-sha",
+  "target": "linux/scripts/05-frameworks/flutter/flutter-pin.sh",
+  "find": "  export FLUTTER_SDK_SHA256=\"$pinned_sha\"\n",
+  "replace": "  export FLUTTER_SDK_SHA256=\"\"\n",
+  "test": "bash linux/scripts/tests/test-flutter-lane-api.sh",
+  "why": "the version and the tarball sha are one pin; a version alone downloads an unverified SDK"
+ },
+ {
+  "id": "flutter.pin-needs-both-halves",
+  "target": "linux/scripts/05-frameworks/flutter/flutter-pin.sh",
+  "find": "  if [ -z \"$pinned_version\" ] || [ -z \"$pinned_sha\" ]; then\n",
+  "replace": "  if [ -z \"$pinned_version\" ]; then\n",
+  "test": "bash linux/scripts/tests/test-flutter-lane-api.sh",
+  "why": "half a pin fails later as a bare checksum error that names neither file"
+ }
+]

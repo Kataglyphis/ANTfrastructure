@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.cgroup-remaining-clamps-at-zero",
+  "target": "linux/scripts/01-core/parallelism.sh",
+  "find": "    [ \"${remaining}\" -lt 0 ] 2>/dev/null && remaining=0",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-parallelism.sh",
+  "why": "usage above the limit makes remaining NEGATIVE, and a negative reads as the smallest cap in _mem_available_mb's min -- every job throttled by a number that is not memory"
+ },
+ {
+  "id": "lib.cgroup-unlimited-is-unknown",
+  "target": "linux/scripts/01-core/parallelism.sh",
+  "find": "  { [ \"${max}\" -gt 0 ] && [ \"${max}\" -lt 9223372036854771712 ]; } 2>/dev/null || return 1",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-parallelism.sh",
+  "why": "cgroup v1 spells 'no limit' as 0 or a kernel-huge number; taking either as a real limit caps the build at 0 MB or hands the caller a nonsense ceiling"
+ },
+ {
+  "id": "lib.cgroup-v1-is-reached",
+  "target": "linux/scripts/01-core/parallelism.sh",
+  "find": "  _cgroup_remaining_mb_from \"${root}/memory/memory.limit_in_bytes\" \\\n                            \"${root}/memory/memory.usage_in_bytes\" && return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-parallelism.sh",
+  "why": "a cgroup v1 host would silently report no limit at all, which is how a memory-capped builder ends up choosing jobs for a machine it is not on"
+ }
+]

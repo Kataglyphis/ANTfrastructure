@@ -1,0 +1,106 @@
+[
+ {
+  "id": "sccache.launcher-env-guarded",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "    compiler_cache_launcher_env || return $?\n    _accla_launcher",
+  "replace": "    compiler_cache_launcher_env\n    _accla_launcher",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "this file documents running WITHOUT 01-core and the next line falls back to ccache for exactly that reason; a bare call is rc 127 under set -e and aborts the stage instead of degrading"
+ },
+ {
+  "id": "lib.cache-utils-cmake-module-required",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/compiler-cache-utils.sh\" || return 1",
+  "replace": "source \"$(dirname \"${BASH_SOURCE[0]}\")/compiler-cache-utils.sh\" || true",
+  "test": "bash linux/scripts/tests/test-compiler-cache-companions.sh",
+  "why": "a missing utility cannot make the CMake module report successful loading or latch its loaded guard"
+ },
+ {
+  "id": "lib.cmake-pin-carries-ccache-binary",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "for name in CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER CCACHE_BINARY; do",
+  "replace": "for name in CMAKE_C_COMPILER_LAUNCHER CMAKE_CXX_COMPILER_LAUNCHER; do",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "without CCACHE_BINARY pthreadpool's FORCE puts the distro ccache under most of ONNX Runtime and LiteRT"
+ },
+ {
+  "id": "lib.cmake-pin-gate-compares-launchers",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "if [ \"${_cce_got}\" != \"${_cce_want}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "a gate that never compares passes a build whose launcher a subproject replaced"
+ },
+ {
+  "id": "lib.cmake-linker-pins-env-launcher",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "local _accla_launcher=\"${CMAKE_CXX_COMPILER_LAUNCHER:-${CMAKE_C_COMPILER_LAUNCHER:-}}\"",
+  "replace": "local _accla_launcher=\"\"",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "a launcher that only travels in the environment loses to a FORCEd cache entry"
+ },
+ {
+  "id": "lib.onnx-webgpu-config-verdict",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "      _cce_rc=1",
+  "replace": "      _cce_rc=0",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "A mismatched configured option must propagate failure even when all remaining options are correct."
+ },
+ {
+  "id": "lib.onnx-webgpu-config-missing-cache",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "    printf 'ERROR: [CMAKE] %s has no CMakeCache.txt; configured entries are unverified\\n' \"${_cce_cache%/*}\" >&2\n    return 1",
+  "replace": "    printf 'ERROR: [CMAKE] %s has no CMakeCache.txt; configured entries are unverified\\n' \"${_cce_cache%/*}\" >&2\n    return 0",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "No configure cache is no proof; absence must fail instead of reporting an assertion-free pass."
+ },
+ {
+  "id": "lib.cmake-configured-bool-type",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "bool) _cce_pattern=BOOL",
+  "replace": "bool) _cce_pattern='[A-Z]*'",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "Boolean feature checks require the declared BOOL type; launcher checks keep their broader legacy types."
+ },
+ {
+  "id": "lib.cmake-configured-first-value-policy",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "_cce_got=\"${_cce_got%%$'\\n'*}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "The shared reader must retain the existing first-value launcher policy while Boolean consumers reject duplicate values."
+ },
+ {
+  "id": "lib.cmake-configured-keeps-wrapper-scope",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "  case \"${_cce_mode}\" in first) _cce_pattern='[A-Z]*' ;; bool) _cce_pattern=BOOL ;; *) return 2 ;; esac",
+  "replace": "  local mode=\"${_cce_mode}\"\n  case \"${_cce_mode}\" in first) _cce_pattern='[A-Z]*' ;; bool) _cce_pattern=BOOL ;; *) return 2 ;; esac",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "A shared CMake reader must not hide caller configuration observed by a supplied shell tool wrapper."
+ },
+ {
+  "id": "cross-build.cache-linker-takes-the-resolvers-pick",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "  _flag_disabled \"${USE_CCACHE:-true}\" && return 0\n",
+  "replace": "  _flag_disabled \"${USE_CCACHE:-true}\" && return 0\n  command -v ccache >/dev/null 2>&1 || return 0\n",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "a stage with sccache but no ccache binary compiled uncached, its launcher never pinned"
+ },
+ {
+  "id": "cross-build.cache-linker-names-no-cache-tool",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "_accla_launcher=\"$(compiler_cache_launcher)\" || return $?",
+  "replace": "_accla_launcher=\"$(compiler_cache_launcher)\" || _accla_launcher=ccache",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "a fallback named at the call site overrides the one resolver for every consumer"
+ },
+ {
+  "id": "cross-build.cache-linker-needs-the-resolver",
+  "target": "linux/scripts/01-core/cmake-cache-linker.sh",
+  "find": "  _accla_require_resolver || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
+  "why": "a caller that never loaded common.sh used to get ccache by name, with no warning of the missing wiring"
+ }
+]

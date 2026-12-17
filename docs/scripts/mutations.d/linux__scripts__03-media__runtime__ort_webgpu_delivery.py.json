@@ -1,0 +1,178 @@
+[
+ {
+  "id": "ort-census.webgpu-delivery-required-api",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "if not all(callable(getattr(module, name, None)) for name in exports):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "A present file with the wrong API cannot satisfy a canonical companion."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-loader-bytes",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "if data != elf.loader_bytes(address + position, length):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Section-only original bytes cannot conceal changed data used by the loader."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-allocated-bytes",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "digest.update(data)",
+  "replace": "digest.update(b\"\")",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Rewritten code or data must retain their actual compiled bytes."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-symbol-name",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "table_string(strings, name).hex()",
+  "replace": "\"\"",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Dynamic symbol names remain protected while string offsets and section indices normalize."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-elf-identity",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "body = [identity, [(name.hex(), value) for name, value in sorted(sections.items())]]",
+  "replace": "body = [None, [(name.hex(), value) for name, value in sorted(sections.items())]]",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Identical section bytes from another ELF machine cannot become this product."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-source-identity",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "not re.fullmatch(r\"[a-f0-9]{40}\", source.get(\"revision\", \"\"))",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Delivery requires the full source identity already bound at build time."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-native-core",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "if build_api().native_product(prefix) not in receipt[\"phases\"][\"gil\"][\"products\"]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "The native core must retain its proved bytes while Python wheels are rewritten."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-configured-mode",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "if flags not in (dict.fromkeys(build_api().FLAGS, \"ON\"), dict.fromkeys(build_api().FLAGS, \"OFF\")):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Mixed or untyped flag sets cannot bind a native static-plugin mode."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-delivery-history",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "if hop[\"from\"] != current or hop[\"build_binding_sha256\"] != build_binding(receipt):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Every delivered hash must retain a continuous path from its original build product."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-native-only",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "if rows or lines:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "A native-only build cannot acquire a Python delivery proof from an unrelated wheel."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-unique-binding",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "if len(matches) != 1 or len(rows) != len(lines):",
+  "replace": "if not matches or len(rows) != len(lines):",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Duplicate manifest bindings cannot select an arbitrary original row."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-pending-manifest",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "pending[\"manifest_sha256\"] != manifest_sha",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "A pending check binds the original manifest bytes before follow can publish."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-pending-product",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "pending[\"product\"] != before",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "The original product authorized by precheck cannot be replaced during rewriting."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-pending-mode",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "pending[\"build_binding_sha256\"] != binding",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Changing mode or source after precheck cannot inherit its authorization."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-pending-directory",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "pending[\"directory\"] != str(wheels.resolve())",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Follow cannot switch to another wheelhouse after precheck."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-content-continuity",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "if allocated != pending[\"allocated_sha256\"]:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Allowed metadata rewrites cannot silently replace compiled ORT code, data or symbols."
+ },
+ {
+  "id": "ort-census.webgpu-unbuilt-required",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "    if not rows and not lines and unbuilt_prefix(prefix):\n        return\n",
+  "replace": "    if False:\n        return\n",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "A skipped GPU build must retain successful GIL/FT check/follow transport without fabricated receipts."
+ },
+ {
+  "id": "ort-census.webgpu-unbuilt-payload-refusal",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "    if not rows and not lines and unbuilt_prefix(prefix):\n",
+  "replace": "    if not rows and not lines:\n",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Empty rows cannot hide native products, wheels or damaged receipts."
+ },
+ {
+  "id": "ort-census.webgpu-unbuilt-links",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "        if path.is_symlink():\n            return False\n",
+  "replace": "        if False:\n            return False\n",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "A linked empty directory or census placeholder is not an absent build."
+ },
+ {
+  "id": "ort-census.webgpu-unbuilt-root-link",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "    if prefix.is_symlink() or not prefix.is_dir():\n",
+  "replace": "    if not prefix.is_dir():\n",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "A linked prefix must not satisfy the absent-build exception."
+ },
+ {
+  "id": "ort-census.webgpu-unbuilt-empty-manifest",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": " or path.stat().st_size:\n",
+  "replace": " :\n",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Only exactly empty manifest placeholders may belong to an unbuilt prefix."
+ },
+ {
+  "id": "ort-census.webgpu-unbuilt-known-placeholders",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_delivery.py",
+  "find": "        if path.parent != prefix or path.name not in PHASES or not path.is_file() or path.stat().st_size:\n",
+  "replace": "        if not path.is_file() or path.stat().st_size:\n",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "Unknown and nested empty files must not become valid census placeholders."
+ }
+]

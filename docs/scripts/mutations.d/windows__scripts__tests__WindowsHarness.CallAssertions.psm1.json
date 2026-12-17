@@ -1,0 +1,34 @@
+[
+ {
+  "id": "windows-lane.call-assertions-recorded-argument-index",
+  "target": "windows/scripts/tests/WindowsHarness.CallAssertions.psm1",
+  "find": "$call[$ArgumentIndex]",
+  "replace": "$call[0]",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.CallAssertions.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/call-assertions-mutation.json",
+  "why": "recorded argument projections must preserve the requested argument boundary"
+ },
+ {
+  "id": "windows-lane.call-assertions-recorded-count",
+  "target": "windows/scripts/tests/WindowsHarness.CallAssertions.psm1",
+  "find": "    Assert-Equal $Expected.Count $Actual.Count $CountReason",
+  "replace": "    Write-Verbose 'sequence count omitted'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.CallAssertions.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/call-assertions-mutation.json",
+  "why": "sequence assertions must reject extra and missing entries"
+ },
+ {
+  "id": "windows-lane.call-assertions-recorded-values",
+  "target": "windows/scripts/tests/WindowsHarness.CallAssertions.psm1",
+  "find": "        Assert-Equal $Expected[$index] $Actual[$index] \"$EntryReason $index\"",
+  "replace": "        Write-Verbose 'sequence value assertion omitted'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.CallAssertions.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/call-assertions-mutation.json",
+  "why": "every recorded sequence entry must be compared in its original order"
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-default-assertion",
+  "target": "windows/scripts/tests/WindowsHarness.CallAssertions.psm1",
+  "find": "Assert-Equal $Text $parameter[0].DefaultValue.Extent.Text",
+  "replace": "Assert-Equal $Text $Text",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.CallAssertions.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-default-assertion.json",
+  "why": "The shared default assertion must refuse a wrong declared default."
+ }
+]

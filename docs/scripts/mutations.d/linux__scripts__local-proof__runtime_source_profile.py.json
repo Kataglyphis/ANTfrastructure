@@ -1,0 +1,178 @@
+[
+ {
+  "id": "compiler-llvm-tools.runtime-source-assert-1",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "        assert proof_path is None, 'Alternate runtime proof requires its selected source'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent paired-selection, parent-lane and complete-proof controls must refuse before engine preparation; fixtures prove no actual runtime or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-assert-2",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "    assert proof_path is not None, 'Alternate runtime source requires its complete source proof'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent paired-selection, parent-lane and complete-proof controls must refuse before engine preparation; fixtures prove no actual runtime or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-assert-3",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "    assert source != producer.resolve(strict=True), 'Alternate runtime source must be distinct'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent paired-selection, parent-lane and complete-proof controls must refuse before engine preparation; fixtures prove no actual runtime or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-assert-4",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "        return _host_only_delta(invocation, producer.resolve(strict=True), source, proof_path)",
+  "replace": "        return source, None",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "A runtime source on any other Android revision must pass the host-only review instead of skipping it; fixtures prove no actual runtime or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-assert-5",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "    assert invocation['stage'] == 'android' and invocation['variant'] == 'rocm' and invocation['target_arch'] == 'amd64', 'Reviewed Android lane required'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent paired-selection, parent-lane and complete-proof controls must refuse before engine preparation; fixtures prove no actual runtime or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-reviewed-runtime-pin",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "RUNTIME_REVISION = '2aa1a7780861db8012cb769e04d3de474dddca37'",
+  "replace": "RUNTIME_REVISION = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-original-android-pin",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "ANDROID_REVISION = '8c4e13b01fb43f8f55e5ca39aa7c0109d23504e5'",
+  "replace": "ANDROID_REVISION = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-full-proof-delegation",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "    complete = full_source(source, proof_path, RUNTIME_REVISION)",
+  "replace": "    complete = {'actual_full_registry_mutations':6512, 'actual_preflight_group_count':42}",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-selected-checkout",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "    return source, _review(invocation, RUNTIME_REVISION, proof_path, complete, 'stable-wheel-context-without-smoke-import')",
+  "replace": "    return producer, _review(invocation, RUNTIME_REVISION, proof_path, complete, 'stable-wheel-context-without-smoke-import')",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-proof-bytes",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "'runtime_full_source_proof_sha256': sha(proof_path)",
+  "replace": "'runtime_full_source_proof_sha256': 'unverified'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-parent-identity",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "'Android_source_revision': invocation['source_revision']",
+  "replace": "'Android_source_revision': RUNTIME_REVISION",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-source-accounting",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "'full_registry_mutations': complete['actual_full_registry_mutations']",
+  "replace": "'full_registry_mutations': 0",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-group-accounting",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "'all_preflight_groups': complete['actual_preflight_group_count']",
+  "replace": "'all_preflight_groups': 0",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-no-cache-claim",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "'cache_hits_claimed': False",
+  "replace": "'cache_hits_claimed': True",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-refuses-prior-wheel-proof",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "RUNTIME_REVISION = '2aa1a7780861db8012cb769e04d3de474dddca37'",
+  "replace": "RUNTIME_REVISION = 'ec3be1855d2adee3622e36ac99cc76afcbfc5795'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The earlier runtime source and its full receipt must not qualify the unused-smoke-export repair."
+ },
+ {
+  "id": "handoff.runtime-source-host-only",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "    assert touched <= HOST_ONLY_FILES, ",
+  "replace": "    assert True, ",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_runtime_change_to_any",
+  "why": "a runtime source may differ from its Android parent only in host-only runtime files"
+ },
+ {
+  "id": "handoff.runtime-source-android-dockerfiles",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "ANDROID_DOCKERFILES = (*UPSTREAM_DOCKERFILES, 'linux/Dockerfile.media', 'linux/Dockerfile.android')",
+  "replace": "ANDROID_DOCKERFILES = UPSTREAM_DOCKERFILES",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_runtime_change_to_any",
+  "why": "Media and Android inputs belong to the already built parent as much as compiler, SDK and GPU inputs"
+ },
+ {
+  "id": "handoff.runtime-source-unnamed-host-file",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "        assert not any(Path(path).name in text for path in HOST_ONLY_FILES), ",
+  "replace": "        assert True, ",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_runtime_stage_naming",
+  "why": "a host-only file must stay unnamed by every image stage"
+ },
+ {
+  "id": "handoff.runtime-source-closure",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "    assert _closures(producer) == _closures(source), 'Runtime source",
+  "replace": "    assert True, 'Runtime source",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_runtime_change_to_any",
+  "why": "the SDK and GPU selected-script contexts are parent inputs too"
+ },
+ {
+  "id": "handoff.runtime-source-dispatch",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "    if invocation['source_revision'] != ANDROID_REVISION:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_runtime_host_only_change",
+  "why": "a new Android parent uses the host-only review, not the historical pinned repair"
+ },
+ {
+  "id": "handoff.runtime-source-selected-checkout",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "    return source, review",
+  "replace": "    return producer, review",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_runtime_host_only_change",
+  "why": "the reviewed runtime checkout, not the Android parent's, must drive the runtime build"
+ },
+ {
+  "id": "handoff.runtime-source-torch-assembly",
+  "target": "linux/scripts/local-proof/runtime_source_profile.py",
+  "find": "HOST_ONLY_FILES = frozenset({'linux/scripts/01-core/runtime-build-fns.sh', 'linux/scripts/03-media/runtime/assemble-torch-app.sh'})",
+  "replace": "HOST_ONLY_FILES = frozenset({'linux/scripts/01-core/runtime-build-fns.sh'})",
+  "test": "bash linux/scripts/tests/test-media-source-profile.sh -k test_runtime_torch_assembly",
+  "why": "the torch stage's own assembly script runs only in the runtime lane and must not force a rebuild of verified parents"
+ }
+]

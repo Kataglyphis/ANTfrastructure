@@ -1,0 +1,20 @@
+[
+ {
+  "id": "lib.native-worker-tools-retain",
+  "target": "linux/scripts/05-frameworks/flutter/setup-flutter.sh",
+  "find": "KEEP_CACHE=1; shift",
+  "replace": "KEEP_CACHE=0; shift",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "Native tests must retain the verified archive Dart SDK when requested.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.native-worker-tools-default-bare",
+  "target": "linux/scripts/05-frameworks/flutter/setup-flutter.sh",
+  "find": "KEEP_CACHE=0",
+  "replace": "KEEP_CACHE=1",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "Fresh image installs keep the existing bare SDK default.",
+  "timeout": 30
+ }
+]

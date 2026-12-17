@@ -25,7 +25,7 @@ selects only the marked recipes and is refused off Windows.
 
 The `mutations-windows` job in `windows-x64.yml` installs the pinned Python and Pester 6.2
 and runs `verify_mutations.py --windows-lane`. The workflow also triggers on changes to
-`mutations.json` and the runner scripts, so a recipe change reaches the job.
+`mutations.d/` and the runner scripts, so a recipe change reaches the job.
 
 Mark a suite only when porting it is not the fix. A suite that fails on Linux only because
 it calls `Join-Path` on a `C:` path, or names `$env:SystemDrive`, gets the portable form
