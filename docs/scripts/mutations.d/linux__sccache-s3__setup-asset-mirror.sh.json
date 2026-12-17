@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.asset-mirror-setup-refuses-unparsed-key",
+  "target": "linux/sccache-s3/setup-asset-mirror.sh",
+  "find": "  [ -n \"${id}\" ] && [ -n \"${secret}\" ] \\\n    || die",
+  "replace": "  [ -n \"${id}\" ] \\\n    || die",
+  "test": "bash linux/scripts/tests/test-asset-mirror-setup.sh",
+  "why": "a Garage whose key output changed shape must stop the setup, not write an env file with an empty secret"
+ },
+ {
+  "id": "lib.asset-mirror-setup-reuses-bucket",
+  "target": "linux/sccache-s3/setup-asset-mirror.sh",
+  "find": "garage bucket info \"${BUCKET}\" >/dev/null 2>&1 || garage bucket create",
+  "replace": "garage bucket create",
+  "test": "bash linux/scripts/tests/test-asset-mirror-setup.sh",
+  "why": "a second host's setup must reuse the bucket and keys, not create them again"
+ }
+]

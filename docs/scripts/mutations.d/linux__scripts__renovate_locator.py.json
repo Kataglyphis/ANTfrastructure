@@ -1,0 +1,82 @@
+[
+ {
+  "id": "renovate.hash-pinned-pin-is-located",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    return stripped[:-1] if stripped.endswith(\"\\\\\") else body",
+  "replace": "    return body",
+  "test": "bash linux/scripts/tests/test-renovate-audit.sh",
+  "why": "unjoined, `ruff==0.9.0 \\` reads as the value `==0.9.0 \\`, so a hash-pinned file was refused one step early for the WRONG reason and the digest rule was reachable by nothing"
+ },
+ {
+  "id": "renovate-cmake.locator-reads-cmake",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "        return CMAKE\n    if manager == \"gradle\"",
+  "replace": "        return manager\n    if manager == \"gradle\"",
+  "test": "bash linux/scripts/tests/test-renovate-cmake.sh",
+  "why": "the regex manager over a CMake file must be read as CMake; dispatched by manager name alone it goes to the versions.env reader, which finds no KEY= line and refuses every CMake update"
+ },
+ {
+  "id": "renovate.gradle-plugin-id-anchors",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "            if match.group(\"id\") == dep:",
+  "replace": "            if match.group(\"id\"):",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "every plugin line becomes a site of every plugin id, so a sibling plugin at the same version makes the reported one ambiguous"
+ },
+ {
+  "id": "renovate.gradle-coordinate-name-anchors",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "            if f\"{match.group('group')}:{match.group('name')}\" == dep:",
+  "replace": "            if match.group('group') in dep:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a coordinate anchored on its group alone also claims mockito-inline beside mockito-core"
+ },
+ {
+  "id": "renovate.gradle-comments-declare-nothing",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "            out[i:end] = [c if c == \"\\n\" else \" \" for c in text[i:end]]",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a commented-out plugin line at the old version becomes a second site, and the real one is refused as ambiguous"
+ },
+ {
+  "id": "renovate.gradle-template-has-no-value",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    if group == \"expr\" or \"$\" in value or not value:",
+  "replace": "    if group == \"expr\":",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a `$mockito` template reads as a version, so the refusal no longer says the form is unreadable"
+ },
+ {
+  "id": "renovate.gradle-variable-has-no-value",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    if group == \"expr\" or \"$\" in value or not value:",
+  "replace": "    if \"$\" in value or not value:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "`version kotlinVersion` reads as the version kotlinVersion instead of a form this locator cannot read"
+ },
+ {
+  "id": "renovate.gradle-catalog-refused-by-name",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    if manager == \"gradle\" and not _GRADLE_SCRIPT.search(path):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a version catalog goes to the build-script reader and is refused for a missing declaration, not by name"
+ },
+ {
+  "id": "renovate.actions-setup-dotnet-input",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "    return out + _setup_inputs(nodes, dep)",
+  "replace": "    return out",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "dotnet-sdk's dotnet-version input is no site, so every setup-dotnet update is refused"
+ },
+ {
+  "id": "renovate.actions-setup-dotnet-action-anchors",
+  "target": "linux/scripts/renovate_locator.py",
+  "find": "        if uses is None or uses.value.rpartition(\"@\")[0].casefold() != action:",
+  "replace": "        if uses is None:",
+  "test": "bash linux/scripts/tests/test-renovate-gradle.sh",
+  "why": "a dotnet-version input of any action counts, so a second step makes the setup-dotnet one ambiguous"
+ }
+]

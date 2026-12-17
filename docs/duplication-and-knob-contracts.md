@@ -370,8 +370,8 @@ for it, not this page.
 `linux/scripts/tests/test-env-knobs.sh` each copy their gate into
 a throwaway tree. The gates derive their root from their own path. They parse
 the measured overlap rather than hardcoding it, so the fixtures cannot rot.
-32 entries (`code-dupes.*`) and 30 (`env-knobs.*`) in
-`docs/scripts/mutations.json` neuter one guarantee each, and they are proven to make
+{derived:family:code-dupes} entries (`code-dupes.*`) and {derived:family:env-knobs} (`env-knobs.*`) in
+`docs/scripts/mutations.d/` neuter one guarantee each, and they are proven to make
 those suites fail. They cover the shrink and stale detections and their
 exit codes, the pre-threshold count, the stale wording, the duplicate-row exit,
 the `--kind` scoping, the bookkeeping ordering, `--baseline`'s reason carry-over, and

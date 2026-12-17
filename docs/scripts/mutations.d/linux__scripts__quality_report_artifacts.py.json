@@ -1,0 +1,10 @@
+[
+ {
+  "id": "quality-report.missing-junit-as-zero",
+  "target": "linux/scripts/quality_report_artifacts.py",
+  "find": "        raise github.Unavailable(f\"no file matches {', '.join(source.paths)}\")",
+  "replace": "        return [], \"checkout\"",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_absent_artifact",
+  "why": "an absent JUnit file is not collected, never zero skips"
+ }
+]

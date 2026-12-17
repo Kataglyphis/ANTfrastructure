@@ -1,0 +1,307 @@
+[
+ {
+  "id": "gate-fixture.harness-catches-a-misused-assertion",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  [ \"$2\" = \"2\" ] || return 1",
+  "replace": "  return 1",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "`t_assert_fails test -f X \"why\"` runs `test -f X why`, which exits 2 -- 'not zero', so the case passes for the wrong reason; four of those were written in one wave and nothing in the harness caught them"
+ },
+ {
+  "id": "gate-fixture.harness-guard-is-narrow",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  case \"$1\" in test|'[') return 0 ;; *) return 1 ;; esac",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "only test/[ report a usage error as rc 2; treating every rc 2 as a misuse rewrites a real failure into a harness complaint"
+ },
+ {
+  "id": "gate-fixture.host-skip-only-on-git-bash",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  case \"$(uname -s)\" in MINGW* | MSYS* | CYGWIN*) return 0 ;; esac",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-host-skips.sh",
+  "why": "a skip on Linux would shrink CI's coverage without a red line; only a Git Bash host may waive a prerequisite (CON61)"
+ },
+ {
+  "id": "gate-fixture.host-skip-exits-77",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  [ \"${rc}\" -ne 1 ] || exit 77",
+  "replace": "  [ \"${rc}\" -ne 1 ] || exit 0",
+  "test": "bash linux/scripts/tests/test-host-skips.sh",
+  "why": "exit 0 reads as a suite that ran and passed; 77 is what lets run-tests.sh list the suite as skipped instead"
+ },
+ {
+  "id": "gate-fixture.host-waiver-ends-with-its-case",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "t_case() { _T_CASE=\"$1\"; _T_WAIVED_CASE=\"\"; }",
+  "replace": "t_case() { _T_CASE=\"$1\"; }",
+  "test": "bash linux/scripts/tests/test-host-skips.sh",
+  "why": "a waiver that outlives its t_case silences every later case in the suite, the ones the host can run included"
+ },
+ {
+  "id": "gate-fixture.host-waiver-is-counted",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "    _T_WAIVED=$((_T_WAIVED + 1))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-host-skips.sh",
+  "why": "t_summary must say how many failures it waived, or a waived suite reads exactly like a passing one"
+ },
+ {
+  "id": "gate-fixture.symlink-probe-reads-a-link",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "[ -L \"$2/b\" ]",
+  "replace": "[ -e \"$2/b\" ]",
+  "test": "bash linux/scripts/tests/test-host-skips.sh",
+  "why": "Git Bash's ln -s leaves a copy that exists; only -L tells the copy from a link"
+ },
+ {
+  "id": "gate-fixture.mode-probe-reads-the-bits",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "[ \"$(stat -c %a \"$1\" 2>/dev/null)\" = 711 ]",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-host-skips.sh",
+  "why": "chmod exits 0 on Git Bash without setting the bits; the probe must read them back"
+ },
+ {
+  "id": "gate-fixture.elf-probe-reads-the-magic",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "| tail -c 3)\" = ELF ]; then return 0",
+  "replace": "| tail -c 3)\" != x ]; then return 0",
+  "test": "bash linux/scripts/tests/test-host-skips.sh",
+  "why": "a PE bash handed to readelf yields an empty machine; the probe must reject anything without the ELF magic"
+ },
+ {
+  "id": "gate-fixture.consumer-vendored-is-a-gitlink",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "    git -C \"${d}/${T_VENDORED}\" init -q",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "the vendored checkout must be a NESTED repository, which git records as a gitlink: without its own .git the fixture's files become the consumer's own tracked files, and the suites asserting that a vendored tree is out of scope would pass over a fixture that never had one"
+ },
+ {
+  "id": "gate-fixture.harness-rc-is-exact",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  if [ \"${rc}\" = \"${want}\" ]; then _t_pass; else _t_fail \"expected rc ${want}, got ${rc}: $*",
+  "replace": "  if [ \"${rc}\" -ne 0 ] || [ \"${want}\" = 0 ]; then _t_pass; else _t_fail \"expected rc ${want}, got ${rc}: $*",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "a gate's usage error (2) passing for its finding (1) is the vacuous pass the consumers' expect() helpers were written against"
+ },
+ {
+  "id": "gate-fixture.harness-grep-verdict",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  elif [ \"${rc}\" = \"${want}\" ]; then\n    _t_pass",
+  "replace": "  elif true; then\n    _t_pass",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "a pattern check that passes on a miss proves nothing about the output"
+ },
+ {
+  "id": "gate-fixture.harness-grep-unreadable",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  if [ \"${rc}\" -gt 1 ]; then\n    _t_fail \"cannot read ${file} for /${pattern}/\"",
+  "replace": "  if false; then\n    _t_fail \"cannot read ${file} for /${pattern}/\"",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "a missing output file must not read as the absence of a pattern"
+ },
+ {
+  "id": "gate-fixture.harness-grep-pattern-not-an-option",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  grep -qE -e \"${pattern}\" -- \"${file}\" 2>/dev/null || rc=$?",
+  "replace": "  grep -qE \"${pattern}\" \"${file}\" 2>/dev/null || rc=$?",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "a pattern beginning with -- is read as an option and matches nothing, silently (AGENTS.md, host tool traps)"
+ },
+ {
+  "id": "gate-fixture.harness-capture-stub-status",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "2>&1)\" || _tcc_status=$?",
+  "replace": "2>&1)\" || _tcc_status=0",
+  "test": "bash linux/scripts/tests/test-bind-mount-ownership.sh",
+  "why": "a failing library call must retain its exit status for the fatal-path assertions"
+ },
+ {
+  "id": "gate-fixture.harness-capture-stub-environment",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "env \"${_tcs_environment[@]}\"",
+  "replace": "env",
+  "test": "bash linux/scripts/tests/test-bind-mount-ownership.sh",
+  "why": "per-case environment overrides must reach the stubbed subject"
+ },
+ {
+  "id": "probe.python-ci-fixture-copy",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "cp \"${fixture_scripts}/${relative}\" \"${TREE}/${relative}\" || return 1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "fixture scripts must retain their source bytes rather than silently testing absent copies"
+ },
+ {
+  "id": "probe.python-ci-fixture-copy-failure",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "cp \"${fixture_scripts}/${relative}\" \"${TREE}/${relative}\" || return 1",
+  "replace": "cp \"${fixture_scripts}/${relative}\" \"${TREE}/${relative}\" || true",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "missing requested fixture inputs must fail even in a conditional caller"
+ },
+ {
+  "id": "probe.python-ci-fixture-workspace",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "mkdir -p \"${WS}\" \"${BIN}\" \"${TREE}/02-toolchain/python\" || return 1",
+  "replace": "mkdir -p \"${TREE}/02-toolchain/python\" || return 1",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "the shared fixture must create its isolated workspace and executable directory"
+ },
+ {
+  "id": "probe.python-ci-fixture-detection",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "detect_workspace() { export WORKSPACE_ROOT=\"${FIXTURE_WS}\"; }",
+  "replace": "detect_workspace() { :; }",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "stubbed workspace detection must bind the caller fixture, never the real checkout"
+ },
+ {
+  "id": "lib.optional-function-fixture-emission",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "then declare -f \"${name}\"; fi",
+  "replace": "then :; fi",
+  "test": "bash linux/scripts/tests/test-optional-function-fixtures.sh",
+  "why": "optional worker fixtures emit present functions in order, skip absent middle and last names, and retain usable bodies and statuses"
+ },
+ {
+  "id": "lib.fixture-command-status",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "_tcc_status=$?",
+  "replace": "_tcc_status=0",
+  "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
+  "why": "Merged-output fixture capture must preserve both raw builder failures and caller-normalized errors rather than report every worker as successful."
+ },
+ {
+  "id": "lib.fixture-function-installation",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "    eval \"${function_source}\" || return $?",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "named fixture functions must be installed without executing unrelated module top-level code"
+ },
+ {
+  "id": "lib.fixture-missing-function-is-fatal",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "function_source=\"$(t_fn_src \"${source_file}\" \"${function_name}\")\" || return $?",
+  "replace": "function_source=\"$(t_fn_src \"${source_file}\" \"${function_name}\")\" || true",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "a missing extracted fixture definition must fail initialization rather than leave a vacuous suite"
+ },
+ {
+  "id": "gate-fixture.harness-section-unknown-pick",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "if ! _t_listed \"_section_${name}\" \"${names[@]}\"; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "a recipe picking a renamed section must fail, not prove only what the other picks ran"
+ },
+ {
+  "id": "gate-fixture.harness-section-stray-argument",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "if [ \"$1\" != -k ] || [ \"$#\" -lt 2 ]; then",
+  "replace": "if [ \"$#\" -lt 2 ]; then",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "an argument that is no pick must not read as a section name"
+ },
+ {
+  "id": "gate-fixture.harness-section-pick-narrows",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "if [ \"${#picks[@]}\" -eq 0 ] || _t_listed \"${name#_section_}\" \"${picks[@]}\"; then \"${name}\"; fi",
+  "replace": "\"${name}\"",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "a pick that runs everything makes every narrow recipe pay for the whole suite"
+ },
+ {
+  "id": "gate-fixture.harness-section-default-runs-all",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "if [ \"${#picks[@]}\" -eq 0 ] || _t_listed",
+  "replace": "if _t_listed",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "preflight runs suites without arguments, so that run must keep every section"
+ },
+ {
+  "id": "lib.t-mktemp-registers",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  printf '%s\\n' \"${path}\" >> \"${_T_TMP_REGISTRY}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-run-tests.sh",
+  "why": "an unregistered tree is a plain mktemp leak"
+ },
+ {
+  "id": "lib.t-mktemp-own-shell-only",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  [ \"${BASHPID}\" = \"$$\" ] || return 0\n  [ -f \"${_T_TMP_REGISTRY}\" ] || return 0\n",
+  "replace": "  [ -f \"${_T_TMP_REGISTRY}\" ] || return 0\n",
+  "test": "bash linux/scripts/tests/test-run-tests.sh",
+  "why": "a subshell's summary would delete the trees the suite is still using"
+ },
+ {
+  "id": "lib.t-mktemp-removed-at-exit",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "trap _t_tmp_cleanup EXIT\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-run-tests.sh",
+  "why": "a suite that ends without a summary would leave its trees"
+ },
+ {
+  "id": "lib.t-mktemp-removed-at-summary",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  _t_tmp_cleanup\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-run-tests.sh",
+  "why": "most suites set their own EXIT trap, which replaces the harness's"
+ },
+ {
+  "id": "gate-fixture.temp-allocation-raw-status",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "    failed) return 71 ;;\n",
+  "replace": "    failed) return 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "Shared allocation fixtures retain the failed allocator's raw status without writing paths."
+ },
+ {
+  "id": "gate-fixture.temp-allocation-missing-path",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "    missing) printf '%s' \"$2\" ;;\n",
+  "replace": "    missing) printf '%s' '' ;;\n",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "A reported missing path remains distinct from a successful allocator's empty output."
+ },
+ {
+  "id": "gate-fixture.harness-node-case-own-line",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "    t_assert_contains $'\\n'\"${out}\"$'\\n' $'\\n'\"ok ${name}\"$'\\n'\n",
+  "replace": "    t_assert_contains \"${out}\" \"ok ${name}\"\n",
+  "test": "bash linux/scripts/tests/test-harness-guards.sh",
+  "why": "a failed case passes when a longer case name starting with it printed ok (stream beside streamed)"
+ },
+ {
+  "id": "host.shadow-path-excludes",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "      if _t_listed \"${name}\" \"$@\" || [ ! -x",
+  "replace": "      if [ ! -x",
+  "test": "bash linux/scripts/tests/test-preflight-host-tools.sh",
+  "why": "a shadow PATH must leave out the tools a case says are missing"
+ },
+ {
+  "id": "gate-fixture.harness-isolates-global-gitconfig",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "  GIT_CONFIG_GLOBAL=\"$(t_mktemp)\" && export GIT_CONFIG_GLOBAL",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "without the harness's private global config every suite that reaches a safe.directory write grows the host's ~/.gitconfig"
+ },
+ {
+  "id": "lib.t-kill-sessions-kills",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "      for group in ${groups}; do kill -KILL -- \"-${group}\" 2>/dev/null || true; done\n",
+  "replace": "      for group in ${groups}; do :; done\n",
+  "test": "bash linux/scripts/tests/test-run-tests-reaping.sh",
+  "timeout": 90,
+  "why": "a session reaper that kills nothing reads green while every group it found lives on"
+ }
+]

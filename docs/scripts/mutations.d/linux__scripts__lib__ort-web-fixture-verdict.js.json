@@ -1,0 +1,18 @@
+[
+ {
+  "id": "docs-site.ort-web-fixture-verdict-arguments-as-values",
+  "target": "linux/scripts/lib/ort-web-fixture-verdict.js",
+  "find": "arguments: typeof t.arguments === 'string' ? JSON.parse(t.arguments) : t.arguments",
+  "replace": "arguments: t.arguments",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "a call's arguments compare as JSON values, so a reader's spacing is no failure"
+ },
+ {
+  "id": "docs-site.ort-web-fixture-verdict-unguided-schema",
+  "target": "linux/scripts/lib/ort-web-fixture-verdict.js",
+  "find": "if (!guided && isSchemaObject(c.options.json_schema))",
+  "replace": "if (isSchemaObject(c.options.json_schema))",
+  "test": "bash linux/scripts/tests/test-ort-web-generate.sh",
+  "why": "with a chat module's guide the schema case must decode its answer, not count a refusal"
+ }
+]

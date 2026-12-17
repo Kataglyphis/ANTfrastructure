@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.media-probe-hidden-symbols",
+  "target": "linux/scripts/tests/media-probe-fixture.sh",
+  "find": "[ \"${2:-}\" != \"$hidden\" ] || return 1",
+  "replace": ": \"$hidden\"",
+  "test": "bash linux/scripts/tests/test-media-python-probes.sh && bash linux/scripts/tests/test-gstreamer-cargo-bindings.sh",
+  "why": "Unavailable optional helper scenarios must hide the actual requested commands rather than exercising ready helpers."
+ },
+ {
+  "id": "lib.media-probe-partial-failure",
+  "target": "linux/scripts/tests/media-probe-fixture.sh",
+  "find": "[ \"$scenario\" != partial ] || return 8",
+  "replace": ": \"$scenario\"",
+  "test": "bash linux/scripts/tests/test-media-python-probes.sh",
+  "why": "Optional-probe fixtures must actually produce a nonzero status with partial stdout, so active-errexit protection is exercised."
+ }
+]

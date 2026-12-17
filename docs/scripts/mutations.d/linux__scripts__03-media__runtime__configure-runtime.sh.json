@@ -1,0 +1,26 @@
+[
+ {
+  "id": "ort-chain.rt-conf-000",
+  "target": "linux/scripts/03-media/runtime/configure-runtime.sh",
+  "find": "write_conf /etc/ld.so.conf.d/000-onnxruntime.conf",
+  "replace": "write_conf /etc/ld.so.conf.d/onnxruntime.conf",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "the chain conf must sort first (AGENTS.md priority 5)"
+ },
+ {
+  "id": "ort-chain.rt-conf-gate-wired",
+  "target": "linux/scripts/03-media/runtime/configure-runtime.sh",
+  "find": "ort_runtime_gate \"/usr/local/lib/onnxruntime-cpu/lib:",
+  "replace": "true \"/usr/local/lib/onnxruntime-cpu/lib:",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "configure-runtime must run the runtime gate"
+ },
+ {
+  "id": "intel-gpu.openvino-ldconf-000",
+  "target": "linux/scripts/03-media/runtime/configure-runtime.sh",
+  "find": "write_conf /etc/ld.so.conf.d/000-openvino.conf",
+  "replace": "write_conf /etc/ld.so.conf.d/openvino.conf",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the 000- prefix makes ours win over a distro OpenVINO a dependency pulls in"
+ }
+]

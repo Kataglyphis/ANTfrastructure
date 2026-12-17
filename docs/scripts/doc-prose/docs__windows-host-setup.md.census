@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/windows-host-setup.md | avg-sentence | 19.0
+docs/windows-host-setup.md | long-share | 14.7
+docs/windows-host-setup.md | ids-per-k | 6.2
+docs/windows-host-setup.md | bold-per-k | 12.0
+docs/windows-host-setup.md | words | 10640

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.cuda-network-pkgs-no-occupancy",
+  "target": "windows/scripts/host/Install-Cuda.ps1",
+  "find": "'nvtx', 'nvvm', 'opencl',",
+  "replace": "'nvtx', 'nvvm', 'occupancy_calculator', 'opencl',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.CudnnInstallation.Tests.ps1 -ResultFile logs/code-quality/cuda-pkgs-mutation.json",
+  "why": "the 13.5 network installer ships no occupancy_calculator and exits 0xE0E00019 on the unknown name"
+ },
+ {
+  "id": "lib.cuda-network-pkgs-cccl",
+  "target": "windows/scripts/host/Install-Cuda.ps1",
+  "find": "'sanitizer', 'cccl', 'tileiras'",
+  "replace": "'sanitizer', 'thrust', 'tileiras'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Host.CudnnInstallation.Tests.ps1 -ResultFile logs/code-quality/cuda-pkgs-mutation.json",
+  "why": "since 13.5 thrust is an empty stub and the CCCL headers ship in cccl"
+ }
+]

@@ -1,14 +1,17 @@
 """Share exact-source CI inputs and durable evidence writes; this does not prove image or hardware execution."""
 
-import hashlib
 import json
 import re
 import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from host_commands import checked_output
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import digest
 
 WORKFLOWS = ("linux-x64.yml", "windows-x64.yml", "docs.yml", "renovate-entrypoint.yml", "security-audit.yml")
 DEFAULT_REPO = "Kataglyphis/ANTfrastructure"
@@ -30,8 +33,8 @@ def save(path: Path, value: Any) -> None:
 
 
 def fingerprint(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+    """sha256 of a file, or of a mutation fragment directory taken whole."""
+    return digest(str(path))
 
 
 def timestamp() -> str:

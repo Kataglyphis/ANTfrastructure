@@ -1,0 +1,242 @@
+[
+ {
+  "id": "env-knobs.stale-detected",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "LC_ALL=C comm -13 \"${_tmp}/consumed\" \"${_tmp}/own_allow\" > \"${_tmp}/stale\"",
+  "replace": ": > \"${_tmp}/stale\"",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "an allow row whose knob is consumed nowhere must be found"
+ },
+ {
+  "id": "env-knobs.stale-fails",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  rc=1\n",
+  "replace": "  rc=0\n",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a stale row must fail the gate, not just print"
+ },
+ {
+  "id": "env-knobs.stale-regardless-of-gate",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  fi\n  exit \"${rc}\"\nfi",
+  "replace": "  fi\n  exit 0\nfi",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "stale is a bookkeeping error: it fails even when every knob is owned and KNOB_GATE is off"
+ },
+ {
+  "id": "env-knobs.ok-line-withheld",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  if [ \"${rc}\" -eq 0 ]; then\n    echo \"  OK: every consumed knob has an owner",
+  "replace": "  if [ \"${rc}\" -ge 0 ]; then\n    echo \"  OK: every consumed knob has an owner",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a run that FAILED on a stale row must not also print the all-clear line"
+ },
+ {
+  "id": "env-knobs.comment-line-not-consumer",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "(out == \"\" || substr(out, length(out), 1) ~ /[ \\t]/)",
+  "replace": "(substr(out, length(out), 1) ~ /[ \\t]/)",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "prose naming a knob on a full-line comment is not a reader, so it must not keep a dead row alive"
+ },
+ {
+  "id": "env-knobs.trailing-comment-not-consumer",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  | awk -v MODE=prefix \"${_KNOB_AWK}\" \\\n",
+  "replace": "  | cat \\\n",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a knob named only in a trailing comment is not a reader either"
+ },
+ {
+  "id": "env-knobs.owner-trailing-comment",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "out == \"\" || substr(out, length(out), 1) ~ /[ \\t]/",
+  "replace": "out == \"\"",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "the trailing '#' strip must cut, not merely trim whitespace, or a ' # ${NAME:-}' still counts as a reader"
+ },
+ {
+  "id": "env-knobs.private-prefix-not-a-knob",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "'\\$\\{[A-Z][A-Z0-9_]{2,}:-'",
+  "replace": "'\\$\\{[A-Z_][A-Z0-9_]{2,}:-'",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "the extraction regex is what bars _-prefixed privates from the census; the loose selector does not"
+ },
+ {
+  "id": "env-knobs.escaped-literal-not-reader",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  | sed -E 's/\\\\\\$/\\\\/g' \\\n",
+  "replace": "  | cat \\\n",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a backslash-escaped \\${NAME:-} is literal output text; counting it as a reader keeps a dead allow row alive"
+ },
+ {
+  "id": "env-knobs.owner-quoted-text",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "    if (c == \"\\\"\") { top++; S[top] = \"dq\"; continue }",
+  "replace": "    if (c == \"\\\"\") { continue }",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "text inside a double-quoted string is not code: an echo that spells NAME=value owns nothing"
+ },
+ {
+  "id": "env-knobs.owner-command-position",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "function cmdpos(pre,   w) {\n  sub(/[ \\t]+$/, \"\", pre)",
+  "replace": "function cmdpos(pre,   w) {\n  return 1\n  sub(/[ \\t]+$/, \"\", pre)",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "an assignment-shaped ARGUMENT is not an assignment: only command position owns"
+ },
+ {
+  "id": "env-knobs.owner-comment-text",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "    if (c == \"#\" && (out == \"\" || substr(out, length(out), 1) ~ /[ \\t]/)) break",
+  "replace": "    if (0) break",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a comment is not code: prose spelling `export NAME=1` must not own NAME"
+ },
+ {
+  "id": "env-knobs.owner-heredoc-body",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  if (nhd > 0) { t = $0; if (hdtab[1]) sub(/^\\t+/, \"\", t); if (t == hdend[1]) hdpop(); next }",
+  "replace": "  if (nhd > 0) { nhd = 0 }",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a NAME=value line in a heredoc body is emitted data, not this script's own assignment"
+ },
+ {
+  "id": "env-knobs.owner-substitution-in-quotes",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "      else if (c == \"$\" && substr($0, i + 1, 1) == \"(\") { top++; S[top] = \"code\"; P[top] = 0; out = out \"$(\"; i++ }",
+  "replace": "      else if (c == \"$\" && substr($0, i + 1, 1) == \"(\") { i++ }",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "$( ) inside a double-quoted word is code again, so an assignment there still owns"
+ },
+ {
+  "id": "env-knobs.owner-keyword-prefix",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  if (w ~ /^(then|else|elif|do|if|while|until|export|local|declare|readonly|typeset|env|time|!)$/) return 1",
+  "replace": "  if (w ~ /^(then|else|elif|do|if|while|until|env|time|!)$/) return 1",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "export/local/readonly/declare open command position, so the assignment after them owns"
+ },
+ {
+  "id": "env-knobs.owner-env-prefix-chain",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "    pos = q + l",
+  "replace": "    out = substr(out, q + l); pos = 1",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "cmdpos must see the whole line prefix, or only the FIRST name of an env-prefix chain owns"
+ },
+ {
+  "id": "env-knobs.owner-case-arm",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  if (pre ~ /[;&|(){]$/) return 1",
+  "replace": "  if (pre ~ /[;&|({]$/) return 1",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a case arm's ) opens command position, so an assignment in the arm owns"
+ },
+ {
+  "id": "env-knobs.owner-expansion-guard",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "    if (prev !~ /[A-Za-z0-9_{]/ && cmdpos(substr(out, 1, q - 1))) print substr(out, q, l - 1)",
+  "replace": "    if (prev !~ /[A-Za-z0-9_]/ && cmdpos(substr(out, 1, q - 1))) print substr(out, q, l - 1)",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a parameter expansion's own = is not an assignment: ${VAR=x} must not own"
+ },
+ {
+  "id": "env-knobs.heredoc-quoted-delimiter",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  if (qc == SQ || qc == \"\\\"\") { j++; while (j <= length($0) && substr($0, j, 1) != qc) { d = d substr($0, j, 1); j++ }; j++ }",
+  "replace": "  if (0) { j++ }",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a heredoc must be recognised BEFORE quote state eats its delimiter, or the usage text inside <<'EOT' owns knobs again"
+ },
+ {
+  "id": "env-knobs.heredoc-tab-terminator",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "if (hdtab[1]) sub(/^\\t+/, \"\", t);",
+  "replace": "if (0) sub(/^\\t+/, \"\", t);",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "<<- indents its terminator; without the tab strip the heredoc never ends and eats the rest of the file"
+ },
+ {
+  "id": "env-knobs.heredoc-queue",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "function hdpop(   k) { for (k = 1; k < nhd; k++) { hdend[k] = hdend[k + 1]; hdtab[k] = hdtab[k + 1] } nhd-- }",
+  "replace": "function hdpop(   k) { nhd = 0 }",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "two heredocs opened on one line end one at a time; popping both makes the second body code"
+ },
+ {
+  "id": "env-knobs.heredoc-not-herestring",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  if (d == \"\") { nhd--; out = out \"<<\"; return i + 1 }",
+  "replace": "  if (d == \"\") { nhd--; out = out \"<\"; return i }",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a <<< here-string must not re-enter as a heredoc opened at its second <, which would swallow the rest of the file"
+ },
+ {
+  "id": "env-knobs.owner-chain-walks-back",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  if (w !~ /^[A-Za-z_][A-Za-z0-9_]*=/) return 0\n  return cmdpos(substr(pre, 1, length(pre) - length(w)))",
+  "replace": "  return (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/)",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "the prefix is walked back over preceding assignments: a word after a command name stays an argument even when it is assignment-shaped"
+ },
+ {
+  "id": "env-knobs.owner-single-quoted-text",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "    if (c == SQ) { top++; S[top] = \"sq\"; continue }",
+  "replace": "    if (c == SQ) { continue }",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "text inside single quotes is not code: a continued usage line spelling NAME=value owns nothing"
+ },
+ {
+  "id": "env-knobs.heredoc-delimiter-shape",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "if (d !~ /^[A-Za-z_]/) d = \"\"",
+  "replace": "if (0) d = \"\"",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a heredoc delimiter is a word, not a number: without the shape rule `$(( 1 << 2 ))` opens a heredoc on '2' and eats the rest of the file"
+ },
+ {
+  "id": "env-knobs.heredoc-per-file-reset",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "FNR == 1 { nhd = 0 }",
+  "replace": "FNR == 1 { }",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "one awk reads every script, so an unterminated heredoc in one file would swallow the next file's assignments"
+ },
+ {
+  "id": "env-knobs.quoted-hash-strip",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "  | awk -v MODE=prefix \"${_KNOB_AWK}\" \\",
+  "replace": "  | sed -E 's/[[:space:]]+#.*$//' \\",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "a flat cut at ` #` loses every reader to the right of a hash inside a quoted string"
+ },
+ {
+  "id": "env-knobs.arch-flags-are-owners",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "ENV_OWNER_FILES=(\"${SCRIPTS}/01-core/versions.env\" \"${SCRIPTS}/01-core/tool-pins.env\" \"${SCRIPTS}\"/03-media/core/arch-flags-*.env)",
+  "replace": "ENV_OWNER_FILES=(\"${SCRIPTS}/01-core/versions.env\" \"${SCRIPTS}/01-core/tool-pins.env\")",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "media_load_arch_flags sources arch-flags-<arch>.env, so its keys own their knobs; without them the MEDIA_SKIP_* knobs read as unowned again"
+ },
+ {
+  "id": "env-knobs.runtime-paths-owns-nothing",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "ENV_OWNER_FILES=(\"${SCRIPTS}/01-core/versions.env\" \"${SCRIPTS}/01-core/tool-pins.env\" \"${SCRIPTS}\"/03-media/core/arch-flags-*.env)",
+  "replace": "ENV_OWNER_FILES=(\"${SCRIPTS}/01-core/versions.env\" \"${SCRIPTS}/01-core/tool-pins.env\" \"${SCRIPTS}\"/03-media/core/arch-flags-*.env \"${SCRIPTS}\"/04-runtime/*.env)",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "runtime-paths.env is reference data for verify-runtime-paths.sh and no stage sources it; counting it would invent an owner for every path knob"
+ },
+ {
+  "id": "env-knobs.tool-pins-are-owners",
+  "target": "linux/scripts/lint-env-knobs.sh",
+  "find": "ENV_OWNER_FILES=(\"${SCRIPTS}/01-core/versions.env\" \"${SCRIPTS}/01-core/tool-pins.env\" \"${SCRIPTS}\"/03-media/core/arch-flags-*.env)",
+  "replace": "ENV_OWNER_FILES=(\"${SCRIPTS}/01-core/versions.env\" \"${SCRIPTS}\"/03-media/core/arch-flags-*.env)",
+  "test": "bash linux/scripts/tests/test-env-knobs.sh",
+  "why": "the host-tool pins moved to tool-pins.env (CON59); without it as an owner every lint-tool knob reads as unowned and KNOB_GATE fails a correct tree"
+ }
+]

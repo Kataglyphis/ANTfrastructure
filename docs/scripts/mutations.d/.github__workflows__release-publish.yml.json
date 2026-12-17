@@ -1,0 +1,58 @@
+[
+ {
+  "id": "release.workflow-dry-run-never-publishes",
+  "target": ".github/workflows/release-publish.yml",
+  "find": "        if: ${{ !inputs.dry-run }}",
+  "replace": "        if: always()",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "a dry run on develop would tag and publish"
+ },
+ {
+  "id": "release.workflow-main-only",
+  "target": ".github/workflows/release-publish.yml",
+  "find": "          [ \"${GITHUB_REF}\" = refs/heads/main ] || { echo \"::error::a release is published from main only; dispatch a dry run elsewhere\"; exit 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "a caller that forgot dry-run on develop would release a commit main never had"
+ },
+ {
+  "id": "release.workflow-check-fails-outside-dry-run",
+  "target": ".github/workflows/release-publish.yml",
+  "find": "            [ \"${DRY_RUN}\" = true ] || exit 1",
+  "replace": "            true",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "a released version would run every lane again and fail only at the tag"
+ },
+ {
+  "id": "release.workflow-stage-typo-fails",
+  "target": ".github/workflows/release-publish.yml",
+  "find": "    if: inputs.stage != 'publish'",
+  "replace": "    if: inputs.stage == 'check'",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "a misspelt stage would skip both jobs and the release would read green"
+ },
+ {
+  "id": "release.workflow-check-reads-only",
+  "target": ".github/workflows/release-publish.yml",
+  "find": "    timeout-minutes: 10\n    permissions:\n      contents: read",
+  "replace": "    timeout-minutes: 10\n    permissions:\n      contents: write",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "the version check needs no write token, and the caller grants write for the publish job"
+ },
+ {
+  "id": "release.publish-source-only-passed",
+  "target": ".github/workflows/release-publish.yml",
+  "find": "then files=(--source-only); fi",
+  "replace": "then files=(--assets release); fi",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "a repository without packages could never release"
+ },
+ {
+  "id": "release.publish-passes-lone-upload",
+  "target": ".github/workflows/release-publish.yml",
+  "find": "then lone=(--lone-upload \"${ARTIFACTS}\"); fi",
+  "replace": "then lone=(); fi",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "a release whose artifacts input names one upload would collect nothing from it"
+ }
+]

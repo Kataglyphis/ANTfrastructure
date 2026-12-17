@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sdist-compiler.lane-packaging-unshimmed",
+  "target": "windows/scripts/python/Invoke-CiPackaging.ps1",
+  "find": "Invoke-WithClangClSdist -LogInfo $script:UvLogInfo -Script {",
+  "replace": "& {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/code-quality/sdist-compiler-mutation.json",
+  "why": "the free-threaded build would fall back to the VS compiler"
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.log-dir-stage-required",
+  "target": "linux/scripts/build-cross-stage.sh",
+  "find": "--log-dir) orchestrator_consume_log_dir \"$@\" ;;",
+  "replace": "--log-dir) _OARG_SHIFT=2 ;;",
+  "test": "bash linux/scripts/tests/test-log-dir-consumer.sh",
+  "why": "Each actual handler must assign its log directory through the consumer."
+ },
+ {
+  "id": "lib.log-dir-stage-argv",
+  "target": "linux/scripts/build-cross-stage.sh",
+  "find": "--log-dir) orchestrator_consume_log_dir \"$@\" ;;",
+  "replace": "--log-dir) orchestrator_consume_log_dir \"$1\" \"$2\" ;;",
+  "test": "bash linux/scripts/tests/test-log-dir-consumer.sh",
+  "why": "Full handler positional context remains visible to nameref array subscripts."
+ }
+]

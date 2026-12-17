@@ -1,0 +1,82 @@
+[
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-callback-adjustment",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch",
+  "find": "+            API_CALL_S(NodeComputeInfo, static_cast<NodeComputeInfo*>(this_), CreateState, compute_context, *compute_state);",
+  "replace": "+            API_CALL_S(NodeComputeInfo, this_, CreateState, compute_context, *compute_state);",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "every callback must adjust the nonzero C base offset introduced by virtual ownership"
+ },
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-typed-release",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch",
+  "find": "+        delete static_cast<NodeComputeInfoBase*>(info);",
+  "replace": "+        delete info;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "deleting the original C base must not survive in the patched source"
+ },
+ {
+  "id": "lib.migraphx-node-typed-delete",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch",
+  "find": "+        delete static_cast<NodeComputeInfoBase*>(info);",
+  "replace": "+        delete info;",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-nodes.sh",
+  "why": "The C ABI pointer must reach the actual owning type at destruction."
+ },
+ {
+  "id": "lib.migraphx-node-virtual-owner",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch",
+  "find": "+    virtual ~NodeComputeInfoBase() = default;",
+  "replace": "+    ~NodeComputeInfoBase() = default;",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-nodes.sh",
+  "why": "Both derived node types need dynamic typed destruction."
+ },
+ {
+  "id": "lib.migraphx-node-nodecomputeinfo-createstate-adjustment",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch",
+  "find": "+            API_CALL_S(NodeComputeInfo, static_cast<NodeComputeInfo*>(this_), CreateState, compute_context, *compute_state);",
+  "replace": "+            API_CALL_S(NodeComputeInfo, this_, CreateState, compute_context, *compute_state);",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-nodes.sh",
+  "why": "NodeComputeInfo CreateState must adjust the C base before the reinterpret-cast dispatch."
+ },
+ {
+  "id": "lib.migraphx-node-nodecomputeinfo-compute-adjustment",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch",
+  "find": "+            API_CALL_S(NodeComputeInfo, static_cast<NodeComputeInfo*>(this_), Compute, *static_cast<ComputeState*>(compute_state),",
+  "replace": "+            API_CALL_S(NodeComputeInfo, this_, Compute, *static_cast<ComputeState*>(compute_state),",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-nodes.sh",
+  "why": "NodeComputeInfo Compute must adjust the C base before the reinterpret-cast dispatch."
+ },
+ {
+  "id": "lib.migraphx-node-nodecomputeinfo-releasestate-adjustment",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch",
+  "find": "+            API_CALL_V(NodeComputeInfo, static_cast<NodeComputeInfo*>(this_), ReleaseState, compute_state);",
+  "replace": "+            API_CALL_V(NodeComputeInfo, this_, ReleaseState, compute_state);",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-nodes.sh",
+  "why": "NodeComputeInfo ReleaseState must adjust the C base before the reinterpret-cast dispatch."
+ },
+ {
+  "id": "lib.migraphx-node-epcontextnodecomputeinfo-createstate-adjustment",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch",
+  "find": "+            API_CALL_S(EpContextNodeComputeInfo, static_cast<EpContextNodeComputeInfo*>(this_), CreateState, compute_context, *compute_state);",
+  "replace": "+            API_CALL_S(EpContextNodeComputeInfo, this_, CreateState, compute_context, *compute_state);",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-nodes.sh",
+  "why": "EpContextNodeComputeInfo CreateState must adjust the C base before the reinterpret-cast dispatch."
+ },
+ {
+  "id": "lib.migraphx-node-epcontextnodecomputeinfo-compute-adjustment",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch",
+  "find": "+            API_CALL_S(EpContextNodeComputeInfo, static_cast<EpContextNodeComputeInfo*>(this_), Compute, *static_cast<EpContextComputeState*>(compute_state),",
+  "replace": "+            API_CALL_S(EpContextNodeComputeInfo, this_, Compute, *static_cast<EpContextComputeState*>(compute_state),",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-nodes.sh",
+  "why": "EpContextNodeComputeInfo Compute must adjust the C base before the reinterpret-cast dispatch."
+ },
+ {
+  "id": "lib.migraphx-node-epcontextnodecomputeinfo-releasestate-adjustment",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch",
+  "find": "+            API_CALL_V(EpContextNodeComputeInfo, static_cast<EpContextNodeComputeInfo*>(this_), ReleaseState, compute_state);",
+  "replace": "+            API_CALL_V(EpContextNodeComputeInfo, this_, ReleaseState, compute_state);",
+  "test": "bash linux/scripts/tests/test-ort-migraphx-nodes.sh",
+  "why": "EpContextNodeComputeInfo ReleaseState must adjust the C base before the reinterpret-cast dispatch."
+ }
+]

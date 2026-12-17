@@ -1,0 +1,114 @@
+[
+ {
+  "id": "stage-repo.nvidia-private",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "  [ \"${v}\" != \"nvidia\" ] || repo=\"${repo}-stages\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "nvidia's stages carry TensorRT's SDK and must push to the private package, never the public one (owner 2026-10-21)"
+ },
+ {
+  "id": "stage-repo.gpu-tag-follows",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "cross_gpu_tag()               { printf '%s' \"$(cross_stage_repo):",
+  "replace": "cross_gpu_tag()               { printf '%s' \"${IMAGE_REPO:-${IMAGE_REGISTRY_PREFIX}}:",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "the gpu stage installs TensorRT's headers and dev links; its tag is the first that must go private"
+ },
+ {
+  "id": "stage-repo.media-tag-follows",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "cross_media_tag()             { printf '%s' \"$(cross_stage_repo):",
+  "replace": "cross_media_tag()             { printf '%s' \"${IMAGE_REPO:-${IMAGE_REGISTRY_PREFIX}}:",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "media inherits the gpu stage's TensorRT SDK, so its push, registry cache and pins must stay private"
+ },
+ {
+  "id": "stage-repo.android-tag-follows",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "cross_android_tag_prefix()    { printf '%s' \"$(cross_stage_repo):",
+  "replace": "cross_android_tag_prefix()    { printf '%s' \"${IMAGE_REPO:-${IMAGE_REGISTRY_PREFIX}}:",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "android inherits it too, and the runtime lane reads its payload through this prefix"
+ },
+ {
+  "id": "stage-repo.rocm-stays-public",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "[ \"${v}\" != \"nvidia\" ] ||",
+  "replace": "[ -z \"${v}\" ] ||",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "rocm's stages carry no NVIDIA file, so only nvidia's move"
+ },
+ {
+  "id": "stage-repo.final-stays-public",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "cross_final_image_tag()       { printf '%s' \"${IMAGE_REPO:-${IMAGE_REGISTRY_PREFIX}}:",
+  "replace": "cross_final_image_tag()       { printf '%s' \"$(cross_stage_repo):",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": ":latest-nvidia is runtime-only and must stay in the public package"
+ },
+ {
+  "id": "stage-repo.shared-sdk-stays-public",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "cross_sdk_tag()               { printf '%s' \"${IMAGE_REPO:-${IMAGE_REGISTRY_PREFIX}}:",
+  "replace": "cross_sdk_tag()               { printf '%s' \"$(cross_stage_repo):",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "the sdk stage is shared with the default chain, which reads it from the public package"
+ },
+ {
+  "id": "lib.core-owner-host-default",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "  [ \"${a}\" = \"amd64\" ] && return 0",
+  "replace": "  [ \"${a}\" = \"arm64\" ] && return 0",
+  "test": "bash linux/scripts/tests/test-core-owner-behavior.sh",
+  "why": "Only amd64 omits shared and host suffixes."
+ },
+ {
+  "id": "lib.core-owner-host-format",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "  printf -- \"${format}\" \"${a}\"",
+  "replace": "  printf -- '-%s' \"${a}\"",
+  "test": "bash linux/scripts/tests/test-core-owner-behavior.sh",
+  "why": "Artifact host infixes retain their host marker distinct from base suffixes."
+ },
+ {
+  "id": "lib.tag-mode-refusal-status",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "_runtime_reject_artifact_mode() {\n  printf '[ERROR] Unsupported artifact build mode: %s\\n' \"${ARTIFACT_BUILD_MODE}\" >&2\n  return 1\n}",
+  "replace": "_runtime_reject_artifact_mode() {\n  printf '[ERROR] Unsupported artifact build mode: %s\\n' \"${ARTIFACT_BUILD_MODE}\" >&2\n  return 0\n}",
+  "test": "bash linux/scripts/tests/test-tag-mode-rejection.sh",
+  "why": "Invalid modes must fail in direct and conditional contexts rather than becoming an empty successful tag."
+ },
+ {
+  "id": "lib.tag-mode-diagnostic-stream",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "_runtime_reject_artifact_mode() {\n  printf '[ERROR] Unsupported artifact build mode: %s\\n' \"${ARTIFACT_BUILD_MODE}\" >&2\n  return 1\n}",
+  "replace": "_runtime_reject_artifact_mode() {\n  printf '[ERROR] Unsupported artifact build mode: %s\\n' \"${ARTIFACT_BUILD_MODE}\"\n  return 1\n}",
+  "test": "bash linux/scripts/tests/test-tag-mode-rejection.sh",
+  "why": "The exact invalid-mode diagnostic belongs on stderr while stdout remains empty."
+ },
+ {
+  "id": "lib.tag-mode-platform-delegates",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "    native) printf '%s' \"linux/${arch}\" ;;\n    *) _runtime_reject_artifact_mode ;;",
+  "replace": "    native) printf '%s' \"linux/${arch}\" ;;\n    *) : ;;",
+  "test": "bash linux/scripts/tests/test-tag-mode-rejection.sh",
+  "why": "The platform caller must retain invalid-mode refusal through the shared owner."
+ },
+ {
+  "id": "lib.tag-mode-reference-delegates",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "    native) printf '%s' \"${ARTIFACT_IMAGE_PREFIX}\" ;;\n    *) _runtime_reject_artifact_mode ;;",
+  "replace": "    native) printf '%s' \"${ARTIFACT_IMAGE_PREFIX}\" ;;\n    *) : ;;",
+  "test": "bash linux/scripts/tests/test-tag-mode-rejection.sh",
+  "why": "The image-reference caller must retain invalid-mode refusal through the shared owner."
+ },
+ {
+  "id": "lib.tag-mode-invalid-is-lazy",
+  "target": "linux/scripts/01-core/tag-naming.sh",
+  "find": "_runtime_reject_artifact_mode() {",
+  "replace": "_runtime_reject_artifact_mode() {\n  : \"${ARTIFACT_IMAGE_PREFIX}\"",
+  "test": "bash linux/scripts/tests/test-tag-mode-rejection.sh",
+  "why": "Invalid modes must reject without first expanding an unrelated unset image prefix."
+ }
+]

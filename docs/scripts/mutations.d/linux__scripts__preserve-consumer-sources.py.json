@@ -1,0 +1,250 @@
+[
+ {
+  "id": "image-acceptance.consumer-sources-consumer-log-readiness",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "            or not (checkouts / (name + \".log\")).is_file()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git controls must reject unsafe preservation; this proves neither source authentication, build outputs nor GPU execution."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-no-object-hardlinks",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "            \"--no-hardlinks\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git controls must reject unsafe preservation; this proves neither source authentication, build outputs nor GPU execution."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-cached-worktree-clean",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "        not git(\n            root,\n            \"status\",",
+  "replace": "        True or not git(\n            root,\n            \"status\",",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git controls must reject unsafe preservation; this proves neither source authentication, build outputs nor GPU execution."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-cached-index",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "index_sha256 is None or digest == index_sha256",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git controls must reject unsafe preservation; this proves neither source authentication, build outputs nor GPU execution."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-object-independence",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "objects.is_relative_to(root)\n        and not (objects / \"info/alternates\").exists()\n        and not list((objects / \"pack\").glob(\"*.promisor\"))",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git controls must reject unsafe preservation; this proves neither source authentication, build outputs nor GPU execution."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-cached-fsck",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    git(root, \"fsck\", \"--full\", \"--strict\", \"--no-reflogs\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git controls must reject unsafe preservation; this proves neither source authentication, build outputs nor GPU execution."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-cached-nonempty-roots",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "record[\"roots\"]\n                and record[\"roots\"][0][\"preserved\"] == str(directory / name)",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git controls must reject unsafe preservation; this proves neither source authentication, build outputs nor GPU execution."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-cached-child-boundary",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "root.is_relative_to(directory / name),",
+  "replace": "True,",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git controls must reject unsafe preservation; this proves neither source authentication, build outputs nor GPU execution."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-cached-byte-verification",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "                verify_tree(root, row[\"head\"], row[\"versioned_index_sha256\"])\n",
+  "replace": "                pass\n",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git controls must reject unsafe preservation; this proves neither source authentication, build outputs nor GPU execution."
+ },
+ {
+  "id": "image-acceptance.working-source-selected-base",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    clone_checkout(source, destination, revision)\n    if patch:",
+  "replace": "    clone_checkout(source, destination, original_head)\n    if patch:",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "The destination retains the selected committed base while applying later working bytes."
+ },
+ {
+  "id": "image-acceptance.working-source-staged-input",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    require(\n        not git(source, \"diff\", \"--name-only\", \"--ignore-submodules=all\").strip(),\n        \"Stage every tracked source edit before preservation\",\n    )",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Unstaged edits refuse before evidence allocation."
+ },
+ {
+  "id": "image-acceptance.working-source-full-base",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    require(\n        re.fullmatch(r\"[0-9a-f]{40}\", revision) is not None,\n        \"Working base must be a full commit\",\n    )",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "A mutable or abbreviated revision cannot identify the selected base."
+ },
+ {
+  "id": "image-acceptance.working-source-linked-output",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    require(\n        not destination.is_symlink() and not directory.is_symlink(),\n        \"Working destination must not be linked\",\n    )",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Linked destinations and evidence roots cannot redirect writes."
+ },
+ {
+  "id": "image-acceptance.working-source-child-overlap",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "not output.is_relative_to(source) and not source.is_relative_to(output)",
+  "replace": "not source.is_relative_to(output)",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "A descendant of the original source cannot become its copied destination."
+ },
+ {
+  "id": "image-acceptance.working-source-parent-overlap",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "not output.is_relative_to(source) and not source.is_relative_to(output)",
+  "replace": "not output.is_relative_to(source)",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "An ancestor containing the source cannot become a destination."
+ },
+ {
+  "id": "image-acceptance.working-source-nonempty-files",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    require(bool(files), \"Working source has no versioned files\")",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "An empty versioned manifest cannot grant source preservation."
+ },
+ {
+  "id": "image-acceptance.working-source-fresh-evidence",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    directory.mkdir(parents=True, exist_ok=False)",
+  "replace": "    directory.mkdir(parents=True, exist_ok=True)",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Existing evidence cannot be reused."
+ },
+ {
+  "id": "image-acceptance.working-source-apply-overlay",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "        git(destination, \"apply\", \"--index\", str(patch_path))",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "The exact staged overlay must reach the independent copy."
+ },
+ {
+  "id": "image-acceptance.working-source-index",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    require(\n        git(destination, \"ls-files\", \"--stage\", \"-z\") == index,\n        \"Working source index differs\",\n    )",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "The complete original index and its unchanged gitlink IDs must match."
+ },
+ {
+  "id": "image-acceptance.working-source-bytes",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    require(\n        working_files(destination) == files,\n        \"Working source bytes, modes or links differ\",\n    )",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Actual copied file bytes, modes and links must match the owner independently of Git objects."
+ },
+ {
+  "id": "image-acceptance.working-source-objects",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    verify_objects(destination)\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Working copies need independent complete Git objects, not only readable tracked files."
+ },
+ {
+  "id": "image-acceptance.working-source-source-race",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    require(\n        working_snapshot(source) == (original_head, index, files),\n        \"Working source changed during preparation\",\n    )",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "A changing source cannot receive an exact-copy receipt."
+ },
+ {
+  "id": "image-acceptance.working-source-unresolved-index",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "        require(stage == \"0\", \"Working source index has unresolved stages\")",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Unresolved index entries cannot define a single source snapshot."
+ },
+ {
+  "id": "image-acceptance.working-source-external-parent",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "            require(\n                path.resolve().is_relative_to(root),\n                \"Working source file escapes its root: \" + name,\n            )",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "A regular file reached through an external parent symlink cannot enter the source manifest."
+ },
+ {
+  "id": "image-acceptance.working-source-file-modes",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "    restore_working_modes(destination, files)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Actual source permissions survive a clone with a different umask."
+ },
+ {
+  "id": "image-acceptance.working-source-index-only-patch",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "        \"--cached\",\n        \"--binary\",",
+  "replace": "        \"--binary\",",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Three different base, staged and child-checkout revisions must retain the index rather than the actual child HEAD."
+ },
+ {
+  "id": "image-acceptance.working-source-staged-gitlinks",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "        \"--cached\",\n        \"--binary\",",
+  "replace": "        \"--cached\",\n        \"--ignore-submodules=all\",\n        \"--binary\",",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "An index-only patch must retain staged gitlink changes, with actual child trees bound separately."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-origin-write",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "            git(destination, \"config\", \"--add\", \"--\", \"remote.origin.url\", origin)",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git fixtures preserve configured origin identity and literal ordered values; required configuration failures remain fatal. No remote authentication, workflow acceptance or build is proved."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-origin-source",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "for entry in git(source, \"config\", \"--local\", \"--null\", \"--list\").split(b\"\\0\")",
+  "replace": "for entry in git(destination, \"config\", \"--local\", \"--null\", \"--list\").split(b\"\\0\")",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git fixtures preserve configured origin identity and literal ordered values; required configuration failures remain fatal. No remote authentication, workflow acceptance or build is proved."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-origin-literal-boundaries",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "entry.split(b\"\\n\", 1)[1].decode()",
+  "replace": "entry.split(b\"\\n\", 1)[1].decode().strip()",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git fixtures preserve configured origin identity and literal ordered values; required configuration failures remain fatal. No remote authentication, workflow acceptance or build is proved."
+ },
+ {
+  "id": "image-acceptance.consumer-sources-origin-replaces-clone-reference",
+  "target": "linux/scripts/preserve-consumer-sources.py",
+  "find": "        git(destination, \"config\", \"--unset-all\", \"remote.origin.url\")",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-preserve-consumer-sources.sh",
+  "why": "Real local Git fixtures preserve configured origin identity and literal ordered values; required configuration failures remain fatal. No remote authentication, workflow acceptance or build is proved."
+ }
+]

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "sccache.install-id-takes-a-label-per-patch",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "(-[0-9a-f]{7}(-[a-z0-9]+)+)?$",
+  "replace": "(-[0-9a-f]{7}-[a-z0-9]+)?$",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "a hub build with two patches has two label words, and the host installer must take its pin"
+ },
+ {
+  "id": "sccache.host-accepts-the-hub-id",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "'^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9a-f]{7}(-[a-z0-9]+)+)?$'",
+  "replace": "'^[0-9]+\\.[0-9]+\\.[0-9]+$'",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "the host installer would refuse the pin every Linux image installs"
+ },
+ {
+  "id": "sccache.host-readback-folds-separators",
+  "target": "linux/host-config/install-sccache.sh",
+  "find": "| head -n 1 | tr '+-' '..' || true)",
+  "replace": "| head -n 1 || true)",
+  "test": "bash linux/scripts/tests/test-install-sccache.sh",
+  "why": "the hub build prints 0.21.0+3d067ce.x, so the read-back would call a good install a failure"
+ }
+]

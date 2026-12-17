@@ -1,0 +1,42 @@
+[
+ {
+  "id": "workflow-lint.findings-fail",
+  "target": "linux/scripts/lint-workflows.sh",
+  "find": "if [ \"${FAILED}\" -eq 0 ]; then\n  printf 'WORKFLOW LINT OK\\n'\nelse\n  printf 'WORKFLOW LINT FAILED\\n' >&2\n  exit 1\nfi",
+  "replace": "printf 'WORKFLOW LINT OK\\n'",
+  "test": "bash linux/scripts/tests/test-workflow-lint.sh",
+  "why": "a lint gate that prints findings and exits 0 still reports green, which is the hazard its own header names"
+ },
+ {
+  "id": "workflow-lint.shellcheck-half-resolved",
+  "target": "linux/scripts/lint-workflows.sh",
+  "find": "shellcheck_for_actionlint\nshellcheck_rule_selftest\n",
+  "replace": "shellcheck_rule_selftest\n",
+  "test": "bash linux/scripts/tests/test-workflow-lint.sh",
+  "why": "actionlint reaches shellcheck by NAME and silently disables the rule when the name is absent; without this resolution every run: block is graded for YAML only and the gate still prints WORKFLOW LINT OK"
+ },
+ {
+  "id": "workflow-lint.shellcheck-rule-selftest",
+  "target": "linux/scripts/lint-workflows.sh",
+  "find": "shellcheck_rule_selftest\n\nFAILED=0",
+  "replace": "\nFAILED=0",
+  "test": "bash linux/scripts/tests/test-workflow-lint.sh",
+  "why": "a resolved binary is a precondition, not the guarantee: a path that exists while actionlint still cannot exec it leaves the rule off, and only the planted-SC1010 self-test can tell that apart from a working gate"
+ },
+ {
+  "id": "workflow-lint.root-argument-is-the-tree",
+  "target": "linux/scripts/lint-workflows.sh",
+  "find": "LINT_ROOT=\"$(cd \"${1:-${SCRIPT_REPO_ROOT}}\" && pwd)\" || exit 1",
+  "replace": "LINT_ROOT=\"${SCRIPT_REPO_ROOT}\"",
+  "test": "bash linux/scripts/tests/test-workflow-lint.sh",
+  "why": "a submodule checkout puts this script inside the consumer; ignoring the argument lints ANTfrastructure and reports OK for a tree nobody looked at"
+ },
+ {
+  "id": "workflow-lint.cd-into-lint-root",
+  "target": "linux/scripts/lint-workflows.sh",
+  "find": "cd \"${LINT_ROOT}\" || exit 1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-workflow-lint.sh",
+  "why": "actionlint discovers workflows from its cwd, so resolving the root and then not entering it lints the wrong tree just as silently"
+ }
+]

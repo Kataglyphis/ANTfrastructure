@@ -1,0 +1,130 @@
+[
+ {
+  "id": "mutations.workspace-cleanup",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "            shutil.rmtree(run, ignore_errors=True)",
+  "replace": "            run.exists()",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k copies",
+  "why": "one leaked ~130MB copy per invocation, and the gate runs from a pre-commit hook"
+ },
+ {
+  "id": "mutations.mirror-budget",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "    return max(1, free_bytes // 4 // max(mirror_bytes, 1))",
+  "replace": "    return max(1, free_bytes // max(mirror_bytes, 1))",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
+  "why": "the mirrors may take a quarter of the temp filesystem, which on tmpfs is RAM a build may need"
+ },
+ {
+  "id": "mutations.workspace-absolute",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "if not root.is_absolute() or os.path.abspath(requested) != requested:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.workspace-literal-parent",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "if root.parent.resolve(strict=True) != root.parent:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.workspace-source-overlap",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "if root.is_relative_to(source_path) or source_path.is_relative_to(root):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.workspace-exclusive-root",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "explicit.mkdir(mode=0o700)",
+  "replace": "explicit.mkdir(mode=0o700, exist_ok=True)",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.workspace-fixed-slots",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "f\"worker-{len(roots)}\"",
+  "replace": "f\"worker-{len(roots) + 1}\"",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.workspace-root-identity",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "(current.st_dev, current.st_ino) != identity",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.workspace-parent-identity",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "explicit.parent.resolve(strict=True) != explicit.parent",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.workspace-cleanup-fatal",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "shutil.rmtree(explicit)",
+  "replace": "shutil.rmtree(explicit, ignore_errors=True)",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.scratch-on-disk",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "root = Path(explicit) if explicit else Path(cache) / \"kataglyphis\" / \"scratch\"",
+  "replace": "root = Path(explicit) if explicit else Path(tempfile.gettempdir())",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "/tmp is tmpfs on the build host; 32 mirrors per push filled it and three pushes failed with No space left on device"
+ },
+ {
+  "id": "mutations.scratch-reaps-at-start",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "            reap_stale(place)",
+  "replace": "            place.exists()",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a SIGKILLed run skips its own cleanup; only the next run's reaper removes what it left"
+ },
+ {
+  "id": "mutations.scratch-reap-spares-live",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "or (hasattr(os, \"getuid\") and info.st_uid != os.getuid()) or _in_use(path)):",
+  "replace": "or (hasattr(os, \"getuid\") and info.st_uid != os.getuid())):",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a run longer than the age limit still holds its lock; reaping it deletes the tree its tests run in"
+ },
+ {
+  "id": "mutations.scratch-reap-spares-young",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "now - info.st_mtime < max_age",
+  "replace": "now - info.st_mtime < 0",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a lockless dir from a run of the older gate is live while it is young; age is its only guard"
+ },
+ {
+  "id": "mutations.scratch-legacy-cwd-guard",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "        return _cwd_inside(path)",
+  "replace": "        return False",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a lockless dir a process works in is a live run of the older gate"
+ },
+ {
+  "id": "mutations.scratch-room-check",
+  "target": "docs/scripts/mutation_workspace.py",
+  "find": "    if free // 4 >= size:\n        return True",
+  "replace": "    if True:\n        return True",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "a scratch without room fails mid-copy with ENOSPC; the check names the dir and the knob first"
+ }
+]

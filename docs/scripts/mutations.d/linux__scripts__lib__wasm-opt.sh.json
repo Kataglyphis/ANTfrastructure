@@ -1,0 +1,26 @@
+[
+ {
+  "id": "trailing-return.wasm-opt-pin-already-exported",
+  "target": "linux/scripts/lib/wasm-opt.sh",
+  "find": "    if [[ -z \"${!name:-}\" ]]; then export \"${name}=${line#*=}\"; fi",
+  "replace": "    [[ -z \"${!name:-}\" ]] && export \"${name}=${line#*=}\"",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "the while-read loop returns its last iteration, so wasm_opt_load_pin returns 1 exactly when the last BINARYEN_* key is already exported -- which the function's own header calls the normal case"
+ },
+ {
+  "id": "lib.wasm-opt-default-level",
+  "target": "linux/scripts/lib/wasm-opt.sh",
+  "find": "  local level=\"${3:--Oz}\"\n",
+  "replace": "  local level=\"${3:--O2}\"\n",
+  "test": "bash linux/scripts/tests/test-lib-wasm-tools.sh",
+  "why": "consumers rely on -Oz for the web bundle size they publish"
+ },
+ {
+  "id": "lib.wasm-opt-retry-failure-fatal",
+  "target": "linux/scripts/lib/wasm-opt.sh",
+  "find": "      || err \"wasm-opt failed for ${input}\"\n",
+  "replace": "      || true\n",
+  "test": "bash linux/scripts/tests/test-lib-wasm-tools.sh",
+  "why": "a wasm-opt that failed twice would leave the unoptimised or no output behind a green step"
+ }
+]

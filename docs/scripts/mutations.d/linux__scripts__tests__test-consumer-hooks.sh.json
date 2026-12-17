@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lint-gates.hook-fixture-mutation-workspace",
+  "target": "linux/scripts/tests/test-consumer-hooks.sh",
+  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py docs/scripts/mutation_manifest.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
+  "replace": "docs/scripts/mutation_push.py docs/scripts/mutation_manifest.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh",
+  "why": "The real local consumer hook pair must retain every required mutation-runner companion. Removing its copied workspace module must fail clean-push and stale-recipe assertions; this does not qualify downloaded linters or public remotes."
+ },
+ {
+  "id": "lint-gates.hook-fixture-git-config-parameters",
+  "target": "linux/scripts/tests/test-consumer-hooks.sh",
+  "find": "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_CEILING_DIRECTORIES GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT CI",
+  "replace": "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_CEILING_DIRECTORIES GIT_CONFIG_COUNT CI",
+  "test": "env GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/missing-consumer-fixture-hooks'\" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/missing-consumer-fixture-hooks bash linux/scripts/tests/test-consumer-hooks.sh",
+  "why": "Consumer hook fixtures must isolate inherited per-command Git settings before configuring real local hooks. The seeded nonexistent hook path must not suppress clean-commit, clean-push or refusal assertions; this proves neither public remotes nor downloaded linters."
+ },
+ {
+  "id": "lint-gates.hook-fixture-git-config-count",
+  "target": "linux/scripts/tests/test-consumer-hooks.sh",
+  "find": "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_CEILING_DIRECTORIES GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT CI",
+  "replace": "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_CEILING_DIRECTORIES GIT_CONFIG_PARAMETERS CI",
+  "test": "env GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/missing-consumer-fixture-hooks'\" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/missing-consumer-fixture-hooks bash linux/scripts/tests/test-consumer-hooks.sh",
+  "why": "Consumer hook fixtures must isolate inherited per-command Git settings before configuring real local hooks. The seeded nonexistent hook path must not suppress clean-commit, clean-push or refusal assertions; this proves neither public remotes nor downloaded linters."
+ },
+ {
+  "id": "lint-gates.fixture-ceiling-isolates-parent",
+  "target": "linux/scripts/tests/test-consumer-hooks.sh",
+  "find": "export GIT_CEILING_DIRECTORIES",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh",
+  "why": "empty-directory refusal cases must not inherit the fixture parent repository when TMPDIR is inside a checkout"
+ }
+]

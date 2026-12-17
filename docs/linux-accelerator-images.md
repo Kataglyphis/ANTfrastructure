@@ -368,7 +368,7 @@ To add or remove one, edit these together (a gate fails otherwise, by design):
 1. `linux/scripts/01-core/versions.env` — the value.
 2. `windows/scripts/tests/Pins.CanonicalValues.Tests.ps1` — the pinned assertion.
 3. `linux/scripts/tests/test-version-forwarding.sh` — forwards the literal twice.
-4. `docs/scripts/mutations.json` — the mutation's find/replace text.
+4. `docs/scripts/mutations.d/` — the mutation's find/replace text.
 5. The `${CUDA_ARCHITECTURES:-…}` fallbacks (ORT, OpenCV) and
    `windows/Dockerfile.media-builder`'s ARG default + the psm1 fallback:
    `sync_versions.py --check` grades the Dockerfile, the rest are plain copies.

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "host.proof-running-unit",
+  "target": "linux/scripts/watch-build-units.py",
+  "find": "return retained or (unit.get(\"ActiveState\") in (\"inactive\", \"failed\") and (ended or failed))",
+  "replace": "return unit.get(\"Result\") == \"success\" or ended or failed",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "An active unit's initial Result=success is not a completed build."
+ },
+ {
+  "id": "host.preserved-oneshot-observer",
+  "target": "linux/scripts/watch-build-units.py",
+  "find": "    return retained or (unit.get(\"ActiveState\") in (\"inactive\", \"failed\") and (ended or failed))",
+  "replace": "    return unit.get(\"ActiveState\") in (\"inactive\", \"failed\") and (ended or failed)",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A retained completed oneshot must end observation while a running success field remains nonterminal."
+ }
+]

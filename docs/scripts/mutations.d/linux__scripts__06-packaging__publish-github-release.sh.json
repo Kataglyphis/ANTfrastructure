@@ -1,0 +1,10 @@
+[
+ {
+  "id": "release.publish-source-only-said",
+  "target": "linux/scripts/06-packaging/publish-github-release.sh",
+  "find": "{ [ -z \"$assets\" ] && [ \"$source_only\" = 1 ]; } || usage",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-publish-github-release.sh",
+  "why": "a release that lost its packages would pass as a source-only one"
+ }
+]

@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from native_oci_layout import sha
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import load_source
 
 if TYPE_CHECKING:
     from proof_types import Json
@@ -91,7 +95,7 @@ def expected_dockerfile(previous: Path) -> str:
 def hook_count(source: Path) -> int:
     """Require every matching normal hook mutation up to the unchanged standard cap."""
     paths = set(git(source, 'diff', '--name-only', 'HEAD^', 'HEAD').decode().splitlines())
-    registry = json.loads((source / 'docs/scripts/mutations.json').read_text())
+    registry = load_source(str(source))
     matched = sum(row['target'] in paths for row in registry)
     assert matched > 0, 'GNU_UNIQUE source commit has no matching normal hook mutations'
     return min(16, matched)

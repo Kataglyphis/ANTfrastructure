@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.fixture-preflight-selected-function",
+  "target": "linux/scripts/tests/preflight-gate-fixture.sh",
+  "find": "source \"$1\"; \"$2\"",
+  "replace": "source \"$1\"; true",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "the extracted gate must execute rather than only define its function"
+ },
+ {
+  "id": "lib.fixture-preflight-consumer-directory",
+  "target": "linux/scripts/tests/preflight-gate-fixture.sh",
+  "find": "cd \"$directory\"",
+  "replace": "cd \"${_PREFLIGHT_FIXTURE_WORK}\"",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "the extracted gate must inspect its consumer tree rather than the helper workspace"
+ },
+ {
+  "id": "lib.fixture-preflight-failing-status",
+  "target": "linux/scripts/tests/preflight-gate-fixture.sh",
+  "find": "  status=$?",
+  "replace": "  status=0",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "captured gate failures must remain visible to their assertions"
+ },
+ {
+  "id": "lib.fixture-preflight-stderr-capture",
+  "target": "linux/scripts/tests/preflight-gate-fixture.sh",
+  "find": "\"${_PREFLIGHT_FIXTURE_FUNCTION}\" 2>&1",
+  "replace": "\"${_PREFLIGHT_FIXTURE_FUNCTION}\" 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "captured diagnostics must retain stderr alongside stdout"
+ },
+ {
+  "id": "lib.fixture-preflight-caller-shell-options",
+  "target": "linux/scripts/tests/preflight-gate-fixture.sh",
+  "find": "${4:-set -u}",
+  "replace": "set -u",
+  "test": "bash linux/scripts/tests/test-fixture-drivers.sh",
+  "why": "the CRLF gate must execute under actual preflight options, including pipefail"
+ }
+]

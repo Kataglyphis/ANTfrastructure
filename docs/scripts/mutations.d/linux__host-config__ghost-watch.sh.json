@@ -1,0 +1,34 @@
+[
+ {
+  "id": "ghost-watch.orphans-only",
+  "target": "linux/host-config/ghost-watch.sh",
+  "find": "if (($2 != 1 && $2 != mgr) || $3 < min_s || cmd ~ allow) next",
+  "replace": "if ($3 < min_s || cmd ~ allow) next",
+  "test": "bash linux/scripts/tests/test-ghost-watch.sh",
+  "why": "a busy compiler with a live parent is a build, not a ghost; only orphans of PID 1 or the user's systemd count"
+ },
+ {
+  "id": "ghost-watch.leftover-patterns",
+  "target": "linux/host-config/ghost-watch.sh",
+  "find": "if ($4 >= cpu || $5 >= rss || cmd ~ ghost)",
+  "replace": "if ($4 >= cpu || $5 >= rss)",
+  "test": "bash linux/scripts/tests/test-ghost-watch.sh",
+  "why": "an orphaned headless Chrome idles at 3 % CPU and 230 MB, under both thresholds; 24 of them held 22 GB"
+ },
+ {
+  "id": "ghost-watch.exit-status",
+  "target": "linux/host-config/ghost-watch.sh",
+  "find": "fi\nexit 1",
+  "replace": "fi\nexit 0",
+  "test": "bash linux/scripts/tests/test-ghost-watch.sh",
+  "why": "the timer's unit fails on a ghost, which is what systemctl --user --failed shows"
+ },
+ {
+  "id": "ghost-watch.allow-through-environ",
+  "target": "linux/host-config/ghost-watch.sh",
+  "find": "allow = ENVIRON[\"GW_ALLOW\"]",
+  "replace": "allow = ENVIRON[\"GW_NOPE\"]",
+  "test": "bash linux/scripts/tests/test-ghost-watch.sh",
+  "why": "the regexes reach awk through ENVIRON because gawk rewrites -v escapes; an unread allow list matches every process and reports none"
+ }
+]

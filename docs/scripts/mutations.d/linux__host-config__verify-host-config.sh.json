@@ -1,0 +1,42 @@
+[
+ {
+  "id": "host.verify-unit-enabled",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "!= enabled ]; then\n    fail \"${_u} is installed",
+  "replace": "= enabled ]; then\n    fail \"${_u} is installed",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "an installed but disabled unit must fail the check, and an enabled one must not"
+ },
+ {
+  "id": "host.verify-unit-fail-exit",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "if [ \"${FAIL}\" = \"1\" ] || {",
+  "replace": "if false || {",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a disabled or inactive unit must fail the check without --strict"
+ },
+ {
+  "id": "host.verify-unit-active",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "  systemctl --user is-active --quiet \"${_u}\" || fail",
+  "replace": "  true || fail",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "an enabled but stopped buildkit.service must fail the check"
+ },
+ {
+  "id": "host.verify-iptables",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "! command -v iptables >/dev/null",
+  "replace": "! command -v sh >/dev/null",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a rootless host without iptables must fail the check"
+ },
+ {
+  "id": "host.verify-iptables-rootless-only",
+  "target": "linux/host-config/verify-host-config.sh",
+  "find": "if [ -f \"${UNITS}/containerd.service\" ] && ! command -v iptables",
+  "replace": "if ! command -v iptables",
+  "test": "bash linux/scripts/tests/test-host-buildkit-enable.sh",
+  "why": "a host without the rootless units, such as a CI runner, must not be failed for iptables"
+ }
+]

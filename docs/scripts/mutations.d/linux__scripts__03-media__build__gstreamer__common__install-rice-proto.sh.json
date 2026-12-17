@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lib.target-cargo-rice-required-exports",
+  "target": "linux/scripts/03-media/build/gstreamer/common/install-rice-proto.sh",
+  "find": "  declare -F cargo_target_pipeline cargo_resolved_compiler_field >/dev/null || { printf 'ERROR: compiler-resolution.sh lacks target cargo pipeline exports\\n' >&2; exit 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Missing target pipeline exports fail before any resolver call, including conditional invocation."
+ },
+ {
+  "id": "lib.target-cargo-rice-pipeline-required",
+  "target": "linux/scripts/03-media/build/gstreamer/common/install-rice-proto.sh",
+  "find": "  cargo_target_pipeline \"${rust_target}\" _rice_target_resolver_available _rice_target_prepare_publish",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Each actual caller invokes the selected target cargo pipeline."
+ },
+ {
+  "id": "lib.target-cargo-rice-availability-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/install-rice-proto.sh",
+  "find": "  _rice_target_resolver_available() {\n    command -v resolve_cross_cc_cxx_for_arch >/dev/null 2>&1\n  }",
+  "replace": "  _rice_target_resolver_available() {\n    \"command\" -v resolve_cross_cc_cxx_for_arch >/dev/null 2>&1\n  }",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Availability keeps the original source-phase command prefix and lookup argument count."
+ },
+ {
+  "id": "lib.target-cargo-rice-availability-stderr",
+  "target": "linux/scripts/03-media/build/gstreamer/common/install-rice-proto.sh",
+  "find": "  _rice_target_resolver_available() {\n    command -v resolve_cross_cc_cxx_for_arch >/dev/null 2>&1\n  }",
+  "replace": "  _rice_target_resolver_available() {\n    command -v resolve_cross_cc_cxx_for_arch >/dev/null\n  }",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Provided availability diagnostics stay quiet as in the original conditional lookup."
+ },
+ {
+  "id": "lib.target-cargo-rice-publisher-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/install-rice-proto.sh",
+  "find": "  _rice_target_publish() {\n    if export_cargo_target_linker \"${rice_rust_env}\" \"${rice_rust_lower}\" \"${rice_cross_cc}\"; then\n      echo \"Cross build: rice-proto target linker = ${rice_cross_cc} (CARGO_TARGET_${rice_rust_env}_LINKER)\"\n    else\n      echo \"WARN: could not resolve cross gcc for '${TARGET_ARCH:-?}'; rice-proto may fail to link (webrtcbin2 skipped)\" >&2\n    fi\n  }",
+  "replace": "  _rice_target_publish() {\n    if \"export_cargo_target_linker\" \"${rice_rust_env}\" \"${rice_rust_lower}\" \"${rice_cross_cc}\"; then\n      echo \"Cross build: rice-proto target linker = ${rice_cross_cc} (CARGO_TARGET_${rice_rust_env}_LINKER)\"\n    else\n      echo \"WARN: could not resolve cross gcc for '${TARGET_ARCH:-?}'; rice-proto may fail to link (webrtcbin2 skipped)\" >&2\n    fi\n  }",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Publication remains bound at the original caller source phase with its original argument count."
+ },
+ {
+  "id": "lib.target-cargo-rice-CC-resolver-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/install-rice-proto.sh",
+  "find": "    rice_cross_cc=\"$(\n      _rice_target_resolve() { resolve_cross_cc_cxx_for_arch \"${TARGET_ARCH:-${TARGETARCH:-}}\"; }\n      _rice_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n      cargo_resolved_compiler_field CC _rice_target_resolve _rice_target_printf\n    )\"",
+  "replace": "    rice_cross_cc=\"$(\n      _rice_target_resolve() { \"resolve_cross_cc_cxx_for_arch\" \"${TARGET_ARCH:-${TARGETARCH:-}}\"; }\n      _rice_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n      cargo_resolved_compiler_field CC _rice_target_resolve _rice_target_printf\n    )\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "The resolver remains bound inside that original capture, including aliases installed during availability."
+ },
+ {
+  "id": "lib.target-cargo-rice-CC-printf-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/install-rice-proto.sh",
+  "find": "    rice_cross_cc=\"$(\n      _rice_target_resolve() { resolve_cross_cc_cxx_for_arch \"${TARGET_ARCH:-${TARGETARCH:-}}\"; }\n      _rice_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n      cargo_resolved_compiler_field CC _rice_target_resolve _rice_target_printf\n    )\"",
+  "replace": "    rice_cross_cc=\"$(\n      _rice_target_resolve() { resolve_cross_cc_cxx_for_arch \"${TARGET_ARCH:-${TARGETARCH:-}}\"; }\n      _rice_target_printf() { local _crtp_value=\"$1\"; set --; \"printf\" '%s' \"${_crtp_value}\"; }\n      cargo_resolved_compiler_field CC _rice_target_resolve _rice_target_printf\n    )\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Compiler output uses the original capture-phase printf binding."
+ },
+ {
+  "id": "lib.target-cargo-rice-CC-printf-context",
+  "target": "linux/scripts/03-media/build/gstreamer/common/install-rice-proto.sh",
+  "find": "    rice_cross_cc=\"$(\n      _rice_target_resolve() { resolve_cross_cc_cxx_for_arch \"${TARGET_ARCH:-${TARGETARCH:-}}\"; }\n      _rice_target_printf() { local _crtp_value=\"$1\"; set --; printf '%s' \"${_crtp_value}\"; }\n      cargo_resolved_compiler_field CC _rice_target_resolve _rice_target_printf\n    )\"",
+  "replace": "    rice_cross_cc=\"$(\n      _rice_target_resolve() { resolve_cross_cc_cxx_for_arch \"${TARGET_ARCH:-${TARGETARCH:-}}\"; }\n      _rice_target_printf() { local _crtp_value=\"$1\"; printf '%s' \"${_crtp_value}\"; }\n      cargo_resolved_compiler_field CC _rice_target_resolve _rice_target_printf\n    )\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Prefix aliases see the original empty capture context while printf still receives its format and scalar value."
+ },
+ {
+  "id": "lib.target-cargo-rice-name-derivation-before-publish",
+  "target": "linux/scripts/03-media/build/gstreamer/common/install-rice-proto.sh",
+  "find": "    rice_rust_env=\"$(printf '%s' \"${rust_target}\" | tr 'a-z-' 'A-Z_')\"\n    rice_rust_lower=\"$(printf '%s' \"${rust_target}\" | tr '-' '_')\"\n    _rice_target_publish",
+  "replace": "    _rice_target_publish\n    rice_rust_env=\"$(printf '%s' \"${rust_target}\" | tr 'a-z-' 'A-Z_')\"\n    rice_rust_lower=\"$(printf '%s' \"${rust_target}\" | tr '-' '_')\"",
+  "test": "bash linux/scripts/tests/test-target-cargo-pipeline.sh",
+  "why": "Rice derives both Rust names after its CC capture and before the publisher observes them."
+ }
+]

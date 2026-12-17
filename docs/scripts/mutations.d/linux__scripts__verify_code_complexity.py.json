@@ -1,0 +1,226 @@
+[
+ {
+  "id": "code-complexity.case-arms",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "        self.cc += tok in BRANCH or arm",
+  "replace": "        self.cc += tok in BRANCH",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "every case arm is a path"
+ },
+ {
+  "id": "code-complexity.subst-not-arm",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "            f[1] = \"body\"",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "the ')' of $(...) in an arm body is not another arm"
+ },
+ {
+  "id": "code-complexity.nesting-open",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "        self.depth += (tok in OPEN) - (tok in CLOSE)",
+  "replace": "        self.depth += 0",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "blocks must deepen the nesting count"
+ },
+ {
+  "id": "code-complexity.python-ast",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "    for path, rel in scan(\".py\"):",
+  "replace": "    for path, rel in scan(\".pyx\"):",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "python functions are in scope"
+ },
+ {
+  "id": "code-complexity.elif-depth",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "            chained = isinstance(child, ast.If) and getattr(n, \"orelse\", None) == [child]",
+  "replace": "            chained = False",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "an elif chain is not nesting"
+ },
+ {
+  "id": "code-complexity.metric-split",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "if k[2] == metric}",
+  "replace": "if True}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a cc row must not read as a stale nesting row"
+ },
+ {
+  "id": "code-complexity.verdict-kept",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "        rc |= check_counts(metric",
+  "replace": "        rc = check_counts(metric",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "the cc verdict must survive the nesting pass"
+ },
+ {
+  "id": "code-complexity.command-position",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "        if tok in KEYWORDS and not self.cmd:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "an unquoted keyword in an argument ('... for cross build') is not a branch"
+ },
+ {
+  "id": "code-complexity.command-position-reset",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "        self.cmd = tok in CMD_OPS or arm or (cmd and tok in CMD_KW)",
+  "replace": "        self.cmd = False",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "command position must be re-entered after ;, |, && and a newline"
+ },
+ {
+  "id": "code-complexity.newline-token",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "TOKEN = re.compile(r\"\\n|\\$\\(",
+  "replace": "TOKEN = re.compile(r\"\\$\\(",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a line start is a command position, so the tokenizer must see newlines"
+ },
+ {
+  "id": "code-complexity.brace-delimited",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "        if tok == \"}\" and not delimited:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "the '}' of ${x:-$(cmd)} is not a block end"
+ },
+ {
+  "id": "code-complexity.allow-row-metric",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "        if key[2] not in METRICS:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "an allow row naming no known metric must fail, not be ignored"
+ },
+ {
+  "id": "code-complexity.cmd-op-newline",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a newline must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.cmd-op-semicolon",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\"\\n\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a ; must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.cmd-op-arm-end",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\"\\n\", \";\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a ;; must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.cmd-op-arm-fallthrough",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\"\\n\", \";\", \";;\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a ;& must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.cmd-op-arm-retry",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a ;;& must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.cmd-op-andand",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "an && must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.cmd-op-oror",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "an || must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.cmd-op-pipe",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"&\", \"(\", \"$(\", \"{\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a | must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.cmd-op-background",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"(\", \"$(\", \"{\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "an & must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.cmd-op-subshell",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"$(\", \"{\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a ( must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.cmd-op-substitution",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"{\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a $( must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.cmd-op-brace-group",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\", \"{\"}",
+  "replace": "CMD_OPS = {\"\\n\", \";\", \";;\", \";&\", \";;&\", \"&&\", \"||\", \"|\", \"&\", \"(\", \"$(\"}",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a { must put the next word in command position"
+ },
+ {
+  "id": "code-complexity.delim-semicolon",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "DELIM = \" \\t\\n;\"",
+  "replace": "DELIM = \" \\t\\n\"",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "the `}` of `{ : ;}` is delimited by the ;, so it closes its block instead of reading as ${x}-tail text"
+ },
+ {
+  "id": "code-complexity.allow-keys-declared",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "    frozen = load_counts(allow, 3, ALLOW_FMT)",
+  "replace": "    frozen = load_counts(allow, 3, None)",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "three declared key columns are what let a reason carry |; counting from the right mis-keys the row and reports it STALE"
+ },
+ {
+  "id": "code-complexity.root-argument-is-the-tree",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "        root = gate_scope.resolve_root(args.root, ROOT)",
+  "replace": "        root = os.path.abspath(ROOT)",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "the argument is the only thing that puts a consumer's tree in front of this gate; ignoring it grades ANTfrastructure -- which is clean and frozen -- and reports that verdict as the consumer's, which is a green run over a tree nobody looked at"
+ },
+ {
+  "id": "code-complexity.json-drops-a-count",
+  "target": "linux/scripts/verify_code_complexity.py",
+  "find": "        row[\"over_limit\"] += cc > CC_LIMIT or nest > NEST_LIMIT",
+  "replace": "        row[\"over_limit\"] += cc > CC_LIMIT",
+  "test": "bash linux/scripts/tests/test-scanner-json.sh -k ComplexityJson",
+  "why": "the JSON over_limit total must count nesting offenders as the text verdict does"
+ }
+]

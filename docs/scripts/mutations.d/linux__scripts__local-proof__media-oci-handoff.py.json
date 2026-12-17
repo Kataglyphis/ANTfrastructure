@@ -1,0 +1,10 @@
+[
+ {
+  "id": "compiler-llvm-tools.media-handoff-export-entry-kind",
+  "target": "linux/scripts/local-proof/media-oci-handoff.py",
+  "find": "return TRANSPORT['main_for']('media', load_media)",
+  "replace": "return TRANSPORT['main_for']('gpu', load_media)",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ }
+]

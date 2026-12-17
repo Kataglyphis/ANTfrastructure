@@ -14,6 +14,9 @@ import sys
 from pathlib import Path
 from typing import Any, TypedDict
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import default_manifest
+
 SCRIPTS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS))
 
@@ -78,7 +81,7 @@ def sealed_execution(directory: Path, source: Path, invocation: dict[str, Any], 
     successful_unit(seal["terminal"], invocation["unit"])
     require(seal["stopped"]["MainPID"] == "0" and seal["stopped"]["ActiveState"] == "inactive", "Unit was not stopped")
     require((directory / "compiler-cache/exit-status.txt").read_text() == "command_status=0\ncache_stats_status=0\n", "Command or cache capture failed")
-    manifest, mutations = source / "docs/scripts/mutations.json", directory / "mutator.log"
+    manifest, mutations = Path(default_manifest(str(source / "docs/scripts"))), directory / "mutator.log"
     require(seal["inputs"] == {str(path): fingerprint(path) for path in (manifest, mutations)}, "Sealed mutation inputs changed")
     count = MUTATION_IDS(manifest, mutations, False)
     require(count == seal["unique_actual_mutations"] == invocation["full_registry_count"], "Mutation count differs")

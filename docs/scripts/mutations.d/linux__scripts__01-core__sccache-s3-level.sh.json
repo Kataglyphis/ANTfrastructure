@@ -1,0 +1,178 @@
+[
+ {
+  "id": "lib.sccache-drain-prints-stats",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "    _sccache_stats_line\n    start=",
+  "replace": "    start=",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "without per-RUN totals a bypassed cache is invisible, as ONNX Runtime's was"
+ },
+ {
+  "id": "lib.sccache-drain-names-failed-writes",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "          _sccache_s3_failure_reason\n          _sccache_s3_reupload_failed",
+  "replace": "          :\n          _sccache_s3_reupload_failed",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a drain that only counts failed S3 writes left 9 of 12 failures unexplained"
+ },
+ {
+  "id": "sccache.drain-reads-the-fallback-log",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "    log=\"${user}\"\n  fi\n  printf '%s\\n' \"${log}\"",
+  "replace": "    :\n  fi\n  printf '%s\\n' \"${log}\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "after the launcher fell back the server writes the per-user log, and a drain blind to it re-uploads no failed S3 write (CON187)"
+ },
+ {
+  "id": "sccache.drain-keeps-a-writable-log",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "  if [ -z \"${log}\" ] || { ! { [ -f \"${log}\" ] && [ -w \"${log}\" ]; } && [ -f \"${user}\" ]; }; then",
+  "replace": "  if [ -f \"${user}\" ]; then",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a writable named log is where the launcher left the server, so a stray per-user file must not replace it"
+ },
+ {
+  "id": "lib.sccache-s3-check-fails-enforced",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "(KATAGLYPHIS_SCCACHE_S3=off on the host leaves the S3 level out)\\n' \"${problem}\" >&2\n  return 1",
+  "replace": "(KATAGLYPHIS_SCCACHE_S3=off on the host leaves the S3 level out)\\n' \"${problem}\" >&2\n  return 0",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a failed S3 check that prints FAIL but returns 0 is the silent degradation the check exists to end"
+ },
+ {
+  "id": "lib.sccache-s3-check-drain-exit-status",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "drain) sccache_s3_drain \"${2:-}\"; exit $? ;;",
+  "replace": "drain) sccache_s3_drain \"${2:-}\"; exit 0 ;;",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "the drain is each RUN's last command, so only its exit status can fail the RUN"
+ },
+ {
+  "id": "lib.sccache-s3-check-no-per-level-stats",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "if not isinstance(levels, list) or len(levels) < 2:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a server without a multi-level chain never asked the S3 level, which looked like a healthy RUN"
+ },
+ {
+  "id": "lib.sccache-s3-check-unparseable-stats",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "    print(\"fail the server stats do not parse\")\n    sys.exit(0)",
+  "replace": "    print(\"idle\")\n    sys.exit(0)",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "stats that do not parse returned 0 from the drain, so a chain that never touched S3 looked fine"
+ },
+ {
+  "id": "lib.sccache-s3-check-level-without-s3",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "if not s3:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a chain without an S3 level must fail a RUN whose secret configured one"
+ },
+ {
+  "id": "lib.sccache-s3-check-silent-level-1",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "if n(l0, \"misses\") and not (",
+  "replace": "if False and not (",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "level-0 misses that never reached level 1 mean the S3 level was not consulted"
+ },
+ {
+  "id": "lib.sccache-s3-check-failed-writes-left",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "_sccache_s3_reupload_failed \"${failed}\" || left=\"${failed}\"",
+  "replace": "_sccache_s3_reupload_failed \"${failed}\" || :",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a write the re-upload could not recover stays on one host's disk, which the shared level exists to prevent"
+ },
+ {
+  "id": "sccache.s3-server-logs-opendal-warnings",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "SCCACHE_LOG=\"$(_sccache_s3_log_filter)\" sccache --start-server",
+  "replace": "sccache --start-server",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "sccache 0.21 logs a failed S3 write only at warn, so a server on the default error filter names none and the re-upload finds 0 of 31"
+ },
+ {
+  "id": "sccache.s3-log-filter-keeps-callers",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "*) printf '%s\\n' \"${SCCACHE_LOG:-error},opendal::services=warn\" ;;",
+  "replace": "*) printf '%s\\n' \"error,opendal::services=warn\" ;;",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a debug filter the caller set for a trace must survive the S3 start"
+ },
+ {
+  "id": "sccache.s3-reupload-writes-only",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": ": write (close |abort )?failed' \"$1\"",
+  "replace": ": [a-z]+ (close |abort )?failed' \"$1\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "opendal logs every missed read at warn too, and re-putting those would upload objects that never failed"
+ },
+ {
+  "id": "sccache.s3-reupload-counts-named",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "  if [ \"${n}\" -lt \"${failed}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a failed write the log does not name stays on one disk, so recovering only the named ones must not pass"
+ },
+ {
+  "id": "lib.sccache-s3-check-start-failure-recorded",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "    why=\"degraded the server did not start with it (${out})\"",
+  "replace": "    why=\"\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "the drain runs in another process, so only the state file tells it the server fell back to disk"
+ },
+ {
+  "id": "lib.sccache-s3-check-no-chain-recorded",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "      _sccache_s3_set_state \"degraded ${why}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a server without a socket or older than 0.18 cannot chain levels, and only the state file tells the drain"
+ },
+ {
+  "id": "lib.sccache-s3-check-state-consumed",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "  rm -f \"$(_sccache_s3_state_file)\"\n  # Asking",
+  "replace": "  # Asking",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "the RUN's /tmp lands in its layer, so a state the drain leaves behind would judge the next RUN"
+ },
+ {
+  "id": "lib.sccache-s3-unreachable-fails-the-run",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "_s3_why=\"degraded ${_s3_secret[SCCACHE_ENDPOINT]} takes no TCP connection from this RUN\"",
+  "replace": "_s3_why=\"off ${_s3_secret[SCCACHE_ENDPOINT]} takes no TCP connection from this RUN\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a RUN whose configured S3 level it cannot reach must fail at its drain; a state the drain does not count as a failure passes a disk-only RUN as green"
+ },
+ {
+  "id": "lib.probe-s3-secret-gates-the-run-form",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "if [ -n \"${SCCACHE_S3_SECRET_FILE:-}\" ] || [ -e /run/secrets/sccache_s3 ] || [ ! -e \"${host}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-cache-readiness.sh",
+  "why": "a RUN with the secret mounted must start its server with the S3 level, or the verdict never sees a dead one"
+ },
+ {
+  "id": "lib.sccache-s3-check-no-former-opt-out",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "  printf 'sccache-s3-check| FAIL: %s (KATAGLYPHIS_SCCACHE_S3=off",
+  "replace": "  [ \"${KATAGLYPHIS_SCCACHE_S3_ENFORCE:-}\" = 0 ] && return 0\n  printf 'sccache-s3-check| FAIL: %s (KATAGLYPHIS_SCCACHE_S3=off",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a former opt-out that skips the FAIL would let a RUN finish without the level it was given"
+ },
+ {
+  "id": "lib.sccache-s3-host-key-file-xdg",
+  "target": "linux/scripts/01-core/sccache-s3-level.sh",
+  "find": "${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/kataglyphis/sccache-s3.env",
+  "replace": "${HOME:-/root}/.config/kataglyphis/sccache-s3.env",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "set-sccache-s3-level.sh writes the key under XDG_CONFIG_HOME; a reader that ignores it misses the key."
+ }
+]

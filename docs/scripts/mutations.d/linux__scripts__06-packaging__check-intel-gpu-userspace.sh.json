@@ -1,0 +1,34 @@
+[
+ {
+  "id": "intel-gpu.absent-is-bad",
+  "target": "linux/scripts/06-packaging/check-intel-gpu-userspace.sh",
+  "find": "if [ \"${state}\" = present ]; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "a package the index lacked is skipped silently at install time, so a missing file must fail the image"
+ },
+ {
+  "id": "intel-gpu.none-is-not-green",
+  "target": "linux/scripts/06-packaging/check-intel-gpu-userspace.sh",
+  "find": "  [ \"${n}\" -gt 0 ] || printf 'NONE - -\\n'\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "a probe that printed no INTELGPU line is a vacuous pass unless it reads NONE"
+ },
+ {
+  "id": "intel-gpu.probe-va-path",
+  "target": "linux/scripts/06-packaging/check-intel-gpu-userspace.sh",
+  "find": "va:/usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so",
+  "replace": "va:/usr/lib/x86_64-linux-gnu/dri/i965_drv_video.so",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "the probe must look for the file intel-media-va-driver ships"
+ },
+ {
+  "id": "intel-gpu.ffmpeg-qsv-probed",
+  "target": "linux/scripts/06-packaging/check-intel-gpu-userspace.sh",
+  "find": "grep -c -e h264_qsv",
+  "replace": "grep -c -e h264_vaapi",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "the image gate must look for a Quick Sync encoder, not any hardware encoder"
+ }
+]

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "windows-lane.rust-msix-license",
+  "target": "windows/scripts/rust/New-MsixPackage.ps1",
+  "find": "    $null = Copy-PackageLicense -Path $License -Destination $StagingDir",
+  "replace": "    $null = $License",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only RustMsix.ProjectAssets.Tests.ps1 -ResultFile logs/test-results/rust-msix-mutation.json",
+  "why": "The Rust MSIX must contain the original project license."
+ },
+ {
+  "id": "windows-lane.rust-msix-logo",
+  "target": "windows/scripts/rust/New-MsixPackage.ps1",
+  "find": "    Write-MsixStageAssets -StagingDir $StagingDir -LogoPath $Logo",
+  "replace": "    Write-MsixStageAssets -StagingDir $StagingDir -LogoPath 'wrong.png'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only RustMsix.ProjectAssets.Tests.ps1 -ResultFile logs/test-results/rust-msix-mutation.json",
+  "why": "The Rust MSIX must render the configured logo."
+ },
+ {
+  "id": "windows-lane.rust-msix-dispatch",
+  "target": "windows/scripts/rust/New-MsixPackage.ps1",
+  "find": "        Set-RustMsixProjectAssets -License $projectLicense -Logo (Resolve-PathFromRoot -Root $Workspace -Path $LogoPath) -StagingDir $stagingRoot",
+  "replace": "        $null = $projectLicense",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only RustMsix.ProjectAssets.Tests.ps1 -ResultFile logs/test-results/rust-msix-mutation.json",
+  "why": "The real Rust package script must call its license and logo staging helper."
+ }
+]

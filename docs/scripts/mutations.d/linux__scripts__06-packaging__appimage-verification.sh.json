@@ -1,0 +1,50 @@
+[
+ {
+  "id": "packaging.native-appimage-license-verdict",
+  "target": "linux/scripts/06-packaging/appimage-verification.sh",
+  "find": "    python3 \"$verifier\" squashfs-root --require \"${entry}=${expected}\"",
+  "replace": "    true",
+  "test": "bash linux/scripts/tests/test-verify-native-appimage-license.sh",
+  "why": "Shared native extraction must actually verify selected original licence content; binary policy remains separate."
+ },
+ {
+  "id": "packaging.native-appimage-license-path",
+  "target": "linux/scripts/06-packaging/appimage-verification.sh",
+  "find": "case \"$part\" in .|..)",
+  "replace": "case \"$part\" in impossible_literal)",
+  "test": "bash linux/scripts/tests/test-verify-native-appimage-license.sh",
+  "why": "An AppImage entry must not traverse outside the extracted payload."
+ },
+ {
+  "id": "package.binary-native-extraction-status",
+  "target": "linux/scripts/06-packaging/appimage-verification.sh",
+  "find": "    \"$image\" --appimage-extract \"$entry\" > /dev/null || exit $?",
+  "replace": "    \"$image\" --appimage-extract \"$entry\" > /dev/null || true",
+  "test": "bash linux/scripts/tests/test-verify-native-appimage-binary.sh",
+  "why": "The native extractor failure retains its actual status through the shared transport."
+ },
+ {
+  "id": "package.binary-native-architecture",
+  "target": "linux/scripts/06-packaging/appimage-verification.sh",
+  "find": "  appimage_require_native \"$2\" || return $?",
+  "replace": "  : \"$2\"",
+  "test": "bash linux/scripts/tests/test-verify-native-appimage-binary.sh",
+  "why": "A native AppImage binary check refuses another architecture before execution."
+ },
+ {
+  "id": "package.native-extraction-root",
+  "target": "linux/scripts/06-packaging/appimage-verification.sh",
+  "find": "if [[ ! -d squashfs-root || -L squashfs-root ]]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-verify-native-appimage-license.sh",
+  "why": "The native extraction root itself must be a real directory before reading selected payload files."
+ },
+ {
+  "id": "package.image-source-originals-native-empty-forward",
+  "target": "linux/scripts/06-packaging/appimage-verification.sh",
+  "find": "empty_args=(--allow-empty \"$entry\")",
+  "replace": "empty_args=()",
+  "test": "bash linux/scripts/tests/test-verify-native-appimage-binary.sh",
+  "why": "Native extraction retains explicit permission for the one selected empty member."
+ }
+]

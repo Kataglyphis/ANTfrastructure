@@ -1,0 +1,138 @@
+[
+ {
+  "id": "docs-site.app-models-hash-path",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "\"path\": f\"models/{sha}/{name}\"",
+  "replace": "\"path\": f\"models/{name}\"",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "only models/<sha256>/ is immutable to the isolated-app .htaccess; a plain name can change under a cached copy"
+ },
+ {
+  "id": "docs-site.app-models-texts-shipped",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "    return [model, *license_texts(lock, model, Path(model).stem, rows)]\n",
+  "replace": "    return [model]\n",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "the site ships each model's LICENSE and NOTICE beside it, or it distributes the model without its terms"
+ },
+ {
+  "id": "docs-site.app-models-notice-required",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "LICENSE_SUFFIXES = (\".LICENSE\", \".NOTICE\")",
+  "replace": "LICENSE_SUFFIXES = (\".LICENSE\",)",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "ModelANT's NOTICE carries the Apache-2.0 attribution, and a model must not ship without it"
+ },
+ {
+  "id": "docs-site.app-models-existing-refused",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "    if target.exists():\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "an existing models/ is refused by name rather than mixed with or left behind a new mirror"
+ },
+ {
+  "id": "docs-site.app-models-lock-in-repo",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "relative = lock.resolve().relative_to(root.resolve()).as_posix()",
+  "replace": "relative = lock.resolve().as_posix()",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "the manifest is published, so it names the lock by its path in the repository, never the runner's"
+ },
+ {
+  "id": "docs-site.app-models-twice-refused",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "    if len(set(names)) != len(names):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "one model named twice would stand twice in the manifest the browser reads"
+ },
+ {
+  "id": "docs-site.app-models-release-named",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "return {\"repository\": release[1], \"tag\": release[2]} if release else None",
+  "replace": "return None",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "the provenance panel shows the model's ModelANT release from the manifest"
+ },
+ {
+  "id": "docs-site.app-models-real-size",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "\"size\": (work / sha / name).stat().st_size",
+  "replace": "\"size\": 0",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "the live check and the browser compare the bytes they receive with the manifest's size"
+ },
+ {
+  "id": "docs-site.app-models-built-app-only",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "    if not out.is_dir():\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "a mistyped app path is refused with its reason, not with a bare file error"
+ },
+ {
+  "id": "docs-site.app-models-refusal-leaves-nothing",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "    finally:\n        shutil.rmtree(work, ignore_errors=True)\n",
+  "replace": "    finally:\n        pass\n",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "a refused mirror leaves the app as the build wrote it; a stray work directory would be published"
+ },
+ {
+  "id": "docs-site.app-models-genai-unpacked",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "    FETCHER[\"extract\"](cached, sha, target)\n",
+  "replace": "    target.mkdir()\n",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "the browser fetches the GenAI directory's files one by one, so the archive must be unpacked"
+ },
+ {
+  "id": "docs-site.app-models-genai-stamp-dropped",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "    (target / FETCHER[\"STAMP\"]).unlink()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "the fetcher's stamp is no model file and must not be published or listed"
+ },
+ {
+  "id": "docs-site.app-models-genai-flat",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "p.is_symlink() or not p.is_file() or ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "a subdirectory or link in the archive is refused by name, since the worker fetches plain files by their name"
+ },
+ {
+  "id": "docs-site.app-models-genai-config-required",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "    if not any(p.name == \"genai_config.json\" for p in files):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "an archive without genai_config.json is no model the generation loop can read"
+ },
+ {
+  "id": "docs-site.app-models-genai-texts",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "for text in license_texts(lock, archive, name, rows)]",
+  "replace": "for text in []]",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "a GenAI model ships with the LICENSE and NOTICE of its release, as every model does"
+ },
+ {
+  "id": "docs-site.app-models-genai-file-hash",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "\"sha256\": FETCHER[\"sha256_of\"](p)",
+  "replace": "\"sha256\": sha",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "the worker checks each file by its own SHA-256, so the manifest must hold that and not the archive's"
+ },
+ {
+  "id": "docs-site.app-models-option-order",
+  "target": "linux/scripts/lib/mirror-app-models.py",
+  "find": "dest=\"models\", metavar=(\"LOCK\", \"ARCHIVE\", \"NAME\")",
+  "replace": "dest=\"genai\", metavar=(\"LOCK\", \"ARCHIVE\", \"NAME\")",
+  "test": "bash linux/scripts/tests/test-mirror-app-models.sh",
+  "why": "--model and --genai share one list, so the manifest holds the models in the order given"
+ }
+]

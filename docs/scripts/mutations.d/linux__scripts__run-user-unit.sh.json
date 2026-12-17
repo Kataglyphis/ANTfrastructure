@@ -1,0 +1,10 @@
+[
+ {
+  "id": "run-user-unit.forwards-caller-path",
+  "target": "linux/scripts/run-user-unit.sh",
+  "find": " -E \"PATH=${PATH}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-run-user-unit.sh",
+  "why": "systemd starts a user unit with its own PATH, so uv in ~/.local/bin vanished and every uv-backed gate went red"
+ }
+]

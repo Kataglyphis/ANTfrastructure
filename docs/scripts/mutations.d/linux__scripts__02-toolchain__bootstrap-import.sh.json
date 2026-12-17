@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.numeric-bootstrap-dispatcher",
+  "target": "linux/scripts/02-toolchain/bootstrap-import.sh",
+  "find": "declare -F source_toolchain_required >/dev/null || {\n  printf 'ERROR: bootstrap.sh does not provide source_toolchain_required\\n' >&2\n  return 1\n}",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-numeric-version-imports.sh",
+  "why": "An older bootstrap must fail its dispatcher capability check before conditional callers can ignore unknown commands."
+ },
+ {
+  "id": "lib.numeric-bootstrap-source-status",
+  "target": "linux/scripts/02-toolchain/bootstrap-import.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/bootstrap.sh\" || return \"$?\"",
+  "replace": "source \"$(dirname \"${BASH_SOURCE[0]}\")/bootstrap.sh\"",
+  "test": "bash linux/scripts/tests/test-numeric-version-imports.sh",
+  "why": "Functions-only bootstrap source failures must propagate even when the caller already provides all helper functions."
+ }
+]

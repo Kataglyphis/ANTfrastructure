@@ -1,0 +1,34 @@
+[
+ {
+  "id": "consumer-inventory.shared-library-class",
+  "target": ".github/consumers.json",
+  "find": "\"glob\": \"linux/scripts/lib/*.sh\"",
+  "replace": "\"glob\": \"linux/scripts/lib/none/*.sh\"",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "shared shell libraries must remain in the consumer inventory"
+ },
+ {
+  "id": "consumer-inventory.shared-requirements-class",
+  "target": ".github/consumers.json",
+  "find": "\"glob\": \"linux/scripts/lib/*.requirements.txt\"",
+  "replace": "\"glob\": \"linux/scripts/lib/none/*.requirements.txt\"",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "shared sibling requirements must remain in the consumer inventory"
+ },
+ {
+  "id": "consumer-inventory.root-requirements-class",
+  "target": ".github/consumers.json",
+  "find": "\"glob\": \"linux/scripts/*.requirements.txt\"",
+  "replace": "\"glob\": \"linux/scripts/none/*.requirements.txt\"",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh",
+  "why": "shared root requirements must remain in the consumer inventory"
+ },
+ {
+  "id": "consumer-inventory.shared-python-class",
+  "target": ".github/consumers.json",
+  "find": "\"glob\": \"shared/python/*.py\"",
+  "replace": "\"glob\": \"shared/python/none/*.py\"",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k declared",
+  "why": "the shared Python verifiers consumers run by path must remain graded by the inventory"
+ }
+]

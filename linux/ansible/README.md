@@ -155,7 +155,7 @@ update's log would then carry them.
 
 `scripts/semaphore-setup.sh` creates all of it over Semaphore's API and, run again, updates it in
 place: change a schedule or add a playbook in its `templates` list, never only in the UI.
-`linux/scripts/tests/test-semaphore-setup.sh` runs it against a fake API; eight `mutations.json`
+`linux/scripts/tests/test-semaphore-setup.sh` runs it against a fake API; eight mutation
 entries prove its checks can fail. Not covered: the real API, and a run.
 
 **How the container reaches the fleet.**
@@ -395,7 +395,7 @@ hiccup, such as EAGAIN on the CIFS mount, then no longer ends the run.
 `linux/scripts/tests/test-ansible-backup.sh` covers the two helpers with a fake `age`: the newest
 Home Assistant archive by its own date, its encryption and its age; a bundle that never holds
 plaintext and leaves nothing behind when a path is missing or `age` misbehaves. Seven
-`mutations.json` entries prove those checks can fail.
+mutation recipes prove those checks can fail.
 
 `tests/test-backup-playbook.sh` runs the playbook itself against a local fake AIO host, a fake
 Home Assistant and a temporary directory standing in for the NAS, with a real `age` key. It needs

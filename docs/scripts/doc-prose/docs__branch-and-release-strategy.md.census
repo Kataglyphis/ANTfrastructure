@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/branch-and-release-strategy.md | avg-sentence | 17.1
+docs/branch-and-release-strategy.md | long-share | 10.1
+docs/branch-and-release-strategy.md | ids-per-k | 1.4
+docs/branch-and-release-strategy.md | bold-per-k | 9.7
+docs/branch-and-release-strategy.md | words | 3656

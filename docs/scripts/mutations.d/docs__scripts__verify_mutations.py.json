@@ -1,0 +1,466 @@
+[
+ {
+  "id": "mutations.baseline-diagnostic-head",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "lines[:3] + [\"...\"] + lines[-3:]",
+  "replace": "lines[-6:]",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
+  "why": "a long assertion report must retain the first failure instead of hiding it behind the final lines of a multiline comparison"
+ },
+ {
+  "id": "mutations.baseline-diagnostic-bounded",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "line[:500] for line in excerpt",
+  "replace": "line for line in excerpt",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
+  "why": "a single very long baseline line must not turn every failed entry sharing that baseline into an unbounded repeated CI log"
+ },
+ {
+  "id": "mutations.survivor-must-fail",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if not applied:\n        report.err(\"FAIL: {} -- {} ({})\\n\".format(e[\"id\"], detail, e[\"target\"]))\n        return 1",
+  "replace": "    if not applied:\n        report.err(\"FAIL: {} -- {} ({})\\n\".format(e[\"id\"], detail, e[\"target\"]))\n        return 0",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k twice",
+  "why": "a stale mutation is silently testing nothing"
+ },
+ {
+  "id": "mutations.restores-the-file",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "        shutil.copyfile(backup.name, target)",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
+  "why": "a tool that edits in place must never leave the tree mutated"
+ },
+ {
+  "id": "mutations.restore-is-byte-exact",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    with open(path, \"rb\") as fh:\n        return fh.read().decode(\"utf-8\")",
+  "replace": "    with open(path, encoding=\"utf-8\") as fh:\n        return fh.read()",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k copies",
+  "why": "a text-mode read turns CRLF into LF, so the restore and the mutant both change a target's line endings (CON134)"
+ },
+ {
+  "id": "mutations.crlf-target-takes-lf-find",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if \"\\r\\n\" in original:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k copies",
+  "why": "a CRLF checkout (core.autocrlf) of a target makes every multi-line LF find stale"
+ },
+ {
+  "id": "mutations.vacuous-bite",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if not base_ok:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
+  "why": "a mutation recorded as biting while its suite was ALREADY red proves nothing; each distinct test must pass unmutated first"
+ },
+ {
+  "id": "mutations.host-skip-only-on-git-bash",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "HOST_MAY_SKIP = os.name == \"nt\" or sys.platform.startswith((\"cygwin\", \"msys\"))",
+  "replace": "HOST_MAY_SKIP = True",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
+  "why": "on Linux, where CI grades every mutation, an exit 77 or a waived case must stay a failure; a skip there would shrink CI without a red line"
+ },
+ {
+  "id": "mutations.host-skip-reads-77",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if rc == 77 and HOST_MAY_SKIP:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
+  "why": "on Git Bash a suite that cannot run says so with exit 77; reading that as a vacuous bite makes every Windows pre-push red for the host, not the code"
+ },
+ {
+  "id": "mutations.host-skipped-survivor-is-a-skip",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if HOST_MAY_SKIP and now_skips:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
+  "why": "a survivor in a suite that skipped or waived a case on this host proves nothing there (the case that would catch it never ran); calling it SURVIVED on Git Bash is a false alarm Linux would not raise"
+ },
+ {
+  "id": "mutations.skip-verdict-is-honest",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if rc == 0 and report.skipped:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
+  "why": "a run with skips must not close on 'every recorded mutation is caught' -- that line is what a reader trusts, and here it would be untrue"
+ },
+ {
+  "id": "mutations.isolated-copy",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "        args.root = workspace",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k heavy",
+  "why": "the throwaway copy must be the tree that gets mutated; pointing the run back at --root writes into a directory buildkit may be reading as a build context"
+ },
+ {
+  "id": "mutations.in-place-is-opt-in",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    elif args.in_place:",
+  "replace": "    elif False:",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k gitbash",
+  "why": "--in-place is the documented opt-out the gate's own fixtures need; silently ignoring it turns every absolute-path fixture into a false SURVIVED"
+ },
+ {
+  "id": "mutations.find-must-match-once",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if hits > 1:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k twice",
+  "why": "a find string matching several places would neuter only the first, leaving the guarantee half-standing and the verdict a false SURVIVED"
+ },
+ {
+  "id": "mutations.copy-preserves-mode",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "            shutil.copy2(",
+  "replace": "            shutil.copyfile(",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k twice",
+  "why": "a copy that drops the executable bit makes every shell test fail for the wrong reason -- a vacuous-bite storm, not a verdict"
+ },
+ {
+  "id": "mutations.copy-does-not-follow-symlinks",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "follow_symlinks=False)",
+  "replace": "follow_symlinks=True)",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k symlinks",
+  "why": "dereferencing pulls whatever a link points at -- a host binary, a device node -- into a copy the pre-commit hook makes once per commit, and turns a path the tests see as a link into a regular file"
+ },
+ {
+  "id": "mutations.symlink-target-refused",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if os.path.islink(target):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k symlinks",
+  "why": "the copy holds symlinks, not their contents: writing to one lands on the outside path it points at, which is the one thing the throwaway copy exists to prevent"
+ },
+ {
+  "id": "mutations.symlink-checked-before-exists",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if os.path.islink(target):\n        return None, None, \"target is a symlink -- a write through it escapes the copy\"\n    if not within(os.path.realpath(root), target):\n        return None, None, \"target resolves outside the mutation root\"\n    if not os.path.exists(target):\n        return None, None, \"target missing\"",
+  "replace": "    if not os.path.exists(target):\n        return None, None, \"target missing\"\n    if os.path.islink(target):\n        return None, None, \"target is a symlink -- a write through it escapes the copy\"\n    if not within(os.path.realpath(root), target):\n        return None, None, \"target resolves outside the mutation root\"",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k symlinks",
+  "why": "os.path.exists follows the link, so checking it first reports a dangling symlink as a stale manifest entry and hides the escape"
+ },
+ {
+  "id": "mutations.copy-drops-escaping-symlinks",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "            if os.path.islink(path) and not within(home, path):",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k symlinks",
+  "why": "a link kept as a link is still a door out of the copy: a test running inside it reads and writes through docs/.venv/bin/python straight to /usr/bin/python3"
+ },
+ {
+  "id": "mutations.shards-cover-every-entry",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    for e in entries:\n        todo.put(e)",
+  "replace": "    for e in entries[::2]:\n        todo.put(e)",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
+  "why": "parallelism must not thin the run -- entries dealt to a shard that is never submitted are reported as neither biting nor surviving"
+ },
+ {
+  "id": "mutations.shard-failure-fails-the-run",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "            return max(f.result() for f in done)",
+  "replace": "            return min(f.result() for f in done)",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
+  "why": "a survivor in ONE shard must fail the whole gate; taking the best shard's verdict is the false green this tool exists to find"
+ },
+ {
+  "id": "mutations.report-is-printed",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    report.summary(entries)",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
+  "why": "verdicts stream in the order the shards finish them; without the closing summary a long log names its failures nowhere in manifest order"
+ },
+ {
+  "id": "mutations.stale-check-runs-no-test",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "        rc = run_stale(entries, args.root)",
+  "replace": "        rc = run_entries(args, entries, Report())",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k stale",
+  "why": "the staleness pass is affordable in a hook only because it runs no suite; running them turns a 0.06s whole-manifest sweep into minutes"
+ },
+ {
+  "id": "mutations.stale-check-verdict",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "        if mutated is None:\n            rc = 1",
+  "replace": "        if False:\n            rc = 1",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k stale",
+  "why": "an entry that can no longer be applied must FAIL the pass; reporting nothing is how the rot stayed invisible until CI"
+ },
+ {
+  "id": "mutations.copy-failure-loud",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "            except OSError as e:\n                raise SystemExit(",
+  "replace": "            except OSError as e:\n                continue; raise SystemExit(",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k heavy",
+  "why": "a swallowed copy error produced 0-byte tests and nineteen false vacuous bites"
+ },
+ {
+  "id": "mutations.ignored-not-copied",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    skip |= {os.path.normpath(dst)} | _git_ignored(src)",
+  "replace": "    skip |= {os.path.normpath(dst)}",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k heavy",
+  "why": "gitignored bulk filled the temp filesystem on every gate run -- and with --jobs that cost is paid once per shard"
+ },
+ {
+  "id": "mutations.timeout-kills-tree",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "encoding=\"utf-8\", errors=\"replace\", start_new_session=True)",
+  "replace": "encoding=\"utf-8\", errors=\"replace\", start_new_session=False)",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k tree",
+  "why": "a timed-out test left its grandchildren running; one orphan burned CPU for twenty minutes"
+ },
+ {
+  "id": "mutations.reap-finished-test",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if hasattr(os, \"killpg\"):\n        # A surviving child can keep a capture pipe open after the test exits.",
+  "replace": "    if False:\n        # A surviving child can keep a capture pipe open after the test exits.",
+  "test": "bash linux/scripts/tests/test-mutation-pipe-reaping.sh",
+  "why": "a descendant holding captured stdout or stderr kept a completed test baseline pending until its timeout"
+ },
+ {
+  "id": "mutations.reap-on-signal",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "            signal.signal(getattr(signal, _sig), _exit_on_signal)",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k tree",
+  "why": "a gate killed at a preflight's timeout left its running tests orphaned; a SIGTERM must take their sessions down"
+ },
+ {
+  "id": "mutations.mirror-name-unset",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    env = {**os.environ, \"MUTATION_MIRROR\": os.path.basename(os.path.normpath(root))}",
+  "replace": "    env = dict(os.environ)",
+  "test": "bash linux/scripts/tests/test-mutation-shards.sh",
+  "why": "a recipe that keeps one build cache for every parallel mirror lets a mutant run the other mirror's unmutated binary; MUTATION_MIRROR is what tells the mirrors apart"
+ },
+ {
+  "id": "mutations.verdicts-stream",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "            stream.flush()",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
+  "why": "Python block-buffers a piped stdout: unflushed, a job killed at its timeout loses every verdict it had reached, header included (2026-09-23)"
+ },
+ {
+  "id": "mutations.verdicts-tagged",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "stream.write(getattr(self._cur, \"tag\", \"\") + text)",
+  "replace": "stream.write(text)",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
+  "why": "streamed verdicts arrive in completion order; the shard tag is what says which mirror proved a line"
+ },
+ {
+  "id": "mutations.shard-slices-partition",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    return entries[k::n]",
+  "replace": "    return entries[k::max(n - 1, 1)]",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
+  "why": "N CI jobs prove the manifest only if their slices partition it: an overlap proves entries twice and a gap never proves them"
+ },
+ {
+  "id": "mutations.shard-spec-checked",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if not 0 <= k < n:",
+  "replace": "    if n == 0:",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
+  "why": "a K outside 0..N-1 selects nothing or the wrong slice, and reads as a green job"
+ },
+ {
+  "id": "mutations.work-queue",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "        return run_shard(args, _drain(todo), root, report, baselines, f\"[{n + 1}/{jobs}] \", costs)",
+  "replace": "        return run_shard(args, entries[n::jobs], root, report, baselines, f\"[{n + 1}/{jobs}] \", costs)",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
+  "why": "dealt round-robin, two slow entries can land on one mirror while the others idle"
+ },
+ {
+  "id": "mutations.extra-mirrors-copied",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "        if n:\n            mirror_tree(src, root)\n",
+  "replace": "        if n:\n",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
+  "why": "each extra shard copies its own mirror, now inside the pool rather than before it"
+ },
+ {
+  "id": "mutations.gate-refuses-unparsable",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "        (runnable, refused_rc), delegated = refuse_unparsable(entries, args.root, report), []\n",
+  "replace": "        (runnable, refused_rc), delegated = (entries, 0), []\n",
+  "test": "bash linux/scripts/tests/test-mutation-parse.sh",
+  "why": "the proving run, not only --parse-check, must refuse a mutant that does not parse, or CI keeps counting syntax errors as bites"
+ },
+ {
+  "id": "mutations.cost-line-per-command",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "            if self._left[cmd]:\n                return\n",
+  "replace": "            if True:\n                return\n",
+  "test": "bash linux/scripts/tests/test-mutation-parse.sh",
+  "why": "the shard plan is built from these lines; without them no per-command time reaches a CI log"
+ },
+ {
+  "id": "mutations.unbuilt-mutant-refused",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "        if rc == UNBUILT_RC:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-mutation-parse.sh",
+  "why": "a C++ recipe's test exits 3 when its mutant does not compile; graded as a bite, the gate passes a recipe that proves only the build break"
+ },
+ {
+  "id": "mutations.shard-costs-select-the-plan",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if costs is None:\n        return entries[k::n]\n",
+  "replace": "    if True:\n        return entries[k::n]\n",
+  "test": "bash linux/scripts/tests/test-mutation-shards.sh",
+  "why": "with the table ignored every job falls back to the round-robin slice and pays a baseline per command per shard"
+ },
+ {
+  "id": "mutations.default-jobs-all-cpus",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "DEFAULT_JOBS = (getattr(os, \"process_cpu_count\", None) or os.cpu_count)() or 1",
+  "replace": "DEFAULT_JOBS = min(8, (getattr(os, \"process_cpu_count\", None) or os.cpu_count)() or 1)",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k parallel",
+  "why": "the default is every CPU the process may use; a fixed 8 left 24 of 32 cores idle"
+ },
+ {
+  "id": "mutations.gate-push-range-selects",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if args.push_range:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "a push scope ignored falls through to every entry, Chrome suites and backlog included"
+ },
+ {
+  "id": "mutations.gate-delegates-on-the-flag-only",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    if args.delegate_webgpu:",
+  "replace": "    if True:",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "delegating without the flag would drop WebGPU and pwsh entries from CI, the only proof left"
+ },
+ {
+  "id": "mutations.gate-reports-coverage",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    say(coverage_line(proved,",
+  "replace": "    (coverage_line(proved,",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "a sample that does not print its coverage reads as a full proof"
+ },
+ {
+  "id": "mutations.gate-whole-claim-is-earned",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    elif rc == 0 and proved == total:",
+  "replace": "    elif rc == 0:",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "a subset must not close on 'every recorded mutation is caught'"
+ },
+ {
+  "id": "mutations.private-test-cache",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "env.update(XDG_CACHE_HOME=cache, ",
+  "replace": "env.update(",
+  "test": "bash linux/scripts/tests/test-mutation-cache.sh",
+  "why": "concurrent Unix test commands must not write the same PowerShell startup cache"
+ },
+ {
+  "id": "mutations.test-cache-forwarded",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "stdout=subprocess.PIPE, env=env,",
+  "replace": "stdout=subprocess.PIPE, env=None,",
+  "test": "bash linux/scripts/tests/test-mutation-cache.sh",
+  "why": "the subprocess must receive its private cache environment while caller HOME and raw statuses survive"
+ },
+ {
+  "id": "mutations.test-output-undecodable",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "encoding=\"utf-8\", errors=\"replace\", start_new_session=True)",
+  "replace": "encoding=\"utf-8\", start_new_session=True)",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k basics",
+  "why": "A test that prints bytes that are not UTF-8 keeps its verdict; strict decoding crashed the whole run."
+ },
+ {
+  "id": "mutations.external-changed-root",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "touched = changed_files(args.root, args.base)",
+  "replace": "touched = changed_files(ROOT, args.base)",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "A Hub-installed runner must select staged/edited consumer work from its explicit root rather than silently proving nothing."
+ },
+ {
+  "id": "mutations.external-push-root",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "entries = select_push(entries, args.push_range, args.root, os.path.abspath(args.manifest))",
+  "replace": "entries = select_push(entries, args.push_range, ROOT, os.path.abspath(args.manifest))",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "Push-range history must come from the requested consumer root rather than the Hub history."
+ },
+ {
+  "id": "mutations.workspace-option-binding",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "getattr(args, \"workspace_root\", None)",
+  "replace": "None",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.workspace-prover-allocator",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "costs, allocate=allocate)",
+  "replace": "costs)",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.workspace-worker-allocator",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "allocate() if allocate else tempfile.mkdtemp(prefix=\"mutation-gate-\")",
+  "replace": "tempfile.mkdtemp(prefix=\"mutation-gate-\")",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "Private workspace controls must reject unsafe allocation, retain fixed worker bindings and fail changed-identity or failed cleanup. They use disposable fixtures and do not prove cache hits, concurrent-writer authentication or build acceptance."
+ },
+ {
+  "id": "mutations.drop-bytecode-after-apply",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "        write_exact(target, mutated)\n        drop_bytecode(target)\n",
+  "replace": "        write_exact(target, mutated)\n",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k basics",
+  "why": "a same-size Python mutant must not run the previous mutant's cached bytecode"
+ },
+ {
+  "id": "mutations.drop-bytecode-after-restore",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "        os.unlink(backup.name)\n        drop_bytecode(target)\n",
+  "replace": "        os.unlink(backup.name)\n",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k basics",
+  "why": "no bytecode of a mutant may outlive its run, where a later same-size mutant would load it"
+ },
+ {
+  "id": "mutations.lane-wired",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "    entries, lane = lane_selection(entries, args.root, args.windows_lane, ON_WINDOWS, say)",
+  "replace": "    lane = []",
+  "test": "bash linux/scripts/tests/test-mutation-lane.sh",
+  "why": "the selection exists only if the gate calls it"
+ },
+ {
+  "id": "mutations.scratch-abort-drains-queue",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "                for _left in _drain(todo):\n                    pass\n                while not all(f.done() for f in done):\n                    _kill_live_groups()\n                    time.sleep(0.1)\n                raise",
+  "replace": "                raise",
+  "test": "bash linux/scripts/tests/test-mutation-workspaces.sh",
+  "why": "on SIGTERM the pool's join waited for every queued entry, so the stop timeout's SIGKILL skipped cleanup and left 32 mirrors"
+ },
+ {
+  "id": "mutations.runner-isolates-global-gitconfig",
+  "target": "docs/scripts/verify_mutations.py",
+  "find": "GIT_CONFIG_GLOBAL=env.get(\"GIT_CONFIG_GLOBAL\") or os.path.join(cache, \"gitconfig\"))",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
+  "why": "a recipe's test command runs outside run-tests.sh, so the mutation runner isolates the global config itself"
+ }
+]

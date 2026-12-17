@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/artifact-copy-completeness.md | avg-sentence | 24.1
+docs/artifact-copy-completeness.md | long-share | 29.7
+docs/artifact-copy-completeness.md | ids-per-k | 4.5
+docs/artifact-copy-completeness.md | bold-per-k | 9.0
+docs/artifact-copy-completeness.md | words | 6117

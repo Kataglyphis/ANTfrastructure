@@ -1,0 +1,34 @@
+[
+ {
+  "id": "renovate.uv-exports-group-env",
+  "target": "linux/scripts/renovate-uv-exports.sh",
+  "find": "env -u UV_NO_GROUP -u UV_NO_DEFAULT_GROUPS -u UV_NO_DEV -u UV_WORKING_DIR",
+  "replace": "env",
+  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh",
+  "why": "ambient uv group and directory settings must not change the export"
+ },
+ {
+  "id": "renovate.uv-exports-default-groups",
+  "target": "linux/scripts/renovate-uv-exports.sh",
+  "find": "--locked --no-dev --no-default-groups --no-emit-project",
+  "replace": "--locked --no-dev --no-emit-project",
+  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh",
+  "why": "a compatibility export must exclude default dependency groups"
+ },
+ {
+  "id": "renovate.uv-exports-config-clean",
+  "target": "linux/scripts/renovate-uv-exports.sh",
+  "find": "  \"${GIT_BIN}\" -C \"${GIT_TARGET}\" diff --quiet HEAD -- \"${path}\" \\\n    || err \"uv export configuration has local changes; nothing written\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh",
+  "why": "a deleted or modified export mapping must block the lock update"
+ },
+ {
+  "id": "renovate.uv-exports-independent-edit",
+  "target": "linux/scripts/renovate-uv-exports.sh",
+  "find": "    rl_has \"${output}\" ${EDIT_FILES[@]+\"${EDIT_FILES[@]}\"} && err \"generated uv export ${output} has an independent planned edit; disable its separate manager\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh",
+  "why": "a generated file cannot also carry an independent package-manager edit"
+ }
+]

@@ -1,0 +1,58 @@
+[
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-node-mount",
+  "target": "windows/Dockerfile.rocm-migraphx",
+  "find": "    --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch,target=C:\\bkmnt\\ort-amdgpu-patches\\001-node-compute-info-lifetime.patch,readonly `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "the EP RUN must carry its selected node patch as a narrow read-only mount"
+ },
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-registry-mount",
+  "target": "windows/Dockerfile.rocm-migraphx",
+  "find": "    --mount=type=bind,source=linux/scripts/03-media/build/onnxruntime/build/patches/002-kernel-registry-lifetime.patch,target=C:\\bkmnt\\ort-amdgpu-patches\\002-kernel-registry-lifetime.patch,readonly `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "the EP RUN must carry its selected registry patch as a narrow read-only mount"
+ },
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-mounted-selection",
+  "target": "windows/Dockerfile.rocm-migraphx",
+  "find": "-PatchDir 'C:\\bkmnt\\ort-amdgpu-patches'",
+  "replace": "-PatchDir 'C:\\bkmnt\\wrong-patches'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "the EP invocation must use the directory populated by the two file mounts"
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-mount",
+  "target": "windows/Dockerfile.rocm-migraphx",
+  "find": "source=shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch,target=C:\\bkmnt\\migraphx-pad-pool.patch,readonly",
+  "replace": "source=shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch,target=C:\\bkmnt\\wrong.patch,readonly",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPadPooling.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-pooling.json",
+  "why": "A changed mount target must fail the exact narrow mount check."
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-forwarded-path",
+  "target": "windows/Dockerfile.rocm-migraphx",
+  "find": "-PadPoolingPatchFile 'C:\\bkmnt\\migraphx-pad-pool.patch'",
+  "replace": "-PadPoolingPatchFile 'C:\\bkmnt\\wrong.patch'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPadPooling.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-pooling.json",
+  "why": "The mounted path must reach the builder argument."
+ },
+ {
+  "id": "lib.windows-module-view-migraphx",
+  "target": "windows/Dockerfile.rocm-migraphx",
+  "find": "     C:\\bkmods\\\n# The view keeps copied module files readable through Windows bind mounts.\nRUN cmd /c exit 0",
+  "replace": "     C:\\bkmods\\\n# The view keeps copied module files readable through Windows bind mounts.",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
+  "why": "A copied migraphx module closure must keep its own readable source view before a long compile can import it."
+ },
+ {
+  "id": "lib.windows-module-view-arch-migraphx",
+  "target": "windows/Dockerfile.rocm-migraphx",
+  "find": "ARG FRESH_RUN_ID\nARG WINDOWS_TARGET_ARCH=amd64\nCOPY ",
+  "replace": "ARG FRESH_RUN_ID\nCOPY ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
+  "why": "An external migraphx module view now RUNs and must keep the target architecture argument in its own scope."
+ }
+]

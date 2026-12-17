@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.compiler-tool-fixture-subject-overrides",
+  "target": "linux/scripts/tests/compiler-tool-fixture.sh",
+  "find": "_ctf_ort=\"${2:-",
+  "replace": "_ctf_ort=\"${1:-",
+  "test": "bash linux/scripts/tests/test-lld-literal-false-policy.sh",
+  "why": "Fixture subject overrides remain positional and isolated; fake-path assertions must fail without executing any production entrypoint."
+ }
+]

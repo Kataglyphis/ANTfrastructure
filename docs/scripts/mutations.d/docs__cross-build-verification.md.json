@@ -1,0 +1,18 @@
+[
+ {
+  "id": "preflight-slugs.doc-row-missing",
+  "target": "docs/cross-build-verification.md",
+  "find": "| `gate-registry` | `verify_gate_registry.py`",
+  "replace": "| `gate-registryX` | `verify_gate_registry.py`",
+  "test": "bash linux/scripts/tests/test-preflight-slugs.sh",
+  "why": "a slug with no row in the doc table, or a row naming no slug, must fail"
+ },
+ {
+  "id": "doc-numbers.total-re-quoted",
+  "target": "docs/cross-build-verification.md",
+  "find": "CI still run every entry.",
+  "replace": "CI still run all 180 entries.",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "the manifest total has one owner; a second page re-quoting it is exactly how the last three waves went stale"
+ }
+]

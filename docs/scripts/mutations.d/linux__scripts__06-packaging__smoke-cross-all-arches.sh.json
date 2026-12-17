@@ -1,0 +1,98 @@
+[
+ {
+  "id": "probe.smoke-cross-clang-first-arch-only",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "  local clang_dump=\"$1\" target_arches=\"$2\" expected arch\n  for arch in $(smoke_arch_words \"${target_arches}\"); do",
+  "replace": "  local clang_dump=\"$1\" target_arches=\"$2\" expected arch\n  for arch in $(smoke_arch_words \"${target_arches}\" | head -1); do",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "the historical bug: the sweep broke after the first arch, so a clang whose single default triple matched a LATER requested arch was reported as matching nothing"
+ },
+ {
+  "id": "probe.smoke-cross-clang-no-match-passes",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "    fail \"clang (llvm-target): -dumpmachine=${clang_dump:-EMPTY} matches none of: ${target_arches}\"",
+  "replace": "    pass \"clang (llvm-target): -dumpmachine=${clang_dump:-EMPTY} matches none of: ${target_arches}\"",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "this arm did not exist at all before -- a target clang built for the wrong arch shipped green; turning it back into a pass restores that"
+ },
+ {
+  "id": "probe.smoke-cross-clang-guard-inverted",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "  [ -x \"${SMOKE_TARGET_CLANG}\" ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "an image that carries no llvm-target is not a defect; without the guard every such image fails on an empty -dumpmachine"
+ },
+ {
+  "id": "probe.smoke-cross-host-arch-cross-probed",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "    [ \"${arch}\" = \"${host_arch}\" ] && continue",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "the host arch has no <triplet>-gcc under GCC_PREFIX, so cross-probing it invents a failure on every image"
+ },
+ {
+  "id": "probe.smoke-cross-missing-cross-gcc-passes",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "      fail \"Cross GCC for ${arch} not found at ${cross_gcc}\"",
+  "replace": "      pass \"Cross GCC for ${arch} not found at ${cross_gcc}\"",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "a missing cross compiler is the whole point of this smoke; a pass here makes the wrapper-smoke stage green on a toolchain that cannot cross-build"
+ },
+ {
+  "id": "probe.smoke-cross-missing-tool-passes",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "      fail \"${tool} not found in PATH\"",
+  "replace": "      pass \"${tool} not found in PATH\"",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "cc/c++/gcc/g++ absent from PATH must be a failure, not a PASS line with an empty resolution target"
+ },
+ {
+  "id": "probe.smoke-cross-main-drops-a-probe",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "  _smoke_probe_llvm_target_clang \"${target_arches}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "the new risk the split introduces: a dropped call retires a whole toolchain check silently, since the probe still exists and still parses"
+ },
+ {
+  "id": "probe.smoke-cross-main-drops-summary",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "  smoke_summary",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "smoke_summary is what turns accumulated FAILURES into a non-zero exit; without it the smoke exits 0 no matter how many probes failed"
+ },
+ {
+  "id": "probe.smoke-cross-shipped-arches-dropped",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "  target_arches=\"$(_smoke_with_shipped_cross_arches \"${target_arches}\" \"${host_arch}\")\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "CON329: the wrapper-smoke names only the image's own arch, so without the shipped-arch union neither cross GCC of :latest is ever compiled with"
+ },
+ {
+  "id": "probe.smoke-cross-shipped-arches-unguarded",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "    [ -x \"${GCC_PREFIX}/bin/${triplet}-gcc\" ] || continue\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "an image without cross GCCs (arm64, riscv64) would sweep arches it never shipped and fail on every one"
+ },
+ {
+  "id": "probe.smoke-cross-cxx-link-passes",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "    fail \"${label}: C++ link smoke FAILED\"",
+  "replace": "    pass \"${label}: C++ link smoke FAILED\"",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "CON329: the C++ closure (libstdc++, crt files) is a separate link; a pass here ships a cross g++ that links nothing"
+ },
+ {
+  "id": "probe.smoke-cross-cxx-link-dropped",
+  "target": "linux/scripts/06-packaging/smoke-cross-all-arches.sh",
+  "find": "      _smoke_cxx_link \"${cross_gpp}\" \"${triplet}-g++ (cross-${arch})\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-arch-smoke-probes.sh",
+  "why": "the probe still exists and parses, so a dropped call retires the C++ link check silently"
+ }
+]

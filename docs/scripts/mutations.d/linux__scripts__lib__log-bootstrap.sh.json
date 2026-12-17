@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lib.log-bootstrap-loses-01core",
+  "target": "linux/scripts/lib/log-bootstrap.sh",
+  "find": "&& pwd)/../01-core\"",
+  "replace": "&& pwd)/../01-core-gone\"",
+  "test": "bash linux/scripts/tests/test-lib-modules.sh",
+  "why": "the owner must still reach the REAL 01-core/logging.sh rather than settle for its own minimal fallbacks -- the silent degrade app-runner.sh shipped for months, where consumers got no log/die and divergent formatting and nothing failed"
+ },
+ {
+  "id": "lib.log-fallback-function-priority",
+  "target": "linux/scripts/lib/log-bootstrap.sh",
+  "find": "function) probe=(declare -F)",
+  "replace": "function) probe=(command -v)",
+  "test": "bash linux/scripts/tests/test-log-fallbacks.sh",
+  "why": "Library fallbacks test for functions, so an external tool must not replace the library logger."
+ },
+ {
+  "id": "lib.log-fallback-command-priority",
+  "target": "linux/scripts/lib/log-bootstrap.sh",
+  "find": "command) probe=(command -v)",
+  "replace": "command) probe=(declare -F)",
+  "test": "bash linux/scripts/tests/test-log-fallbacks.sh",
+  "why": "Standalone fallbacks preserve external logger commands as well as prebound functions."
+ },
+ {
+  "id": "lib.log-fallback-style",
+  "target": "linux/scripts/lib/log-bootstrap.sh",
+  "find": "[ \"${style}\" = color ]",
+  "replace": "[ \"${style}\" = plain ]",
+  "test": "bash linux/scripts/tests/test-log-fallbacks.sh",
+  "why": "Colored library fallback bytes remain distinct from plain build-script logs."
+ },
+ {
+  "id": "lib.log-fallback-stderr",
+  "target": "linux/scripts/lib/log-bootstrap.sh",
+  "find": "warn) label=WARN; color=33; redirect=' >&2'",
+  "replace": "warn) label=WARN; color=33; redirect=''",
+  "test": "bash linux/scripts/tests/test-log-fallbacks.sh",
+  "why": "Warnings must keep their stderr channel."
+ },
+ {
+  "id": "lib.log-fallback-fatal",
+  "target": "linux/scripts/lib/log-bootstrap.sh",
+  "find": "fatal=' exit 1;'",
+  "replace": "fatal=''",
+  "test": "bash linux/scripts/tests/test-log-fallbacks.sh",
+  "why": "The fallback error logger remains fatal with exit1."
+ },
+ {
+  "id": "lib.log-fallback-registrar-mode",
+  "target": "linux/scripts/lib/log-bootstrap.sh",
+  "find": "\"${_LOG_BOOTSTRAP_REGISTRAR_ONLY:-0}\" = 1",
+  "replace": "\"${_LOG_BOOTSTRAP_REGISTRAR_ONLY:-0}\" = 0",
+  "test": "bash linux/scripts/tests/test-log-fallbacks.sh",
+  "why": "Registrar-only imports must not load real logging or set the bootstrap guard."
+ },
+ {
+  "id": "lib.log-fallback-definition-quoting",
+  "target": "linux/scripts/lib/log-bootstrap.sh",
+  "find": "'%s() { printf %q \"$*\"%s;%s }' ",
+  "replace": "'%s() { printf %s \"$*\"%s;%s }' ",
+  "test": "bash linux/scripts/tests/test-log-fallbacks.sh",
+  "why": "Generated logger functions quote their literal format before evaluating the definition."
+ },
+ {
+  "id": "lib.log-fallback-registrar-public-names",
+  "target": "linux/scripts/lib/log-bootstrap.sh",
+  "find": "if [ \"${_LOG_BOOTSTRAP_REGISTRAR_ONLY:-0}\" = 1 ]; then return 0; fi",
+  "replace": "if [ \"${_LOG_BOOTSTRAP_REGISTRAR_ONLY:-0}\" = 1 ]; then err() { :; }; return 0; fi",
+  "test": "bash linux/scripts/tests/test-log-fallbacks.sh",
+  "why": "Registrar-only imports must not install public loggers the caller did not request."
+ }
+]

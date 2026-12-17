@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.openai-stream-lines-shape",
+  "target": "shared/contracts/openai-stream-lines.json",
+  "find": "\"expect\": {\"text\": \"Paris\", \"thinking\": \"\", \"finish\": \"stop\", \"usage\": [7, 2]",
+  "replace": "\"expect\": {\"text\": \"Paris\", \"thinking\": \"\", \"finish\": \"stop\", \"usage\": [7, -2]",
+  "test": "bash linux/scripts/tests/test-openai-stream-lines.sh",
+  "why": "a negative count is missing (owner D8): three bindings replay this file, and an expectation holding one is a case none can pass"
+ }
+]

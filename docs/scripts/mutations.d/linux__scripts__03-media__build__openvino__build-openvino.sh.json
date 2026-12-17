@@ -1,0 +1,10 @@
+[
+ {
+  "id": "intel-gpu.openvino-stage-skips-off-amd64",
+  "target": "linux/scripts/03-media/build/openvino/build-openvino.sh",
+  "find": "  if [ \"$(cross_target_arch)\" != amd64 ]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "OpenVINO's CPU and GPU plugins are x86-64; another arch keeps the empty prefix the COPYs need"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "rocm-stack.windows-gfx-llama-old-direction",
+  "target": "windows/scripts/build/rocm-checks/LlamaCpp.ps1",
+  "find": "$missing = @($Target | Where-Object { $rocmArch -notcontains $_ })",
+  "replace": "$missing = @($rocmArch | Where-Object { $Target -notcontains $_ })",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "the multiarch rocBLAS serves 22 GPUs; ggml-hip must cover the targets, not all of them"
+ }
+]

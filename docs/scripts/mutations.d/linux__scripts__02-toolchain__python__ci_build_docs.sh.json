@@ -1,0 +1,34 @@
+[
+ {
+  "id": "python.ci-docs-report-without-a-version",
+  "target": "linux/scripts/02-toolchain/python/ci_build_docs.sh",
+  "find": "  [ ! -f \"$SRC/pytest-report-${COVERAGE_VERSION}.${ext}\" ] || cp \"$SRC/pytest-report-${COVERAGE_VERSION}.${ext}\" \"$dst/pytest-report.${ext}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
+  "why": "a docs page that links pytest-report.html would break on the first Python upgrade"
+ },
+ {
+  "id": "python.ci-docs-default-coverage-is-the-image-interpreter",
+  "target": "linux/scripts/02-toolchain/python/ci_build_docs.sh",
+  "find": "COVERAGE_VERSION=\"${1:-${COVERAGE_VERSION:-${DEFAULT_PYTHON_VERSION:?no pinned Python: keep versions.env beside python_uv.sh, or pass a version}}}\"",
+  "replace": "COVERAGE_VERSION=\"${1:-${COVERAGE_VERSION:-3.13}}\"",
+  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
+  "why": "the docs venv syncs on that interpreter too, and the page would publish the coverage of a leg the default matrix no longer runs"
+ },
+ {
+  "id": "docs-site.python-builder-start-page",
+  "target": "linux/scripts/02-toolchain/python/ci_build_docs.sh",
+  "find": "python3 \"$SCRIPT_DIR/../../stage_markdown_site.py\" --beside --root \"$WORKSPACE_ROOT\" \"$WORKSPACE_ROOT/docs/source\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-ci-defaults.sh",
+  "why": "a Python package without an index page would have no site"
+ },
+ {
+  "id": "docs-site.ci-build-docs-clicks-the-toggles",
+  "target": "linux/scripts/02-toolchain/python/ci_build_docs.sh",
+  "find": "bash \"$SCRIPT_DIR/../../docs-site.sh\" check \"$WORKSPACE_ROOT/docs/build/html\" --if-chrome\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k callers",
+  "why": "OrchestrANT and WebDavClient publish an artifact; this is the one place their toggles are clicked"
+ }
+]

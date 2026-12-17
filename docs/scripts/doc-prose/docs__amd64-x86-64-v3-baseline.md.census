@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/amd64-x86-64-v3-baseline.md | avg-sentence | 15.6
+docs/amd64-x86-64-v3-baseline.md | long-share | 8.8
+docs/amd64-x86-64-v3-baseline.md | ids-per-k | 3.0
+docs/amd64-x86-64-v3-baseline.md | bold-per-k | 13.0

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "cross-build.riscv64-engine-refuses-ccache",
+  "target": "linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh",
+  "find": "    *) re_die \"unexpected compile cache launcher '${launcher}'\" ;;\n",
+  "replace": "    *) return 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-riscv64-flutter-engine.sh",
+  "why": "the engine kept upstream's ccache prefix instead of failing"
+ }
+]

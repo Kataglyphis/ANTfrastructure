@@ -1,0 +1,42 @@
+[
+ {
+  "id": "riscv64-cross.sysroot-relativizes-absolute-links",
+  "target": "linux/scripts/02-toolchain/riscv64-sysroot.sh",
+  "find": "-lname '/*'",
+  "replace": "-lname '/nothing/*'",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "an absolute link in a mounted sysroot resolves against the build container's root, so /etc/alternatives and .so dev links point at amd64 files or nothing"
+ },
+ {
+  "id": "riscv64-cross.sysroot-index-from-repodigests",
+  "target": "linux/scripts/02-toolchain/riscv64-sysroot.sh",
+  "find": "sed -n \"s|^${repo}@||p\"",
+  "replace": "sed -n \"s|^nothing@||p\"",
+  "test": "bash linux/scripts/tests/test-riscv64-cross.sh",
+  "why": "a tag re-read from the registry can be a newer push than the amd64 image the lane pulled, pairing mismatched sysroot and toolchain"
+ },
+ {
+  "id": "riscv64-cross.sysroot-skopeo-fetches-the-child-digest",
+  "target": "linux/scripts/02-toolchain/riscv64-sysroot.sh",
+  "find": "\"docker://${ref}\" \"dir:${layout}\"",
+  "replace": "\"docker://${ref%@*}:latest\" \"dir:${layout}\"",
+  "test": "bash linux/scripts/tests/test-oci-layers-extract.sh",
+  "why": "a fetch by tag can take a newer push than the amd64 image the lane pulled, pairing a mismatched sysroot and toolchain"
+ },
+ {
+  "id": "riscv64-cross.sysroot-skopeo-missing-stops",
+  "target": "linux/scripts/02-toolchain/riscv64-sysroot.sh",
+  "find": "command -v \"${skopeo}\" >/dev/null 2>&1 || die",
+  "replace": "command -v \"${skopeo}\" >/dev/null 2>&1 || return 0 || die",
+  "test": "bash linux/scripts/tests/test-oci-layers-extract.sh",
+  "why": "without skopeo the step would report success over a sysroot it never built"
+ },
+ {
+  "id": "riscv64-cross.sysroot-mode-is-validated",
+  "target": "linux/scripts/02-toolchain/riscv64-sysroot.sh",
+  "find": "    export | skopeo) ;;",
+  "replace": "    export | skopeo | *) ;;",
+  "test": "bash linux/scripts/tests/test-oci-layers-extract.sh",
+  "why": "an unknown mode falls through to export, so a caller's misspelt sysroot-mode would pass unnoticed"
+ }
+]

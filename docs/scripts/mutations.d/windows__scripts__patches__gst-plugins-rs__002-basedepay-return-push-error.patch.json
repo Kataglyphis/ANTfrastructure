@@ -1,0 +1,11 @@
+[
+ {
+  "id": "gst.webrtc-basedepay-returns-push-error",
+  "target": "windows/scripts/patches/gst-plugins-rs/002-basedepay-return-push-error.patch",
+  "find": "+                return Err(err);",
+  "replace": "+                // return removed",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/gstwebrtc-basedepay-return-mutation.json",
+  "why": "without the return rtpjitterbuffer never sees the downstream EOS; this Pester line pins the text, and Test-GstRsPatchUnit.ps1 is the behavioural proof",
+  "timeout": 300
+ }
+]

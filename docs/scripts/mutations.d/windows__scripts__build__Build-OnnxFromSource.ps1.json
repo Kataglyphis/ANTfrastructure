@@ -1,0 +1,354 @@
+[
+ {
+  "id": "lib.webgpu-static-plugin-args",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "'-Donnxruntime_USE_EP_API_ADAPTERS=ON', '-Donnxruntime_WEBGPU_STATIC_PLUGIN=ON',",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.WebGpuStaticPlugin.Tests.ps1 -ResultFile logs/code-quality/webgpu-static-plugin-mutation.json",
+  "why": "without both switches the rocm ORT builds the legacy in-tree WebGPU EP again"
+ },
+ {
+  "id": "lib.webgpu-static-plugin-gated",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "; onnxruntime_WEBGPU_STATIC_PLUGIN = 'ON'",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Ort.WebGpuStaticPlugin.Tests.ps1 -ResultFile logs/code-quality/webgpu-static-plugin-mutation.json",
+  "why": "a configure that dropped the static plugin would pass the WebGPU gate"
+ },
+ {
+  "id": "lib.ort-cuda-plugin-flag",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "'-Donnxruntime_USE_CUDA=ON', '-Donnxruntime_BUILD_CUDA_EP_AS_PLUGIN=ON', '-Donnxruntime_USE_TENSORRT=OFF'",
+  "replace": "'-Donnxruntime_USE_CUDA=ON', '-Donnxruntime_USE_TENSORRT=OFF'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "the nvidia lane would build the legacy provider-bridge CUDA EP again"
+ },
+ {
+  "id": "lib.ort-cuda-plugin-gate-call",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($cudaUsable) { Assert-OrtCudaPluginEp -OrtInstallDir $ortInstallDir }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "a CUDA EP that is not the plugin would be found only by the smoke, hours later"
+ },
+ {
+  "id": "lib.ort-cuda-plugin-forbid-bridge",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "@(Get-OrtPluginEpExportGap -Path $dll -ForbidProviderBridge)",
+  "replace": "@(Get-OrtPluginEpExportGap -Path $dll)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "a build exporting both ABIs would keep the provider bridge the plugin replaces"
+ },
+ {
+  "id": "lib.ort-cuda-plugin-clangcl-fallback",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "-Replacement '$$<CXX_COMPILER_FRONTEND_VARIANT:MSVC>'",
+  "replace": "-Replacement '$$<CXX_COMPILER_ID:MSVC>'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "on patch drift clang-cl would get GCC's -include again and stop on the first plugin TU"
+ },
+ {
+  "id": "lib.ort-cuda-launcher-no-exemption",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "        Write-Host 'NVIDIA GPU detected: enabling the CUDA plugin EP + cuDNN'\n",
+  "replace": "        Write-Host 'NVIDIA GPU detected: enabling the CUDA plugin EP + cuDNN'\n        $gpuArgs += '-DCMAKE_PROJECT_onnxruntime_INCLUDE=C:/x/sccache-ptx-exempt.cmake'\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtCudaLauncher.Tests.ps1 -ResultFile logs/code-quality/ort-cuda-launcher-mutation.json",
+  "why": "a per-target exemption puts ORT's LLM kernels back on bare nvcc, the one uncached CUDA compile"
+ },
+ {
+  "id": "lib.ort-cuda-standard-joined",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    $fixed = $Text.Replace('SHELL:--std c++20', 'SHELL:-std=c++20')",
+  "replace": "    $fixed = $Text.Replace('SHELL:--std c++20', 'SHELL:--std c++20')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCudaStandard.Tests.ps1",
+  "why": "Both selected CUDA generator branches need a joined standard option while keeping C++20 and the warning/architecture policy."
+ },
+ {
+  "id": "lib.ort-cuda-standard-postcondition",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ([regex]::Matches($fixed, 'SHELL:-std=c\\+\\+20>').Count -ne 2 -or $fixed -match 'SHELL:--std\\b')",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCudaStandard.Tests.ps1",
+  "why": "Missing or changed upstream standard blocks must fail before an incomplete source rewrite is written."
+ },
+ {
+  "id": "lib.ort-cuda-standard-call",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "        $null = Edit-SourceFile -Path (Join-Path $SourceDir 'cmake/onnxruntime_providers_cuda_plugin.cmake') -Require -Quiet -Description 'ORT CUDA standard option' -Transform ${function:ConvertTo-OrtCudaStandardText}\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCudaStandard.Tests.ps1",
+  "why": "A standalone repair that never runs for the selected ONNX source does not fix the actual CUDA compiler command."
+ },
+ {
+  "id": "lib.ort-cuda-standard-remainder",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": " -or $fixed -match 'SHELL:--std\\b'",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCudaStandard.Tests.ps1",
+  "why": "Two valid normalized options do not excuse an additional separated long option; whitespace variants must fail atomically."
+ },
+ {
+  "id": "windows-lane.ort-source-caller-order",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "Invoke-OrtSourceClone -SourceDir $SourceDir -Version $OnnxVersion -ExpectedCommit $env:ONNXRUNTIME_WINDOWS_SOURCE_COMMIT | Out-Null",
+  "replace": "if ($false) { Invoke-OrtSourceClone -SourceDir $SourceDir -Version $OnnxVersion -ExpectedCommit $env:ONNXRUNTIME_WINDOWS_SOURCE_COMMIT | Out-Null }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtSourceClone.Tests.ps1",
+  "why": "The source identity check must be unconditional before source patches."
+ },
+ {
+  "id": "lib.ort-cpu-ep-dnnl-flag",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "return @('-Donnxruntime_USE_XNNPACK=ON', '-Donnxruntime_USE_DNNL=ON')",
+  "replace": "return @('-Donnxruntime_USE_XNNPACK=ON')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "winamd64 would ship ORT without the DNNL EP again"
+ },
+ {
+  "id": "lib.ort-cpu-ep-amd64-only",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($Arch -ne 'amd64') { return @() }",
+  "replace": "if ($false) { return @() }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the arm64 bundle would configure oneDNN and XNNPACK, neither proven there"
+ },
+ {
+  "id": "lib.ort-cpu-ep-configure-line",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": ") + $gpuArgs + $kleidiArgs + $ltoArgs + $cpuEpArgs",
+  "replace": ") + $gpuArgs + $kleidiArgs + $ltoArgs",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the EP args would be computed and never reach configure"
+ },
+ {
+  "id": "lib.ort-cpu-ep-configure-gate",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($cpuEpCfg.Count -gt 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "ORT dropping an EP at configure would surface only in the smoke, hours later"
+ },
+ {
+  "id": "lib.ort-cpu-ep-cache-value",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($got -ne $Want[$k]) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "a CMakeCache switch left OFF would pass the CPU EP and WebGPU gates"
+ },
+ {
+  "id": "lib.ort-dnnl-stage-call",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    if ($cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') { Install-OrtDnnlRuntime -BuildDir $buildDir -OrtInstallDir $ortInstallDir -Pin $dnnlPin }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "onnxruntime_providers_dnnl.dll would ship without the dnnl.dll it imports"
+ },
+ {
+  "id": "lib.ort-dnnl-provider-required",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if (-not (Test-Path -LiteralPath $provider -PathType Leaf)) { throw \"DNNL EP:",
+  "replace": "if ($false) { throw \"DNNL EP:",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "a build without the provider DLL would stage oneDNN for nothing"
+ },
+ {
+  "id": "lib.ort-dnnl-one-dll",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($dll.Count -ne 1) { throw \"DNNL EP: expected one dnnl.dll",
+  "replace": "if ($dll.Count -lt 1) { throw \"DNNL EP: expected one dnnl.dll",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "two dnnl.dll builds would ship whichever the walk met first"
+ },
+ {
+  "id": "lib.ort-dnnl-https-origin",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($url -notmatch '^https://') {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the provenance manifest would record an origin a reader cannot fetch"
+ },
+ {
+  "id": "lib.ort-dnnl-wheel-hash",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "elseif ((Get-WheelEntryHash -Entry $dll) -ne (Get-FileHash -LiteralPath $DnnlDll -Algorithm SHA256).Hash) {",
+  "replace": "elseif ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the wheel could pack a dnnl.dll other than the one the image ships"
+ },
+ {
+  "id": "lib.ort-dnnl-wheel-notice",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if (-not $text.Contains((Get-OrtDnnlNoticeTitle))) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "a wheel copied out of the image would carry oneDNN without its licence"
+ },
+ {
+  "id": "lib.ort-dnnl-wheel-gate-throws",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($dnnlFindings.Count -gt 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the wheel findings would be computed and ignored"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-commit",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($source.Revision -cne $Pin.Commit -or $source.Version -cne $Pin.Version) {",
+  "replace": "if ($source.Version -cne $Pin.Version) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "ORT would ship a oneDNN cloned at a commit versions.env never pinned"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-tag",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($source.Revision -cne $Pin.Commit -or $source.Version -cne $Pin.Version) {",
+  "replace": "if ($source.Revision -cne $Pin.Commit) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the provenance would record a tag versions.env does not pin"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-commit-shape",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($commit -cnotmatch '^[0-9a-f]{40}$') { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "an empty or placeholder commit would reach the hour-long build and fail only after it"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-tag-shape",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($tag -cnotmatch '^v\\d+\\.\\d+(\\.\\d+)?$') { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "a stage solved without the tag would build before refusing"
+ },
+ {
+  "id": "lib.ort-dnnl-cmake-tag",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($tags.Count -ne 1 -or $tags[0] -cne $Pin.Version) {",
+  "replace": "if ($tags.Count -ne 1) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "an ORT bump that moves DNNL_TAG would build an unpinned oneDNN first"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-plan",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    if ($cpuEpArgs -contains '-Donnxruntime_USE_DNNL=ON') {\n        $dnnlPin = Get-OrtDnnlPin",
+  "replace": "    if ($false) {\n        $dnnlPin = Get-OrtDnnlPin",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the pin would never be read, so the staging check would get none"
+ },
+ {
+  "id": "rocm-stack.windows-ort-webgpu-wheel-registration-unchecked",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    Get-OrtPluginRegistrationFinding -Report $Report | ForEach-Object { \"WebGPU EP: $_\" }",
+  "replace": "    @() | ForEach-Object { \"WebGPU EP: $_\" }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.OrtWebGpu.Tests.ps1 -ResultFile logs/code-quality/ort-webgpu-mutation.json",
+  "why": "a wheel without the WebGPU plugin would ship from the rocm lane"
+ },
+ {
+  "id": "rocm-stack.windows-ort-webgpu-wheel-registration-unprobed",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    report[\"registered\"] = ort_plugin_registered(\"WebGpuExecutionProvider\")",
+  "replace": "    report[\"registered\"] = True",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.OrtWebGpu.Tests.ps1 -ResultFile logs/code-quality/ort-webgpu-mutation.json",
+  "why": "the wheel gate would pass without asking the wheel's ORT"
+ },
+ {
+  "id": "linker-select.ort-dnnl-rich-gate",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    Assert-LldLinkedModule -BuildDir $dll[0].DirectoryName -Label 'DNNL EP' -Include 'dnnl.dll'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1 -ResultFile logs/test-results/ort-cpu-ep-mutation.json",
+  "why": "a oneDNN that link.exe linked ships in the ORT wheel unnoticed"
+ },
+ {
+  "id": "linker-select.kleidiai-elf-filter",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "''(^|;)\\s*\\.(type|size)\\s[^;]*''",
+  "replace": "''(^|;)\\s*\\.(nosuch)\\s[^;]*''",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "COFF has no .type/.size, so every KleidiAI kernel fails to assemble"
+ },
+ {
+  "id": "linker-select.kleidiai-gnu-branch",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "-x assembler-with-cpp -U_MSC_VER",
+  "replace": "-x assembler-with-cpp -U__clang__",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "the armasm branch of KleidiAI's macros reaches clang, which cannot read it"
+ },
+ {
+  "id": "linker-select.kleidiai-preprocess-exit",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "'if ($LASTEXITCODE) { exit $LASTEXITCODE }',",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "a failed preprocess assembles a stale or missing .i instead of failing the build"
+ },
+ {
+  "id": "linker-select.mlas-arm64-gnu-twin",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "\"/aarch64/\\\\1.S\"",
+  "replace": "\"/arm64/\\\\1.S\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "an arm64 kernel would map to a .S that does not exist, so configure stops on every one"
+ },
+ {
+  "id": "linker-select.mlas-arm64-missing-twin-fatal",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "'  message(FATAL_ERROR \"MLAS kernel",
+  "replace": "'  message(STATUS \"MLAS kernel",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "a kernel without a GNU twin would configure and fail only at build time"
+ },
+ {
+  "id": "linker-select.mlas-arm64-second-pass",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($CMakeText -match 'asm_gnu_filename') { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "a second pass would stack a second mapping on an already patched loop"
+ },
+ {
+  "id": "linker-select.mlas-arm64-anchor-count",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($found.Count -ne 1) { throw",
+  "replace": "if ($found.Count -lt 1) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "a loop ORT duplicated would be rewritten twice, unnoticed"
+ },
+ {
+  "id": "linker-select.arm64-route-no-armasm",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "        @{ In = @($ninja, $rules); Pattern = 'armasm64'; Present = $false; Fail = '{0} Ninja line(s) still run armasm64, first: {1}' },\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "an arm64 kernel still assembled by armasm64 would pass configure"
+ },
+ {
+  "id": "linker-select.arm64-route-kleidiai-rule",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "@{ In = @($rules); Pattern = [regex]::Escape($leaf); Present = $true;",
+  "replace": "@{ In = @($rules); Pattern = 'rule '; Present = $true;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "KleidiAI fetched fresh, without the rule, would pass configure"
+ },
+ {
+  "id": "linker-select.arm64-route-mlas-loop",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "Pattern = \"$([regex]::Escape($leaf)).*[/\\\\]aarch64[/\\\\]\\w+\\.S\"; Present = $true;",
+  "replace": "Pattern = [regex]::Escape($leaf); Present = $true;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "an MLAS loop the edit missed would pass configure"
+ },
+ {
+  "id": "linker-select.arm64-route-verdict",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if (($lines.Count -gt 0) -ne $route.Present) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "every route row would be read and none enforced, so an armasm64 line or a missed rule would configure green"
+ }
+]

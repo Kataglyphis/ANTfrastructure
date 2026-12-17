@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.mutation-fixture-copy-listing",
+  "target": "linux/scripts/tests/test-mutation-gate.sh",
+  "find": "  _copied=\"$(cat \"${_tmp}/copied\")\"",
+  "replace": "  _copied=",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k heavy",
+  "why": "Copy exclusion fixtures retain the real copied-file listing and its positive ordinary-file controls."
+ },
+ {
+  "id": "lib.mutation-fixture-copy-source-files",
+  "target": "linux/scripts/tests/test-mutation-gate.sh",
+  "find": "  printf '%s' \"$2\" > \"$path\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k heavy",
+  "why": "A source preparer must plant both the excluded inputs and the ordinary file that proves the copy was real."
+ },
+ {
+  "id": "lib.mutation-fixture-exclusion-assertion",
+  "target": "linux/scripts/tests/test-mutation-gate.sh",
+  "find": "case \"${_copied}\" in *\"$needle\"*) found=1 ;; esac",
+  "replace": "case \"${_copied}\" in *\"$needle\"*) found=0 ;; esac",
+  "test": "python3 docs/scripts/verify_mutations.py --only mutations.ignored-not-copied --jobs 1",
+  "why": "Weakening the shared absence assertion must make the existing ignored-file mutation survive and fail the outer proof."
+ }
+]

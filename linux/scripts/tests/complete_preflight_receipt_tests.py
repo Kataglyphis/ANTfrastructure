@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Use synthetic receipts and command doubles; no service execution, source provenance or image acceptance."""
 
-import hashlib
 import json
 import os
 import shlex
@@ -13,10 +12,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 TOOLS = ROOT / 'linux/scripts/local-proof'
+sys.path.insert(0, str(ROOT / 'docs/scripts'))
+from mutation_manifest import default_manifest, load
+from mutation_manifest import digest as manifest_digest
 
 
 def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return manifest_digest(str(path))
 
 
 def save(path: Path, value: object) -> None:
@@ -53,8 +55,8 @@ class CompleteReceiptTests(unittest.TestCase):
         (self.output / 'container.cid').write_text('a' * 64)
 
     def prepare_mutations(self) -> None:
-        manifest = ROOT / 'docs/scripts/mutations.json'
-        entries = json.loads(manifest.read_text())
+        manifest = Path(default_manifest(str(ROOT / 'docs/scripts')))
+        entries = load(str(manifest))
         self.count = len(entries)
         lines = [f'[{index}/{self.count}] bites {entry["id"]} fixture\n' for index, entry in enumerate(entries, 1)]
         lines += [f'coverage: proved {self.count} of {self.count}: the whole manifest\n',

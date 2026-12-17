@@ -62,7 +62,7 @@ t_case "the cheap checks run on every push, before any mutation, and each stops 
 t_assert_eq "docnumbers comments" "$(tr '\n' ' ' < "${_ARGV}.cheap" | sed 's/ $//')" "a rebase moves both without a commit hook firing"
 _out="$(HOOK_TEST_DOCS_RC=1 _run_hook 0 0)"
 t_assert_contains "${_out}" "rc=1"
-t_assert_contains "${_out}" "derived doc numbers are STALE"
+t_assert_contains "${_out}" "a page types a number a gate measures"
 t_assert_eq "" "$(ls -A "${_work}/hooktmp")" "a refused push leaves no hook log behind"
 t_assert_eq "0" "$(_calls)" "no mutation runs after a cheap refusal"
 _out="$(HOOK_TEST_COMMENT_RC=1 _run_hook 0 0)"
@@ -211,7 +211,7 @@ _stub_gate
 # Only the real gate proves the hook stops a push over an entry that no longer applies.
 
 _real_rig() {  # <find string planted in the manifest>
-  cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${REAL_GATE%/*}/strict_json.py" "${_root}/docs/scripts/"
+  cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${REAL_GATE%/*}/mutation_manifest.py" "${REAL_GATE%/*}/strict_json.py" "${_root}/docs/scripts/"
   printf 'GUARD=on\n' > "${_root}/subject.sh"
   printf '[{"id":"probe.one","target":"subject.sh","find":"%s","replace":"GUARD=off","test":"true","why":"probe"}]\n' \
     "$1" > "${_root}/docs/scripts/mutations.json"
@@ -231,7 +231,7 @@ t_assert_contains "${_out}" "probe.one" "and it must name the entry that rotted"
 
 t_case "the real staleness pass runs no test, so it costs a read per entry"
 # `"test": "false"` would fail every entry if the pass ran it, so a healthy verdict proves it did not.
-cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${REAL_GATE%/*}/strict_json.py" "${_root}/docs/scripts/"
+cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${REAL_GATE%/*}/mutation_manifest.py" "${REAL_GATE%/*}/strict_json.py" "${_root}/docs/scripts/"
 printf 'GUARD=on\n' > "${_root}/subject.sh"
 printf '[{"id":"probe.one","target":"subject.sh","find":"GUARD=on","replace":"GUARD=off","test":"false","why":"probe"}]\n' \
   > "${_root}/docs/scripts/mutations.json"

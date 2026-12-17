@@ -1,0 +1,50 @@
+[
+ {
+  "id": "patch-integrity.malformed-diff-fails",
+  "target": "linux/scripts/verify-patch-integrity.sh",
+  "find": "  if grep -qE '^--- ' \"${_p}\" && grep -qE '^\\+\\+\\+ ' \"${_p}\" && grep -qE '^@@ ' \"${_p}\"; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-patch-integrity.sh",
+  "why": "a truncated patch only detonates hours into a cross build, which is the entire reason this static check exists"
+ },
+ {
+  "id": "patch-integrity.orphan-fails",
+  "target": "linux/scripts/verify-patch-integrity.sh",
+  "find": "  if _refs=\"$(grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\" --include='*.sh')\" && [ -n \"${_refs}\" ]; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-patch-integrity.sh",
+  "why": "a patch no build script names has quietly stopped being applied, and its fix with it"
+ },
+ {
+  "id": "patch-integrity.corpus-is-shell-scripts",
+  "target": "linux/scripts/verify-patch-integrity.sh",
+  "find": "  if _refs=\"$(grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\" --include='*.sh')\" && [ -n \"${_refs}\" ]; then",
+  "replace": "  if _refs=\"$(grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\")\" && [ -n \"${_refs}\" ]; then",
+  "test": "bash linux/scripts/tests/test-patch-integrity.sh",
+  "why": "a patch named only in a doc or a changelog is still applied by nothing; the corpus is *.sh on purpose"
+ },
+ {
+  "id": "patch-integrity.helper-routing-reported",
+  "target": "linux/scripts/verify-patch-integrity.sh",
+  "find": "    if _helper_refs=\"$(grep -rlF \"${_base}\" \"${SCRIPTS_DIR}\" --include='*.sh' \\\n         | xargs grep -lE 'apply-patch\\.sh|android_apply_patch' 2>/dev/null)\" && [ -n \"${_helper_refs}\" ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-patch-integrity.sh",
+  "why": "the advisory has to tell the two apply shapes apart, or every site reads as raw and the INFO line means nothing"
+ },
+ {
+  "id": "patch-integrity.raw-apply-site-is-advisory",
+  "target": "linux/scripts/verify-patch-integrity.sh",
+  "find": "      pass \"referenced: ${_base}\"",
+  "replace": "      fail \"referenced: ${_base}\"",
+  "test": "bash linux/scripts/tests/test-patch-integrity.sh",
+  "why": "some apply sites legitimately pre-date apply-patch.sh; making the advisory fatal breaks a green tree for no build reason"
+ },
+ {
+  "id": "patch-integrity.failure-count-is-the-exit",
+  "target": "linux/scripts/verify-patch-integrity.sh",
+  "find": "[ \"${fail_n}\" -eq 0 ]",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-patch-integrity.sh",
+  "why": "a per-file loop that reports failures and exits 0 is the vacuous-gate shape; the count must reach the exit code"
+ }
+]

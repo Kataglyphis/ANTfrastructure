@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.tool-checks-names-every-missing",
+  "target": "linux/scripts/01-core/tool-checks.sh",
+  "find": "      command -v \"${tool}\" >/dev/null 2>&1 || missing+=(\"${tool}\")",
+  "replace": "      command -v \"${tool}\" >/dev/null 2>&1 || { missing=(\"${tool}\"); break; }",
+  "test": "bash linux/scripts/tests/test-tool-checks.sh",
+  "why": "require_tools names EVERY missing tool at once; stopping at the first turns 'install these four' into four failed runs, which is the whole reason the loop collects instead of dying inside it"
+ },
+ {
+  "id": "lib.tool-checks-missing-is-fatal",
+  "target": "linux/scripts/01-core/tool-checks.sh",
+  "find": "      err \"Required tools not found: ${missing[*]}\"",
+  "replace": "      warn \"Required tools not found: ${missing[*]}\"",
+  "test": "bash linux/scripts/tests/test-tool-checks.sh",
+  "why": "a missing tool must END the caller (err exits 1); warning and returning lets the build continue toolless and fail later somewhere unrelated"
+ },
+ {
+  "id": "lib.tool-checks-caller-require-tools-wins",
+  "target": "linux/scripts/01-core/tool-checks.sh",
+  "find": "if ! declare -F require_tools >/dev/null 2>&1; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-tool-checks.sh",
+  "why": "the per-definition `declare -F` guard is what the two inline copies had: a consumer whose own common.sh defines require_tools keeps ITS version, and sourcing this module must never clobber it"
+ },
+ {
+  "id": "lib.tool-checks-caller-has-tool-wins",
+  "target": "linux/scripts/01-core/tool-checks.sh",
+  "find": "if ! declare -F has_tool >/dev/null 2>&1; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-tool-checks.sh",
+  "why": "same guard for the other half of the pair: a caller's has_tool (which may know about a vendored toolchain that is not on PATH) must survive the source"
+ }
+]

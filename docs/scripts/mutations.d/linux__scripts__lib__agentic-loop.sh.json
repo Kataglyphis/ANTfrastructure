@@ -1,0 +1,146 @@
+[
+ {
+  "id": "lib.agentic-drain-counts-progress",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "            _AL[tasks_completed]=$(( _AL[tasks_completed] + 1 ))",
+  "replace": "            _AL[tasks_completed]=$(( _AL[tasks_completed] ))",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "the completed-task count is the loop's only record of what it achieved, and the after-task phases hang off the same branch"
+ },
+ {
+  "id": "lib.agentic-blocked-not-queued",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "    _agentic_task_count \"${1:-BACKLOG.md}\" '^- \\[ \\]'",
+  "replace": "    _agentic_task_count \"${1:-BACKLOG.md}\" '^- \\['",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "blocked tasks are deliberately not queue depth: counting them keeps the executor grinding on work it cannot do instead of letting the planner run"
+ },
+ {
+  "id": "lib.agentic-engines-not-sourced",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "source \"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)/agentic-engines.sh\"",
+  "replace": ": # not sourced",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "agentic-loop.sh is the ONLY file a consumer sources; without this line every engine adapter is undefined and the loop dies at the first invoke_agent (19/34 red)"
+ },
+ {
+  "id": "lib.agentic-engines-cwd-relative",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "source \"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)/agentic-engines.sh\"",
+  "replace": "source ./linux/scripts/lib/agentic-engines.sh",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "external repos source this by absolute path from their own tree via a submodule checkout, so resolving the sibling against cwd instead of BASH_SOURCE breaks every consumer but this one"
+ },
+ {
+  "id": "lib.agentic-adapter-second-copy",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "unchecked_task_count() {",
+  "replace": "invoke_opencode() {\n    log \"second copy\"\n}\n\nunchecked_task_count() {",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "one owner per function: a re-inlined adapter in the driver half would drift silently, which is exactly how the lib/*.sh logging preamble rotted before it got an owner"
+ },
+ {
+  "id": "lib.agentic-phase-dry-run",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "if [[ \"${DRY_RUN:-false}\" == \"true\" ]]; then\n        log \"[DRY RUN] skipped $noun\"",
+  "replace": "if false; then\n        log \"[DRY RUN] skipped $noun\"",
+  "test": "bash linux/scripts/tests/test-agentic-phases.sh",
+  "why": "Dry-run must leave commands unexecuted."
+ },
+ {
+  "id": "lib.agentic-phase-strict-failure",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "    log \"$verdict FAILED\" \"ERROR\"\n    return 1",
+  "replace": "    log \"$verdict FAILED\" \"ERROR\"\n    return 0",
+  "test": "bash linux/scripts/tests/test-agentic-phases.sh",
+  "why": "Build and test failures must propagate."
+ },
+ {
+  "id": "lib.agentic-phase-quality-advisory",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "if [[ \"$verdict\" == \"advisory\" ]]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-agentic-phases.sh",
+  "why": "Quality checks retain the existing advisory policy."
+ },
+ {
+  "id": "lib.agentic-phase-task-pattern",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "n=$(grep -c \"$pattern\" \"$backlog\" 2>/dev/null)",
+  "replace": "n=$(grep -c '^- \\[[xX]\\]' \"$backlog\" 2>/dev/null)",
+  "test": "bash linux/scripts/tests/test-agentic-phases.sh",
+  "why": "Pending and blocked counts must select the requested task state."
+ },
+ {
+  "id": "lib.agentic-init-log-dir",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "    local log_dir=\"${repo_root}/logs/agentic-loop\"\n",
+  "replace": "    local log_dir=\"${repo_root}/logs\"\n",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "consumers upload and ignore logs/agentic-loop; a log written elsewhere is lost or committed"
+ },
+ {
+  "id": "lib.agentic-complete-lists-fixes",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "    if [[ \"$exit_code\" -ne 0 ]]; then\n        log \"The loop exited with errors.",
+  "replace": "    if false; then\n        log \"The loop exited with errors.",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "a failed loop would end without the checklist that names its usual causes"
+ },
+ {
+  "id": "lib.agentic-matrix-name-fallback",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": " // .buildConfigurations.${platform}[$index] // empty",
+  "replace": " // empty",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "older loop configs list buildConfigurations only; their entries would lose their names"
+ },
+ {
+  "id": "lib.agentic-commit-refusal-read",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "    if ! out=\"$(git -C \"$repo_root\" commit -q -m \"$message\" 2>&1)\"; then",
+  "replace": "    if ! out=\"$(git -C \"$repo_root\" commit -q -m \"$message\" 2>&1 || true)\"; then",
+  "test": "bash linux/scripts/tests/test-agentic-phases.sh",
+  "why": "a refused commit read as success lets every later task pile onto it, silently"
+ },
+ {
+  "id": "lib.agentic-binary-left-out",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "        if [[ \"$nuls\" -gt 0 || \"$kib\" -gt \"$AGENTIC_STAGE_MAX_KIB\" ]]; then",
+  "replace": "        if [[ \"$kib\" -gt \"$AGENTIC_STAGE_MAX_KIB\" ]]; then",
+  "test": "bash linux/scripts/tests/test-agentic-phases.sh",
+  "why": "a core file or a binary test output must not be committed by the loop"
+ },
+ {
+  "id": "lib.agentic-large-left-out",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "        if [[ \"$nuls\" -gt 0 || \"$kib\" -gt \"$AGENTIC_STAGE_MAX_KIB\" ]]; then",
+  "replace": "        if [[ \"$nuls\" -gt 0 ]]; then",
+  "test": "bash linux/scripts/tests/test-agentic-phases.sh",
+  "why": "a new file over the large-files limit stops the next push; the loop must not commit it"
+ },
+ {
+  "id": "lib.agentic-refusal-stops-drain",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "            if ! _agentic_after_task_phases \"$matrix_count\"; then",
+  "replace": "            if ! _agentic_after_task_phases \"$matrix_count\" && false; then",
+  "test": "bash linux/scripts/tests/test-agentic-loop.sh",
+  "why": "a refused commit must stop the queue drain with exit 1, not run the next task"
+ },
+ {
+  "id": "lib.agentic-commit-gate-holds",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "    if [[ \"$gate\" -eq 0 ]]; then\n        invoke_git_auto_commit",
+  "replace": "    if true; then\n        invoke_git_auto_commit",
+  "test": "bash linux/scripts/tests/test-agentic-phases.sh",
+  "why": "a task whose gate failed must stay uncommitted; committing it anyway makes the gate decorative"
+ },
+ {
+  "id": "lib.agentic-commit-gate-capped",
+  "target": "linux/scripts/lib/agentic-loop.sh",
+  "find": "    [[ \"${_AL[consecutive_gate_failures]}\" -lt \"${_AL[max_consecutive_gate_failures]}\" ]] || return 2",
+  "replace": "    true",
+  "test": "bash linux/scripts/tests/test-agentic-phases.sh",
+  "why": "a gate that keeps failing must stop the queue, as the build failure cap does, not hold tasks forever"
+ }
+]

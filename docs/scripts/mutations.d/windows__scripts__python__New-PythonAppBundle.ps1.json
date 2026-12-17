@@ -1,0 +1,66 @@
+[
+ {
+  "id": "windows-lane.python-app-lock-ships-the-lock",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "    foreach ($name in @([IO.Path]::GetFileName($lock)) + $names) {",
+  "replace": "    foreach ($name in $names) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.BundleLockData.Tests.ps1",
+  "why": "the app derives its model's file name from the shipped lock; a bundle without it cannot find the model"
+ },
+ {
+  "id": "windows-lane.python-app-lock-refuses-an-empty-lock",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "    if ($names.Count -eq 0) { throw \"$($Item['lock']) names no file\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.BundleLockData.Tests.ps1",
+  "why": "an empty lock would ship a bundle with no model and no error"
+ },
+ {
+  "id": "windows-lane.python-app-lock-refuses-a-path",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "    if ($bad.Count -gt 0) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.BundleLockData.Tests.ps1",
+  "why": "a lock row naming ..\\ would copy a file from outside the lock's directory into the bundle"
+ },
+ {
+  "id": "windows-lane.python-app-lock-row-dispatch",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "        if ($item.ContainsKey('lock')) {",
+  "replace": "        if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.BundleLockData.Tests.ps1",
+  "why": "a lock row has no 'from'; treated as a plain row it copies nothing the lock names"
+ },
+ {
+  "id": "windows-lane.python-licence-reset-order",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "    $license = Resolve-PackageLicense -Path (Get-PythonAppBundleInputPath -App $App -RepoRoot $RepoRoot -Name 'license_file' -Required)\n    Initialize-PythonAppDirectory -Path $Bundle -Empty",
+  "replace": "    Initialize-PythonAppDirectory -Path $Bundle -Empty\n    $license = Resolve-PackageLicense -Path (Get-PythonAppBundleInputPath -App $App -RepoRoot $RepoRoot -Name 'license_file' -Required)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
+  "why": "Invalid license inputs must fail before clearing an existing bundle."
+ },
+ {
+  "id": "windows-lane.python-bundle-icon-wiring",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": " -IconResource $launcherIcon)",
+  "replace": ")",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
+  "why": "The bundle driver must forward the generated icon to its launchers."
+ },
+ {
+  "id": "windows-lane.source-offer-bundle-copies",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "    $offer = @(Copy-PythonAppFfmpegOffer -Bundle $bundle)",
+  "replace": "    $offer = @()",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PythonApp.PackageLicense.Tests.ps1",
+  "why": "The bundle copies FFmpeg's texts and offer once cv2\\bin holds it."
+ },
+ {
+  "id": "msvc-notice.python-bundle-uses-search-path",
+  "target": "windows/scripts/python/New-PythonAppBundle.ps1",
+  "find": "-SearchDirectory $vcSearch -Arch $arch)",
+  "replace": "-SearchDirectory $VcRuntimeDir -Arch $arch)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
+  "why": "the driver must hand the closure the OpenMP folder too, not the CRT alone"
+ }
+]

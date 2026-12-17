@@ -1,0 +1,98 @@
+[
+ {
+  "id": "lib.detector-tensor-file-kind",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "path.is_symlink()",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "A symlink cannot stand in for recorded bytes."
+ },
+ {
+  "id": "lib.detector-tensor-shape-type",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "type(size) is int and size > 0",
+  "replace": "size > 0",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "Boolean dimensions cannot satisfy the integer shape contract."
+ },
+ {
+  "id": "lib.detector-tensor-byte-count",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "len(raw) != math.prod(shape) * 4",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "The payload count must match its declared shape."
+ },
+ {
+  "id": "lib.detector-tensor-finite",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "not all(math.isfinite(value) for value in values)",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "Nonfinite values cannot produce ordinary numeric comparison statistics."
+ },
+ {
+  "id": "lib.detector-tensor-fixed-name",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "entry[\"path\"] != name",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "Each metadata item names its own fixed run payload."
+ },
+ {
+  "id": "lib.detector-tensor-schema-type",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "type(data[\"schema_version\"]) is not int",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "Boolean schema values are not integer schema versions."
+ },
+ {
+  "id": "lib.detector-tensor-roster",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "{path.name for path in directory.iterdir()} != expected",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "Unlisted evidence cannot silently disappear from the comparison."
+ },
+ {
+  "id": "lib.detector-tensor-identical-inputs",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "len({(tensor[\"shape\"], tensor[\"sha256\"]) for tensor in inputs}) != 1",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "Every repeated CPU and GPU input must match before attributing output differences."
+ },
+ {
+  "id": "lib.detector-tensor-diagnostic-only",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "\"acceptance\": False",
+  "replace": "\"acceptance\": True",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "A valid tensor summary never grants numerical or GPU acceptance."
+ },
+ {
+  "id": "lib.detector-tensor-absolute-difference",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "abs(a - b)",
+  "replace": "a - b",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "Both signs contribute to absolute-error statistics."
+ },
+ {
+  "id": "lib.detector-tensor-no-overwrite",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "args.output.open(\"x\", encoding=\"utf-8\")",
+  "replace": "args.output.open(\"w\", encoding=\"utf-8\")",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "An existing summary is preserved without rewriting evidence."
+ },
+ {
+  "id": "lib.detector-tensor-canonical-reader",
+  "target": "shared/python/summarize_detector_tensors.py",
+  "find": "if not callable(unique):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-detector-tensor-summary.sh",
+  "why": "A copied tool with a missing canonical reader must fail before treating default JSON parsing as equivalent."
+ }
+]

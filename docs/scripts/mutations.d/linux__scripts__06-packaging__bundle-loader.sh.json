@@ -1,0 +1,154 @@
+[
+ {
+  "id": "packaging.external-library-loader",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "external_suffix=\"\\${external_library_path}\"",
+  "replace": "external_suffix=\"\"",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "the bundled loader must search the external runtime directories"
+ },
+ {
+  "id": "packaging.immutable-helper-library-containment",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "[[ \"${LIB_DIR}\" == \"${BUNDLE}/\"* ]] || err \"immutable helper libraries must stay inside the bundle\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "An escaping helper library directory must fail before allocation."
+ },
+ {
+  "id": "packaging.immutable-helper-executable-mode",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "[ -x \"${exe}\" ] && [ ! -L \"${exe}\" ]",
+  "replace": "[ -e \"${exe}\" ] && [ ! -L \"${exe}\" ]",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "A regular helper input must be executable before staging."
+ },
+ {
+  "id": "packaging.immutable-helper-input-symlink",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "[ ! -L \"${exe}\" ] && [[ \"${resolved}\"",
+  "replace": "[ -e \"${exe}\" ] && [[ \"${resolved}\"",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "Even an internal absolute symlink cannot be a selected original helper."
+ },
+ {
+  "id": "packaging.immutable-helper-source-containment",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "[[ \"${resolved}\" == \"${BUNDLE}/\"* ]]",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "An executable selected through traversal must stay outside the staged transport."
+ },
+ {
+  "id": "packaging.immutable-helper-legacy-rpath",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "if grep -q '(RPATH)' <<< \"${dynamic}\"; then err \"${rel} has legacy RPATH which precedes the private library path\"; fi",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "Legacy RPATH would precede the private library path and must refuse immutable transport."
+ },
+ {
+  "id": "packaging.immutable-helper-payload-collision",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "[ ! -e \"${home}/${real}\" ] && [ ! -L \"${home}/${real}\" ] || err \"payload already exists at ${home}/${real}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "An existing private native payload must remain unchanged."
+ },
+ {
+  "id": "packaging.immutable-helper-post-move-hash",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "[ \"$(sha256sum < \"${home}/${real}\")\" = \"${original_hash}\" ] || err \"${rel}: original executable bytes changed\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "A successful move that altered bytes cannot publish a launcher."
+ },
+ {
+  "id": "packaging.immutable-helper-skip-runpath-rewrite",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "    byte_policy=$'\\n# Original executable bytes must survive package hash checks.'",
+  "replace": "    move_runpath \"${exe_dir}\" \"${home}/${real}\"\n    byte_policy=$'\\n# Original executable bytes must survive package hash checks.'",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "Byte preservation must not rewrite a helper RUNPATH during relocation."
+ },
+ {
+  "id": "packaging.immutable-helper-host-private-path",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "external_setup=\"$(printf '\\nexport LD_LIBRARY_PATH=\"$here/%s%s\"' \"${to_lib}\" \"${library_suffix}\")\"",
+  "replace": "external_setup=\"\"",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "The host loader must find the private dependencies of an unchanged helper."
+ },
+ {
+  "id": "packaging.immutable-helper-policy-boundary",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "[ \"${PRESERVE_BYTES}\" = \"${preserved}\" ] || err \"${rel} has a different byte-preservation policy; restage the executable\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "Dropping byte preservation on an existing immutable launcher must refuse."
+ },
+ {
+  "id": "packaging.gcc-unwinder-host-preload",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "    host_preload=\"$(printf '\\n  export LD_PRELOAD=\"$here/%s/libgcc_s.so.1${LD_PRELOAD:+:$LD_PRELOAD}\"' \"${to_lib}\")\"\n",
+  "replace": "    host_preload=\"\"\n",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "a Flutter app on the host glibc must resolve _Unwind_* from the bundled libgcc_s or ROCm's caught exceptions terminate it"
+ },
+ {
+  "id": "packaging.gcc-unwinder-bundled-preload",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "    bundled_preload=\" --preload \\\"\\$here/${to_lib}/libgcc_s.so.1\\\"\"\n",
+  "replace": "    bundled_preload=\"\"\n",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "the bundled loader must preload the unwinder too, without exporting LD_PRELOAD to host children"
+ },
+ {
+  "id": "packaging.gcc-unwinder-policy-unchecked",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "    [ \"${GCC_UNWINDER}\" = \"${unwinder}\" ] || err \"${rel} has a different unwinder policy; restage the executable\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "a rerun must not silently keep a launcher built under the other unwinder policy"
+ },
+ {
+  "id": "packaging.gcc-unwinder-missing-library",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "  [ -f \"${LIB_DIR}/libgcc_s.so.1\" ] && [ ! -L \"${LIB_DIR}/libgcc_s.so.1\" ] || err \"--gcc-unwinder needs a regular ${LIB_DIR}/libgcc_s.so.1\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "a launcher must not preload an unwinder the bundle does not carry"
+ },
+ {
+  "id": "packaging.loader-library-path-bundled",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "--library-path \"\\$here/${to_lib}/glibc:\\$here/${to_lib}${library_suffix}${external_suffix}\"",
+  "replace": "--library-path \"\\$here/${to_lib}/glibc:\\$here/${to_lib}${external_suffix}\"",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "the bundled loader's --library-path replaces LD_LIBRARY_PATH, so the stated directories must be in it"
+ },
+ {
+  "id": "packaging.loader-library-path-host",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "    external_setup=\"$(printf '\\nexport LD_LIBRARY_PATH=\"%s${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}\"' \"${library_suffix#:}\")\"\n",
+  "replace": "    external_setup=\"\"\n",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "the host-glibc exec takes no --library-path; without the export the stated directories never reach its loader"
+ },
+ {
+  "id": "packaging.loader-library-path-external-host",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "export LD_LIBRARY_PATH=\"\\$here/${to_lib}${library_suffix}\\${external_library_path}\"",
+  "replace": "export LD_LIBRARY_PATH=\"\\$here/${to_lib}\\${external_library_path}\"",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "a host GPU runtime launcher keeps the stated directories ahead of the host's library path"
+ },
+ {
+  "id": "packaging.loader-library-path-rerun",
+  "target": "linux/scripts/06-packaging/bundle-loader.sh",
+  "find": "      *) err \"${rel} has a different library path; restage the executable\" ;;\n",
+  "replace": "      *) ;;\n",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "a rerun must not silently keep a launcher written for another library path"
+ }
+]

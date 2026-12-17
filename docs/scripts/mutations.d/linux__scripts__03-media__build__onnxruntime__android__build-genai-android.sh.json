@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.genai-android-lock-check-after",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-genai-android.sh",
+  "find": "\ngenai_check_llguidance_lock \"${guidance_src}\" \"${UPSTREAM}\"\n",
+  "replace": "\n: genai_check_llguidance_lock \"${guidance_src}\" \"${UPSTREAM}\"\n",
+  "test": "bash linux/scripts/tests/test-llguidance-cargo-lock.sh",
+  "why": "a lock the Android build rewrote to a refused crate would ship in the APK's GenAI"
+ },
+ {
+  "id": "lib.genai-android-ort-aar-lib-dir",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-genai-android.sh",
+  "find": "cp \"$2\" \"$3/jni/$4/libonnxruntime.so\"",
+  "replace": "mkdir -p \"$3/lib\" && cp \"$2\" \"$3/lib/libonnxruntime.so\"",
+  "test": "bash linux/scripts/tests/test-genai-android-ort-layout.sh",
+  "why": "GenAI's Android cmake reads ORT from jni/<ABI>/; a desktop lib/ fails its configure"
+ },
+ {
+  "id": "lib.genai-android-ort-aar-headers",
+  "target": "linux/scripts/03-media/build/onnxruntime/android/build-genai-android.sh",
+  "find": "\"$3/headers/\" || err",
+  "replace": "\"$3/\" || err",
+  "test": "bash linux/scripts/tests/test-genai-android-ort-layout.sh",
+  "why": "GenAI's Android cmake reads the ORT headers from headers/"
+ }
+]
