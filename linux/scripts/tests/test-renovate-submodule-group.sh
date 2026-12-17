@@ -8,26 +8,45 @@ PRESET="${TESTS_DIR}/../../../default.json"
 # _rule <depName> <packageName> <key>: the key's value once every matching rule has merged, as Renovate merges them.
 _rule() {
   python3 -I - "${PRESET}" "$1" "$2" "$3" <<'PY'
-import fnmatch, json, re, sys
+import fnmatch
+import json
+import pathlib
+import re
+import sys
+
 preset, dep, pkg, key = sys.argv[1:]
+KNOWN = ("matchManagers", "matchUpdateTypes", "matchDepNames", "matchPackageNames")
+
+
+def one(pattern, value):
+    if pattern.startswith("/"):
+        body, flags = pattern[1:].rsplit("/", 1)
+        return re.search(body, value, re.IGNORECASE if "i" in flags else 0) is not None
+    return fnmatch.fnmatchcase(value, pattern.replace("**", "*"))
+
+
 def name_hit(patterns, value):
     pos = [p for p in patterns if not p.startswith("!")]
     neg = [p[1:] for p in patterns if p.startswith("!")]
-    def one(p):
-        if p.startswith("/"):
-            body, flags = p[1:].rsplit("/", 1)
-            return re.search(body, value, re.I if "i" in flags else 0) is not None
-        return fnmatch.fnmatchcase(value, p.replace("**", "*"))
-    return (not pos or any(one(p) for p in pos)) and not any(one(p) for p in neg)
+    return (not pos or any(one(p, value) for p in pos)) and not any(one(p, value) for p in neg)
+
+
+def matches(rule, upgrade):
+    if any(k.startswith("match") and k not in KNOWN for k in rule):
+        return False
+    checks = (("matchManagers", "manager"), ("matchUpdateTypes", "updateType"))
+    if any(k in rule and upgrade[f] not in rule[k] for k, f in checks):
+        return False
+    names = (("matchDepNames", "depName"), ("matchPackageNames", "packageName"))
+    return all(k not in rule or name_hit(rule[k], upgrade[f]) for k, f in names)
+
+
 upgrade = {"manager": "git-submodules", "updateType": "digest", "depName": dep, "packageName": pkg}
-config = {k: v for k, v in json.load(open(preset)).items() if k != "packageRules"}
-for rule in json.load(open(preset))["packageRules"]:
-    if "matchManagers" in rule and upgrade["manager"] not in rule["matchManagers"]: continue
-    if "matchUpdateTypes" in rule and upgrade["updateType"] not in rule["matchUpdateTypes"]: continue
-    if "matchDepNames" in rule and not name_hit(rule["matchDepNames"], dep): continue
-    if "matchPackageNames" in rule and not name_hit(rule["matchPackageNames"], pkg): continue
-    if any(k.startswith("match") and k not in ("matchManagers", "matchUpdateTypes", "matchDepNames", "matchPackageNames") for k in rule): continue
-    config.update({k: v for k, v in rule.items() if not k.startswith("match") and k != "description"})
+data = json.loads(pathlib.Path(preset).read_text())
+config = {k: v for k, v in data.items() if k != "packageRules"}
+for rule in data["packageRules"]:
+    if matches(rule, upgrade):
+        config.update({k: v for k, v in rule.items() if not k.startswith("match") and k != "description"})
 print(json.dumps(config.get(key)))
 PY
 }
