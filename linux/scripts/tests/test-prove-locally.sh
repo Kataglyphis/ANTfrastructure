@@ -38,7 +38,7 @@ git -C "${_r}" commit -qm fixture
 # _prove <scope>: the script over the fixture with the stub reporting that scope; the log of what it ran.
 _prove() {
   : > "${LOG}"
-  out="$(STUB_SCOPE="$1" bash "${_r}/linux/scripts/prove-locally.sh" --base HEAD 2>&1)"
+  out="$(env -u PREFLIGHT_SKIP STUB_SCOPE="$1" bash "${_r}/linux/scripts/prove-locally.sh" --base HEAD 2>&1)"
   rc=$?
 }
 
