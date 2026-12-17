@@ -10,7 +10,7 @@
  {
   "id": "packaging.esp-addon-arch-refused",
   "target": "linux/scripts/build-addon-image.sh",
-  "find": "      esp:amd64|esp:arm64|android:amd64) ;;",
+  "find": "      esp:amd64|esp:arm64|gates:amd64|gates:arm64|android:amd64) ;;",
   "replace": "      *) ;;",
   "test": "bash linux/scripts/tests/test-addon-image.sh",
   "why": "esp-rs publishes Linux builds for amd64 and arm64 only; another arch fails inside the install step, after hours."
@@ -30,5 +30,29 @@
   "replace": "      :",
   "test": "bash linux/scripts/tests/test-registry-digest.sh",
   "why": "the dry run shows the pinned child each arch builds from, so a wrong pin shows before a build"
+ },
+ {
+  "id": "packaging.gates-addon-default-source",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "    gates) addon_image_tag slim ;;",
+  "replace": "    gates) printf '%s:latest' \"${IMAGE_REGISTRY_PREFIX}\" ;;",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "The gates profile is slim plus the tools, so it derives from the published :latest-slim."
+ },
+ {
+  "id": "packaging.gates-addon-arch-refused",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "      gates:*) err \"[gates] actionlint and gitleaks publish no Linux build for ${arch}\" ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "actionlint and gitleaks publish no riscv64 build; the install step would fail after the slim pull."
+ },
+ {
+  "id": "packaging.gates-addon-in-image-run",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "  [ \"${ADDON_NAME}\" != gates ] || run bash",
+  "replace": "  [ \"${ADDON_NAME}\" != gates ] || true",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "The smoke proves the tools; only the offline gate run proves the gates need nothing else."
  }
 ]

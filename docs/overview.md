@@ -224,11 +224,11 @@ does, and Windows keeps its lane qualifier.
   `verify_ci_image_refs.py` rejects it under `.github/`. The fleet calls this repo's composite
   actions and reusable workflows at `@develop`, whose `versions.env` names `:latest`. `main` still
   carries `CI_IMAGE_LINUX_TAG=latest-cross`, frozen at the last release that published it.
-- The `:latest-cross` registry tags are gone. Republishing `:latest` left `:latest-cross` alone on
-  the old index, and `ghcr-delete-tags.sh` deleted it and the three `:latest-cross-<arch>` wrappers.
-  A lane still at `@main` fails at `docker pull`; move it to `@develop`.
+- `ghcr-delete-tags.sh` deleted `:latest-cross` and its three `:latest-cross-<arch>` wrappers. A
+  lane still at `@main` fails at the pull; move it to `@develop`.
 - `:latest-slim` is a subset of `:latest`. It is built only from the published index
   ([`slim-image.md`](slim-image.md)).
+- The gates profile is slim plus the tools of the fast T1 gates ([its page](gates-image.md)).
 - A new variant = a new manifest tag. The manifest lane refuses to shrink a published index
   (`AGENTS.md` § Push and Publish Rules), so a partial run cannot drop an architecture from one.
 - Windows follows the variant rule for CUDA too. `Build-Buildkit.ps1 -Gpu` (`-Variant nvidia`)
