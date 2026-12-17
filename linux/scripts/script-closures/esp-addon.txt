@@ -1,0 +1,3 @@
+# Selected source -> image path; this is a staging plan, not build or runtime acceptance.
+@addon-core
+06-packaging/install-esp32-toolchain.sh|06-packaging/install-esp32-toolchain.sh

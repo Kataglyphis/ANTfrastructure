@@ -5,6 +5,8 @@ ARG SOURCE_IMAGE=ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest
 ARG ARTIFACT_IMAGE=ghcr.io/kataglyphis/kataglyphis_beschleuniger:cross-android-amd64
 # build-addon-image.sh --addon android pins both by digest: the amd64 child of :latest, and the amd64 artifact.
 FROM ${ARTIFACT_IMAGE} AS android-payload
+# hadolint ignore=DL3006
+FROM hub-scripts AS android-scripts
 
 FROM ${SOURCE_IMAGE} AS android
 # Unset, it keys nothing; a fresh run sets it instead of --no-cache, which empties cache mounts.
@@ -25,8 +27,9 @@ ARG LITERT_SAMSUNG_DISPATCH
 # The payload is root-owned, as the chain's artifact left it; the add-on's own RUNs below need root to write into it.
 COPY --link --from=android-payload /opt/android-sdk /opt/android-sdk
 COPY --link --from=android-payload /opt/android /opt/android
-# The installers below read their pins from this file; the COPY is what lets the stage's RUNs reach them.
-COPY --chmod=644 linux/scripts/01-core/versions.env /opt/scripts/core/versions.env
+# build-addon-image.sh stages script-closures/android-addon.txt as hub-scripts, laid out as a checkout, so the installers find this checkout's 01-core beside them: docs/addon-images.md#an-add-on-runs-this-checkouts-scripts
+LABEL org.kataglyphis.build-script-closure=android-addon
+ARG HUB_SCRIPTS_KEY
 
 ENV ANDROID_HOME=/opt/android-sdk \
     ANDROID_SDK_ROOT=/opt/android-sdk \
@@ -65,24 +68,20 @@ ENV FLET_CACHE_DIR=/opt/flet/cache \
     GRADLE_USER_HOME=/opt/gradle \
     PUB_CACHE=/opt/pub-cache
 LABEL kataglyphis.step=flet-build
-RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-flet-build.sh,target=/tmp/fb/install-flet-build.sh,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-toolchain.py,target=/tmp/fb/flet-build-toolchain.py,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-shim.py,target=/tmp/fb/flet-build-shim.py,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/flet-build.requirements.txt,target=/tmp/fb/flet-build.requirements.txt,ro \
-    --mount=type=bind,source=linux/scripts/06-packaging/flet-build-android-wheels.requirements.txt,target=/tmp/fb/flet-build-android-wheels.requirements.txt,ro \
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,from=android-scripts,source=/${HUB_SCRIPTS_KEY}/files,target=/android-scripts,ro \
     --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
     --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \
     --mount=type=tmpfs,target=/tmp/fb-work \
     set -euo pipefail; \
-    TMPDIR=/tmp/fb-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes TR_CORE_DIR=/opt/scripts/core \
-      bash /tmp/fb/install-flet-build.sh
+    TMPDIR=/tmp/fb-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes \
+      bash /android-scripts/06-packaging/install-flet-build.sh
 
 # The emulator and one x86_64 system image, amd64 only, with KVM: docs/consumer-image-contract.md#the-android-emulator-runs-on-amd64-with-kvm
 LABEL kataglyphis.step=android-emulator
-RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/install-android-emulator.sh,target=/tmp/tr/install-android-emulator.sh,ro \
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,from=android-scripts,source=/${HUB_SCRIPTS_KEY}/files,target=/android-scripts,ro \
     --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
     set -euo pipefail; \
-    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /tmp/tr/install-android-emulator.sh
+    TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes bash /android-scripts/06-packaging/install-android-emulator.sh
 
 # The runtime user of the base image, as :latest-android runs too.
 USER kataglyphis
