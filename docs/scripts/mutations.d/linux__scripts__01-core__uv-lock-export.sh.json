@@ -10,7 +10,7 @@
  {
   "id": "lib.uv-lock-export-hashes",
   "target": "linux/scripts/01-core/uv-lock-export.sh",
-  "find": " || ! grep -q -- '--hash=sha256:' \"${output}\"",
+  "find": " || ! grep -q -- '--hash=sha256:' \"$2\"",
   "replace": "",
   "test": "bash linux/scripts/tests/test-uv-lock-single-source.sh",
   "why": "a hashless export would make every --require-hashes install fail later, far from its cause"
@@ -74,7 +74,7 @@
  {
   "id": "python.locked-project-empty-export",
   "target": "linux/scripts/01-core/uv-lock-export.sh",
-  "find": "  if ! grep -qE '^[[:space:]]*[[:alnum:]][[:alnum:]_.-]*(\\[[^]]+\\])?==' \"${output}\" || ! grep -q -- '--hash=sha256:' \"${output}\"; then",
+  "find": "  if ! grep -qE '^[[:space:]]*[[:alnum:]][[:alnum:]_.-]*(\\[[^]]+\\])?==' \"$2\" || ! grep -q -- '--hash=sha256:' \"$2\"; then",
   "replace": "  if false; then",
   "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
   "why": "a successful but empty export cannot produce a green tool install; the shared export refuses it"

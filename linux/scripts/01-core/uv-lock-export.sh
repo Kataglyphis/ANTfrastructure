@@ -10,7 +10,8 @@ _uv_lock_export_uv() {
   [ ! -f "${_UV_LOCK_EXPORT_DIR}/versions.env" ] || want="$(sed -n 's/^UV_VERSION=//p' "${_UV_LOCK_EXPORT_DIR}/versions.env" | head -n 1)"
   if ! command -v uv >/dev/null 2>&1; then
     [ -f "${_UV_LOCK_EXPORT_DIR}/python_uv.sh" ] || { printf 'ERROR: uv-lock-export: no uv on PATH and no python_uv.sh beside me\n' >&2; return 1; }
-    # shellcheck source=linux/scripts/01-core/python_uv.sh
+    # Not followed: python_uv.sh sources this file, and following it back would analyse python_uv.sh twice.
+    # shellcheck source=/dev/null
     source "${_UV_LOCK_EXPORT_DIR}/python_uv.sh" && uv_ensure_installed >&2 || return 1
   fi
   # --frozen reads the lock as written, so another uv yields the same pins and hashes; a lock it cannot read fails loudly.
@@ -49,9 +50,13 @@ uv_lock_export() {
     printf 'ERROR: uv-lock-export: uv export failed for %s (exit %s)\n' "${project}" "${status}" >&2
     return "${status}"
   fi
-  # pip's --require-hashes holds only if every pin carries a hash.
-  if ! grep -qE '^[[:space:]]*[[:alnum:]][[:alnum:]_.-]*(\[[^]]+\])?==' "${output}" || ! grep -q -- '--hash=sha256:' "${output}"; then
-    printf 'ERROR: uv-lock-export: %s exported no hash-pinned packages\n' "${project}" >&2
+  _uv_lock_export_hashed "${project}" "${output}"
+}
+
+# pip's --require-hashes holds only if every pin carries a hash.
+_uv_lock_export_hashed() {
+  if ! grep -qE '^[[:space:]]*[[:alnum:]][[:alnum:]_.-]*(\[[^]]+\])?==' "$2" || ! grep -q -- '--hash=sha256:' "$2"; then
+    printf 'ERROR: uv-lock-export: %s exported no hash-pinned packages\n' "$1" >&2
     return 1
   fi
   return 0
