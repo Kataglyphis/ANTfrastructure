@@ -23,6 +23,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — The sccache installer probe's leftover fix has a regression case
+
+- `test-sccache-pinned-install.sh` gains a case whose stubbed installer writes 200 kB after the first line, more than a pipe buffer holds, so a probe that closes its pipe early always kills the installer before it removes its work directory. Recipe `sccache.probe-reads-whole-output` restores `head -n 1`, and the case goes red on every run.
+
 ## 2026-12-17 — A test fixture can no longer run git in the real checkout
 
 - When `CB="$(_fam_repo ...)"` came back empty under load, `test-renovate-fleet.sh` ran `git -C ""` in the cwd, which is the real hub checkout under `run-tests.sh`. It made a local `main`, committed the deletion of every file, switched `HEAD`, and set `core.bare = true` in the config every worktree shares ([failure](docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).

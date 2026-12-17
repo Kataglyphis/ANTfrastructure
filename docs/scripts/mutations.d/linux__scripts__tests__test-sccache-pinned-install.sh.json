@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sccache.probe-reads-whole-output",
+  "target": "linux/scripts/tests/test-sccache-pinned-install.sh",
+  "find": "    install_sccache_pinned' _ \"${FN}\" \"${machine}\" 2>&1 | sed -n 1p\n",
+  "replace": "    install_sccache_pinned' _ \"${FN}\" \"${machine}\" 2>&1 | head -n 1\n",
+  "test": "bash linux/scripts/tests/test-sccache-pinned-install.sh",
+  "why": "a probe that closes the pipe after one line kills the installer before it removes its work directory, and run-tests counts the leftover"
+ }
+]
