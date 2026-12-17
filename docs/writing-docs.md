@@ -107,8 +107,8 @@ copy drifts, and the `doc-dupes` gate fails a copied passage.
 
 ### 9. Derive a number, or test it
 
-A typed count goes stale. Write the sentence without the number, or let a script write it and a
-test check it, as `test-doc-numbers.sh` does.
+A typed count goes stale. Write the sentence without the number, or write a `{derived:...}` token
+that the docs build fills in ([doc numbers](code-quality-tooling.md#doc-numbers-are-derived)).
 
 | Before | After |
 |---|---|

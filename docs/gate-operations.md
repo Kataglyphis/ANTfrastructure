@@ -247,7 +247,7 @@ Four places run the gates, deliberately not the same set.
 
 | when | what runs | cost |
 | --- | --- | --- |
-| every `git commit` | `linux/host-config/git-hooks/pre-commit` — the 27 cheap whole-tree slugs, `shellcheck` + the warning ratchet on STAGED shell, the doc gates only when `docs/` is staged, the derived doc numbers when a page that quotes them is staged, and the mutation gate on at most `PRECOMMIT_MUTATION_CAP` (default 16) entries whose find sits on a changed staged line, newest first | 8.0 s one-file, 27.2 s for a 43-file commit (measured 2026-09-04) |
+| every `git commit` | `linux/host-config/git-hooks/pre-commit` — the {derived:fast-slugs} cheap whole-tree slugs, `shellcheck` + the warning ratchet on STAGED shell, the doc gates only when `docs/` is staged, the typed-number check on staged pages, and the mutation gate on at most `PRECOMMIT_MUTATION_CAP` (default 16) entries whose find sits on a changed staged line, newest first | 8.0 s one-file, 27.2 s for a 43-file commit (measured 2026-09-04) |
 | every `git push` | `linux/host-config/git-hooks/pre-push` — refuses an unfetched remote tip, then doc numbers and comment size, `--stale-check` over the whole manifest, and the mutation gate over `--push-range`, with Chrome suites proved here and only WebGPU-adapter suites delegated to CI and counted. `--no-verify` only with a by-hand `--changed` proof named in the report ([§ The pre-push hook](mutation-gate.md#the-pre-push-hook)) | 16 to 339 s over four replayed commits with 10 to 481 entries (measured 2026-11-04) |
 | before a rebuild, by hand | `make preflight` — all slugs | minutes (the secret scan alone is ~170 s) |
 | nightly on a moved `develop` | `.github/workflows/linux-x64.yml`, called by `nightly.yml` — `preflight.sh` with `PREFLIGHT_SKIP=mutations`, a pinned WebDAV source type gate, plus the `mutations` slug as twelve `PREFLIGHT_MUTATION_SHARD=K/12` jobs that together prove every entry, planned from `docs/scripts/mutation-costs.json` | CI |
@@ -273,18 +273,17 @@ raise a timeout or sample in CI ([§ The mutation gate in CI, sharded](mutation-
 
 `bash linux/scripts/preflight.sh` is the single source of the no-build gate list. The inventory is
 its `KNOWN_SLUGS` array; do not enumerate it in a page. A new gate needs a `KNOWN_SLUGS` entry and a
-`run_check` line, which `test-preflight-slugs.sh` enforces. Then regenerate the registry with
-`python3 linux/scripts/verify_gate_registry.py --write`, and name its mutations `<slug>.<kebab>`.
+`run_check` line, which `test-preflight-slugs.sh` enforces. Name its mutations `<slug>.<kebab>`;
+the docs build adds it to the registry.
 The commit hook runs a subset through `PREFLIGHT_ONLY` / `PREFLIGHT_SKIP`; never copy the check
 list into a new caller. Slugs, suites and shellcheck runs go side by side; `PREFLIGHT_JOBS=1`,
 `RUN_TESTS_JOBS=1` and `LINT_SHELL_JOBS=1` run them in turn
 ([§ The gates run side by side](#the-gates-run-side-by-side)). On a Windows host, run
 `MSYS=winsymlinks:nativestrict PREFLIGHT_PYTHON="uv run --no-project python" bash linux/scripts/preflight.sh`.
 
-Manifest sizes, per-prefix mutation counts and the hook's own slug list are pinned by
-`linux/scripts/tests/test-doc-numbers.sh`, which reads them out of `mutations.d/` and the hook
-and fails on drift ([§ Doc numbers are derived](code-quality-tooling.md#doc-numbers-are-derived)). Wall-clock figures
-cannot be pinned: write them with the date they were measured, or leave the digit out.
+Manifest sizes, per-prefix mutation counts and the hook's own slug list are tokens the docs
+build fills in ([§ Doc numbers are derived](code-quality-tooling.md#doc-numbers-are-derived)). Wall-clock figures
+cannot be measured that way: write them with the date they were measured, or leave the digit out.
 
 The develop-red watch closes what can no longer pass, never by hand. Prove a change to it with
 `develop-red-selftest.yml`

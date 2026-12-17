@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The append-only merge driver and the merge-commit totals check, on throwaway repos; the real test-doc-numbers.sh is stubbed, not run.
+# The append-only merge driver on throwaway repos: appends on both sides merge, any other edit stays a conflict.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
@@ -8,32 +8,12 @@ export PYTHONDONTWRITEBYTECODE=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.in
 
 R="${W}/repo"
 for f in .gitattributes docs/scripts/merge_append_only.py docs/scripts/strict_json.py \
-  linux/host-config/merge-append-only.sh linux/scripts/01-core/python-probe.sh \
-  linux/host-config/git-hooks/pre-merge-commit; do
+  linux/host-config/merge-append-only.sh linux/scripts/01-core/python-probe.sh; do
   install -D -m 0644 "${ROOT}/${f}" "${R}/${f}"
 done
-# Git skips a hook without the exec bit on POSIX, and Windows never checks it.
-chmod 0755 "${R}/linux/host-config/git-hooks/pre-merge-commit"
-# The stub checks only the authority line, the same TOTALS the real suite reads.
-install -D -m 0644 /dev/stdin "${R}/linux/scripts/tests/test-doc-numbers.sh" <<'EOF'
-python3 - <<'PY'
-import json
-import sys
-
-sys.path.insert(0, "docs/scripts")
-from merge_append_only import TOTALS
-
-with open("docs/scripts/mutations.d/t.sh.json", encoding="utf-8") as f:
-    entries = json.load(f)
-with open("docs/mutation-gate.md", encoding="utf-8") as f:
-    got = tuple(int(n) for n in TOTALS.search(f.read()).groups())
-sys.exit(0 if got == (len(entries), len({e["test"] for e in entries})) else print("FAIL totals", got) or 1)
-PY
-EOF
 git init -q -b main "${R}"
 git -C "${R}" config core.autocrlf false
 bash "${R}/linux/host-config/merge-append-only.sh" --install "${R}" >/dev/null
-git -C "${R}" config core.hooksPath linux/host-config/git-hooks
 
 # One space of indent and a raw escape, as the real manifest has fragment: any re-serialization changes them.
 _entry() { printf ' {\n  "id": "%s",\n  "find": "a\\\\\\"b \\u00e9",\n  "test": "%s"\n }' "$1" "$2"; }
@@ -47,7 +27,6 @@ _manifest() {
   done
   printf '\n]\n'
 }
-_totals() { printf '# Gate\n\nIntro.\n\nThe manifest holds **%s entries** over **%s distinct test commands**; derived.\n\nTail.\n' "$1" "$2"; }
 _log() { printf '# Changelog\n\n> archive note\n\n%s## 2026-01-01 — Old\n\n- old\n' "$1"; }
 
 _put() { mkdir -p "$(dirname "${R}/$1")"; printf '%s' "$2" > "${R}/$1"; }
@@ -60,24 +39,23 @@ _commit() {
   git -C "${R}" tag "tip-$1"
 }
 _reset() { _leave "$1"; git -C "${R}" reset -q --hard "tip-$1"; }
-# <name> <entries> <distinct> <changelog section> [id test]...: one commit writing all three files.
+# <name> <changelog section> [id test]...: one commit writing both files.
 _state() {
-  local name="$1" total="$2" distinct="$3" section="$4"
-  shift 4
+  local name="$1" section="$2"
+  shift 2
   _put docs/scripts/mutations.d/t.sh.json "$(_manifest base.one 'bash t1' base.two 'bash t1' "$@")"$'\n'
-  _put docs/mutation-gate.md "$(_totals "${total}" "${distinct}")"$'\n'
   _put CHANGELOG.md "$(_log "${section}")"$'\n'
   _commit "${name}"
 }
 
-_state base 2 1 ''
+_state base ''
 BASE_JSON="$(cat "${R}/docs/scripts/mutations.d/t.sh.json")"
 _branch a
-_state a 3 2 $'## 2026-01-03 — A\n\n- a\n\n' a.new 'bash ta'
+_state a $'## 2026-01-03 — A\n\n- a\n\n' a.new 'bash ta'
 _branch b
-_state b 3 1 $'## 2026-01-02 — B\n\n- b\n\n' b.new 'bash t1'
+_state b $'## 2026-01-02 — B\n\n- b\n\n' b.new 'bash t1'
 
-t_case "two branches appending to all three files merge without a conflict, ours first"
+t_case "two branches appending to both files merge without a conflict, ours first"
 _reset a
 t_assert_ok git -C "${R}" merge -q --no-verify --no-edit b
 _ids="$(python3 -c 'import json,sys; print(" ".join(e["id"] for e in json.load(open(sys.argv[1]))))' "${R}/docs/scripts/mutations.d/t.sh.json")"
@@ -85,22 +63,7 @@ t_assert_eq "base.one base.two a.new b.new" "${_ids}" "both appended entries, ou
 t_assert_eq "${BASE_JSON%$'\n]'}" "$(head -c "$(( ${#BASE_JSON} - 2 ))" "${R}/docs/scripts/mutations.d/t.sh.json")" "base text kept byte for byte"
 t_assert_eq 2 "$(grep -c -e '^## 2026-01-0[23]' "${R}/CHANGELOG.md")" "both new sections"
 t_assert_eq "## 2026-01-03 — A" "$(grep -m1 -e '^## ' "${R}/CHANGELOG.md")" "ours' section comes first"
-t_assert_eq 1 "$(grep -c -F '**3 entries** over **2 distinct test commands**' "${R}/docs/mutation-gate.md")" "ours' totals, unmerged"
-t_assert_eq 0 "$(grep -c -e '^<<<<<<<' "${R}/CHANGELOG.md" "${R}/docs/scripts/mutations.d/t.sh.json" "${R}/docs/mutation-gate.md" | awk -F: '{s+=$2} END {print s}')" "no conflict markers"
-
-t_case "the merge-commit hook stops the merge whose totals went stale, and says how to fix them"
-_reset a
-_out="$(git -C "${R}" merge --no-edit b 2>&1)"
-t_assert_eq 1 "$(git -C "${R}" rev-parse -q --verify MERGE_HEAD >/dev/null && echo 1)" "the merge waits for a commit"
-t_assert_contains "${_out}" "test-doc-numbers.sh --update" "the fix is named"
-t_assert_eq "$(git -C "${R}" rev-parse tip-a)" "$(git -C "${R}" rev-parse HEAD)" "no merge commit made"
-
-t_case "the hook lets a merge through when its totals are right"
-_branch c
-_put CHANGELOG.md "$(_log $'## 2026-01-04 — C\n\n- c\n\n')"$'\n'
-_commit c
-t_assert_ok git -C "${R}" merge -q --no-edit b
-t_assert_eq 3 "$(git -C "${R}" rev-list --parents -n1 HEAD | wc -w | tr -d ' ')" "a merge commit with two parents"
+t_assert_eq 0 "$(grep -c -e '^<<<<<<<' "${R}/CHANGELOG.md" "${R}/docs/scripts/mutations.d/t.sh.json" | awk -F: '{s+=$2} END {print s}')" "no conflict markers"
 
 t_case "an edit elsewhere beside the appends is merged as git would, and both appends kept"
 _branch l

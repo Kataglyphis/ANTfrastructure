@@ -1,0 +1,10 @@
+[
+ {
+  "id": "doc-numbers.docs-build-fills",
+  "target": "docs/conf.py",
+  "find": "        source[0] = render(source[0], values)",
+  "replace": "        source[0] = source[0]",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "the docs build must fill every token, or the site shows {derived:...} instead of the number"
+ }
+]

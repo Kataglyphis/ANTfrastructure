@@ -62,7 +62,7 @@ t_case "the cheap checks run on every push, before any mutation, and each stops 
 t_assert_eq "docnumbers comments" "$(tr '\n' ' ' < "${_ARGV}.cheap" | sed 's/ $//')" "a rebase moves both without a commit hook firing"
 _out="$(HOOK_TEST_DOCS_RC=1 _run_hook 0 0)"
 t_assert_contains "${_out}" "rc=1"
-t_assert_contains "${_out}" "derived doc numbers are STALE"
+t_assert_contains "${_out}" "a page types a number a gate measures"
 t_assert_eq "" "$(ls -A "${_work}/hooktmp")" "a refused push leaves no hook log behind"
 t_assert_eq "0" "$(_calls)" "no mutation runs after a cheap refusal"
 _out="$(HOOK_TEST_COMMENT_RC=1 _run_hook 0 0)"

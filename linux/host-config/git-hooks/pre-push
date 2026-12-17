@@ -81,10 +81,10 @@ if [ "${_dirty}" -gt 0 ]; then
   echo "pre-push: ${_dirty} uncommitted path(s): selection follows the commits, but every check reads this working tree"
 fi
 
-echo "pre-push: derived doc numbers and comment size over the rebased tree…"
+echo "pre-push: typed derived numbers and comment size over the rebased tree…"
 bash linux/scripts/tests/test-doc-numbers.sh >"${_log}" 2>&1 || {
   tail -n 20 "${_log}" >&2
-  echo "pre-push: derived doc numbers are STALE -- run: bash linux/scripts/tests/test-doc-numbers.sh --update" >&2
+  echo "pre-push: a page types a number a gate measures -- run: bash linux/scripts/tests/test-doc-numbers.sh --update" >&2
   exit 1
 }
 # shellcheck disable=SC2086

@@ -210,23 +210,16 @@ if [ -n "${_staged_any}" ]; then
   fi
 fi
 
-# Doc duplication only when docs move — sub-second.
+# Doc duplication and typed derived numbers only when docs move — sub-second.
 _staged_md="$(printf '%s\n' "${_staged_any}" | grep -E '^docs/.*\.md$' || true)"
 if [ -n "${_staged_md}" ]; then
   echo "pre-commit: doc duplication gate…"
   # shellcheck disable=SC2086
   ${_PY} docs/scripts/verify_doc_dupes.py >/dev/null || { echo "pre-commit: doc duplication FAILED" >&2; exit 1; }
-fi
-
-# Derived doc numbers only when one of their inputs is staged. Most gate commits
-# append to the manifest, and its quoted total once went stale while this hook
-# said OK (CI run 36022089345). The digits are rewritten by --update, never typed.
-_staged_dn="$(printf '%s\n' "${_staged_any}" \
-  | grep -E '^(docs/scripts/mutations\.d/.*|linux/host-config/git-hooks/pre-commit|docs/code-quality-tooling\.md|docs/cross-build-verification\.md|AGENTS\.md)$' || true)"
-if [ -n "${_staged_dn}" ]; then
-  echo "pre-commit: derived doc numbers…"
-  bash linux/scripts/tests/test-doc-numbers.sh >/dev/null 2>&1 || {
-    echo "pre-commit: derived doc numbers are STALE -- run: bash linux/scripts/tests/test-doc-numbers.sh --update" >&2
+  echo "pre-commit: no typed derived numbers…"
+  # shellcheck disable=SC2086
+  printf '%s\n' "${_staged_md}" | xargs ${_PY} docs/scripts/doc_numbers.py check >/dev/null || {
+    echo "pre-commit: a page types a number a gate measures -- run: bash linux/scripts/tests/test-doc-numbers.sh --update" >&2
     exit 1
   }
 fi

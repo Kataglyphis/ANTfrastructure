@@ -114,26 +114,10 @@
  {
   "id": "pre-commit.doc-numbers-aborts",
   "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "  bash linux/scripts/tests/test-doc-numbers.sh >/dev/null 2>&1 || {",
-  "replace": "  bash linux/scripts/tests/test-doc-numbers.sh >/dev/null 2>&1 || true || {",
+  "find": "  printf '%s\\n' \"${_staged_md}\" | xargs ${_PY} docs/scripts/doc_numbers.py check >/dev/null || {",
+  "replace": "  printf '%s\\n' \"${_staged_md}\" | xargs ${_PY} docs/scripts/doc_numbers.py check >/dev/null || true || {",
   "test": "bash linux/scripts/tests/test-precommit-hook.sh",
-  "why": "stale derived doc numbers must refuse the commit; printed and let through, the digit reaches CI and reds the preflight and every mutation shard (36022089345)"
- },
- {
-  "id": "pre-commit.doc-numbers-trigger-names-the-manifest",
-  "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "  | grep -E '^(docs/scripts/mutations\\.d/.*|linux/host-config",
-  "replace": "  | grep -E '^(docs/scripts/mutations-renamed\\.d/.*|linux/host-config",
-  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
-  "why": "the manifest is the input most commits move; a trigger that stops naming it never runs the suite on exactly the commit that made the total stale"
- },
- {
-  "id": "pre-commit.doc-numbers-only-when-an-input-moves",
-  "target": "linux/host-config/git-hooks/pre-commit",
-  "find": "if [ -n \"${_staged_dn}\" ]; then",
-  "replace": "if true; then",
-  "test": "bash linux/scripts/tests/test-precommit-hook.sh",
-  "why": "the suite costs seconds and reads a whole-tree census; a commit that moves none of its inputs must not pay for it, or the hook drifts back toward the budget that taught --no-verify"
+  "why": "a staged page that types a measured number must refuse the commit; printed and let through, the digit goes stale on the next recipe"
  },
  {
   "id": "pre-commit.pinned-shellcheck-or-refuse",

@@ -107,6 +107,13 @@ The first release of the hub itself. From here on a tag names a state of the hub
 - `lib/emsdk-pin.sh` checks the commit, version, release and node, fetches each archive through `download_verified_file`, and runs `emsdk install` with `EMSDK_KEEP_DOWNLOADS=1` behind a refused proxy. `20-fetch.sh` loses its unchecked `emsdk install latest || true` fallback; `40-build-wasm.sh` refuses to start without the pinned SDK and passes `--emsdk_version`.
 - `bump_versions.py` gains `spec_ort_emsdk`, held with `ONNXRUNTIME_VERSION`. New suite `test-emsdk-pin.sh`; 16 mutants bite.
 
+## 2026-12-16 — No pull request commits a derived doc number
+
+- A page writes `{derived:<name>}` for a number a gate measures, and the docs build fills it in through `docs/scripts/doc_numbers.py` (decision D8 of the test-tiering plan). The mutation totals, the per-prefix family counts, the hook's fast-slug count and spans and the dead-function census figures are tokens now; `docs/code-quality-gates.md` is a stub whose table `verify_gate_registry.py --print` renders at build time.
+- `doc_numbers.py check` fails a page that types one of those numbers instead, or a token that resolves to nothing. The commit hook checks the staged pages and the push hook the tree; `test-doc-numbers.sh --update` turns a typed number into its token.
+- The `pre-merge-commit` hook, the merge driver's totals masking and `mutation-gate.md`'s `merge=append-only` line are gone: a merge has no committed number left to refuse.
+- `test-doc-numbers.sh` is rewritten around the tool; 12 new mutants, 5 re-pointed, 14 dropped with the code they guarded.
+
 ## 2026-12-16 — The mutation manifest is one fragment per target
 
 - `docs/scripts/mutations.json` is split into `docs/scripts/mutations.d/`, one JSON list per target (`linux/scripts/x.sh` → `linux__scripts__x.sh.json`), so two pull requests that guard different files no longer edit the same file (decision D9 of the test-tiering plan). The split is lossless: every id, entry and key order is kept, and each target keeps its recipes' order; only the order across targets is now the fragment names' order.

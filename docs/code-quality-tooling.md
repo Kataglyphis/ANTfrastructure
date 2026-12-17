@@ -97,36 +97,34 @@ Moved to [The mutation gate](mutation-gate.md#the-mutation-gate-mutations).
 
 ## Doc numbers are derived
 
+A page never types a number a gate can measure. It writes a token, and the docs build fills it
+in. So no pull request commits a derived digit, and two branches never conflict over one.
 
-Three waves in a row shipped prose quoting a manifest count that the next wave
-invalidated — `180 entries` outlived 180 by two rebuilds of this page, in four
-places at once. Re-typing the digit is what failed; the fix is the same one
-`tests/test-preflight-slugs.sh` already applies to the slug count.
-
-`linux/scripts/tests/test-doc-numbers.sh` measures the truth from
-`docs/scripts/mutations.d/`, from `_FAST_SLUGS` in the pre-commit hook, and from
-`verify_dead_functions.py --census` run through its own CLI, and
-fails when this page, `cross-build-verification.md` or `AGENTS.md` disagrees.
-`bash linux/scripts/tests/test-doc-numbers.sh --update` rewrites the digits in
-place, so tracking a new wave is one command rather than a hunt.
-
-Two spellings are load-bearing, because they are what the gate finds:
-
-| in prose | pinned against |
+| token | value |
 | --- | --- |
-| `**<n> entries** over **<m> distinct test commands**` — [the mutation gate](mutation-gate.md), exactly once | the manifest's length and its distinct `test` commands |
-| ``<n> … (`<prefix>.*`)`` — any of the three pages | how many ids carry that prefix |
-| `the <n> fast slugs` / `the <n> cheap whole-tree slugs`, and ``` `_FAST_SLUGS` (`:<a>-<b>`) ``` | the hook's own list and the lines it spans; they are quoted on [gate operations](gate-operations.md) |
-| `<n> definitions qualify`, `**<n>** rows remain`, `reports **<n>** rows today`, `the arm reaches **<n>** of them today`, `the reachability tier reports <n>` — [size and complexity](size-and-complexity-gates.md), each exactly once | the four counts in the `--census` header line |
+| `\{derived:mutation-total}`, `\{derived:mutation-distinct}` | the manifest's entries and its distinct `test` commands |
+| `{derived:family:<prefix>}` | how many recipe ids carry that prefix |
+| `\{derived:fast-slugs}`, `\{derived:fast-span}` | the pre-commit hook's `_FAST_SLUGS` list and the lines it spans |
+| `\{derived:staged-shell-span}` | the lines of the hook's staged-shell block |
+| `{derived:census:<key>}` | a count in the `verify_dead_functions.py --census` header: `considered`, `isolated`, `masked` or `unlinked` |
 
-A count of the whole manifest has ONE owner, the first row above; the other two
-pages say "every entry" and the gate fails if a bare `all <n> entries` comes
-back. The dead-function census joined the table on 2026-09-05, for the same reason
-the others did: its three figures were re-typed prose and had drifted by 11
-functions and 8 rows. Two numbers remain unpinnable and are written as what they
-are: a wall clock moves with the machine, and a per-gate offender census belongs to
-its allow file. Those carry the date they were measured, or no digit at all — a
-figure a reader cannot trust is worse than a sentence without one.
+`docs/scripts/doc_numbers.py` owns the tokens. `docs/conf.py` calls its `render` on every
+page at Sphinx's `source-read`, so the site shows the tree's own numbers.
+`doc_numbers.py render <page>` prints a page the same way. A backslash before the brace keeps a
+token literal, as in the table above.
+
+`doc_numbers.py check` fails a page that types a digit in one of the spellings these numbers
+once had, such as `**<n> entries** over` or ``<n> … (`<prefix>.*`)``. It also fails a token
+that names no family or no known number. `test-doc-numbers.sh` runs it over the tree, and
+`test-doc-numbers.sh --update` turns each typed number back into its token.
+
+The commit hook checks the staged pages, and the push hook checks the tree. Records keep the
+numbers that were true when they were written: the changelogs, the backlog and `decisions.md`
+are not checked.
+
+It does not find a number in some other spelling. A wall clock moves
+with the machine, and a per-gate offender count belongs to its allow file. Those carry the date
+they were measured, or no digit at all.
 
 
 ## Code size — functions and files (`code-size`)

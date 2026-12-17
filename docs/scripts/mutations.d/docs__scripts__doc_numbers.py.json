@@ -1,0 +1,98 @@
+[
+ {
+  "id": "pre-commit.doc-span-fast-slugs",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "        return len([s for s in body.split(\",\") if s]), first, last\n",
+  "replace": "        return len([s for s in body.split(\",\") if s]), first, last + 1\n",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "the _FAST_SLUGS offset quoted in prose is re-derived from the hook, not trusted"
+ },
+ {
+  "id": "pre-commit.doc-span-staged-shell",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "        return f\":{first}-{last}\"\n",
+  "replace": "        return f\":{first}-{last + 1}\"\n",
+  "test": "bash linux/scripts/tests/test-lint-shell-scope.sh",
+  "why": "the staged-shell block offset quoted in prose is re-derived from the hook, not trusted"
+ },
+ {
+  "id": "doc-numbers.typed-number-fails",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "                      for m in rx.finditer(text)]",
+  "replace": "                      for m in rx.finditer(\"\")]",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "a page that types a measured number must fail, or the digit goes stale on the next recipe"
+ },
+ {
+  "id": "doc-numbers.unknown-token-fails",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "        raise SystemExit(f\"doc-numbers: unknown token {{derived:{name}}}\")",
+  "replace": "        return \"0\"",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "a misspelt token must fail, not render as a plausible number"
+ },
+ {
+  "id": "doc-numbers.empty-family-fails",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "            if not count:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "a token naming a family no id carries must fail; a renamed prefix would otherwise render 0"
+ },
+ {
+  "id": "doc-numbers.family-counts-its-prefix",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "e[\"id\"].split(\".\", 1)[0] == arg",
+  "replace": "e[\"id\"].split(\".\", 1)[0] != arg",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "a family count is the ids carrying that prefix"
+ },
+ {
+  "id": "doc-numbers.distinct-is-distinct",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "len({e[\"test\"] for e in self._manifest()})",
+  "replace": "len([e[\"test\"] for e in self._manifest()])",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "the distinct count counts each test command once"
+ },
+ {
+  "id": "doc-numbers.fast-span-follows-continuations",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "        while lines[last - 1].rstrip().endswith(\"\\\\\"):",
+  "replace": "        while False:",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "the _FAST_SLUGS list spans its continuation lines"
+ },
+ {
+  "id": "doc-numbers.records-exempt",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "RECORDS = re.compile(r\"changelog|",
+  "replace": "RECORDS = re.compile(r\"changelogX|",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "a changelog keeps the number that was true when it was written"
+ },
+ {
+  "id": "doc-numbers.tokenize-writes",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "        if after != before:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "--update must turn a typed number into its token"
+ },
+ {
+  "id": "doc-numbers.named-pages-only",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "    rels = [p for p in args.page if p.endswith(\".md\") and not RECORDS.search(p)] if args.page else pages(args.root)",
+  "replace": "    rels = pages(args.root)",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "the commit hook checks the staged pages, not an unrelated page someone else broke"
+ },
+ {
+  "id": "doc-numbers.escaped-token-literal",
+  "target": "docs/scripts/doc_numbers.py",
+  "find": "    return TOKEN.sub(lambda m: m.group(0)[1:] if m.group(1) else values.get(m.group(2)), text)",
+  "replace": "    return TOKEN.sub(lambda m: values.get(m.group(2)), text)",
+  "test": "bash linux/scripts/tests/test-doc-numbers.sh",
+  "why": "a page documenting a token must show it, not the value or a table in a table cell"
+ }
+]

@@ -356,7 +356,7 @@ last case runs the gate on the real tree. That case is what caught the gate trip
 own limit. `_code_char` reached cc 20 while gaining the arithmetic handling, and had to
 be split into `_open_group` / `_close_group` / `_code_char`.
 
-49 mutation entries (`code-complexity.*`) carry it. They cover the four contract
+{derived:family:code-complexity} mutation entries (`code-complexity.*`) carry it. They cover the four contract
 directions (in `quality_allow.py`) and the tokenizer guarantees. The tokenizer
 guarantees are heredocs, here-strings, quotes, cross-line quote state, comments, case
 arms, the Python walk, elif depth, the metric split and the surviving verdict. There is
@@ -526,20 +526,20 @@ rather than trying to resolve what a call site sees.
 
 `python3 linux/scripts/verify_dead_functions.py --census` runs the pass masking
 defeats: a definition whose **own file** never names it again. It cannot be a gate
-on this tree, and the numbers say why. 1295 definitions qualify, and nearly all are
+on this tree, and the numbers say why. {derived:census:considered} definitions qualify, and nearly all are
 alive: library helpers called by whoever sources the file, stubs a suite defines
 for the code under test, `"check_${name}"` dispatch. Filter to files that are
 self-contained — they source nothing, and no other corpus file names them by
-basename — and **0** rows remain. A gate on the unfiltered set would be a
+basename — and **{derived:census:isolated}** rows remain. A gate on the unfiltered set would be a
 false-positive machine; a gate on the filtered set would be inert.
 
 **So there is a second tier, added 2026-09-04, and it is the one that pays.** It
 is keyed on `(file, name)` rather than on the file's reachability: a candidate
 whose name a **second file also defines**. That is exactly the surface where the
 gate's live/dead verdict comes from a name it does not own — the same-name masking
-under "The limitation: same-name masking" — and it reports **511** rows today where the reachability
-tier reports 0. The header also carries the slice of that list the unlinked-definer
-arm can decide: the arm reaches **0** of them today, and the arm, not the census, is
+under "The limitation: same-name masking" — and it reports **{derived:census:masked}** rows today where the reachability
+tier reports {derived:census:isolated}. The header also carries the slice of that list the unlinked-definer
+arm can decide: the arm reaches **{derived:census:unlinked}** of them today, and the arm, not the census, is
 what fails it. `--census` prints all four counts, lists both sets, and always exits 0.
 
 Reading it: a row in either list is a deletion candidate, the masked list more
@@ -548,12 +548,9 @@ again" count is context, not a queue. The sourcing guard on the first tier is no
 decoration — a library a file sources can call back into that file's own functions,
 which is precisely the `command_not_found_handle` and `check_${name}` shape.
 
-**The four numbers in this section are DERIVED, not re-typed.** They moved by 11
-functions and 8 rows between two groomings before anyone noticed, so
-`tests/test-doc-numbers.sh` now runs `--census` and compares its header against the
-prose here — the considered count, the reachability tier, the masked tier and the
-unlinked-definer count — and `--update` rewrites the digits. Nothing else in the repo
-may quote them.
+**The four numbers in this section are DERIVED, not re-typed.** The docs build fills each
+from the `--census` header: the considered count, the reachability tier, the masked tier and
+the unlinked-definer count ([doc numbers](code-quality-tooling.md#doc-numbers-are-derived)).
 
 **What closing the masking hole actually costs.** The census is a watch list, not a
 fix: it says *where* the verdict is untrustworthy, never whether a given definition
@@ -590,7 +587,7 @@ that is the deliberate trade, not an oversight.
 
 `linux/scripts/tests/test-dead-functions.sh`, over throwaway trees, each case copies the
 gate plus the three modules it imports and plants a subject, callers and an allow file.
-34 mutations (`dead-functions.*`), every one proven to bite, cover the corpus boundaries
+{derived:family:dead-functions} mutations (`dead-functions.*`), every one proven to bite, cover the corpus boundaries
 one at a time. Dockerfiles are in the corpus. `.allow`, `.patch`, `.diff`, `patches/`,
 `linux/webserver/dist`, `.pytest_cache`, `.dart_tool` and `mutations.d/` are out, and
 `dist` is matched narrowly. Both `re.MULTILINE` flags are covered. Without them, only a
