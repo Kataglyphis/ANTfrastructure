@@ -397,5 +397,75 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(json.loads((self.work / 'state.json').read_text())['live_units'], ['stale'])
 
 
+    CHANGELOG = (
+        '# Changelog\n\n> **Older entries** are archived, newest archive first:\n'
+        '> [`2026-12-09 … 2026-12-13`](docs/changelog-archive-2026-12-13.md) ·\n> Archive past ~700 lines.\n\n'
+        '## 2026-12-17 — kept newest\n\n- See [a](docs/glossary.md).\n\n'
+        '## [1.0.0] - 2026-12-14\n\n- Release notes stay in the root.\n\n'
+        '## 2026-12-15 — moved first of its date\n\n- See [b](<docs/b c.md>) and [web](https://example.invalid/).\n\n'
+        '## 2026-12-16 — kept between\n\n- Text.\n\n'
+        '## 2026-12-14 — moved older\n\n- See [root](README.md?plain=1#top).\n\n'
+        '## 2026-12-15 — moved second of its date\n\n- Text.\n\n'
+        '## 2026-12-13 — moved oldest\n\n- Last.\n')
+
+    @staticmethod
+    def headings(text: str) -> list[str]:
+        return [line for line in text.splitlines() if line.startswith('## ')]
+
+    def changelog_fixture(self) -> Path:
+        root = self.work / 'repo'
+        (root / 'docs').mkdir(parents=True)
+        (root / 'CHANGELOG.md').write_text(self.CHANGELOG)
+        (self.work / 'receipt').mkdir()
+        return root
+
+    def test_changelog_archive_collects_interleaved_dates_newest_first(self) -> None:
+        root = self.changelog_fixture()
+        result = self.run_tool(TOOLS / 'archive-changelog-date.py', '--source', str(root), '--through', '2026-12-15',
+                               '--receipt', str(self.work / 'receipt/receipt.json'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        archive = (root / 'docs/changelog-archive-2026-12-15.md').read_text()
+        self.assertEqual(self.headings(archive), ['## 2026-12-15 — moved first of its date', '## 2026-12-15 — moved second of its date',
+                                          '## 2026-12-14 — moved older', '## 2026-12-13 — moved oldest'])
+        self.assertIn('# Changelog archive — 2026-12-13 … 2026-12-15', archive)
+        self.assertIn('[b](<b c.md>) and [web](https://example.invalid/)', archive)
+        self.assertIn('[root](../README.md?plain=1#top)', archive)
+        self.assertIn('[the 2026-12-09 … 2026-12-13 archive](changelog-archive-2026-12-13.md)', archive)
+        changelog = (root / 'CHANGELOG.md').read_text()
+        self.assertEqual(self.headings(changelog), ['## 2026-12-17 — kept newest', '## [1.0.0] - 2026-12-14', '## 2026-12-16 — kept between'])
+        self.assertIn('> [`2026-12-13 … 2026-12-15`](docs/changelog-archive-2026-12-15.md) ·\n> [`2026-12-09', changelog)
+        self.assertIn('- See [a](docs/glossary.md).\n\n## [1.0.0]', changelog)
+        receipt = json.loads((self.work / 'receipt/receipt.json').read_text())
+        self.assertEqual(receipt['moved_entry_dates'], {'2026-12-15': 2, '2026-12-14': 1, '2026-12-13': 1})
+        self.assertEqual(receipt['kept_sections'], 3)
+        self.assertEqual(len(receipt['rebased_links']), 2)
+
+    def test_changelog_archive_refuses_a_cutoff_without_its_own_date_and_an_existing_archive(self) -> None:
+        for case in ['no-section-that-day', 'archive-exists']:
+            with self.subTest(case=case):
+                root = self.changelog_fixture() if case == 'no-section-that-day' else self.work / 'repo'
+                through = '2026-12-12' if case == 'no-section-that-day' else '2026-12-15'
+                if case == 'archive-exists':
+                    (root / 'docs/changelog-archive-2026-12-15.md').write_text('kept')
+                result = self.run_tool(TOOLS / 'archive-changelog-date.py', '--source', str(root), '--through', through,
+                                       '--receipt', str(self.work / f'receipt/{case}.json'))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual((root / 'CHANGELOG.md').read_text(), self.CHANGELOG)
+                self.assertFalse((self.work / f'receipt/{case}.json').exists())
+
+    def test_changelog_archive_verify_refuses_a_lost_section_or_a_misordered_archive(self) -> None:
+        tool = runpy.run_path(str(TOOLS / 'archive-changelog-date.py'))
+        cut = tool['plan'](self.CHANGELOG, '2026-12-15')
+        root = cut['preamble'] + ''.join(cut['kept'])
+        archive = tool['join_sections'](cut['rebased'])
+        tool['verify'](self.CHANGELOG, root, archive, '2026-12-15')
+        bad = {'lost': (root, tool['join_sections'](cut['rebased'][:-1])),
+               'reworded': (root, archive.replace('- Last.', '- Changed.')),
+               'misordered': (root, tool['join_sections'](cut['rebased'][::-1])),
+               'left-in-root': (root + cut['moved'][0], tool['join_sections'](cut['rebased'][1:]))}
+        for case, (have_root, have_archive) in bad.items():
+            with self.subTest(case=case), self.assertRaises(SystemExit):
+                tool['verify'](self.CHANGELOG, have_root, have_archive, '2026-12-15')
+
 if __name__ == '__main__':
     unittest.main()
