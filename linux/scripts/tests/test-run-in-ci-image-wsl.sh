@@ -120,7 +120,7 @@ t_case "the image's user and age come from wslc's JSON"
 IMAGE_JSON='[{"Config":{"Env":["A=1"],"User":"1001"},"Created":"2026-12-01T00:00:00Z","Id":"sha256:x"}]'
 _run --volume cache:/cache
 t_assert_grep "${w}/err" 'local copy created 2026-12-01T00:00:00Z'
-t_assert_grep "${w}/wslc.args" '^run .*--user 0:0 .*chown 1001 /cache$'
+t_assert_grep "${w}/wslc.args" '^run .*--user 0:0 .* sh -c .*chown -h .* sh 1001 /cache$'
 IMAGE_JSON=""
 
 t_case "without wslc the host's engine stays"

@@ -34,6 +34,11 @@
 - `test-sudo-policy.sh` took 35 s alone (28 s user CPU) on the build host, so its 24 mutation baselines hit the 300 s entry timeout under the pre-push hook's parallel jobs. Each of its 928 receipt cases loaded the whole `versions.env`; the fixture now copies only the pins its sourced scripts name, and the receipts and cold cases run on shared fixture trees in parallel. Alone it now takes about 2.4 s wall. Every assertion and receipt is kept; no timeout changed.
 - Two new mutants, `lib.sudo-policy-pin-subset-kept` and `lib.sudo-policy-receipt-tree-carries-policy`, bite. All 41 `lib.sudo-policy-*` mutants were proved with `--jobs 4` in 77 s under a load average of about 100. A slow suite is fixed at its source: [`mutation-gate.md` § The mutation gate in CI, sharded](docs/mutation-gate.md#the-mutation-gate-in-ci-sharded).
 
+## 2026-12-17 — run-in-ci-image.sh hands a cache volume's whole tree to the run's user
+
+- `hand_volumes_to()` chowned only a named volume's mount root, so entries an earlier root run wrote stayed root-owned; a consumer's uv cache volume then failed with `failed to open file /uv-cache/sdists-v10/.git: Permission denied`. The root container now walks the tree with `find` and changes only what the run's user and group do not own yet, as `uid:gid` ([run-in-ci-image.sh](docs/shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)).
+- `test-proof-workflows.sh` runs the recorded hand-over against a nested tree and a symlink; two mutation recipes restore the root-only chown and drop the owner filter, and both are caught.
+
 ## 2026-12-17 — AccelerANTgine and BeschleunigerBallett build FuzzTest from the hub's module (CON343)
 
 - AccelerANTgine #56 and BeschleunigerBallett #105 adopt `cmake/KataglyphisFuzzTest.cmake`: one ctest-registered `fuzzTestSuite` each, the consumers' own FuzzTest blocks, header overlays and force-includes gone, and `fuzz.yml` one `uses:` of the hub's reusable lane. Both pin a hub `develop` commit with the Abseil floor and FuzzTest `main` `9a8a0332`, with `branch = main` in `.gitmodules`.
