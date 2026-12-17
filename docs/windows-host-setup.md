@@ -1352,18 +1352,19 @@ permanent:
 - Protected roots are OFF LIMITS to the agent, permanently: `C:\Program Files`,
   `C:\Program Files (x86)`, `C:\Windows`, `C:\ProgramData` outside the container stores, any
   user profile under `C:\Users`, `AppData`, per-user tool directories (`.vscode`, `.ssh`,
-  `scoop`, `.claude`), drive roots, and every installed-package or driver store. Not with a
-  flag, not with a force switch, not "just this once". Space that only comes back by reaching in
+  `scoop`, `.claude`), drive roots, and every installed-package or driver store. Space that only comes back by reaching in
   there is a reinstall, not a cleanup, and it is the user's call, run by the user.
 - Uninstalling the user's software is never the agent's move. No package manager, MSI or
   appx removals. Suggest, never do.
 - The gate is mechanical, not advisory. `.claude/hooks/guard-destructive-deletes.ps1` runs
   as a `PreToolUse` hook, in a Python and a PowerShell implementation so it fires on a host with
   no `pwsh`. It DENIES (a decision no prompt can override) any command touching a protected
-  root, and it scans file CONTENT on Write/Edit too, because the 2026-08-21 vector was a script
-  written for the user to paste, not a command the agent ran.
+  root, and it scans file CONTENT on Write/Edit too, because a script written for the user to
+  paste is a vector as well.
   `windows/scripts/tests/Guard.DestructiveDeletes.Tests.ps1` is the incident in executable form.
   Relaxing a guard regex is a reviewed repo change with a test, never a bypass in the moment.
+- The `rm` deny rules in `.claude/settings.json` name exact targets; the ignored
+  `settings.local.json` allows artifacts; `test-claude-deny-rules.sh` pins both.
 
 ## Appendix — host odds and ends
 

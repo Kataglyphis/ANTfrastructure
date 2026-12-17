@@ -23,6 +23,15 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+
+## 2026-12-17 — The rm deny rules name exact targets
+
+- `.claude/settings.json` no longer denies every `rm -rf` under `/` or home: it denies the roots,
+  home itself and the critical trees under it (`GitHub`, `.ssh`, `.config`, `.claude`, the
+  BuildKit and containerd stores, `/etc`, `/usr`, `/var`, `/boot`, `/opt`). The owner's allow
+  rules for build artifacts in `settings.local.json` now take effect; the guard hook still
+  denies the bare-glob forms. `test-claude-deny-rules.sh` checks both sides.
+
 ## 2026-12-17 — Windows rustup-init.exe is pinned by version and SHA256
 
 - `Install-RustToolchain.ps1` downloaded the unversioned `https://win.rustup.rs/x86_64` with only an `MZ` check. It now fetches `static.rust-lang.org/rustup/archive/<RUSTUP_VERSION>/x86_64-pc-windows-msvc/rustup-init.exe` and refuses it unless it matches the new `RUSTUP_INIT_WIN_X64_SHA256`, which equals the archive's published `.sha256`. `Dockerfile.base` and the base stage pass both pins. `spec_rustup` moves the hash with the version, checked against that `.sha256`. No Windows path fetches an arm64 rustup-init, so there is no arm64 pin. Suites `Host.RustupInitPin.Tests.ps1` and `test-bump-rustup.sh`, which also takes over `test-bump-versions.sh`'s `spec_rustup` case and its recipe; eight new recipes ([Rust toolchain](docs/windows-build-matrix.md#rust-toolchain-rustup-with-a-default-toolchain--never-toolchain-less-rustup)).
