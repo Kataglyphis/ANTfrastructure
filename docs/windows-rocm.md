@@ -1175,7 +1175,7 @@ failed the LP-norm control. The restored candidate passed all seven again.
 That reference-target proof establishes the optimization behavior; the corrected
 Windows image and real AMD device inference still require their own acceptance.
 Linux's packaged MIGraphX also needs a separately coordinated source-build path.
-See the [upstream patch register](upstream-windows-patches.md#migraphx-explicit-zero-padding-before-maxpool).
+See the [upstream patch register](upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp).
 
 Smoke (`windows/scripts/build/rocm-checks/MIGraphX.ps1`, GPU-less) checks:
 

@@ -24,7 +24,7 @@ compiles. Those edits live in two forms:
 **Sending one of these upstream?** The graded register of every Windows-lane
 third-party change — what to file, what must stay local, and what upstream has
 already fixed — is [`docs/upstream-windows-patches.md`](../../../docs/upstream-windows-patches.md).
-Twelve ready-to-send patches and their PR descriptions, plus two superseded ones,
+The ready-to-send patches and their PR descriptions, and the superseded ones,
 are under [`windows/upstream/`](../../upstream/README.md). Do not post any of them
 without the owner saying so.
 
