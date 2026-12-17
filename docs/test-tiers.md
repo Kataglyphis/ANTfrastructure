@@ -64,8 +64,10 @@ Markdown pages, `docs/*.rst`, `logs/` and images are not unknown when no suite r
 them: the preflight doc gates read them, and the selector narrows only the `script-tests`
 slug. A deleted file reaches no suite, so a deletion runs everything.
 
-`run-tests.sh` adds its own fallback: when the selector exits non-zero or prints nothing, it
-runs every suite and says so.
+`run-tests.sh` passes `RUN_TESTS_TIER` to the selector, so the summary line names the tier
+that runs, and a unit run lists the suites it leaves to the nightly integration job. It adds its
+own fallback: when the selector exits non-zero or prints nothing, it runs every suite of the
+tier and says so.
 
 ### What it does not cover
 
