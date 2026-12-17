@@ -5,35 +5,6 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${REPO_ROOT}" || exit 1
 
-GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[0;33m'; BOLD='\033[1m'; NC='\033[0m'
-FAILED=()
-RAN_CHECKS=0
-
-. linux/scripts/lib/git-hooks-check.sh
-_HOOKS_FIX="$(git_hooks_fix "${REPO_ROOT}" "${REPO_ROOT}")"
-if [ -n "${_HOOKS_FIX}" ]; then
-  printf "${RED}✗${NC} no git hooks in %s, so its commits and pushes run no gate; install them: %s\n" "${REPO_ROOT}" "${_HOOKS_FIX}" >&2
-  exit 1
-fi
-
-. linux/scripts/01-core/pinned-python.sh
-if [ -z "${PREFLIGHT_PYTHON:-}" ]; then
-  PREFLIGHT_PYTHON="$(resolve_pinned_python linux/scripts/01-core/versions.env || true)"
-fi
-export PREFLIGHT_PYTHON
-if [ -z "${PREFLIGHT_PYTHON:-}" ]; then
-  printf "${RED}✗${NC} no working Python found for the Python-based checks.\n" >&2
-  printf "   Need Python %s, the versions.env pin\n" "$(pinned_python_major_minor linux/scripts/01-core/versions.env)" >&2
-  printf "   Set PREFLIGHT_PYTHON to a real interpreter, e.g.\n" >&2
-  printf "     PREFLIGHT_PYTHON=\"uv run --no-project python\"\n" >&2
-  exit 1
-fi
-# Windows consoles' cp1252 codec cannot print the checks' ✓/✗.
-export PYTHONUTF8=1
-
-: "${PREFLIGHT_ONLY:=}"
-: "${PREFLIGHT_SKIP:=}"
-
 KNOWN_SLUGS=(crlf-guard crlf-blobs shellcheck stdout-returns copy-coverage addon-closure context-paths critical-fixes patch-integrity code-dupes artifact-parity \
              arg-consistency version-snapshot mirror-consistency runtime-paths env-knobs \
              dockerfile-lint workflow-lint python-lint python-types secret-scan android-parity script-tests acl-pin stage-graph \
@@ -61,6 +32,39 @@ KNOWN_SLUGS=(crlf-guard crlf-blobs shellcheck stdout-returns copy-coverage addon
              cmake-format \
              cmake-presets \
              doc-links doc-dupes doc-moves doc-prose sbom)
+# Before the hooks and Python checks: the proof-receipt verifier reads the list on a bare runner.
+if [ "${1:-}" = --list-gates ]; then printf '%s\n' "${KNOWN_SLUGS[@]}"; exit 0; fi
+
+GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[0;33m'; BOLD='\033[1m'; NC='\033[0m'
+FAILED=()
+RAN_CHECKS=0
+RAN_SLUGS=()
+
+. linux/scripts/lib/git-hooks-check.sh
+_HOOKS_FIX="$(git_hooks_fix "${REPO_ROOT}" "${REPO_ROOT}")"
+if [ -n "${_HOOKS_FIX}" ]; then
+  printf "${RED}✗${NC} no git hooks in %s, so its commits and pushes run no gate; install them: %s\n" "${REPO_ROOT}" "${_HOOKS_FIX}" >&2
+  exit 1
+fi
+
+. linux/scripts/01-core/pinned-python.sh
+if [ -z "${PREFLIGHT_PYTHON:-}" ]; then
+  PREFLIGHT_PYTHON="$(resolve_pinned_python linux/scripts/01-core/versions.env || true)"
+fi
+export PREFLIGHT_PYTHON
+if [ -z "${PREFLIGHT_PYTHON:-}" ]; then
+  printf "${RED}✗${NC} no working Python found for the Python-based checks.\n" >&2
+  printf "   Need Python %s, the versions.env pin\n" "$(pinned_python_major_minor linux/scripts/01-core/versions.env)" >&2
+  printf "   Set PREFLIGHT_PYTHON to a real interpreter, e.g.\n" >&2
+  printf "     PREFLIGHT_PYTHON=\"uv run --no-project python\"\n" >&2
+  exit 1
+fi
+# Windows consoles' cp1252 codec cannot print the checks' ✓/✗.
+export PYTHONUTF8=1
+
+: "${PREFLIGHT_ONLY:=}"
+: "${PREFLIGHT_SKIP:=}"
+
 
 _in_csv() {  # _in_csv needle csv
   local needle="$1" csv="$2" item
@@ -98,6 +102,9 @@ for _slug in cmake-format python-lint python-types script-tests; do
   exit 1
 done
 unset _slug
+
+# Empty unless the work tree equals HEAD: only then can a pass be bound to a tree. See docs/proof-receipts.md#make-a-receipt
+_PF_PROOF_TREE="$(${PREFLIGHT_PYTHON} linux/scripts/proof_receipt.py tree 2>/dev/null || true)"
 
 # shellcheck source=linux/scripts/lib-ordered-jobs.sh
 source linux/scripts/lib-ordered-jobs.sh
@@ -139,6 +146,7 @@ run_check() {
   local slug="$1" name="$2"; shift 2
   check_selected "${slug}" || return 0
   RAN_CHECKS=$((RAN_CHECKS + 1))
+  RAN_SLUGS+=("${slug}")
   if [ "${PREFLIGHT_JOBS}" -gt 1 ]; then
     PF_SLUGS+=("${slug}"); PF_NAMES+=("${name}"); oj_add "$@"
     return 0
@@ -378,6 +386,10 @@ if [ "${RAN_CHECKS:-0}" -eq 0 ]; then
 fi
 if [ "${#FAILED[@]}" -eq 0 ]; then
   printf "${GREEN}All preflight checks passed.${NC} Safe to start the cross rebuild.\n"
+  if [ -n "${_PF_PROOF_TREE}" ]; then
+    ${PREFLIGHT_PYTHON} linux/scripts/proof_receipt.py record --start-tree "${_PF_PROOF_TREE}" \
+      --mutation-shard "${PREFLIGHT_MUTATION_SHARD}" "${RAN_SLUGS[@]/#/--gate=}" || printf '%bNOTE:%b no proof receipt written\n' "${YELLOW}" "${NC}"
+  fi
   exit 0
 fi
 printf "${RED}%d check(s) failed:${NC}\n" "${#FAILED[@]}"

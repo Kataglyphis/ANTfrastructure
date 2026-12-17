@@ -402,7 +402,7 @@ script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
 `preflight.sh` keeps its check list in the `KNOWN_SLUGS` array
-(`preflight.sh:37-63`, 53 slugs), which is also the vocabulary
+(`preflight.sh:8-34`, 53 slugs), which is also the vocabulary
 `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=` accept. **That array decides
 membership and run order**; the table groups slugs by kind.
 
