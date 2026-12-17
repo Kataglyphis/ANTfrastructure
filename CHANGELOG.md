@@ -23,6 +23,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — A test fixture can no longer run git in the real checkout
+
+- When `CB="$(_fam_repo ...)"` came back empty under load, `test-renovate-fleet.sh` ran `git -C ""` in the cwd, which is the real hub checkout under `run-tests.sh`. It made a local `main`, committed the deletion of every file, switched `HEAD`, and set `core.bare = true` in the config every worktree shares ([failure](docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense)).
+- `test-harness.sh` puts a `git` shim first on `PATH`. The shim refuses an empty `-C` path, for the suite and its children alike, and `t_summary` fails the suite. A shim, not a function, because suites resolve git with `command -v`.
+- `run-tests.sh` records the starting checkout's `core.bare`, `HEAD` ref and `HEAD` commit, and fails the suite whose report finds them changed.
+- The renovate fixtures (`_init_repo`, `_repo`, `_fam_repo`) fail instead of printing an empty path, `t_git_commit` refuses an empty path, and every single-line fixture-repo assignment in the renovate suites is followed by a `:?` check.
+- `test-harness-guards.sh` runs `git -C ""` and the fleet's `_add_sub` with an empty `CB` inside a stand-in checkout and proves it untouched. `test-run-tests.sh` proves the state check. Recipes `gate-fixture.git-empty-path-refused` and `script-tests.repo-state-checked` drop each guard, and both cases go red.
+
 ## 2026-12-17 — A pr-mutations receipt proves only the pull request's own scope
 
 - Since #868 a `pr-mutations` receipt recorded by hand could skip the mutation shards of a pull request whose scope is `full`: CI matched only the receipt's base tree. `--print-scope` now prints `selection_sha256`, the digest of the ids a `--push-range` run proves; `prove-locally.sh` records it with the scope, and `proof_receipt.py record` refuses a `pr-mutations` receipt without both or with a full scope.

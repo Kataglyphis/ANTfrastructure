@@ -49,6 +49,7 @@ _report_pair "${MIXED_REPORT}" pub http 1.1.0 1.6.0 pubspec.yaml pkg/pubspec.yam
 
 t_case "(X6) one applied and one refused: the applied one lands, the code is 2"
 X6="$(_mixed_repo x6)"
+: "${X6:?a fixture repo came back empty}"
 _run "${X6}" "${MIXED_REPORT}" --apply --managers pub
 t_assert_eq "2" "${RC}" "not everything was applied, so not 0"
 t_assert_eq "  http: 1.6.0" "$(_pub "${X6}" 3)" "the file that could be written was"
@@ -59,6 +60,7 @@ t_assert_contains "${OUT}" "NOT EVERYTHING WAS APPLIED" "and the run says so"
 # A report row without a tracked gitlink cannot invent an update target.
 t_case "(X6b) an undeclared submodule report row cannot invent a gitlink"
 X6B="$(_repo x6b)"
+: "${X6B:?a fixture repo came back empty}"
 printf 'placeholder\n' > "${X6B}/README"
 _commit "${X6B}"
 X6B_REPORT="${WORK}/x6b.json"
@@ -70,6 +72,7 @@ t_assert_ok git -C "${X6B}" diff --quiet HEAD
 
 t_case "(X7) --dry-run exits what --apply will exit, on the same plan"
 X7="$(_mixed_repo x7)"
+: "${X7:?a fixture repo came back empty}"
 _run "${X7}" "${MIXED_REPORT}" --apply --dry-run --managers pub
 t_assert_eq "2" "${RC}" "a reviewer's exit code is the real run's exit code"
 t_assert_eq "  http: 1.1.0" "$(_pub "${X7}" 3)" "--dry-run still wrote nothing"
@@ -139,6 +142,7 @@ _asserts_undone() {
 
 t_case "(X8) SIGINT part way through the lock refresh undoes the run, rc 130"
 X8="$(_cargo_repo x8)"
+: "${X8:?a fixture repo came back empty}"
 printf '# lock-bytes\n' > "${X8}/Cargo.lock"
 _commit "${X8}"
 _run_interrupted INT "${X8}" "${SIG_REPORT}"
@@ -149,6 +153,7 @@ _asserts_undone "${X8}" 130
 
 t_case "(X9) and SIGTERM -- what a CI cancel sends -- is 143, not a finished run"
 X9="$(_cargo_repo x9)"
+: "${X9:?a fixture repo came back empty}"
 printf '# lock-bytes\n' > "${X9}/Cargo.lock"
 _commit "${X9}"
 _run_interrupted TERM "${X9}" "${SIG_REPORT}"
@@ -168,6 +173,7 @@ exit 1
 STUB
 chmod +x "${KEEP_STUBS}/cargo"
 X10="$(_cargo_repo x10)"
+: "${X10:?a fixture repo came back empty}"
 STUB_PATH="${KEEP_STUBS}:${BARE_PATH}" RUN_TMPDIR="${KEEP_TMP}" \
   _run "${X10}" "${SIG_REPORT}" --apply --managers cargo
 chmod 644 "${X10}/Cargo.toml" "${X10}/Cargo.lock"
@@ -222,6 +228,7 @@ _assert_remote_preflight_refusal() {
 
 t_case "(X11) an unreadable submodule default HEAD refuses before the manifest half"
 X11="$(_broken_sub_repo x11)"
+: "${X11:?a fixture repo came back empty}"
 X11_TMP="${WORK}/x11-tmp"
 mkdir -p "${X11_TMP}"
 RUN_TMPDIR="${X11_TMP}" _assert_remote_preflight_refusal "${X11}"
@@ -230,6 +237,7 @@ t_assert_eq "" "$(ls -A "${X11_TMP}")" "preflight failed before allocating copie
 # rc 1 claims the tree is where it started, so the tree is read.
 t_case "(X11b) a failing lock tool leaves the attached gitlink untouched"
 X11B="$(_sub_repo x11b)"
+: "${X11B:?a fixture repo came back empty}"
 X11B_AT="$(_sub_at "${X11B}")"
 # A failing lock command must not change either half or detach the submodule.
 printf 'name: fixture\ndependencies:\n  http: 1.1.0\n' > "${X11B}/pubspec.yaml"
@@ -269,6 +277,7 @@ chmod +x "${SUB_STUBS}/git"
 
 t_case "(X12) a signal in the SUBMODULE half undoes both halves, not neither"
 X12="$(_sub_repo x12)"
+: "${X12:?a fixture repo came back empty}"
 X12_AT="$(_sub_at "${X12}")"
 SIG_PATH="${SUB_STUBS}" SIG_MGRS=pub,git-submodules \
   _run_interrupted INT "${X12}" "${SUB_REPORT}"
@@ -311,6 +320,7 @@ _run_piped() {
 t_case "(X13) SIGPIPE at three cut points leaves the tree exactly as it started"
 for _cut in 3 6 9; do
   X13="$(_cargo_repo "x13-${_cut}")"
+  : "${X13:?a fixture repo came back empty}"
   printf '# lock-bytes\n' > "${X13}/Cargo.lock"
   _commit "${X13}"
   rm -rf "${PIPE_TMP:?}"/*
@@ -336,6 +346,7 @@ t_assert_contains_any "${OUT}" "the run names the dead pipe on stderr, because s
 # SIGKILL cannot be trapped, so the next run must refuse the half-applied tree, not call it applied.
 t_case "(X14) after a SIGKILL the next run REFUSES the wreckage instead of exiting 0"
 X14="$(_cargo_repo x14)"
+: "${X14:?a fixture repo came back empty}"
 printf '# lock-bytes\n' > "${X14}/Cargo.lock"
 _commit "${X14}"
 # The stub and runner of (X8) and (X9): only the signal name makes this the untrappable case.
@@ -364,6 +375,7 @@ t_assert_eq 'serde = "=1.0.229"' "$(_cargo_line "${X14}" 5)" "and this time it a
 # After a kill the marker is all a human gets; a lock stub reads it mid-run, while the tree is in flight.
 t_case "(X14b) the marker names the submodule and the commit it was at"
 X14B="$(_sub_repo x14b)"
+: "${X14B:?a fixture repo came back empty}"
 printf '# placeholder\n' > "${X14B}/pubspec.lock"
 _commit "${X14B}"
 X14B_AT="$(git -C "${X14B}/sub" rev-parse HEAD)"
@@ -391,8 +403,10 @@ t_assert_fails test -f "${X14B}/.git/renovate-local-inflight"
 t_case "(X15) --dry-run and --apply both reject an unreadable remote before writing"
 # Each repo is compared with its own recorded position: two fixtures' shas agree only by timing.
 X15D="$(_broken_sub_repo x15d)"
+: "${X15D:?a fixture repo came back empty}"
 _assert_remote_preflight_refusal "${X15D}" --dry-run
 X15A="$(_broken_sub_repo x15a)"
+: "${X15A:?a fixture repo came back empty}"
 _assert_remote_preflight_refusal "${X15A}"
 
 t_summary

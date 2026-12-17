@@ -35,6 +35,42 @@ command_not_found_handle() {
   return 127
 }
 
+# An empty `git -C` path acts on the cwd, the real checkout: docs/linux-cross-failures.md#a-push-leaves-the-repo-bare-corebare-and-coreworktree-do-not-make-sense
+export _T_GUARD_MARK="${TMPDIR:-/tmp}/.t-harness-guard.$$"
+rm -f "${_T_GUARD_MARK}" 2>/dev/null || true
+# A shim on PATH, not a function: suites resolve git with `command -v` and their children run git too.
+_t_git_shim() {
+  local real dir
+  real="$(type -P git 2>/dev/null)" && [ -n "${HOME:-}" ] || return 0
+  case "${real}" in */t-git-shim/*) return 0 ;; esac
+  dir="${XDG_CACHE_HOME:-${HOME}/.cache}/kataglyphis/t-git-shim/$(printf '%s' "${real}" | cksum | cut -d' ' -f1)"
+  if [ ! -x "${dir}/git" ]; then
+    mkdir -p "${dir}" || return 0
+    cat > "${dir}/git.$$" <<SHIM || return 0
+#!/usr/bin/env bash
+i=1
+while [ "\${i}" -le "\$#" ]; do
+  case "\${!i}" in
+    -C) i=\$((i + 1))
+        if [ -z "\${!i:-}" ]; then
+          [ -z "\${_T_GUARD_MARK:-}" ] || printf '%s\\n' "git \$*" >> "\${_T_GUARD_MARK}"
+          printf 'refused git -C "" (it would run in %s): git %s\\n' "\${PWD}" "\$*" >&2
+          exit 2
+        fi ;;
+    -c | --git-dir | --work-tree | --namespace) i=\$((i + 1)) ;;
+    -*) ;;
+    *) break ;;
+  esac
+  i=\$((i + 1))
+done
+exec '${real}' "\$@"
+SHIM
+    chmod +x "${dir}/git.$$" && mv -f "${dir}/git.$$" "${dir}/git" || return 0
+  fi
+  PATH="${dir}:${PATH}"
+}
+_t_git_shim
+
 # Trees t_mktemp made, in a file because callers run it inside $(...).
 _T_TMP_REGISTRY="${TMPDIR:-/tmp}/.t-harness-tmp.$$"
 
@@ -381,6 +417,7 @@ t_gate_tree() {
 
 # t_git_commit <dir>: commit everything quietly, with a per-command identity independent of the runner's config.
 t_git_commit() {
+  : "${1:?t_git_commit needs a repo path}"
   git -C "$1" add -A >/dev/null 2>&1
   git -C "$1" -c user.email=t@t -c user.name=t commit -qm fixture >/dev/null 2>&1
 }
@@ -564,6 +601,11 @@ t_summary() {
     _T_FAILED=$((_T_FAILED + _unknown))
     printf '  %s unknown command(s)/assertion(s) — a typo is NOT coverage\n' "${_unknown}" >&2
     rm -f "${_T_UNKNOWN_MARK}" 2>/dev/null || true
+  fi
+  if [ -s "${_T_GUARD_MARK:-/nonexistent}" ]; then
+    _T_FAILED=$((_T_FAILED + $(wc -l < "${_T_GUARD_MARK}" | tr -d ' ')))
+    printf '  git -C "" refused; a fixture path came back empty\n' >&2
+    rm -f "${_T_GUARD_MARK}" 2>/dev/null || true
   fi
   if [ "${_T_FAILED}" -gt 0 ]; then
     printf '  %d/%d assertion(s) FAILED\n' "${_T_FAILED}" "${_T_RUN}" >&2
