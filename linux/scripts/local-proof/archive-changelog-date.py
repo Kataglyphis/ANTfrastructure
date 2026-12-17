@@ -32,6 +32,14 @@ def section_date(section: str) -> str | None:
     return match[1] if match else None
 
 
+def dated(section: str) -> str:
+    """The date of a section the archive takes; an undated one there is a bug."""
+    date = section_date(section)
+    if date is None:
+        raise SystemExit(f'an undated section reached the archive: {section.splitlines()[0]}')
+    return date
+
+
 def archived(section: str, through: str) -> bool:
     # Undated sections stay: publish-github-release.sh reads the `## [x.y.z]` notes from the root file.
     date = section_date(section)
@@ -65,9 +73,9 @@ def plan(text: str, through: str) -> dict:
     moved = [section for section in sections if archived(section, through)]
     if not moved:
         raise SystemExit(f'no section is dated on or before {through}')
-    if max(map(section_date, moved)) != through:
+    if max(map(dated, moved)) != through:
         raise SystemExit(f'no section is dated {through}: the archive is named after its newest date')
-    ordered = sorted(moved, key=section_date, reverse=True)
+    ordered = sorted(moved, key=dated, reverse=True)
     changes: list[dict[str, str]] = []
     rebased = [rebase_links(section, changes) for section in ordered]
     return {'preamble': preamble, 'kept': [section for section in sections if not archived(section, through)],
@@ -91,8 +99,8 @@ def verify(original: str, root: str, archive_body: str, through: str) -> None:
         raise SystemExit(f'section mismatch: lost {lost}, gained {gained}')
     if any(archived(section, through) for section in after_root):
         raise SystemExit(f'the root still holds a section dated on or before {through}')
-    dates = [section_date(section) for section in after_archive]
-    if None in dates or max(dates) > through or dates != sorted(dates, reverse=True):
+    dates = [dated(section) for section in after_archive]
+    if max(dates) > through or dates != sorted(dates, reverse=True):
         raise SystemExit(f'the archive is not ordered newest date first: {dates}')
 
 
@@ -112,7 +120,7 @@ def main() -> None:
     for existing in (args.receipt, archive, original):
         if existing.exists():
             raise SystemExit(f'{existing} exists')
-    dates = collections.Counter(map(section_date, cut['ordered']))
+    dates = collections.Counter(map(dated, cut['ordered']))
     first = min(dates)
     label = args.through if first == args.through else first + ' … ' + args.through
     preamble = cut['preamble']
