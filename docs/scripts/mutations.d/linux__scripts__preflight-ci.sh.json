@@ -1,0 +1,34 @@
+[
+ {
+  "id": "linux-lane.ci-preflight-skips-the-slug",
+  "target": "linux/scripts/preflight-ci.sh",
+  "find": "PREFLIGHT_SKIP=mutations exec bash \"${_DIR}/preflight.sh\"",
+  "replace": "exec bash \"${_DIR}/preflight.sh\"",
+  "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
+  "why": "the whole gate inside the preflight job is what hit its 45-minute timeout on 2026-09-23"
+ },
+ {
+  "id": "linux-lane.ci-safe-pr-runs-selection",
+  "target": "linux/scripts/preflight-ci.sh",
+  "find": "  if [ \"${rc}\" = 1 ]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-preflight-ci.sh",
+  "why": "a pull request pr_risk.py calls safe runs only its selected unit suites, which is the point of T1"
+ },
+ {
+  "id": "linux-lane.ci-risky-pr-runs-everything",
+  "target": "linux/scripts/preflight-ci.sh",
+  "find": "  if [ \"${rc}\" = 1 ]; then\n",
+  "replace": "  if true; then\n",
+  "test": "bash linux/scripts/tests/test-preflight-ci.sh",
+  "why": "a risky or unreadable pull request keeps every suite of both tiers, the owner's full preflight"
+ },
+ {
+  "id": "linux-lane.ci-nightly-unit-tier",
+  "target": "linux/scripts/preflight-ci.sh",
+  "find": "  export RUN_TESTS_TIER=unit\nfi\n",
+  "replace": "fi\n",
+  "test": "bash linux/scripts/tests/test-preflight-ci.sh",
+  "why": "off a pull request preflight runs the unit tier, so the integration suites run once, in their own job"
+ }
+]

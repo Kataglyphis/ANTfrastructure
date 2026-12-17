@@ -87,5 +87,13 @@
   "replace": "    :",
   "test": "bash linux/scripts/tests/test-test-impact.sh -k runner",
   "why": "RUN_TESTS_TIER splits the suites by the marker, so the nightly integration job runs the browser suites"
+ },
+ {
+  "id": "script-tests.selection-not-inherited",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "unset RUN_TESTS_RANGE RUN_TESTS_TIER\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k runner",
+  "why": "a suite that drives run-tests.sh itself must not run under the pre-push hook's selection"
  }
 ]

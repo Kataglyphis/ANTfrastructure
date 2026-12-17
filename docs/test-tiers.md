@@ -8,8 +8,7 @@ SPDX-License-Identifier: MIT
 A change runs only the script suites it can break, and the nightly run on `develop` runs them
 all. `linux/scripts/test_impact.py` is the one selector. Each suite declares what its text
 cannot show, and a `test-deps` preflight gate holds those declarations. This page owns the
-selector, the declarations and the two suite tiers. Which lane runs which tier is in
-[ci-build-triggers.md](ci-build-triggers.md).
+selector, the declarations, the two suite tiers and where each tier runs.
 
 ## Run a selection by hand
 
@@ -121,3 +120,23 @@ suites with no overlap and no gap. Integration suites need a real Chrome (the li
 docs-sidebar, ORT Web loader and WebGPU read-back checks) or a real container engine
 (`run-in-ci-image.sh`'s memory cap). Under load their DevTools waits time out, so they run
 apart from the unit suites.
+
+## Where each tier runs
+
+| Where | Unit suites | Integration suites |
+|---|---|---|
+| The pre-push hook | Those the push can break, over the ranges the mutation gate grades | None |
+| A pull request `pr_risk.py` calls safe (T1) | Those the pull request can break, over `origin/<base>...HEAD` | None |
+| A risky pull request, or one `pr_risk.py` cannot read | Every suite | Every suite |
+| The nightly run on `develop`, and a dispatch | Every suite, in `preflight` | Every suite, in the `integration` job |
+| `make preflight` | Every suite | Every suite |
+
+[`preflight-ci.sh`](../linux/scripts/preflight-ci.sh) makes the choice in CI; only an exit
+code 1 from `pr_risk.py classify`, "not risky", narrows a run. The `integration` job of
+`linux-x64.yml` never runs on a pull request. Its red, like any nightly job's, opens the
+`develop-red` issue and waits for a person
+([A red develop opens an issue](github-cli-pipeline-monitoring.md#a-red-develop-opens-an-issue)).
+It also holds the nightly docs publish, which needs the whole Linux lane.
+
+This does not cover a suite that turns red on a pull request's merge commit only through
+`develop`: the selection reads the pull request's own diff. The nightly run catches it.

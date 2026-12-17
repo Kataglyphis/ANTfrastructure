@@ -214,5 +214,21 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
   "why": "a parentless receipt commit has no merge base with develop, so grading it fails every receipt push"
+ },
+ {
+  "id": "script-tests.push-runs-selected-suites",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "RUN_TESTS_RANGE=\"${_suite_ranges[*]}\" RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh >\"${_log}\" 2>&1 || {",
+  "replace": "true || {",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "the pre-push hook runs the unit suites the push can break, so a red suite never reaches a pull request"
+ },
+ {
+  "id": "script-tests.push-suites-every-range",
+  "target": "linux/host-config/git-hooks/pre-push",
+  "find": "for ((_i = 1; _i < ${#_ranges[@]}; _i += 2)); do",
+  "replace": "for ((_i = 1; _i < 2; _i += 2)); do",
+  "test": "bash linux/scripts/tests/test-prepush-hook.sh",
+  "why": "every pushed ref is a range the selector reads, or a second branch in one push goes untested"
  }
 ]
