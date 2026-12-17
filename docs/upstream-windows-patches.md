@@ -89,7 +89,7 @@ Upstream already has these fixes. Each goes when its pin moves past the fix:
 | llvm/llvm-project | [#219275](https://github.com/llvm/llvm-project/pull/219275) the async-EH nop after `EH_LABEL` | merged to `main`; not on `release/23.x`, so `llvm/001` stays |
 | llvm/llvm-project | [#219276](https://github.com/llvm/llvm-project/pull/219276) SEH pseudos as zero-size | open |
 | microsoft/hcsshim | [#2855](https://github.com/microsoft/hcsshim/pull/2855) configurable teardown timeouts | open, unreviewed |
-| microsoft/Windows-Containers | [#647](https://github.com/microsoft/Windows-Containers/issues/647) the LSM boot hang | open |
+| microsoft/Windows-Containers | [#647](https://github.com/microsoft/Windows-Containers/issues/647) the LSM boot hang | closed; fixed by the host update to build 26300.10253, nothing local to drop |
 | google-ai-edge/LiteRT-LM | [#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) the CMake lane is stale against Bazel | open |
 | microsoft/onnxruntime | [#29741](https://github.com/microsoft/onnxruntime/pull/29741) clang on Windows, someone else's PR that carries our DML hunks | open |
 | mozilla/sccache | [#2808](https://github.com/mozilla/sccache/issues/2808) nvcc deadlock and miscompile | closed, fixed in 0.18.0 |

@@ -82,6 +82,10 @@ starting a container. Its stack capture shares the debugger transport with the s
 diagnostic; the fixture checks the exact command and saved-log path. See [the LSM failure mode](failure-modes.md) for why the first service
 process wait is misleading.
 
+The hang it diagnoses no longer reproduces on host build 26300.10253
+([Windows-Containers#647](https://github.com/microsoft/Windows-Containers/issues/647), closed), so on
+this host it finds no LSM wait and throws its "hang window missed" error. It stays for a regression.
+
 ## `Test-Rdna4LayerLock.ps1`
 
 RDNA4 layer-lock A/B (ELEVATED): probes RUN-layer finalize with the dGPU enabled, then disabled
