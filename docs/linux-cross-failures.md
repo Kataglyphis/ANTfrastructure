@@ -70,25 +70,30 @@ shutdown paths can also interrupt a nested runner's exit cleanup.
 **Fix.** Use the scheduler's registered-worker startup gate and owned cleanup
 path. Reproduce with `test-run-tests-reaping.sh`; its publication barrier exposes
 the race without relying on machine load. Keep the child-death assertions and
-verify nested runners as well as the outer job; see
+verify nested runners as well as the outer job.
+
+If the suite passes in preflight but a mutation baseline times out, look for a child
+holding the transport's stdout or stderr pipe, or a supervisor alive beside an
+`ordered-jobs.*/*.timeout` marker. `test-mutation-pipe-reaping.sh` and
+`test-ordered-jobs-watchdog-fds.sh` cover both; the cleanup rules are in
 [parallel gate workers](gate-operations.md#the-gates-run-side-by-side).
 
-If this suite passes in preflight but a mutation baseline times out after 300
-seconds, inspect children that inherited the mutation transport's stdout or stderr
-pipe. The transport now reaps its session when the test shell exits, before it
-waits for pipe EOF. `test-mutation-pipe-reaping.sh` covers that captured-pipe case.
-The ordered-job supervisor and watchdog both append diagnostics to their job log:
-an inherited command-substitution pipe could hold the baseline open when either
-process lingered. Commands append to the same log so opening one cannot erase an
-earlier supervisor diagnostic. `test-ordered-jobs-watchdog-fds.sh` checks their
-live file descriptors, log contents and cleanup.
-If the baseline leader is still running and its last case is a timed-out suite,
-check whether an `ordered-jobs.*/*.timeout` marker exists while its supervisor
-and command group remain alive. Bash can reenter an interrupted `wait` when an
-EXIT trap waits again for the watchdog. The ordered-job cleanup checks process
-group disappearance instead; `test-run-tests-reaping.sh` bounds its own joins and
-names the stuck case. Under a single CPU this previously held a mutation baseline
-until its 90- or 300-second limit.
+### A reaping fixture's runner tree lives on under PID 1
+
+**Symptom.** `ps -u $USER -o pid,ppid,args | awk '$2==1'` lists
+`<TMPDIR>/tmp.X/tmp.Y/tests/run-tests.sh` above `test-e-nested.sh` and
+`nested/tests/run-tests.sh`, hours after a preflight, hook or mutation run.
+
+**Cause.** `test-run-tests-reaping.sh` starts its fixture runners with `setsid`,
+outside every group its own runner kills. A mutant of the fixture's reaping
+(`ordered-jobs.reap-job-group`) leaves the fixture's per-suite group alive. A failed
+`_require_*` check calls `t_summary`, which deletes the private `TMPDIR` and with
+it the `*.pid` and `*.group` records the EXIT trap reads.
+
+**Fix.** The suite keeps each runner's session in memory; its EXIT trap's
+`t_kill_sessions` kills every group left in one. Its
+last case breaks a runner on purpose and asserts that the session is empty. A
+SIGKILL of the suite still skips the trap.
 
 ### `ld.lld: ... /usr/local/lib/libpython3.15.so is incompatible with elf64-littleriscv`
 
@@ -382,9 +387,7 @@ onnxruntime's, carries no libatomic probe, so a riscv64 build can need
 the advisory arch sweep) AND its `lib/` is now walked by `scan_plugin_directory`
 (misnamed but generic, so it was reused rather than copied), feeding the
 existing missing-soname machinery. A `[ -d ]` guard makes it a no-op when the
-lane is off. **The check to carry away:** when an image gains an install prefix,
-ask which scanner covers it — and remember that an ELF-machine sweep is not a
-dependency scan.
+lane is off.
 
 ### A prune step deletes the wheel a later step requires
 
@@ -407,10 +410,7 @@ all three architectures at once. Full narrative:
 
 **Fix.** Fixed by narrowing the glob to the GPU-flavoured variants
 the arm actually means (`*genai_cuda-*`, `*genai_rocm-*`, `*genai_directml-*`),
-beside its `*_gpu-*` / `*_migraphx-*` neighbours. **The lesson is about `|| true`
-on a destructive step:** it hides the failure AND the fact that the step was
-wrong, so the bug sits latent until something unrelated arms it — here, a
-read-only mount becoming writable.
+beside its `*_gpu-*` / `*_migraphx-*` neighbours.
 
 ### The disk guard aims at the wrong number
 
@@ -1039,10 +1039,6 @@ Bash's conditional behavior and the structural fatal guard;
 failed ordinary cross build with stale installed executables. These tests do not
 compile GCC or validate real ELF files.
 
-**The check to carry away.** Before trusting `set -e` inside a helper, grep for
-how the helper is *called*. A guard that only works in the default context is
-not a guard; it is a coincidence.
-
 The same rule applies to parallel result collection: `_parallel_arch_collect` is
 called through `||`, so it must propagate a failed `parallel_loop_harvest` explicitly.
 Worker-pin reads check both `cat` status and a nonempty value before updating parent
@@ -1069,11 +1065,6 @@ download was already fatal. The `.sig` path routes through
 fatal too. `tests/test-gcc-tarball-verification.sh` extracts the helpers —
 `build-gcc.sh` is a top-level script, so they cannot be sourced — and drives
 each branch with the probe stubbed.
-
-**The check to carry away.** "The proof was not reachable" and "there is no
-proof" are different answers to different questions. Any verifier that maps the
-first onto the second has stopped being a verifier at the moment it matters
-most.
 
 ### A soname with no map entry is resolved by an `apt-cache` prefix guess
 
@@ -1493,6 +1484,14 @@ or none (`MESA_SHADER_CACHE_DISABLE=true`). Either ended the crash. Beschleunige
 **Cause.** On a cold emscripten cache, emcc builds its system libraries with `-Werror`. sccache 0.21 appends `-fdiagnostics-color=always`, which clang leaves unused on a plain `.s` input, so the probe fails.
 
 **Fix.** The launcher adds `-Wno-unused-command-line-argument` to such a call ([launcher](build-cache-tiers.md#sccache-failure-classes-the-launcher-must-bypass)). ORT Web is mandatory on amd64, so a failed WASM build fails media.
+
+### em++ fails with `Compiler not supported` and an empty name
+
+**Symptom.** Every ORT Web em++ compile logs `sccache: caused by: Compiler not supported: ""`, and media fails with `object(s) built without the cache`.
+
+**Cause.** sccache 0.21 probes an unknown em++ with `em++ -E`. emcc's own sccache, under `EM_COMPILER_WRAPPER`, inherits the server's `SCCACHE_START_SERVER=1` and exits, so the probe names no compiler.
+
+**Fix.** The hub sccache's patch `0003` ([hub sccache](../shared/upstream/sccache/README.md)); the launcher stays in front of em++ ([layering](build-cache-tiers.md#emcc-and-em-behind-the-launcher)).
 
 ### `tree-arch: /usr/local/lib/onnxruntime-cpu ships 107 EM164 object(s)` on arm64
 

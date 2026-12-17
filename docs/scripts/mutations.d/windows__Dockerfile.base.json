@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lib.bind-target-base-lacks",
+  "target": "windows/Dockerfile.base",
+  "find": "     windows\\scripts\\modules\\WindowsContainerImage.Common.psm1 `",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/bind-target-base-lacks.json",
+  "why": "the nvidia sdk bind-mounted a module base lacked, and the directory it left made the final module COPY fail after five hours of chain"
+ },
+ {
+  "id": "windows-lane.scoop-pin-arg-declared",
+  "target": "windows/Dockerfile.base",
+  "find": "ARG GAWK_WINDOWS_LIBGCC_SHA256=27f7a72e1aa5d0bb894f84aa62da0200b3a4a334e85457bb1961fc341290f833\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "the scoop RUN never sees that SHA256, so gawk's install fails on an empty pin"
+ },
+ {
+  "id": "windows-lane.base-scoop-run-without-mirror",
+  "target": "windows/Dockerfile.base",
+  "find": "--mount=type=secret,id=asset_mirror_url,env=KATAGLYPHIS_ASSET_MIRROR_URL ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "the scoop RUN never sees the mirror and always pulls slproweb's throttled installers"
+ },
+ {
+  "id": "rust.cargo-lld-link-amd64",
+  "target": "windows/Dockerfile.base",
+  "find": "ENV CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=lld-link `\n    CARGO_TARGET_AARCH64",
+  "replace": "ENV CARGO_TARGET_AARCH64",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "without it rustc links every amd64 crate, build script and baked cargo tool with MSVC's link.exe."
+ },
+ {
+  "id": "rust.cargo-lld-link-arm64",
+  "target": "windows/Dockerfile.base",
+  "find": "    CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER=lld-link\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "the arm64 lane's crates would link with MSVC's link.exe, which its LIB does not suit."
+ },
+ {
+  "id": "linker-select.base-default-cc",
+  "target": "windows/Dockerfile.base",
+  "find": "ENV CC=clang-cl `\n    CXX",
+  "replace": "ENV CXX",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "an ExternalProject such as ORT's oneDNN compiles with VsDevCmd's cl"
+ },
+ {
+  "id": "linker-select.base-default-cxx",
+  "target": "windows/Dockerfile.base",
+  "find": "    CXX=clang-cl `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "C++ sub-builds that name no compiler take cl"
+ },
+ {
+  "id": "linker-select.base-default-cc-ld",
+  "target": "windows/Dockerfile.base",
+  "find": "    CC_LD=lld-link `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "meson links clang-cl C targets with link.exe"
+ },
+ {
+  "id": "linker-select.base-default-cxx-ld",
+  "target": "windows/Dockerfile.base",
+  "find": "    CC_LD=lld-link `\n    CXX_LD=lld-link\n",
+  "replace": "    CC_LD=lld-link\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "meson links clang-cl C++ targets with link.exe"
+ }
+]

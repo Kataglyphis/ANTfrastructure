@@ -51,6 +51,7 @@ COPY windows\scripts\modules\WindowsSourceBuild.Common.psm1 `
      windows\scripts\modules\WindowsMeson.Common.psm1 `
      windows\scripts\modules\WindowsRustToolchain.Common.psm1 `
      windows\scripts\modules\WindowsPythonWheel.Common.psm1 `
+     windows\scripts\modules\WindowsSdistCompiler.Common.psm1 `
      C:\bkmods\
 # The view keeps copied module files readable through Windows bind mounts.
 RUN cmd /c exit 0

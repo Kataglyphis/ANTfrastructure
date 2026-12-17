@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.mgx-sdk-project-import",
+  "target": "linux/scripts/03-media/build/migraphx/sdk-closure/CMakeLists.txt",
+  "find": "include(\"${CMAKE_CURRENT_LIST_DIR}/SdkPackages.cmake\")",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "The real CMake project imports the same package gate the tests execute."
+ }
+]

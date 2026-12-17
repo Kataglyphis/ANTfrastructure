@@ -1,0 +1,34 @@
+[
+ {
+  "id": "sccache.cap-base-image-fallback-drift",
+  "target": "linux/scripts/01-core/base-image.sh",
+  "find": "BASE_IMAGE_CCACHE_MAXSIZE=\"${CCACHE_MAXSIZE:-48G}\"",
+  "replace": "BASE_IMAGE_CCACHE_MAXSIZE=\"${CCACHE_MAXSIZE:-30G}\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "a stale fallback is a third cap value that applies when base-image.sh runs without base's ENV"
+ },
+ {
+  "id": "cross-build.fast-mirror-rewrites-security",
+  "target": "linux/scripts/01-core/base-image.sh",
+  "find": "  rewrite_security=\"${FAST_UBUNTU_REWRITE_SECURITY:-true}\"",
+  "replace": "  rewrite_security=\"${FAST_UBUNTU_REWRITE_SECURITY:-false}\"",
+  "test": "bash linux/scripts/tests/test-base-image-parse-options.sh",
+  "why": "AS1: false leaves the host -security on security.ubuntu.com while the target pocket comes from the fast mirror -- same pocket, two archives, and a lagging mirror reproduces the Multi-Arch:same skew that cost riscv64 its Qt6"
+ },
+ {
+  "id": "lib.ubuntu-mirror-source-files-base-wiring",
+  "target": "linux/scripts/01-core/base-image.sh",
+  "find": "  ubuntu_mirror_source_files source_files \"${sources_root}\"",
+  "replace": "  source_files=()",
+  "test": "bash linux/scripts/tests/test-ubuntu-mirror-source-files.sh",
+  "why": "Both callers must use the shared enumeration with their own root."
+ },
+ {
+  "id": "sccache.linux-base-is-its-own-key",
+  "target": "linux/scripts/01-core/base-image.sh",
+  "find": "local url=\"${SCCACHE_LINUX_DOWNLOAD_BASE}${ver}",
+  "replace": "local url=\"${SCCACHE_DOWNLOAD_BASE}${ver}",
+  "test": "bash linux/scripts/tests/test-sccache-pinned-install.sh",
+  "why": "the shared base is Windows' mozilla release, where no hub-id asset exists"
+ }
+]

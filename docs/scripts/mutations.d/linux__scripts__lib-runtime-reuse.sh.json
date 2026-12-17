@@ -1,0 +1,66 @@
+[
+ {
+  "id": "handoff.reuse-key-ignores-android",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "printf 'closure %s\\narch %s\\nandroid %s\\n' \"${closure}\" \"${arch}\" \"${android}\"",
+  "replace": "printf 'closure %s\\narch %s\\nandroid %s\\n' \"${closure}\" \"${arch}\" \"\"",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a rebuilt android parent must change the key, or a child built on the old one is reused"
+ },
+ {
+  "id": "handoff.reuse-key-ignores-knobs",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "      printf 'knob %s=%s\\n' \"${name}\" \"${!name:-}\"",
+  "replace": "      printf 'knob %s=\\n' \"${name}\"",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "another app commit or GPU pair must change the key"
+ },
+ {
+  "id": "handoff.reuse-state-key-unchecked",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "  if [ -n \"${want}\" ] && [ \"${got}\" = \"${want}\" ]; then printf 'reusable'; else printf 'stale'; fi",
+  "replace": "  if true; then printf 'reusable'; else printf 'stale'; fi",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a child built from other inputs must stay stale"
+ },
+ {
+  "id": "handoff.reuse-mode-default-off",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "runtime_switch_mode RUNTIME_REUSE_CHILDREN 1 ",
+  "replace": "runtime_switch_mode RUNTIME_REUSE_CHILDREN 0 ",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "reuse is the default; RUNTIME_REUSE_CHILDREN=0 is the strict switch"
+ },
+ {
+  "id": "handoff.reuse-plan-keeps-unreusable",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "    if [ \"${state}\" != reusable ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a stale published child must not join the index"
+ },
+ {
+  "id": "handoff.reuse-pull-unchecked",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "    \"${check}\" \"${arch}\" \"${ref}\" \"${tag}\" || failed=\"${failed:+${failed} }${arch}\"",
+  "replace": "    \"${check}\" \"${arch}\" \"${ref}\" \"${tag}\" || true",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a reused child that cannot be pulled, or that moved, must fail rather than pass with the others"
+ },
+ {
+  "id": "handoff.reuse-recheck-digest-ignored",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "  if [ \"${state}\" = reusable ] && [ \"${now##*@}\" = \"${2##*@}\" ]; then return 0; fi",
+  "replace": "  if [ \"${state}\" = reusable ]; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "the index must list the digest the gates read, not one the tag moved to"
+ },
+ {
+  "id": "handoff.reuse-wrapper-unstamped",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "  [ -z \"${!var:-}\" ] || _rbkla_out+=(--label \"${RUNTIME_BUILD_KEY_LABEL}=${!var}\")",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a wrapper without its key can never be reused"
+ }
+]

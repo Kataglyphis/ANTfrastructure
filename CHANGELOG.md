@@ -30,6 +30,91 @@
 - Against the red pull request runs the plan measured, it selects 15 of the 17 failing suites; both misses were not caused by their diff. Over the last 40 merged pull requests the median selection is 37% of the suite CPU.
 - `test-test-impact.sh` and 16 `test-deps.*` and `script-tests.*` mutants prove it.
 
+## 2026-12-17 — The crash dump test runs on the build host only
+
+- `CrashDump.Native.Tests.ps1` builds its fixture in the local `bk-windows-toolchain` image, which a GitHub runner does not have, so the nightly Windows lane failed. On a runner it now prints why it is skipped; on any other Windows host a missing image still fails.
+
+## 2026-12-16 — The consumer inventory uses GHCR_TOKEN
+
+- Both jobs of the consumer-inventory workflow read the existing `GHCR_TOKEN` secret instead of a dedicated one that was never created (owner decision). The pull request job no longer has a fallback to the workflow token.
+- A classic token without the `repo` scope (inventory) or `repo`/`public_repo` (pull request job) fails before any clone or push, naming `GHCR_TOKEN` and the scope. With a fine-grained token, a refused clone, push or pull request call names `GHCR_TOKEN` and the permission it needs ([permissions](docs/consumer-inventory.md#hub-pages-consumers-link)).
+- A failed clone no longer prints the token spliced into its URL, which reached the integrity issue's body.
+- `test-consumer-doc-links.sh` and `test-consumer-inventory.sh -k token` prove it, with eight new mutants.
+
+## 2026-12-17 — `test-family-run.sh` orders its cases by events, not sleeps
+
+- Under heavy host load the suite's sleep-window cases failed unmutated, so the pre-push gate reported every `test-family-run.sh` recipe as a vacuous bite. Its stub builds and pushes now wait on the event they must follow, each build probes that it holds the heavy lock, and a wait that stalls 30 s logs `AWAIT-TIMEOUT`, which every case asserts absent. Every recipe of the suite still bites, and the suite passes five runs in a row at load 205 to 218 on 32 cores.
+
+## 2026-12-16 — An add-on runs this checkout's libraries, not `:latest`'s
+
+- `build-addon-image.sh --addon esp` died with `installer_pin_defaults: command not found`: `Dockerfile.esp` mounted the installer alone, so it sourced the libraries and `tool-pins.env` baked into `:latest`, three weeks older. The esp RUN and both `Dockerfile.android-addon` installer RUNs now mount the `esp-addon` and `android-addon` script-closure plans, which `build-addon-image.sh` stages as `hub-scripts` in the checkout's layout, so each installer finds this checkout's `01-core` beside it; the android add-on no longer copies `versions.env` over `:latest`'s. The first build past that then stopped with `mkdir: Permission denied`: `:latest` ends as uid 1001, so the esp install now runs as root and the image ships the runtime user ([failure](docs/addon-images.md#installer_pin_defaults-command-not-found)).
+- The new `addon-closure` gate (`verify_addon_script_closure.py`) fails an add-on RUN whose script reads a library or pin not mounted from the same checkout. `test-addon-script-closure.sh` and 15 `addon-closure.*` mutants prove it ([gate](docs/addon-images.md#the-addon-closure-gate)).
+
+## 2026-12-16 — The pre-push hook refuses a push onto a red develop
+
+- Batch 2 was pushed to develop while #797, #815 and #831 were open: the WSL shell had no `gh` to ask with, so the AGENTS.md rule was skipped, not checked.
+- `develop_red_guard.py` asks the hub before any other pre-push check. A push to develop or main of a repository with an open develop-red issue is refused unless `KATAGLYPHIS_DEVELOP_RED_ACK` names every one; no answer from GitHub refuses too. Other branches are told and go on.
+- `develop_red.py` reads an issue's mark through one `issue_mark()`, which the guard shares.
+- Six mutants: the repository filter, the full acknowledgement, numbers-only acknowledgement, main guarded, unreadable refuses, and the hook honouring the refusal.
+
+## 2026-12-16 — The sdist compiler check accepts empty lines
+
+- `Assert-ClangClSdistBuild` refused uv's output once it held an empty line, so WebDavClient's Windows x64 lane failed after its packages were installed. The suite and the mutant `sdist-compiler.empty-line-refused` cover it.
+- Two suites no longer warn in PSScriptAnalyzer, which fails the Windows lint: the `New-Item` stub says why it exists, and `Driver.FreshRun` sets the variables its functions read with `Set-Variable`.
+
+## 2026-12-16 — A repository's submodule digests move in one daily pull request
+
+- The shared preset groups every `third_party/*` submodule digest except the hub pin into one `submodule digests` pull request per repository, opened before 6 am ([dependency-updates.md](docs/dependency-updates.md#submodule-digests-move-in-one-daily-pull-request)). The hub pin keeps its own self-merging pull request, and every repository still clones its submodules.
+- `test-renovate-submodule-group.sh` applies the preset's rules to sample digests; four `renovate.submodule-group-*` mutants prove it.
+
+## 2026-12-16 — a hub pin waits only for tier 1
+
+- Owner decision 2026-12-16: a consumer pins a hub commit once tier 1 is green on it, and Renovate automerges the pin daily. `AGENTS.md` § Version Bumping says so and links the long form in `ci-build-triggers.md` § The tiers. AGENTS.md keeps its word count.
+
+## 2026-12-16 — CI in three tiers: pull request, nightly, release
+
+- Owner decision 2026-12-16: about 180 queued runs waited on the account's concurrent-job cap, and gates that compute in under a minute waited 80 to 155 minutes for a runner. Tier 1 (a pull request, a push to `develop` or `main`) runs the cheap gates and one fast build; tier 2 (nightly, when `develop` moved) runs every heavy lane; tier 3 (a push to `main`) runs every lane and releases. This replaces the rule that tier 1 has no build ([the rule](docs/branch-and-release-strategy.md#the-rule)).
+- `verify_workflow_conventions.py` gains, through the new `workflow_trigger_checks.py`, `push-scope` (an `on: push` without a branch or tag filter) and `concurrency` (a push or pull request workflow without a group); both armed in every repository, with no census row. `test-workflow-tier-triggers.sh` and seven `workflow-lint.*` mutants prove them.
+- `verify_gate_registry.py` credits a shell gate with the modules its Python helper imports, so `workflow-lint` owns `workflow_trigger_checks.py` (`gate-registry.helper-imports-owned`).
+- `renovate-entrypoint.yml`, `security-audit.yml` and `submodule-pins.yml` get a `hub-` prefixed group: a called workflow sees its caller's `github.workflow`, and every consumer's caller has the same file name.
+- New reusable `codeql.yml` (`languages` and an optional `config-file` input, `build-mode: none`, `codeql-action` v4.39.7 by SHA). The hub runs it Sundays at 03:07 UTC and on a push to `main`; each consumer calls it on its own minute and replaces GitHub's default setup.
+- `default.json`: the ANTfrastructure gitlink PRs come daily before 6am and merge themselves on a green tier 1.
+- `verify_consumer_lanes.py` counts `mutation-gates` and `code-quality-report` as called when a scheduled `nightly.yml` reaches them; three `consumer-lanes.nightly-*` mutants.
+- `mutation-gates.yml` names its upload `mutation-gates-<run id>-<manifest>[-<shard>]`, so a nightly run can call it once per manifest; `test-mutation-workflow.sh` proves two calls get two names.
+
+## 2026-12-15 — clang-cl everywhere: image defaults, oneDNN and a Rich-header census
+
+- A census of the published `:winamd64` (`Get-RichHeaderCensus.ps1`) listed every PE that MSVC's `link.exe` linked. Besides the sites already moved, two are the chain's own: ORT's oneDNN (`dnnl.dll`) and the Flet client. Everything else is a prebuilt binary: PyPI wheels, the QNN SDK, DirectML, D3D12Core, vcruntime, rustup, scoop's tools, lavapipe, the LunarG loader and CPython's prebuilt externals. The owner chose an image-wide gate for the chain's own builds, with a reviewed list of prebuilt binaries by origin.
+- ORT builds oneDNN as an ExternalProject, which never sees `-DCMAKE_C_COMPILER` and took VsDevCmd's `cl`. `Dockerfile.base` now sets `CC`/`CXX=clang-cl` and `CC_LD`/`CXX_LD=lld-link` for every build that names no compiler, and `Install-OrtDnnlRuntime` fails a `dnnl.dll` with a Rich header.
+- The smoke gate configures a CMake project that names no compiler and fails unless it gets clang-cl, lld-link and a Rich-free binary.
+- Smoke section 26 fails an image with a Rich-header PE that `linker-prebuilt.psd1` does not trace to a prebuilt origin, and always fails one inside a wheel the chain built. Its list explains every Rich PE of the three amd64 images except the chain's own. The amd64 validation layer turned out to be the LunarG SDK copy. The GPU lane's global smoke floor rose from 198 to 201 to stay within 90 % of its section sum.
+- The gate lives in `WindowsLinkerGate.Common.psm1`. It reads distribution RECORDs through `Get-DistRecordRow`, which `Find-RecordCaseMismatch` now shares, and PE signatures through `Get-PeSignatureOffset`, which `Read-PeLayout` shares.
+- MLAS's arm64 kernels assemble with clang too. ORT ran MSVC's `cl /P` and armasm64 on each `arm64/<k>.asm`; an edit of `onnxruntime_mlas.cmake` assembles the GNU twin `aarch64/<k>.S` through the same wrapper as KleidiAI, and configure fails on any armasm64 left. `Test-LlvmAssemblers.ps1` found all 21 identical, code and symbols. The wrapper now preprocesses with `clang -x assembler-with-cpp`, which passes MLAS's `#` comment lines through.
+- KleidiAI's arm64 kernels assemble with clang, not armasm64. The rule preprocesses KleidiAI's GNU macro branch, strips the ELF-only `.type`/`.size` and runs `clang -c`. `Test-LlvmAssemblers.ps1` found all 146 kernels identical to the armasm64 route, code and symbols. The same probe found llvm-ml failing 36 of 37 MLAS amd64 files on MASM dialect gaps, so ml64 stays there for now.
+- nvcc keeps MSVC's `cl` as host compiler. `Test-NvccClangCl.ps1` showed nvcc refusing clang-cl with "Host compiler targets unsupported OS" even with `-allow-unsupported-compiler`, and the image's LLVM has no NVPTX target for clang's own CUDA frontend.
+- The owner accepted ml64 (MLAS amd64) and nvcc's host `cl` as the two MSVC tools left. `docs/windows-clang-cl.md § The two MSVC tools left` names the probe that reopens each.
+- Flutter builds the Flet client through CMake's Visual Studio generator with no toolset, so `flet.exe` and its plugins were MSVC's. A CMake `CMAKE_GENERATOR_TOOLSET` is ignored when the caller passes `-G`, and a `Directory.Build.props` loses to the generated project's own `PlatformToolset`. `Install-FletClient.ps1` now writes a `Directory.Build.rsp` with `/p:PlatformToolset=ClangCL`, a global property, and hands MSBuild the image's LLVM. A probe (`Test-VsGeneratorClangCl.ps1`) showed the plain build Rich and the rsp build Rich-free, compiled by the image's clang-cl and linked by lld-link. `Get-ClangClToolsetEnvironment`, CPython's LLVM lookup, moved to `WindowsTargetArch.Common.psm1` for it.
+- The media merge stage mounted `Build-TargetSdistWheel.ps1` without `WindowsSdistCompiler.Common.psm1`, which the cross-wheel change made it import. The module-closure suite caught it before a chain ran; `buildmods` now copies the module.
+- `Build.GstreamerSccacheShim` and `SourceBuild.ClangToolchainRouting` failed five tests on Linux, where the Linux mutation shards run them: they built paths with `\`. They use `Join-Path` now, and `Get-ClangClToolsetEnvironment` joins `lib` and `clang` as two parts; their 13 mutants bite on Linux. `SourceBuild.FfmpegCodecs` (a `C:` work dir under `Join-Path`) and `Build.LlvmFromSource` (backslash paths) were red on Linux on develop too, so five new `linker-select.*` mutants could not bite; both are portable now and the five bite.
+- The six Pester-style suites the new recipes name (`SourceBuild.ClangToolchainRouting`, `SourceBuild.FfmpegCodecs`, `Build.LlvmFromSource`, `Modules.ScriptCallClosure`, `Build.VcpkgClangTriplet`, `PythonWheel.CrossFreeThreaded`) carry the Windows-lane marker, so CI proves their recipes where Pester is installed; `test-mutation-pester-targets.sh` refused them unmarked.
+
+## 2026-12-14 — clang-cl everywhere: cargo, meson and torchvision
+
+- An audit of every Windows build found MSVC's `link.exe` or `lib.exe` still in use outside PyAV. This entry covers the first ten sites; the owner chose to close all of them.
+- cargo linked every crate, build script and baked cargo tool with `link.exe`. `Dockerfile.base` now sets `CARGO_TARGET_<triple>_LINKER=lld-link` for both Windows targets, before the rust layer. `Test-RustLldLinker.ps1` proves it on the host: a bin, a cdylib and a build script link without a VS shell and carry no Rich header, and the `link.exe` control run fails.
+- meson linked arm64's `gst-ptp-helper` with the `link.exe` of a bare `cl` it found itself (`Rust linker for the host machine: link 14.52`). Every Windows meson machine file now names `rust_ld = 'lld-link'`.
+- meson tries `lib.exe` before `llvm-lib` for a clang-cl build, so amd64 GStreamer, dav1d and x264 archived with MSVC's `lib`. Both scripts now set `AR=llvm-lib`.
+- torchvision linked `_C` and `image` with `link.exe` (rocm torch log). It now gets the same link and lib shims as PyAV, for the image's lld-link and llvm-lib, and the same Rich-header gate. They are `New-LlvmLinkerShim` and `Assert-LldLinkedModule`.
+- clang-cl called `link.exe` whenever it linked on its own, as the app launcher and the smoke probes do. The patched LLVM now builds with `CLANG_DEFAULT_LINKER=lld`, and the build fails when its installed clang-cl links a test program with a Rich header.
+- FFmpeg made a missing import library with `lib.exe /def`. It now uses `llvm-lib /def`. llvm-lib has no `/name` and takes the DLL only from a `LIBRARY` line, which `makedef` leaves out, so the script writes one and fails when the library names no DLL. On the host, the arm64 and x64 libraries named `avformat-63.dll`; without the line they named none.
+- vcpkg built zlib with its stock triplets: `cl.exe`, `link.exe` and `lib.exe`. `Install-Vcpkg.ps1` now writes overlay triplets of the same names, so `installed\<triplet>` does not move. They pass clang-cl, lld-link, llvm-lib and llvm-rc by path, because vcpkg rebuilds `PATH` from vcvars. vcpkg's `/c65001` RC flag is dropped: CMake hands RC flags to clang-cl's preprocessor, which failed on it. On the host, x64 zlib built and its DLLs had no Rich header. arm64 is proven only by the next chain, since the host has no ARM64 MSVC libraries. `Test-Toolchain.ps1` fails a vcpkg DLL with a Rich header. Each install removes the port first: classic mode keeps an installed port whatever its triplet now says.
+- scikit-build-core configured tvm-ffi, and a fresh TVM wheel tree, with Ninja and no compiler, so CMake took MSVC's `cl`. Both now get `CC`/`CXX=clang-cl`, and CMake picks lld-link and llvm-lib for clang-cl.
+- The consumers' arm64 wheel stage and cross free-threaded twin built with VS's `cl` and `link.exe`; only the target sdists had a shim, a hand copy. All three now use `Enable-ClangClCrossShim`, which gives the shared shim the clang target, and `Invoke-CrossWheelBuild` fails a wheel member with a Rich header.
+- CPython's ClangCL toolset compiled and linked with VS's bundled LLVM, not the image's. `Invoke-CpythonPcbuild` now hands MSBuild `LLVMInstallDir` and `LLVMToolsVersion` for the `clang-cl` on `PATH`. On the host, a ClangCL project then ran `clang-cl` and `lld-link` from the directory it was given.
+- `Assert-LldLinkedModule` moved to `WindowsTargetArch.Common.psm1`, beside `Test-PeRichHeader`. The harness's `New-TestStubPeFile` gives its tests real PE bytes.
+- The call-closure test now follows a dot-sourced sibling builder's imports; torchvision gets its build helpers from the torch script.
+- Tests and forty new mutants, all caught; the PyAV mutants follow the code into the module.
+
 ## [1.0.0] - 2026-12-17
 
 The first release of the hub itself. From here on a tag names a state of the hub that passed every gate; `develop` stays what the family's repositories pin.
@@ -40,6 +125,18 @@ The first release of the hub itself. From here on a tag names a state of the hub
 - **One docs structure and look** for every repository ([docs site structure](docs/docs-site-structure.md)).
 - **One versioning rule** with a release badge in every README ([versioning](docs/versioning.md)).
 - `release.yml` publishes this and every later version. The sections below are the changes by date.
+
+## 2026-12-16 — A signed local proof receipt stands in for a pull request's preflight and pr-mutations jobs
+
+- A passing `preflight.sh` run on a clean tree, and `prove-locally.sh`, sign a receipt for the exact git tree with the owner's SSH key and keep it at `refs/proofs/<tree>/<id>` ([proof-receipts.md](docs/proof-receipts.md)).
+- `linux-x64.yml`'s `preflight` and `pr-mutations` run `ci-proof-receipt.sh` first, as the base commit has it. On the owner's own pull request into `develop`, with no `.github/` change, a receipt that verifies against the owner's GitHub signing keys, names the merge tree and covers the job's gates skips the remaining steps; the summary says "Proved locally by receipt". Everything else runs as before, and the nightly run and promotion to `main` never read a receipt.
+- `preflight.sh --list-gates` prints the gate list before any host check. The pre-push hook skips `refs/proofs/*`.
+- `test-proof-receipt.sh` proves each fallback red; 17 new mutants cover the checks, the workflow guard and the hook.
+
+## 2026-12-16 — The reaping suite leaves no fixture runner behind
+
+- 34 orphaned processes in 16 trees, up to 25 hours old, were `test-run-tests-reaping.sh`'s nested fixture. Its `setsid` runners sit outside every group a runner kills. A broken fixture runner (`ordered-jobs.reap-job-group`) or a failed `_require_*` check left them alive, and `t_summary` deleted the pid and group records before the EXIT trap read them ([failure](docs/linux-cross-failures.md#a-reaping-fixtures-runner-tree-lives-on-under-pid-1)).
+- The suite now keeps each runner's session in memory and kills every group left in it through the new harness helper `t_kill_sessions`, which `test-ordered-jobs-lifecycle.sh` now shares. A new case breaks a fixture runner on purpose and asserts that its session is empty; `ordered-jobs.reaping-suite-kills-runner-sessions` and `lib.t-kill-sessions-kills` prove it.
 
 ## 2026-12-16 — `registry_pin_ref` pins an index, not its first child
 
@@ -62,6 +159,18 @@ The first release of the hub itself. From here on a tag names a state of the hub
 - `versions.env` pins emsdk for the Media stage's ORT Web build: `ORT_EMSDK_VERSION=4.0.23`, the submodule commit `c0bb220c…`, release `aaa43392…`, node `22.16.0`, and SHA256s of the two linux-x64 archives emsdk installs (owner decision 2026-12-16). Both hashes match an upstream digest: node's `SHASUMS256.txt`, and Google Cloud Storage's MD5 for the release binaries.
 - `lib/emsdk-pin.sh` checks the commit, version, release and node, fetches each archive through `download_verified_file`, and runs `emsdk install` with `EMSDK_KEEP_DOWNLOADS=1` behind a refused proxy. `20-fetch.sh` loses its unchecked `emsdk install latest || true` fallback; `40-build-wasm.sh` refuses to start without the pinned SDK and passes `--emsdk_version`.
 - `bump_versions.py` gains `spec_ort_emsdk`, held with `ONNXRUNTIME_VERSION`. New suite `test-emsdk-pin.sh`; 16 mutants bite.
+
+## 2026-12-16 — The mutation manifest is one fragment per target
+
+- `docs/scripts/mutations.json` is split into `docs/scripts/mutations.d/`, one JSON list per target (`linux/scripts/x.sh` → `linux__scripts__x.sh.json`), so two pull requests that guard different files no longer edit the same file (decision D9 of the test-tiering plan). The split is lossless: every id, entry and key order is kept, and each target keeps its recipes' order; only the order across targets is now the fragment names' order.
+- `mutation_manifest.py` is the one loader and writer. It refuses a recipe in another target's fragment, an empty fragment, a stray file, and a tree that holds both forms. `--manifest` still takes one file, so consumers' manifests are unchanged, and a revision from before the split still loads (push selection, `source_ci`, the local proofs).
+- Every reader moved to it: `verify_mutations.py`, `mutation_push.py`, `merge_mutation_recipes.py`, the gate registry, the pre-commit and pre-merge-commit hooks, `test-doc-numbers.sh`, `seal-mutation-unit.py`, `source_ci` and the `local-proof` tools. The append-only merge driver covers every fragment. The gate registry now credits a gate with the modules its imports import too, so `strict_json.py` stays the mutation gate's.
+- New suite `test-mutation-manifest.sh`, with 12 new mutants; 7 recipes re-pointed at the moved text.
+
+## 2026-12-16 — The doc-prose census is one file per page
+
+- `docs/scripts/doc-prose.census` is split into `docs/scripts/doc-prose/`, one file per page (`docs/x.md` → `docs__x.md.census`, the `*` row in `_all-pages.census`), so two pull requests share a census file only when they edit the same page (decision D9 of the test-tiering plan). The split is lossless: the loaded rows are identical, 462 rows in 119 files.
+- `verify_doc_prose.py` reads and writes either form: the hub's directory, or a consumer's single `doc-prose.census`, which is unchanged. It refuses a row in another page's file, a stray file and an empty file, and `--write` deletes the file of a page that is gone. `test-doc-prose.sh -k fragments` covers it, with five new mutants.
 
 ## 2026-12-16 — Android GenAI reads its ORT from the AAR layout
 
@@ -102,6 +211,15 @@ The first release of the hub itself. From here on a tag names a state of the hub
 - `PR verdict` diffs the base. On a risky pull request it requires `preflight` and `pr-mutations` to succeed, and a diff it cannot take counts as risky ([risky pull requests](docs/ci-build-triggers.md#risky-pull-requests)).
 - `test-pr-risk.sh` and nine `linux-lane.pr-risk-*`/`pr-verdict-*` mutants prove it.
 - Develop's red gates on the way: `lib/clone-eol.sh` sources `log-bootstrap.sh`, two Python scripts get the executable bit their shebang needs, and the cmake-format uv export follows the PyYAML 6.0.5 lock.
+
+## 2026-12-16 — The hub's sccache caches em++ behind the launcher
+
+- `shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch`: with the launcher in front of em++, sccache probed it with `em++ -E`, whose `EM_COMPILER_WRAPPER` sccache inherited the server's `SCCACHE_START_SERVER=1` and exited, so every ORT Web compile failed with `Compiler not supported: ""` and the bypass gate failed media. The detection probes now drop the server's two start-up variables. emcc and em++ key as clang with a version naming clang and Emscripten, `-s NAME=VALUE` is an argument rather than a second input, and `EMCC_CFLAGS` and `EMCC_STRICT` are hashed. No upstream change covered either part; the upstream text is drafted, not filed.
+- The CMake launcher stays in front of em++; PR #837's unset is not taken. `sccache-launcher.sh` clears `EM_COMPILER_WRAPPER` for an emcc or em++ it wraps; emcc's link-time system-library builds keep the wrapper. With both layers on one server, ORT Web's `-j32` build deadlocked at 676 executed requests: the em++ compiles held all 32 server job tokens while their inner clang calls waited for one. On a small project the nested layer only stored each object twice. Measured on the small project below, with a fresh emscripten cache and a warm sccache: 21.8 s without the wrapper, 17.6 s with it (122 system-library hits), 32.2 s with `EMCC_BATCH_BUILD=0` (1347 hits), so batching stays on.
+- `SCCACHE_BUILD_ID` and `SCCACHE_LINUX_VERSION` move to `0.21.0-3d067ce-iwithsysroot-plainasm-emcc`.
+- `sccache-release.yml` (run 49811918270) published `sccache-v0.21.0-3d067ce-iwithsysroot-plainasm-emcc` with `--latest=false`, and the three Linux sha256 pins move to its archives, each checked against `SHA256SUMS` and fetched again by the installer's URL; the x86_64 binary prints `sccache 0.21.0+3d067ce.iwithsysroot.plainasm.emcc` and passes the small emcmake project (3 hits warm, no unsupported compiler).
+- Tests: seven sccache library tests in the patch (757 pass), `test-sccache-hub-build.sh` checks the fix is in `0003`, `test-sccache-launcher.sh` the cleared wrapper, `test-onnx-wasm-passes.sh` that every pass keeps the CMake launcher. Four new mutants, four re-pointed.
+- Proven here with emsdk 4.0.23: a CMake project of two library sources, one with `-s DISABLE_EXCEPTION_CATCHING=0`, and an executable failed every em++ compile behind the launcher on the two-patch build; with `0003` its 3 compiles miss, then hit. ORT Web 1.31.1's pass-1 configure plus `onnxruntime_common` and `onnxruntime_mlas`, each pass on a fresh build tree and emscripten cache, through the hub launcher: the two-patch build bypassed the cache on all 290 em++ compiles of each pass; with `0003`, 410 misses cold and 410 hits warm, no bypass, and the warm pass took 164 s instead of 268 s. 158 batched system-library calls stay not cacheable either way.
 
 ## 2026-12-16 — Batch 2: five branches merged onto develop
 

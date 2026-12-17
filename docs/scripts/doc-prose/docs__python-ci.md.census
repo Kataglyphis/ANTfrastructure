@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/python-ci.md | avg-sentence | 19.2
+docs/python-ci.md | long-share | 12.6
+docs/python-ci.md | ids-per-k | 4.8
+docs/python-ci.md | bold-per-k | 9.2
+docs/python-ci.md | words | 9866

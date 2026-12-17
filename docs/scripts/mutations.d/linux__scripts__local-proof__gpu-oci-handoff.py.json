@@ -1,0 +1,282 @@
+[
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-01",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert COMMON['state'](args.unit)['LoadState'] == 'not-found' and not context.exists() and not context.is_symlink(), 'Preserve existing export work'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-02",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert not path.exists(), 'Preserve existing export invocation'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-03",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert plan['required_bytes'] >= 193273528320 and disk['available_bytes'] >= plan['required_bytes'], 'Unchanged disk reserve required'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-04",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert record['unit'] == args.unit and record['context'] == str(context), f'{label} export binding differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-05",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert record[label + '_invocation'] == str(invocation_path.resolve()) and record['parent_OCI_proof_sha256'] == invocation['parent_OCI_proof_sha256'], f'{label} export input paths or parent proof differ'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-06",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert record[label + '_invocation_sha256'] == sha(invocation_path) and record['actual_image'] == actual, f'{label} export subject changed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-07",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert record['worker_inputs_sha256'] == worker_inputs(kind) and record['launch_status'] == 0, f'{label} export inputs changed or launch failed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-08",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert child[0] == actual['manifest'] and child[1]['config']['digest'] == actual['config'], f'{label} native bytes differ'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-09",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert transport == {'producer_status':0, 'extractor_status':0}, f'{label} export producer or extractor failed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-10",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert not context.with_suffix('.proof.json').exists() and not context.with_suffix('.proof-stopped.json').exists(), f'Preserve sealed {label} proofs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-11",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert proof['stopped']['ActiveState'] == 'inactive' and proof['stopped']['MainPID'] == '0', f'{label} export did not stop'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-12",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert context.parent.resolve(strict=True) == context.parent and context.name.startswith(kind + '-context-'), f'Fresh plain {label} context required'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-13",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert re.fullmatch(r'webgpu-normal-' + kind + r'-export-amd64-[0-9-]+\\.service', args.unit), f'Unexpected {label} export unit'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Independent positive/negative OCI and command fixtures must detect lost binding or failed transport; no image, provenance authentication or hardware acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-raw",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "    return result.returncode",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Preserve real ancestry checks, raw failures and required Wasm forwarding; fixtures do not prove image completion or hardware inference."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-raw-receipt",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "record.update(launch_status=result.returncode, stdout=result.stdout, stderr=result.stderr)",
+  "replace": "record.update(launch_status=0, stdout=result.stdout, stderr=result.stderr)",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Preserve real ancestry checks, raw failures and required Wasm forwarding; fixtures do not prove image completion or hardware inference."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-handoff-export-reused-layers",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "    previous, reuse = verify_seed(Path(invocation['parent_OCI_proof']), context)",
+  "replace": "    sdk, reuse = native_layout(Path(json.loads(Path(invocation['parent_OCI_proof']).read_text())['context'])), {}",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "Preserve real ancestry checks, raw failures and required Wasm forwarding; fixtures do not prove image completion or hardware inference."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-local-selector-export-manifest",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "    reference = actual['manifest']",
+  "replace": "    reference = actual['image'].rsplit(':', 1)[0] + '@' + actual['manifest']",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "The installed local engine resolves the immutable manifest ID for a Docker-loaded GPU image; synthetic transports do not prove an actual native export or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.gpu-local-selector-not-config",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "    reference = actual['manifest']",
+  "replace": "    reference = actual['config']",
+  "test": "bash linux/scripts/tests/test-gpu-handoff.sh",
+  "why": "The exported selector must be the manifest ID, not Docker inspection's config ID; metadata equality alone does not perform an OCI export."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-export-kind-domain",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert kind in EXPORTS, 'Unreviewed native downstream export'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-export-parent-scope",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "'media': ('Media', 'GPU', MEDIA_STATUS)",
+  "replace": "'media': ('Media', 'SDK', STATUS)",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-export-worker-closure",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "if kind in {'media', 'android', *DEFAULT_EXPORTS, *NVIDIA_EXPORTS}:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-export-dispatch-kind",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "return launch(args, plan, invocation, actual, kind) if args.action == 'launch' else seal(args, invocation, parent, actual, kind)",
+  "replace": "return launch(args, plan, invocation, actual) if args.action == 'launch' else seal(args, invocation, parent, actual)",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-export-scope",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "'android': ('Android', 'Media', ANDROID_STATUS)",
+  "replace": "'android': ('Android', 'GPU', STATUS)",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-worker-closure",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "if kind in {'android', 'nvidia-android'}:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-inherited-worker-closure",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "if kind in {'media', 'android', *DEFAULT_EXPORTS, *NVIDIA_EXPORTS}:",
+  "replace": "if kind == 'media':",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.default-handoff-baked-seal",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "        default_image_config(child[2], invocation['target_arch'])",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-default-handoff.sh",
+  "why": "The original export seal must check the actual baked target before writing a receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.default-handoff-sdk-parent",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "'default-media': ('Media', 'SDK')",
+  "replace": "'default-media': ('Media', 'GPU')",
+  "test": "bash linux/scripts/tests/test-default-handoff.sh",
+  "why": "Default Media must link every SDK ancestor."
+ },
+ {
+  "id": "compiler-llvm-tools.default-handoff-worker-closure",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "'default_handoff_profile.py', 'default_media_launch.py',",
+  "replace": "'default_media_launch.py',",
+  "test": "bash linux/scripts/tests/test-default-handoff.sh",
+  "why": "Default workers bind the shared profile bytes."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-handoff-export-route",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "elif args.variant == 'nvidia':",
+  "replace": "elif False:",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "Each native OCI exporter must select the matching NVIDIA stage reader."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-handoff-export-baked",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "        nvidia_image_config(child[2], invocation['target_arch'], media=kind != 'nvidia-gpu')",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "The seal refuses a different baked target or disabled Media TensorRT before writing a receipt."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-handoff-media-worker",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "'nvidia_handoff_profile.py', 'default_media_launch.py', 'webgpu_media_lanes.py',",
+  "replace": "'default_media_launch.py', 'webgpu_media_lanes.py',",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "The export worker closure binds the exact NVIDIA profile bytes."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-handoff-media-export-disk",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert disk['available_bytes'] >= MEDIA_REQUIRED_BYTES, 'NVIDIA Media export requires 300 GiB'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "Media export must refuse one byte below the unchanged chain reserve."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-android-profile-parent",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "'nvidia-android': ('Android', 'Media', NVIDIA_ANDROID_STATUSES)",
+  "replace": "'nvidia-android': ('Android', 'GPU', NVIDIA_ANDROID_STATUSES)",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "The NVIDIA Android seal binds the native Media receipt as its direct parent."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-android-export-suffix",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "assert context.name.endswith('-' + invocation['target_arch']), 'NVIDIA Android context must retain the runtime target suffix'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "The exporter must reject an Android context that addresses the wrong runtime target."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-android-export-accelerators",
+  "target": "linux/scripts/local-proof/gpu-oci-handoff.py",
+  "find": "media=kind != 'nvidia-gpu'",
+  "replace": "media=kind == 'nvidia-media'",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "NVIDIA Android must retain the baked Media accelerator configuration."
+ }
+]

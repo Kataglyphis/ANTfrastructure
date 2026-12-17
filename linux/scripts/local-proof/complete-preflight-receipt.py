@@ -16,6 +16,10 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import default_manifest
+from mutation_manifest import digest as manifest_digest
+
 if TYPE_CHECKING:
     from proof_types import Json
 
@@ -25,7 +29,7 @@ def read(path: Path) -> Json:
 
 
 def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return manifest_digest(str(path))
 
 
 def checked(command: list[str]) -> str:
@@ -71,7 +75,7 @@ assert seal["status"] == "passed-mutation-unit-only" and seal["unit"] == termina
 assert terminal["LoadState"] == "loaded" and terminal["MainPID"] == terminal["ExecMainStatus"] == "0"
 assert terminal["Result"] == "success" and int(terminal["ExecMainExitTimestampMonotonic"]) > 0
 assert seal["stopped"]["MainPID"] == "0" and seal["stopped"]["ActiveState"] == "inactive"
-manifest, mutations = source / "docs/scripts/mutations.json", out / "mutations-only.log"
+manifest, mutations = Path(default_manifest(str(source / "docs/scripts"))), out / "mutations-only.log"
 assert seal["inputs"] == {str(manifest): digest(manifest), str(mutations): digest(mutations)}
 sys.path.insert(0, str(source / "linux/scripts"))
 count = runpy.run_path(str(source / "linux/scripts/seal-mutation-unit.py"))["mutation_ids"](manifest, mutations, False)

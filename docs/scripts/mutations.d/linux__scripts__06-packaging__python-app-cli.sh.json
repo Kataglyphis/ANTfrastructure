@@ -1,0 +1,50 @@
+[
+ {
+  "id": "python.bundle-package-option-boundary",
+  "target": "linux/scripts/06-packaging/python-app-cli.sh",
+  "find": "[ \"${mode}\" = package ] || { usage >&2; exit 2; }",
+  "replace": "true || { usage >&2; exit 2; }",
+  "test": "bash linux/scripts/tests/test-python-app-cli.sh",
+  "why": "the bundle driver must reject the package-only no-test switch"
+ },
+ {
+  "id": "package.python-gpu-hardware-option",
+  "target": "linux/scripts/06-packaging/python-app-cli.sh",
+  "find": "if [ \"${PYTHON_APP_REQUIRE_ACTIVE_PROVIDER:-false}\" = true ]; then args+=(--require-provider \"${provider}\"); fi",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
+  "why": "The hardware validation option must reach the installed package self-test."
+ },
+ {
+  "id": "packaging.deviceless-only-without-device",
+  "target": "linux/scripts/06-packaging/python-app-cli.sh",
+  "find": "  if [ \"${1:-}\" != MIGraphX ] || [ -c \"${2:-/dev/kfd}\" ]; then return 0; fi\n",
+  "replace": "  if [ \"${1:-}\" != MIGraphX ]; then return 0; fi\n",
+  "test": "bash linux/scripts/tests/test-python-app-cli.sh",
+  "why": "a host with the GPU must still register the EP; the stand-in is for hosts without one"
+ },
+ {
+  "id": "packaging.selftest-deviceless-args-passed",
+  "target": "linux/scripts/06-packaging/python-app-cli.sh",
+  "find": "    while IFS= read -r line; do args+=(\"${line}\"); done < <(python_app_deviceless_args \"${provider}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-app-cli.sh",
+  "why": "without the flag a hosted AMD build fails at a registration no runner without a GPU can make"
+ },
+ {
+  "id": "packaging.selftest-bundle-amd-module",
+  "target": "linux/scripts/06-packaging/python-app-cli.sh",
+  "find": "  (unset ORT_AMDGPU_EP_ROOT; python3 \"${selftest}\" \"${args[@]}\" -- \"$@\")\n",
+  "replace": "  (python3 \"${selftest}\" \"${args[@]}\" -- \"$@\")\n",
+  "test": "bash linux/scripts/tests/test-python-app-cli.sh",
+  "why": "inside the ROCm image the variable names the image's module, so the self-test would prove that one instead"
+ },
+ {
+  "id": "packaging.provider-requirement-flag",
+  "target": "linux/scripts/06-packaging/python-app-cli.sh",
+  "find": "  case \"$1\" in MIGraphX) printf -- '--require-registered-plugin' ;; *) printf -- '--require-available-provider' ;; esac\n",
+  "replace": "  printf -- '--require-available-provider'\n",
+  "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
+  "why": "requiring the plugin EP as 'available' fails every AMD package: ORT's compile-time list never names it"
+ }
+]

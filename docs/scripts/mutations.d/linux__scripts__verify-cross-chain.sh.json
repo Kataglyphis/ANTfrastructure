@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.runtime-help-verify-image-row",
+  "target": "linux/scripts/verify-cross-chain.sh",
+  "find": "runtime_usage_row '--image-repo REPO' 27 chain",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "The verification wrapper renders the original image repository help row."
+ },
+ {
+  "id": "lib.runtime-help-verify-required-renderer",
+  "target": "linux/scripts/verify-cross-chain.sh",
+  "find": "source \"${REPO_ROOT}/linux/scripts/01-core/runtime-build-fns.sh\" || return 1",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Help must import the actual renderer rather than merely claiming a companion dependency."
+ },
+ {
+  "id": "lib.runtime-help-verify-lazy-renderer",
+  "target": "linux/scripts/verify-cross-chain.sh",
+  "find": "usage() {\n  # Loading only function definitions keeps help independent of build initialization.\n  source \"${REPO_ROOT}/linux/scripts/01-core/runtime-build-fns.sh\" || return 1",
+  "replace": "source \"${REPO_ROOT}/linux/scripts/01-core/runtime-build-fns.sh\"\nusage() {",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Opaque forwarding works without a help renderer and keeps the child exit status."
+ },
+ {
+  "id": "lib.runtime-help-verify-opaque-forwarding",
+  "target": "linux/scripts/verify-cross-chain.sh",
+  "find": "${FWD_ARGS[@]+\"${FWD_ARGS[@]}\"}",
+  "replace": "${FWD_ARGS[*]}",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Forwarding preserves empty, spaced and multiline arguments independently of shared help."
+ }
+]

@@ -229,7 +229,7 @@ _abort_rig() {  # $1 = which gate fails, $2 = staged list; prints the output, th
     _run_hook 0 "${2:-${_work}/abort-staged.txt}" 0)"; _rc=$?
   printf '%s\nrc=%s\n' "${_o}" "${_rc}"
 }
-printf 'linux/scripts/subject.sh\ndocs/page.md\ndocs/scripts/mutations.json\n' > "${_work}/abort-staged.txt"
+printf 'linux/scripts/subject.sh\ndocs/page.md\ndocs/scripts/mutations.d/x.sh.json\n' > "${_work}/abort-staged.txt"
 printf 'linux/scripts/subject.sh\ndocs/page.md\n' > "${_work}/no-doc-number-input.txt"
 
 t_case "a failing fast preflight gate aborts the commit"

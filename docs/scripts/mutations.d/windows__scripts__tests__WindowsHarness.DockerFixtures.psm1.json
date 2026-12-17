@@ -1,0 +1,58 @@
+[
+ {
+  "id": "rocm-stack.windows-migraphx-pad-run-uniqueness",
+  "target": "windows/scripts/tests/WindowsHarness.DockerFixtures.psm1",
+  "find": "    Assert-Equal 1 $selected.Count \"one build RUN containing $ScriptLeaf\"",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.DockerFixtures.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-run-uniqueness.json",
+  "why": "Zero or multiple selected build RUNs must refuse rather than choose the first."
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-required-mount-assertion",
+  "target": "windows/scripts/tests/WindowsHarness.DockerFixtures.psm1",
+  "find": "Assert-True $build.Command.Contains($item.Text)",
+  "replace": "Assert-True $build.Command.Contains($build.Command)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.DockerFixtures.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-required-mount-assertion.json",
+  "why": "The shared mount assertion must reject a missing exact mount."
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-exclusive-mount-assertion",
+  "target": "windows/scripts/tests/WindowsHarness.DockerFixtures.psm1",
+  "find": "$_.Contains($item.Exclusive)",
+  "replace": "$_.Contains($item.Text)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.DockerFixtures.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-exclusive-mount-assertion.json",
+  "why": "A caller can require broader filename exclusivity than the full mount literal."
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-required-argument-assertion",
+  "target": "windows/scripts/tests/WindowsHarness.DockerFixtures.psm1",
+  "find": "Assert-True $build.Command.Contains($item) \"required build argument $item\"",
+  "replace": "Assert-True $true \"required build argument $item\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.DockerFixtures.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-required-argument-assertion.json",
+  "why": "A missing explicit builder argument must fail the shared contract."
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-run-stage-selection",
+  "target": "windows/scripts/tests/WindowsHarness.DockerFixtures.psm1",
+  "find": "$docker.ByName[$Stage].Lines",
+  "replace": "$docker.ByName['built'].Lines",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Harness.DockerFixtures.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-run-stage-selection.json",
+  "why": "RUN selection must preserve the requested parsed stage."
+ },
+ {
+  "id": "lib.rocm-structure-pin-stage",
+  "target": "windows/scripts/tests/WindowsHarness.DockerFixtures.psm1",
+  "find": "Get-TestDockerfileStageLines -Path $Path -Stage $Stage |",
+  "replace": "Get-TestDockerfileStageLines -Path $Path -Stage migraphxmods |",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.Structure.Tests.ps1 -ResultFile logs/code-quality/rocm-structure-mutation.json",
+  "why": "A source view does not supply the compiling stage pin defaults."
+ },
+ {
+  "id": "lib.rocm-structure-pin-whole-file",
+  "target": "windows/scripts/tests/WindowsHarness.DockerFixtures.psm1",
+  "find": "Get-TestDockerfileStageLines -Path $Path -Stage $Stage |",
+  "replace": "(Get-TestDockerfileStagesFromPath -Path $Path -JoinContinuations -IgnoreComments -TrimLines -StrictFromHeader).Stages.Lines |",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.Structure.Tests.ps1 -ResultFile logs/code-quality/rocm-structure-mutation.json",
+  "why": "Scanning every stage mixes view configuration with compiling-stage pins and can hide a missing pin."
+ }
+]

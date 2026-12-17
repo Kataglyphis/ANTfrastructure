@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.mgx-rocmlir-api-exact-version",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/CMakeLists.txt",
+  "find": "  EXACT\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_inexact_package_missing_target_or_foreign_inputs_refuse",
+  "why": "Require the exact supplied package and inspect both imported archive and include roots before compilation."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-no-fallback",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/CMakeLists.txt",
+  "find": "  NO_DEFAULT_PATH)",
+  "replace": "  )",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_inexact_package_missing_target_or_foreign_inputs_refuse",
+  "why": "Require the exact supplied package and inspect both imported archive and include roots before compilation."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-archive-origin",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/CMakeLists.txt",
+  "find": "if(NOT\n   rocmlir_links\n   STREQUAL\n   \"${ROCMLIR_PREFIX}/lib/librockCompiler.a\")",
+  "replace": "if(FALSE)",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_inexact_package_missing_target_or_foreign_inputs_refuse",
+  "why": "Require the exact supplied package and inspect both imported archive and include roots before compilation."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-header-origin",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/CMakeLists.txt",
+  "find": "if(NOT\n   rocmlir_includes\n   STREQUAL\n   \"${ROCMLIR_PREFIX}/include/rocmlir;${ROCMLIR_PREFIX}/include/rocmlir/external/include\")",
+  "replace": "if(FALSE)",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_inexact_package_missing_target_or_foreign_inputs_refuse",
+  "why": "Require the exact supplied package and inspect both imported archive and include roots before compilation."
+ }
+]

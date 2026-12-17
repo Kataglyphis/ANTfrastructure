@@ -1,0 +1,292 @@
+[
+ {
+  "id": "lib.cmake-format-check-does-not-rewrite",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    mode=(--check)",
+  "replace": "    mode=(-i)",
+  "test": "bash linux/scripts/tests/test-cmake-format.sh",
+  "why": "--check must VERDICT on drift, not silently reformat it away: with -i the gate rewrites the offending file and exits 0, so formatting drift can never fail a build",
+  "timeout": 900
+ },
+ {
+  "id": "lib.cmake-walk-covers-dot-cmake",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  local find_args=(\"${root}\" -type f '(' -name 'CMakeLists.txt' -o -name '*.cmake' ')')",
+  "replace": "  local find_args=(\"${root}\" -type f '(' -name 'CMakeLists.txt' ')')",
+  "test": "bash linux/scripts/tests/test-cmake-format.sh",
+  "why": "the walk covers *.cmake as well as CMakeLists.txt; dropping the module half hides every .cmake file in the tree from the format gate",
+  "timeout": 900
+ },
+ {
+  "id": "lib.pinned-clang-format-version-anchored",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "clang-format version ${want//./\\\\.}([^0-9.]|\\$)\" <<<",
+  "replace": "clang-format version ${want//./\\\\.}\" <<<",
+  "test": "bash linux/scripts/tests/test-pinned-clang-format.sh",
+  "why": "unanchored, a clang-format 23.1.30 grades as the pinned 23.1.3, and releases format differently"
+ },
+ {
+  "id": "lib.pinned-clang-format-reads-versions-env",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ -z \"${want}\" ]]; then\n    # shellcheck source=../01-core/load-versions-env.sh",
+  "replace": "  if false; then\n    # shellcheck source=../01-core/load-versions-env.sh",
+  "test": "bash linux/scripts/tests/test-pinned-clang-format.sh",
+  "why": "a consumer that exports no LLVM_RELEASE must still get the hub's pin, not an error or any clang-format"
+ },
+ {
+  "id": "lib.pinned-clang-format-check-uses-it",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    if ! \"${CODE_QUALITY_CLANG_FORMAT:-clang-format}\" --dry-run -Werror",
+  "replace": "    if ! clang-format --dry-run -Werror",
+  "test": "bash linux/scripts/tests/test-pinned-clang-format.sh",
+  "why": "the check would grade with PATH's clang-format after the pinned one was found, which is the drift the pin exists to stop"
+ },
+ {
+  "id": "lib.walk-skips-node-modules",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  '*/node_modules/*' '*/.pub-cache/*'",
+  "replace": "  '*/.pub-cache/*'",
+  "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
+  "why": "a walk that enters node_modules grades a native addon's sources, which the repository neither owns nor can format"
+ },
+ {
+  "id": "lib.cpp-walk-skips-untracked-trees",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  _code_quality_name_predicate \"${exts[@]}\"\n  _code_quality_find_sources \"$@\"",
+  "replace": "  _code_quality_name_predicate \"${exts[@]}\"\n  find \"$@\" -type f \"${_CODE_QUALITY_NAME_PREDICATE[@]}\"",
+  "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
+  "why": "the clang-format walk must apply the untracked-tree list, or a consumer passing . grades every dependency's C++"
+ },
+ {
+  "id": "lib.tidy-walk-skips-untracked-trees",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  _code_quality_name_predicate \"${exts[@]}\"\n  _code_quality_find_sources \"$@\"",
+  "replace": "  _code_quality_name_predicate \"${exts[@]}\"\n  find \"$@\" -type f \"${_CODE_QUALITY_NAME_PREDICATE[@]}\"",
+  "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
+  "why": "the clang-tidy walk must skip the same trees as the format walk, or it tidies dependency sources no compile DB knows"
+ },
+ {
+  "id": "lib.cmake-walk-skips-untracked-trees",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "CODE_QUALITY_CMAKE_DEFAULT_EXCLUDES=(\n  \"${CODE_QUALITY_UNTRACKED_EXCLUDES[@]}\"\n)",
+  "replace": "CODE_QUALITY_CMAKE_DEFAULT_EXCLUDES=(\n  '*/.pub-cache/*'\n)",
+  "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
+  "why": "the CMake walk's defaults must cover node_modules too, or a cmake-js addon's CMakeLists.txt fails the consumer's gate"
+ },
+ {
+  "id": "lib.cmake-format-py315-fix-runs",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "\"${venv_py}\" -I \"${_CQ_LIB_DIR}/cmakelang-py315.py\" || err",
+  "replace": ": \"${venv_py}\" || err",
+  "test": "bash linux/scripts/tests/test-cmake-format.sh",
+  "why": "cmake-format 0.6.13 dies on Python 3.15's re.Scanner unless the bootstrap patches its lexer"
+ },
+ {
+  "id": "lib.code-quality-extension-config",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "local -n configured=\"$configured_name\"",
+  "replace": "local -n configured=CODE_QUALITY_CPP_FORMAT_EXTENSIONS",
+  "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
+  "why": "Shared fixtures retain configured extension isolation, all roots, caller arrays, guarded launchers and parent-shell address exports."
+ },
+ {
+  "id": "lib.code-quality-extension-roots",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  _code_quality_find_sources \"$@\"",
+  "replace": "  _code_quality_find_sources \"$1\"",
+  "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
+  "why": "Shared fixtures retain configured extension isolation, all roots, caller arrays, guarded launchers and parent-shell address exports."
+ },
+ {
+  "id": "lib.code-quality-extension-empty-root",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  shift 2\n  [[ $# -gt 0 ]] || return 0",
+  "replace": "  shift 2",
+  "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
+  "why": "Shared fixtures retain configured extension isolation, all roots, caller arrays, guarded launchers and parent-shell address exports."
+ },
+ {
+  "id": "lib.code-quality-extension-caller-array",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "local exts=(\"${configured[@]:-}\")",
+  "replace": "local -n exts=\"$configured_name\"",
+  "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
+  "why": "Shared fixtures retain configured extension isolation, all roots, caller arrays, guarded launchers and parent-shell address exports."
+ },
+ {
+  "id": "lib.quality-cli-companion-required",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": " || { unset _CODE_QUALITY_SH_LOADED; return 1; }",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-quality-cli-companions.sh",
+  "why": "a copied quality library missing its CLI companion fails cold import and can retry after restoration"
+ },
+ {
+  "id": "lib.compile-db-missing-fails",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ ! -f \"${compile_db_path}\" ]]; then\n    err \"Missing ${compile_db_path}.",
+  "replace": "  if false; then\n    err \"Missing ${compile_db_path}.",
+  "test": "bash linux/scripts/tests/test-lib-compile-db.sh",
+  "why": "clang-tidy without a compilation database lints nothing and passes"
+ },
+ {
+  "id": "lib.compile-db-remaps-workspace",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if grep -qF \"${workspace}\" \"${compile_db_path}\"; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-lib-compile-db.sh",
+  "why": "a database written in the container names /workspace paths that do not exist on the host"
+ },
+ {
+  "id": "lib.compile-db-remaps-joined-options",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "local options='I|L|F|B|",
+  "replace": "local options='L|F|B|",
+  "test": "bash linux/scripts/tests/test-lib-compile-db.sh",
+  "why": "an -I/workspace/... left in a command string names a directory the host does not have, so clang-tidy reports missing headers"
+ },
+ {
+  "id": "lib.compile-db-remap-token-end",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "trail=\"([\\\"'\\\\[:space:]/:,]|\\$)\"",
+  "replace": "trail=\"()\"",
+  "test": "bash linux/scripts/tests/test-lib-compile-db.sh",
+  "why": "a path that merely starts with the workspace, such as /workspace2, is a different tree and must not move"
+ },
+ {
+  "id": "lib.compile-db-remap-neighbours",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": " -e 'ta' ",
+  "replace": " ",
+  "test": "bash linux/scripts/tests/test-lib-compile-db.sh",
+  "why": "two paths sharing one separator would leave the second as a container path"
+ },
+ {
+  "id": "lib.compile-db-remap-literal-workspace",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "from=\"$(printf '%s' \"$1\" | sed -E 's/[][\\\\.^$*+?(){}|#]/\\\\&/g')\"",
+  "replace": "from=\"$1\"",
+  "test": "bash linux/scripts/tests/test-lib-compile-db.sh",
+  "why": "a configured workspace is a path, not a pattern; a dot in it would rewrite other trees"
+ },
+ {
+  "id": "lib.compile-db-remap-literal-root",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "to=\"$(printf '%s' \"$2\" | sed -E 's/[\\\\&#]/\\\\&/g')\"",
+  "replace": "to=\"$2\"",
+  "test": "bash linux/scripts/tests/test-lib-compile-db.sh",
+  "why": "an & or # in the project root would corrupt every remapped path or break the sed program"
+ },
+ {
+  "id": "lib.compile-db-drops-absent-toolchain",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    if [[ -n \"${toolchain_probe}\" && -n \"${toolchain_prefix}\" && ! -d \"${toolchain_probe}\" ]]; then\n",
+  "replace": "    if false; then\n",
+  "test": "bash linux/scripts/tests/test-lib-compile-db.sh",
+  "why": "a --gcc-toolchain pointing at a container-only path makes clang fail every file on the host"
+ },
+ {
+  "id": "lib.compile-db-rpath-takes-its-separator",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "[[:space:]]?-Wl,-rpath,",
+  "replace": "-Wl,-rpath,",
+  "test": "bash linux/scripts/tests/test-lib-compile-db.sh",
+  "why": "dropping the rpath flag without its separator leaves a double space in the command"
+ },
+ {
+  "id": "lib.compile-db-cleanup-removes",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    rm -rf \"${CODE_QUALITY_COMPILE_DB_TEMP_DIR}\"\n    CODE_QUALITY_COMPILE_DB_TEMP_DIR=\"\"\n",
+  "replace": "    true\n    CODE_QUALITY_COMPILE_DB_TEMP_DIR=\"\"\n",
+  "test": "bash linux/scripts/tests/test-lib-compile-db.sh",
+  "why": "each lint run would leave its remapped database copy in TMPDIR"
+ },
+ {
+  "id": "lib.iwyu-skips-module-units",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "(module|import)[[:space:]]+[[:alnum:]_<\"]' \"${file}\" ||",
+  "replace": "(module)[[:space:]]+[[:alnum:]_<\"]' \"${file}\" ||",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "a unit that imports a module would reach IWYU, whose older clang cannot load the build's module files"
+ },
+ {
+  "id": "lib.iwyu-suggestions-stay-a-report",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ \"${errors}\" -gt 0 ]]; then",
+  "replace": "  if [[ \"${errors}\" -gt 0 || \"${changed}\" -gt 0 ]]; then",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "the owner chose a report first: include suggestions must not turn the static lane red"
+ },
+ {
+  "id": "lib.iwyu-unread-unit-is-red",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ \"${errors}\" -gt 0 ]]; then",
+  "replace": "  if [[ \"${errors}\" -gt 99 ]]; then",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "a unit IWYU could not parse was graded by nothing, and a green report over it would claim a check that never ran"
+ },
+ {
+  "why": "a missing or failed driver, or a unit absent from the compile DB, was graded by nothing and must not report green",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "id": "lib.iwyu-every-unit-is-read",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if [[ \"${units_read}\" -lt $# ]]; then",
+  "replace": "  if [[ \"${units_read}\" -lt 0 ]]; then"
+ },
+ {
+  "why": "one reported unit must not stand in for another one IWYU never read",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "id": "lib.iwyu-units-match-by-path",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "if [[ \"${path}\" == \"${unit}\" || \"${path}\" == */\"${unit}\" ]]; then",
+  "replace": "if [[ -n \"${path}\" ]]; then"
+ },
+ {
+  "why": "a strict caller aborts on the driver status, which counts suggestions in some releases",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "id": "lib.iwyu-driver-status-is-captured",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": ">\"${log}\" 2>&1 || status=$?",
+  "replace": ">\"${log}\" 2>&1"
+ },
+ {
+  "id": "lib.iwyu-fatal-error-is-red",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "grep -cE ': (fatal )?error:'",
+  "replace": "grep -cE ': error:'",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "IWYU writes 'fatal error:' for a missing header, and a planted one stayed green in BeschleunigerBallett"
+ },
+ {
+  "why": "grep -c exits 1 on a log without errors, which aborts a strict caller on the healthy path",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "id": "lib.iwyu-clean-log-is-not-an-abort",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "errors=\"$(grep -cE ': (fatal )?error:' \"${log}\" || true)\"",
+  "replace": "errors=\"$(grep -cE ': (fatal )?error:' \"${log}\")\""
+ },
+ {
+  "id": "lib.iwyu-reads-compiler-rt-headers",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "    resource_include=(-idirafter \"${resource_dir}/include\")",
+  "replace": "    resource_include=()",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "the distro IWYU lacks compiler-rt's sanitizer headers, so an ASan unit whose abseil includes them stops with a fatal error"
+ },
+ {
+  "id": "lib.iwyu-resource-include-needs-clang",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": "  if resource_dir=\"$(clang++ -print-resource-dir 2>/dev/null)\"; then",
+  "replace": "  resource_dir=\"$(clang++ -print-resource-dir 2>/dev/null)\"\n  if true; then",
+  "test": "bash linux/scripts/tests/test-code-quality-iwyu.sh",
+  "why": "a host without clang++ must not hand IWYU an include dir at the filesystem root"
+ },
+ {
+  "id": "lib.walks-skip-agent-worktrees",
+  "target": "linux/scripts/lib/code-quality.sh",
+  "find": " '*/.claude/worktrees/*'\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-code-quality-walk.sh",
+  "why": "an agent's git worktree under .claude/worktrees is another checkout; cmake-format graded its 11 files and failed the hub's preflight"
+ }
+]

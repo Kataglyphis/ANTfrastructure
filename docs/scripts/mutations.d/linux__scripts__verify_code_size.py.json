@@ -1,0 +1,314 @@
+[
+ {
+  "id": "code-size.file-verdict-discarded",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    rc |= check_counts(\"files\"",
+  "replace": "    rc |= 0 * check_counts(\"files\"",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "a file violation must fail, not just print"
+ },
+ {
+  "id": "code-size.longest-not-last",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "longest[(f, n)] = max(c, longest.get((f, n), 0))",
+  "replace": "longest[(f, n)] = c",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "a redefinition must not hide the offender"
+ },
+ {
+  "id": "code-size.python-ast",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "        if rel.endswith(\".py\"):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "python functions are in scope"
+ },
+ {
+  "id": "code-size.dockerfile-pass",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    for path, rel in _flat_scan(root, FLAT_SCAN, lambda fn: fn.startswith(\"Dockerfile\")):",
+  "replace": "    for path, rel in _flat_scan(root, FLAT_SCAN, lambda fn: False):",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "Dockerfiles are size-checked"
+ },
+ {
+  "id": "code-complexity.heredoc-skip",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    elif c == \"<\" and \"arith\" not in stack:",
+  "replace": "    elif False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "Python inside a heredoc must not count"
+ },
+ {
+  "id": "code-complexity.here-string",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "(?<!<)<<-?",
+  "replace": "<<-?",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "<<< is a here-string, not a heredoc that swallows the function"
+ },
+ {
+  "id": "code-complexity.quotes-blanked",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if c in QUOTE:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "'a || b' is text, not a path"
+ },
+ {
+  "id": "code-complexity.quote-state-per-line",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "        code, docs = strip_line(line, stack, comments)",
+  "replace": "        code, docs = strip_line(line, [], comments)",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a multi-line awk program is one string, not shell"
+ },
+ {
+  "id": "code-complexity.subst-in-quotes",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    elif top == \"dq\" and line.startswith(\"$(\", i):",
+  "replace": "    elif False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "the && inside \"$(a && b)\" is real code"
+ },
+ {
+  "id": "code-complexity.comments-dropped",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if c == \"#\" and (i == 0 or line[i - 1] in \" \\t;(|&\"):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "# a || b is a comment"
+ },
+ {
+  "id": "code-complexity.escaped-dq",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if top == \"dq\" and c == \"\\\\\":",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a \\\" inside \"...\" does not close the string"
+ },
+ {
+  "id": "code-complexity.escaped-code",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if c == \"\\\\\":",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a backslash-escaped quote in code does not open a string"
+ },
+ {
+  "id": "code-complexity.arith-dollar",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if line.startswith(\"$((\", i):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "$(( a << b )) is a shift, not a heredoc that swallows the rest"
+ },
+ {
+  "id": "code-complexity.arith-command",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t;(|&\"):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "(( a << b )) is a shift, not a heredoc that swallows the rest"
+ },
+ {
+  "id": "dead-functions.host-config-is-a-subject",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "SCAN = (\"linux/scripts\", \"linux/host-config\", \"docs/scripts\", \"linux/llm-stack\")",
+  "replace": "SCAN = (\"linux/scripts\", \"docs/scripts\", \"linux/llm-stack\")",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k basics",
+  "why": "operator tools under linux/host-config are scanned for definitions, not only for calls"
+ },
+ {
+  "id": "code-size.llm-stack-is-a-subject",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "SCAN = (\"linux/scripts\", \"linux/host-config\", \"docs/scripts\", \"linux/llm-stack\")",
+  "replace": "SCAN = (\"linux/scripts\", \"linux/host-config\", \"docs/scripts\")",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "EX1: linux/llm-stack was outside the scan set until 2026-09-07 -- 43 files and 19,874 lines invisible to every extent gate; dropping it again silently un-freezes 47 reviewed rows"
+ },
+ {
+  "id": "dead-functions.one-liner-is-a-definition",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "            if depth == 0:\n",
+  "replace": "            if depth == 0 and n > 1:\n",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k defs",
+  "why": "a one-line function on a file's last line was never yielded and could not be dead"
+ },
+ {
+  "id": "dead-functions.function-keyword",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "DEF = re.compile(\"^\" + DEF_HEAD)",
+  "replace": "DEF = re.compile(r\"^()([A-Za-z_][A-Za-z0-9_]*)\\(\\)\\s*\\{\")",
+  "test": "bash linux/scripts/tests/test-dead-functions.sh -k defs",
+  "why": "function name { is a definition too"
+ },
+ {
+  "id": "code-complexity.arith-after-space",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t;(|&\"):",
+  "replace": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \"\\t;(|&\"):",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "`((` after a space is arithmetic, so its << is not a heredoc"
+ },
+ {
+  "id": "code-complexity.arith-after-tab",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t;(|&\"):",
+  "replace": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" ;(|&\"):",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "`((` after a tab is arithmetic, so its << is not a heredoc"
+ },
+ {
+  "id": "code-complexity.arith-after-semicolon",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t;(|&\"):",
+  "replace": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t(|&\"):",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "`((` after a ; is arithmetic, so its << is not a heredoc"
+ },
+ {
+  "id": "code-complexity.arith-after-paren",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t;(|&\"):",
+  "replace": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t;|&\"):",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "`((` after a ( is arithmetic, so its << is not a heredoc"
+ },
+ {
+  "id": "code-complexity.arith-after-pipe",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t;(|&\"):",
+  "replace": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t;(&\"):",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "`((` after a | is arithmetic, so its << is not a heredoc"
+ },
+ {
+  "id": "code-complexity.arith-after-amp",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t;(|&\"):",
+  "replace": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t;(|\"):",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "`((` after an & is arithmetic, so its << is not a heredoc"
+ },
+ {
+  "id": "code-complexity.arith-line-start",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if line.startswith(\"((\", i) and (i == 0 or line[i - 1] in \" \\t;(|&\"):",
+  "replace": "    if line.startswith(\"((\", i) and (line[i - 1] in \" \\t;(|&\"):",
+  "test": "bash linux/scripts/tests/test-code-complexity.sh",
+  "why": "a line that starts with `((` has no delimiter before it, so its << would read as a heredoc"
+ },
+ {
+  "id": "code-size.extent-code-lines",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    code = code_lines(lines)",
+  "replace": "    code = lines",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "a function's extent is counted over stripped code, never over raw lines"
+ },
+ {
+  "id": "code-size.extent-comment-brace",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if c == \"#\" and (i == 0 or line[i - 1] in \" \\t;(|&\"):",
+  "replace": "    if c == \"#\" and (i == 0 or line[i - 1] in \"\\t;(|&\"):",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "an indented comment is still a comment: its } must not end the function -- generate_pkgconfig_file measured 5 lines instead of 37"
+ },
+ {
+  "id": "code-size.extent-single-quote",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "QUOTE = {\"'\": \"sq\", '\"': \"dq\"}",
+  "replace": "QUOTE = {'\"': \"dq\"}",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "a } inside '...' is text, not a block end"
+ },
+ {
+  "id": "code-size.extent-double-quote",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "QUOTE = {\"'\": \"sq\", '\"': \"dq\"}",
+  "replace": "QUOTE = {\"'\": \"sq\"}",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "a } inside \"...\" is text, not a block end"
+ },
+ {
+  "id": "code-size.extent-heredoc-body",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "        if pending:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "a heredoc body is data: its braces and its definition heads are not code"
+ },
+ {
+  "id": "code-size.extent-def-in-heredoc",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    for i, line in enumerate(code):",
+  "replace": "    for i, line in enumerate(lines):",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "a definition head must be found on the stripped line, or heredoc fixture text reads as 29 phantom functions"
+ },
+ {
+  "id": "code-size.fn-allow-keys-declared",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "load_counts(fn_allow, 2, FN_FMT), LIMIT",
+  "replace": "load_counts(fn_allow), LIMIT",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "function-size.allow has two key columns; without the declaration a | in the reason shifts the count"
+ },
+ {
+  "id": "code-size.file-allow-keys-declared",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "load_counts(file_allow, 1, FILE_FMT), FILE_LIMIT",
+  "replace": "load_counts(file_allow), FILE_LIMIT",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "file-size.allow has one key column; same rule, and its reasons already carry a docs anchor"
+ },
+ {
+  "id": "code-size.root-argument-is-the-tree",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "        root = gate_scope.resolve_root(args.root, ROOT)",
+  "replace": "        root = os.path.abspath(ROOT)",
+  "test": "bash linux/scripts/tests/test-code-size.sh",
+  "why": "the argument is the only thing that puts a consumer's tree in front of this gate; ignoring it grades ANTfrastructure -- which is clean and frozen -- and reports that verdict as the consumer's, which is a green run over a tree nobody looked at"
+ },
+ {
+  "id": "code-size.json-drops-a-count",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "              \"oversized_functions\": sum(c > LIMIT for c in longest.values()),",
+  "replace": "              \"oversized_functions\": sum(c > LIMIT for c in longest.values()) - 1,",
+  "test": "bash linux/scripts/tests/test-scanner-json.sh -k SizeJson",
+  "why": "the JSON total must equal the oversized-function count the text verdict prints"
+ },
+ {
+  "id": "code-size.json-leaves-text-alone",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "    if args.json:\n        totals, per_file = _size_counts(longest, file_lengths)",
+  "replace": "    if args.json:\n        print(f\"json: {args.json}\")\n        totals, per_file = _size_counts(longest, file_lengths)",
+  "test": "bash linux/scripts/tests/test-scanner-json.sh -k SizeJson",
+  "why": "--json must leave stdout, stderr and the exit status byte-identical"
+ },
+ {
+  "id": "code-size.extra-never-fatal",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "                              **sections)\n    return rc\n",
+  "replace": "                              **sections)\n    return rc or int(extra is not None)\n",
+  "test": "bash linux/scripts/tests/test-scanner-json.sh -k SizeJson",
+  "why": "report-only Rust, Dart and C/C++ units must never change the exit status"
+ },
+ {
+  "id": "code-size.extra-language-test-bodies-left-out",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "        over += len(big) - len(test_bodies)",
+  "replace": "        over += len(big)",
+  "test": "bash linux/scripts/tests/test-quality-report.sh",
+  "why": "the graded total leaves Dart test main() bodies out, or an added test reads as a regression"
+ },
+ {
+  "id": "code-size.shell-comment-not-collected",
+  "target": "linux/scripts/verify_code_size.py",
+  "find": "                comments.append(line[start:])",
+  "replace": "                comments.append(\"\")",
+  "test": "bash linux/scripts/tests/test-quality-report.sh -k test_only_code_and_comments_count_as_suppressions",
+  "why": "the kept shell view must carry the comment text"
+ }
+]

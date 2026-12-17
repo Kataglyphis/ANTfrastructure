@@ -1,0 +1,10 @@
+[
+ {
+  "id": "linker-select.meson-rust-ld-lld-link",
+  "target": "windows/scripts/modules/WindowsMeson.Common.psm1",
+  "find": " \"rust_ld = 'lld-link'\",",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SharedOperations.Tests.ps1 -ResultFile logs/test-results/shared-operations-mutation.json",
+  "why": "meson links gst-ptp-helper for an -msvc target with the link.exe of a bare cl it finds itself."
+ }
+]

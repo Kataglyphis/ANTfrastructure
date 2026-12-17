@@ -1,0 +1,82 @@
+[
+ {
+  "id": "docs-site.hub-docs-never-pypi-in-ci",
+  "target": "linux/scripts/build-docs.sh",
+  "find": "  elif [ \"${CI:-}\" = true ]; then\n    err \"no ${IMAGE_VENV}: the docs build in the family image (build-docs.yml), never from PyPI in CI\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-build-docs.sh",
+  "why": "a CI-side download of the Sphinx stack is what the everything-in-the-image rule forbids"
+ },
+ {
+  "id": "docs-site.hub-docs-image-first",
+  "target": "linux/scripts/build-docs.sh",
+  "find": "  if [ -d \"${IMAGE_VENV}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-build-docs.sh",
+  "why": "in the image the stack is already there; going to PyPI anyway downloads 35 packages per build"
+ },
+ {
+  "id": "docs-site.hub-docs-version-checked",
+  "target": "linux/scripts/build-docs.sh",
+  "find": "    if not req.specifier.contains(have, prereleases=True):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-build-docs.sh",
+  "why": "an image whose Sphinx is older than the theme needs would fail deep inside sphinx-build, not by name"
+ },
+ {
+  "id": "docs-site.hub-docs-extras-skipped",
+  "target": "linux/scripts/build-docs.sh",
+  "find": "    if req.marker is not None and not req.marker.evaluate({\"extra\": \"\"}):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-build-docs.sh",
+  "why": "a requirement only an extra asks for is no requirement of the build"
+ },
+ {
+  "id": "docs-site.hub-docs-workstation-locked",
+  "target": "linux/scripts/build-docs.sh",
+  "find": "    UV_PROJECT_ENVIRONMENT=\"${VENV_DIR}\" uv sync --project \"${REPO_ROOT}/docs\" --locked",
+  "replace": "    UV_PROJECT_ENVIRONMENT=\"${VENV_DIR}\" uv sync --project \"${REPO_ROOT}/docs\"",
+  "test": "bash linux/scripts/tests/test-build-docs.sh",
+  "why": "a workstation build must fail if its docs lock no longer matches the project instead of re-resolving dependencies"
+ },
+ {
+  "id": "docs-site.hub-docs-project-scoped",
+  "target": "linux/scripts/build-docs.sh",
+  "find": "    UV_PROJECT_ENVIRONMENT=\"${VENV_DIR}\" uv sync --project \"${REPO_ROOT}/docs\" --locked",
+  "replace": "    UV_PROJECT_ENVIRONMENT=\"${VENV_DIR}\" uv sync --project \"${REPO_ROOT}\" --locked",
+  "test": "bash linux/scripts/tests/test-build-docs.sh",
+  "why": "the docs dependency project must not become a root project that changes other uv commands"
+ },
+ {
+  "id": "docs-site.hub-docs-lock-checked-offline",
+  "target": "linux/scripts/build-docs.sh",
+  "find": "  uv lock --project \"${REPO_ROOT}/docs\" --check --offline && return 0",
+  "replace": "  uv lock --project \"${REPO_ROOT}/docs\" --offline && return 0",
+  "test": "bash linux/scripts/tests/test-build-docs.sh",
+  "why": "the image build must reject a stale docs lock without fetching from PyPI"
+ },
+ {
+  "id": "lint-gates.uv-venv-python",
+  "target": "linux/scripts/build-docs.sh",
+  "find": "  uv venv --offline --quiet --python \"${python}\" \"${VENV_DIR}\"\n",
+  "replace": "  uv venv --offline --quiet \"${VENV_DIR}\"\n",
+  "test": "bash linux/scripts/tests/test-invocation-lints.sh",
+  "why": "a venv without --python seeds from whatever interpreter uv finds first"
+ },
+ {
+  "id": "docs-site.hub-docs-lock-version-drift-named",
+  "target": "linux/scripts/build-docs.sh",
+  "find": "  if [ \"${dynamic}\" = \"${locked}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-build-docs.sh",
+  "why": "a theme version the lock records differently reads as a missing setuptools, offline, and has been chased as one"
+ },
+ {
+  "id": "docs-site.build-docs-sphinx-jobs",
+  "target": "linux/scripts/build-docs.sh",
+  "find": " SPHINXOPTS=\"-j auto\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-build-docs.sh",
+  "why": "the hub's own site builds on every core"
+ }
+]

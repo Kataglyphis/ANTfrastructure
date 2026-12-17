@@ -1,0 +1,26 @@
+[
+ {
+  "id": "windows-lane.asset-mirror-hit-skips-its-hash",
+  "target": "windows/scripts/modules/WindowsInstaller.Common.psm1",
+  "find": "if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ieq $Sha256) {",
+  "replace": "if ($true) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "a mirror object with other bytes is used as a hit"
+ },
+ {
+  "id": "windows-lane.pinned-asset-upstream-unhashed",
+  "target": "windows/scripts/modules/WindowsInstaller.Common.psm1",
+  "find": "    Assert-FileSha256 -Path $Destination -Expected $Sha256 -Label ([IO.Path]::GetFileName($Destination))\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "an upstream download that is not the pinned bytes installs"
+ },
+ {
+  "id": "windows-lane.asset-mirror-miss-line-drifts",
+  "target": "windows/scripts/modules/WindowsInstaller.Common.psm1",
+  "find": "Write-Host \"asset-mirror| miss $($Sha256.ToLowerInvariant()) $Url file\"",
+  "replace": "Write-Host \"asset-mirror| miss $Url $($Sha256.ToLowerInvariant()) file\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "the miss line no longer has the shape fill-asset-mirror.sh reads, so a miss is never filled"
+ }
+]

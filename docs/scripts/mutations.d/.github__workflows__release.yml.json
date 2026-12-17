@@ -1,0 +1,18 @@
+[
+ {
+  "id": "release.hub-docs-after-version",
+  "target": ".github/workflows/release.yml",
+  "find": "    needs: version\n",
+  "replace": "    needs: []\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a push to main without a new version would still publish the site before the check stops it"
+ },
+ {
+  "id": "release.hub-source-only",
+  "target": ".github/workflows/release.yml",
+  "find": "      source-only: true\n",
+  "replace": "      source-only: false\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "the hub uploads no files, so the publish job would fail on an empty release"
+ }
+]

@@ -1,0 +1,50 @@
+[
+ {
+  "id": "python.static-analysis-verdict-is-raised",
+  "target": "linux/scripts/02-toolchain/python/ci_static_analysis.sh",
+  "find": "# The verdict, once, and after the teardown above so a failing gate still cleans up.\nassert_gates",
+  "replace": "# The verdict, once, and after the teardown above so a failing gate still cleans up.\ntrue",
+  "test": "bash linux/scripts/tests/test-python-static-analysis.sh",
+  "why": "run_gate RECORDS a failing analyser and returns 0; assert_gates is the only place that becomes an exit code, so without it the lane is green whatever the six find -- the state this driver was in until 2026-09-08"
+ },
+ {
+  "id": "python.static-analysis-tool-failure-is-not-swallowed",
+  "target": "linux/scripts/02-toolchain/python/ci_static_analysis.sh",
+  "find": "run_gate \"bandit\" uv_run bandit -r \"$PACKAGE_NAME\" ${EXTRA_PATHS[@]+\"${EXTRA_PATHS[@]}\"} -x \"$BANDIT_EXCLUDES\"",
+  "replace": "uv_run bandit -r \"$PACKAGE_NAME\" ${EXTRA_PATHS[@]+\"${EXTRA_PATHS[@]}\"} -x \"$BANDIT_EXCLUDES\" 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-python-static-analysis.sh",
+  "why": "the old per-tool `2>/dev/null || true` is the exact suppression this batch removed: the findings reach no log and the verdict reaches no exit code, and the batch quietly grades five analysers while reporting six"
+ },
+ {
+  "id": "python.static-analysis-ruff-does-not-rewrite",
+  "target": "linux/scripts/02-toolchain/python/ci_static_analysis.sh",
+  "find": "run_gate \"ruff check\" uv_run ruff check --no-fix \"$PACKAGE_NAME\" tests docs/source/conf.py setup.py",
+  "replace": "run_gate \"ruff check\" uv_run ruff check --fix \"$PACKAGE_NAME\" tests docs/source/conf.py setup.py",
+  "test": "bash linux/scripts/tests/test-python-static-analysis.sh",
+  "why": "a gate judges the tree as COMMITTED: --fix repairs the working tree and then reports on the repaired copy, so the step can only ever be green and the finding surfaces in the next git status instead"
+ },
+ {
+  "id": "python.static-analysis-format-is-a-check",
+  "target": "linux/scripts/02-toolchain/python/ci_static_analysis.sh",
+  "find": "run_gate \"ruff format\" uv_run ruff format --check --diff \"$PACKAGE_NAME\" tests docs/source/conf.py setup.py",
+  "replace": "run_gate \"ruff format\" uv_run ruff format \"$PACKAGE_NAME\" tests docs/source/conf.py setup.py",
+  "test": "bash linux/scripts/tests/test-python-static-analysis.sh",
+  "why": "same argument for the formatter: a bare `ruff format` rewrites the files and exits 0, so formatting drift can never fail the lane -- --check --diff reports it instead"
+ },
+ {
+  "id": "python.static-analysis-bandit-takes-one-r",
+  "target": "linux/scripts/02-toolchain/python/ci_static_analysis.sh",
+  "find": "uv_run bandit -r \"$PACKAGE_NAME\" ${EXTRA_PATHS[@]+\"${EXTRA_PATHS[@]}\"}",
+  "replace": "uv_run bandit -r \"$PACKAGE_NAME\" ${EXTRA_PATHS[@]+\"-r\" \"${EXTRA_PATHS[@]}\"}",
+  "test": "bash linux/scripts/tests/test-python-static-analysis.sh",
+  "why": "one -r PER extra path is the bug this fixed: bandit's -r is store_true against a single nargs='*' positional, so argparse rejects the run with exit 2"
+ },
+ {
+  "id": "python.static-analysis-bandit-excludes-knob",
+  "target": "linux/scripts/02-toolchain/python/ci_static_analysis.sh",
+  "find": "BANDIT_EXCLUDES=\"${BANDIT_EXCLUDES:-tests,",
+  "replace": "BANDIT_EXCLUDES=\"${BANDIT_EXCLUDES_UNREAD:-tests,",
+  "test": "bash linux/scripts/tests/test-python-static-analysis.sh",
+  "why": "a knob the driver never reads is a knob a consumer sets and does not get; the default would still look right"
+ }
+]

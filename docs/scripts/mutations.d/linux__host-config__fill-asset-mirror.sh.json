@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.asset-mirror-fill-pinned-only",
+  "target": "linux/host-config/fill-asset-mirror.sh",
+  "find": "  if ! grep -qE -e \"^[A-Z0-9_]+=${sha}\\$\" \"${PIN_FILES[@]}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-asset-mirror.sh",
+  "why": "the fill script mirrors only digests versions.env or tool-pins.env pins, never what a log line names"
+ },
+ {
+  "id": "lib.asset-mirror-fill-idempotent",
+  "target": "linux/host-config/fill-asset-mirror.sh",
+  "find": "  if download_mirror_curl \"${FILE}\" -I -o /dev/null \"${obj}\" 2>/dev/null; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-asset-mirror.sh",
+  "why": "the fill script leaves a present object alone, so a rerun uploads nothing twice"
+ }
+]

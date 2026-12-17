@@ -1,0 +1,122 @@
+[
+ {
+  "id": "docs-site.publish-push-only",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "      && needs.await-green.outputs.superseded != 'true'\n      && needs.await-green.outputs.withheld != 'true'\n      && inputs.publish\n      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')\n      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-on-dispatch)\n      || (github.event_name == 'schedule' && inputs.publish-on-schedule))",
+  "replace": "      && needs.await-green.outputs.superseded != 'true'\n      && needs.await-green.outputs.withheld != 'true'\n      && inputs.publish\n      && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')\n      && (github.event_name != 'schedule')",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "a pull request, or an unasked dispatch, must never reach a live site"
+ },
+ {
+  "id": "docs-site.publish-never-cancelled",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "      cancel-in-progress: false",
+  "replace": "      cancel-in-progress: true",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "the FTP library deletes before it uploads, so a sync cancelled half-way leaves a site with holes"
+ },
+ {
+  "id": "docs-site.publish-no-tolerance",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "      - name: \ud83d\udcc2 Sync files to domain\n",
+  "replace": "      - name: \ud83d\udcc2 Sync files to domain\n        continue-on-error: true\n",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "a publish that may fail is a site that stops updating while the lane stays green"
+ },
+ {
+  "id": "docs-site.publish-hidden-files",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "          include-hidden-files: true\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "upload-artifact skips dotfiles by default, and the .htaccess would never reach the server"
+ },
+ {
+  "id": "docs-site.workflow-guides-reach-container",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "replace": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API ${{ inputs.container-args }}",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "plan reads DOCS_GUIDES on the runner, but the build runs in the container, where a missing -e builds a site without its guides"
+ },
+ {
+  "id": "docs-site.workflow-api-reaches-container",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "replace": "          extra-args: -e DOCS_COMMAND -e DOCS_BUILDER -e DOCS_GUIDES ${{ inputs.container-args }}",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "plan reads DOCS_API on the runner, but the build runs in the container, where a missing -e builds a markdown site without its API reference"
+ },
+ {
+  "id": "docs-site.workflow-clicks-the-toggles",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "          script: bash ${{ steps.plan.outputs.hub }}/linux/scripts/docs-site.sh build ${{ steps.plan.outputs.site-dir }}\n",
+  "replace": "          script: bash ${{ steps.plan.outputs.hub }}/linux/scripts/docs-site.sh build && bash ${{ steps.plan.outputs.hub }}/linux/scripts/docs-site.sh check ${{ steps.plan.outputs.site-dir }}\n",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k callers",
+  "why": "script is docker run's argv: a shell && ran the click check on the runner, with the runner's Chrome, not the image's"
+ },
+ {
+  "id": "docs-site.workflow-isolated-apps",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "          for app in ${apps[@]+\"${apps[@]}\"}; do args+=(--isolated-app \"${app}\"); done\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "an isolated-apps input that never reaches the stager publishes the app without its headers"
+ },
+ {
+  "id": "docs-site.live-after-publish",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "    needs: publish\n",
+  "replace": "    needs: site\n",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "before the upload the live check grades the previous publish, and a pull request's run would check a site it never changed"
+ },
+ {
+  "id": "docs-site.live-only-when-asked",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "    if: inputs.live-url != '' && inputs.isolated-apps != ''\n",
+  "replace": "    if: inputs.isolated-apps != ''\n",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "without a live-url the check has no address, and the job would fail every site that has apps"
+ },
+ {
+  "id": "docs-site.publish-not-withheld",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "      && needs.await-green.outputs.withheld != 'true'\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "a commit whose required lane did not run must leave the live site as it was"
+ },
+ {
+  "id": "docs-site.workflow-api-env",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "      DOCS_API: ${{ inputs.api }}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "plan validates and the build reads the api input only as this environment name"
+ },
+ {
+  "id": "docs-site.workflow-api-container",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "-e DOCS_BUILDER -e DOCS_API -e DOCS_GUIDES",
+  "replace": "-e DOCS_BUILDER -e DOCS_GUIDES",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "the build runs in the image, which sees only the names passed with -e"
+ },
+ {
+  "id": "docs-site.build-docs-await-schedule",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "AWAIT_EVENT: ${{ github.event_name == 'schedule' && 'schedule' || 'push' }}",
+  "replace": "AWAIT_EVENT: push",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "a scheduled run must wait on the commit's scheduled runs"
+ },
+ {
+  "id": "docs-site.build-docs-publish-on-schedule",
+  "target": ".github/workflows/build-docs.yml",
+  "find": "      || (github.event_name == 'schedule' && inputs.publish-on-schedule))\n    runs-on: ${{ inputs.runner }}\n    timeout-minutes: ${{ inputs.publish-timeout-minutes }}",
+  "replace": "      )\n    runs-on: ${{ inputs.runner }}\n    timeout-minutes: ${{ inputs.publish-timeout-minutes }}",
+  "test": "bash linux/scripts/tests/test-docs-site.sh",
+  "why": "without develop pushes the nightly run is the one that publishes develop's site"
+ }
+]

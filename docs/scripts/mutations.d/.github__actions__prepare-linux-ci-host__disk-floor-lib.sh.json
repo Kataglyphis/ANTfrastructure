@@ -1,0 +1,10 @@
+[
+ {
+  "id": "actions.disk-cleanup-unreadable",
+  "target": ".github/actions/prepare-linux-ci-host/disk-floor-lib.sh",
+  "find": "[ -n \"${free_gb}\" ] || { printf '::error::cannot read the free space of %s\\n' \"$1\" >&2; exit 1; }",
+  "replace": "[ -n \"${free_gb}\" ] || free_gb=999",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "an unreadable disk must not pass as plenty"
+ }
+]

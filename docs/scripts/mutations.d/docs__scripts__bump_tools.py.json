@@ -1,0 +1,106 @@
+[
+ {
+  "id": "lib.bump-uv-installer-pair",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "        extras[\"UV_INSTALL_SH_SHA256\"] = bv.asset_sha256(\"astral-sh/uv\", tag, \"uv-installer.sh\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "UV_VERSION moved without its installer digest makes every fresh uv install refuse"
+ },
+ {
+  "id": "lib.bump-flutter-commit-pair",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "        extras[\"FLUTTER_COMMIT\"] = rel[\"hash\"]\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "FLUTTER_VERSION moved without its commit makes every Windows Flutter install refuse"
+ },
+ {
+  "id": "lib.bump-android-ndk-stable-channel",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "        if '<channelRef ref=\"channel-0\"/>' in m.group(2)\n",
+  "replace": "        if m.group(2) is not None\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a beta on channel-1 must never become the NDK pin"
+ },
+ {
+  "id": "lib.bump-litecore-sha-pair",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "        extras[\"LITECORE_SHA256\"] = bv.sha256_of_url(_LITECORE_URL.format(v=v))\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a LiteCore bump without its sha is an unverified download that still looks pinned"
+ },
+ {
+  "id": "lib.bump-qnn-sdk-served",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "    if v != cur and not bv.artifact_exists(url):\n        raise RuntimeError(f\"QAIRT {v} is not served at {url}\")\n",
+  "replace": "    if v != cur and not bv.artifact_exists(url):\n        pass\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a version LiteRT names but the software center does not serve would pin a 404"
+ },
+ {
+  "id": "lib.bump-llvm-commit-follows-release",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "    return bv.ls_remote_tag_commit(\"llvm/llvm-project\", f\"llvmorg-{bv.read_env()['LLVM_RELEASE']}\"), {}",
+  "replace": "    return cur, {}",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "LLVM_COMMIT must move with the release Renovate wrote, or the source build checks out a stale commit."
+ },
+ {
+  "id": "lib.bump-tvm-commit-follows-ref",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "    return bv.ls_remote_tag_commit(\"apache/tvm\", bv.read_env()[\"TVM_REF\"]), {}",
+  "replace": "    return cur, {}",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "TVM_COMMIT must move with the TVM_REF tag Renovate wrote."
+ },
+ {
+  "id": "version-bump.binaryen-release-assets",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "        missing = [a for _, a in binaryen_assets(tag) if not bv.url_present(base + a, ranged_get=True)]\n",
+  "replace": "        missing = []\n",
+  "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
+  "why": "a binaryen tag without a release (version_134) must not win, or the digest lookup 404s and the sweep fails"
+ },
+ {
+  "id": "version-bump.litert-lm-only-404-moves-on",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "            if e.status != 404:\n                raise\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bump-litert-lm.sh",
+  "why": "an outage at a known LiteRT-LM location must propagate, not read as a file the tag stopped shipping"
+ },
+ {
+  "id": "version-bump.litert-lm-dawn-archive-guard",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "    if '\"https://github.com/google/dawn/archive/v%s.tar.gz\" % _DAWN_VERSION' not in bzl:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-bump-litert-lm.sh",
+  "why": "a LiteRT whose Dawn rule fetches elsewhere must fail the bump, never hash a guessed archive URL"
+ },
+ {
+  "id": "version-bump.litert-lm-dawn-source-pin-refreshed",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "    pins[\"LITERT_LM_DAWN_SOURCE_SHA256\"] = bv.sha256_of_url(litert_lm_dawn_source_url(workspace, litert_text))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bump-litert-lm.sh",
+  "why": "LITERT_LM_VERSION must drag the Dawn source sha256 with it, or the next tag's build refuses a Dawn archive the pin no longer names"
+ },
+ {
+  "id": "version-bump.approve-lifts-python-minor",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "minor = r\"\\d+\\.\\d+\" if bv.approved(\"PYTHON_VERSION\") else ",
+  "replace": "minor = ",
+  "test": "bash linux/scripts/tests/test-bump-approve.sh",
+  "why": "an approved CPython minor must be looked up, not only its patches"
+ },
+ {
+  "id": "version-bump.flutter-riscv64-held-note",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "    if key == \"FLUTTER_RISCV64_MAIN_COMMIT\" and latest.startswith(\"stable-\"):\n",
+  "replace": "    if key == \"FLUTTER_RISCV64_MAIN_COMMIT\" and latest.startswith(\"stable-\") and not latest:\n",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "the held main pin would outlive the stable release that holds riscv64, with no row saying so"
+ }
+]

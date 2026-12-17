@@ -1,0 +1,98 @@
+[
+ {
+  "id": "context-paths.missing-fails",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "    if broken:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "a source that is not in the context is a build that dies at checksum, before instruction one; counting it and returning 0 ships that build"
+ },
+ {
+  "id": "context-paths.copy-sources-checked",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "        for source in mount_sources(line) + copy_sources(line):",
+  "replace": "        for source in mount_sources(line):",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "COPY is how most of this tree reaches an image; skipping it leaves the majority of every Dockerfile ungraded"
+ },
+ {
+  "id": "context-paths.mount-sources-checked",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "        for source in mount_sources(line) + copy_sources(line):",
+  "replace": "        for source in copy_sources(line):",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "both live breakages were bind mounts, not COPYs -- a COPY-only gate would have caught neither"
+ },
+ {
+  "id": "context-paths.escape-directive-honoured",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "    joiner = escape_char(text)",
+  "replace": "    joiner = chr(92)",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "every Windows Dockerfile continues its lines with a backtick; reading them with the backslash default folds nothing and hides every source after line one"
+ },
+ {
+  "id": "context-paths.stage-copy-not-judged",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "    if any(t.lower().startswith(\"--from=\") for t in tokens):",
+  "replace": "    if any(t.lower().startswith(\"--never=\") for t in tokens):",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "a COPY --from= names a path in another stage; grading it against the host tree is a guaranteed false red, and a gate that is red on a healthy tree gets switched off"
+ },
+ {
+  "id": "context-paths.stage-mount-not-judged",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "        if \"from\" in fields:\n            continue",
+  "replace": "        if \"never\" in fields:\n            continue",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "the same for a bind mount that reads from a stage rather than from the context"
+ },
+ {
+  "id": "context-paths.vars-are-wildcards",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "VAR.sub(\"*\", source.replace(\"\\\\\", \"/\"))",
+  "replace": "source.replace(\"\\\\\", \"/\")",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "which value a build arg takes is not a static fact; treating ${VAR} literally makes every templated path a false red"
+ },
+ {
+  "id": "context-paths.context-is-per-dockerfile",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "    context = ROOT / CONTEXTS.get(rel, \".\")",
+  "replace": "    context = ROOT / next(iter(CONTEXTS.values()), \".\")",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "the context table is keyed by Dockerfile because Build-Buildkit passes a different -Context to one of them; an entry that leaked would grade every image against the wrong root"
+ },
+ {
+  "id": "context-paths.generated-is-per-dockerfile",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "    produced = GENERATED.get(rel, {})",
+  "replace": "    produced = {k: v for m in GENERATED.values() for k, v in m.items()}",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "a name a documented step produces for ONE image must not excuse the same name in another; that is how an allow row stops covering anything"
+ },
+ {
+  "id": "context-paths.untracked-not-graded",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "        if known is not None and rel not in known:\n            continue",
+  "replace": "        if False:\n            continue",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "a local external/ checkout has its own build contract; grading it buries the repo's own findings under ones nobody here can act on"
+ },
+ {
+  "id": "context-paths.no-dockerfiles-fails",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "        print(\"no Dockerfiles found\", file=sys.stderr)\n        return 1",
+  "replace": "        return 0",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "zero subjects is a broken checkout, and a gate that grades nothing must not report a clean sweep"
+ },
+ {
+  "id": "context-paths.external-floor-is-independent-of-git",
+  "target": "linux/scripts/verify_dockerfile_context_paths.py",
+  "find": "SKIP_DIRS = {\".git\", \"external\", \"out\", \"logs\", \"node_modules\", \"__pycache__\", \".venv\", \"third_party\"}",
+  "replace": "SKIP_DIRS = {\".git\", \"out\", \"logs\", \"node_modules\", \"__pycache__\", \".venv\", \"third_party\"}",
+  "test": "bash linux/scripts/tests/test-dockerfile-context-paths.sh",
+  "why": "git reports nothing in a checkout it refuses -- a mirror with no .git, a bind-mounted tree, dubious ownership -- and without the named floor the gate then grades somebody's external/ clone and buries this repo's own findings"
+ }
+]

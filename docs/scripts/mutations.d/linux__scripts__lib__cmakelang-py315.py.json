@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.cmakelang-py315-replaces-the-scanner",
+  "target": "linux/scripts/lib/cmakelang-py315.py",
+  "find": "text.replace(\"re.Scanner(\", \"_Py314Scanner(\") + COMPAT",
+  "replace": "text + COMPAT",
+  "test": "bash linux/scripts/tests/test-cmake-format.sh",
+  "why": "a marker without the swap reads as patched while 3.15 still refuses the lexer"
+ }
+]

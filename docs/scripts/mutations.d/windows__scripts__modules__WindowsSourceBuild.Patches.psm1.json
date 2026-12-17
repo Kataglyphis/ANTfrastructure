@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.ninja-msvc-only-wx",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Patches.psm1",
+  "find": ", '(?<=\\s)-WX(?=\\s)')",
+  "replace": ")",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.PatchQuiet.Tests.ps1 -ResultFile logs/code-quality/ninja-msvc-only-mutation.json",
+  "why": "without the -WX strip every unused-argument warning stops the ORT and QNN fork builds"
+ }
+]

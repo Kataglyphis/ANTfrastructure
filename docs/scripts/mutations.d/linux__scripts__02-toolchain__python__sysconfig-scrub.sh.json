@@ -1,0 +1,18 @@
+[
+ {
+  "id": "python.sysconfig-scrub-is-a-no-op",
+  "target": "linux/scripts/02-toolchain/python/sysconfig-scrub.sh",
+  "find": "sed -E -i -e",
+  "replace": "true -e",
+  "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
+  "why": "the scrub restores the compiler in the shipped sysconfig; without it every downstream C build inherits the cache launcher"
+ },
+ {
+  "id": "python.sysconfig-gate-recognises-no-launcher",
+  "target": "linux/scripts/02-toolchain/python/sysconfig-scrub.sh",
+  "find": "s?ccache([[:space:]",
+  "replace": "s?ccache(NEVER[[:space:]",
+  "test": "bash linux/scripts/tests/test-sysconfig-scrub.sh",
+  "why": "a gate that matches no launcher passes a leaked sysconfig; the text-file check must fail on a name alone"
+ }
+]

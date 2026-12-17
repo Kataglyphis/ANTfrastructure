@@ -1,0 +1,138 @@
+[
+ {
+  "id": "lib.warning-census-tidy-is-not-a-warning",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "if match and (tag is None or COMPILER_FLAG.match(tag)) else None",
+  "replace": "if match else None",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "a clang lane also runs clang-tidy, whose findings would fill the compiler's census with 352 non-warnings"
+ },
+ {
+  "id": "lib.warning-census-foreign-code",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "    if FOREIGN.search(path) or ABSOLUTE.match(path):",
+  "replace": "    if ABSOLUTE.match(path):",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "a vendored library's header warnings would count as the repository's own and bury its real count"
+ },
+ {
+  "id": "lib.warning-census-workspace-relative",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "    path = WORKSPACE.sub(\"\", path)",
+  "replace": "    path = path",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "a container build logs /workspace paths; without the strip every own warning reads as foreign and the count is 0"
+ },
+ {
+  "id": "lib.warning-census-growth-fails",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "        if now > was:",
+  "replace": "        if now > was + 99:",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "a new warning that does not fail the lane is the warning-as-error step the owner put after the ratchet, skipped"
+ },
+ {
+  "id": "lib.warning-census-drop-fails",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "        elif now < was:",
+  "replace": "        elif False:",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "a fixed warning left in the census lets a later one take its place unseen"
+ },
+ {
+  "id": "lib.warning-census-empty-build",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "        if not compiled:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "an incremental build that compiled nothing would pass as zero warnings and lower nothing"
+ },
+ {
+  "id": "lib.warning-census-clang-cl-lines",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "match = WARNING.search(line) or WARNING_CL.search(line) or WARNING_MSVC.search(line)",
+  "replace": "match = WARNING.search(line) or WARNING_MSVC.search(line)",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "clang-cl prints path(line,col):, so every Windows lane would read zero warnings and hold nothing"
+ },
+ {
+  "id": "lib.warning-census-clang-cl-compile-line",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "    r\"|[\\s\\\\/](?:clang-)?cl(?:\\.exe)? .*\\s[-/]c(?:\\s|$)\"",
+  "replace": "    r\"\"",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "a verbose Windows build logs each clang-cl command, not ninja's Building line, so its log would compile nothing"
+ },
+ {
+  "id": "lib.warning-census-normalises-paths",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "    path = posixpath.normpath(path)",
+  "replace": "    path = path",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "one header reached through ../ and directly would count twice, and a fixed one would leave its twin's row"
+ },
+ {
+  "id": "lib.warning-census-strips-colour",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "            line = ANSI.sub(\"\", raw)",
+  "replace": "            line = raw",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "a clang run on a terminal splits each warning with escape codes, and the census would read none of them"
+ },
+ {
+  "id": "lib.warning-census-drive-letter-is-foreign",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "ABSOLUTE = re.compile(r\"^(?:/|[A-Za-z]:/)\")",
+  "replace": "ABSOLUTE = re.compile(r\"^/\")",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "an MSVC STL or Windows SDK header under C:/Program Files would count as the repository's own"
+ },
+ {
+  "id": "lib.warning-census-windows-workspace",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "|[A-Za-z]:/ws(?:-mnt)?|",
+  "replace": "|",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "the family's Windows containers build in C:/ws, so without the strip every own warning there reads as foreign"
+ },
+ {
+  "id": "lib.warning-census-msvc-cl-lines",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "match = WARNING.search(line) or WARNING_CL.search(line) or WARNING_MSVC.search(line)",
+  "replace": "match = WARNING.search(line) or WARNING_CL.search(line)",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "MSVC cl prints warning C4244: and no -W flag, so a cl lane would read zero warnings and hold nothing"
+ },
+ {
+  "id": "lib.warning-census-msvc-analyze-is-not-a-warning",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "COMPILER_FLAG = re.compile(r\"-W|C[45]\\d{3}$\")",
+  "replace": "COMPILER_FLAG = re.compile(r\"-W|C\\d+$\")",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "/analyze's C6xxx and C26xxx are checks like clang-tidy's; counted, they would fill the compiler's census"
+ },
+ {
+  "id": "lib.warning-census-msvc-error-is-not-a-warning",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "WARNING_MSVC = re.compile(_PAREN + r\" warning (?P<tag>C\\d{4,5}):\")",
+  "replace": "WARNING_MSVC = re.compile(_PAREN + r\" \\w+ (?P<tag>C\\d{4,5}):\")",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "/sdl and /we turn a C4xxx warning into an error; counted, a failed build's errors would sit in the census"
+ },
+ {
+  "id": "lib.warning-census-msvc-compile-line",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "    r\"|[\\s\\\\/](?:clang-)?cl(?:\\.exe)? .*\\s[-/]c(?:\\s|$)\"",
+  "replace": "    r\"|[\\s\\\\/]clang-cl(?:\\.exe)? .*\\s[-/]c(?:\\s|$)\"",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "a verbose cl build logs each cl.exe command, not ninja's Building line, so its log would compile nothing"
+ },
+ {
+  "id": "lib.warning-census-sdk-path-is-foreign",
+  "target": "linux/scripts/verify_warning_census.py",
+  "find": "(?:[^:(]|\\((?!\\d))*?",
+  "replace": "[^:(]*?",
+  "test": "bash linux/scripts/tests/test-warning-census.sh",
+  "why": "the Windows SDK sits under C:/Program Files (x86); cut at (x86), its headers' warnings would count as own"
+ }
+]

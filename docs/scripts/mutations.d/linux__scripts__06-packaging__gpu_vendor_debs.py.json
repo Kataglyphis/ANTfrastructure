@@ -1,0 +1,50 @@
+[
+ {
+  "id": "gpu-runtime.provenance-installed-vendor-only",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "if status == \"installed\" and (",
+  "replace": "if (",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a removed package's leftover row is not something the image ships"
+ },
+ {
+  "id": "gpu-runtime.debs-missing-hash-accepted",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "    if missing:\n        raise DebError(",
+  "replace": "    if False:\n        raise DebError(",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "a vendor package whose .deb no index or staged file names would ship without its provenance (CON203/CON204)"
+ },
+ {
+  "id": "gpu-runtime.debs-index-conflict-accepted",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "    if len(found) > 1:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "two repositories serving different bytes under one version leave the installed .deb unknown"
+ },
+ {
+  "id": "gpu-runtime.debs-staged-file-ignored",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "        if not sha and key in staged:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the TensorRT local-repo package is dpkg-installed from a staged file no index lists"
+ },
+ {
+  "id": "gpu-runtime.debs-other-version-accepted",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "        if fields.get(\"Package\") == package and fields.get(\"Version\") == version and \"SHA256\" in fields:\n",
+  "replace": "        if \"SHA256\" in fields:\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "only the paragraph of the installed version names the installed .deb"
+ },
+ {
+  "id": "gpu-runtime.provenance-deb-record-optional",
+  "target": "linux/scripts/06-packaging/gpu_vendor_debs.py",
+  "find": "    if not path.is_file():\n        raise DebError(",
+  "replace": "    if False:\n        raise DebError(",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "an artifact from a GPU stage that never ran the recorder must fail, not read as an empty record"
+ }
+]

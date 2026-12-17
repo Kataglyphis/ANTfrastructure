@@ -1,0 +1,250 @@
+[
+ {
+  "id": "sccache.runtime-ccache-dir-in-workspace",
+  "target": "linux/Dockerfile.package",
+  "find": "CCACHE_DIR=/var/cache/ccache",
+  "replace": "CCACHE_DIR=/workspace/.ccache",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the shipped image must not write ccache into the consumer's bind-mounted checkout, where it pollutes the working tree and makes flatpak-builder abort on a non-ext4 mount"
+ },
+ {
+  "id": "sccache.runtime-sccache-dir-in-workspace",
+  "target": "linux/Dockerfile.package",
+  "find": "SCCACHE_DIR=/var/cache/sccache",
+  "replace": "SCCACHE_DIR=/workspace/.sccache",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "sccache inherited the wrong prefix from the line above it once already; the pin must catch it on either variable"
+ },
+ {
+  "id": "rust.copy-chown",
+  "target": "linux/Dockerfile.package",
+  "find": "COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /usr/local/rustup /usr/local/rustup",
+  "replace": "COPY --link --from=artifact-source /usr/local/rustup /usr/local/rustup",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "the shipped 2026-09-04 shape: a root-owned /usr/local/rustup, where uid 1001's rustup dies on 'could not create temp file /usr/local/rustup/tmp/...: Permission denied' and Corrosion/cargokit/flutter_rust_bridge_codegen cannot run at all"
+ },
+ {
+  "id": "packaging.vulkan-prune-runs-before-the-copy",
+  "target": "linux/Dockerfile.package",
+  "find": "    bash /tmp/prune-vulkan-host-sdk.sh \"${TARGET_ARCH:-${TARGETARCH}}\"",
+  "replace": "    true",
+  "test": "bash linux/scripts/tests/test-vulkan-host-sdk-prune.sh",
+  "why": "a perfect prune script that no stage runs saves nothing; the suite pins that Dockerfile.package invokes it in artifact-source and at a line BEFORE the /opt/vulkan COPY, since after the COPY the bytes are already a layer"
+ },
+ {
+  "id": "ort-chain.genai-no-image-copy",
+  "target": "linux/Dockerfile.package",
+  "find": "COPY --chmod=755 linux/scripts/03-media/runtime/ /opt/scripts/03-media/final/\n",
+  "replace": "COPY --chmod=755 linux/scripts/03-media/runtime/ /opt/scripts/03-media/final/\nCOPY --chmod=755 linux/scripts/03-media/verify-genai-ort.sh /opt/scripts/03-media/final/verify-genai-ort.sh\n",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "a per-file COPY ships the build-only gate in the package image"
+ },
+ {
+  "id": "rust.web-lane-package-artifact-mount",
+  "target": "linux/Dockerfile.package",
+  "find": "    --mount=type=bind,from=web-lane-tools-src,source=/opt/web-lane-tools,target=/tmp/wlt/artifact,ro \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "without the artifact mount the package stage never sees the cross build and silently compiles under QEMU"
+ },
+ {
+  "id": "deepstream.new-nvstreammux-env",
+  "target": "linux/Dockerfile.package",
+  "find": "ENV USE_NEW_NVSTREAMMUX=${DS_NEW_MUX/true/yes}",
+  "replace": "ENV USE_NEW_NVSTREAMMUX=",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "NVIDIA's prebuilt legacy nvstreammux reads GstMapInfo.data after gst_buffer_unmap(); GStreamer >= 1.28 clears it and every batch fails"
+ },
+ {
+  "id": "lavapipe-width.package-env",
+  "target": "linux/Dockerfile.package",
+  "find": "ENV LP_NATIVE_VECTOR_WIDTH=256\n",
+  "replace": "ENV LP_NATIVE_VECTOR_WIDTH=128\n",
+  "test": "bash linux/scripts/tests/test-lavapipe-vector-width.sh",
+  "why": "128-bit NEON/RVV gives lavapipe 4-lane subgroups and its BVH sort SEGVs"
+ },
+ {
+  "id": "chrome-emulator.package-env-riscv64",
+  "target": "linux/Dockerfile.package",
+  "find": "ARG CHROME_ON=${CHROME_ARCH/riscv64/}",
+  "replace": "ARG CHROME_ON=${CHROME_ARCH}",
+  "test": "bash linux/scripts/tests/test-chrome-and-emulator.sh",
+  "why": "riscv64 would advertise a CHROME_EXECUTABLE that does not exist"
+ },
+ {
+  "id": "packaging.host-payload-runs-before-the-copies",
+  "target": "linux/Dockerfile.package",
+  "find": "    HOST_PAYLOAD=\"${HOST_PAYLOAD}\" bash /tmp/prune-host-payload.sh \"${TARGET_ARCH:-${TARGETARCH}}\"",
+  "replace": "    true",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "a prune that no stage runs saves nothing; it must run in artifact-source before the four COPYs, since after them the 3.4 GB are already layers of every arm64 and riscv64 image"
+ },
+ {
+  "id": "rocm-stack.wrapper-roots",
+  "target": "linux/Dockerfile.package",
+  "find": "ENV ROCM_PATH=${ROCM_ON:+/opt/rocm} \\",
+  "replace": "ENV ROCM_PATH= \\",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "without ROCM_PATH the published hipcc could not link a HIP program"
+ },
+ {
+  "id": "lib.media-payload-copy-companion",
+  "target": "linux/Dockerfile.package",
+  "find": "linux/scripts/06-packaging/media-payloads.sh linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "replace": "linux/scripts/06-packaging/gpu-runtime-provenance.py",
+  "test": "bash linux/scripts/tests/test-media-payload-inventory.sh",
+  "why": "the isolated payload copier must ship the shared inventory it sources"
+ },
+ {
+  "id": "lib.media-payload-validator-companion",
+  "target": "linux/Dockerfile.package",
+  "find": "COPY --chmod=755 linux/scripts/06-packaging/validate-compilers.sh linux/scripts/06-packaging/media-payloads.sh /opt/scripts/packaging/",
+  "replace": "COPY --chmod=755 linux/scripts/06-packaging/validate-compilers.sh /opt/scripts/packaging/",
+  "test": "bash linux/scripts/tests/test-media-payload-inventory.sh",
+  "why": "the final compiler validator needs its inventory beside the script"
+ },
+ {
+  "id": "lib.media-payload-artifact-bind",
+  "target": "linux/Dockerfile.package",
+  "find": " --mount=type=bind,source=linux/scripts/06-packaging/media-payloads.sh,target=/tmp/media-payloads.sh,ro",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-media-payload-inventory.sh",
+  "why": "the artifact-source compiler check must carry the new inventory in its narrow bind closure"
+ },
+ {
+  "id": "lib.log-fallback-package-copy",
+  "target": "linux/Dockerfile.package",
+  "find": "linux/scripts/lib/log-bootstrap.sh /tmp/",
+  "replace": "/tmp/",
+  "test": "bash linux/scripts/tests/test-media-payload-inventory.sh",
+  "why": "The isolated payload entrypoint COPY carries the registrar alongside its inventory."
+ },
+ {
+  "id": "lib.toolchain-downloads-package-bootstrap",
+  "target": "linux/Dockerfile.package",
+  "find": "COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-toolchain/bootstrap.sh linux/scripts/02-toolchain/bootstrap-import.sh /opt/scripts/",
+  "replace": "COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-toolchain/bootstrap-import.sh /opt/scripts/",
+  "test": "bash linux/scripts/tests/test-toolchain-download-loader.sh",
+  "why": "The package stage also refreshes the canonical bootstrap beside its flattened Android installer."
+ },
+ {
+  "id": "lib.raw-pin-package-initializer-copy",
+  "target": "linux/Dockerfile.package",
+  "find": "COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-toolchain/bootstrap.sh linux/scripts/02-toolchain/bootstrap-import.sh /opt/scripts/\n",
+  "replace": "COPY --chmod=755 linux/scripts/02-toolchain/android-sdk.sh linux/scripts/02-toolchain/bootstrap.sh /opt/scripts/\n",
+  "test": "bash linux/scripts/tests/test-toolchain-download-loader.sh",
+  "why": "The flattened Android SDK entry must carry its canonical initializer beside bootstrap.sh."
+ },
+ {
+  "id": "lib.sudo-policy-package-whole-core",
+  "target": "linux/Dockerfile.package",
+  "find": "COPY linux/scripts/01-core/ /opt/scripts/core/\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-sudo-policy-closures.sh",
+  "why": "Existing whole-core copies carry the new companion without widening any build closure."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-copy-build",
+  "target": "linux/Dockerfile.package",
+  "find": "COPY --chmod=755 linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py /opt/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "The shipped proof module must retain its required source APIs in the package layout."
+ },
+ {
+  "id": "ort-census.webgpu-delivery-copy-elf",
+  "target": "linux/Dockerfile.package",
+  "find": "COPY --chmod=644 linux/scripts/06-packaging/python-app-deb-depends.py linux/scripts/06-packaging/python_app_deb_symbols.py /opt/scripts/06-packaging/\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-delivery.sh",
+  "why": "The shipped proof module must retain its required source APIs in the package layout."
+ },
+ {
+  "id": "intel-gpu.openvino-package-env",
+  "target": "linux/Dockerfile.package",
+  "find": "ENV ORT_OPENVINO_EP_ROOT=${OV_ON:+/usr/local/lib/onnxruntime-ep-openvino}",
+  "replace": "ENV ORT_OPENVINO_EP_ROOT=",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "consumers register the plugin through this variable"
+ },
+ {
+  "id": "lib.mgx-image-runtime-home",
+  "target": "linux/Dockerfile.package",
+  "find": "MIGRAPHX_HOME=${ROCM_ON:+/opt/rocm/migraphx}",
+  "replace": "MIGRAPHX_HOME=${ROCM_ON:+/opt/rocm}",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-runtime-path",
+  "target": "linux/Dockerfile.package",
+  "find": "${ROCM_ON:+/opt/rocm/migraphx/bin:}",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-runtime-pkg-config",
+  "target": "linux/Dockerfile.package",
+  "find": "${ROCM_ON:+/opt/rocm/migraphx/lib/pkgconfig:/opt/rocm/migraphx/lib64/pkgconfig:}",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-runtime-python",
+  "target": "linux/Dockerfile.package",
+  "find": "${ROCM_ON:+/opt/rocm/migraphx/lib:}",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-runtime-cmake",
+  "target": "linux/Dockerfile.package",
+  "find": "${ROCM_ON:+/opt/rocm/migraphx:}",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.mgx-image-runtime-loader",
+  "target": "linux/Dockerfile.package",
+  "find": "${ROCM_ON:+/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64}",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Normal AMD source-image integration retains complete stack,selected Python pin,fresh per-file closure,caches,source-first environments and raw RUN failures; controls do not prove installed vendor binaries,complete licences,real loader ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "probe.llvm-loader-package-companion",
+  "target": "linux/Dockerfile.package",
+  "find": "linux/scripts/06-packaging/copy-media-payloads.sh linux/scripts/06-packaging/llvm-loader-path.sh",
+  "replace": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "test": "bash linux/scripts/tests/test-llvm-loader-path.sh",
+  "why": "The isolated package payload entry imports the same shared publisher."
+ },
+ {
+  "id": "lib.mgx-install-runtime-private-environment",
+  "target": "linux/Dockerfile.package",
+  "find": "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib/migraphx/lib:/opt/rocm/migraphx/lib64}",
+  "replace": "/opt/rocm/migraphx/lib:/opt/rocm/migraphx/lib64}",
+  "test": "python3 linux/scripts/tests/migraphx_image_tests.py",
+  "why": "Exact CMake repeats and private-layout bindings need executable positive and negative controls; fixtures do not prove an image, complete licences or GPU inference."
+ },
+ {
+  "id": "flet-build.package-copies-sdk-from-artifact-source",
+  "target": "linux/Dockerfile.package",
+  "find": "--from=artifact-source /opt/flutter /opt/flutter",
+  "replace": "--from=flutter-engine-none /opt/flutter /opt/flutter",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "riscv64's SDK reaches the package through artifact-source, which its media stage builds FROM flutter; an empty source ships none"
+ },
+ {
+  "id": "gpu-runtime.provenance-copy-companion",
+  "target": "linux/Dockerfile.package",
+  "find": "linux/scripts/06-packaging/gpu-runtime-provenance.py linux/scripts/06-packaging/gpu_vendor_debs.py linux/scripts/lib/log-bootstrap.sh /tmp/",
+  "replace": "linux/scripts/06-packaging/gpu-runtime-provenance.py linux/scripts/lib/log-bootstrap.sh /tmp/",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the payload copier runs the generator, and the generator imports the deb reader, so the package stage ships both beside it"
+ }
+]

@@ -6,12 +6,8 @@ source "${TESTS_DIR}/test-harness.sh"
 library="${1:-${TESTS_DIR}/../lib-ordered-jobs.sh}"
 work="$(mktemp -d)"
 _ordered_cleanup_session() {
-  local session="$1" group
-  for group in $(ps -eo sid=,pgid= | awk -v owner="$session" '$1 == owner {print $2}' | sort -u); do
-    kill -TERM -- "-$group" 2>/dev/null || true
-    kill -KILL -- "-$group" 2>/dev/null || true
-  done
-  wait "$session" 2>/dev/null || true
+  t_kill_sessions "$1"
+  wait "$1" 2>/dev/null || true
 }
 _ordered_cleanup() {
   local file

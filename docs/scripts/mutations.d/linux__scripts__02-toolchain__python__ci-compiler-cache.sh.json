@@ -1,0 +1,186 @@
+[
+ {
+  "id": "python.compile-cache.command-required",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "[[ $# -gt 0 ]]",
+  "replace": "[[ $# -ge 0 ]]",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "A missing build command must refuse, not report a successful empty scope."
+ },
+ {
+  "id": "python.compile-cache.mode-validation",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "*) printf 'PYTHON_BUILD_COMPILER_CACHE must be on or off\\n' >&2; return 2 ;;",
+  "replace": "*) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "Unknown cache modes must not silently succeed."
+ },
+ {
+  "id": "python.compile-cache.explicit-compilers",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "[[ -n ${CC:-} && -n ${CXX:-} ]]",
+  "replace": "[[ 1 == 1 ]]",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "Missing compiler configuration must report the explicit prerequisite before lookup."
+ },
+ {
+  "id": "python.compile-cache.single-executables",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "type -P -- \"$CC\" >/dev/null && type -P -- \"$CXX\" >/dev/null",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "Cache mode refuses multiword compiler commands and missing executable files."
+ },
+ {
+  "id": "python.compile-cache.source-raw-failure",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "source \"${_PYTHON_CI_CACHE_CORE}/common.sh\" || return $?",
+  "replace": "source \"${_PYTHON_CI_CACHE_CORE}/common.sh\"",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "A failing required core import retains its raw status."
+ },
+ {
+  "id": "python.compile-cache.required-api",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "declare -F compiler_cache_launcher_env >/dev/null && declare -F compiler_cache_launcher >/dev/null || {",
+  "replace": "true || {",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "The imported core must export both required cache APIs."
+ },
+ {
+  "id": "python.compile-cache.published-environment",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "  compiler_cache_launcher_env || return $?\n",
+  "replace": "  (compiler_cache_launcher_env) || return $?\n",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "The cache server address and other setup state must publish in the calling shell."
+ },
+ {
+  "id": "python.compile-cache.environment-raw-failure",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "  compiler_cache_launcher_env || return $?\n",
+  "replace": "  compiler_cache_launcher_env || true\n",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "A failed cache environment setup must retain its raw status."
+ },
+ {
+  "id": "python.compile-cache.prepare-parent-scope",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "  python_ci_cache_prepare || return $?",
+  "replace": "  (python_ci_cache_prepare) || return $?",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "Required cache preparation must retain caller-visible setup state."
+ },
+ {
+  "id": "python.compile-cache.prepare-raw-failure",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "  python_ci_cache_prepare || return $?",
+  "replace": "  python_ci_cache_prepare",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "A refused preparation must not continue to a later unrelated verdict."
+ },
+ {
+  "id": "python.compile-cache.resolver-raw-failure",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "_py_ci_cache_launcher=\"$(compiler_cache_launcher)\" || return $?",
+  "replace": "_py_ci_cache_launcher=\"$(compiler_cache_launcher)\"",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "A failed canonical cache resolver must preserve its actual status."
+ },
+ {
+  "id": "python.compile-cache.launcher-executable",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "[[ -n \"${_py_ci_cache_launcher}\" ]] && type -P -- \"${_py_ci_cache_launcher}\" >/dev/null",
+  "replace": "[[ -n \"${_py_ci_cache_launcher}\" ]]",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "A nonexistent selected launcher cannot reach a purported cached build."
+ },
+ {
+  "id": "python.compile-cache.c-quoting",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "  _py_ci_cache_cc=\"$(python3 -c 'import shlex, sys; print(shlex.join(sys.argv[1:]))' \"${_py_ci_cache_launcher}\" \"$CC\")\" || return $?",
+  "replace": "  _py_ci_cache_cc=\"${_py_ci_cache_launcher} ${CC}\"",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "Compiler and launcher paths retain spaces and apostrophes as distinct argv entries."
+ },
+ {
+  "id": "python.compile-cache.cxx-quoting",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "  _py_ci_cache_cxx=\"$(python3 -c 'import shlex, sys; print(shlex.join(sys.argv[1:]))' \"${_py_ci_cache_launcher}\" \"$CXX\")\" || return $?",
+  "replace": "  _py_ci_cache_cxx=\"${_py_ci_cache_launcher} ${CXX}\"",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "Compiler and launcher paths retain spaces and apostrophes as distinct argv entries."
+ },
+ {
+  "id": "python.compile-cache.complete-argv",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "  CC=\"${_py_ci_cache_cc}\" CXX=\"${_py_ci_cache_cxx}\" \"$@\"",
+  "replace": "  CC=\"${_py_ci_cache_cc}\" CXX=\"${_py_ci_cache_cxx}\" \"$@\" \"\"",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "The selected build receives every original argument and no extra one."
+ },
+ {
+  "id": "python.compile-cache.callback-parent-scope",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "  CC=\"${_py_ci_cache_cc}\" CXX=\"${_py_ci_cache_cxx}\" \"$@\"",
+  "replace": "  (CC=\"${_py_ci_cache_cc}\" CXX=\"${_py_ci_cache_cxx}\" \"$@\")",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "Function callbacks publish their venv and ORT state without a subshell."
+ },
+ {
+  "id": "python.compile-cache.callback-raw-failure",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "  CC=\"${_py_ci_cache_cc}\" CXX=\"${_py_ci_cache_cxx}\" \"$@\"",
+  "replace": "  CC=\"${_py_ci_cache_cc}\" CXX=\"${_py_ci_cache_cxx}\" \"$@\" || true",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "Raw build failures remain failures and do not disable Bash errexit."
+ },
+ {
+  "id": "python.compile-cache.restore-compilers",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "  CC=\"${_py_ci_cache_cc}\" CXX=\"${_py_ci_cache_cxx}\" \"$@\"",
+  "replace": "  export CC=\"${_py_ci_cache_cc}\" CXX=\"${_py_ci_cache_cxx}\"\n  \"$@\"",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "Cache-prefixed compiler strings must not escape into package assembly."
+ },
+ {
+  "id": "python.compile-cache.off-raw-failure",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "off) \"$@\"; return ;;",
+  "replace": "off) \"$@\"; return 0 ;;",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "The default mode retains a failed command status."
+ },
+ {
+  "id": "python.compile-cache.off-parent-scope",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "off) \"$@\"; return ;;",
+  "replace": "off) (\"$@\"); return ;;",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "The default mode retains callback publication with unset compiler variables."
+ },
+ {
+  "id": "python.compile-cache.enabled-build",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "on) ;;",
+  "replace": "on) \"$@\"; return ;;",
+  "test": "bash linux/scripts/tests/test-python-ci-compiler-cache.sh",
+  "why": "An enabled build must actually receive the cache prefix."
+ },
+ {
+  "id": "python.compile-cache.shared-ci-context",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "source \"${_PYTHON_CI_CACHE_DIR}/ci-common.sh\" || { echo 'Error: failed to source ci-common.sh' >&2; return 1; }",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "The packaging companion must initialize the shared CI context and retain its failed-import diagnostic."
+ },
+ {
+  "id": "python.compile-cache.site-ownership",
+  "target": "linux/scripts/02-toolchain/python/ci-compiler-cache.sh",
+  "find": "  compiler_cache_launcher_env || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "Every resolver retains a directly preceding parent-shell environment call; strict callers preserve the raw failure. Source fixtures do not prove compilation or cache hits."
+ }
+]

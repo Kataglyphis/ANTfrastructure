@@ -1,0 +1,10 @@
+[
+ {
+  "id": "actions.disk-refusal-proof-off-develop",
+  "target": ".github/workflows/disk-refusal-selftest.yml",
+  "find": "PROVE: ${{ inputs.prove && github.ref != 'refs/heads/develop' }}",
+  "replace": "PROVE: ${{ inputs.prove }}",
+  "test": "bash linux/scripts/tests/test-select-disk-cleanup.sh",
+  "why": "a proof on develop opens a develop-red issue that blocks every hub push; this reads the file, not a real dispatch"
+ }
+]

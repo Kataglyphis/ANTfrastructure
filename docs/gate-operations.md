@@ -247,7 +247,7 @@ Four places run the gates, deliberately not the same set.
 
 | when | what runs | cost |
 | --- | --- | --- |
-| every `git commit` | `linux/host-config/git-hooks/pre-commit` — the 26 cheap whole-tree slugs, `shellcheck` + the warning ratchet on STAGED shell, the doc gates only when `docs/` is staged, the derived doc numbers when a page that quotes them is staged, and the mutation gate on at most `PRECOMMIT_MUTATION_CAP` (default 16) entries whose find sits on a changed staged line, newest first | 8.0 s one-file, 27.2 s for a 43-file commit (measured 2026-09-04) |
+| every `git commit` | `linux/host-config/git-hooks/pre-commit` — the 27 cheap whole-tree slugs, `shellcheck` + the warning ratchet on STAGED shell, the doc gates only when `docs/` is staged, the derived doc numbers when a page that quotes them is staged, and the mutation gate on at most `PRECOMMIT_MUTATION_CAP` (default 16) entries whose find sits on a changed staged line, newest first | 8.0 s one-file, 27.2 s for a 43-file commit (measured 2026-09-04) |
 | every `git push` | `linux/host-config/git-hooks/pre-push` — refuses an unfetched remote tip, then doc numbers and comment size, `--stale-check` over the whole manifest, and the mutation gate over `--push-range`, with Chrome suites proved here and only WebGPU-adapter suites delegated to CI and counted. `--no-verify` only with a by-hand `--changed` proof named in the report ([§ The pre-push hook](mutation-gate.md#the-pre-push-hook)) | 16 to 339 s over four replayed commits with 10 to 481 entries (measured 2026-11-04) |
 | before a rebuild, by hand | `make preflight` — all slugs | minutes (the secret scan alone is ~170 s) |
 | nightly on a moved `develop` | `.github/workflows/linux-x64.yml`, called by `nightly.yml` — `preflight.sh` with `PREFLIGHT_SKIP=mutations`, a pinned WebDAV source type gate, plus the `mutations` slug as twelve `PREFLIGHT_MUTATION_SHARD=K/12` jobs that together prove every entry, planned from `docs/scripts/mutation-costs.json` | CI |
@@ -282,7 +282,7 @@ list into a new caller. Slugs, suites and shellcheck runs go side by side; `PREF
 `MSYS=winsymlinks:nativestrict PREFLIGHT_PYTHON="uv run --no-project python" bash linux/scripts/preflight.sh`.
 
 Manifest sizes, per-prefix mutation counts and the hook's own slug list are pinned by
-`linux/scripts/tests/test-doc-numbers.sh`, which reads them out of `mutations.json` and the hook
+`linux/scripts/tests/test-doc-numbers.sh`, which reads them out of `mutations.d/` and the hook
 and fails on drift ([§ Doc numbers are derived](code-quality-tooling.md#doc-numbers-are-derived)). Wall-clock figures
 cannot be pinned: write them with the date they were measured, or leave the digit out.
 
@@ -399,7 +399,7 @@ already use supplies all four:
    the message. Asserting only the message is how these tests went hollow.
 3. **The clean counterpart it must accept** with rc 0, so the offending case is
    not passing for some unrelated reason.
-4. **A `mutations.json` entry that neuters the verdict**, proven to make the
+4. **A mutation recipe that neuters the verdict**, proven to make the
    suite fail.
 
 `tests/test-prevention-gates.sh` does this for `comment-size` (a 2-line block

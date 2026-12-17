@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.gpu-check-post-hash",
+  "target": ".github/actions/clean-host-package-check/clean-host-gpu-receipt.sh",
+  "find": "    python3 -I \"$python_root/gpu_artifact_receipt.py\" verify --directory \"$packages\" --receipt \"$before\" \\\n      --check before-check \"${identity[@]}\" \"${files[@]}\"",
+  "replace": "    true",
+  "test": "python3 shared/python/tests/test_clean_host_gpu_receipt.py",
+  "why": "a check cannot approve packages changed after its pre-check snapshot"
+ }
+]

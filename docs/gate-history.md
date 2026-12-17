@@ -274,7 +274,7 @@ handed, its status folded into the one `WORKFLOW LINT` verdict. Baseline
 `linux/scripts/workflow-conventions.allow`, suite
 `linux/scripts/tests/test-workflow-lint.sh`.
 
-**Why it exists.** Six rules the fleet agreed on and wrote down, each enforced by
+**Why it exists.** Eight rules the fleet agreed on and wrote down, each enforced by
 nobody:
 
 | convention | how it was transmitted | why the backlog is what it is |
@@ -285,19 +285,17 @@ nobody:
 | `if-no-files-found: error` | nowhere | includes the release-package uploads — the artifacts a tag actually ships, which is where an empty upload is worst |
 | `sha-pin`: every third-party `uses:` at a 40-hex commit SHA | the `# vX.Y.Z` comments beside the pins | a tag can be moved to code nobody reviewed; local `./` actions and `Kataglyphis/ANTfrastructure/...@develop` are exempt, and a `docker://` image needs an `@sha256:` digest |
 | `run-filter`: each `workflow_run.workflows` entry, read as GitHub's filter pattern, matches a workflow name in the tree | nowhere; the names were copied as plain text | every consumer's `retry-disk-refusal.yml` wrote `build + test`, where `+` repeats the space, so the retry never ran; armed from the start like the runner ban (2026-11-23) |
+| `push-scope`: `on: push` names branches or tags | [the tiers](ci-build-triggers.md#the-tiers) | no census |
+| `concurrency`: a push or pull request workflow has a group, top-level or on every job | the same | other triggers exempt |
 
-The counts are deliberately not written here. They live once, as the CENSUS
+The counts are not written here. They live once, as the CENSUS
 rows of `linux/scripts/workflow-conventions.allow`. There they are the gate's
-own output, and a gate grades them. A number restated in prose is a number that
-drifts, and this pair had already drifted once.
+own output, and a gate grades them.
 
 The hub reusable Python CI uploads now require a nonempty combined path set
 and keep `always()` so failed tests can publish logs. On Windows, logs can make
 the upload nonempty without `dist/`; the build verdict separately requires the
-distribution artifacts. The resolved hub census entry was removed.
-
-A copied comment is not a convention. It is as strong as the last person who
-read one. It says nothing at all about the file it was never copied into.
+distribution artifacts.
 
 **The ramp.** `shellcheck-warnings` can freeze its individual offenders because
 they live in THIS repo. These do not. The corpus is other repositories'
@@ -307,7 +305,7 @@ fix. So this follows the ramp in `lint-env-knobs.sh`: the three checks with a
 backlog **report and pass** until `WORKFLOW_CONVENTIONS_GATE` arms them. That
 variable takes `1`, `all`, or a comma-separated list, so a repository can clear
 one convention at a time. `0`, `off`, `no`, `none`, `false` or empty disarms
-them again. `runner-ban` is armed always. `preflight.sh` runs the gate with
+them again. `runner-ban`, `run-filter`, `push-scope` and `concurrency` are armed always. `preflight.sh` runs the gate with
 `permissions` and `job-timeout` armed, the way it runs `lint-env-knobs.sh` with
 `KNOB_GATE=1`. This repo is measured clean of both, `job-timeout` included, so
 a workflow added here without a `permissions:` block, or a job without
@@ -362,7 +360,7 @@ nor stale while repository B is being linted. So a deviation that repository A
 deleted is only reported the next time A's own lane runs. The same is true of
 its census row. `timeout-minutes` is not asked of a job that `uses:` a reusable
 workflow. GitHub rejects the key there, and the only "fix" would be an invalid
-workflow.
+workflow. `push-scope` and `concurrency` judge neither the filter nor the group.
 
 **The parser, and what it refuses.** The YAML is read by a hand-written subset
 parser, for `verify_ci_image_refs.py`'s reason: the gate runs on the stdlib

@@ -1,0 +1,234 @@
+[
+ {
+  "id": "lint-gates.readme-badges-table-name-before-file",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "group_of(entry, name, Path(file).stem)",
+  "replace": "group_of(entry, Path(file).stem, name)",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "the workflow's name decides its group; the file name only when the name says nothing"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-file-fallback",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "group_of(entry, name, Path(file).stem)",
+  "replace": "group_of(entry, name, \"\")",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "a workflow without a telling name is still placed by its file name"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-call-only-skipped",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    names = [n for n in workflows(root) if not call_only(folder / n)]",
+  "replace": "    names = workflows(root)",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "a reusable workflow never runs on its own; its badge would only say no status"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-allow-exempt-skipped",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    for file in (n for n in names if n not in exempt):",
+  "replace": "    for file in names:",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "a workflow exempt in readme-badges.allow gets no badge, or its row goes stale"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-empty-group-dropped",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "        if cells:\n",
+  "replace": "        if True:\n",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "a group with no badge has no row"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-platform-head-dropped",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    return tail[:1].upper() + tail[1:] if PLATFORM.match(head) else head",
+  "replace": "    return head",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
+  "why": "Linux x64 \u00b7 mutation gates is labelled by what it does, not where"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-build-tail-dropped",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    if not sep or not tail or BUILD_TAIL.match(tail) or group == \"Build\":",
+  "replace": "    if not sep or not tail or group == \"Build\":",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
+  "why": "a build-and-test lane is labelled by its platform"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-main-only-branch",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    ref = entry.get(\"branch\") or (\"main\" if main_only(doc) else branch)",
+  "replace": "    ref = entry.get(\"branch\") or branch",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
+  "why": "a release pushed only on main reports main's status"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-pull-request-not-main-only",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": " and not {\"pull_request\", \"pull_request_target\"} & set(on)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
+  "why": "a workflow that also runs on pull requests reports the default branch"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-label-override",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "        label = entry.get(\"label\") or default_label(name, file, group)",
+  "replace": "        label = default_label(name, file, group)",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k override",
+  "why": "the override file's label replaces the default"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-group-override",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    return entry.get(\"group\") or first_rule(name, file=file)[0]",
+  "replace": "    return first_rule(name, file=file)[0]",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k override",
+  "why": "the override file's group moves the badge"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-stale-override-refused",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "        if file not in names or file in exempt:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k override",
+  "why": "an override for a workflow with no badge is stale"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-community-off",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    if config.get(\"community\") is False:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k override",
+  "why": "a repository may drop the family's Community row"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-extra-no-branch",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "status(slug, path, label, entry.get(\"branch\"))",
+  "replace": "status(slug, path, label, \"develop\")",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k extra",
+  "why": "GitHub's dynamic workflows run on the default branch; their badge carries no branch query"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-extra-needs-label",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "        if not path or not label:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k extra",
+  "why": "an extra without a path or a label is named, not a traceback"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-order-by-rule",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "key=lambda b: (b.rank, b.key))",
+  "replace": "key=lambda b: (b.key,))",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k order",
+  "why": "a group follows the rule table's order, so x64 precedes arm64"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-html-escaped",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "f'src=\"{html.escape(src)}\"></a>'",
+  "replace": "f'src=\"{src}\"></a>'",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k override",
+  "why": "a query's & is &amp; in HTML"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-check-fails-on-drift",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "        return 1 if diff else 0",
+  "replace": "        return 0",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k check",
+  "why": "--check exists to fail a stale block"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-branch-from-origin-head",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    return given or config.get(\"branch\") or head or \"develop\"",
+  "replace": "    return given or config.get(\"branch\") or \"develop\"",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k check",
+  "why": "the default branch comes from origin/HEAD when nothing names it"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-repo-from-origin",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "(f\"{match[1]}/{match[2]}\" if match else",
+  "replace": "(None if match else",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k check",
+  "why": "the repository comes from the origin URL when nothing names it"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-markers-required",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    if (starts, ends) != (1, 1) or text.index(START) > text.index(END):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k markers",
+  "why": "without both markers --write has nowhere to write and must say where they go"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-marker-order",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    if (starts, ends) != (1, 1) or text.index(START) > text.index(END):",
+  "replace": "    if (starts, ends) != (1, 1):",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k markers",
+  "why": "an end marker above the start would splice the README apart"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-build-keeps-platform",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": " or group == \"Build\":\n",
+  "replace": ":\n",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k label",
+  "why": "a Build lane is labelled by its platform, whatever its name says after it"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-override-ranks-by-rule",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    return rank if group == found else first_rule(label, name)[1]",
+  "replace": "    return rank if group == found else len(RULES)",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k order",
+  "why": "a workflow moved by an override sorts with the badges its label or name resembles"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-override-ranks-by-label",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "first_rule(label, name)[1]",
+  "replace": "first_rule(name)[1]",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k order",
+  "why": "the label ranks a moved workflow first, so Linux x64 moved into Build sorts with the Linux lanes"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-release-at-head",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "    (r\"^release\\b\", \"Release\"),",
+  "replace": "    (r\"\\brelease\\b\", \"Release\"),",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "a name that mentions a release past its head is no release workflow"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-release-in-file",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "([(file, FILE_RULES)] if file else [])",
+  "replace": "([(file, {})] if file else [])",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "a file name says release anywhere, build-release.yml included"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-latest-release",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "([release_badge(slug)] + workflow_badges(",
+  "replace": "(workflow_badges(",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "a README without its newest release hides which version is out"
+ },
+ {
+  "id": "lint-gates.readme-badges-table-latest-release-first",
+  "target": "linux/scripts/readme_badge_table.py",
+  "find": "Badge(\"Release\", -1, \"\",",
+  "replace": "Badge(\"Release\", 99, \"\",",
+  "test": "bash linux/scripts/tests/test-readme-badge-table.sh -k group",
+  "why": "the version stands ahead of the release workflows' status"
+ }
+]

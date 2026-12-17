@@ -1,0 +1,618 @@
+[
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-1",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert actual['image'].startswith('ant-local/webgpu-'), 'Reviewed local Android image required'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-2",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert re.fullmatch(r'sha256:[0-9a-f]{64}', actual['manifest']) and re.fullmatch(r'sha256:[0-9a-f]{64}', actual['config']), 'Exact Android manifest/config required'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-3",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert not path.exists() and not path.is_symlink(), 'Preserve prior local alias evidence'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-4",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert len(rows) <= 1, 'Local immutable alias is ambiguous'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-5",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert len(rows) == 1 and rows[0]['Digest'] == actual['manifest'] and rows[0]['Platform'] == platform, 'Local immutable alias differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-6",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert len(resolved) == 1 and resolved[0]['Id'] == actual['config'], 'Local immutable alias config differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-7",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert {value.rsplit('@', 1)[1] for value in resolved[0]['RepoDigests']} == {actual['manifest']}, 'Local immutable manifest differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-8",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert len(values) == len(set(values)) == 3, 'Canonical runtime tags must be distinct'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-9",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert re.fullmatch(r'webgpu-normal-runtime-amd64-[0-9-]+\\.service', unit), 'Unexpected runtime producer unit'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-10",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert re.fullmatch(r'ant-local/webgpu-[a-z0-9][a-z0-9-]*:runtime-rocm-[A-Za-z0-9][A-Za-z0-9_.-]{0,90}', prefix), 'Fresh local ROCm runtime prefix required'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-11",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert re.fullmatch(r'[0-9a-f]{40}', app_ref), 'Runtime app ref must be one exact commit'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-12",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert context.name.endswith(suffix), 'Native Android context must retain the runtime architecture suffix'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-13",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert not checked_run(['git', '-C', str(host_root), 'status', '--porcelain']).stdout.strip(), 'Commit host tools before runtime launch'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-14",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert rows[0]['Digest'] == actual['manifest'] and rows[0]['Platform'] == platform, 'Preserve a foreign existing alias'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-runtime-launch-profile-assert-15",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert result.returncode == 0, 'Local immutable alias creation failed'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-1",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'CROSS_VARIANT=rocm'",
+  "replace": "'CROSS_VARIANT=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-2",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'CROSS_NO_PUSH=1'",
+  "replace": "'CROSS_NO_PUSH=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-3",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'ENABLE_AMD=true'",
+  "replace": "'ENABLE_AMD=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-4",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'ENABLE_NVIDIA=false'",
+  "replace": "'ENABLE_NVIDIA=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-5",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'ENABLE_DEEPSTREAM=false'",
+  "replace": "'ENABLE_DEEPSTREAM=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-6",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'ENABLE_TENSORRT=false'",
+  "replace": "'ENABLE_TENSORRT=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-7",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'ENABLE_ROCM_ASAN=false'",
+  "replace": "'ENABLE_ROCM_ASAN=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-8",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'BUILD_TYPE=Release'",
+  "replace": "'BUILD_TYPE=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-9",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'TORCH_APP_MODE=all'",
+  "replace": "'TORCH_APP_MODE=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-10",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'ONNX_PACKAGE=onnxruntime'",
+  "replace": "'ONNX_PACKAGE=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-11",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'PYTORCH_EXTRA=pytorch-rocm10'",
+  "replace": "'PYTORCH_EXTRA=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-12",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'ARTIFACT_CONTEXT_MODE=oci'",
+  "replace": "'ARTIFACT_CONTEXT_MODE=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-13",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'RUNTIME_WHEELS_SOURCE=image'",
+  "replace": "'RUNTIME_WHEELS_SOURCE=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-14",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'RUNTIME_USE_LOCAL_CONTEXT_CHAIN=true'",
+  "replace": "'RUNTIME_USE_LOCAL_CONTEXT_CHAIN=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-15",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'RUNTIME_REUSE_CHILDREN=0'",
+  "replace": "'RUNTIME_REUSE_CHILDREN=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-16",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'RUNTIME_IMAGE_SMOKE=1'",
+  "replace": "'RUNTIME_IMAGE_SMOKE=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-17",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'RUNTIME_INPUT_PREFLIGHT=1'",
+  "replace": "'RUNTIME_INPUT_PREFLIGHT=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-18",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'WRAPPER_CONTENT_GATE=1'",
+  "replace": "'WRAPPER_CONTENT_GATE=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-environment-19",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'ANCESTRY_STAMP_ENFORCE=1'",
+  "replace": "'ANCESTRY_STAMP_ENFORCE=wrong'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-app-binding",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'APP_REF=' + app_ref",
+  "replace": "'APP_REF=develop'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-native-root",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "str(context).removesuffix(suffix)",
+  "replace": "str(context)",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-android-pin",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'RUNTIME_ANDROID_PIN_' + arch + '=' + reference",
+  "replace": "'RUNTIME_ANDROID_PIN_' + arch + '=mutable'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-three-tags",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "images=images, prepare=",
+  "replace": "images=(), prepare=",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-alias-preparation",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "prepare=lambda: prepare_local_alias(actual, output / 'local-alias.json')",
+  "replace": "prepare=lambda: {}",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-worker-binding",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'cleanup-owned-containers.py', 'host_commands.py']]",
+  "replace": "'cleanup-owned-containers.py', 'owned_containers.py']]",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-driver",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "str(source / 'linux/scripts/build-runtime-manifest.sh')",
+  "replace": "str(source / 'linux/scripts/build-cross-stage.sh')",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-driver-skip-manifest",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'cross', '--skip-manifest'",
+  "replace": "'cross', '--push'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-raw-profile-status",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "return launch_build(",
+  "replace": "launch_build(",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-owned-engine",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "engine_path=wrapper, cleanup=cleanup",
+  "replace": "engine_path=engine, cleanup=cleanup",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-owned-cleanup",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "engine_path=wrapper, cleanup=cleanup",
+  "replace": "engine_path=wrapper, cleanup=None",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-owned-label",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'org.kataglyphis.normal-runtime'",
+  "replace": "'org.kataglyphis.foreign'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-fresh-token",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "uuid.uuid4().hex, 'org.kataglyphis.normal-runtime'",
+  "replace": "'e' * 32, 'org.kataglyphis.normal-runtime'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-expected-run-id",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "expected_runtime_run_id='runtime-' + run_id",
+  "replace": "expected_runtime_run_id='foreign-' + run_id",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-cleanup-real-engine",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'--engine', engine, '--owner-label'",
+  "replace": "'--engine', wrapper, '--owner-label'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-alias-name",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "if row['Name'] == reference",
+  "replace": "if row['Name'] != reference",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-alias-source",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'tag', actual['image'], reference",
+  "replace": "'tag', actual['manifest'], reference",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent command/native fixtures must reject weakened runtime admission, identity, ownership or transport; no actual runtime, registry, licence or hardware acceptance is proved."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-cleanup-cid-argument",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'--run-id', run_id, '--cidfile', str(output / 'container.cid'), '--output'",
+  "replace": "'--run-id', run_id, '--output'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The actual cleanup CLI must run with its required CID-file argument and invocation label; an empty engine double proves parsing and status, not real container cleanup."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-selection-required",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "    source, review = select_runtime_source(invocation, selected_source, source_proof)",
+  "replace": "    source, review = Path(invocation['source']), None",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-source-forwarding",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "select_runtime_source(invocation, selected_source, source_proof)",
+  "replace": "select_runtime_source(invocation, None, source_proof)",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-proof-forwarding",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "select_runtime_source(invocation, selected_source, source_proof)",
+  "replace": "select_runtime_source(invocation, selected_source, None)",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-record-runtime-head",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "source_revision=review['runtime_source_revision']",
+  "replace": "source_revision=invocation['source_revision']",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-record-runtime-proof",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "source_full_preflight_proof=review['runtime_full_source_proof']",
+  "replace": "source_full_preflight_proof=invocation['source_full_preflight_proof']",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-record-runtime-proof-sha",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "source_full_preflight_sha256=review['runtime_full_source_proof_sha256']",
+  "replace": "source_full_preflight_sha256=invocation['source_full_preflight_sha256']",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-record-reviewed-selection",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "runtime_source_selection=review)",
+  "replace": "runtime_source_selection={})",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-source-worker-companion",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'android_handoff_profile.py', 'runtime_source_profile.py'",
+  "replace": "'android_handoff_profile.py'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent source-routing fixtures preserve the exact reviewed runtime proof separately from original Android/native parent bindings; no image or hardware acceptance."
+ },
+ {
+  "id": "image-acceptance.local-unsupported-alias-platform",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "    assert platform in {'linux/amd64', 'linux/arm64', 'linux/riscv64'}, 'Unsupported local alias platform'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-image-acceptance-local.sh",
+  "why": "Independent synthetic producer/engine/receipt controls must reject the broken binding; no actual FINAL image, consumer execution, full licences or GPU inference is proved."
+ },
+ {
+  "id": "disk-guard.runtime-serial-smoke-env",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "        environment.append('RUNTIME_SMOKE_OVERLAP=0')",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent default and explicit scheduling cases retain the identical enabled smoke, driver, parent and cleanup bindings; ordering fixtures prove no actual completed runtime."
+ },
+ {
+  "id": "disk-guard.runtime-serial-smoke-default",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "serial_smoke: bool = False",
+  "replace": "serial_smoke: bool = True",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Independent default and explicit scheduling cases retain the identical enabled smoke, driver, parent and cleanup bindings; ordering fixtures prove no actual completed runtime."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-rocm-starting-reserve",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "RUNTIME_REQUIRED_BYTES = 300 * 1024**3",
+  "replace": "RUNTIME_REQUIRED_BYTES = 180 * 1024**3",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The independent driver expectation must retain the stronger ROCm starting budget after the real serial-smoke import failure; no peak-space sufficiency claim."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-rocm-preserves-larger-plan",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "max(plan['required_bytes'], RUNTIME_REQUIRED_BYTES)",
+  "replace": "min(plan['required_bytes'], RUNTIME_REQUIRED_BYTES)",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "A larger independent parent budget must survive the runtime minimum; fixtures do not authenticate parent receipts or guarantee physical capacity."
+ },
+ {
+  "id": "compiler-llvm-tools.runtime-rocm-reserve-delegation",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "return launch_build(source, output, unit, images[-1], arch, required_bytes, record, environment, driver,",
+  "replace": "return launch_build(source, output, unit, images[-1], arch, plan['required_bytes'], record, environment, driver,",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The real shared transport must receive the selected stronger runtime budget, not merely compute it for display; no actual build is performed."
+ },
+ {
+  "id": "compiler-llvm-tools.default-runtime-wheel-export",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'PYTORCH_EXTRA=pytorch-cpu', 'RUNTIME_WHEELS_SOURCE=export'",
+  "replace": "'PYTORCH_EXTRA=pytorch-cpu', 'RUNTIME_WHEELS_SOURCE=image'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The reviewed default lane uses the canonical sealed wheelhouse export."
+ },
+ {
+  "id": "compiler-llvm-tools.default-runtime-host-platform",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'CROSS_BUILD_PLATFORM=linux/amd64', 'CROSS_BUILDKIT_KEEP_GB=120'",
+  "replace": "'CROSS_BUILD_PLATFORM=linux/arm64', 'CROSS_BUILDKIT_KEEP_GB=120'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Default Android remains an amd64 build-host image even for a foreign runtime target."
+ },
+ {
+  "id": "compiler-llvm-tools.default-runtime-worker",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'default_handoff_profile.py', 'default_media_launch.py',",
+  "replace": "'default_media_launch.py',",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The default host launcher binds the checked default handoff module."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-unit",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "        nvidia_unit(unit, 'runtime', arch)",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The launch scope must name the same NVIDIA platform as the Android export."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-prefix",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "assert re.fullmatch(r'ant-local/webgpu-[a-z0-9][a-z0-9-]*:runtime-nvidia-[A-Za-z0-9][A-Za-z0-9_.-]{0,90}', prefix), 'Fresh local NVIDIA runtime prefix required'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The NVIDIA producer may reserve only the reviewed local wrapper names."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-ort",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'ONNX_PACKAGE':'onnxruntime-gpu'",
+  "replace": "'ONNX_PACKAGE':'onnxruntime'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "NVIDIA runtime uses the CUDA-enabled ONNX Runtime distribution."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-torch",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'PYTORCH_EXTRA':f'pytorch-{PYTORCH_CUDA_INDEX}'",
+  "replace": "'PYTORCH_EXTRA':'pytorch-cpu'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The NVIDIA runtime must not silently build against CPU Torch."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-sbsa",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'CROSS_NVIDIA_SBSA':'1' if arch == 'arm64' else '0'",
+  "replace": "'CROSS_NVIDIA_SBSA':'0'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Only the NVIDIA arm64 target selects the SBSA CUDA packaging path."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-wheel-export",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'RUNTIME_WHEELS_SOURCE':'export'",
+  "replace": "'RUNTIME_WHEELS_SOURCE':'image'",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The runtime exports its exact Android wheelhouse with the local artifact platform."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-worker-deps",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "'nvidia_handoff_profile.py', 'gpu_source_profile.py', 'proof_types.py',",
+  "replace": "'gpu_source_profile.py', 'proof_types.py',",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "The runtime binds all NVIDIA worker inputs."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-runtime-receipt-declaration",
+  "target": "linux/scripts/local-proof/runtime_launch_profile.py",
+  "find": "record.update(nvidia_android_ancestry_verified=True,",
+  "replace": "record.update(nvidia_android_ancestry_verified=False,",
+  "test": "bash linux/scripts/tests/test-normal-runtime-launch.sh",
+  "why": "Emit the NVIDIA ancestry scope on the actual runtime invocation."
+ }
+]

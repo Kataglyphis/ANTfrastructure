@@ -1,0 +1,34 @@
+[
+ {
+  "id": "wheels.ft-verify-gil-abi-exact",
+  "target": "linux/scripts/03-media/runtime/verify-wheels.sh",
+  "find": "  if [ \"${abi}\" = \"${PY_ABI}\" ]; then\n    [ \"${pyt}\" = \"${PY_TAG}\" ]\n    return\n  fi\n",
+  "replace": "  if [ \"${abi%t}\" = \"${PY_ABI}\" ] || [ \"${abi}\" = \"${PY_ABI}\" ]; then\n    return 0\n  fi\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "a cp314t twin dropped into /opt/wheels would pass the GIL verify and reach the GIL venv's install"
+ },
+ {
+  "id": "wheels.ft-verify-threading-abi-fatal",
+  "target": "linux/scripts/03-media/runtime/verify-wheels.sh",
+  "find": "    print((\"ABI \" if m.group(1) != want_t else \"ARCH \") + n)\n",
+  "replace": "    print(\"ARCH \" + n)\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "a GIL-named wheel carrying a free-threaded module would pass as an advisory arch mismatch and fail at import"
+ },
+ {
+  "id": "wheels.ft-verify-twin-store-strict",
+  "target": "linux/scripts/03-media/runtime/verify-wheels.sh",
+  "find": "_soabi_strict=\"${WHEEL_SOABI_STRICT:-${FREE_THREADED}}\"",
+  "replace": "_soabi_strict=\"${WHEEL_SOABI_STRICT:-0}\"",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "a twin of another arch would be a warning, though a native twin can only be this arch's"
+ },
+ {
+  "id": "wheels.ft-verify-no-abi3-twin",
+  "target": "linux/scripts/03-media/runtime/verify-wheels.sh",
+  "find": "    if free and b.endswith(\".abi3.so\"):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "an abi3 module would pass into the twin store, and 3.14t loads no stable-ABI module"
+ }
+]

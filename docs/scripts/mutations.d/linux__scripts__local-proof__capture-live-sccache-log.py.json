@@ -1,0 +1,106 @@
+[
+ {
+  "id": "compiler-llvm-tools.cache-reader-file-1",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "    assert output.tell() + len(chunk) <= MAX_LOG, 'Cache log exceeds the reader bound'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "Real file and independent refusal controls must reject removal of this bounded cache-reader guard: Cache log exceeds the reader bound"
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-file-2",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "            assert (current.st_dev, current.st_ino) == (identity.st_dev, identity.st_ino), 'Live cache log inode changed'",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "Real file and independent refusal controls must reject removal of this bounded cache-reader guard: Live cache log inode changed"
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-file-3",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "    assert pid > 1 and 1 <= timeout <= 21600, 'Cache reader PID or lifetime is invalid'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "Real file and independent refusal controls must reject removal of this bounded cache-reader guard: Cache reader PID or lifetime is invalid"
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-file-4",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "    assert PHASE_MARKERS[phase] in command, 'Cache reader process does not match its phase'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "Real file and independent refusal controls must reject removal of this bounded cache-reader guard: Cache reader process does not match its phase"
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-file-5",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "    assert stat.S_ISREG(source.lstat().st_mode), 'Existing cache log must be a regular file'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "Real file and independent refusal controls must reject removal of this bounded cache-reader guard: Existing cache log must be a regular file"
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-file-6",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "        assert initial.st_size <= MAX_LOG, 'Existing cache log exceeds the reader bound'",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "Real file and independent refusal controls must reject removal of this bounded cache-reader guard: Existing cache log exceeds the reader bound"
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-file-7",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "    assert len(raw) == final.st_size, 'Cache reader did not retain every file byte'",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "Real file and independent refusal controls must reject removal of this bounded cache-reader guard: Cache reader did not retain every file byte"
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-pid-reuse",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "live = start_ticks(process) == ticks",
+  "replace": "live = True",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "A reused PID must end capture of the original process instead of becoming a partial observation of its successor."
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-exit-drain",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "            if not live:\n                copy_pending(handle, output)",
+  "replace": "            if not live:\n                pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "Late bytes written after the first read must survive the final process-exit drain."
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-timeout-partial",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "return 'captured-partial-observation-timeout'",
+  "replace": "return 'captured-after-phase-process-exit'",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "A timeout cannot claim complete phase observation."
+ },
+ {
+  "id": "compiler-llvm-tools.opencv-cache-reader-drain-lifetime",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "        assert drain == 'bash /opt/scripts/core/sccache-s3-level.sh drain', 'OpenCV requires the outer RUN through its final drain'",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "The child build and an unrelated tail cannot supply the outer drain lifetime."
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-per-user-log",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "    return user if user.is_file() else process / 'root/tmp/sccache.log'\n",
+  "replace": "    return process / 'root/tmp/sccache.log'\n",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "a uid that cannot open /tmp/sccache.log writes its per-user log, which the reader must follow"
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-namespace-uid",
+  "target": "linux/scripts/local-proof/capture-live-sccache-log.py",
+  "find": "            return inside + host - outside\n",
+  "replace": "            return host\n",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "the host sees a rootless build's uid shifted; the log name carries the uid inside the namespace"
+ }
+]

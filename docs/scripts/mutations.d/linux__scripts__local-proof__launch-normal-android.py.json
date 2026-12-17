@@ -1,0 +1,50 @@
+[
+ {
+  "id": "compiler-llvm-tools.media-handoff-android-load-binding",
+  "target": "linux/scripts/local-proof/launch-normal-android.py",
+  "find": "load_media(args.compiler_plan, args.media_invocation)",
+  "replace": "load_media(args.compiler_plan, args.parent_proof)",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-android-native-binding",
+  "target": "linux/scripts/local-proof/launch-normal-android.py",
+  "find": "media_layout(args.parent_proof, args.media_invocation, invocation, gpu)",
+  "replace": "media_layout(args.parent_proof, args.compiler_plan, invocation, gpu)",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-android-stage",
+  "target": "linux/scripts/local-proof/launch-normal-android.py",
+  "find": "'android', 'amd64',",
+  "replace": "'media', 'amd64',",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-android-record-parent",
+  "target": "linux/scripts/local-proof/launch-normal-android.py",
+  "find": "parent, 'Media')",
+  "replace": "parent, 'GPU')",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.default-handoff-android-variant",
+  "target": "linux/scripts/local-proof/launch-normal-android.py",
+  "find": "if args.variant == 'default':",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-default-handoff.sh",
+  "why": "The explicit default Android entry must invoke the matching qualified Media profile."
+ },
+ {
+  "id": "compiler-llvm-tools.nvidia-android-entry",
+  "target": "linux/scripts/local-proof/launch-normal-android.py",
+  "find": "if args.variant == 'nvidia':",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-nvidia-handoff.sh",
+  "why": "The ordinary Android launcher must dispatch the explicit NVIDIA profile."
+ }
+]

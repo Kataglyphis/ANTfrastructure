@@ -1,0 +1,34 @@
+[
+ {
+  "id": "comment-size.verdict-discarded",
+  "target": "linux/scripts/verify_comment_size.py",
+  "find": "    return rc",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-prevention-gates.sh",
+  "why": "an oversized block that is only PRINTED is not a gate; the verdict must reach preflight"
+ },
+ {
+  "id": "comment-size.limit-not-enforced",
+  "target": "linux/scripts/verify_comment_size.py",
+  "find": "        if n > LIMIT:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-prevention-gates.sh",
+  "why": "a block that ends at a code line is the common shape; stop collecting it and the gate sees nothing"
+ },
+ {
+  "id": "comment-size.every-language-is-a-subject",
+  "target": "linux/scripts/verify_comment_size.py",
+  "find": "PATTERNS = [\"*\" + e for e in sorted(HASH | SLASH)] + [\"*\" + n + \"*\" for n in HASH_NAMES]",
+  "replace": "PATTERNS = [\"*.sh\"]",
+  "test": "bash linux/scripts/tests/test-prevention-gates.sh",
+  "why": "the rule covers every language; a scan narrowed back to shell leaves PowerShell, Python and C-family comments ungated in silence"
+ },
+ {
+  "id": "comment-size.heredoc-is-data",
+  "target": "linux/scripts/verify_comment_size.py",
+  "find": "            end = _heredoc_word(line)",
+  "replace": "            end = None",
+  "test": "bash linux/scripts/tests/test-prevention-gates.sh",
+  "why": "a heredoc body is data another program reads; counting its # lines would demand edits to generated files"
+ }
+]

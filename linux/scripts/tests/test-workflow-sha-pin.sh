@@ -3,27 +3,17 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+source "${TESTS_DIR}/workflow-conventions-fixture.sh"
 SCRIPTS="${TESTS_DIR}/.."
 CONV="${SCRIPTS}/verify_workflow_conventions.py"
 _PY="${PREFLIGHT_PYTHON:-python3}"
 SHA40=3d3c42e5aac5ba805825da76410c181273ba90b1
 unset WORKFLOW_CONVENTIONS_GATE
 
-_work="$(mktemp -d)"
-trap 'rm -rf "${_work}"' EXIT
-
-# _tree <workflow body>: an OrchestrANT origin, since the gate keys every verdict on a declared repository.
-_tree() {
-  local d; d="$(mktemp -d "${_work}/tree.XXXXXX")"
-  mkdir -p "${d}/.github/workflows"
-  git -C "${d}" init -q
-  git -C "${d}" remote add origin https://github.com/Kataglyphis/OrchestrANT.git
-  printf '%s\n' "$1" > "${d}/.github/workflows/ci.yml"
-  printf '%s' "${d}"
-}
+_tree() { wc_tree OrchestrANT "$1"; }
 
 _step() {
-  printf 'name: ci\non: push\npermissions:\n  contents: read\njobs:\n  build:\n'
+  printf 'name: ci\non: workflow_dispatch\npermissions:\n  contents: read\njobs:\n  build:\n'
   printf '    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - uses: %s\n' "$1"
 }
 
@@ -52,7 +42,7 @@ done
 
 t_case "a job-level reusable-workflow call is graded"
 called="$(_tree 'name: ci
-on: push
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:

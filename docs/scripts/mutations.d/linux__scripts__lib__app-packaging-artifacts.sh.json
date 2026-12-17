@@ -1,0 +1,58 @@
+[
+ {
+  "id": "lib.app-packaging-artifacts-logging-import",
+  "target": "linux/scripts/lib/app-packaging-artifacts.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/log-bootstrap.sh\" || return $?",
+  "replace": ": \"missing canonical logging import\"",
+  "test": "bash linux/scripts/tests/test-lib-modules.sh",
+  "why": "The artifact selector must import canonical logging when sourced standalone."
+ },
+ {
+  "id": "lib.app-packaging-single-artifact-count",
+  "target": "linux/scripts/lib/app-packaging-artifacts.sh",
+  "find": "\"${#found[@]}\" -eq 1 &&",
+  "replace": "\"${#found[@]}\" -ge 1 &&",
+  "test": "bash linux/scripts/tests/test-app-packaging-artifacts.sh",
+  "why": "A second artifact of one kind must fail rather than be picked."
+ },
+ {
+  "id": "lib.app-packaging-single-artifact-unmatched",
+  "target": "linux/scripts/lib/app-packaging-artifacts.sh",
+  "find": "    if [[ -e \"$path\" || -L \"$path\" ]]; then found+=(\"$path\"); fi",
+  "replace": "    found+=(\"$path\")",
+  "test": "bash linux/scripts/tests/test-app-packaging-artifacts.sh",
+  "why": "An unmatched pattern is no artifact, so an empty or missing directory reports found 0 without nullglob."
+ },
+ {
+  "id": "lib.app-packaging-single-artifact-regular",
+  "target": "linux/scripts/lib/app-packaging-artifacts.sh",
+  "find": " && -f \"${found[0]}\" && ! -L \"${found[0]}\" ]]",
+  "replace": " && -e \"${found[0]}\" && ! -L \"${found[0]}\" ]]",
+  "test": "bash linux/scripts/tests/test-app-packaging-artifacts.sh",
+  "why": "A directory that matches the suffix is not a package artifact."
+ },
+ {
+  "id": "lib.app-packaging-single-artifact-link",
+  "target": "linux/scripts/lib/app-packaging-artifacts.sh",
+  "find": " && ! -L \"${found[0]}\" ]]",
+  "replace": " ]]",
+  "test": "bash linux/scripts/tests/test-app-packaging-artifacts.sh",
+  "why": "A link that matches the suffix is not a package artifact; it can point outside the package directory."
+ },
+ {
+  "id": "lib.app-packaging-linux-artifacts-all-reported",
+  "target": "linux/scripts/lib/app-packaging-artifacts.sh",
+  "find": "  _ala_deb=\"$(app_packaging_single_artifact \"$_ala_dir\" .deb)\" || _ala_rc=1",
+  "replace": "  _ala_deb=\"$(app_packaging_single_artifact \"$_ala_dir\" .deb)\" || return 1",
+  "test": "bash linux/scripts/tests/test-app-packaging-artifacts.sh",
+  "why": "One run reports every miscounted format, not only the first."
+ },
+ {
+  "id": "lib.app-packaging-linux-artifacts-verdict",
+  "target": "linux/scripts/lib/app-packaging-artifacts.sh",
+  "find": "  if [[ \"$_ala_rc\" -ne 0 ]]; then return 1; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-app-packaging-artifacts.sh",
+  "why": "A miscounted format fails the set and leaves the caller's variables unset."
+ }
+]

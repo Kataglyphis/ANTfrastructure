@@ -1,0 +1,266 @@
+[
+ {
+  "id": "packaging.closed-staging.validate-observation-1",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(0 <= time.time() - observed[\"observed_unix\"] <= 120, \"Require fresh host observations\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-observation-2",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(state[\"Id\"] == plan[\"unit\"], \"Observed producer identity differs\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-observation-3",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(quiet, \"Producer must be closed, including its stop work\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-observation-4",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(observed[\"mount_conflicts\"] == [] and observed[\"nested_mounts\"] == [], \"Preserve registered or mounted staging\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-observation-5",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(len(queries) == 2 and {q[\"filter\"] for q in queries} == expected, \"Require exact CID and owner queries\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-observation-6",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(all(type(q[\"exit_status\"]) is int and q[\"exit_status\"] == 0 and q[\"stdout\"] == q[\"stderr\"] == \"\" for q in queries), \"Producer container absence is unproved\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-1",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(plan[\"schema\"] == 1, \"Unsupported staging admission schema\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-2",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(re.fullmatch(r\"[0-9a-f]{32}\", token) is not None, \"Invalid producer nonce\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-3",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(re.fullmatch(r\"[0-9a-f]{64}\", plan[\"CID\"]) is not None, \"Invalid full producer CID\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-4",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(plan[\"owner_label\"] == \"org.kataglyphis.current-rust-packages\", \"Select only the recorded package producer\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-5",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(re.fullmatch(r\"/home/[^/]+/gpu/run-tmp/amd-package-\" + token + r\"/package-work\", plan[\"host_staging\"]) is not None, \"Select only private AMD package staging\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-6",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(plan[\"closed_main_pid\"] == plan[\"closed_control_pid\"] == 0, \"Saved producer is not terminal\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-7",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(plan[\"cache_status\"] == plan[\"producer_cleanup_status\"] == 0, \"Preserve incomplete producer cleanup\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-8",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(type(plan[\"producer_status\"]) is int and plan[\"producer_status\"] >= 0, \"Missing raw producer status\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-9",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(not root.is_symlink() and root.is_dir(), \"Require a literal staging directory\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-10",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require([identity.st_dev, identity.st_ino] == plan[\"staging_identity\"], \"Staging mount identity differs\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-11",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(SELECTED <= names <= SELECTED | {\"home\"}, \"Preserve unknown staging entries\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.validate-subject-12",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(all((root / name).is_dir() and not (root / name).is_symlink() for name in SELECTED), \"Copied staging roots must be directories\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.verify-archives-1",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(len(records) == 3 and len({r[\"name\"] for r in records}) == 3, \"Retain all three distinct package archives\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.verify-archives-2",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(kinds == {\"tar\", \".deb\", \".AppImage\"}, \"Retain TAR, DEB and AppImage archives\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.verify-archives-3",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(re.fullmatch(r\"oxidant[-_][A-Za-z0-9_.+-]+\", name) is not None, \"Invalid retained archive name\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.verify-archives-4",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(stat.S_ISREG(archive.lstat().st_mode) and record[\"bytes\"] > 0, \"Retain regular nonempty archives\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.verify-archives-5",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(archive.stat().st_size == record[\"bytes\"] and fingerprint(archive) == record[\"sha256\"], \"Retained package bytes differ\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.tree-1",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(not protected_names or FORBIDDEN.isdisjoint(Path(relative).parts), \"Preserve source or cache entries\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.tree-2",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(info.st_nlink == 1, \"Preserve shared file inodes\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.execute-1",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(not output.exists() and not output.is_symlink(), \"Preserve existing retirement evidence\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.execute-2",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(not output.is_relative_to(root) and not output.is_relative_to(archives), \"Keep evidence outside retained inputs\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.execute-3",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(all(any(row[\"kind\"] == \"file\" for row in rows) for rows in selected.values()), \"Copied staging is empty\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.execute-4",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(preview[\"status\"] == \"preview-only\" and preview[\"snapshot_sha256\"] == signature, \"Changed or already-applied retirement preview\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.execute-5",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(shutil.rmtree.avoids_symlink_attacks, \"Require descriptor-based directory removal\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.execute-6",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(tree(root / \"home\", False) == preserved_home, \"Unselected private cache changed\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.execute-7",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require([current.st_dev, current.st_ino] == plan[\"staging_identity\"], \"Staging root changed before removal\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ },
+ {
+  "id": "packaging.closed-staging.execute-8",
+  "target": "linux/scripts/local-proof/cleanup-package-staging.py",
+  "find": "require(SELECTED.isdisjoint(os.listdir(descriptor)), \"Copied staging removal is incomplete\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-package-staging-cleanup.sh",
+  "why": "Copied staging retirement must preserve sources, caches, archives and live producers."
+ }
+]

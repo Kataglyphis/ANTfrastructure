@@ -1,0 +1,418 @@
+[
+ {
+  "id": "disk-guard.buildkit-fallback-unwired",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  _disk_guard_buildkit_fallback \"${bc_dir}\" \"${threshold}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "the in-stage guard must reach the buildkit store before declaring defeat"
+ },
+ {
+  "id": "disk-guard.watch-dies-with-owner",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    kill -0 \"${owner}\" 2>/dev/null || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a sampler outliving a chain killed without its traps keeps trimming the cache forever"
+ },
+ {
+  "id": "disk-guard.buildkit-trim-first",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  before=\"$(_disk_guard_lever_needed \"${path}\" \"${target_gb}\")\" || return 0\n  _disk_guard_buildkit_ready",
+  "replace": "  before=\"$(_disk_guard_free_gb \"${path}\")\"\n  _disk_guard_buildkit_ready",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "the cheap trim runs first; the store is pruned only when it came up short"
+ },
+ {
+  "id": "disk-guard.buildkit-keep-storage",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "prune --filter type==regular --keep-storage \"$(_disk_guard_regular_keep_mb \"${keep}\")\"",
+  "replace": "prune --filter type==regular",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a mid-run prune must keep layer cache, not empty the store"
+ },
+ {
+  "id": "disk-guard.buildkit-keep-floor",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ \"${keep}\" -gt 0 ] && [ \"${keep}\" -lt 100 ]; then keep=100; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "under 100G of retained layers the remaining stages recompile"
+ },
+ {
+  "id": "disk-guard.buildkit-prune-once",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ \"${prunes:-0}\" -gt 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "one prune per caller: a repeat walks the whole store and frees nothing (2026-09-07: this arm moved into _disk_guard_lever_ready, the owner BOTH levers share, so neutering it now costs the image store too.)"
+ },
+ {
+  "id": "disk-guard.buildkit-missing-tool",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if ! command -v \"${tool}\" >/dev/null 2>&1; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a host without buildctl must get the named SKIP, not a mystery (2026-09-07: this arm moved into _disk_guard_lever_ready, the owner BOTH levers share, so neutering it now costs the image store too.)"
+ },
+ {
+  "id": "disk-guard.buildkit-unreachable-store",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if ! _disk_guard_buildctl du >/dev/null 2>&1; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a store that will not answer du must not be pruned blind"
+ },
+ {
+  "id": "disk-guard.buildkit-freed-measured",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    _DISK_GUARD_BUILDKIT_FREED_GB=$(( after - before ))",
+  "replace": "    _DISK_GUARD_BUILDKIT_FREED_GB=0",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "the log must say HOW MUCH was reclaimed"
+ },
+ {
+  "id": "disk-guard.buildkit-freed-credited",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ \"${_DISK_GUARD_BUILDKIT_FREED_GB:-0}\" -gt 0 ] 2>/dev/null; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "223G reclaimed must not still be reported as NOTHING was reclaimable"
+ },
+ {
+  "id": "disk-guard.buildkit-cachemount-survival",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ \"${2:-0}\" -lt \"${1:-0}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a filter that stopped holding must be shouted about, not assumed"
+ },
+ {
+  "id": "disk-guard.buildkit-never-nerdctl",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  _disk_guard_buildkit_prune \"${keep}\" || true",
+  "replace": "  nerdctl builder prune -f >/dev/null 2>&1 || true",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "the unfiltered prune eats the cachemounts: 1.5-2h of cold LLVM on 2026-08-17"
+ },
+ {
+  "id": "disk-guard.keep-value-validated",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  case \"${keep}\" in ''|*[!0-9]*) keep=120 ;; esac",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "an operator typo in CROSS_BUILDKIT_KEEP_GB must not reach an arithmetic context or --keep-storage"
+ },
+ {
+  "id": "disk-guard.prune-credit-per-caller",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ \"${prunes:-0}\" -gt 0 ]; then\n    _disk_guard_log \"[${tag}] ${latch_why}\"",
+  "replace": "  if [ \"${prunes:-0}\" -gt -1 ]; then\n    _disk_guard_log \"[${tag}] ${latch_why}\"",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "the once-per-caller rule must still let the NEXT stage reclaim, or only the first stage of a chain ever frees space (2026-09-07: this arm moved into _disk_guard_lever_ready, the owner BOTH levers share, so neutering it now costs the image store too.)"
+ },
+ {
+  "id": "disk-guard.episode-clears-latch",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "_disk_guard_reclaim_begin() {\n  _DISK_GUARD_BUILDKIT_PRUNES=0",
+  "replace": "_disk_guard_reclaim_begin() {\n  :",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "the episode owner must actually restore the credit; an empty body makes both call sites decorative"
+ },
+ {
+  "id": "disk-guard.image-lever-refuses-in-flight",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ \"${in_flight}\" = \"1\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "removing an image while a stage is unpacking pulls a blob out from under it -- that killed the arm64 runtime lane on 2026-09-06, and the sampler calls this lever on every sample"
+ },
+ {
+  "id": "disk-guard.image-lever-spares-protected-tags",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    case $'\\n'\"${protected_nl}\"$'\\n' in *$'\\n'\"${tag}\"$'\\n'*) continue ;; esac",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "without the filter the lever removes the stage image the NEXT stage builds FROM, which under the local OCI handoff is not re-pullable at all"
+ },
+ {
+  "id": "disk-guard.image-lever-tries-each-tag-once",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    protected=\"${protected}\n${tag}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a tag still listed after its own rmi stays the head of the candidate list forever -- the loop spins for the rest of the run, which is the exact defect the cache-export victim loop already guards"
+ },
+ {
+  "id": "disk-guard.give-up-names-the-image-store",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "by itself. $(_disk_guard_image_store_hint)\"",
+  "replace": "by itself.\"",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "'NOTHING was reclaimable' reads like an environment limit; on 2026-09-05 it was a coverage gap with 295 GB in the store the guard never looked at"
+ },
+ {
+  "id": "disk-guard.buildkit-keep-counts-unprunable",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "printf '%s' \"$(( ${1:-0} * 1000 + fixed ))\"",
+  "replace": "printf '%s' \"$(( ${1:-0} * 1000 ))\"",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "--keep-storage bounds the whole store; without the cache mounts added, a 120G keep empties the layer cache"
+ },
+ {
+  "id": "prune-safe.keep-counts-unprunable",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "select((.shared | not) and ((.recordType // \"\") as $t | $t != \"\" and $t != \"regular\"))",
+  "replace": "select(false)",
+  "test": "bash linux/scripts/tests/test-prune-safe.sh",
+  "why": "a 100G keep against 150G of cache mounts prunes every layer record (CON53)"
+ },
+ {
+  "id": "prune-safe.dup-keeps-lowest-id",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "map(select(length > 1) | sort_by(.id))",
+  "replace": "map(select(length > 1) | sort_by(.id) | reverse)",
+  "test": "bash linux/scripts/tests/test-prune-safe.sh",
+  "why": "BuildKit reuses the lowest record id; removing it would orphan the live compile cache"
+ },
+ {
+  "id": "lib.fixture-sharing-disk-oldest-first",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "ls -1tr \"${bc_dir}\"",
+  "replace": "ls -1t \"${bc_dir}\"",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "Shared fixtures retain oldest-first and in-flight safety checks and parser refusal and rollback assertions."
+ },
+ {
+  "id": "lib.fixture-sharing-disk-in-flight",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "if [ \"${in_flight}\" = \"1\" ]; then",
+  "replace": "if [ \"${in_flight}\" = \"9\" ]; then",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "Shared fixtures retain oldest-first and in-flight safety checks and parser refusal and rollback assertions."
+ },
+ {
+  "id": "lib.core-owner-disk-invalid-target",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  case \"${2:-}\" in ''|*[!0-9]*) return 1 ;; esac\n  local measured",
+  "replace": "  local measured",
+  "test": "bash linux/scripts/tests/test-core-owner-behavior.sh",
+  "why": "Malformed targets must skip disk probes and reclaim decisions."
+ },
+ {
+  "id": "lib.core-owner-disk-unknown",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  [ -n \"${measured}\" ] || return 1",
+  "replace": "  [ -n \"${measured}\" ] || measured=0",
+  "test": "bash linux/scripts/tests/test-core-owner-behavior.sh",
+  "why": "Unknown disk measurements must not initiate reclaim."
+ },
+ {
+  "id": "lib.core-owner-disk-zero-disabled",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  local status=0\n  command [ \"$1\" -gt 0 ] || status=$?\n  return \"${status}\"",
+  "replace": "  if [ \"$1\" -ge 0 ]; then return 0; else return $?; fi",
+  "test": "bash linux/scripts/tests/test-disk-threshold-policies.sh",
+  "why": "Zero disables positive disk policies before any probe or watcher."
+ },
+ {
+  "id": "lib.core-owner-disk-invalid-disabled",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "_disk_guard_positive_integer() {\n  case \"${1:-}\" in ''|*[!0-9]*) return 1 ;; esac",
+  "replace": "_disk_guard_positive_integer() {\n  case \"${1:-}\" in ''|*[!0-9]*) return 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-disk-threshold-policies.sh",
+  "why": "Malformed thresholds must not trigger probes or watchers."
+ },
+ {
+  "id": "disk-guard.slug-removal-quiet",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "rm -rf \"${1:?}/${2}\" 2>/dev/null || true",
+  "replace": "rm -rf \"${1:?}/${2}\" || true",
+  "test": "bash linux/scripts/tests/test-disk-slug-removal.sh",
+  "why": "Slug removal preserves guarded roots, quiet diagnostics, advisory command failure and actual remaining-path evidence."
+ },
+ {
+  "id": "disk-guard.slug-removal-advisory",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "rm -rf \"${1:?}/${2}\" 2>/dev/null || true",
+  "replace": "rm -rf \"${1:?}/${2}\" 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-disk-slug-removal.sh",
+  "why": "Slug removal preserves guarded roots, quiet diagnostics, advisory command failure and actual remaining-path evidence."
+ },
+ {
+  "id": "disk-guard.slug-removal-presence",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "if [ -e \"$1/$2\" ]; then return 1; fi",
+  "replace": "if [ ! -e \"$1/$2\" ]; then return 1; fi",
+  "test": "bash linux/scripts/tests/test-disk-slug-removal.sh",
+  "why": "Slug removal preserves guarded roots, quiet diagnostics, advisory command failure and actual remaining-path evidence."
+ },
+ {
+  "id": "disk-guard.slug-removal-root-required",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "${1:?}/${2}",
+  "replace": "${1}/${2}",
+  "test": "bash linux/scripts/tests/test-disk-slug-removal.sh",
+  "why": "Slug removal preserves guarded roots, quiet diagnostics, advisory command failure and actual remaining-path evidence."
+ },
+ {
+  "id": "disk-guard.slug-removal-callers",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "rm -rf \"${1:?}/${2}\" 2>/dev/null || true",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "Cache eviction callers delegate to the real slug removal owner and retain independent file-deletion assertions."
+ },
+ {
+  "id": "disk-guard.trim-names-evicted",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  _DISK_GUARD_TRIM_EVICTED+=\"${_DISK_GUARD_TRIM_EVICTED:+,}${victim}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "the trim's summary names every slug it evicted (CON152)"
+ },
+ {
+  "id": "disk-guard.trim-names-kept",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "kept: $(_disk_guard_slug_list \"${bc_dir}\")",
+  "replace": "kept: none",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "the trim's summary names the slugs that survived it"
+ },
+ {
+  "id": "disk-guard.buildkit-unknown-usage",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  printf '%s' \"${u:-?}\"\n",
+  "replace": "  printf '%s' \"${u:-0 record(s), 0.0 GiB}\"\n",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "an unreadable store must not log as an empty layer cache"
+ },
+ {
+  "id": "disk-guard.buildkit-usage-before",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "layer cache ${reg_before:-?} -> ",
+  "replace": "layer cache $(_disk_guard_regular_usage) -> ",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "the prune log shows the layer cache before the prune, so the eviction is measurable"
+ },
+ {
+  "id": "disk-guard.release-stale-refuses-under-a-build",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if _disk_guard_build_in_flight; then\n    _disk_guard_log \"[disk-buildkit] ${in_use} layer",
+  "replace": "  if false; then\n    _disk_guard_log \"[disk-buildkit] ${in_use} layer",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "restarting buildkitd under a live solve kills the build; does not see a build driven by another user or tool"
+ },
+ {
+  "id": "disk-guard.release-stale-failed-probe-is-a-build",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ \"${rc}\" -eq 1 ]; then return 1; fi\n  return 0\n",
+  "replace": "  if [ \"${rc}\" -ne 0 ]; then return 1; fi\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a broken process probe must not read as nothing running"
+ },
+ {
+  "id": "disk-guard.release-stale-once-per-run",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  _DISK_GUARD_BUILDKIT_RESTARTS=1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a second restart frees nothing and costs the daemon's warm state"
+ },
+ {
+  "id": "disk-guard.release-stale-needs-records-in-use",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  case \"${in_use}\" in ''|0|*[!0-9]*) return 0 ;; esac\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "with nothing in use a restart cannot help"
+ },
+ {
+  "id": "disk-guard.busy-builds-spare-the-caller",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    case \"${ancestors} ${chain} \" in *\" ${pid} \"*) continue ;; esac",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "without it the chain's own preflight would always see itself and never reclaim"
+ },
+ {
+  "id": "disk-guard.busy-builds-unknown-containers-are-busy",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "printf 'containers: nerdctl ps failed\\n'; return 0;",
+  "replace": "return 0;",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "an unanswered container check would let a reclaim pull images out from under a running container"
+ },
+ {
+  "id": "disk-guard.busy-builds-unknown-processes-are-busy",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ \"${rc}\" -gt 1 ]; then printf 'processes: pgrep failed (%s)\\n' \"${rc}\"; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-reclaim-build-space.sh",
+  "why": "a failed pgrep reads as no build, the outcome a reclaim must never assume"
+ },
+ {
+  "id": "lib.build-guard-program-not-any-argument",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "      *) [[ \"${_DISK_GUARD_BUILD_SCRIPTS}\" == *\" ${1##*/} \"* ]]; return ;;",
+  "replace": "      *) [[ \"${_DISK_GUARD_BUILD_SCRIPTS}\" == *\" ${1##*/} \"* ]] && return 0; shift ;;",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a build script named after the program, as in a shellcheck argument list, is not a running build"
+ },
+ {
+  "id": "lib.build-guard-whole-name-not-text",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "      *) [[ \"${_DISK_GUARD_BUILD_SCRIPTS}\" == *\" ${1##*/} \"* ]]; return ;;",
+  "replace": "      *) [[ \"$1\" == *build-cross-* ]]; return ;;",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a -c string that only mentions the chain blocked the reclaim the chain itself asked for"
+ },
+ {
+  "id": "lib.build-guard-buildctl-needs-build",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    buildctl*) _disk_guard_has_word build \"$@\"; return ;;",
+  "replace": "    buildctl*) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a buildctl du or prune is not a build in the way"
+ },
+ {
+  "id": "lib.build-guard-pidfile-must-be-live",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "[ \"${pid}\" -gt 1 ] && kill -0 \"${pid}\" 2>/dev/null; then",
+  "replace": "[ \"${pid}\" -gt 1 ]; then",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a stale pidfile left by a killed chain would block every reclaim"
+ },
+ {
+  "id": "lib.build-guard-live-pidfile-counts",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "  if [ -n \"${chain}\" ] && [[ \"${ancestors}\" != *\" ${chain} \"* ]]; then printf 'process %s (live chain pidfile)\\n' \"${chain}\"; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "the chain's pidfile names it even when its argv does not"
+ },
+ {
+  "id": "lib.build-guard-chain-listed-once",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    case \"${ancestors} ${chain} \" in",
+  "replace": "    case \"${ancestors} \" in",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "the pidfile and the process scan must not report one chain twice"
+ },
+ {
+  "id": "lib.build-guard-missing-lifecycle-is-busy",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "|| printf 'pidfile: chain-lifecycle.sh not found beside disk-guard.sh\\n'",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-build-guard-procs.sh",
+  "why": "a guard that cannot read the pidfile must refuse, not pass"
+ },
+ {
+  "id": "disk-guard.image-candidates-no-closed-pipe",
+  "target": "linux/scripts/01-core/disk-guard.sh",
+  "find": "    tag=\"$(_disk_guard_image_candidates \"${protected}\" 1)\"",
+  "replace": "    tag=\"$(_disk_guard_image_candidates \"${protected}\" | head -1)\"",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a reader that closes early makes the candidate producer write into a closed pipe"
+ }
+]

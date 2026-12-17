@@ -59,8 +59,8 @@ jobs:
       contents: read
       issues: write
     env:
-      # Empty means anonymous clones; set a repo-scoped PAT once a private consumer joins.
-      CONSUMER_INVENTORY_TOKEN: ${{ secrets.CONSUMER_INVENTORY_TOKEN }}
+      # The owner's PAT; empty only where secrets are withheld, which leaves anonymous clones of public repos.
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,12 +79,12 @@ jobs:
 
       - name: List active owned nonfork repositories
         env:
-          GH_TOKEN: ${{ secrets.CONSUMER_INVENTORY_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.GHCR_TOKEN || github.token }}
         run: |
           mkdir -p logs/reports
-          if [ -n "${CONSUMER_INVENTORY_TOKEN}" ]; then
+          if [ -n "${GHCR_TOKEN}" ]; then
             login="$(gh api user --jq .login)"
-            [ "${login,,}" = kataglyphis ] || { echo "::error::inventory token belongs to ${login}"; exit 1; }
+            [ "${login,,}" = kataglyphis ] || { echo "::error::GHCR_TOKEN belongs to ${login}, not the owner"; exit 1; }
             gh api --paginate '/user/repos?affiliation=owner&visibility=all&per_page=100' \
               --jq '.[] | select(.fork == false and .archived == false) | .full_name' \
               > logs/reports/owned-active-repos.txt
@@ -204,7 +204,7 @@ jobs:
       contents: read
     env:
       # The owner's token: a pull request the workflow token opens starts no checks, and PR verdict is required.
-      GH_TOKEN: ${{ secrets.CONSUMER_INVENTORY_TOKEN }}
+      GH_TOKEN: ${{ secrets.GHCR_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

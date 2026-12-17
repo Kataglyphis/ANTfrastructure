@@ -30,6 +30,7 @@ $ErrorActionPreference = 'Stop'
 $scriptAssetRoot = if (Test-Path (Join-Path $PSScriptRoot 'modules')) { $PSScriptRoot } else { Split-Path $PSScriptRoot -Parent }
 $modulePath = Join-Path $scriptAssetRoot 'modules\WindowsSourceBuild.Common.psm1'
 if (-not (Get-Module -Name ([IO.Path]::GetFileNameWithoutExtension($modulePath)))) { Import-Module $modulePath }
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsTargetArch.Common.psm1') -DisableNameChecking
 
 $LlvmVersion = Get-SourceBuildVersion -EnvironmentVariables @('LLVM_WINDOWS_VERSION') -DefaultValue '23.1.7'
 Write-Host "=== clang/LLVM $LlvmVersion source build (AArch64 instruction-size fixes) ==="
@@ -82,6 +83,19 @@ function Assert-ReproducibleLink {
     if ([Math]::Abs(($Now - [DateTimeOffset]::FromUnixTimeSeconds($stamp)).TotalHours) -lt 24) {
         throw ("$(Split-Path $Path -Leaf) carries a link-time PE stamp (0x{0:X8}): /Brepro did not apply, so its next relink empties the media lane's sccache (hub #180)." -f $stamp)
     }
+}
+
+function Assert-ClangDefaultLinker {
+    # lld-link writes no Rich header and MSVC's link.exe always does, so the header names the linker clang-cl picked itself.
+    param([Parameter(Mandatory)][string]$ClangCl, [Parameter(Mandatory)][string]$WorkDir)
+    $null = New-Item -ItemType Directory -Force -Path $WorkDir
+    $src = Join-Path $WorkDir 'default-linker.c'
+    $exe = Join-Path $WorkDir 'default-linker.exe'
+    [IO.File]::WriteAllText($src, "int main(void) { return 0; }`n")
+    & $ClangCl /nologo $src "/Fe$exe" "/Fo$(Join-Path $WorkDir 'default-linker.obj')" 2>&1 | ForEach-Object { Write-Host "  default-linker| $_" }
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) { throw "clang-cl could not link a test program on its own (exit $LASTEXITCODE)" }
+    if (Test-PeRichHeader -Path $exe) { throw "clang-cl linked with MSVC's link.exe: CLANG_DEFAULT_LINKER=lld did not take" }
+    Write-Host 'clang-cl links with lld-link by default'
 }
 
 function Assert-LlvmSourcePatches {
@@ -145,6 +159,8 @@ $cmakeArgs = @(
     '-DLLVM_ENABLE_PROJECTS=clang;lld;clang-tools-extra',
     '-DCLANG_ENABLE_CLANGD=OFF',
     '-DLLVM_ENABLE_RUNTIMES=compiler-rt',
+    # clang-cl otherwise calls MSVC's link.exe whenever it links itself; docs/windows-clang-cl.md § The rule.
+    '-DCLANG_DEFAULT_LINKER=lld',
     '-DLLVM_TARGETS_TO_BUILD=AArch64;X86',
     "-DCMAKE_INSTALL_PREFIX=$InstallPrefix",
     '-DLLVM_ENABLE_ASSERTIONS=OFF',
@@ -196,6 +212,7 @@ if ($banner -notmatch [regex]::Escape($LlvmVersion)) {
     throw "Built clang reports '$banner' but LLVM_WINDOWS_VERSION is $LlvmVersion - the provenance gate would fail."
 }
 Install-TargetCompilerRt -Prefix $InstallPrefix -Version $LlvmVersion
+Assert-ClangDefaultLinker -ClangCl $clangCl -WorkDir (Join-Path $SourceRoot 'default-linker')
 
 # What consumers take from this build must exist, and the 7 GB source and build tree must not ship.
 $consumed = @('bin\clang-tidy.exe', 'bin\clang-apply-replacements.exe', 'bin\FileCheck.exe',

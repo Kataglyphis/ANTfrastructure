@@ -1,0 +1,10 @@
+[
+ {
+  "id": "gst.webrtc-signaller-queues-before-stop",
+  "target": "windows/scripts/patches/gst-plugins-rs/003-signaller-queue-before-stop.patch",
+  "find": "+            if let Err(err) = sender.try_send(msg) {",
+  "replace": "+            if let Err(err) = sender.start_send(msg) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GstreamerWebRtc.Tests.ps1 -ResultFile logs/test-results/gstreamer-webrtc-mutation.json",
+  "why": "a message sent from a task can run after stop() closed the channel, which loses it and posts a signalling error"
+ }
+]

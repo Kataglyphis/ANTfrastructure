@@ -770,9 +770,9 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       the Samsung dispatch. Blocked on the archive: mirror it under `LITECORE_SHA256` or wait for
       Samsung, then set the switch to 1
       ([how](docs/qnn-linux.md#the-samsung-exynos-dispatch-is-off)).
-- [ ] **Back to mozilla's sccache once it carries both emcc fixes** [S, ★★]. The hub's build
-      (`shared/upstream/sccache/`) carries the two fixes emcc needs (mozilla/sccache#3119 and
-      #3124). When a mozilla release has both, point `SCCACHE_LINUX_DOWNLOAD_BASE`, `SCCACHE_LINUX_VERSION` and the sha256 pins back at
+- [ ] **Back to mozilla's sccache once it carries the three emcc fixes** [S, ★★]. The hub's build
+      (`shared/upstream/sccache/`) carries the three fixes emcc needs (mozilla/sccache#3119,
+      #3124 and the `emcc` patch, drafted but not filed). When a mozilla release has all three, point `SCCACHE_LINUX_DOWNLOAD_BASE`, `SCCACHE_LINUX_VERSION` and the sha256 pins back at
       mozilla, move them back from `MANUAL` into `spec_sccache`, and empty `patches/`.
 - [b] **CON44 — `LP_NATIVE_VECTOR_WIDTH=256` in the image** [S, ★★]. Mesa 26.0.8's lavapipe
       compiles its BVH radix sort for 8-lane subgroups, but llvmpipe's subgroup is its vector
@@ -3172,7 +3172,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       `docs/image-acceptance.md` 3658, `docs/windows-agentic-loop.md` 3555, `docs/language-ai.md` 3406,
       `linux/sccache-s3/README.md` 3347, `linux/monitoring/README.md` 3233, `cmake/README.md` 3199, `linux/llm-stack/README.md` 3139,
       `shared/config/README.md` 3048.
-      Done when `docs/scripts/doc-prose.census` holds no `words` row but the `*` row.
+      Done when `docs/scripts/doc-prose/` holds no `words` row but the `*` row.
 
 - [ ] **CON305 — one Renovate call moves every pin** [L, ★★]. Owner request 2026-11-25. `bump_versions.py
       --audit-coverage` lists who moves each pin, and every `renovate-local.sh` run prints its brief form. On

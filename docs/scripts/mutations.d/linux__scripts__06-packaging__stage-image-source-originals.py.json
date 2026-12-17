@@ -1,0 +1,170 @@
+[
+ {
+  "id": "lib.image-source-originals-gcc-release",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "policy.get(\"release\") == version",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "A different GCC version refuses before output allocation."
+ },
+ {
+  "id": "lib.image-source-originals-gcc-hash",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "sha(payloads[name]) == expected",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "A rewritten original GCC notice cannot pass transport."
+ },
+ {
+  "id": "lib.image-source-originals-gcc-checksum",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "payloads[\"source.sha512\"] == checksum.encode()",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "The image archive record must match the reviewed official checksum."
+ },
+ {
+  "id": "lib.image-source-originals-gcc-url",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "payloads[\"source.url\"] == url.encode()",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "The original source URL record must match the selected release."
+ },
+ {
+  "id": "lib.image-source-originals-exact-tree",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "actual == names",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "Missing and unexpected original tree members fail transport."
+ },
+ {
+  "id": "lib.image-source-originals-gst-identity",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "all(record.get(name) == value for name, value in expected.items())",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "A changed GStreamer source record is rejected."
+ },
+ {
+  "id": "lib.image-source-originals-gst-scope",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "record.get(\"binary_linkage_or_complete_license_source_closure_proven\") is False",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "An input record must not certify complete binary or source closure."
+ },
+ {
+  "id": "lib.image-source-originals-gst-record-paths",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "set(record[\"files\"]) == set(profile[\"files\"])",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "Every selected original needs a matching record."
+ },
+ {
+  "id": "lib.image-source-originals-gst-hash",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "sha(data) == expected",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "Modified GStreamer original bytes must fail."
+ },
+ {
+  "id": "lib.image-source-originals-gst-file-record",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "record[\"files\"][name]\n            == {\"sha256\": expected, \"bytes\": len(data), \"kind\": role}",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "The file record must match the original bytes and role."
+ },
+ {
+  "id": "lib.image-source-originals-working-hash",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "{name: sha(data) for name, data in working.items()}\n        == record[\"working_context_sha256\"]",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "Changed working manifest bytes must be detected."
+ },
+ {
+  "id": "lib.image-source-originals-working-gtk",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "_gst[\"rust_package\"](working, profile) == record.get(\"gtk4_package\")",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "The GTK4 identity record must match the actual working manifests."
+ },
+ {
+  "id": "lib.image-source-originals-patch-hash",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "sha(payloads[\"source.patch\"]) == record.get(\"source_patch_sha256\")",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "An altered source patch must not be transported as the original."
+ },
+ {
+  "id": "lib.image-source-originals-patch-limit",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "max_bytes=8 * 1024 * 1024",
+  "replace": "max_bytes=16 * 1024 * 1024",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "Oversized source patches refuse independently of their recorded hash."
+ },
+ {
+  "id": "lib.image-source-originals-rust-selection",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "len(rust) == 1 and children == {\"monorepo\"} | rust",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "Ambiguous or missing Rust producer trees must fail."
+ },
+ {
+  "id": "lib.image-source-originals-paired-version",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "(prefix is None) == (version is None)",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "An explicitly selected component also needs its version."
+ },
+ {
+  "id": "lib.image-source-originals-output-scope",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "\"binary_linkage_or_complete_license_source_closure_proven\": False",
+  "replace": "\"binary_linkage_or_complete_license_source_closure_proven\": True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "Transported originals cannot certify binary or full licence acceptance."
+ },
+ {
+  "id": "lib.image-source-originals-outside-prefix",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "not destination.is_relative_to(prefix.absolute())",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "An output inside a selected image prefix refuses before writing."
+ },
+ {
+  "id": "lib.image-source-originals-selection",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "args.gcc_prefix is not None or args.gstreamer_prefix is not None",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "An empty component selection cannot produce a successful receipt."
+ },
+ {
+  "id": "lib.image-source-originals-gst-companion-api",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "_gst.get(\"GSTREAMER_SOURCE_NOTICES_API\") != 1",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "An incompatible required GStreamer contract refuses before parsing."
+ },
+ {
+  "id": "lib.image-source-originals-gst-companion-export",
+  "target": "linux/scripts/06-packaging/stage-image-source-originals.py",
+  "find": "not callable(_gst.get(_name))",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k transport",
+  "why": "Missing required GStreamer contract functions refuse before parsing."
+ }
+]

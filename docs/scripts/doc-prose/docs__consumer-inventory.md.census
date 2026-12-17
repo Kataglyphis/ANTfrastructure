@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/consumer-inventory.md | avg-sentence | 15.1
+docs/consumer-inventory.md | long-share | 0.8
+docs/consumer-inventory.md | ids-per-k | 0.0
+docs/consumer-inventory.md | bold-per-k | 6.2

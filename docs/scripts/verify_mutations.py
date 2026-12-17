@@ -24,8 +24,9 @@ from _thread import LockType
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from types import FrameType
-from typing import Never, TextIO
+from typing import Never, TextIO, cast
 
+import mutation_manifest
 from mutation_parse import Edit, MissingParser, MutationEntry, refusals
 from mutation_push import (
     ON_WINDOWS,
@@ -47,10 +48,9 @@ from mutation_workspace import (
     room_for_mirror,
     tree_bytes,
 )
-from strict_json import load_path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-MANIFEST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mutations.json")
+MANIFEST = mutation_manifest.default_manifest()
 COPY_EXCLUDES = (".git", "external", "out", "logs", "archive", "linux/webserver/dist",
                  # 1.5 GB, gitignored, read by no test, and otherwise copied into every mirror.
                  "linux/llm-stack/ollama-binary.tar.zst")
@@ -123,7 +123,7 @@ def mirror_tree(src: str, dst: str) -> str:
 
 
 def load(path: str) -> list[MutationEntry]:
-    data = load_path(path)
+    data = mutation_manifest.load(path)
     seen = set()
     for m in data:
         for key in ("id", "target", "find", "replace", "test", "why"):
@@ -133,7 +133,7 @@ def load(path: str) -> list[MutationEntry]:
         if m["id"] in seen:
             raise SystemExit("duplicate mutation id: {}".format(m["id"]))
         seen.add(m["id"])
-    return data
+    return cast("list[MutationEntry]", data)
 
 
 _LIVE_GROUPS: set[int] = set()

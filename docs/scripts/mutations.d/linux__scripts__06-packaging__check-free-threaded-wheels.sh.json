@@ -1,0 +1,138 @@
+[
+ {
+  "id": "probe.ft-store-proved",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "    if printf '%s\\n' \"${probe}\" | grep -q -e \"^FTS PROVED ${w%%-*} \"; then\n",
+  "replace": "    if true; then\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "a shipped twin that re-enables the GIL on python3.14t would pass the smoke"
+ },
+ {
+  "id": "probe.ft-store-families-exact",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "  if [ \"${fam_want}\" = \"${fam_have}\" ]; then\n",
+  "replace": "  if true; then\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "a store with a twin whose GIL package left /opt/venv would pass"
+ },
+ {
+  "id": "probe.ft-store-wants-record",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "    twin | twin:*) printf '%s\\n' \"$1\" | grep -q -x -e \"FTS RECORD want $(ft_wheel_row \"$2\" | cut -d'|' -f1)\" ;;\n",
+  "replace": "    twin | twin:*) return 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "an index-installed package (amd64's PyPI torch, arm64's PyPI IREE compiler) would demand a twin no chain builds"
+ },
+ {
+  "id": "probe.ft-store-table-missing",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "  ft_wheel_table >/dev/null 2>&1 || { echo \"BAD the twin table is not at ${_FTS_HERE}/../03-media/free-threaded-twins.txt\"; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "the smoke would grade every twin against an empty table instead of naming the missing file"
+ },
+ {
+  "id": "probe.ft-store-env",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "  if [ \"${env}\" = /opt/wheels-free-threaded ]; then\n",
+  "replace": "  if true; then\n",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "an image without PYTHON_WHEELS_FREE_THREADED leaves every 3.14t venv refused by the chain-ORT reconcile"
+ },
+ {
+  "id": "wheels.ft-webgpu-phase",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "--phase free-threaded --source-ref",
+  "replace": "--phase gil --source-ref",
+  "test": "bash linux/scripts/tests/test-webgpu-runtime-transport.sh",
+  "why": "The installed FT interpreter must prove its own phase."
+ },
+ {
+  "id": "wheels.ft-webgpu-child",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "\"${work}/venv/bin/python\" -I /opt/scripts/03-media/final/ort_webgpu_runtime.py",
+  "replace": "python3 /opt/scripts/03-media/final/ort_webgpu_runtime.py",
+  "test": "bash linux/scripts/tests/test-webgpu-runtime-transport.sh",
+  "why": "The FT factory probe must execute in the freshly installed FT venv."
+ },
+ {
+  "id": "wheels.ft-webgpu-row",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "    _ft_store_webgpu_verdict \"${probe}\" \"${w%%-*}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "Generic module-import proof cannot replace the FT factory verdict."
+ },
+ {
+  "id": "wheels.ft-webgpu-proof",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "if [[ \"${rows}\" == \"FTS WEBGPU ${distribution} WEBGPU-FACTORY OK: \"* ]] && [[ \"${rows}\" != *$'\\n'* ]]; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "Missing and failed factory children must remain visible."
+ },
+ {
+  "id": "wheels.ft-webgpu-unique",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": " && [[ \"${rows}\" != *$'\\n'* ]]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "Duplicated FT factory proofs cannot satisfy the gate."
+ },
+ {
+  "id": "probe.ft-deps-smoke-install",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "\"${work}/venv/bin/python\" -I /opt/scripts/packaging/free-threaded-probe-deps.py install",
+  "replace": "\"${work}/venv/bin/python\" -I /opt/scripts/packaging/free-threaded-probe-deps.py verify",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "The FT smoke installs the checked dependency, rather than merely inspecting it."
+ },
+ {
+  "id": "probe.ft-deps-smoke-failure",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "FTS NOINSTALL the pinned offline probe dependencies do not install",
+  "replace": "FTS NOTE the pinned offline probe dependencies do not install",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "A failed dependency install is a failed FT-store verdict."
+ },
+ {
+  "id": "probe.ft-deps-smoke-version",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "FT_PROBE_NUMPY_VERSION=$(_rt_versions_env_pin PY_NUMPY_VERSION)",
+  "replace": "FT_PROBE_NUMPY_VERSION=unverified",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "The smoke forwards the repository NumPy pin."
+ },
+ {
+  "id": "probe.ft-deps-smoke-architecture",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "FT_PROBE_ARCH=${target_arch}",
+  "replace": "FT_PROBE_ARCH=amd64",
+  "test": "bash linux/scripts/tests/test-free-threaded-store.sh",
+  "why": "The smoke forwards the actual target architecture."
+ },
+ {
+  "id": "probe.webgpu-ft-dependency-numpy-version",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "--numpy-version \"${FT_PROBE_NUMPY_VERSION:?missing NumPy source pin}\"",
+  "replace": "--numpy-version 0.0.0",
+  "test": "bash linux/scripts/tests/test-webgpu-runtime-transport.sh",
+  "why": "The FT factory transport must install probe dependencies for the selected NumPy pin and target architecture; interpreter doubles do not prove real wheel or image acceptance."
+ },
+ {
+  "id": "probe.webgpu-ft-dependency-target-arch",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "--arch \"${FT_PROBE_ARCH:?missing probe architecture}\"",
+  "replace": "--arch amd64",
+  "test": "bash linux/scripts/tests/test-webgpu-runtime-transport.sh",
+  "why": "The FT factory transport must install probe dependencies for the selected NumPy pin and target architecture; interpreter doubles do not prove real wheel or image acceptance."
+ },
+ {
+  "id": "probe.ft-webgpu-proof-reads-stdout",
+  "target": "linux/scripts/06-packaging/check-free-threaded-wheels.sh",
+  "find": "--source-ref \"${WEBGPU_EXPECT_REF:?missing ORT source pin}\" 2>\"${work}/webgpu.err\")\"",
+  "replace": "--source-ref \"${WEBGPU_EXPECT_REF:?missing ORT source pin}\" 2>&1)\"",
+  "test": "bash linux/scripts/tests/test-webgpu-runtime-transport.sh",
+  "why": "ORT's early stderr warning (Unknown CPU vendor under qemu-riscv64) heads the proof row, and the riscv64 runtime smoke then fails a proved factory"
+ }
+]

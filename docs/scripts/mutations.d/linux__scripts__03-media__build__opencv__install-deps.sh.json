@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.media-file-set-hb-api",
+  "target": "linux/scripts/03-media/build/opencv/install-deps.sh",
+  "find": "if [ -n \"${_hb_triplet}\" ] && ! declare -F media_regular_files_present >/dev/null; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-media-file-sets.sh",
+  "why": "selected HarfBuzz staging validation cannot turn a missing required API into an ordinary warning and success"
+ },
+ {
+  "id": "lib.media-file-set-hb-triplet",
+  "target": "linux/scripts/03-media/build/opencv/install-deps.sh",
+  "find": "if [ -n \"${_hb_triplet}\" ] \\\n       && media_regular_files_present",
+  "replace": "if media_regular_files_present",
+  "test": "bash linux/scripts/tests/test-media-file-sets.sh",
+  "why": "an empty triplet skips the regular-file query and does not newly require the shared API"
+ },
+ {
+  "id": "lib.media-file-set-hb-header",
+  "target": "linux/scripts/03-media/build/opencv/install-deps.sh",
+  "find": "\"/usr/${_hb_triplet}/include/harfbuzz/hb-ft.h\" \"/usr/${_hb_triplet}/lib/pkgconfig/harfbuzz.pc\"",
+  "replace": "\"/usr/${_hb_triplet}/lib/pkgconfig/harfbuzz.pc\"",
+  "test": "bash linux/scripts/tests/test-media-file-sets.sh",
+  "why": "the static target HarfBuzz verdict requires the FreeType integration header as well as archive and pkgconfig file"
+ },
+ {
+  "id": "lib.opencv-riscv64-names-libtiff6",
+  "target": "linux/scripts/03-media/build/opencv/install-deps.sh",
+  "find": "        target_packages=(libtiff6 \"${target_packages[@]}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-opencv-riscv64-seams.sh",
+  "why": "riscv64 OpenCV falls back to its bundled libtiff, which cannot find the target jconfig.h"
+ }
+]

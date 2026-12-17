@@ -1,0 +1,18 @@
+[
+ {
+  "find": "    \"libcudnn${CUDNN_MAJOR}-dev-cuda-${CUDA_MAJOR}=${CUDNN_VERSION}*\" \\\n    \"libcudnn${CUDNN_MAJOR}-headers-cuda-${CUDA_MAJOR}=${CUDNN_VERSION}*\"; } || \\",
+  "id": "cuda-stack.cudnn-headers-pinned",
+  "replace": "    \"libcudnn${CUDNN_MAJOR}-dev-cuda-${CUDA_MAJOR}=${CUDNN_VERSION}*\"; } || \\",
+  "target": "linux/scripts/01-core/install-cuda-stack.sh",
+  "test": "bash linux/scripts/tests/test-cuda-cross-sbsa.sh",
+  "why": "without the headers pin the pinned cuDNN tier always fails and an unpinned cuDNN is installed"
+ },
+ {
+  "id": "cuda-stack.installer-refreshes-apt-lists",
+  "target": "linux/scripts/01-core/install-cuda-stack.sh",
+  "find": "apt-get update -qq\napt-get install -y --no-install-recommends \\\n    cuda-toolkit-${CUDA_VERSION_MAJOR_MINOR} \\\n",
+  "replace": "apt-get install -y --no-install-recommends \\\n    cuda-toolkit-${CUDA_VERSION_MAJOR_MINOR} \\\n",
+  "test": "bash linux/scripts/tests/test-cuda-cross-sbsa.sh",
+  "why": "the apt lists sit in a cache mount BuildKit's cache key ignores; a cached repo RUN leaves a fresh mount empty and the install must refresh the lists itself"
+ }
+]

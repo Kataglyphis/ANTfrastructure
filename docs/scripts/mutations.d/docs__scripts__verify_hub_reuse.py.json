@@ -1,0 +1,34 @@
+[
+ {
+  "id": "hub-reuse.finding-is-fatal",
+  "target": "docs/scripts/verify_hub_reuse.py",
+  "find": "    if findings and not args.report_only:\n        return 1",
+  "replace": "    if findings and not args.report_only:\n        return 0",
+  "test": "bash linux/scripts/tests/test-hub-reuse.sh",
+  "why": "an actual copied Bash or PowerShell unit must fail strict mode even though report-only remains advisory"
+ },
+ {
+  "id": "hub-reuse.shared-drift-is-fatal",
+  "target": "docs/scripts/verify_hub_reuse.py",
+  "find": "        if result.returncode:\n            details = (result.stdout + result.stderr).strip()",
+  "replace": "        if False:\n            details = (result.stdout + result.stderr).strip()",
+  "test": "bash linux/scripts/tests/test-hub-reuse.sh",
+  "why": "a declared copied bootstrap that drifts from the hub must fail even when findings are only reported"
+ },
+ {
+  "id": "hub-reuse.windows-native-drift-check",
+  "target": "docs/scripts/verify_hub_reuse.py",
+  "find": "    if sys.platform == \"win32\":\n        commands = commands[::-1]",
+  "replace": "    if False:\n        commands = commands[::-1]",
+  "test": "bash linux/scripts/tests/test-hub-reuse.sh",
+  "why": "native Windows checkout paths must be checked with PowerShell before a bash command can enter WSL"
+ },
+ {
+  "id": "hub-reuse.json-drops-a-count",
+  "target": "docs/scripts/verify_hub_reuse.py",
+  "find": "    totals = {\"pairs\": len(findings),",
+  "replace": "    totals = {\"pairs\": len(findings) - 1,",
+  "test": "bash linux/scripts/tests/test-scanner-json.sh -k HubReuseJson",
+  "why": "the JSON pair total must equal the overlapping-pair count the text verdict prints"
+ }
+]

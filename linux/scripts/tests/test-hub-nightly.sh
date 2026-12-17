@@ -66,9 +66,19 @@ L="${WF}/linux-x64.yml"
 t_assert_eq "python3 docs/scripts/verify_mutations.py --push-range \"origin/\${BASE_REF}...HEAD\"" \
   "$(_w "${L}" "V.value(job('pr-mutations', 'steps')[-1], 'run')")" "a range the hook already selects with, and no --delegate-webgpu: CI has the adapter"
 _base_diff_job pr-mutations
-t_assert_eq "True" "$(_w "${L}" "plain(job('pr-mutations', 'steps'))[1:-1] == plain(job('mutations', 'steps'))[1:-1]")" \
+t_assert_eq "True" "$(_w "${L}" "[{k: v for k, v in s.items() if k != 'if'} for s in plain(job('pr-mutations', 'steps'))[2:-1]] == plain(job('mutations', 'steps'))[1:-1]")" \
   "without the shards' setup the baselines fail unmutated and every entry reads vacuous"
 t_assert_eq "30" "$(_w "${L}" "job('pr-mutations', 'timeout-minutes')")"
+
+t_case "preflight and pr-mutations: the base branch's receipt check, on a pull request only, guards every later step"
+for j in preflight pr-mutations; do
+  t_assert_eq "receipt github.event_name == 'pull_request'" "$(_w "${L}" "V.value(job('${j}', 'steps')[1], 'id') + ' ' + V.value(job('${j}', 'steps')[1], 'if')")" \
+    "${j}: a push or nightly run must never read a receipt"
+  t_assert_contains "$(_w "${L}" "V.value(job('${j}', 'steps')[1], 'run')")" "git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh'" \
+    "${j}: the pull request's own copy of the check could wave itself through"
+  t_assert_eq "True" "$(_w "${L}" "all(str(V.value(s, 'if')).endswith(\"steps.receipt.outputs.proved != 'true'\") for s in job('${j}', 'steps')[2:])")" \
+    "${j}: a guard that tests for 'false' skips every step when no receipt step ran"
+done
 
 t_case "PR verdict: never skipped on a pull request, needs every job a pull request runs"
 _verdict_job "${L}" pr-verdict "PR verdict" "always() && github.event_name == 'pull_request'" \

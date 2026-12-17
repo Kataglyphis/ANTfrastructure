@@ -1,0 +1,18 @@
+[
+ {
+  "id": "wheel-smoke.import-from-the-venv",
+  "target": "linux/scripts/02-toolchain/python/wheel-smoke.py",
+  "find": "        if not inside(where, prefix):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-wheel-smoke.sh",
+  "why": "the source tree beside the checkout would satisfy the import, and the wheel would never be graded"
+ },
+ {
+  "id": "wheel-smoke.compiled-modules-load",
+  "target": "linux/scripts/02-toolchain/python/wheel-smoke.py",
+  "find": "    failures += ftw.load_all(modules)[1]",
+  "replace": "    ftw.load_all(modules)",
+  "test": "bash linux/scripts/tests/test-wheel-smoke.sh",
+  "why": "a compiled module built for the wrong arch would pass whenever the package body does not import it"
+ }
+]

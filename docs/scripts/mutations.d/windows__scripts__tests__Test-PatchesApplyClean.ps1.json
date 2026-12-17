@@ -1,0 +1,162 @@
+[
+ {
+  "id": "windows-lane.patch-drift-pytorch-mapping",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "        'pytorch'        = @{ Url = 'https://github.com/pytorch/pytorch.git';        Ref = $Refs.PYTORCH }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
+  "why": "every current static patch needs an upstream mapping before clone or apply checks can grade it"
+ },
+ {
+  "id": "windows-lane.patch-drift-pytorch-source-pin",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "@{ Ref = 'PYTORCH';     Key = 'PYTORCH_VERSION' }",
+  "replace": "@{ Ref = 'PYTORCH';     Key = 'UNUSED_PYTORCH_VERSION' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
+  "why": "the torchvision host adapter patches PyTorch and must follow its existing source pin instead of a fallback"
+ },
+ {
+  "id": "windows-lane.patch-drift-pytorch-owner",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "https://github.com/pytorch/pytorch.git",
+  "replace": "https://github.com/pytorch/vision.git",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
+  "why": "torch/utils/cpp_extension.py belongs to PyTorch even though torchvision consumes this host compiler adapter"
+ },
+ {
+  "id": "windows-lane.ort-patch-source-pin-selector",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "@{ Ref = 'ONNXRUNTIME_SOURCE_COMMIT'; Key = 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT' }",
+  "replace": "@{ Ref = 'ONNXRUNTIME_SOURCE_COMMIT'; Key = 'UNUSED_ONNXRUNTIME_SOURCE_COMMIT' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "Patch drift must use the reviewed full original commit rather than an absent or unrelated pin."
+ },
+ {
+  "id": "windows-lane.ort-patch-source-pin-map",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "ExpectedCommit = $Refs.ONNXRUNTIME_SOURCE_COMMIT",
+  "replace": "ExpectedCommit = ('f' * 40)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "The checked configured commit must reach the ONNX patch repository specification."
+ },
+ {
+  "id": "windows-lane.ort-patch-mirror-owner",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "https://github.com/ROCm/onnxruntime.git",
+  "replace": "https://github.com/microsoft/onnxruntime.git",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "A fallback to the unavailable primary repository cannot recover the original pinned source."
+ },
+ {
+  "id": "windows-lane.ort-patch-shared-import",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'modules\\WindowsSourceBuild.Common.psm1') -ErrorAction Stop\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "The real entry point must import its shared identity validators before any patch checkout."
+ },
+ {
+  "id": "windows-lane.ort-patch-pin-before-checkout",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "        Assert-OrtSourcePin -Version $version -ExpectedCommit $Spec.ExpectedCommit\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "Malformed commit pins must fail before creating a patch source checkout."
+ },
+ {
+  "id": "windows-lane.ort-patch-identity-before-cache",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "        Assert-OrtSourceIdentity -SourceDir $Clone -Version $version -ExpectedCommit $Spec.ExpectedCommit\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "A wrong commit or release cannot enter the patch clone cache after a successful transport."
+ },
+ {
+  "id": "windows-lane.ort-patch-tagless-commit",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "$fallback = @{ Url = $url; Ref = $Spec.ExpectedCommit }",
+  "replace": "$fallback = @{ Url = $url; Ref = $Spec.Ref }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "The mirror is keyed by the original full commit and need not carry the upstream release tag."
+ },
+ {
+  "id": "windows-lane.ort-patch-fallback-loop",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "foreach ($url in @($Spec.FallbackUrl)) {",
+  "replace": "foreach ($url in @(@($Spec.FallbackUrl)[0])) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "Patch drift must try the fork when our mirror does not answer."
+ },
+ {
+  "id": "windows-lane.ort-patch-mirror-first",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "@($Refs.ONNXRUNTIME_MIRROR, 'https://github.com/ROCm/onnxruntime.git')",
+  "replace": "@('https://github.com/ROCm/onnxruntime.git')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "Patch drift reads the sources the build reads, our mirror first."
+ },
+ {
+  "id": "windows-lane.ort-patch-sparse-input",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "--filter=blob:none --sparse $Spec.Url $Clone",
+  "replace": "--filter=blob:none $Spec.Url $Clone",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "Patch checking retains sparse source selection instead of materializing a full long-path source tree."
+ },
+ {
+  "id": "windows-lane.ort-patch-lf-input",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "clone --config core.autocrlf=false --depth 1",
+  "replace": "clone --depth 1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "Inherited user autocrlf settings must not rewrite patch inputs during sparse checkout."
+ },
+ {
+  "id": "windows-lane.ort-patch-failed-cache",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "    if ($result.Error) { return $result }\n    $Clones[$cacheKey] = $clone",
+  "replace": "    $Clones[$cacheKey] = $clone",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "Failed original or fallback clones must never enter the shared clone cache."
+ },
+ {
+  "id": "windows-lane.ort-patch-primary-first",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "            if (-not $result.Error) { break }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Patches.ApplyClean.Tests.ps1",
+  "why": "A healthy checked primary release must not depend on an unnecessary fallback."
+ },
+ {
+  "id": "windows-lane.patch-drift-404-diagnostic",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "if (Test-UpstreamGone -Url $Spec.Url)",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/integration-mutation.json",
+  "why": "Unavailable upstreams retain an explicit unchecked status distinct from reachable clone failures."
+ },
+ {
+  "id": "windows-lane.patch-drift-unchecked-refusal",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "if ($byKind -and $byKind.ContainsKey('NOT'))",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/integration-mutation.json",
+  "why": "Required patch acceptance cannot pass when any mapped patch remains unchecked."
+ },
+ {
+  "id": "windows-lane.patch-drift-failed-refusal",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "if ($byKind -and $byKind.ContainsKey('FAIL'))",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/integration-mutation.json",
+  "why": "A reachable source or patch failure independently makes the required gate fail."
+ },
+ {
+  "id": "windows-lane.patch-drift-clone-retries",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "for ($attempt = 1; $attempt -le 3; $attempt++) {",
+  "replace": "for ($attempt = 1; $attempt -le 1; $attempt++) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
+  "why": "a refused clone is often transient; one attempt turns a GitLab hiccup into a red Windows lane"
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "trailing-return.gst-patch-last-guard",
+  "target": "linux/scripts/03-media/build/gstreamer/common/patch-gstreamer-sources.sh",
+  "find": "  if [ -f \"${repo_root}/subprojects/gst-devtools/validate/plugins/ssim/gstvalidatessim.c\" ]; then\n    bash \"${_apply_patch}\" \"${_patch_dir}/007-validate-ssim-register-outside-validate.patch\" \"${repo_root}\" \\\n      \"gst-devtools ssim plugin registers outside gst-validate\"\n  fi",
+  "replace": "  [ -f \"${repo_root}/subprojects/gst-devtools/validate/plugins/ssim/gstvalidatessim.c\" ] && \\\n    bash \"${_apply_patch}\" \"${_patch_dir}/007-validate-ssim-register-outside-validate.patch\" \"${repo_root}\" \\\n      \"gst-devtools ssim plugin registers outside gst-validate\"",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "the last guarded patch decides the function's status, and both call sites invoke it bare under set -euo pipefail, so a tree without gst-devtools would abort the GStreamer build"
+ },
+ {
+  "id": "gst-validate-ssim.patch-wired",
+  "target": "linux/scripts/03-media/build/gstreamer/common/patch-gstreamer-sources.sh",
+  "find": "\"${_patch_dir}/007-validate-ssim-register-outside-validate.patch\"",
+  "replace": "\"${_patch_dir}/007-disabled.patch\"",
+  "test": "bash linux/scripts/tests/test-gst-validate-ssim.sh",
+  "why": "without 007 the core registry blacklists the SSIM plugin"
+ }
+]

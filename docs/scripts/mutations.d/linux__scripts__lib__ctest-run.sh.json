@@ -1,0 +1,114 @@
+[
+ {
+  "id": "lib.ctest-run-vulkan-script-on-link",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "  project_env_source_vulkan\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-vulkan-env-active-link.sh",
+  "why": "a consumer lane that names --vulkan-setup-script re-pins the arch dir the entrypoint left on the link (CON48)"
+ },
+ {
+  "id": "lib.ctest-run-cd-guarded",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "    cd \"${BUILD_DIR}\" || err \"Cannot enter build directory: ${BUILD_DIR}\"",
+  "replace": "    cd \"${BUILD_DIR}\"",
+  "test": "bash linux/scripts/tests/test-lib-modules.sh",
+  "why": "the [[ -d ]] check above it does not cover a cd that fails for permissions, and this library sets no -e either: the whole ctest suite would then run in the wrong tree and report on it"
+ },
+ {
+  "id": "lib.ctest-main-prepares-env",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "  ctest_run_prepare_env\n  ctest_run_execute\n",
+  "replace": "  ctest_run_execute\n",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "without the safe.directory step git refuses the bind-mounted tree and tests that call git fail"
+ },
+ {
+  "id": "lib.ctest-run-default-timeout",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "  CTEST_TIMEOUT=\"${CTEST_TIMEOUT:-${CTEST_RUN_DEFAULT_TIMEOUT:-1500}}\"",
+  "replace": "  CTEST_TIMEOUT=\"${CTEST_TIMEOUT:-${CTEST_RUN_DEFAULT_TIMEOUT:-0}}\"",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "without a default a hung C++ test ends at the lane's 60 to 150 minute limit, without its name"
+ },
+ {
+  "id": "lib.ctest-run-caller-timeout-wins",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": " && \" ${CTEST_RUN_PASSTHROUGH[*]:-} \" != *\" --timeout \"* ]]; then",
+  "replace": " ]]; then",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "a caller's own --timeout after -- must be the one ctest applies, not a second competing one"
+ },
+ {
+  "id": "lib.ctest-run-fail-on-skipped-verdict",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "  if [[ \"${skipped}\" -gt 0 ]]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "A skipped test that --fail-on-skipped names must fail the run."
+ },
+ {
+  "id": "lib.ctest-run-fail-on-skipped-disabled-exempt",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "      disabled) disabled=$((disabled + 1)) ;;\n",
+  "replace": "      disabled) skipped=$((skipped + 1)) ;;\n",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "ctest's Disabled tests are deliberate and must never fail a --fail-on-skipped run."
+ },
+ {
+  "id": "lib.ctest-run-fail-on-skipped-status",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "    _ctest_run_check_skipped \"${CTEST_RUN_JUNIT_REPORT}\" || [[ \"${rc}\" -ne 0 ]] || rc=1\n",
+  "replace": "    _ctest_run_check_skipped \"${CTEST_RUN_JUNIT_REPORT}\"\n",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "The skip verdict must reach the status a passing ctest returned."
+ },
+ {
+  "id": "lib.ctest-run-fail-on-skipped-missing-report",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "no readable JUnit report at ${report}\"\n    return 1\n",
+  "replace": "no readable JUnit report at ${report}\"\n    return 0\n",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "Without a report the gate saw nothing, and that must not pass."
+ },
+ {
+  "id": "lib.ctest-run-fail-on-skipped-stale-report",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "    rm -f \"${CTEST_RUN_JUNIT_REPORT}\" || err \"Cannot remove the old JUnit report: ${CTEST_RUN_JUNIT_REPORT}\"\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "An earlier run's report must not stand in for a run that wrote none."
+ },
+ {
+  "id": "lib.ctest-run-log-pattern-output-only",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "            elif in_output and name and pattern.search(line):",
+  "replace": "            elif name and pattern.search(line):",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "a test's Command line holds its own echo text; only its output may trip --fail-on-log-pattern"
+ },
+ {
+  "id": "lib.ctest-run-log-pattern-verdict",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "    _ctest_run_check_log_pattern \"${CTEST_RUN_LOG_MARKER}\" || [[ \"${rc}\" -ne 0 ]] || rc=1",
+  "replace": "    _ctest_run_check_log_pattern \"${CTEST_RUN_LOG_MARKER}\" || true",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "a passing ctest whose test logged a GStreamer-CRITICAL must still fail the run (CON291)"
+ },
+ {
+  "id": "lib.ctest-run-log-pattern-this-run",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "-name 'LastTest*.log' -newer \"$1\"",
+  "replace": "-name 'LastTest*.log'",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "an earlier run's LastTest log must not stand in for this one's"
+ },
+ {
+  "id": "lib.ctest-run-cpu-driver-default",
+  "target": "linux/scripts/lib/ctest-run.sh",
+  "find": "  project_env_source_vulkan\n  vulkan_env_default_cpu_driver\n",
+  "replace": "  project_env_source_vulkan\n",
+  "test": "bash linux/scripts/tests/test-lib-ctest-run.sh",
+  "why": "CON284: every consumer's ctest in a GPU-less container takes lavapipe, so Mesa's other ICDs neither warn nor leak per test"
+ }
+]

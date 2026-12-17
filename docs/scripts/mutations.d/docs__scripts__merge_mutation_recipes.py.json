@@ -1,0 +1,34 @@
+[
+ {
+  "id": "python.mutation-merge-anchor-unique",
+  "target": "docs/scripts/merge_mutation_recipes.py",
+  "find": "    if count != 1:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-merge-mutation-recipes.sh",
+  "why": "A stale or ambiguous mutation anchor must not be written."
+ },
+ {
+  "id": "python.mutation-merge-explicit-replacement",
+  "target": "docs/scripts/merge_mutation_recipes.py",
+  "find": "            if name not in updates:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-merge-mutation-recipes.sh",
+  "why": "Existing recipes cannot be overwritten without an explicit ID."
+ },
+ {
+  "id": "python.mutation-merge-target-containment",
+  "target": "docs/scripts/merge_mutation_recipes.py",
+  "find": "    if not target.is_relative_to(root):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-merge-mutation-recipes.sh",
+  "why": "A symlink must not redirect mutation anchor validation outside the checkout."
+ },
+ {
+  "id": "python.mutation-merge-ascii-safe",
+  "target": "docs/scripts/merge_mutation_recipes.py",
+  "find": "            json.dump(records, output, indent=1, ensure_ascii=True)",
+  "replace": "            json.dump(records, output, indent=1, ensure_ascii=False)",
+  "test": "bash linux/scripts/tests/test-merge-mutation-recipes.sh",
+  "why": "Escaped negative-test strings must round-trip without contaminating the registry source."
+ }
+]

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "vulkan.entrypoint-keeps-callers-arch",
+  "target": "linux/scripts/04-runtime/entrypoint.sh",
+  "find": "if [ -n \"${_ep_arch_set}\" ]; then ARCH=\"${_ep_arch}\"; else unset ARCH; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-vulkan-env-active-link.sh",
+  "why": "every command through the image's entrypoint got ARCH=x86_64 for a lane's -e ARCH=amd64 (OxidANT 134e46e, CON133)"
+ },
+ {
+  "id": "rocm-stack.gpu-node-hint",
+  "target": "linux/scripts/04-runtime/entrypoint.sh",
+  "find": "add --group-add %s to the run\\n' \"$1\" \"$(id -u)\" \"$2\"",
+  "replace": "add the render group\\n' \"$1\" \"$(id -u)\"",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-check.sh",
+  "why": "uid 1001 opens a 0660 GPU node only with the host group's number, which the warning must name"
+ },
+ {
+  "id": "amd64-v3.entry-below",
+  "target": "linux/scripts/04-runtime/entrypoint.sh",
+  "find": "    *x86-64-v3*)              printf below ;;",
+  "replace": "    *x86-64-v3*)              printf unknown ;;",
+  "test": "bash linux/scripts/tests/test-cpu-baseline-check.sh",
+  "why": "a CPU the loader lists without the supported marker is below the baseline"
+ },
+ {
+  "id": "amd64-v3.entry-fatal",
+  "target": "linux/scripts/04-runtime/entrypoint.sh",
+  "find": "    echo \"ERROR: this image is built for x86-64-v3 (AVX2, FMA, BMI2) and this CPU does not provide it. See docs/amd64-x86-64-v3-baseline.md\" >&2\n    return 1\n",
+  "replace": "    echo \"ERROR: this image is built for x86-64-v3 (AVX2, FMA, BMI2) and this CPU does not provide it. See docs/amd64-x86-64-v3-baseline.md\" >&2\n    return 0\n",
+  "test": "bash linux/scripts/tests/test-cpu-baseline-check.sh",
+  "why": "a CPU below the baseline must be refused with the cause, not die later with a bare SIGILL"
+ },
+ {
+  "id": "amd64-v3.entry-wired",
+  "target": "linux/scripts/04-runtime/entrypoint.sh",
+  "find": "_ep_cpu_baseline_check /lib64/ld-linux-x86-64.so.2 || exit 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cpu-baseline-check.sh",
+  "why": "a check nothing calls is not a check"
+ }
+]

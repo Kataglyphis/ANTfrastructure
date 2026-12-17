@@ -1,0 +1,178 @@
+[
+ {
+  "id": "lib.smoke-media-cross-import-skip",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "if cross_build_is_active 2>/dev/null; then\n    mode=cross",
+  "replace": "if false; then\n    mode=cross",
+  "test": "bash linux/scripts/tests/test-media-onnx-policy.sh",
+  "why": "cross media probes must not execute foreign Python modules"
+ },
+ {
+  "id": "lib.smoke-media-library-presence",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "if _smoke_query_matches _smoke_python_files _smoke_python_match \"$@\"; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-media-onnx-policy.sh",
+  "why": "native import failures defer only when a real library exists; cross required ORT needs presence"
+ },
+ {
+  "id": "lib.smoke-media-required-ort-missing",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "cross:missing) fail \"onnxruntime library not found at $3\"",
+  "replace": "cross:missing) echo \"onnxruntime library not found at $3\"",
+  "test": "bash linux/scripts/tests/test-media-onnx-policy.sh",
+  "why": "missing required cross ORT must increment smoke failures while GenAI stays optional"
+ },
+ {
+  "id": "lib.smoke-native-features-delegation",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "    _smoke_ffmpeg_features\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "the native tool still verifies configured codecs, advertised roundtrips and filters"
+ },
+ {
+  "id": "lib.smoke-native-h264-temp-cleanup",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "  rm -rf \"${tmpdir}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "H264 cleanup retains its private-file effect and original position after feature checks"
+ },
+ {
+  "id": "lib.smoke-native-camera-dispatch",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "  smoke_native_dispatch cam \"${_cam_bin}\" _smoke_cam_native",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "a native camera help probe is still run while foreign builds retain presence-only behavior"
+ },
+ {
+  "id": "lib.smoke-native-gst-dispatch",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "  smoke_native_dispatch gst-inspect-1.0 \"${_gst_inspect}\" _smoke_gst_version",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "GStreamer version and ELF deferral stay before its independent pipeline/plugin checks"
+ },
+ {
+  "id": "lib.smoke-native-ffmpeg-dispatch",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "  smoke_native_dispatch ffmpeg \"${_ffmpeg_bin}\" _smoke_ffmpeg_native",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "all native FFmpeg verdicts and cleanup remain connected to the binary discovery branch"
+ },
+ {
+  "id": "lib.smoke-query-quiet-producer",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "\"$1\" \"${@:3}\" 2>/dev/null | \"$2\" \"${@:3}\"",
+  "replace": "\"$1\" \"${@:3}\" | \"$2\" \"${@:3}\"",
+  "test": "bash linux/scripts/tests/test-smoke-query-contract.sh",
+  "why": "Only the producer diagnostics are quiet; consumer failures stay observable."
+ },
+ {
+  "id": "lib.smoke-query-consumer-arguments",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "_smoke_python_match() {\n  grep -q .\n}",
+  "replace": "_smoke_python_match() {\n  grep -q wrong\n}",
+  "test": "bash linux/scripts/tests/test-smoke-query-contract.sh",
+  "why": "Both callers retain the fixed quiet nonempty-output query and exact consumer arguments."
+ },
+ {
+  "id": "lib.smoke-query-pipeline-status",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "\"$1\" \"${@:3}\" 2>/dev/null | \"$2\" \"${@:3}\"",
+  "replace": "\"$1\" \"${@:3}\" 2>/dev/null | \"$2\" \"${@:3}\" || true",
+  "test": "bash linux/scripts/tests/test-smoke-query-contract.sh",
+  "why": "Producer failures including141 and empty or failed consumers cannot become successful presence verdicts."
+ },
+ {
+  "id": "lib.smoke-query-web-find-binding",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "_smoke_web_loaders() {\n  find \"${dir}\" \\( -name '*.js' -o -name '*.mjs' \\) -print -quit\n}",
+  "replace": "_smoke_web_loaders() {\n  _smoke_python_files \"$@\"\n}",
+  "test": "bash linux/scripts/tests/test-smoke-query-contract.sh",
+  "why": "Web producer lookup retains its own later parse-time alias rather than the Python phase binding."
+ },
+ {
+  "id": "lib.smoke-query-web-grep-binding",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "_smoke_web_match() {\n  grep -q .\n}",
+  "replace": "_smoke_web_match() {\n  _smoke_python_match \"$@\"\n}",
+  "test": "bash linux/scripts/tests/test-smoke-query-contract.sh",
+  "why": "Web consumer lookup retains its later parse-time alias independently from the Python consumer."
+ },
+ {
+  "id": "lib.smoke-query-web-selectors",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "find \"${dir}\" \\( -name '*.js' -o -name '*.mjs' \\) -print -quit",
+  "replace": "find \"${dir}\" -name '*.js' -print -quit",
+  "test": "bash linux/scripts/tests/test-smoke-query-contract.sh",
+  "why": "JS and MJS selector grouping, print/quit order and spaced roots remain caller owned."
+ },
+ {
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "test": "bash linux/scripts/tests/test-smoke-query-contract.sh",
+  "id": "lib.smoke-query-python-caller-argv",
+  "find": "_smoke_python_match \"$@\"; then",
+  "replace": "_smoke_python_match \"$@\" -name \"${pattern}\" -type f; then",
+  "why": "Python prefix aliases see only original post-shift paths, including empty arguments."
+ },
+ {
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "test": "bash linux/scripts/tests/test-smoke-query-contract.sh",
+  "id": "lib.smoke-query-web-caller-argv",
+  "find": "_smoke_web_match \"$@\"; then",
+  "replace": "_smoke_web_match \"${dir}\"; then",
+  "why": "Web prefix aliases retain label, directory and expected count in their original positions."
+ },
+ {
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "test": "bash linux/scripts/tests/test-smoke-query-contract.sh",
+  "id": "lib.smoke-query-consumer-caller-argv",
+  "find": "| \"$2\" \"${@:3}\"",
+  "replace": "| \"$2\" -q .",
+  "why": "Consumer aliases receive original caller arguments before fixed grep options."
+ },
+ {
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "test": "bash linux/scripts/tests/test-smoke-query-contract.sh",
+  "id": "lib.smoke-query-web-consumer-arguments",
+  "find": "_smoke_web_match() {\n  grep -q .\n}",
+  "replace": "_smoke_web_match() {\n  grep -q wrong\n}",
+  "why": "The web consumer retains the exact quiet nonempty-output predicate."
+ },
+ {
+  "id": "lib.smoke-query-dynamic-scope",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "_smoke_query_matches() {\n",
+  "replace": "_smoke_query_matches() {\n  local producer=\"$1\" consumer=\"$2\"\n",
+  "test": "bash linux/scripts/tests/test-smoke-query-contract.sh",
+  "why": "Find and grep wrappers retain both caller-local and global producer/consumer bindings without helper shadowing."
+ },
+ {
+  "id": "lint-gates.pipefail-nm-grep-q",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "      _lite_c_syms=\"$(nm -D --defined-only \"${lite_c_lib}\" 2>/dev/null || true)\"\n",
+  "replace": "      _lite_c_syms=\"$(nm -D --defined-only \"${lite_c_lib}\" | grep -q TfLiteModelCreate && echo TfLiteModelCreate)\"\n",
+  "test": "bash linux/scripts/tests/test-pipefail-safety.sh",
+  "why": "under pipefail nm loses the pipe when grep -q matches early, and a present symbol reads as missing"
+ },
+ {
+  "id": "packaging.libcamera-smoke-plugin-path",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "  if [ -f \"$1/lib/gstreamer-1.0/libgstlibcamera.so\" ]; then",
+  "replace": "  if [ -n \"$(find \"$1\" -name libgstlibcamera.so)\" ]; then",
+  "test": "bash linux/scripts/tests/test-libcamera-libdir.sh",
+  "why": "a plugin anywhere under the prefix is not one GST_PLUGIN_PATH reaches"
+ },
+ {
+  "id": "packaging.libcamera-smoke-plugin-called",
+  "target": "linux/scripts/06-packaging/smoke-media.sh",
+  "find": "_smoke_libcamera_plugin \"${LIBCAMERA_PREFIX:-/opt/libcamera}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-libcamera-libdir.sh",
+  "why": "the media smoke must check the plugin, not only define the check"
+ }
+]

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "cuda-stack.tensorrt-install-pin-checked",
+  "target": "linux/scripts/01-core/install-tensorrt.sh",
+  "find": "[ \"${got[${pkg}]:-<none>}\" = \"${ver}\" ] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-tensorrt-install.sh",
+  "why": "an install off the pin must be named, never shipped unpinned"
+ },
+ {
+  "id": "cuda-stack.tensorrt-install-no-metapackage",
+  "target": "linux/scripts/01-core/install-tensorrt.sh",
+  "find": "libnvinfer-plugin-dev libnvinfer-headers-plugin-dev libnvonnxparsers-dev; do",
+  "replace": "libnvinfer-plugin-dev libnvinfer-headers-plugin-dev libnvonnxparsers-dev tensorrt-libs; do",
+  "test": "bash linux/scripts/tests/test-tensorrt-install.sh",
+  "why": "the metapackages pull the 1.9 GB Windows builder resource"
+ }
+]
