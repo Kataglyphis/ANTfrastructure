@@ -25051,6 +25051,24 @@
   "why": "Owned scheduler lifecycle must preserve signal policy and fail closed after supervisor or cleanup failures."
  },
  {
+  "id": "ordered-jobs.reaping-suite-kills-runner-sessions",
+  "target": "linux/scripts/tests/test-run-tests-reaping.sh",
+  "find": "  t_kill_sessions \"${_SESSIONS[@]}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-run-tests-reaping.sh",
+  "timeout": 90,
+  "why": "a fixture runner whose reaping is broken orphaned its suite's group under PID 1 for a day; the suite must reap every session it started"
+ },
+ {
+  "id": "lib.t-kill-sessions-kills",
+  "target": "linux/scripts/tests/test-harness.sh",
+  "find": "      for group in ${groups}; do kill -KILL -- \"-${group}\" 2>/dev/null || true; done\n",
+  "replace": "      for group in ${groups}; do :; done\n",
+  "test": "bash linux/scripts/tests/test-run-tests-reaping.sh",
+  "timeout": 90,
+  "why": "a session reaper that kills nothing reads green while every group it found lives on"
+ },
+ {
   "id": "lib.genai-exception-records-failure",
   "target": "linux/scripts/06-packaging/smoke-common.sh",
   "find": "def record_exception(operation, exc):\n    fails.append(f\"{operation} raised {type(exc).__name__}: {exc!s}\")",

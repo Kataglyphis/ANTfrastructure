@@ -66,6 +66,11 @@ The first release of the hub itself. From here on a tag names a state of the hub
 - **One versioning rule** with a release badge in every README ([versioning](docs/versioning.md)).
 - `release.yml` publishes this and every later version. The sections below are the changes by date.
 
+## 2026-12-16 — The reaping suite leaves no fixture runner behind
+
+- 34 orphaned processes in 16 trees, up to 25 hours old, were `test-run-tests-reaping.sh`'s nested fixture. Its `setsid` runners sit outside every group a runner kills. A broken fixture runner (`ordered-jobs.reap-job-group`) or a failed `_require_*` check left them alive, and `t_summary` deleted the pid and group records before the EXIT trap read them ([failure](docs/linux-cross-failures.md#a-reaping-fixtures-runner-tree-lives-on-under-pid-1)).
+- The suite now keeps each runner's session in memory and kills every group left in it through the new harness helper `t_kill_sessions`, which `test-ordered-jobs-lifecycle.sh` now shares. A new case breaks a fixture runner on purpose and asserts that its session is empty; `ordered-jobs.reaping-suite-kills-runner-sessions` and `lib.t-kill-sessions-kills` prove it.
+
 ## 2026-12-16 — `registry_pin_ref` pins an index, not its first child
 
 - `registry-digest.py` took the first entry of `nerdctl manifest inspect --verbose`, which for an index is a child, so `build-addon-image.sh --addon esp --push` pinned `:latest`'s arm64 manifest and stopped with `has no linux/amd64 child`. An index's own digest now comes from the registry, checked against the bytes and the children nerdctl saw; a single manifest pins as before ([failure](docs/addon-images.md#has-no-linuxamd64-child)).
