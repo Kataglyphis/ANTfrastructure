@@ -1510,7 +1510,8 @@ same `KATAGLYPHIS_IN_CONTAINER=1`; this is for everything that is not a workflow
 
 Prints `${IMAGE_REGISTRY_PREFIX}:${CI_IMAGE_LINUX_TAG}` (or `…_WINDOWS_TAG` with
 `--windows`, `…_WINDOWS_ARM64_TAG` with `--windows-arm64` for the arm64 cross
-bundle) on stdout and nothing else, so it is safe in a command substitution.
+bundle) on stdout and nothing else, so it is safe in a command substitution. `--addon <name>`
+prints an [add-on's](addon-images.md#a-ci-lane-in-an-add-on) ref.
 
 ```bash
 docker run --rm -v "$PWD:/workspace" -w /workspace \
@@ -1520,10 +1521,8 @@ docker run --rm -v "$PWD:/workspace" -w /workspace \
 Workflow steps do **not** need it: the four container composite actions carry the
 same value as their `image:` input default. It is for the callers that cannot omit
 an input because they are not calling an action — a raw `docker run`, a local
-repro, a lane driver. It is the one entry point here that takes **no** consumer
-root, because the only file it reads is this repo's `versions.env` whatever tree
-is being built; a root parameter would imply a per-consumer answer and there is
-none. Its PowerShell twin is `Get-CiImageReference`
+repro, a lane driver. It takes **no** consumer root: it reads only this repo's
+`01-core`, whatever tree is being built. Its PowerShell twin is `Get-CiImageReference`
 (`WindowsContainerImage.Common.psm1`). `tests/test-ci-image-ref.sh` holds the
 script to the same strings as `verify_ci_image_refs.py`, which grades the four
 action defaults (and the Windows pair's `image-arm64`);

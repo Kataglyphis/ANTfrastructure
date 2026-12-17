@@ -22,5 +22,21 @@
   "replace": "else\n          docker run --rm \\\n            -e GATES_GITHUB_ANNOTATIONS=1 \\\n            ${{ inputs.extra-args }} \\\n            -e KATAGLYPHIS_IN_CONTAINER=1 \\\n",
   "test": "bash linux/scripts/tests/test-ci-container-marker.sh",
   "why": "docker keeps the last -e, so a marker after extra-args overrides a caller that sets its own value"
+ },
+ {
+  "id": "actions.addon-run-in-runs-resolved-image",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "            -w ${{ inputs.workdir }} \\\n            \"${{ steps.image.outputs.ref }}\" \\\n            ${{ inputs.script }} 2>&1 | tee",
+  "replace": "            -w ${{ inputs.workdir }} \\\n            \"${{ inputs.image }}\" \\\n            ${{ inputs.script }} 2>&1 | tee",
+  "test": "bash linux/scripts/tests/test-resolve-ci-image.sh",
+  "why": "both docker run branches must run the resolved image; the logged branch running inputs.image would run :latest for a lane that asked for an add-on"
+ },
+ {
+  "id": "actions.addon-run-in-resolver-path",
+  "target": ".github/actions/run-in-linux-container/action.yml",
+  "find": "run: bash \"${GITHUB_ACTION_PATH}/../prepare-linux-ci-host/resolve-image.sh\"",
+  "replace": "run: bash \"${GITHUB_ACTION_PATH}/resolve-image.sh\"",
+  "test": "bash linux/scripts/tests/test-resolve-ci-image.sh",
+  "why": "the resolver lives beside prepare-linux-ci-host; a path the runner cannot find fails every lane of run-in-linux-container at its first step"
  }
 ]

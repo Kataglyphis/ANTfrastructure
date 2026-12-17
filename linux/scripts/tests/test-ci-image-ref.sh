@@ -23,6 +23,30 @@ t_assert_eq "${_prefix}:${_win_tag}" "$(bash "${REF}" --windows)"
 t_assert_eq "${_prefix}:${_arm_tag}" "$(bash "${REF}" --windows-arm64)" \
   "the arm64 cross lanes run in the bundle: its own key, never the plain Windows tag"
 
+t_case "an add-on resolves to its :latest-<addon> index, the tag build-addon-image.sh publishes"
+_addons="$(sed -e 's/#.*//' -e 's/[[:space:]]//g' "${SCRIPTS}/01-core/addon-images.txt" | grep -v '^$')"
+t_assert_eq "${_addons}" "$(bash "${REF}" --list-addons)" "the list is addon-images.txt, nothing added or dropped"
+t_assert_contains "${_addons}" "esp" "the firmware lane's add-on must be on the list"
+_tagged="$(IMAGE_REGISTRY_PREFIX="${_prefix}" bash -c 'source "$1"; addon_image_tag esp' _ "${SCRIPTS}/01-core/tag-naming.sh")"
+t_assert_eq "${_tagged}" "$(bash "${REF}" --addon esp)" \
+  "the CI ref and the builder's tag must be one string, or a lane pulls a tag nothing publishes"
+
+t_case "an unknown add-on is FATAL, prints nothing on stdout and names the list"
+t_assert_eq "1" "$(t_rc bash "${REF}" --addon espp)" "a typo must not fall back to the family tag"
+t_assert_eq "" "$(bash "${REF}" --addon espp 2>/dev/null)"
+t_assert_contains "$(bash "${REF}" --addon espp 2>&1)" "expected one of: ${_addons//$'\n'/ }"
+t_assert_eq "1" "$(t_rc bash "${REF}" --addon esp-amd64)" "a per-arch child is not an add-on"
+t_assert_eq "2" "$(t_rc bash "${REF}" --addon)" "--addon without a name is a usage error"
+
+t_case "the add-on list sits beside versions.env, and a missing one is FATAL"
+printf 'IMAGE_REGISTRY_PREFIX=ghcr.io/x/y\n' > "${_work}/addons.env"
+t_assert_eq "1" "$(CI_IMAGE_REF_VERSIONS_ENV="${_work}/addons.env" t_rc bash "${REF}" --addon esp)"
+printf '# none yet\n\n' > "${_work}/addon-images.txt"
+t_assert_eq "1" "$(CI_IMAGE_REF_VERSIONS_ENV="${_work}/addons.env" t_rc bash "${REF}" --list-addons)" "an empty list is a broken list"
+printf '# fixture\nfoo  # trailing comment\n' > "${_work}/addon-images.txt"
+t_assert_eq "ghcr.io/x/y:latest-foo" "$(CI_IMAGE_REF_VERSIONS_ENV="${_work}/addons.env" bash "${REF}" --addon foo)"
+rm -f "${_work}/addon-images.txt"
+
 t_case "stderr is not stdout: nothing but the ref can reach a command substitution"
 t_assert_eq "1" "$(bash "${REF}" 2>/dev/null | wc -l)" \
   "a second stdout line would be concatenated into the image argument"
@@ -38,6 +62,9 @@ if [ "${_have_py}" -eq 1 ]; then
   t_assert_contains "${_gate_out}" "$(printf '%-13s %s' linux "$(bash "${REF}")")"
   t_assert_contains "${_gate_out}" "$(printf '%-13s %s' windows "$(bash "${REF}" --windows)")"
   t_assert_contains "${_gate_out}" "$(printf '%-13s %s' windows-arm64 "$(bash "${REF}" --windows-arm64)")"
+  for _a in ${_addons}; do
+    t_assert_contains "${_gate_out}" "$(printf '%-13s %s' "addon ${_a}" "$(bash "${REF}" --addon "${_a}")")"
+  done
 else
   t_assert_eq "no-python" "no-python" "PREFLIGHT_PYTHON unset and python3 is a stub"
 fi
@@ -119,6 +146,22 @@ jobs:
 
 _gate() { "${_py}" "${SCRIPTS}/verify_ci_image_refs.py" "$1"; }
 
+# _win_call <with: lines>: the same for run-in-windows-container, both defaults canonical.
+_win_call() {
+  _gh_win_tree "${_win_ref}" "${_arm_ref}" "${_WF_CLEAN}
+      - uses: ./.github/actions/run-in-windows-container
+        with:
+$1"
+}
+
+# _linux_call <with: lines>: a tree whose workflow hands those inputs to run-in-linux-container.
+_linux_call() {
+  _gh_tree "${_linux_ref}" "${_WF_CLEAN}
+      - uses: ./.github/actions/run-in-linux-container
+        with:
+$1"
+}
+
 # _gh_win_tree <image default> <image-arm64 default | ""> <workflow text> -> the Windows twin, both image inputs.
 _gh_win_tree() {
   local d
@@ -161,10 +204,7 @@ if [ "${_have_py}" -eq 1 ]; then
   t_assert_contains "$(t_out _gate "${_d}")" "non-canonical image tag ':latest-cross'"
 
   t_case "a CANONICAL tag for the wrong platform at a call site FAILS"
-  _d="$(_gh_tree "${_linux_ref}" "${_WF_CLEAN}
-      - uses: ./.github/actions/run-in-linux-container
-        with:
-          image: ${_win_ref}")"
+  _d="$(_linux_call "          image: ${_win_ref}")"
   t_assert_eq "1" "$(t_rc _gate "${_d}")" \
     "both tags are canonical, so the literal check cannot see this: a Linux action handed the Windows image"
   t_assert_contains "$(t_out _gate "${_d}")" "it must run ${_linux_ref}"
@@ -186,29 +226,62 @@ if [ "${_have_py}" -eq 1 ]; then
   t_assert_contains "$(t_out _gate "${_d}")" "the \`image-arm64\` input has no \`default:\`"
 
   t_case "each image input takes ITS ref at a call site"
-  _d="$(_gh_win_tree "${_win_ref}" "${_arm_ref}" "${_WF_CLEAN}
-      - uses: ./.github/actions/run-in-windows-container
-        with:
-          image: ${_arm_ref}")"
+  _d="$(_win_call "          image: ${_arm_ref}")"
   t_assert_eq "1" "$(t_rc _gate "${_d}")"     "the bundle handed to \`image:\` runs an x64 lane against an aarch64 payload"
   t_assert_contains "$(t_out _gate "${_d}")" "it must run ${_win_ref}"
-  _d="$(_gh_win_tree "${_win_ref}" "${_arm_ref}" "${_WF_CLEAN}
-      - uses: ./.github/actions/run-in-windows-container
-        with:
-          image-arm64: ${_win_ref}")"
+  _d="$(_win_call "          image-arm64: ${_win_ref}")"
   t_assert_eq "1" "$(t_rc _gate "${_d}")" "and the plain Windows image handed to image-arm64 is the mirror image"
   t_assert_contains "$(t_out _gate "${_d}")" "it must run ${_arm_ref}"
-  _d="$(_gh_win_tree "${_win_ref}" "${_arm_ref}" "${_WF_CLEAN}
-      - uses: ./.github/actions/run-in-windows-container
-        with:
-          target-arch: arm64")"
+  _d="$(_win_call "          target-arch: arm64")"
   t_assert_eq "0" "$(t_rc _gate "${_d}")" "target-arch: arm64 and no image at all is how a cross lane asks"
-  _d="$(_gh_win_tree "${_win_ref}" "${_arm_ref}" "${_WF_CLEAN}
-      - uses: ./.github/actions/run-in-windows-container
-        with:
-          image-arm64: ${_arm_ref}")"
+  _d="$(_win_call "          image-arm64: ${_arm_ref}")"
   t_assert_eq "1" "$(t_rc _gate "${_d}")" "even the RIGHT bundle spelled out is a copy (check D), frozen at today's tag"
   t_assert_contains "$(t_out _gate "${_d}")" "omit the input"
+
+  # --- add-ons: :latest-<addon> for every line of addon-images.txt, nothing else ---
+  _esp_ref="${_prefix}:latest-esp"
+
+  t_case "an add-on ref in a run: step passes: the gate accepts every listed add-on"
+  _d="$(_gh_tree "${_linux_ref}" "${_WF_CLEAN}
+      - run: docker run --rm ${_esp_ref} idf.py build")"
+  t_assert_eq "0" "$(t_rc _gate "${_d}")" "an add-on is a published family index, not drift"
+
+  t_case "a typo'd add-on, an arch-suffixed add-on and an arbitrary tag each FAIL"
+  for _bad in latest-espp latest-esp-amd64 latest-esp32 nightly; do
+    _d="$(_gh_tree "${_linux_ref}" "${_WF_CLEAN}
+      - run: docker run --rm ${_prefix}:${_bad} true")"
+    t_assert_eq "1" "$(t_rc _gate "${_d}")" "':${_bad}' is on no list; it must fail here, not at docker pull"
+    t_assert_contains "$(t_out _gate "${_d}")" "non-canonical image tag ':${_bad}'"
+  done
+
+  t_case "addon: <listed> at a Linux action call site passes"
+  _d="$(_linux_call "          addon: esp
+          script: idf.py build")"
+  t_assert_eq "0" "$(t_rc _gate "${_d}")" "the input is how a lane asks for an add-on"
+
+  t_case "addon: <unlisted> at a Linux action call site FAILS"
+  _d="$(_gh_tree "${_linux_ref}" "${_WF_CLEAN}
+      - uses: Kataglyphis/ANTfrastructure/.github/actions/prepare-linux-ci-host@develop
+        with:
+          addon: 'espp'")"
+  t_assert_eq "1" "$(t_rc _gate "${_d}")" "a typo'd add-on must fail the lint, not the pull"
+  t_assert_contains "$(t_out _gate "${_d}")" "\`addon: espp\` names no add-on"
+
+  t_case "addon: from an expression is left to the action, which refuses it at run time"
+  _d="$(_linux_call "          addon: \${{ inputs.addon }}")"
+  t_assert_eq "0" "$(t_rc _gate "${_d}")"
+
+  t_case "an add-on ref handed to image: is a copy, and the finding names the addon: input"
+  _d="$(_linux_call "          image: ${_esp_ref}")"
+  t_assert_eq "1" "$(t_rc _gate "${_d}")" "image: with a spelled-out add-on ref is frozen at today's prefix"
+  _out_ad="$(t_out _gate "${_d}")"
+  t_assert_contains "${_out_ad}" "Pass \`addon: esp\`"
+  t_assert_eq "0" "$(grep -c 'it must run' <<< "${_out_ad}")" "one finding, not the platform check's too"
+
+  t_case "an add-on ref handed to a Windows action FAILS"
+  _d="$(_win_call "          image: \${{ inputs.x || '${_esp_ref}' }}")"
+  t_assert_eq "1" "$(t_rc _gate "${_d}")" "an add-on is a Linux index; a Windows lane cannot run it"
+  t_assert_contains "$(t_out _gate "${_d}")" "it must run ${_win_ref}"
 
   t_case "no workflow or action YAML at all is a refusal, not a green"
   _d="$(mktemp -d "${_work}/empty.XXXXXX")"
@@ -228,6 +301,12 @@ docker run ${_linux_ref} true")"
   _out_d="$(t_out _gate "${_d}")"
   t_assert_contains "${_out_d}" "scripts/run.sh:2"
   t_assert_contains "${_out_d}" "ci-image-ref.sh" "the finding must name the owner to ask"
+
+  t_case "an add-on ref spelled out in a tracked script FAILS and names ci-image-ref.sh --addon"
+  printf 'docker run %s true\n' "${_esp_ref}" > "${_d}/scripts/fw.sh"
+  git -C "${_d}" add scripts/fw.sh
+  t_assert_contains "$(t_out _gate "${_d}")" "scripts/fw.sh:1: a spelled-out copy" "an add-on ref is a copy too"
+  t_assert_contains "$(t_out _gate "${_d}")" "ci-image-ref.sh --addon esp"
 
   t_case "a canonical ref in a tracked *.ps1 FAILS, and names the PowerShell owner"
   _d="$(_gh_tree "${_linux_ref}" "${_WF_CLEAN}" \

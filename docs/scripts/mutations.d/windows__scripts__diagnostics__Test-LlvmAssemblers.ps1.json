@@ -1,0 +1,18 @@
+[
+ {
+  "id": "windows-lane.llvm-asm-ort-by-commit",
+  "target": "windows/scripts/diagnostics/Test-LlvmAssemblers.ps1",
+  "find": "$null = Invoke-OrtSourceClone -SourceDir $ort -Version $pins['ONNXRUNTIME_VERSION'].TrimStart('v') -ExpectedCommit $commit",
+  "replace": "Invoke-WebRequest -Uri \"https://github.com/microsoft/onnxruntime/archive/$commit.tar.gz\" -OutFile \"$ort.tar.gz\" -UseBasicParsing",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtKleidiai.Tests.ps1 -ResultFile logs/code-quality/ort-kleidiai-fetch-mutation.json",
+  "why": "the probe would grade an ORT tree no commit pin vouches for"
+ },
+ {
+  "id": "windows-lane.llvm-asm-kleidiai-by-sha1",
+  "target": "windows/scripts/diagnostics/Test-LlvmAssemblers.ps1",
+  "find": "$kai = Save-OrtKleidiaiArchive -OrtSourceDir $OrtRoot -Destination (Join-Path $work 'kleidiai.tar.gz')",
+  "replace": "$kai = [pscustomobject]@{ Archive = (Join-Path $work 'kleidiai.tar.gz') }; Invoke-WebRequest -Uri $OrtRoot -OutFile $kai.Archive -UseBasicParsing",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtKleidiai.Tests.ps1 -ResultFile logs/code-quality/ort-kleidiai-fetch-mutation.json",
+  "why": "the probe would assemble a KleidiAI tarball nobody checked against ORT's deps.txt"
+ }
+]
