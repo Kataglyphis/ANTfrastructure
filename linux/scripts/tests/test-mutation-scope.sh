@@ -41,12 +41,14 @@ _change plain.sh '# edit'
 _out="$(_scope)"
 t_assert_contains "${_out}" "scope=selected"
 t_assert_contains "${_out}" "selected=2"
+t_assert_contains "${_out}" "selection_sha256=$(printf 'probe.lane\nprobe.plain' | sha256sum | cut -d' ' -f1)" "a proof receipt binds its run to the sorted ids"
 
 t_case "a Windows suite passed to -Only is part of the test command"
 _change windows/scripts/tests/Lane.Tests.ps1 '# edit'
 _out="$(_scope)"
 t_assert_contains "${_out}" "scope=selected" "the -Only name maps the suite to its entry"
 t_assert_contains "${_out}" "selected=1"
+t_assert_contains "${_out}" "selection_sha256=$(printf 'probe.lane' | sha256sum | cut -d' ' -f1)"
 
 t_case "prose selects nothing and stays selected"
 _change docs/img/flow.svg '<svg/>'
@@ -80,6 +82,7 @@ _change config/settings.toml 'x'
 _out="$(_scope)"
 t_assert_contains "${_out}" "scope=full"
 t_assert_contains "${_out}" "selected=2" "full means every entry"
+t_assert_contains "${_out}" "selection_sha256=$(printf '' | sha256sum | cut -d' ' -f1)" "the digest names what --push-range runs, not the shards"
 t_assert_contains "${_out}" "reason=unknown path config/settings.toml: no entry's target or test command names it"
 
 t_case "docs/scripts holds code and data, so a file there is not prose"

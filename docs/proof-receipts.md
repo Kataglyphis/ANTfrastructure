@@ -16,7 +16,9 @@ flock ~/.cache/kataglyphis/preflight.lock nice -n 10 bash linux/scripts/prove-lo
 
 `prove-locally.sh` refuses a work tree that differs from `HEAD` and a branch that does not contain
 `origin/develop`. It runs the preflight job's two extra steps, `PREFLIGHT_SKIP=mutations
-preflight.sh`, and the `pr-mutations` selection over `origin/develop...HEAD`. Each passing run signs
+preflight.sh`, and the `pr-mutations` selection over `origin/develop...HEAD`. That receipt records the
+scope and the `selection_sha256` that `--print-scope` printed before the run; `proof_receipt.py record
+--gate pr-mutations` refuses without them, or with a scope other than `selected`. Each passing run signs
 one receipt; `--push` sends them to `origin`. With `--full-mutations`, or when `--print-scope` is not
 `selected`, it runs the whole mutation gate instead of the selection, as CI's shards would. Push the branch after the receipts, so the jobs find them.
 
@@ -40,7 +42,10 @@ sets `proved=true` only when all of these hold:
 - It was recorded against the gate list that `preflight.sh --list-gates` prints for this tree.
 - Its gates cover the job. For `preflight` that is every listed slug except `mutations`, plus
   `ci:verify-uv-exports` and `ci:check-webdav-types`. For `pr-mutations` it is a full mutation run,
-  or the pull request's own selection over the same base tree.
+  or, when the pull request's scope is `selected`, a run of its own selection over the same base tree.
+  The base branch's `verify_mutations.py --print-scope` over `HEAD^1...HEAD` gives that scope and its
+  `selection_sha256`; a receipt that recorded another scope or digest does not count. A full-scope
+  pull request needs a full mutation run, or its shards run.
 
 With `proved=true` every later step of the job is skipped. The job succeeds, its summary says
 "Proved locally by receipt" with the receipt ids, and the check names stay the same, so branch
@@ -66,7 +71,7 @@ A file inside the repository's tree could not work, because adding it changes th
 The id is the start of the record's SHA-256.
 
 `receipt.json` records the tree, the commit, the sorted gates that passed, the SHA-256 of the gate
-list, the base tree for a `pr-mutations` run and the creation time. It also records the versions of
+list, the base tree, scope and selection digest of a `pr-mutations` run, and the creation time. It also records the versions of
 the host's Python, bash, git and uv, for audit only: CI does not compare them. The linters come from
 `tool-pins.env`, so the tree fixes their versions. It names no host. The pre-push hook skips `refs/proofs/*`, which carry no source to grade.
 Fetches do not get them by default, so clones stay as they are.
@@ -78,8 +83,8 @@ Fetches do not get them by default, so clones stay as they are.
   to the owner's GitHub account. CI reads the keys from that account, never from the tree.
 - A receipt proves one tree. Replayed onto another pull request with the same tree, it proves the
   same bytes again; any other tree has no receipt.
-- `ci-proof-receipt.sh` and `proof_receipt.py` run as the base commit (`HEAD^1`) has them, so a pull
-  request cannot loosen the check that judges it.
+- `ci-proof-receipt.sh`, `proof_receipt.py` and the mutation selector run as the base commit
+  (`HEAD^1`) has them, so a pull request cannot loosen the check that judges it.
 - A pull request can still edit its own workflow, as it could before receipts. A `.github/` change
   never skips, and review owns that boundary.
 - The signing key has no passphrase, so whoever can read it can sign. It sits on the owner's host
@@ -108,7 +113,8 @@ gh ssh-key add ~/.config/kataglyphis/proof-receipt/id_ed25519.pub --type signing
 ## Tests
 
 `test-proof-receipt.sh` proves each fallback red: a forged or tampered signature, a stale tree,
-a partial or foreign gate list, another base tree, a non-owner, a fork, a push, a pull request into
+a partial or foreign gate list, another base tree, a `pr-mutations` receipt of another selection or
+on a full-scope pull request, a pull request that loosens its selector, a non-owner, a fork, a push, a pull request into
 `main`, a `.github/` change, a loosened verifier and an owner without a key. `test-hub-nightly.sh`
 holds the workflow wiring and `test-prepush-hook.sh` the hook's skip. Each check has a mutant in
 `docs/scripts/mutations.d/`. Not covered: GitHub's API, its ref storage and a real runner.

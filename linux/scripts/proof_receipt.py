@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -104,6 +105,16 @@ def store(cwd: str, tree: str, payload: bytes, signature: bytes) -> str:
     return rid
 
 
+def selection_record(args: argparse.Namespace) -> dict[str, str]:
+    """The scope and selection a pr-mutations run proved, as --print-scope printed them before it."""
+    if args.scope != "selected" or not re.fullmatch(r"[0-9a-f]{64}", args.selection_sha256):
+        raise Refused("pr-mutations needs --scope selected and the --selection-sha256 that --print-scope printed;"
+                      " a full scope is proved only by the whole mutation gate")
+    if not args.base:
+        raise Refused("pr-mutations needs the --base its selection ran against")
+    return {"mutation_scope": args.scope, "selection_sha256": args.selection_sha256}
+
+
 def build_payload(args: argparse.Namespace, tree: str, gates: list[str]) -> bytes:
     ran = sorted(set(args.gate))
     if args.mutation_shard:
@@ -115,6 +126,8 @@ def build_payload(args: argparse.Namespace, tree: str, gates: list[str]) -> byte
             "created": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
     if args.base:
         body["base_tree"] = git("rev-parse", f"{args.base}^{{tree}}", cwd=args.root)
+    if "pr-mutations" in ran:
+        body.update(selection_record(args))
     return (json.dumps(body, indent=1, sort_keys=True) + "\n").encode()
 
 
@@ -166,9 +179,15 @@ def required_gates(job: str, gates: list[str]) -> set[str]:
     return {g for g in gates if g != "mutations"} | set(JOB_EXTRAS[job])
 
 
-def covers_mutations(body: dict, base_tree: str) -> bool:
-    """A full mutation run, or the pull request's own selection over the same base tree."""
-    return "mutations" in body["gates"] or ("pr-mutations" in body["gates"] and body.get("base_tree") == base_tree)
+def covers_mutations(body: dict, base_tree: str, scope: str, selection: str) -> bool:
+    """A full mutation run, or, on a selected scope only, a run of the pull request's own selection over its base tree."""
+    if "mutations" in body["gates"]:
+        return True
+    if scope != "selected" or "pr-mutations" not in body["gates"]:
+        return False
+    if body.get("base_tree") != base_tree:
+        return False
+    return body.get("mutation_scope") == "selected" and body.get("selection_sha256") == selection
 
 
 def check_receipt(body: dict, folder: str, tree: str, digest: str) -> None:
@@ -189,11 +208,12 @@ def cmd_verify(args: argparse.Namespace) -> int:
             reasons.append(str(exc))
             continue
         proven |= set(body["gates"])
-        mutations_ok |= covers_mutations(body, args.base_tree or "")
+        mutations_ok |= covers_mutations(body, args.base_tree or "", args.scope, args.selection_sha256)
         ids.append(folder.name)
     missing = sorted(required_gates(args.job, gates) - proven)
     if args.job == "pr-mutations" and not mutations_ok:
-        missing.append("mutations (full, or pr-mutations over this base tree)")
+        missing.append("mutations (a full run: the pull request's mutation scope is full)" if args.scope != "selected"
+                       else f"mutations (full, or pr-mutations of selection {args.selection_sha256[:12]} over this base tree)")
     if not ids or missing:
         reasons.append(f"gates without a valid receipt: {', '.join(missing) or 'all'}")
         raise Refused("; ".join(reasons))
@@ -211,6 +231,8 @@ def parse(argv: list[str]) -> argparse.Namespace:
     rec.add_argument("--gate", action="append", default=[])
     rec.add_argument("--mutation-shard", default="", help="a sharded mutation run proves no mutations")
     rec.add_argument("--base", default="", help="the base revision a pr-mutations run selected against")
+    rec.add_argument("--scope", default="", help="with --gate pr-mutations: the scope --print-scope printed")
+    rec.add_argument("--selection-sha256", default="", help="with --gate pr-mutations: the selection_sha256 it printed")
     rec.add_argument("--key", default="")
     push = sub.add_parser("push", help="push the receipts of a tree (default: HEAD's)")
     push.add_argument("--remote", default="origin")
@@ -219,6 +241,9 @@ def parse(argv: list[str]) -> argparse.Namespace:
     ver.add_argument("--tree", required=True)
     ver.add_argument("--job", required=True, choices=sorted(JOB_EXTRAS))
     ver.add_argument("--base-tree", default="")
+    ver.add_argument("--scope", default="full", choices=("full", "selected"),
+                     help="the pull request's mutation scope; only a full mutation run proves a full one")
+    ver.add_argument("--selection-sha256", default="", help="the selection_sha256 of the pull request's scope")
     ver.add_argument("--receipts", required=True, help="one sub-directory per receipt")
     ver.add_argument("--signers", required=True, help="an ssh-keygen allowed_signers file")
     ver.add_argument("--principal", required=True)
