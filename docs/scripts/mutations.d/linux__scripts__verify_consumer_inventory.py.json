@@ -150,5 +150,45 @@
   "replace": "        scanned[spec[\"name\"]] = targets\n",
   "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k doc_links",
   "why": "a refreshed list recording a broken link would turn the hub's doc-links gate red on the bot's pull request"
+ },
+ {
+  "id": "consumer-inventory.ghcr-token-scope-check",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "    if scopes is not None and not scopes & any_of:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "a classic GHCR_TOKEN without repo lists and clones only public repos, a partial view that passes green"
+ },
+ {
+  "id": "consumer-inventory.ghcr-token-scope-header-read",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if name.strip().lower() == \"x-oauth-scopes\":",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "a classic token read as fine-grained skips the scope check it needs"
+ },
+ {
+  "id": "consumer-inventory.ghcr-token-checked-before-clone",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if token and not args.offline:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "the scope check must run before the owned list is trusted and the first clone starts"
+ },
+ {
+  "id": "consumer-inventory.clone-redacts-ghcr-token",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "str(exc).replace(token, '***')",
+  "replace": "str(exc)",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "the findings file becomes an issue body, which GitHub's log masking never reaches"
+ },
+ {
+  "id": "consumer-inventory.clone-names-ghcr-token",
+  "target": "linux/scripts/verify_consumer_inventory.py",
+  "find": "        if not token:\n            raise\n",
+  "replace": "        raise\n",
+  "test": "bash linux/scripts/tests/test-consumer-inventory.sh -k token",
+  "why": "an unclonable consumer must name the secret and the read access it lacks"
  }
 ]
