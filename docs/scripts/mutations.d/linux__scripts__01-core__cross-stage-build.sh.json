@@ -214,5 +214,37 @@
   "replace": "  elif false; then",
   "test": "bash linux/scripts/tests/test-gpu-variant.sh",
   "why": "a deferred run must not push the wrappers or the index from inside the chain"
+ },
+ {
+  "id": "cross-build.handoff-release-before-export",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    cross_handoff_release_parent \"${stage}\" \"${arch}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-handoff-lifetime.sh",
+  "why": "the parent's layout is released before the child's export, which needs that space"
+ },
+ {
+  "id": "cross-build.handoff-skips-unread-export",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    if ! cross_handoff_has_consumer \"${stage}\" \"${arch}\"; then\n",
+  "replace": "    if false; then\n",
+  "test": "bash linux/scripts/tests/test-cross-handoff-lifetime.sh",
+  "why": "a layout no later stage reads is never written"
+ },
+ {
+  "id": "cross-build.handoff-export-space-check",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    cross_handoff_space_ok \"${label}\" \"${tag}\" 0 \"its OCI layout\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cross-handoff-lifetime.sh",
+  "why": "an export that cannot fit fails cleanly instead of mid-tar"
+ },
+ {
+  "id": "cross-build.handoff-entry-check",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    cross_handoff_entry_check \"${stage}\" \"${arch}\" \"${label}\" || return 1\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-cross-handoff-lifetime.sh",
+  "why": "cross_stage_run refuses a no-push build whose layout cannot fit before it starts"
  }
 ]

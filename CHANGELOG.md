@@ -23,6 +23,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — A --no-push chain frees each handoff layout once its readers are built
+
+- The amd64 autopilot run died with ENOSPC while exporting android's handoff layout: every earlier stage's layout (base, compiler, sdk, media, about 31 GiB of blobs) was still on disk, and android was written twice, once for its children and once as the runtime lane's artifact. `01-core/cross-handoff-lifetime.sh` derives each layout's readers from the stage graph, removes a layout when its last reader is built, writes no layout that no stage of the run reads, and has the runtime lane read android's one layout. Before a no-push build and before each export, a check sized from the image's blobs refuses cleanly. Suite `test-cross-handoff-lifetime.sh`, ten recipes there and one in `test-cross-oci-handoff.sh` ([lifetime](docs/linux-cross-builds.md#the-handoff-layouts-lifetime)).
+
 ## 2026-12-17 — The sccache installer probe's leftover fix has a regression case
 
 - `test-sccache-pinned-install.sh` gains a case whose stubbed installer writes 200 kB after the first line, more than a pipe buffer holds, so a probe that closes its pipe early always kills the installer before it removes its work directory. Recipe `sccache.probe-reads-whole-output` restores `head -n 1`, and the case goes red on every run.

@@ -278,5 +278,13 @@
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-family-run.sh",
   "why": "the read-only disk check builds nothing, so it needs no push choice"
+ },
+ {
+  "id": "cross-build.runtime-reads-android-layout",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "    _art_root=\"${CROSS_CONTEXT_WORKDIR}/android\"\n",
+  "replace": "    _art_root=\"${CROSS_CONTEXT_WORKDIR}/android-artifacts\"\n",
+  "test": "bash linux/scripts/tests/test-cross-oci-handoff.sh",
+  "why": "the runtime lane reads android's one handoff layout; a second copy cost a whole android image of disk"
  }
 ]

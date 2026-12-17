@@ -170,7 +170,7 @@ run_runtime_stage() {
   # Under --no-push, copy from this run's exported android image, not the stale registry tag.
   local _art_root=""
   if [ "${CROSS_NO_PUSH:-0}" = "1" ] && [ -n "${CROSS_CONTEXT_WORKDIR:-}" ]; then
-    _art_root="${CROSS_CONTEXT_WORKDIR}/android-artifacts"
+    _art_root="${CROSS_CONTEXT_WORKDIR}/android"
     export ARTIFACT_CONTEXT_ROOT="${_art_root}"
     export ARTIFACT_CONTEXT_MODE="oci"
   else

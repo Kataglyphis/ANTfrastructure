@@ -17,6 +17,8 @@ export CROSS_BUILD_PLATFORM
 source "${_CROSS_STAGE_BUILD_SH_DIR}/sccache-s3-level.sh"
 # shellcheck source=linux/scripts/01-core/context-management.sh
 source "${_CROSS_STAGE_BUILD_SH_DIR}/context-management.sh"
+# shellcheck source=linux/scripts/01-core/cross-handoff-lifetime.sh
+source "${_CROSS_STAGE_BUILD_SH_DIR}/cross-handoff-lifetime.sh"
 
 # Log path for <label>, empty when LOG_DIR is unset (the caller then builds unlogged).
 cross_stage_log_redirect() {
@@ -507,17 +509,17 @@ _cross_stage_record_local() {
   fi
   # The parent half of the --no-push handoff; rc propagated because errexit is off here.
   if ! is_dry_run && cross_local_handoff_enabled; then
+    cross_handoff_release_parent "${stage}" "${arch}"
+    if ! cross_handoff_has_consumer "${stage}" "${arch}"; then
+      log "[stage ${label}] no later stage of this run reads its layout; not exporting it"
+      return 0
+    fi
     local ctx_dir
     ctx_dir="$(cross_stage_context_dir "${stage}" "${arch}")" || return 1
+    cross_handoff_space_ok "${label}" "${tag}" 0 "its OCI layout" || return 1
+    # android's layout is also the runtime lane's ARTIFACT_CONTEXT_ROOT, so it is written once.
     log "[stage ${label}] exporting OCI layout for local handoff → ${ctx_dir}"
     export_image_to_oci_layout "${NERDCTL_BIN:-nerdctl}" "${tag}" "${ctx_dir}" || return 1
-    # android is also the runtime lane's artifact, which a no-push package build must copy from.
-    if [ "${stage}" = "android" ]; then
-      local artifact_dir
-      artifact_dir="$(cross_stage_context_dir android-artifacts "${arch}")" || return 1
-      log "[stage android-${arch}] exporting artifact layout for the runtime lane → ${artifact_dir}"
-      export_image_to_oci_layout "${NERDCTL_BIN:-nerdctl}" "${tag}" "${artifact_dir}" || return 1
-    fi
   fi
   return 0
 }
@@ -552,6 +554,9 @@ cross_stage_run() {
   append_script_closure_context build_args "${dockerfile}" || return
 
   # Explicit `|| return 1`: run_parallel_arch_loop's `if !` disables set -e for this call tree.
+  if [ "${push_flag}" -eq 0 ]; then
+    cross_handoff_entry_check "${stage}" "${arch}" "${label}" || return 1
+  fi
   if [ "${push_flag}" -eq 1 ]; then
     log "[stage ${label}] building ${tag}${parent_pin:+ FROM ${parent_pin}}"
     _cross_stage_run_dispatch "${label}" "${tag}" "${dockerfile}" 1 "${build_args[@]}" || return 1
