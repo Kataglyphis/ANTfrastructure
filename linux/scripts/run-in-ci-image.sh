@@ -314,12 +314,14 @@ printf 'run-in-ci-image.sh: sccache: disk level %s, S3 level %s, RUSTC_WRAPPER %
 COMMON=("${ON_PLATFORM[@]}")
 if [ "${ENGINE##*/}" = nerdctl ]; then COMMON+=(--security-opt apparmor=unconfined); fi
 
-# hand_volumes_to <user>: a new named volume is root's, so a run under another user could not write its cache.
+# Earlier root runs leave root-owned entries in a volume, so the whole tree is handed over but only what is not owned yet is changed; a user without a group gets its primary one, or 0 as the engine does.
+HAND_OVER_SCRIPT='u="${1%%:*}" g="${1#*:}"; [ "$g" != "$1" ] || g="$(id -g "$u" 2>/dev/null)" || g=0; find "$2" \( ! -user "$u" -o ! -group "$g" \) -exec chown -h "$u:$g" {} +'
+# hand_volumes_to <user[:group]>: hands every named volume's whole tree to the run's user and group.
 hand_volumes_to() {
   local volume
   for volume in "${VOLUMES[@]}"; do
     engine run --rm "${COMMON[@]}" --user 0:0 --mount "type=volume,source=${volume%%:*},target=${volume#*:}" \
-      "${IMAGE}" chown "$1" "${volume#*:}" >&2 || die "could not hand volume ${volume%%:*} to user $1"
+      "${IMAGE}" sh -c "${HAND_OVER_SCRIPT}" sh "$1" "${volume#*:}" >&2 || die "could not hand volume ${volume%%:*} to user $1"
   done
 }
 RUN_USER="${CI_USER:-${USER_SPEC}}"
