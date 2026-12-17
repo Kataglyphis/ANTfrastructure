@@ -1,0 +1,42 @@
+[
+ {
+  "id": "packaging.gates-smoke-pin-compare",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "  smoke_is \"${got}\" \"${pin}\"\n}",
+  "replace": "  return 0\n}",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "A gate tool off its tool-pins.env pin must fail its row, or the image grades with another version than the hosts."
+ },
+ {
+  "id": "packaging.gates-smoke-python-modules",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "_python_modules() { python3 -I -c 'import markdown_it, pytest, yaml'; }",
+  "replace": "_python_modules() { true; }",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "Without pytest, PyYAML or markdown-it-py in the image python, the suites and mutation baselines fail unmutated."
+ },
+ {
+  "id": "packaging.gates-smoke-uv-sync-status",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "--locked --no-install-project || rc=1",
+  "replace": "--locked --no-install-project || true",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "A locked sync that fails offline means lint-python-types.sh downloads on every run."
+ },
+ {
+  "id": "packaging.gates-smoke-uv-sync-tools",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "{ [ -x \"${dir}/venv/bin/ruff\" ] && [ -x \"${dir}/venv/bin/ty\" ]; }",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "The offline sync must produce the ruff and ty the type gate runs."
+ },
+ {
+  "id": "packaging.gates-smoke-no-pwsh",
+  "target": "linux/scripts/06-packaging/smoke-gates-image.sh",
+  "find": "    printf '  pwsh is on PATH: %s\\n' \"$(command -v pwsh)\" >&2\n    return 1",
+  "replace": "    printf '  pwsh is on PATH: %s\\n' \"$(command -v pwsh)\" >&2\n    return 0",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "By owner decision the gates image carries no pwsh."
+ }
+]

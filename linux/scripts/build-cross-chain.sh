@@ -183,9 +183,7 @@ run_runtime_stage() {
   run env NERDCTL_BIN="${NERDCTL_BIN}" \
     bash "${REPO_ROOT}/linux/scripts/build-runtime-manifest.sh" "${helper_args[@]}" || _rt_rc=$?
   _chain_disk_watch_stop
-  [ "${_rt_rc}" -ne 0 ] || _chain_slim_image || _rt_rc=$?
-  [ "${_rt_rc}" -ne 0 ] || _chain_esp_image || _rt_rc=$?
-  [ "${_rt_rc}" -ne 0 ] || _chain_android_image || _rt_rc=$?
+  [ "${_rt_rc}" -ne 0 ] || _chain_addon_images || _rt_rc=$?
   return "${_rt_rc}"
 }
 
@@ -204,8 +202,16 @@ _chain_addon_image() {
 }
 
 _chain_slim_image() { _chain_addon_image slim CROSS_SLIM_IMAGE --arches "${TARGET_ARCHES}"; }
+# After slim, which it derives from; actionlint and gitleaks have no riscv64 build, so its arches are the builder's default.
+_chain_gates_image() { _chain_addon_image gates CROSS_GATES_IMAGE; }
 _chain_esp_image() { _chain_addon_image esp CROSS_ESP_IMAGE; }
 _chain_android_image() { _chain_addon_image android CROSS_ANDROID_IMAGE; }
+_chain_addon_images() {
+  _chain_slim_image || return
+  _chain_gates_image || return
+  _chain_esp_image || return
+  _chain_android_image
+}
 
 # Defined once: bash functions are global, so redefining one in the stage loop races live workers.
 _cross_per_arch_build() {

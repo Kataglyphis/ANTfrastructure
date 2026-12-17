@@ -11,9 +11,9 @@ An add-on is an image built FROM the published `:latest` index, pinned by digest
 3. runs the `<name>-smoke` target, and tags the `<name>` target as `:latest-<name>-<arch>` only if it passes;
 4. with `--push`, publishes the per-arch images and the `:latest-<name>` index. A run never drops an arch the published index carries.
 
-`--addon slim` is the same builder, through `build-slim-image.sh` ([slim-image.md](slim-image.md)). A variant chain (`CROSS_VARIANT`) refuses to derive an add-on.
+`--addon slim` is the same builder, through `build-slim-image.sh` ([slim-image.md](slim-image.md)). `--addon gates` derives from the published `:latest-slim` instead ([gates-image.md](gates-image.md)). A variant chain (`CROSS_VARIANT`) refuses to derive an add-on.
 
-The chain builds an add-on after the manifest lane when its opt-in knob is set: `CROSS_SLIM_IMAGE=1` for slim, `CROSS_ESP_IMAGE=1` for ESP, `CROSS_ANDROID_IMAGE=1` for android. Each stays opt-in until its first published run.
+The chain builds an add-on after the manifest lane when its opt-in knob is set: `CROSS_SLIM_IMAGE=1` for slim, `CROSS_GATES_IMAGE=1` for gates (after slim), `CROSS_ESP_IMAGE=1` for ESP, `CROSS_ANDROID_IMAGE=1` for android. Each stays opt-in until its first published run.
 
 ## The ESP add-on (`:latest-esp`)
 
