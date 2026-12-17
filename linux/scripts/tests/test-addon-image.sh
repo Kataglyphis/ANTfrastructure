@@ -41,7 +41,12 @@ t_assert_no_grep "${DOCKERFILE_PACKAGE}" "/opt/android"
 t_case "the slim wrapper still plans :latest-slim"
 t_assert_contains "$(bash "${WRAPPER}" --dry-run --arches arm64 2>&1)" "latest-slim for arm64"
 
+t_case "the esp install runs as root, since :latest ends as uid 1001, and the esp image ships the runtime user"
+_ESP_STAGE="$(sed -n '/ AS esp$/,/^FROM esp AS esp-smoke$/p' "${DOCKERFILE_ESP}")"
+t_assert_eq "USER root" "$(grep -E '^USER |install-esp32-toolchain.sh$' <<< "${_ESP_STAGE}" | head -1)" "USER root comes before the install RUN"
+t_assert_eq "USER kataglyphis" "$(grep '^USER ' <<< "${_ESP_STAGE}" | tail -1)" "the pushed esp target runs as the runtime user"
+
 t_case "the esp smoke runs as the runtime user, not root"
-t_assert_contains "$(cat "${DOCKERFILE_ESP}")" "USER kataglyphis"
+t_assert_contains "$(sed -n '/^FROM esp AS esp-smoke$/,$p' "${DOCKERFILE_ESP}")" "USER kataglyphis"
 
 t_summary
