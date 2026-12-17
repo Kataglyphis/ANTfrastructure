@@ -28,8 +28,24 @@ jobs:
         # crlf-blobs grades HEAD against its first parent on develop, so the parent must be fetched.
         with:
           fetch-depth: 2
+      # The owner's signed local run of this merge tree stands in for the steps below: docs/proof-receipts.md#what-ci-accepts
+      - name: Proof receipt
+        id: receipt
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          OWNER: ${{ github.repository_owner }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh' > "${RUNNER_TEMP}/receipt.sh" && bash "${RUNNER_TEMP}/receipt.sh" preflight || echo 'proved=false' >> "${GITHUB_OUTPUT}"
       # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
       - name: Read pinned Python version
+        if: steps.receipt.outputs.proved != 'true'
         id: python
         run: |
           set -euo pipefail
@@ -37,37 +53,48 @@ jobs:
           [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
       - name: Install pinned Python
+        if: steps.receipt.outputs.proved != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ steps.python.outputs.version }}
       # The Python lint and type gates resolve their pinned Ruff and ty through uvx.
       - name: Install uv (provides uvx for the python-lint gate)
+        if: steps.receipt.outputs.proved != 'true'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Ensure PE icon test tools
+        if: steps.receipt.outputs.proved != 'true'
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
       # test-elf-closure and test-python-deb-depends read these GL dispatch libraries from the host.
       - name: Install the host GL dispatch libraries
+        if: steps.receipt.outputs.proved != 'true'
         run: bash linux/scripts/install-gl-dispatch-libs.sh
       - name: Prepare mandatory native worker tests
+        if: steps.receipt.outputs.proved != 'true'
         uses: ./.github/actions/native-worker-test-tools
       # The runner image ships no pytest, and without it every mutation baseline fails unmutated.
       - name: Install pytest (mutation-gate baselines)
+        if: steps.receipt.outputs.proved != 'true'
         run: pip install --quiet pytest
       # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
+        if: steps.receipt.outputs.proved != 'true'
         run: pip install --quiet pyyaml
       # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
       - name: Install markdown-it-py (dartdoc-guides' parser)
+        if: steps.receipt.outputs.proved != 'true'
         run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
       - name: Verify locked compatibility exports
+        if: steps.receipt.outputs.proved != 'true'
         run: bash linux/scripts/verify-uv-exports.sh
       - name: Check WebDAV downloader types against the pinned client source
+        if: steps.receipt.outputs.proved != 'true'
         run: bash linux/scripts/01-core/check-webdav-types.sh
       # Every slug but the mutation gate, which the mutations job runs in shards.
       - name: Run preflight checks
+        if: steps.receipt.outputs.proved != 'true'
         run: PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh
       - name: Upload Python type and annotation reports
-        if: always()
+        if: always() && steps.receipt.outputs.proved != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-type-reports
@@ -134,14 +161,30 @@ jobs:
     permissions:
       contents: read
     outputs:
-      scope: ${{ steps.scope.outputs.scope }}
+      scope: ${{ steps.receipt.outputs.proved == 'true' && 'receipt' || steps.scope.outputs.scope }}
     steps:
       # The range below needs the base branch and its history beside the merge commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      # The owner's signed local run of this merge tree stands in for the steps below: docs/proof-receipts.md#what-ci-accepts
+      - name: Proof receipt
+        id: receipt
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          OWNER: ${{ github.repository_owner }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh' > "${RUNNER_TEMP}/receipt.sh" && bash "${RUNNER_TEMP}/receipt.sh" pr-mutations || echo 'proved=false' >> "${GITHUB_OUTPUT}"
       # The gates need the versions.env Python: preflight.sh refuses any other minor, and the runner image has none on PATH.
       - name: Read pinned Python version
+        if: steps.receipt.outputs.proved != 'true'
         id: python
         run: |
           set -euo pipefail
@@ -149,36 +192,45 @@ jobs:
           [ -n "${version}" ] || { echo 'missing pinned Python version' >&2; exit 2; }
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
       - name: Install pinned Python
+        if: steps.receipt.outputs.proved != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ steps.python.outputs.version }}
       # A failed selection prints scope=full, like a core file or an unknown path: the shards then prove every entry.
       - name: Mutation scope of the pull request
         id: scope
+        if: steps.receipt.outputs.proved != 'true'
         shell: bash
         env:
           BASE_REF: ${{ github.base_ref }}
         run: python3 docs/scripts/verify_mutations.py --push-range "origin/${BASE_REF}...HEAD" --print-scope | tee -a "${GITHUB_OUTPUT}"
       # The shards' setup step for step, held equal by test-hub-nightly.sh.
       - name: Install uv (provides uvx for the python-lint gate)
+        if: steps.receipt.outputs.proved != 'true'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Ensure PE icon test tools
+        if: steps.receipt.outputs.proved != 'true'
         run: bash linux/scripts/ensure-pe-icon-test-tools.sh --install-missing
       # Its ELF and deb tests read these GL dispatch libraries from the host.
       - name: Install the host GL dispatch libraries
+        if: steps.receipt.outputs.proved != 'true'
         run: bash linux/scripts/install-gl-dispatch-libs.sh
       - name: Prepare mandatory native worker tests
+        if: steps.receipt.outputs.proved != 'true'
         uses: ./.github/actions/native-worker-test-tools
       # The runner image ships no pytest, and without it every baseline fails unmutated.
       - name: Install pytest (mutation-gate baselines)
+        if: steps.receipt.outputs.proved != 'true'
         run: pip install --quiet pytest
       - name: Install PyYAML (renovate_audit.py's real YAML parser)
+        if: steps.receipt.outputs.proved != 'true'
         run: pip install --quiet pyyaml
       # Pinned by hash: dartdoc-guides imports it, and setup-python's interpreter has none.
       - name: Install markdown-it-py (dartdoc-guides' parser)
+        if: steps.receipt.outputs.proved != 'true'
         run: pip install --quiet --require-hashes -r linux/scripts/lib/dartdoc-guides.requirements.txt
       - name: Mutation gate over the pull request's changes
-        if: steps.scope.outputs.scope == 'selected'
+        if: steps.scope.outputs.scope == 'selected' && steps.receipt.outputs.proved != 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: python3 docs/scripts/verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"

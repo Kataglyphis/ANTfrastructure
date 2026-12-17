@@ -165,6 +165,14 @@ printf 'refs/heads/gone %s refs/heads/gone 1282f76d\nrefs/heads/a aaa refs/heads
 t_assert_eq "docnumbers comments" "$(tr '\n' ' ' < "${_ARGV}.cheap" | sed 's/ $//')" "a deletion beside an update still runs the cheap checks"
 t_assert_eq "--push-range origin/develop...aaa" "$(_call 2 | grep -o -e '--push-range [^ ]*')" "and grades only the updated ref"
 
+t_case "a proof receipt carries no source: alone it runs no gate, beside a branch only the branch is graded"
+_zero40="$(printf '0%.0s' $(seq 1 40))"
+_out="$(printf 'refs/proofs/t/r ccc refs/proofs/t/r %s\n' "${_zero40}" | _push_refs; echo "rc=$?")"
+t_assert_contains "${_out}" "rc=0"
+t_assert_eq "0" "$(_calls)" "a parentless receipt commit has no merge base, so its range fails the push"
+printf 'refs/proofs/t/r ccc refs/proofs/t/r %s\nrefs/heads/a aaa refs/heads/a 1282f76d\n' "${_zero40}" | _push_refs >/dev/null
+t_assert_eq "--push-range origin/develop...aaa" "$(_call 2 | grep -o -e '--push-range .*' | sed 's/ --delegate.*//')"
+
 t_case "every pushed ref that is not a deletion is graded"
 printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/develop ddd refs/heads/develop 2222bbbb\nrefs/heads/b bbb refs/heads/b 1282f76d\n' | _push_refs >/dev/null
 t_assert_contains "$(_call 2)" "--push-range origin/develop...aaa --push-range 2222bbbb...ddd --push-range origin/develop...bbb" "the first ref alone would leave the others unproved"

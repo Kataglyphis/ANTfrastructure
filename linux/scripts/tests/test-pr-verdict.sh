@@ -64,6 +64,13 @@ _verdict "$(_scoped selected skipped)"
 t_assert_eq 0 "${rc}" "${out}"
 t_assert_contains "${out}" "every needed job succeeded: pr-mutations, preflight, submodule-cycles"
 
+t_case "a receipt that proved the tree skips the twelve shards and passes"
+_verdict "$(_scoped receipt skipped)"
+t_assert_eq 0 "${rc}" "${out}"
+_verdict "$(_scoped receipt success)"
+t_assert_eq 1 "${rc}" "shards that ran beside a receipt are a wiring fault"
+t_assert_contains "${out}" "receipt:success"
+
 t_case "a scope that failed open passes only on green shards"
 _verdict "$(_scoped full success)"
 t_assert_eq 0 "${rc}" "${out}"

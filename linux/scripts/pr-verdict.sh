@@ -24,15 +24,15 @@ if pr_risky && ! jq -e '.preflight.result == "success" and .["pr-mutations"].res
     "$(jq -c '{preflight: .preflight.result, "pr-mutations": .["pr-mutations"].result}' <<<"${NEEDS}")"
   risky_red=1
 fi
-# pr_shards_red: 1 unless the shards ran green on a scope that failed open, or were skipped on a selected one.
+# pr_shards_red: 1 unless the shards ran green on a scope that failed open, or were skipped on a selected or receipt-proved one.
 pr_shards_red() {
   local seen
   jq -e 'has("mutations")' <<<"${NEEDS}" >/dev/null || return 1
   seen="$(jq -r '"\(.["pr-mutations"].outputs.scope // "none"):\(.mutations.result // "none")"' <<<"${NEEDS}")"
   case "${seen}" in
-    full:success | selected:skipped) return 1 ;;
+    full:success | selected:skipped | receipt:skipped) return 1 ;;
   esac
-  printf '::error title=pr-verdict: mutation scope::scope:shards is %s; full needs green shards, selected skips them\n' "${seen}"
+  printf '::error title=pr-verdict: mutation scope::scope:shards is %s; full needs green shards, selected and receipt skip them\n' "${seen}"
   return 0
 }
 

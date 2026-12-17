@@ -70,17 +70,27 @@ _range='python3 docs/scripts/verify_mutations.py --push-range "origin/${BASE_REF
 _last() { _w "${L}" "V.value(job('pr-mutations', 'steps')[-1], '$1')"; }
 t_assert_eq "${_range}" "$(_last run)" "a range the hook already selects with, and no --delegate-webgpu: CI has the adapter"
 _base_diff_job pr-mutations
-t_assert_eq "True" "$(_w "${L}" "[s for s in plain(job('pr-mutations', 'steps'))[1:-1] if s.get('id') != 'scope'] == plain(job('mutations', 'steps'))[1:-1]")" \
+t_assert_eq "True" "$(_w "${L}" "[{k: v for k, v in s.items() if k != 'if'} for s in plain(job('pr-mutations', 'steps'))[2:-1] if s.get('id') != 'scope'] == plain(job('mutations', 'steps'))[1:-1]")" \
   "without the shards' setup the baselines fail unmutated and every entry reads vacuous"
 
 # _scope_step <key>: that key of the step whose id is scope.
 _scope_step() { _w "${L}" "next(V.value(s, '$1') for s in job('pr-mutations', 'steps') if V.value(s, 'id') == 'scope')"; }
 t_assert_eq "${_range} --print-scope | tee -a \"\${GITHUB_OUTPUT}\"" "$(_scope_step run)" "the hook's range, so local and CI select alike, and the scope reaches the job's outputs"
 t_assert_eq "bash" "$(_scope_step shell)" "an explicit bash shell sets pipefail, so a crashed scope reddens the step instead of tee's exit 0"
-t_assert_eq "steps.scope.outputs.scope == 'selected'" "$(_last if)" "a full scope leaves the proof to the shards"
-t_assert_eq "\${{ steps.scope.outputs.scope }}" "$(_w "${L}" "V.value(job('pr-mutations', 'outputs'), 'scope')")" \
-  "the shards and PR verdict read the scope from the job's outputs"
+t_assert_eq "steps.scope.outputs.scope == 'selected' && steps.receipt.outputs.proved != 'true'" "$(_last if)" "a full scope leaves the proof to the shards"
+t_assert_eq "\${{ steps.receipt.outputs.proved == 'true' && 'receipt' || steps.scope.outputs.scope }}" "$(_w "${L}" "V.value(job('pr-mutations', 'outputs'), 'scope')")" \
+  "a proved receipt reads receipt, so the verdict tells it from a crashed scope step"
 t_assert_eq "30" "$(_w "${L}" "job('pr-mutations', 'timeout-minutes')")"
+
+t_case "preflight and pr-mutations: the base branch's receipt check, on a pull request only, guards every later step"
+for j in preflight pr-mutations; do
+  t_assert_eq "receipt github.event_name == 'pull_request'" "$(_w "${L}" "V.value(job('${j}', 'steps')[1], 'id') + ' ' + V.value(job('${j}', 'steps')[1], 'if')")" \
+    "${j}: a push or nightly run must never read a receipt"
+  t_assert_contains "$(_w "${L}" "V.value(job('${j}', 'steps')[1], 'run')")" "git show 'HEAD^1:linux/scripts/ci-proof-receipt.sh'" \
+    "${j}: the pull request's own copy of the check could wave itself through"
+  t_assert_eq "True" "$(_w "${L}" "all(str(V.value(s, 'if')).endswith(\"steps.receipt.outputs.proved != 'true'\") for s in job('${j}', 'steps')[2:])")" \
+    "${j}: a guard that tests for 'false' skips every step when no receipt step ran"
+done
 
 t_case "PR verdict: never skipped on a pull request, needs every job a pull request runs"
 _verdict_job "${L}" pr-verdict "PR verdict" "always() && github.event_name == 'pull_request'" \

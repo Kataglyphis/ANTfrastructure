@@ -1,0 +1,114 @@
+# Proof receipts: a local run stands in for a pull request's CI jobs
+
+A proof receipt is a signed record that the owner's host ran a set of gates on one git tree and
+every gate passed. On the owner's own pull request into `develop`, a receipt for GitHub's merge tree
+lets the `preflight` and `pr-mutations` jobs of `linux-x64.yml` pass in under a minute instead of
+repeating the work. Without one, or with one that does not match, both jobs run in full.
+
+## Make a receipt
+
+Merge `develop` into the branch first, so that the branch's tree is the tree GitHub will merge.
+Commit everything, then run:
+
+```bash
+flock ~/.cache/kataglyphis/preflight.lock nice -n 10 bash linux/scripts/prove-locally.sh --push
+```
+
+`prove-locally.sh` refuses a work tree that differs from `HEAD` and a branch that does not contain
+`origin/develop`. It runs the preflight job's two extra steps, `PREFLIGHT_SKIP=mutations
+preflight.sh`, and the `pr-mutations` selection over `origin/develop...HEAD`. Each passing run signs
+one receipt; `--push` sends them to `origin`. With `--full-mutations`, or when `--print-scope` is not
+`selected`, it runs the whole mutation gate instead of the selection, as CI's shards would. Push the branch after the receipts, so the jobs find them.
+
+`preflight.sh` itself writes a receipt after every full pass of the gates it ran, so `make preflight`
+on a clean tree is a receipt too. A sharded mutation run proves no `mutations`. Receipts of one tree
+add up, so two partial runs can together cover a job. Without a signing key nothing is written and
+nothing fails. Push the receipts of the current tree by hand with
+`python3 linux/scripts/proof_receipt.py push`.
+
+## What CI accepts
+
+The first step after the checkout in `preflight` and `pr-mutations` runs `ci-proof-receipt.sh`. It
+sets `proved=true` only when all of these hold:
+
+- The event is a pull request into `develop`, from a branch of this repository.
+- The author, the actor and the re-runner of the run are the repository owner.
+- The pull request changes nothing under `.github/`.
+- A receipt under `refs/proofs/<tree>/` names the tree of GitHub's merge commit. A merge or rebase
+  that yields the same tree keeps it valid; a moved `develop` gives a new tree.
+- Its signature verifies against an SSH signing key on the owner's GitHub account.
+- It was recorded against the gate list that `preflight.sh --list-gates` prints for this tree.
+- Its gates cover the job. For `preflight` that is every listed slug except `mutations`, plus
+  `ci:verify-uv-exports` and `ci:check-webdav-types`. For `pr-mutations` it is a full mutation run,
+  or the pull request's own selection over the same base tree.
+
+With `proved=true` every later step of the job is skipped. The job succeeds, its summary says
+"Proved locally by receipt" with the receipt ids, and the check names stay the same, so branch
+protection and `PR verdict` grade them as before. On any other outcome the summary names the reason
+and the job runs as it always did.
+
+## Never skipped
+
+A receipt is a full local run of what the job runs, never a sample. The rule that CI never samples the
+mutation gate therefore still holds: `pr-mutations` accepts only a full mutation run or the same
+selection CI would make. Nothing else reads a receipt. These always run in full:
+
+- the nightly run on `develop` (T2), with its twelve mutation shards;
+- a pull request into `main`, the promotion (T3);
+- a push, a dispatch, a fork's or a bot's pull request, and any pull request that changes `.github/`;
+- every other workflow, `submodule-cycles` and `PR verdict` included.
+
+## Storage and format
+
+A receipt is a parentless commit at `refs/proofs/<tree>/<id>`. Its tree holds `receipt.json` and
+`receipt.json.sig`, an `ssh-keygen -Y sign` signature in the `kataglyphis-proof-receipt` namespace.
+A file inside the repository's tree could not work, because adding it changes the tree it proves.
+The id is the start of the record's SHA-256.
+
+`receipt.json` records the tree, the commit, the sorted gates that passed, the SHA-256 of the gate
+list, the base tree for a `pr-mutations` run and the creation time. It also records the versions of
+the host's Python, bash, git and uv, for audit only: CI does not compare them. The linters come from
+`tool-pins.env`, so the tree fixes their versions. It names no host. The pre-push hook skips `refs/proofs/*`, which carry no source to grade.
+Fetches do not get them by default, so clones stay as they are.
+
+## Threat model
+
+- Anyone with write access, including a bot, Renovate or a workflow token, can push under
+  `refs/proofs/`. Only the signature makes a receipt count, and only the owner can add a signing key
+  to the owner's GitHub account. CI reads the keys from that account, never from the tree.
+- A receipt proves one tree. Replayed onto another pull request with the same tree, it proves the
+  same bytes again; any other tree has no receipt.
+- `ci-proof-receipt.sh` and `proof_receipt.py` run as the base commit (`HEAD^1`) has them, so a pull
+  request cannot loosen the check that judges it.
+- A pull request can still edit its own workflow, as it could before receipts. A `.github/` change
+  never skips, and review owns that boundary.
+- The signing key has no passphrase, so whoever can read it can sign. It sits on the owner's host
+  beside the owner's `gh` token, which can push to `develop` anyway. Delete the key on GitHub to
+  revoke every receipt it signed.
+
+## What a receipt does not prove
+
+It proves the owner's host, not the runner. A failure only a runner shows waits for the nightly run:
+a broken setup step, a tool the runner lacks, or a submodule CI does not check out. The record of
+the host's tool versions helps to explain such a difference.
+
+## Owner setup
+
+Once per signing host, create the key and register it as a signing key:
+
+```bash
+mkdir -p ~/.config/kataglyphis/proof-receipt
+ssh-keygen -t ed25519 -N '' -C proof-receipt -f ~/.config/kataglyphis/proof-receipt/id_ed25519
+gh auth refresh -h github.com -s admin:ssh_signing_key
+gh ssh-key add ~/.config/kataglyphis/proof-receipt/id_ed25519.pub --type signing --title proof-receipt
+```
+
+`KATAGLYPHIS_PROOF_KEY` names another key file. An authentication key on the account does not count.
+
+## Tests
+
+`test-proof-receipt.sh` proves each fallback red: a forged or tampered signature, a stale tree,
+a partial or foreign gate list, another base tree, a non-owner, a fork, a push, a pull request into
+`main`, a `.github/` change, a loosened verifier and an owner without a key. `test-hub-nightly.sh`
+holds the workflow wiring and `test-prepush-hook.sh` the hook's skip. Each check has a mutant in
+`docs/scripts/mutations.json`. Not covered: GitHub's API, its ref storage and a real runner.

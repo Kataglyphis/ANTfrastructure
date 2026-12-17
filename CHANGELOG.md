@@ -27,7 +27,15 @@
 - `docs/scripts/mutation_scope.py` is the one selection behind the pre-push hook and `pr-mutations`. An entry is in scope when the diff changes its target, a file its test command names, or its recipe. A Windows suite passed to `-Only` now counts as named, which the old substring match missed. Selection is deterministic from the diff, so CI still never samples ([the pull request check](docs/mutation-gate.md#the-pull-request-check)).
 - `pr-mutations` prints its scope first (`verify_mutations.py --push-range … --print-scope`). A core file, an unknown path or a failed selection sets `scope=full`; the `mutations` shards then run on the pull request, and `PR verdict` needs them green. On a `selected` scope it needs them skipped. The hook prints why CI goes full and still proves only the selection.
 - Unread workflows, test fixtures, Pester suites and compose files select nothing instead of failing open. Unread is proved per path on every run: no test command, nor a suite one names (`-Only` included), spells the file name. A member a recipe reads is an unknown path again. Over the plan's 40 merged pull requests, full runs fall from 24 to 21; the remaining unknown paths are Dockerfiles, `quality/` locks, `.allow` lists, `Makefile`, the docs submodule and code no recipe names.
+- A [proof receipt](docs/proof-receipts.md) sets `scope=receipt`, and `PR verdict` accepts its skipped shards. `prove-locally.sh` reads `--print-scope` and runs the whole manifest unless the scope is `selected`, so a receipt never stands in for the shards a full scope owes (`test-prove-locally.sh`).
 - `test-mutation-scope.sh` drives each class over real git ranges; `test-pr-verdict.sh` and `test-hub-nightly.sh` hold the verdict and the wiring.
+
+## 2026-12-16 — The consumer inventory uses GHCR_TOKEN
+
+- Both jobs of the consumer-inventory workflow read the existing `GHCR_TOKEN` secret instead of a dedicated one that was never created (owner decision). The pull request job no longer has a fallback to the workflow token.
+- A classic token without the `repo` scope (inventory) or `repo`/`public_repo` (pull request job) fails before any clone or push, naming `GHCR_TOKEN` and the scope. With a fine-grained token, a refused clone, push or pull request call names `GHCR_TOKEN` and the permission it needs ([permissions](docs/consumer-inventory.md#hub-pages-consumers-link)).
+- A failed clone no longer prints the token spliced into its URL, which reached the integrity issue's body.
+- `test-consumer-doc-links.sh` and `test-consumer-inventory.sh -k token` prove it, with eight new mutants.
 
 ## 2026-12-16 — An add-on runs this checkout's libraries, not `:latest`'s
 
@@ -72,6 +80,13 @@ The first release of the hub itself. From here on a tag names a state of the hub
 - **One docs structure and look** for every repository ([docs site structure](docs/docs-site-structure.md)).
 - **One versioning rule** with a release badge in every README ([versioning](docs/versioning.md)).
 - `release.yml` publishes this and every later version. The sections below are the changes by date.
+
+## 2026-12-16 — A signed local proof receipt stands in for a pull request's preflight and pr-mutations jobs
+
+- A passing `preflight.sh` run on a clean tree, and `prove-locally.sh`, sign a receipt for the exact git tree with the owner's SSH key and keep it at `refs/proofs/<tree>/<id>` ([proof-receipts.md](docs/proof-receipts.md)).
+- `linux-x64.yml`'s `preflight` and `pr-mutations` run `ci-proof-receipt.sh` first, as the base commit has it. On the owner's own pull request into `develop`, with no `.github/` change, a receipt that verifies against the owner's GitHub signing keys, names the merge tree and covers the job's gates skips the remaining steps; the summary says "Proved locally by receipt". Everything else runs as before, and the nightly run and promotion to `main` never read a receipt.
+- `preflight.sh --list-gates` prints the gate list before any host check. The pre-push hook skips `refs/proofs/*`.
+- `test-proof-receipt.sh` proves each fallback red; 17 new mutants cover the checks, the workflow guard and the hook.
 
 ## 2026-12-16 — The reaping suite leaves no fixture runner behind
 

@@ -11,23 +11,30 @@ import subprocess
 import sys
 from pathlib import Path
 
+from verify_consumer_inventory import TOKEN_ENV, Failure, require_scopes
+
 LIST = "docs/scripts/consumer-doc-links.txt"
 TITLE = "docs(inventory): refresh consumer-doc-links.txt from consumer clones"
+PR_READ = "pull-requests: read on the hub"
+PR_WRITE = "pull-requests: write on the hub"
+CONTENTS_WRITE = "contents: write on the hub"
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
 
 
-def run(cmd: list[str], capture: bool = False) -> str:
-    """Run a command; any failure ends the run with its output."""
+def run(cmd: list[str], capture: bool = False, needs: str = "") -> str:
+    """Run a command; any failure ends the run with its output and the token permission it needs."""
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if proc.returncode:
-        raise SystemExit(f"FAIL: {' '.join(cmd[:3])} exited {proc.returncode}: {(proc.stdout + proc.stderr).strip()}")
+        hint = f"; check that {TOKEN_ENV} has {needs}" if needs else ""
+        raise SystemExit(f"FAIL: {' '.join(cmd[:3])} exited {proc.returncode}: "
+                         f"{(proc.stdout + proc.stderr).strip()}{hint}")
     return proc.stdout.strip() if capture else ""
 
 
 def open_pr(repo: str, branch: str, base: str) -> str:
     """The number of the open pull request from the fixed branch, or ''."""
     return run(["gh", "pr", "list", "--repo", repo, "--head", branch, "--base", base, "--state", "open",
-                "--json", "number", "--jq", ".[0].number // empty"], capture=True)
+                "--json", "number", "--jq", ".[0].number // empty"], capture=True, needs=PR_READ)
 
 
 def body(run_url: str) -> str:
@@ -51,16 +58,22 @@ def main() -> int:
     ap.add_argument("--run-url", default="")
     args = ap.parse_args()
     # A pull request the workflow token opens starts no workflow, so the required PR verdict never reports.
-    if not os.environ.get("GH_TOKEN"):
-        print("::error::CONSUMER_INVENTORY_TOKEN is not set: the refreshed list needs a token whose pull "
+    token = os.environ.get("GH_TOKEN", "")
+    if not token:
+        print(f"::error::{TOKEN_ENV} is not set: the refreshed list needs a token whose pull "
               "requests start the required checks", file=sys.stderr)
+        return 1
+    try:
+        require_scopes(token, {"repo", "public_repo"}, f"pushing to {args.repo} and opening its pull request")
+    except Failure as exc:
+        print(f"::error::{exc}", file=sys.stderr)
         return 1
     fresh = Path(args.fresh).read_text(encoding="utf-8")
     number = open_pr(args.repo, args.branch, args.base)
     if Path(LIST).read_text(encoding="utf-8") == fresh:
         if number:
             run(["gh", "pr", "close", number, "--repo", args.repo, "--delete-branch",
-                 "--comment", f"{args.base} already records every consumer link: {args.run_url}"])
+                 "--comment", f"{args.base} already records every consumer link: {args.run_url}"], needs=PR_WRITE)
             print(f"closed #{number}: {LIST} on {args.base} is current")
             return 0
         print(f"{LIST} is current")
@@ -70,13 +83,13 @@ def main() -> int:
     run(["git", "add", LIST])
     run(["git", "-c", f"user.name={BOT[0]}", "-c", f"user.email={BOT[1]}", "commit", "-q", "-m", TITLE])
     # The branch holds only bot commits, so each run replaces it whole.
-    run(["git", "push", "-q", "--force", args.remote, f"HEAD:refs/heads/{args.branch}"])
+    run(["git", "push", "-q", "--force", args.remote, f"HEAD:refs/heads/{args.branch}"], needs=CONTENTS_WRITE)
     if number:
-        run(["gh", "pr", "edit", number, "--repo", args.repo, "--body", body(args.run_url)])
+        run(["gh", "pr", "edit", number, "--repo", args.repo, "--body", body(args.run_url)], needs=PR_WRITE)
         print(f"updated #{number}")
         return 0
     print(run(["gh", "pr", "create", "--repo", args.repo, "--base", args.base, "--head", args.branch,
-               "--title", TITLE, "--body", body(args.run_url)], capture=True))
+               "--title", TITLE, "--body", body(args.run_url)], capture=True, needs=PR_WRITE))
     return 0
 
 
