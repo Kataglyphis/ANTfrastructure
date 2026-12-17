@@ -683,32 +683,33 @@ bash linux/scripts/run-user-unit.sh --unit chain-autopilot --max 30d --dir "$PWD
 bash linux/scripts/chain-autopilot.sh run --dry-run   # the next step, nothing built
 bash linux/scripts/chain-autopilot.sh status
 bash linux/scripts/chain-autopilot.sh stop [--now]    # --now also stops the chain
+bash linux/scripts/chain-autopilot.sh retry --sha <full-sha> --arch <arch>
 ```
 
-- One chain at a time: the loop waits while any `build-cross-chain.sh` runs. Each run gets a
-  fresh detached worktree under `~/.cache/kataglyphis`.
-- The rotation is `--arches` (default amd64, arm64, riscv64). The next arch is the first that
+- One chain at a time: the loop waits while a `bash` or `sh` runs `build-cross-chain.sh` as its
+  script. A `shellcheck` that only names the file does not count. Each run gets
+  its own worktree under `~/.cache/kataglyphis`.
+- The rotation is `--arches`. The next arch is the first that
   has not seen the tip; when every arch has, the loop polls.
-- The chain runs `--no-push --to-stage runtime`, so its normal gates apply: the disk preflight,
-  the wrapper-smoke gate and the content gates. Nothing ships from a red chain.
-- A green chain starts the unit `autopilot-publish-<arch>` and the loop goes on. The
-  unit pushes only the final wrapper `:latest-<arch>`, never an intermediate. It refuses a tag
-  whose digest moved since the chain gated it, and it runs the image-env gate first, because a
-  `--no-push` chain never reaches the manifest lane.
-- The next chain is always another arch: an arch whose publish runs is skipped, so no chain
-  rewrites a tag being pushed. The disk guards remove only `:cross-*` tags.
-- The index moves only when every arch of one commit is pushed. All chains of a commit share
-  the run id `ap-<sha12>`, so `build-runtime-manifest.sh --manifest-only --push` sees one
-  generation. It runs every gate and never `--force`; a refusal is recorded, not bypassed.
+- The chain runs `--no-push --to-stage runtime`, so its gates apply: disk preflight,
+  wrapper-smoke and the content gates. Nothing ships from a red chain.
+- A green chain starts the unit `autopilot-publish-<arch>`. It pushes only `:latest-<arch>`. It
+  refuses a tag whose digest moved since the chain gated it, and runs the image-env gate first:
+  a `--no-push` chain never reaches the manifest lane.
+- An arch whose publish runs is skipped, so no chain rewrites a tag being pushed. The disk
+  guards remove only `:cross-*` tags.
+- The index moves only when every arch of one commit is pushed. Those chains share the run id
+  `ap-<sha12>`, so `build-runtime-manifest.sh --manifest-only --push` sees one generation. It
+  runs every gate and never `--force`; a refusal is recorded.
 - State lives in `logs/autopilot/`: `status.json` is the last event, `history.log` one line per
-  event, `logs/` each chain's log and `chain-status.json`. The loop removes a worktree once its
-  chain failed or its publish ended.
-- A red chain's stage logs go to `logs/<sha7>-<arch>-build-logs/` before the reap; the newest
-  `--keep-logs` (default 10) stay, and a failed copy is a history event.
+  event, `logs/` each chain's log. A worktree goes once its chain failed or its publish ended.
+- A red chain's stage logs go to `logs/<sha7>-<arch>-build-logs/` first; the newest
+  `--keep-logs` (default 10) stay; a failed copy is a history event.
+- A red pair stays red on its commit. After a host fix, `retry` removes its marker from
+  `attempts/`, so the loop builds it again. It refuses a pair that is not red.
 
-What it does not do: retry a red pair on the same commit, build a GPU variant, or set
-`FORCE_LOW_DISK`. While develop moves faster than three chains, `:latest` stays put and
-only the per-arch tags move.
+The loop never builds a GPU variant or sets `FORCE_LOW_DISK`. While develop outpaces three
+chains, only the per-arch tags move.
 
 ## The family run
 

@@ -10,6 +10,7 @@ set +e +o pipefail
 
 TIP=0123456789abcdef0123456789abcdef01234567
 work="$(t_mktemp -d)"
+eval "real_$(declare -f ap_chain_running)"
 
 # fresh: a new state dir and the default stubs, so no case reads another's records.
 fresh() {
@@ -170,5 +171,62 @@ t_assert_grep "${git_calls}" "worktree remove --force /x/autopilot-0123456-amd64
 t_assert_no_grep "${git_calls}" "arm64"
 t_assert_grep "${AP_STATE}/reap" "autopilot-0123456-arm64"
 unset -f git systemctl
+
+t_case "only a shell running build-cross-chain.sh as its script is a chain"
+argv_file() { local f="${work}/argv.$RANDOM"; printf '%s\0' "$@" > "${f}"; printf '%s' "${f}"; }
+t_assert_rc 1 ap_argv_is_chain "$(argv_file shellcheck -x lib.sh linux/scripts/build-cross-chain.sh)"
+t_assert_rc 1 ap_argv_is_chain "$(argv_file bash linux/scripts/preflight.sh linux/scripts/build-cross-chain.sh)"
+t_assert_rc 1 ap_argv_is_chain "$(argv_file bash -c 'bash linux/scripts/build-cross-chain.sh')"
+t_assert_rc 0 ap_argv_is_chain "$(argv_file bash linux/scripts/build-cross-chain.sh --target-arches amd64)"
+t_assert_rc 0 ap_argv_is_chain "$(argv_file /usr/bin/bash -x /x/linux/scripts/build-cross-chain.sh)"
+t_assert_rc 0 ap_argv_is_chain "$(argv_file bash -o pipefail linux/scripts/build-cross-chain.sh)"
+t_assert_rc 1 ap_argv_is_chain "${work}/no-such-cmdline"
+
+t_case "a process that names the chain script as a later argument does not hold the loop"
+mkdir -p "${work}/fake"
+fake_chain="${work}/fake/build-cross-chain.sh"
+printf '#!/usr/bin/env bash\n%s\n' 'while :; do sleep 0.1; done' > "${fake_chain}"
+( exec -a shellcheck bash -c 'while :; do sleep 0.1; done' -x "${fake_chain}" ) >/dev/null 2>&1 & lister=$!
+bash -c 'while :; do sleep 0.1; done' preflight "${fake_chain}" >/dev/null 2>&1 & shell_lister=$!
+# A forked child shows the test's argv until its exec lands; read the claim only after it.
+await_argv() { local n=0; until grep -q -e "$2" <<< "$(tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null)"; do n=$((n + 1)); [ "${n}" -lt 100 ] || return 1; sleep 0.05; done; }
+await_argv "${lister}" "^shellcheck "
+await_argv "${shell_lister}" "^bash -c "
+pgrep() { printf '%s\n' ${FAKE_PIDS}; }
+FAKE_PIDS="${lister} ${shell_lister}"
+t_assert_rc 1 real_ap_chain_running
+bash "${fake_chain}" >/dev/null 2>&1 & chain=$!
+await_argv "${chain}" "^bash ${fake_chain}"
+FAKE_PIDS="${lister} ${chain}"
+t_assert_rc 0 real_ap_chain_running
+kill "${lister}" "${shell_lister}" "${chain}" 2>/dev/null
+wait "${lister}" "${shell_lister}" "${chain}" 2>/dev/null
+unset -f pgrep
+
+t_case "retry clears one red attempt so the loop builds that pair again"
+fresh retry
+printf 'red rc=1 stage=media\n' > "${AP_STATE}/attempts/${TIP}.amd64"
+printf 'red rc=1 stage=media\n' > "${AP_STATE}/attempts/${TIP}.arm64"
+t_assert_eq "riscv64 0" "$(ap_next_arch "${TIP}")" "both red pairs are skipped"
+AP_SHA="${TIP}" AP_ARCH=amd64
+t_assert_rc 0 ap_cmd_retry
+t_assert_eq 0 "$([ -e "${AP_STATE}/attempts/${TIP}.amd64" ] && echo 1 || echo 0)" "the red marker is gone"
+t_assert_ok test -f "${AP_STATE}/attempts/${TIP}.arm64"
+t_assert_grep "${AP_STATE}/status.json" '"event": "retry"'
+t_assert_eq "amd64 1" "$(ap_next_arch "${TIP}")" "the cleared pair is next again"
+
+t_case "retry refuses a pair that is not red or does not exist"
+fresh retryno
+printf 'green sha256:aa\n' > "${AP_STATE}/attempts/${TIP}.amd64"
+printf 'started\n' > "${AP_STATE}/attempts/${TIP}.arm64"
+AP_SHA="${TIP}" AP_ARCH=amd64
+t_assert_rc 1 ap_cmd_retry
+t_assert_ok test -f "${AP_STATE}/attempts/${TIP}.amd64"
+AP_ARCH=arm64
+t_assert_rc 1 ap_cmd_retry
+t_assert_ok test -f "${AP_STATE}/attempts/${TIP}.arm64"
+AP_ARCH=riscv64
+t_assert_rc 1 ap_cmd_retry
+AP_SHA="" AP_ARCH=""
 
 t_summary

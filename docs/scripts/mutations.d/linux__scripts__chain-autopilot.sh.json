@@ -94,5 +94,37 @@
   "replace": "ap_run_id() { printf 'ap-%s' \"$$\"; }",
   "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
   "why": "the three arches of one commit share a run id, or the index's coherence gate refuses them"
+ },
+ {
+  "id": "cross-build.autopilot-chain-check-reads-argv",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    if ap_argv_is_chain \"/proc/${pid}/cmdline\"; then return 0; fi",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a tool whose argv lists build-cross-chain.sh is not a running chain"
+ },
+ {
+  "id": "cross-build.autopilot-chain-check-skips-bash-c",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": " -*c*) return 1 ;; esac",
+  "replace": " esac",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the string after bash -c is a command, not the shell's script"
+ },
+ {
+  "id": "cross-build.autopilot-retry-clears-marker",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  rm -f -- \"${marker}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "retry must let the loop build the red pair again"
+ },
+ {
+  "id": "cross-build.autopilot-retry-only-red",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    red*) ;;",
+  "replace": "    *) ;;",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "retry must not forget a green or in-flight attempt"
  }
 ]

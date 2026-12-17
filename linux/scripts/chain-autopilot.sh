@@ -29,6 +29,7 @@ Commands:
   stop       Ask the loop to end after its current step (--now also stops the chain).
   status     Print the last event and the recent history.
   publish    Internal: push one green wrapper, then try the index (the loop starts it).
+  retry      Forget one red attempt (--sha, --arch) so the loop builds that pair again.
 
 Options:
   --arches LIST      Rotation order (default amd64,arm64,riscv64)
@@ -91,8 +92,29 @@ ap_publish_unit() { printf 'autopilot-publish-%s' "$1"; }
 
 ap_publish_busy() { systemctl --user is-active --quiet "$(ap_publish_unit "$1")"; }
 
+# <cmdline file>: 0 when a shell runs build-cross-chain.sh as its script; a tool or `bash -c` that only names it is not a chain.
+ap_argv_is_chain() {
+  local -a argv=()
+  local i=1
+  mapfile -d '' -t argv < "$1" 2>/dev/null || return 1
+  case "${argv[0]:-}" in bash|sh|*/bash|*/sh) ;; *) return 1 ;; esac
+  while [[ "${argv[i]:-}" == -* ]]; do
+    case "${argv[i]}" in --*) ;; -o|-O) i=$((i + 1)) ;; -*c*) return 1 ;; esac
+    i=$((i + 1))
+  done
+  local script="${argv[i]:-}"
+  case "${script##*/}" in build-cross-chain.sh) return 0 ;; esac
+  return 1
+}
+
 # A hand-started chain shares buildkitd and the disk, so the loop waits for it like for its own.
-ap_chain_running() { pgrep -f '[b]uild-cross-chain\.sh' >/dev/null 2>&1; }
+ap_chain_running() {
+  local pid
+  for pid in $(pgrep -f 'build-cross-chain\.sh' 2>/dev/null || true); do
+    if ap_argv_is_chain "/proc/${pid}/cmdline"; then return 0; fi
+  done
+  return 1
+}
 
 # <tip>: the next arch in the rotation that has not seen the tip and whose wrapper is not being pushed.
 ap_next_arch() {
@@ -270,6 +292,20 @@ ap_cmd_stop() {
   CROSS_CHAIN_PIDFILE="${AP_STATE}/chain.pid" bash "${AP_SCRIPTS}/stop-cross-chain.sh"
 }
 
+# A red pair is never retried on its own; a human clears it after fixing the host.
+ap_cmd_retry() {
+  local marker
+  [ -n "${AP_SHA}" ] && [ -n "${AP_ARCH}" ] || err "retry needs --sha and --arch"
+  marker="${AP_STATE}/attempts/${AP_SHA}.${AP_ARCH}"
+  [ -f "${marker}" ] || err "[autopilot] no attempt ${AP_SHA}.${AP_ARCH} in ${AP_STATE}/attempts (give the full sha)"
+  case "$(head -n 1 "${marker}")" in
+    red*) ;;
+    *) err "[autopilot] ${AP_SHA:0:12} ${AP_ARCH} is '$(head -n 1 "${marker}")', not red; only a red attempt is retried" ;;
+  esac
+  rm -f -- "${marker}"
+  ap_record retry "${AP_SHA}" "${AP_ARCH}" "red attempt cleared by hand"
+}
+
 ap_cmd_status() {
   cat "${AP_STATE}/status.json" 2>/dev/null || printf 'no autopilot state in %s\n' "${AP_STATE}"
   tail -n 20 "${AP_STATE}/history.log" 2>/dev/null || true
@@ -338,6 +374,7 @@ ap_main() {
     stop) ap_cmd_stop ;;
     status) ap_cmd_status ;;
     publish) ap_cmd_publish ;;
+    retry) ap_cmd_retry ;;
     -h|--help) ap_usage ;;
     *) ap_usage >&2; exit 2 ;;
   esac
