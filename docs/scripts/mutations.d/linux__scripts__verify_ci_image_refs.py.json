@@ -26,24 +26,24 @@
  {
   "id": "workflow-lint.non-canonical-literal-fails",
   "target": "linux/scripts/verify_ci_image_refs.py",
-  "find": "            if tag in canonical_tags:\n                continue",
+  "find": "            if tag in canonical_tags or tag in addon_tags:\n                continue",
   "replace": "            if True:\n                continue",
   "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
-  "why": "check B: every kataglyphis_beschleuniger:<tag> literal under .github/ must name one of the two canonical tags -- an arch-suffixed or stale ':latest' has to fail here rather than at docker pull in someone else's lane"
+  "why": "check B: every kataglyphis_beschleuniger:<tag> literal under .github/ must name a canonical tag or a listed add-on's -- an arch-suffixed or stale ':latest' has to fail here rather than at docker pull in someone else's lane"
  },
  {
   "id": "workflow-lint.call-site-platform-checked",
   "target": "linux/scripts/verify_ci_image_refs.py",
-  "find": "            if found and found.group(1) != refs[platform].rsplit(\":\", 1)[1]:",
-  "replace": "            if False:",
+  "find": "    if not found or found.group(1) == refs[platform].rsplit(\":\", 1)[1]:",
+  "replace": "    if True:",
   "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
   "why": "check C is the half check B cannot do: every tag is canonical, so a Linux action handed ':winamd64' passes B and runs the wrong operating system"
  },
  {
   "id": "workflow-lint.call-site-input-platform",
   "target": "linux/scripts/verify_ci_image_refs.py",
-  "find": "            platform = pending[0][image.group(1)]",
-  "replace": "            platform = next(iter(pending[0].values()))",
+  "find": "    platform = inputs[image.group(1)]",
+  "replace": "    platform = next(iter(inputs.values()))",
   "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
   "why": "check C takes the ref of the INPUT a literal is handed to: a Windows action's `image` and `image-arm64` want different images, and grading both against the first would wave the amd64 image through as a cross lane's bundle"
  },
@@ -54,5 +54,45 @@
   "replace": "    if False:",
   "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
   "why": "a root with no workflow or action YAML is the wrong root, not a clean repo; grading zero files and printing OK is the vacuous green this gate takes a root to avoid"
+ },
+ {
+  "id": "workflow-lint.addon-tag-accepted",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "            if tag in canonical_tags or tag in addon_tags:",
+  "replace": "            if tag in canonical_tags:",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "check B accepts each add-on in 01-core/addon-images.txt: without it a firmware lane on :latest-esp is a finding, and the only way out would be an EXCUSED row"
+ },
+ {
+  "id": "workflow-lint.addon-tags-are-exact",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "            if tag in canonical_tags or tag in addon_tags:",
+  "replace": "            if tag in canonical_tags or any(tag.startswith(t) for t in addon_tags):",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "an add-on is accepted by its exact tag: a prefix match would wave through a typo (:latest-espp), a per-arch child (:latest-esp-amd64) or an unpublished name (:latest-esp32)"
+ },
+ {
+  "id": "workflow-lint.addon-list-is-the-file",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "        names.append(name)",
+  "replace": "        names.append(name)\n        names.append(name + \"32\")",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "the gate's add-on set is the lines of addon-images.txt and nothing else; a name the builder never publishes must stay a finding"
+ },
+ {
+  "id": "workflow-lint.addon-input-checked",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "    if action not in ADDON_ACTIONS or not value or \"${{\" in value or value in addons:",
+  "replace": "    if True:",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "check C grades a literal `addon:` at a Linux container action against the list, so a typo fails the consumer's lint instead of its runner"
+ },
+ {
+  "id": "workflow-lint.addon-copy-names-the-input",
+  "target": "linux/scripts/verify_ci_image_refs.py",
+  "find": "            addon = addon_of(value, addons)\n",
+  "replace": "            addon = None\n",
+  "test": "bash linux/scripts/tests/test-ci-image-ref.sh",
+  "why": "check D's finding for a spelled-out add-on ref must name the `addon:` input, the one way to ask for it; the generic message points at omitting the input, which would run the wrong image"
  }
 ]

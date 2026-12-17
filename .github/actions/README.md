@@ -302,9 +302,9 @@ Every containerised lane in the family runs in exactly two images:
 `${IMAGE_REGISTRY_PREFIX}:${CI_IMAGE_LINUX_TAG}` for Linux and
 `${IMAGE_REGISTRY_PREFIX}:${CI_IMAGE_WINDOWS_TAG}` for Windows, all three keys
 from `linux/scripts/01-core/versions.env`. That file is the owner of the
-convention. The one exception is the Windows arm64 cross lanes: they run in the
-arm64 bundle, `${IMAGE_REGISTRY_PREFIX}:${CI_IMAGE_WINDOWS_ARM64_TAG}` from the
-same file.
+convention. The Windows arm64 cross lanes run in the
+arm64 bundle, `${IMAGE_REGISTRY_PREFIX}:${CI_IMAGE_WINDOWS_ARM64_TAG}`. A Linux lane
+can ask for an [add-on](../../docs/addon-images.md#a-ci-lane-in-an-add-on).
 
 Workflow YAML cannot read it, so the four container actions (`prepare-*` and
 `run-in-*`) carry the composed reference as the **default** of their `image`
@@ -336,13 +336,13 @@ runner still below `min-free-gb`, check out (submodules recursive, full history
 by default), log in to the registry and `docker pull` the image with retries and
 a per-attempt timeout.
 Inputs: `image` ([shared defaults](#the-two-images-and-the-one-place-they-are-named)),
-`registry`, `registry-username`,
+`addon`, `registry`, `registry-username`,
 `registry-password` (login is skipped when empty, so fork PRs without secrets
 still pull public images), `fetch-depth`, `submodules`, `checkout`,
 `free-disk-space` (`true`, `fast` or `false`), `fast-floor-gb`, `min-free-gb`, `pull-first`, `pull-attempts`,
 `pull-timeout-seconds`, `max-concurrent-downloads` (empty by default: docker keeps its 3
 parallel layer downloads; a number is merged into `daemon.json` and the daemon restarted before
-the pull, a measurement since 2026-10-17). Outputs: `pull-seconds`, `cleanup-seconds`.
+the pull, a measurement since 2026-10-17). Outputs: `image`, `pull-seconds`, `cleanup-seconds`.
 
 The order is cleanup, then the free-disk check (`min-free-gb`,
 default 110), then the pull. `pull-first` (default `'true'`) logs in and starts
@@ -401,11 +401,9 @@ a missing library, a failing command and a two-match glob. Background:
 
 ### `run-in-linux-container`
 Runs a bash command inside a Linux container image (`docker run --rm`).
-Inputs: `image` ([shared defaults](#the-two-images-and-the-one-place-they-are-named)),
-`script` (bash fragment, verbatim), `workdir`,
+Inputs: `image` and `addon` as for `prepare-linux-ci-host`; `script` (verbatim), `workdir`,
 `log-file` (tee target), `extra-args` (verbatim extra `docker run` args).
-Used by consumer repos to run their build/test steps inside the published
-`:latest` images. Every run gets `KATAGLYPHIS_IN_CONTAINER=1`, which the consumers' entry scripts
+Every run gets `KATAGLYPHIS_IN_CONTAINER=1`, which the consumers' entry scripts
 read to refuse a host run; a caller's own `-e` in `extra-args` comes later and wins.
 `linux/scripts/tests/test-ci-container-marker.sh` runs both `docker run` lines against a stub.
 

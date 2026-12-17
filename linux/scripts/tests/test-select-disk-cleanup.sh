@@ -52,7 +52,7 @@ t_assert_eq "2" "$(grep -c -F -e "inputs.prove && github.ref != 'refs/heads/deve
 # Changed 2026-12-09: the cleanup now runs first, then the free-disk check, then the pull (option A).
 t_case "the cleanup runs, then the free-disk check, then the pull, in that order"
 _steps="$(grep -E -e '^    - name: ' "${ACTION}" | sed -e 's/^    - name: //' | tr '\n' '|')"
-t_assert_eq "Check the prologue inputs|Select the disk cleanup|Raise docker's parallel layer downloads|Mark the cleanup start|Free disk space on host|Free disk space on host (fast)|Mark the cleanup end|Check the free disk against min-free-gb|Log in to the container registry (before the pull)|Start the image pull in the background|Checkout|Log in to the container registry|Pull the container image|Wait for the image pull|Report the free disk after the pull|" "${_steps}"
+t_assert_eq "Check the prologue inputs|Resolve the container image|Select the disk cleanup|Raise docker's parallel layer downloads|Mark the cleanup start|Free disk space on host|Free disk space on host (fast)|Mark the cleanup end|Check the free disk against min-free-gb|Log in to the container registry (before the pull)|Start the image pull in the background|Checkout|Log in to the container registry|Pull the container image|Wait for the image pull|Report the free disk after the pull|" "${_steps}"
 
 t_case "the check runs in every mode, refuses through its own step, and is not wrapped to swallow the status"
 _check_block="$(awk '/^    - name: Check the free disk against min-free-gb$/ { f = 1 } f && /^    - name: / && !/Check the free disk/ { exit } f' "${ACTION}")"

@@ -27,10 +27,19 @@ inputs:
       Passing a value is still allowed - a single-arch or an experimental image
       is a real need - but it does not hide: the same gate rejects any
       kataglyphis_beschleuniger tag under .github/ that is not the canonical one
-      for the platform, so an override has to be an excused entry in that gate
-      rather than a literal nobody reads.
+      for the platform or an add-on's, so an override has to be an excused entry
+      in that gate rather than a literal nobody reads. For an add-on pass
+      `addon:` instead.
     required: false
     default: 'ghcr.io/kataglyphis/kataglyphis_beschleuniger:latest'
+  addon:
+    description: >-
+      Run the named add-on (`esp`, `android`, ...) instead of `image`: its
+      `:latest-<addon>` index, built FROM the family tag. The names are the
+      lines of linux/scripts/01-core/addon-images.txt; an unknown name, or a
+      non-default `image` beside it, fails the step. Empty runs `image`.
+    required: false
+    default: ''
   script:
     description: >-
       The command line to execute inside the container, e.g.
@@ -61,6 +70,14 @@ inputs:
 runs:
   using: 'composite'
   steps:
+    - name: Resolve the container image
+      id: image
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        ADDON: ${{ inputs.addon }}
+      run: bash "${GITHUB_ACTION_PATH}/../prepare-linux-ci-host/resolve-image.sh" "${IMAGE}" "${ADDON}" "${GITHUB_OUTPUT}"
+
     - name: docker run
       # Explicit bash runs with pipefail, without which `| tee` would mask docker's exit code.
       shell: bash
@@ -74,7 +91,7 @@ runs:
             ${{ inputs.extra-args }} \
             -v ${{ github.workspace }}:${{ inputs.workdir }} \
             -w ${{ inputs.workdir }} \
-            "${{ inputs.image }}" \
+            "${{ steps.image.outputs.ref }}" \
             ${{ inputs.script }} 2>&1 | tee "${{ inputs.log-file }}"
         else
           docker run --rm \
@@ -83,6 +100,6 @@ runs:
             ${{ inputs.extra-args }} \
             -v ${{ github.workspace }}:${{ inputs.workdir }} \
             -w ${{ inputs.workdir }} \
-            "${{ inputs.image }}" \
+            "${{ steps.image.outputs.ref }}" \
             ${{ inputs.script }}
         fi

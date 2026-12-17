@@ -1,0 +1,5 @@
+# The add-ons build-addon-image.sh builds as :latest-<name>, one per line; see docs/addon-images.md#a-ci-lane-in-an-add-on
+slim
+gates
+esp
+android

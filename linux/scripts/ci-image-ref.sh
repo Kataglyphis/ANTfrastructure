@@ -26,6 +26,14 @@ ci_image_ref_read_key() {
   printf '%s' "${value}"
 }
 
+ci_image_ref_require_file() {
+  if [ ! -f "$1" ]; then
+    printf 'ci-image-ref.sh: %s not found: %s\n' "$(basename "$1")" "$1" >&2
+    printf '                 git submodule update --init --recursive third_party/ANTfrastructure\n' >&2
+    return 1
+  fi
+}
+
 # ci_image_ref [linux|windows] [versions.env]
 ci_image_ref() {
   local platform="${1:-linux}" file="${2:-${CI_IMAGE_REF_VERSIONS_ENV}}" tag_key prefix tag
@@ -38,14 +46,36 @@ ci_image_ref() {
       return 1
       ;;
   esac
-  if [ ! -f "${file}" ]; then
-    printf 'ci-image-ref.sh: versions.env not found: %s\n' "${file}" >&2
-    printf '                 git submodule update --init --recursive third_party/ANTfrastructure\n' >&2
-    return 1
-  fi
+  ci_image_ref_require_file "${file}" || return 1
   prefix="$(ci_image_ref_read_key IMAGE_REGISTRY_PREFIX "${file}")" || return 1
   tag="$(ci_image_ref_read_key "${tag_key}" "${file}")" || return 1
   printf '%s:%s\n' "${prefix}" "${tag}"
+}
+
+# ci_image_addon_names [versions.env]: one add-on per line, from addon-images.txt beside versions.env.
+ci_image_addon_names() {
+  local list names
+  list="$(dirname "${1:-${CI_IMAGE_REF_VERSIONS_ENV}}")/addon-images.txt"
+  ci_image_ref_require_file "${list}" || return 1
+  names="$(sed -e 's/#.*//' -e 's/[[:space:]]//g' "${list}" | grep -v '^$' || true)"
+  if [ -z "${names}" ]; then
+    printf 'ci-image-ref.sh: %s names no add-on\n' "${list}" >&2
+    return 1
+  fi
+  printf '%s\n' "${names}"
+}
+
+# ci_image_addon_ref <add-on> [versions.env]: the add-on's :latest-<add-on> index, as addon_image_tag composes it.
+ci_image_addon_ref() {
+  local addon="${1:-}" file="${2:-${CI_IMAGE_REF_VERSIONS_ENV}}" names prefix
+  names="$(ci_image_addon_names "${file}")" || return 1
+  if ! grep -qxF -e "${addon}" <<< "${names}"; then
+    printf 'ci-image-ref.sh: unknown add-on "%s" (expected one of: %s)\n' "${addon}" "$(tr '\n' ' ' <<< "${names}" | sed 's/ $//')" >&2
+    return 1
+  fi
+  ci_image_ref_require_file "${file}" || return 1
+  prefix="$(ci_image_ref_read_key IMAGE_REGISTRY_PREFIX "${file}")" || return 1
+  printf '%s:latest-%s\n' "${prefix}" "${addon}"
 }
 
 _ci_image_ref_main() {
@@ -54,12 +84,24 @@ _ci_image_ref_main() {
     --linux|"") ;;
     --windows) platform=windows ;;
     --windows-arm64) platform=windows-arm64 ;;
+    --addon)
+      if [ -z "${2:-}" ]; then
+        printf 'ci-image-ref.sh: --addon needs a name\n' >&2
+        return 2
+      fi
+      ci_image_addon_ref "$2"
+      return
+      ;;
+    --list-addons)
+      ci_image_addon_names
+      return
+      ;;
     -h|--help)
-      printf 'Usage: ci-image-ref.sh [--linux|--windows]\n' >&2
+      printf 'Usage: ci-image-ref.sh [--linux|--windows|--windows-arm64|--addon NAME|--list-addons]\n' >&2
       return 0
       ;;
     *)
-      printf 'ci-image-ref.sh: unknown argument "%s" (expected --linux, --windows or --windows-arm64)\n' "$1" >&2
+      printf 'ci-image-ref.sh: unknown argument "%s" (expected --linux, --windows, --windows-arm64, --addon or --list-addons)\n' "$1" >&2
       return 2
       ;;
   esac
