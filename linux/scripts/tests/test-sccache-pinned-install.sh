@@ -91,4 +91,11 @@ t_assert_eq different "$([ "${ARCHIVE}" != "${ARCHIVE_AGAIN}" ] && echo differen
 t_assert_eq absent "$([ -e "$(dirname "${ARCHIVE}")" ] && echo present || echo absent)" "its work directory is removed"
 t_assert_eq "" "$(ls -A "${TMP_ROOT}")" "nothing else is left under TMPDIR"
 
+t_case "a probe reads the installer's whole output, so a long tail after the first line leaves nothing in TMPDIR"
+TAIL_ROOT="$(t_mktemp -d)"
+TAIL_FIRST="$(_install_probe x86_64 'log() { :; }; warn() { head -c 200000 /dev/zero | tr "\\0" w; echo; }
+    download_verified_file() { echo "URL $1"; return 1; }' "${PINS[@]}" SCCACHE_LINUX_DOWNLOAD_BASE="${HUB}" TMPDIR="${TAIL_ROOT}")"
+t_assert_contains "${TAIL_FIRST}" "URL ${HUB}" "the first line is still the download"
+t_assert_eq "" "$(ls -A "${TAIL_ROOT}")" "the work directory is gone even after 200 kB more output"
+
 t_summary

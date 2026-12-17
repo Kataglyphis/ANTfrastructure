@@ -23,6 +23,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — The sccache installer probe's leftover fix has a regression case
+
+- `test-sccache-pinned-install.sh` gains a case whose stubbed installer writes 200 kB after the first line, more than a pipe buffer holds, so a probe that closes its pipe early always kills the installer before it removes its work directory. Recipe `sccache.probe-reads-whole-output` restores `head -n 1`, and the case goes red on every run.
+
 ## 2026-12-17 — The changelog archiver cuts interleaved dates
 
 - `archive-changelog-date.py` no longer needs contiguous date sections. It takes every `## YYYY-MM-DD` section on or before `--through`, wherever parallel merges put it, and writes the archive newest date first, in file order within a date. `## [x.y.z]` release sections stay in the root for `publish-github-release.sh`. Relative links are rebased as before ([local proof](docs/local-proof-workflows.md)).
