@@ -6,14 +6,14 @@ source "${TESTS_DIR}/test-harness.sh"
 
 FN="$(t_fn_src "${TESTS_DIR}/../01-core/base-image.sh" install_sccache_pinned)" || exit 1
 
-# _install_probe <machine> <stubs> [VAR=value...]: install_sccache_pinned for that machine, its downloads and installs replaced by the <stubs> definitions; the first output line.
+# _install_probe <machine> <stubs> [VAR=value...]: install_sccache_pinned for that machine, its downloads and installs replaced by the <stubs> definitions; the first output line, through sed, since head's early exit SIGPIPEs the probe before it cleans up.
 _install_probe() {
   local machine="$1" stubs="$2"
   shift 2
   env "$@" bash -c 'eval "$1"; _stub_machine="$2"
     uname() { printf "%s\n" "${_stub_machine}"; }
     '"${stubs}"'
-    install_sccache_pinned' _ "${FN}" "${machine}" 2>&1 | head -n 1
+    install_sccache_pinned' _ "${FN}" "${machine}" 2>&1 | sed -n 1p
 }
 
 # _url <machine> [VAR=value...]: the URL the installer asks for, or what it logged instead.
@@ -79,7 +79,7 @@ _archive() {
   env "$@" bash -c 'eval "$1"; uname() { echo x86_64; }
     log() { :; }; warn() { :; }
     download_verified_file() { printf "%s\n" "$3"; return 1; }
-    install_sccache_pinned' _ "${FN}" 2>&1 | head -n 1
+    install_sccache_pinned' _ "${FN}" 2>&1 | sed -n 1p
 }
 
 t_case "each run gets a new private work directory under TMPDIR, and removes it"

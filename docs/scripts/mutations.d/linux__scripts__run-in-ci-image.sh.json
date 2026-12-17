@@ -120,6 +120,22 @@
   "why": "A new named volume is root's; a run under another user could not write its cache."
  },
  {
+  "id": "host.run-image-volume-whole-tree",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "find \"$2\" \\( ! -user \"$u\" -o ! -group \"$g\" \\) -exec chown -h \"$u:$g\" {} +",
+  "replace": "chown \"$1\" \"$2\"",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Earlier root runs leave root-owned entries inside a volume; a chown of the mount root alone left uv's sdists-v10 unreadable."
+ },
+ {
+  "id": "host.run-image-volume-owned-entries-skipped",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "\\( ! -user \"$u\" -o ! -group \"$g\" \\) -exec",
+  "replace": "-exec",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A large cache is handed over every run; only what the user and group do not own yet is changed."
+ },
+ {
   "id": "host.run-image-root-needs-no-handing",
   "target": "linux/scripts/run-in-ci-image.sh",
   "find": "  ''|0|0:*|root|root:*) ;;",
