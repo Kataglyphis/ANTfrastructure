@@ -40,6 +40,8 @@ if [ -n "${RUN_TESTS_RANGE:-}" ]; then
     echo "run-tests: the selector failed or picked nothing; running every suite" >&2
   fi
 fi
+# A suite that drives run-tests.sh itself must not inherit this run's selection.
+unset RUN_TESTS_RANGE RUN_TESTS_TIER
 
 SUITE_NAMES=()
 for suite in "${TESTS_DIR}"/test-*.sh; do

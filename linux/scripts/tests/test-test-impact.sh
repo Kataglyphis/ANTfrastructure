@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+unset RUN_TESTS_RANGE RUN_TESTS_TIER
 t_private_tmpdir
 SEL="${TESTS_DIR}/../test_impact.py"
 declare out err rc W
@@ -205,6 +206,11 @@ _section_runner() {
   out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh 2>&1)"
   t_assert_eq 9 "$(printf '%s\n' "${out}" | grep -c '^== test-')" "unit: the other nine"
   t_assert_eq 1 "$(t_rc grep -qx '== test-f.sh ==' <<<"${out}")" "test-f is not unit"
+
+  t_case "a suite never inherits the run's selection, so a suite that drives run-tests.sh is not narrowed"
+  _fixture; _suite test-a.sh 'echo "knobs=${RUN_TESTS_RANGE:-}|${RUN_TESTS_TIER:-}"'
+  out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh 2>&1)"
+  t_assert_eq "knobs=|" "$(grep -e '^knobs=' <<<"${out}")" "the pre-push hook's RUN_TESTS_TIER reached test-test-impact.sh's own runner cases"
 
   t_case "an unknown RUN_TESTS_TIER is refused"
   _fixture
