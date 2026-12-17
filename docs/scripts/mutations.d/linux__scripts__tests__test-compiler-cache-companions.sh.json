@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.cache-readiness-positive-complete-closure",
+  "target": "linux/scripts/tests/test-compiler-cache-companions.sh",
+  "find": "for companion in compiler-cache-utils.sh load-versions-env.sh versions.env platform.sh cross-active-fallback.sh sudo-policy.sh; do",
+  "replace": "for companion in compiler-cache-utils.sh load-versions-env.sh versions.env platform.sh sudo-policy.sh; do",
+  "test": "bash linux/scripts/tests/test-compiler-cache-companions.sh",
+  "why": "A complete common-module initialization must succeed before the missing-cache comparison; another missing companion cannot mask cache-guard regressions."
+ }
+]

@@ -159,10 +159,19 @@ def outcomes(run: dict, jobs: dict[str, str]) -> dict[str, str]:
     return ran
 
 
+def issue_mark(issue: dict) -> dict | None:
+    """The watch's JSON mark in a develop-red issue; None for a pull request or an issue the watch did not write."""
+    body = issue.get("body") or ""
+    if "pull_request" in issue or MARK not in body:
+        return None
+    return json.loads(body.split(MARK, 1)[1].split(" -->", 1)[0])
+
+
 def issue_state(issue: dict | None) -> dict:
     if issue is None:
         return {"open": False, "seen": "", "red": {}}
-    mark = json.loads(issue["body"].split(MARK, 1)[1].split(" -->", 1)[0])
+    mark = issue_mark(issue)
+    assert mark is not None, f"issue #{issue['number']} carries no develop-red mark"
     is_open = issue["state"] == "open"
     return {
         "open": is_open,
@@ -348,9 +357,9 @@ def latest_issues(client: Client) -> dict[tuple[str, int], dict]:
                 f"&per_page={ISSUE_PAGE}&page={page}")
         batch = client.call("GET", path)
         for issue in batch:
-            if "pull_request" in issue or MARK not in (issue.get("body") or ""):
+            mark = issue_mark(issue)
+            if mark is None:
                 continue
-            mark = json.loads(issue["body"].split(MARK, 1)[1].split(" -->", 1)[0])
             key = (mark["repo"], mark["workflow_id"])
             # An open issue wins over a newer closed one, which would otherwise leave it unread for good (#508).
             if key not in found or (found[key]["state"] != "open" and issue["state"] == "open"):

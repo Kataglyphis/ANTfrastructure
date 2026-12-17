@@ -1,0 +1,178 @@
+[
+ {
+  "id": "lib.header-discovery-ort-binding",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "find \"${_trtep_header_exec_argv[@]}\"",
+  "replace": "_first_match_find \"${_trtep_header_exec_argv[@]}\"",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "the caller command-substitution retains late alias binding instead of borrowing the earlier helper-owner alias"
+ },
+ {
+  "id": "lib.header-discovery-ort-api",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "if ! declare -F first_match_using >/dev/null; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "selected discovery fails closed on an old helper owner while already-present header branches need no new API"
+ },
+ {
+  "id": "lib.header-discovery-ort-callback-scope",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "header=$(\n      _trtep_header_caller_argv=(\"$@\")\n      _trtep_header_find() {\n        local -a _trtep_header_exec_argv=(\"$@\")\n        set -- \"${_trtep_header_caller_argv[@]}\"\n        find \"${_trtep_header_exec_argv[@]}\"\n      }",
+  "replace": "      _trtep_header_caller_argv=(\"$@\")\n      _trtep_header_find() {\n        local -a _trtep_header_exec_argv=(\"$@\")\n        set -- \"${_trtep_header_caller_argv[@]}\"\n        find \"${_trtep_header_exec_argv[@]}\"\n      }\n    header=$(",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "the find callback stays inside the existing captured subshell and leaves no parent function behind"
+ },
+ {
+  "id": "lib.header-discovery-trt-root-order",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "first_match_using _trtep_header_find /usr/include /usr/local -name \"NvInfer.h\"",
+  "replace": "first_match_using _trtep_header_find /usr/local /usr/include -name \"NvInfer.h\"",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "the original TensorRT search roots retain their precedence and exact argument boundaries"
+ },
+ {
+  "id": "lib.header-discovery-ort-caller-argv",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "_trtep_header_caller_argv=(\"$@\")",
+  "replace": "_trtep_header_caller_argv=()",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "The original enclosing arguments, including empty tails, remain available to prefix aliases."
+ },
+ {
+  "id": "lib.header-discovery-ort-alias-argv",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "set -- \"${_trtep_header_caller_argv[@]}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "The literal find alias expands against enclosing arguments rather than generated tool arguments."
+ },
+ {
+  "id": "lib.header-discovery-ort-exec-argv",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "find \"${_trtep_header_exec_argv[@]}\"",
+  "replace": "find \"$@\"",
+  "test": "bash linux/scripts/tests/test-header-discovery.sh",
+  "why": "Restoring alias positional arguments must not replace the actual finder roots, selectors or final print/quit options."
+ },
+ {
+  "id": "onnx-ep-tensorrt.tensorrt-major-required",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "  [ -n \"${major}\" ] || { printf 'ERROR: TENSORRT_VERSION is not set; the plugin needs its major for the library names\\n' >&2; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "without the major the shim links libnvinfer.so. and the configure fails later with a worse message"
+ },
+ {
+  "id": "onnx-ep-tensorrt.skip-leaves-placeholder",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "    plugin_ep_skip \"${TRTEP_OUTPUT_DIR}\" \"Skipping the TensorRT plugin EP",
+  "replace": "    echo \"Skipping the TensorRT plugin EP",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "without the empty tree the media merge's COPY --from=onnxruntime fails on every chain that does not build the plugin"
+ },
+ {
+  "id": "onnx-ep-tensorrt.cross-target-tensorrt-root",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "  TENSORRT_HOME=\"${CUDA_CROSS_TENSORRT_HOME}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "a cross build that keeps the host's TENSORRT_HOME links the host's x86_64 libnvinfer into an arm64 module"
+ },
+ {
+  "id": "lib.trt-ep-cross-cxx-before-cuda",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "  setup_linux_cross_env || return $?\n  cuda_cross_load || err \"cuda_cross_load failed\"",
+  "replace": "  cuda_cross_load || err \"cuda_cross_load failed\"\n  setup_linux_cross_env || return $?",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "CUDAHOSTCXX must capture the selected target CXX before CMake reads its higher-priority environment setting"
+ },
+ {
+  "id": "lib.trt-ep-cross-setup-failure",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "  setup_linux_cross_env || return $?",
+  "replace": "  setup_linux_cross_env || true",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "a failed target compiler setup must retain its raw status and stop before publishing a native CUDA host compiler"
+ },
+ {
+  "id": "lib.trt-ep-native-cross-guard",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "trtep_enter_cross_env() {\n  cuda_cross_active || return 0",
+  "replace": "trtep_enter_cross_env() {\n  cuda_cross_active || return 1",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "native TensorRT builds must retain their compiler environment and return success without entering cross setup"
+ },
+ {
+  "id": "lib.trt-closure-callback",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "plugin_ep_closure_links \"$1\" trtep_closure_report",
+  "replace": "plugin_ep_closure_links \"$1\" ldd",
+  "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
+  "why": "The actual TensorRT gate must select its target-loader callback."
+ },
+ {
+  "id": "lib.trt-closure-cross-selection",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "|| ! cuda_cross_active; then",
+  "replace": "|| true; then",
+  "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
+  "why": "A foreign module cannot be graded by native ldd."
+ },
+ {
+  "id": "lib.trt-closure-descriptor-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "  cuda_cross_load || return $?",
+  "replace": "  cuda_cross_load || true",
+  "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
+  "why": "Descriptor failure stops before loader execution and retains its status."
+ },
+ {
+  "id": "lib.trt-closure-runner-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "runner=\"$(cross_target_qemu_runner)\" || return $?",
+  "replace": "runner=\"$(cross_target_qemu_runner)\" || true",
+  "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
+  "why": "A failed target-runner lookup remains fatal with its raw status."
+ },
+ {
+  "id": "lib.trt-closure-c-runtime-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "loader=\"$(\"${CC}\" -print-file-name=ld-linux-aarch64.so.1)\" || return $?",
+  "replace": "loader=\"$(\"${CC}\" -print-file-name=ld-linux-aarch64.so.1)\" || true",
+  "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
+  "why": "Failed target-loader discovery cannot turn into a later unrelated verdict."
+ },
+ {
+  "id": "lib.trt-closure-cxx-runtime-status",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "cxxrt=\"$(\"${CXX}\" -print-file-name=libstdc++.so.6)\" || return $?",
+  "replace": "cxxrt=\"$(\"${CXX}\" -print-file-name=libstdc++.so.6)\" || true",
+  "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
+  "why": "Failed target C++ runtime discovery preserves its raw failure."
+ },
+ {
+  "id": "lib.trt-closure-runtime-file",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "case \"${file}\" in /*) [ -f \"${file}\" ] && continue ;; esac",
+  "replace": "continue",
+  "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
+  "why": "An unresolved compiler filename is not a target runtime file."
+ },
+ {
+  "id": "lib.trt-closure-target",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "[ \"${CUDA_CROSS_TARGET_ARCH}\" = arm64 ] ||",
+  "replace": "true ||",
+  "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
+  "why": "The SBSA loader selection must refuse unsupported target architectures."
+ },
+ {
+  "id": "lib.trt-closure-bound",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/37-build-tensorrt-plugin-ep.sh",
+  "find": "timeout --kill-after=5s 60s \"${runner}\"",
+  "replace": "\"${runner}\"",
+  "test": "bash linux/scripts/tests/test-tensorrt-closure.sh",
+  "why": "Target-loader inspection remains bounded and preserves every argument boundary."
+ }
+]

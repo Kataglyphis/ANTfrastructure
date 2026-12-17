@@ -1,0 +1,58 @@
+[
+ {
+  "id": "lib.litecore-verified-download",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "    download_verified_file \"${url}\" \"${LITECORE_SHA256}\" \"${root}/litecore.tar.gz\" 2>\"${root}/fetch.err\" || rc=$?\n",
+  "replace": "    download_file \"${url}\" \"${root}/litecore.tar.gz\" 2>\"${root}/fetch.err\" || rc=$?\n",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "an unverified fetch would accept Samsung's next silent re-pack and skip the mirror"
+ },
+ {
+  "id": "lib.litert-samsung-off-still-fetches",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "        0) _litert_samsung_dispatch_off \"$1\" \"$2\" ;;\n",
+  "replace": "        0) _litert_samsung_dispatch_on \"$2\" ;;\n",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "switch 0 would still fetch LiteCore from Samsung's 403 portal and fail the android stage"
+ },
+ {
+  "id": "lib.litert-samsung-off-args-enable",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "\"-DLITERT_ENABLE_SAMSUNG:BOOL=OFF\"",
+  "replace": "\"-DLITERT_ENABLE_SAMSUNG:BOOL=ON\"",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "switch 0 would configure the Samsung dispatch on with a stub header dir, and the build fails on graph_wrapper_api.h"
+ },
+ {
+  "id": "lib.litert-samsung-off-force-enable-live",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "    litert_vendors_branch_off \"${vendors}\" KATAGLYPHIS-NO-SAMSUNG-DISPATCH",
+  "replace": "    : litert_vendors_branch_off \"${vendors}\" KATAGLYPHIS-NO-SAMSUNG-DISPATCH",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "the stub LITECORE_HEADERS_DIR would force-enable the Samsung dispatch upstream turns on for any header dir"
+ },
+ {
+  "id": "lib.litert-samsung-on-download-failure-swallowed",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "2>\"${root}/fetch.err\" || rc=$?\n",
+  "replace": "2>\"${root}/fetch.err\" || :\n",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "switch 1 with a failed download would not say download failed and would die later in tar, the misleading message this switch replaced"
+ },
+ {
+  "id": "lib.litert-samsung-on-failure-says-checksum",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "        what=\"download failed: neither the asset mirror nor Samsung served the archive\"\n",
+  "replace": "        what=\"checksum failed: the archive does not match LITECORE_SHA256\"\n",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "a 403 would be reported as a hash mismatch again, sending the reader to re-pin a file nobody could download"
+ },
+ {
+  "id": "lib.litert-samsung-verify-off-ignores-library",
+  "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
+  "find": "    elif grep -qF -e 'LiteRtDispatch_Samsung' \"${ninja}\"; then\n",
+  "replace": "    elif false; then\n",
+  "test": "bash linux/scripts/tests/test-litecore-pin.sh",
+  "why": "switch 0 with the Samsung library still in the build graph would pass, so the switch could be silently ignored"
+ }
+]

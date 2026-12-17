@@ -402,7 +402,7 @@ script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
 `preflight.sh` keeps its check list in the `KNOWN_SLUGS` array
-(`preflight.sh:37-64`, 53 slugs), which is also the vocabulary
+(`preflight.sh:8-35`, 54 slugs), also the vocabulary
 `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=` accept. **That array decides
 membership and run order**; the table groups slugs by kind.
 
@@ -412,7 +412,8 @@ membership and run order**; the table groups slugs by kind.
 | `crlf-blobs` | `verify_blob_eol.py` | CR in a blob whose base blob is LF ([line-endings.md](line-endings.md#the-crlf-blobs-gate)) |
 | `shellcheck` | `lint-shell.sh` | classes 6, 7 — `shellcheck -S error` over every file `lint-shell.sh --list-files` names |
 | `copy-coverage` | `verify_script_copy_coverage.py` | class 1 — a referenced `/opt/scripts` path never COPY'd/mounted into its image |
-| `context-paths` | `verify_dockerfile_context_paths.py` | class 1's other half — a COPY/`--mount=type=bind` source missing from that Dockerfile's build context; BuildKit fails its checksum before instruction one |
+| `addon-closure` | `verify_addon_script_closure.py` | [add-ons](addon-images.md#the-addon-closure-gate) |
+| `context-paths` | `verify_dockerfile_context_paths.py` | class 1's other half — a COPY/`--mount=type=bind` source missing from that Dockerfile's build context; BuildKit fails before instruction one |
 | `critical-fixes` | `verify-critical-fixes.sh` | classes 2, 3 — the host half (fix5-fix11; fix11 is the ONNX Runtime single-source denylist, which reads `windows/` too); the /opt-probing half is [`smoke-critical-fixes.sh`](#the-in-image-half-of-critical-fixes), which no build stage runs |
 | `patch-integrity` | `verify-patch-integrity.sh` | a malformed unified diff, or an orphaned patch nothing references |
 | `artifact-parity` | `verify-artifact-copy-parity.sh` | `Dockerfile.package`'s artifact-COPY lane — missing artifact-source stage, undocumented src/dst relocation |
@@ -423,7 +424,7 @@ membership and run order**; the table groups slugs by kind.
 | `doc-links` | `docs/scripts/verify_doc_links.py` | broken relative links, dead anchors, `file.md § Heading` refs, missing `INDEX.md`/toctree coverage |
 | `doc-dupes` | `docs/scripts/verify_doc_dupes.py` | a passage copied into a second page; deliberate overlap is budgeted in `docs/scripts/doc-dupes.allow`, which itself fails when an entry goes stale |
 | `doc-moves` | `verify_doc_moves.py` | a stub that expired or broke ([rule](writing-docs.md#moving-or-deleting-a-page)) |
-| `doc-prose` | `verify_doc_prose.py` | a page whose prose rates grew past its `docs/scripts/doc-prose.census` row or fell without lowering it, a new page over the fixed limits, an `AGENTS.md` over its word count; `run-lint-gates.sh` runs it over every consumer, report-only until seeded |
+| `doc-prose` | `verify_doc_prose.py` | a page whose prose rates grew past its `docs/scripts/doc-prose/` row or fell without lowering it, a new page over the fixed limits, an `AGENTS.md` over its word count; `run-lint-gates.sh` runs it over every consumer, report-only until seeded |
 | `sbom` | `docs/scripts/generate_sbom.py --check` | the committed curated SBOM drifting from `deps.json` + `versions.env` |
 | `env-knobs` | `lint-env-knobs.sh` | a consumed `${VAR:-}` knob with no owner; advisory unless `KNOB_GATE=1` — stale allow rows always fail |
 | `mirror-consistency` | `01-core/verify-ubuntu-mirror-consistency.sh` | class 8 — a Dockerfile missing the canonical Ubuntu mirror ARGs |
@@ -434,7 +435,7 @@ membership and run order**; the table groups slugs by kind.
 | `python-types` | `lint-python-types.sh` | ty strictly checks documentation and Linux verifier quality scripts, reports the remaining tracked Python; Ruff reports missing parameter and return annotations |
 | `secret-scan` | `lint-secrets.sh` | gitleaks over the working tree (`detect --no-git`), ENFORCING — triaged false positives are value-pinned allowlist entries in `.gitleaks.toml`, each carrying a written justification (`.gitleaksignore` is a superseded, deliberately empty stub: its `file:rule:line` fingerprints stopped matching on the first unrelated edit) |
 | `android-parity` | `01-core/verify-android-stage-parity.sh` | the five parallel Android library stages diverging beyond `ANDROID_LIB` |
-| `test-deps` | `test_impact.py check` | an undeclared suite input ([test-tiers.md](test-tiers.md#declaring-what-a-suite-reads)) |
+| `test-deps` | `test_impact.py check` | [test-tiers.md](test-tiers.md#declaring-what-a-suite-reads) |
 | `script-tests` | `linux/scripts/tests/run-tests.sh` | unit-test regressions in the tag/build-arg/disk-guard logic; prints the assertion aggregate above |
 | `acl-pin` | `linux/scripts/tests/test-acl-commit-pin.sh` | the Arm Compute Library checkout is the commit behind its tag: `ACL_COMMIT` sits beside `ACL_VERSION`, and the build refuses any other commit |
 | `stage-graph` | inline `cross_stage_validate_graph` | bad parent refs, missing dockerfiles, unresolvable tags, cycles |
@@ -460,14 +461,14 @@ membership and run order**; the table groups slugs by kind.
 | `shared-config` | inline (`bash shared/config/sync-shared-config.sh --repo-root . --check`, the bash twin, because no hub Linux image ships pwsh) | ANTfrastructure's own root `.cmake-format.yaml` — a consumer copy of the canonical file beside the sync script — drifting from it or deleted; the root `.antfrastructure-shared.manifest` declares it as the one taken file, and the other four canonical names have no root copy here, so they are simply not declared |
 | `cmake-format` | inline (`lib/code-quality.sh` + `cmake-format --check`) | a repo-owned CMake file (`cmake/`, any `CMakeLists.txt`) deviating from the root `.cmake-format.yaml` — including CRLF endings, which `line_ending: unix` treats as drift; the `windows/scripts/patches/` shims are excluded because their bytes are Windows layer-cache keys |
 | `cmake-presets` | `verify-cmake-presets.sh` | a preset in `cmake/presets/KataglyphisPresets.json` that is visible, not named `kataglyphis-*`, or breaks a graph rule of `WindowsCMakePresets.Common.psm1` (a missing or cyclic parent, parents that disagree); needs `pwsh` |
-| `gate-registry` | `verify_gate_registry.py` | the meta-gate — a slug with no proof (no suite naming its script, no mutation) and `docs/code-quality-gates.md` drifting from what it derives; unproven slugs are frozen in `gate-proofs.allow` and may only leave it |
+| `gate-registry` | `verify_gate_registry.py` | the meta-gate — a slug with no proof (no suite naming its script, no mutation) and `docs/code-quality-gates.md` holding anything but its stub; unproven slugs are frozen in `gate-proofs.allow` and may only leave it |
 
 `crlf-guard` and `stage-graph` run inline in `preflight.sh`; every other check runs standalone.
 The pre-commit hook (`linux/host-config/git-hooks/pre-commit`) runs the
-whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the 26 fast slugs in
-`_FAST_SLUGS` (`:155-158`), 6.4 s combined — and then three blocks scoped to the
+whole-tree gates that are cheap — `PREFLIGHT_ONLY=` the {derived:fast-slugs} fast slugs in
+`_FAST_SLUGS` (`{derived:fast-span}`), 6.4 s combined — and then three blocks scoped to the
 STAGED content, so nothing slow runs over the whole tree: `shellcheck -S error`
-plus the warning ratchet on staged `.sh` files (`:179-196`, the binary resolved
+plus the warning ratchet on staged `.sh` files (`{derived:staged-shell-span}`, the binary resolved
 through `lint-shell.sh --print-bin`, its one owner), the doc-duplication gate
 when `docs/*.md` moved, and `verify_mutations.py` on a SAMPLE of the entries whose
 find sits on a changed staged line — at most `PRECOMMIT_MUTATION_CAP` (default 16), newest first, and

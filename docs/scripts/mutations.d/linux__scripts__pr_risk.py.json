@@ -1,0 +1,74 @@
+[
+ {
+  "id": "linux-lane.pr-risk-dockerfile",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \"*/Dockerfile.*\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a Dockerfile.package change read as safe merged with its hash pin stale"
+ },
+ {
+  "id": "linux-lane.pr-risk-workflows",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \".github/workflows/*\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a workflow change can drop preflight from the pull request it is part of"
+ },
+ {
+  "id": "linux-lane.pr-risk-empty-is-unknown",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "no changed paths; treat the pull request as risky\", file=sys.stderr)\n        return 2\n",
+  "replace": "no changed paths; treat the pull request as risky\", file=sys.stderr)\n        return 1\n",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "an empty diff means the scope broke, and reading it as safe waives the full preflight"
+ },
+ {
+  "id": "linux-lane.pr-risk-diff-failure-is-unknown",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "        raise SystemExit(2)\n",
+  "replace": "        raise SystemExit(1)\n",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a diff git cannot take must not read as a safe pull request"
+ },
+ {
+  "id": "linux-lane.pr-risk-skipped-check-not-green",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "any(state != \"pass\" for state",
+  "replace": "any(state not in (\"pass\", \"skipping\") for state",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a skipped preflight read as green merged three develop reds in one night"
+ },
+ {
+  "id": "linux-lane.pr-risk-check-absent",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "if not seen.get(name) or any(",
+  "replace": "if any(",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a required check that never reported proved nothing"
+ },
+ {
+  "id": "linux-lane.pr-risk-gate-scripts",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \"linux/scripts/verify[-_]*.py\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a gate edit read as safe skips the full preflight that would show it vacuous"
+ },
+ {
+  "id": "linux-lane.pr-risk-test-harness",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \"linux/scripts/tests/test-harness.sh\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "a broken harness can turn every suite green, so it needs the full preflight"
+ },
+ {
+  "id": "linux-lane.pr-risk-suites-not-risky",
+  "target": "linux/scripts/pr_risk.py",
+  "find": "    \"linux/scripts/tests/run-tests.sh\",\n",
+  "replace": "    \"linux/scripts/tests/*\",\n",
+  "test": "bash linux/scripts/tests/test-pr-risk.sh",
+  "why": "the owner narrowed risky to gates, hooks, workflows and Dockerfiles; a plain suite change takes the fast tier"
+ }
+]

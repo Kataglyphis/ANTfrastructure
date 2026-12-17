@@ -1,0 +1,74 @@
+[
+ {
+  "id": "web-smoke.no-default-csp-hosts",
+  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
+  "find": "REQUIRED_CSP_HOSTS=\"${REQUIRED_CSP_HOSTS:-}\"",
+  "replace": "REQUIRED_CSP_HOSTS=\"${REQUIRED_CSP_HOSTS:-www.gstatic.com}\"",
+  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
+  "why": "the family's builds serve their own engine and fonts, so no CDN host is required by default"
+ },
+ {
+  "id": "web-smoke.local-engine",
+  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
+  "find": "  if BOOTSTRAP_JS=$(curl -s \"$BASE_URL/flutter_bootstrap.js\") && grep -q '\"useLocalCanvasKit\":true' <<<\"$BOOTSTRAP_JS\"; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
+  "why": "a build that loads its engine from Google's CDN must fail"
+ },
+ {
+  "id": "web-smoke.engine-files",
+  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
+  "find": "  for engine in canvaskit/canvaskit.wasm canvaskit/skwasm.wasm; do",
+  "replace": "  for engine in canvaskit/canvaskit.wasm; do",
+  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
+  "why": "a build without its skwasm engine must fail"
+ },
+ {
+  "id": "web-smoke.fallback-font-base",
+  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
+  "find": "    \"\" | *://* | //*)",
+  "replace": "    \"\")",
+  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
+  "why": "a fontFallbackBaseUrl on fonts.gstatic.com is the CSP block again"
+ },
+ {
+  "id": "web-smoke.fallback-fonts-served",
+  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
+  "find": "    [ \"$status\" = 200 ] || FONT_FAILS+=\"FAIL: ${font#/} returned HTTP $status\"$'\\n'",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
+  "why": "a build without its fonts 404s every emoji the engine falls back for"
+ },
+ {
+  "id": "web-smoke.fallback-fonts-whole-set",
+  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
+  "find": "  if [ -n \"$FONT_FAILS\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
+  "why": "a partial set is an empty box for every emoji its missing chunks hold"
+ },
+ {
+  "id": "web-smoke.fallback-fonts-names-each",
+  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
+  "find": " || FONT_FAILS+=\"FAIL:",
+  "replace": " || FONT_FAILS=\"FAIL:",
+  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
+  "why": "the log names every font the site lacks, so one deploy fixes them all"
+ },
+ {
+  "id": "web-smoke.size-strict-boundary",
+  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
+  "find": "if [ \"$result\" -gt \"$2\" ]; then",
+  "replace": "if [ \"$result\" -ge \"$2\" ]; then",
+  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
+  "why": "JavaScript artifacts exactly at their distinct minimum sizes remain too small."
+ },
+ {
+  "id": "web-smoke.size-download-failure",
+  "target": "linux/webserver/scripts/flutter_integration_smoke_test.sh",
+  "find": "result=\"$(curl -s -o /dev/null -w \"%{size_download}\" \"$BASE_URL/$1\")\" || exit \"$?\"",
+  "replace": "result=\"$(curl -s -o /dev/null -w \"%{size_download}\" \"$BASE_URL/$1\")\" || true",
+  "test": "bash linux/scripts/tests/test-flutter-smoke-test.sh",
+  "why": "A failed curl must preserve its exit status even when it emits a plausible byte count."
+ }
+]

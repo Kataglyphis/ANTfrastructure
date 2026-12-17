@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+linux/deepstream-sbsa/README.md | avg-sentence | 18.1
+linux/deepstream-sbsa/README.md | long-share | 0.0
+linux/deepstream-sbsa/README.md | ids-per-k | 0.0
+linux/deepstream-sbsa/README.md | bold-per-k | 0.0

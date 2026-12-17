@@ -1,0 +1,58 @@
+[
+ {
+  "id": "cmake-presets.base-sccache",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"COMPILER_CACHE\": \"sccache\"",
+  "replace": "\"COMPILER_CACHE\": \"ccache\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "every consumer configure preset caches through sccache from the base; the golden census pins it"
+ },
+ {
+  "id": "cmake-presets.base-tsan-asan-off",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"myproject_ENABLE_SANITIZER_THREAD\": \"ON\",\n        \"myproject_ENABLE_SANITIZER_ADDRESS\": \"OFF\"",
+  "replace": "\"myproject_ENABLE_SANITIZER_THREAD\": \"ON\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "Sanitizers.cmake drops TSan beside ASan, so the TSan base must switch ASan off or the TSan presets build without TSan"
+ },
+ {
+  "id": "cmake-presets.base-fuzz-dir",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"binaryDir\": \"${sourceDir}/build-fuzz/\"",
+  "replace": "\"binaryDir\": \"${sourceDir}/build/\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "the fuzz preset keeps its own build directory, so a fuzz configure never reuses the debug tree"
+ },
+ {
+  "id": "cmake-presets.base-coverage-block",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"myproject_ENABLE_COVERAGE\": \"ON\"",
+  "replace": "\"myproject_ENABLE_COVERAGE\": \"OFF\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "coverage is off unless a preset inherits kataglyphis-coverage, so that block alone must switch it on"
+ },
+ {
+  "id": "cmake-presets.base-gnu-compiler-configured",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"CMAKE_C_COMPILER\": \"gcc\"",
+  "replace": "\"CMAKE_C_COMPILER\": \"cc\"",
+  "test": "bash linux/scripts/tests/test-cmake-presets-base.sh",
+  "why": "a real CMake configure through a consumer include must see the GNU base's compiler; does not cover a build"
+ },
+ {
+  "id": "cmake-presets.base-tsan-dir",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"binaryDir\": \"${sourceDir}/build-tsan-clang/\"",
+  "replace": "\"binaryDir\": \"${sourceDir}/build/\"",
+  "test": "bash linux/scripts/tests/test-cmake-presets-base.sh",
+  "why": "the TSan preset builds in its own build-tsan-clang tree, which both C++ consumers name; a real CMake configure must land there"
+ },
+ {
+  "id": "cmake-presets.base-clangcl-relwithdebinfo-dir",
+  "target": "cmake/presets/KataglyphisPresets.json",
+  "find": "\"binaryDir\": \"${sourceDir}/build-clangcl-relwithdebinfo/\"",
+  "replace": "\"binaryDir\": \"${sourceDir}/build-clangcl-release/\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only WindowsCMakePresets.Resolver.Tests.ps1",
+  "why": "each Windows base keeps its own build-clangcl-<config> tree, so a RelWithDebInfo configure never reuses the Release one; the golden census pins it"
+ }
+]

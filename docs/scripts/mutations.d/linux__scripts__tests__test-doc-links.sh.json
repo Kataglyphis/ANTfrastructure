@@ -1,0 +1,10 @@
+[
+ {
+  "id": "doc-links.fixture-retains-subject-type",
+  "target": "linux/scripts/tests/test-doc-links.sh",
+  "find": "\"${d}/linux/scripts/${2:-subject.sh}\"",
+  "replace": "\"${d}/linux/scripts/subject.sh\"",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "the non-source pointer fixture must retain its Makefile extension rather than enter the source header rule"
+ }
+]

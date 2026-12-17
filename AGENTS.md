@@ -34,10 +34,9 @@ More commands: [`linux-cross-builds.md`](docs/linux-cross-builds.md#the-command-
 
 Every Kataglyphis repository follows these; a consumer's `AGENTS.md` links here.
 
-- Branch from `develop` and open pull requests against it. Every push to `develop` runs the Linux
-  x64 lane; other lanes run on `[ci windows]`, `[ci arm64]`, `[ci all]` or by hand. Only the owner
-  fast-forwards `main`, to a `develop` commit whose full round is green
-  ([strategy](docs/branch-and-release-strategy.md), [triggers](docs/ci-build-triggers.md)).
+- Branch from `develop`; open pull requests against it. CI has three tiers: a PR or push runs
+  cheap gates and one build, nightly runs the heavy lanes, `main` releases
+  ([the rule](docs/branch-and-release-strategy.md#the-rule)). Only the owner fast-forwards `main`.
 - Write commit messages as `type(scope): what changed`, with `feat`, `fix`, `docs`, `refactor`,
   `test`, `ci` or `chore`.
 - Fix a red `develop` first: before you push, look for an open `develop-red` issue in the hub.
@@ -315,8 +314,8 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
   [Renovate driver invariants](docs/dependency-updates.md#renovate-driver-invariants).
 - `git-sync-branches.sh` puts checkouts on their branch tips and commits no gitlink
   ([branch tips](docs/adopting-in-a-new-project.md#putting-every-checkout-on-its-branch)).
-- Pin a hub commit in a consumer with `pin-antfrastructure-submodule.py`, after the hub commit is
-  published and green.
+- Pin a hub commit once tier 1 is green on it. Renovate automerges the pin daily
+  ([rule](docs/ci-build-triggers.md#the-tiers)).
 
 ## Push And Publish Rules
 

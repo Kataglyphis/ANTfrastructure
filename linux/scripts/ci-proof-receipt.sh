@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# CI side of the proof receipts: proved=true only for the owner's own pull request into develop. See docs/proof-receipts.md#what-ci-accepts
+set -uo pipefail
+
+job="${1:-}"
+case "${job}" in preflight | pr-mutations) ;; *) echo "usage: ci-proof-receipt.sh preflight|pr-mutations" >&2; exit 2 ;; esac
+work="$(mktemp -d)" || exit 2
+trap 'rm -rf "${work}"' EXIT
+
+# _verdict <proved> <line>: the step output the job's later steps read, and one summary line.
+_verdict() {
+  printf 'proved=%s\n' "$1" >> "${GITHUB_OUTPUT:-/dev/null}"
+  printf '%s\n' "$2" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+}
+
+# _refuse <reason>: the full run, with the reason a receipt did not count.
+_refuse() {
+  _verdict false "No proof receipt accepted for ${job}: $1. Running the full job."
+  exit 0
+}
+
+# _identity: only the owner's own push into develop, from this repository, may skip anything.
+_identity() {
+  [ "${EVENT_NAME:-}" = pull_request ] || _refuse "event ${EVENT_NAME:-unset} is not a pull request"
+  [ "${BASE_REF:-}" = develop ] || _refuse "base ${BASE_REF:-unset}: promotion to main always runs in full"
+  [ -n "${OWNER:-}" ] || _refuse "no repository owner given"
+  [ "${HEAD_REPO:-}" = "${REPOSITORY:-}" ] || _refuse "head ${HEAD_REPO:-unset} is a fork"
+  local who
+  for who in "${ACTOR:-}" "${TRIGGERING_ACTOR:-}" "${PR_AUTHOR:-}"; do
+    [ "${who}" = "${OWNER}" ] || _refuse "${who:-an unnamed actor} is not the owner ${OWNER}"
+  done
+}
+
+# _tree_scope: GitHub's merge commit, whose first parent is the base; a workflow change must run on a runner.
+_tree_scope() {
+  git rev-parse -q --verify 'HEAD^2' >/dev/null 2>&1 || _refuse "HEAD is not GitHub's merge commit"
+  local touched
+  touched="$(git diff --name-only 'HEAD^1' HEAD -- .github | head -n 1)"
+  [ -z "${touched}" ] || _refuse "the pull request changes ${touched}, which only a runner can prove"
+}
+
+# _fetch_receipts <tree>: one directory per receipt under ${work}/r.
+_fetch_receipts() {
+  local ref dir
+  git fetch -q --no-tags --depth=1 origin "+refs/proofs/$1/*:refs/proofs/$1/*" 2>/dev/null || return 1
+  mkdir -p "${work}/r"
+  while IFS= read -r ref; do
+    dir="${work}/r/${ref##*/}"
+    mkdir -p "${dir}"
+    git show "${ref}:receipt.json" > "${dir}/receipt.json" 2>/dev/null || return 1
+    git show "${ref}:receipt.json.sig" > "${dir}/receipt.json.sig" 2>/dev/null || return 1
+  done < <(git for-each-ref --format='%(refname)' "refs/proofs/$1/")
+  [ -n "$(ls -A "${work}/r")" ] || return 1
+  return 0
+}
+
+# _signers: the owner's GitHub SSH signing keys, never a key the tree names.
+_signers() {
+  gh api "users/${OWNER}/ssh_signing_keys" --jq '.[].key' 2>/dev/null \
+    | awk -v who="${OWNER}" 'NF { print who " namespaces=\"kataglyphis-proof-receipt\" " $0 }' > "${work}/signers"
+  [ -s "${work}/signers" ] || return 1
+  return 0
+}
+
+_identity
+_tree_scope
+tree="$(git rev-parse 'HEAD^{tree}')"
+_fetch_receipts "${tree}" || _refuse "no receipt for tree ${tree:0:12} under refs/proofs"
+_signers || _refuse "${OWNER} has no SSH signing key on GitHub"
+# The verifier as the base branch has it, so a pull request cannot loosen its own check.
+git show 'HEAD^1:linux/scripts/proof_receipt.py' > "${work}/proof_receipt.py" 2>/dev/null \
+  || _refuse "the base branch has no proof_receipt.py"
+ids="$(python3 "${work}/proof_receipt.py" verify --tree "${tree}" --job "${job}" \
+  --base-tree "$(git rev-parse 'HEAD^1^{tree}')" --receipts "${work}/r" \
+  --signers "${work}/signers" --principal "${OWNER}" 2>"${work}/why")" \
+  || _refuse "$(tr '\n' ' ' < "${work}/why")"
+_verdict true "Proved locally by receipt ${ids} on tree ${tree:0:12}; the ${job} steps are skipped."

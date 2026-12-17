@@ -1,0 +1,10 @@
+[
+ {
+  "id": "host.preserved-checkpoint-owner",
+  "target": "linux/scripts/local-proof/checkpoint-proof-runs.py",
+  "find": "    assert invocation['run_id'] == record['owner_run_id']",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh",
+  "why": "Removing the operational guard must fail the real assertion-bearing refusal fixture."
+ }
+]

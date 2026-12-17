@@ -1,0 +1,50 @@
+[
+ {
+  "id": "wheels.ft-store-proved-again",
+  "target": "linux/scripts/03-media/runtime/finalize-media.sh",
+  "find": "    bash /opt/scripts/03-media/runtime/free-threaded-store.sh && \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "the repaired twins would ship unproved, with no record for the runtime smoke"
+ },
+ {
+  "id": "wheels.media-finalize-raw-status",
+  "target": "linux/scripts/03-media/runtime/finalize-media.sh",
+  "find": "    bash /opt/scripts/03-media/runtime/collect-artifacts.sh && \\\n",
+  "replace": "    { bash /opt/scripts/03-media/runtime/collect-artifacts.sh || true; } && \\\n",
+  "test": "bash linux/scripts/tests/test-media-finalize.sh",
+  "why": "A failed phase keeps its raw status and cannot reach later phases."
+ },
+ {
+  "id": "wheels.media-finalize-env-failure",
+  "target": "linux/scripts/03-media/runtime/finalize-media.sh",
+  "find": "    source /opt/scripts/03-media/runtime/media-env.sh\n",
+  "replace": "    source /opt/scripts/03-media/runtime/media-env.sh || true\n",
+  "test": "bash linux/scripts/tests/test-media-finalize.sh",
+  "why": "Failed environment setup must stop before collection."
+ },
+ {
+  "id": "wheels.media-finalize-native-install",
+  "target": "linux/scripts/03-media/runtime/finalize-media.sh",
+  "find": "[ \"${TARGET_ARCH:-amd64}\" != \"amd64\" ]",
+  "replace": "[ 1 = 1 ]",
+  "test": "bash linux/scripts/tests/test-media-finalize.sh",
+  "why": "Default/amd64 installation failures remain fatal."
+ },
+ {
+  "id": "wheels.media-finalize-cross-install",
+  "target": "linux/scripts/03-media/runtime/finalize-media.sh",
+  "find": "[ \"${TARGET_ARCH:-amd64}\" != \"amd64\" ]",
+  "replace": "[ \"${TARGET_ARCH:-amd64}\" = \"amd64\" ]",
+  "test": "bash linux/scripts/tests/test-media-finalize.sh",
+  "why": "Foreign wheel installation retains its advisory policy and reaches final validation."
+ },
+ {
+  "id": "wheels.media-finalize-python-path",
+  "target": "linux/scripts/03-media/runtime/finalize-media.sh",
+  "find": "    PYTHONPATH=\"$(echo /opt/opencv5/lib/python*/site-packages 2>/dev/null):${PYTHONPATH:-}\" \\\n",
+  "replace": "    PYTHONPATH=\"${PYTHONPATH:-}\" \\\n",
+  "test": "bash linux/scripts/tests/test-media-finalize.sh",
+  "why": "The final smoke prepends the image OpenCV path while retaining caller Python paths."
+ }
+]

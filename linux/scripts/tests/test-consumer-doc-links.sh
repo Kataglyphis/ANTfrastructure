@@ -97,7 +97,12 @@ _pr_repo() {
   cat > "${pr}/bin/gh" <<'GH'
 #!/bin/sh
 printf '%s\n' "$*" >> "${GH_LOG}"
+[ "$1 $2" != "${GH_REFUSE:-}" ] || { echo "HTTP 403: Resource not accessible by personal access token" >&2; exit 1; }
 case "$1 $2" in
+  "api --include")
+    echo "HTTP/2.0 200 OK"
+    [ "${GH_SCOPES}" = fine-grained ] || printf 'X-Oauth-Scopes: %s\n' "${GH_SCOPES}"
+    printf '\n{"login":"Kataglyphis"}\n' ;;
   "pr list") printf '%s\n' "${GH_OPEN_PR:-}" ;;
   "pr create") echo https://example.invalid/pull/9 ;;
 esac
@@ -109,6 +114,7 @@ GH
 _pr() {
   printf '%s\n' "$1" > "${pr}/fresh.txt"
   (cd "${pr}/hub" && PATH="${pr}/bin:${PATH}" GH_LOG="${pr}/gh.log" GH_OPEN_PR="${2:-}" GH_TOKEN="${PR_TOKEN-t}" \
+    GH_SCOPES="${PR_SCOPES-repo, write:packages}" GH_REFUSE="${PR_REFUSE-}" \
     "${PY}" "${REPO_ROOT}/linux/scripts/consumer_doc_links_pr.py" --fresh "${pr}/fresh.txt" --repo o/r --run-url RUN 2>&1)
 }
 _branch_list() { git -C "${pr}/origin.git" show "bot/consumer-doc-links:${LIST}" 2>/dev/null; }
@@ -142,13 +148,45 @@ t_assert_eq "" "$(_branch_list)"
 t_case "a current list with no pull request open changes nothing"
 _pr_ok "${D}guide.md | Alpha" "${D}guide.md | Alpha"
 t_assert_contains "${out}" "is current"
-t_assert_eq "1" "$(wc -l < "${pr}/gh.log" | tr -d ' ')" "only the lookup runs"
+t_assert_eq "2" "$(wc -l < "${pr}/gh.log" | tr -d ' ')" "only the scope check and the lookup run"
+
+# _pr_refused <env assignment> <expected message>: one run on a stale list that must exit 1 naming <message>, pushing nothing.
+_pr_refused() {
+  _pr_repo "${D}guide.md | Alpha"
+  out="$(export "${1?}"; _pr "${D}guide.md | Beta")"
+  t_assert_eq "1" "$?" "${out}"
+  t_assert_contains "${out}" "$2"
+}
 
 t_case "without the owner's token the tool fails before it pushes"
-_pr_repo "${D}guide.md | Alpha"
-out="$(PR_TOKEN='' _pr "${D}guide.md | Beta")"
-t_assert_eq "1" "$?" "${out}"
-t_assert_contains "${out}" "CONSUMER_INVENTORY_TOKEN is not set"
+PR_TOKEN='' _pr_refused PR_SCOPES=repo "GHCR_TOKEN is not set"
 t_assert_eq "" "$(_branch_list)"
+
+t_case "a classic token without the repo or public_repo scope fails naming GHCR_TOKEN before it pushes"
+_pr_refused 'PR_SCOPES=read:packages, write:packages' "GHCR_TOKEN lacks the public_repo or repo scope"
+t_assert_contains "${out}" "it has: read:packages, write:packages"
+t_assert_eq "" "$(_branch_list)"
+t_assert_eq "0" "$(grep -c '^pr ' "${pr}/gh.log")" "no pull request call before the scopes pass"
+
+t_case "a token that cannot read its own user fails naming GHCR_TOKEN"
+_pr_refused 'PR_REFUSE=api --include' "GHCR_TOKEN cannot read its own user"
+t_assert_eq "" "$(_branch_list)"
+
+t_case "a refused pull request call fails naming GHCR_TOKEN and pull-requests: write"
+_pr_refused 'PR_REFUSE=pr create' "check that GHCR_TOKEN has pull-requests: write on the hub"
+t_assert_contains "${out}" "Resource not accessible"
+
+t_case "a classic token with public_repo alone may open the pull request on the public hub"
+_pr_repo "${D}guide.md | Alpha"
+out="$(PR_SCOPES='public_repo, write:packages' _pr "${D}guide.md | Beta")"
+t_assert_eq "0" "$?" "${out}"
+t_assert_contains "$(_gh_log)" "pr create --repo o/r"
+
+t_case "a fine-grained token refused the push fails naming GHCR_TOKEN and contents: write"
+_pr_repo "${D}guide.md | Alpha"
+git -C "${pr}/hub" remote set-url origin "${pr}/no-such-origin.git"
+out="$(PR_SCOPES=fine-grained _pr "${D}guide.md | Beta")"
+t_assert_eq "1" "$?" "${out}"
+t_assert_contains "${out}" "check that GHCR_TOKEN has contents: write on the hub"
 
 t_summary

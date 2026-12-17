@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lint-gates.hook-commit-stops",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "and run the gates before the push\" >&2\n  exit 1",
+  "replace": "and run the gates before the push\" >&2\n  exit 0",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit",
+  "why": "a refusal that is printed and committed anyway stops nothing"
+ },
+ {
+  "id": "lint-gates.hook-commit-prefers-the-wrapper",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "if [ -f scripts/linux/run-lint-gates.sh ]; then\n  _gates=(scripts/linux/run-lint-gates.sh --staged)",
+  "replace": "if false; then\n  _gates=(scripts/linux/run-lint-gates.sh --staged)",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit",
+  "why": "the bare aggregator has no --ratchets, so the large-file check never ran and a 19 MB core file reached a commit"
+ },
+ {
+  "id": "lint-gates.hook-commit-hands-over-the-index",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "if [ -n \"${_index}\" ]; then _gates+=(--index \"${_index}\"); fi",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit",
+  "why": "without the index git handed the hook, git commit -a is checked against nothing"
+ },
+ {
+  "id": "lint-gates.hook-commit-staged-only",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "  _gates=(scripts/linux/run-lint-gates.sh --staged)",
+  "replace": "  _gates=(scripts/linux/run-lint-gates.sh)",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit",
+  "why": "the full gates on every commit take minutes and teach --no-verify"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-wraps",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "if [ -f \"${_container}\" ]; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "replace": "if false; then\n  _gates=(\"${_container}\" bash \"${_gates[@]}\")",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "project tools run in the CI image; on the host the consumers' guarded wrapper refuses and every commit stops"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-bare-branch",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "elif [ -f \"${_container}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a host path to the aggregator names nothing inside the container"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-hub-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "_rel=\"$(hook_repo_relative pre-commit \"the hub\" \"${_hub}\")\" || exit 1",
+  "replace": "_rel=\"$(hook_repo_relative pre-commit \"the hub\" \"${_hub}\")\" || _rel=\"${_hub}\"",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a hub outside the repository is not mounted; the commit must stop by name, not fail inside the container"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-index-relative",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "if [ -n \"${_index}\" ] && [ -f \"${_container}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a host path to the index names nothing inside the container, and git commit -a keeps its index in a lock file only there"
+ },
+ {
+  "id": "lint-gates.hook-commit-container-index-outside-stops",
+  "target": "shared/linux/templates/git-hooks/pre-commit",
+  "find": "\"this commit's index\" \"${_index}\")\" || exit 1",
+  "replace": "\"this commit's index\" \"${_index}\")\" || true",
+  "test": "bash linux/scripts/tests/test-consumer-hooks.sh -k commit_container",
+  "why": "a linked worktree keeps its index outside the repository; without it the staged checks would grade another index"
+ }
+]

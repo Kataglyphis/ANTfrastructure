@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.native-worker.wrong-module-control",
+  "target": "linux/scripts/probe-rust-child-under-dart.sh",
+  "find": "module_path=\"${output}/hip-worker\"",
+  "replace": "module_path=\"${output}/libchild-owner-probe.so\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "The wrong-module control deliberately selects another existing file and must fail."
+ }
+]

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "gst.env-multiarch-triplet-dir",
+  "target": "linux/scripts/04-runtime/gstreamer-env.sh",
+  "find": "  MULTIARCH_DIR=\"lib/${TRIPLET}\"",
+  "replace": "  MULTIARCH_DIR=\"lib\"",
+  "test": "bash linux/scripts/tests/test-gstreamer-env.sh",
+  "why": "the multiarch dir is the whole point of the file: smoke-runtime-image.sh proves the entrypoint sourced it by looking for that GST_PLUGIN_PATH entry"
+ },
+ {
+  "id": "gst.env-dead-system-lib",
+  "target": "linux/scripts/04-runtime/gstreamer-env.sh",
+  "find": "  MULTIARCH_DIR=\"lib/multiarch\"",
+  "replace": "  MULTIARCH_DIR=\"lib/multiarch\"\n  SYSTEM_LIB=\"/usr/lib\"",
+  "test": "bash linux/scripts/tests/test-gstreamer-env.sh",
+  "why": "re-introducing the write-only SYSTEM_LIB must fail: the suite asserts set-ness, not emptiness, so an assignment of \"\" would not slip through either"
+ },
+ {
+  "id": "probe.gstreamer-shared-helper-required",
+  "target": "linux/scripts/04-runtime/gstreamer-env.sh",
+  "find": "source \"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)/../01-core/path-helpers.sh\" || return $?",
+  "replace": "return 0",
+  "test": "bash linux/scripts/tests/test-gstreamer-env.sh",
+  "why": "a missing companion module must not claim successful environment initialization"
+ }
+]

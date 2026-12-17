@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.wsl-quality-windows-test-exit-is-fatal",
+  "target": "linux/scripts/wsl-quality.sh",
+  "find": "  run_logged windows-tests \"${WINDOWS_PWSH_BIN}\" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"${windows_test_script}\" -Jobs \"$1\"",
+  "replace": "  run_logged windows-tests \"${WINDOWS_PWSH_BIN}\" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"${windows_test_script}\" -Jobs \"$1\" || true",
+  "test": "bash linux/scripts/tests/test-wsl-quality.sh",
+  "why": "a failed native Windows test run must retain its nonzero exit through the WSL logging pipe"
+ },
+ {
+  "id": "lib.wsl-quality-python-project-absolute",
+  "target": "linux/scripts/wsl-quality.sh",
+  "find": "    python -c 'import sys; print(sys.executable)')\" || die",
+  "replace": "    python -c 'import sys; print(sys.executable)')\"; python_command=\"uv run --project ${REPO_ROOT}/quality --locked --no-sync --python ${PYTHON_VERSION} python\" || die",
+  "test": "bash linux/scripts/tests/test-wsl-quality.sh",
+  "why": "a multi-word PREFLIGHT_PYTHON exits 127 in every suite that runs it quoted"
+ },
+ {
+  "id": "lib.wsl-quality-requires-native-pester",
+  "target": "linux/scripts/wsl-quality.sh",
+  "find": "  windows_pester_ready || die \"Windows Pester >= ${PESTER_MIN_VERSION} is missing; run bash linux/scripts/wsl-quality.sh setup\"",
+  "replace": "  true",
+  "test": "bash linux/scripts/tests/test-wsl-quality.sh",
+  "why": "the check must reject a missing Windows Pester before trying to run native suites"
+ },
+ {
+  "id": "lib.wsl-quality-shellcheck-tag-pin",
+  "target": "linux/scripts/wsl-quality.sh",
+  "find": "  [ \"${shellcheck_version}\" = \"${SHELLCHECK_VERSION#v}\" ] \\",
+  "replace": "  [ \"${shellcheck_version}\" = \"${SHELLCHECK_VERSION}\" ] \\",
+  "test": "bash linux/scripts/tests/test-wsl-quality.sh",
+  "why": "the shellcheck pin is a release tag (v0.12.0) while --version prints the bare number, so check must compare without the v"
+ }
+]

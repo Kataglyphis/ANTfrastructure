@@ -1,0 +1,66 @@
+[
+ {
+  "id": "lib.ort-plugin-native-mutation-compile-status",
+  "target": "linux/scripts/tests/ort_plugin_native_tests.py",
+  "find": "        if result.returncode:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native-mutation-controls.sh",
+  "why": "A compiler or linker failure cannot satisfy a semantic control."
+ },
+ {
+  "id": "lib.ort-plugin-native-mutation-fatal-warning",
+  "target": "linux/scripts/tests/ort_plugin_native_tests.py",
+  "find": "\"-Wall\", \"-Wextra\", \"-Werror\", \"-pthread\"",
+  "replace": "\"-Wall\", \"-Wextra\", \"-pthread\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native-mutation-controls.sh",
+  "why": "The unused-parameter negative control requires fatal compiler warnings."
+ },
+ {
+  "id": "lib.ort-plugin-native-mutation-abnormal-status",
+  "target": "linux/scripts/tests/ort_plugin_native_tests.py",
+  "find": "    if result.returncode not in (0, 1):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native-mutation-controls.sh",
+  "why": "Crashes cannot count as assertion failures."
+ },
+ {
+  "id": "lib.ort-plugin-native-mutation-assertion-diagnostic",
+  "target": "linux/scripts/tests/ort_plugin_native_tests.py",
+  "find": "    if result.returncode == 1 and not result.stderr.startswith(\"CHECK failed:\"):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native-mutation-controls.sh",
+  "why": "An unexplained native failure cannot count as a policy assertion."
+ },
+ {
+  "id": "lib.ort-plugin-native-mutation-count-report",
+  "target": "linux/scripts/tests/ort_plugin_native_tests.py",
+  "find": "    if result.returncode == 0 and POLICY_REPORT.fullmatch(result.stdout) is None:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native-mutation-controls.sh",
+  "why": "Malformed output cannot count as a lower independent check counter."
+ },
+ {
+  "id": "lib.ort-plugin-native-mutation-execute-cases",
+  "target": "linux/scripts/tests/ort_plugin_native_tests.py",
+  "find": "        for row in self.cases:\n",
+  "replace": "        for row in []:\n",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native-mutation-controls.sh",
+  "why": "The executed count rejects an empty native mutation loop."
+ },
+ {
+  "id": "lib.ort-plugin-native-mutation-select-suite",
+  "target": "linux/scripts/tests/ort_plugin_native_tests.py",
+  "find": "        selection = \"NativeMutationControls\"",
+  "replace": "        selection = \"NativePluginTests\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native-mutation-controls.sh",
+  "why": "The shell suite requires the explicit semantic-case marker."
+ },
+ {
+  "id": "lib.ort-plugin-native-mutation-require-semantic-red",
+  "target": "linux/scripts/tests/ort_plugin_native_tests.py",
+  "find": "    with test.assertRaises(AssertionError):\n        assert_native_policy(test, result)",
+  "replace": "    if False:\n        assert_native_policy(test, result)",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native-mutation-controls.sh",
+  "why": "An unchanged passing fixture cannot satisfy the negative-control validator."
+ }
+]

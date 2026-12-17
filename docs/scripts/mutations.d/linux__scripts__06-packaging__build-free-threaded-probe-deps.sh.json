@@ -1,0 +1,34 @@
+[
+ {
+  "id": "probe.ft-deps-builder-pin",
+  "target": "linux/scripts/06-packaging/build-free-threaded-probe-deps.sh",
+  "find": "--numpy-version \"${PY_NUMPY_VERSION:?missing NumPy pin}\"",
+  "replace": "--numpy-version unverified",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "The builder forwards the authoritative NumPy pin."
+ },
+ {
+  "id": "probe.ft-deps-builder-cache",
+  "target": "linux/scripts/06-packaging/build-free-threaded-probe-deps.sh",
+  "find": "export CC=\"${launcher} ${CC:-gcc}\" CXX=\"${launcher} ${CXX:-g++}\"",
+  "replace": "export CC=\"${CC:-gcc}\" CXX=\"${CXX:-g++}\"",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "RISC-V source compilation uses the shared compiler cache."
+ },
+ {
+  "id": "probe.ft-deps-builder-cache-stats",
+  "target": "linux/scripts/06-packaging/build-free-threaded-probe-deps.sh",
+  "find": "compiler_cache_stats_for_launcher \"${launcher}\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "Compiler-cache statistics remain observable on stderr."
+ },
+ {
+  "id": "lib.full-preflight-ft-cache-env",
+  "target": "linux/scripts/06-packaging/build-free-threaded-probe-deps.sh",
+  "find": "  compiler_cache_launcher_env || exit $?\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "Every launcher resolution keeps its guarded parent-shell environment call. Source/fixture contracts do not prove actual GPU/image acceptance."
+ }
+]

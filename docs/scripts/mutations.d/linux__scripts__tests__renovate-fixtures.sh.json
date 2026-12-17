@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.renovate-fixture-apply-verdict",
+  "target": "linux/scripts/tests/renovate-fixtures.sh",
+  "find": "t_assert_eq \"$expected\" \"${RC}\" \"$reason\"",
+  "replace": "t_assert_eq 0 \"${RC}\" \"$reason\"",
+  "test": "bash linux/scripts/tests/test-renovate-audit.sh",
+  "why": "refusal cases must retain the expected nonzero apply result instead of treating only success as valid"
+ },
+ {
+  "id": "lib.renovate-fixture-refusal-reason",
+  "target": "linux/scripts/tests/renovate-fixtures.sh",
+  "find": "t_assert_contains \"${OUT}\" \"$4\"",
+  "replace": "t_assert_contains \"${OUT}\" \"missing parser verdict\"",
+  "test": "bash linux/scripts/tests/test-renovate-audit.sh",
+  "why": "shared refusal drivers must assert the actual parser diagnosis"
+ },
+ {
+  "id": "lib.renovate-fixture-temporary-mode",
+  "target": "linux/scripts/tests/renovate-fixtures.sh",
+  "find": "chmod \"$temporary_mode\" \"$path\"",
+  "replace": "chmod \"$restore_mode\" \"$path\"",
+  "test": "bash linux/scripts/tests/test-renovate-fixture-protocols.sh",
+  "why": "the isolated apply must observe the deliberately unwritable fixture mode"
+ },
+ {
+  "id": "lib.renovate-fixture-restores-mode",
+  "target": "linux/scripts/tests/renovate-fixtures.sh",
+  "find": "  chmod \"$restore_mode\" \"$path\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-renovate-fixture-protocols.sh",
+  "why": "cleanup must restore permissions after a failed run without overwriting its verdict"
+ },
+ {
+  "id": "lib.renovate-fixture-argv",
+  "target": "linux/scripts/tests/renovate-fixtures.sh",
+  "find": "  _run \"$repo\" \"$report\" \"$@\"",
+  "replace": "  _run \"$repo\" \"$report\" $*",
+  "test": "bash linux/scripts/tests/test-renovate-fixture-protocols.sh",
+  "why": "fixture command arguments containing spaces must stay separate from action flags"
+ }
+]

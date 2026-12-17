@@ -1,0 +1,26 @@
+[
+ {
+  "id": "rocm-stack.windows-migraphx-pad-max-guard",
+  "target": "shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch",
+  "find": "+    if(op.mode == op::pooling_mode::average or op.mode == op::pooling_mode::max)",
+  "replace": "+    if(op.mode == op::pooling_mode::average)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPadPooling.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-pooling.json",
+  "why": "Reverting max preservation must change the real patched source and fail its independent expected hash."
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-lpnorm-control",
+  "target": "shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch",
+  "find": "+    if(op.mode == op::pooling_mode::average or op.mode == op::pooling_mode::max)",
+  "replace": "+    if(true)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPadPooling.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-pooling.json",
+  "why": "An overbroad pooling refusal must fail the expected corrected-source check; the real C++ LP control separately rejects it."
+ },
+ {
+  "id": "rocm-stack.windows-migraphx-pad-upstream-regression",
+  "target": "shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch",
+  "find": "+    EXPECT(l2->inputs().front()->name() == \"pad\");",
+  "replace": "+    EXPECT(true);",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPadPooling.Tests.ps1 -ResultFile logs/code-quality/migraphx-pad-pooling.json",
+  "why": "Weakening the upstream regression must fail the independent expected patched-test hash."
+ }
+]

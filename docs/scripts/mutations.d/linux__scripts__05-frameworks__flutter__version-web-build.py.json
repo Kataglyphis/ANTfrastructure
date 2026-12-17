@@ -1,0 +1,26 @@
+[
+ {
+  "id": "version-web-build.entry-hash",
+  "target": "linux/scripts/05-frameworks/flutter/version-web-build.py",
+  "find": "    text, entries = ENTRY.subn(lambda m: versioned(web, m), text)",
+  "replace": "    entries = 1",
+  "test": "bash linux/scripts/tests/test-version-web-build.sh",
+  "why": "an unversioned main.dart.wasm is the year-old copy a returning visitor keeps"
+ },
+ {
+  "id": "version-web-build.repeatable",
+  "target": "linux/scripts/05-frameworks/flutter/version-web-build.py",
+  "find": "rules.replace(REVALIDATE, \"\") + REVALIDATE",
+  "replace": "rules + REVALIDATE",
+  "test": "bash linux/scripts/tests/test-version-web-build.sh",
+  "why": "a second local build over the same folder would pile up the same rules"
+ },
+ {
+  "id": "version-web-build.revalidate",
+  "target": "linux/scripts/05-frameworks/flutter/version-web-build.py",
+  "find": "Header set Cache-Control \"no-cache\"",
+  "replace": "Header set Cache-Control \"max-age=600\"",
+  "test": "bash linux/scripts/tests/test-version-web-build.sh",
+  "why": "index.html names the versioned files, so a cached one brings the old build back"
+ }
+]

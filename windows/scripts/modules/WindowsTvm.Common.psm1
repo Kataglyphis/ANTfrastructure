@@ -63,10 +63,10 @@ print(json.dumps({"version": version, "wheel": wheel}))
 
 Export-ModuleMember -Function Assert-TvmFfiPackageVersion
 
-# scikit-build-core picks Visual Studio on Windows, which ignores a launcher; Ninja carries sccache when a remote backend is set.
+# scikit-build-core picks Visual Studio, which ignores a launcher; Ninja alone picks MSVC's cl, so CC names clang-cl, and CMake then takes lld-link.
 function Get-TvmFfiCompilerEnvironment {
     param([string]$Sccache = '')
-    $compilerEnv = @{ CMAKE_GENERATOR = 'Ninja' }
+    $compilerEnv = @{ CMAKE_GENERATOR = 'Ninja'; CC = 'clang-cl'; CXX = 'clang-cl' }
     if ($Sccache) { $compilerEnv['CMAKE_C_COMPILER_LAUNCHER'] = $Sccache; $compilerEnv['CMAKE_CXX_COMPILER_LAUNCHER'] = $Sccache }
     return $compilerEnv
 }
@@ -86,7 +86,7 @@ function Invoke-TvmFfiPythonBuild {
     return $buildResult
 }
 
-Export-ModuleMember -Function Invoke-TvmFfiPythonBuild
+Export-ModuleMember -Function Invoke-TvmFfiPythonBuild, Get-TvmFfiCompilerEnvironment
 
 # Writes the dist-info for a hand-assembled wheel; `python -m wheel pack` then adds RECORD and the archive.
 function Write-AssembledWheelDistInfo {

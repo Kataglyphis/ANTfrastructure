@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.ghcr-delete-metadata-companion",
+  "target": "linux/host-config/ghcr-delete-tags.sh",
+  "find": "[ -r \"${_GHCR_SH_DIR}/ghcr_metadata.py\" ] || err \"missing companion ghcr_metadata.py\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ghcr-delete-tags.sh",
+  "why": "a copied delete tool missing its metadata companion refuses before credential exchange or registry requests"
+ }
+]

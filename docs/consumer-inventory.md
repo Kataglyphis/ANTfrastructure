@@ -90,9 +90,9 @@ python3 docs/scripts/verify_fleet_reuse.py --hub . --local-root .. \
   --report logs/reports/consumer-reuse.md
 ```
 
-`--checkout NAME=PATH` can supply or override one checkout. A private owned repo
-requires `CONSUMER_INVENTORY_TOKEN` in CI; the workflow then uses the authenticated
-owner inventory. The public fallback sees only public repos. Reports and the API
+`--checkout NAME=PATH` can supply or override one checkout. CI lists the owned
+repos and clones the consumers with the `GHCR_TOKEN` secret. Where secrets are
+withheld, the public fallback sees only public repos. Reports and the API
 list stay under ignored `logs/`. The report caps detailed unit pairs at 100 while
 retaining total and per-repository counts, and lists widely copied blocks above
 the scanner's idiom cutoff. A token overlap is a lead for code review; different
@@ -218,11 +218,24 @@ already holds the same list, it closes that pull request. The list reaches the
 job only when every consumer was scanned. A failed clone never closes or
 rewrites the pull request. Only a run on `develop` opens one.
 
-The job uses `CONSUMER_INVENTORY_TOKEN`, the owner's token the inventory clones
-with. A pull request that the workflow token opens starts no workflow. The
-required `PR verdict` would never report. Without the secret the job fails
-before it pushes. The token needs write access to contents and pull requests
-here.
+Both jobs use the `GHCR_TOKEN` secret, the owner's token. A pull request that
+the workflow token opens starts no workflow. The required `PR verdict` would
+never report. So the job never falls back to the workflow token. Without the
+secret it fails before it pushes. The token's login must be `kataglyphis`. It
+needs:
+
+| Job | Classic token scope | Fine-grained permission |
+|---|---|---|
+| `inventory` | `repo` | contents: read on every consumer |
+| `doc-links-pr` | `repo` or `public_repo` | contents: write and pull-requests: write here |
+
+A classic token reports its scopes. Both scripts check them before they clone
+or push. A missing scope fails, naming `GHCR_TOKEN` and the scope. A
+fine-grained token reports none. Then a refused clone, push or pull request
+fails, naming `GHCR_TOKEN` and the permission it needs. A clone error prints the
+token as `***`: the findings become the integrity issue's body. The check does
+not prove that a fine-grained token sees every private owned repo. The owned
+list then misses the repos it cannot see.
 
 The scan reads tracked text outside `third_party/`. It does not see a page named
 without its `ANTfrastructure/` prefix, or a heading cited only in prose with `§`.

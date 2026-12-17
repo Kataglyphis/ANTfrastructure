@@ -1,0 +1,10 @@
+[
+ {
+  "id": "tree-arch.vulkan-probed-whole",
+  "target": "linux/scripts/runtime-artifacts.manifest",
+  "find": "/opt/vulkan | Vulkan SDK + loader/layers",
+  "replace": "/opt/vulkan/active | Vulkan SDK + loader/layers",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "narrowing the manifest entry is the other way to re-blind the tree-arch gate to this class: the scanner would look only at active/ again and a builder-arch prefix that came back would be invisible, exactly as it was for months"
+ }
+]

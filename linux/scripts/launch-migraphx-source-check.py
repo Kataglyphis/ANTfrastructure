@@ -16,13 +16,16 @@ from host_commands import checked_output, run_logged
 from owned_containers import OwnedContainers
 from source_ci.common import require
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "docs" / "scripts"))
+from mutation_manifest import load_source
+
 ROOT = Path(__file__).resolve().parents[2]
 WORKER = "/workspace/linux/scripts/03-media/build/migraphx/source-proof.sh"
 LOCKS = ("quality/pyproject.toml", "quality/uv.lock", "quality/cmake-format/pyproject.toml", "quality/cmake-format/uv.lock")
 
 
 def selected_recipes(source: Path, manifests: list[Path]) -> list[dict[str, str]]:
-    registry = json.loads((source / "docs/scripts/mutations.json").read_text())
+    registry = load_source(str(source))
     current = {entry["id"]: entry for entry in registry}
     require(len(current) == len(registry), "Duplicate current mutation IDs")
     wanted: set[str] = set()
@@ -82,7 +85,7 @@ def run(args: argparse.Namespace) -> int:
     (args.output / "selected-mutations.json").write_text(json.dumps(selected, indent=1) + "\n")
     record = {"unit": args.unit, "run_id": owner.run_id, "owner_label": template["owner_label"], "command": command,
               "source": str(source), "head": head, "patch_sha256": hashlib.sha256(patch).hexdigest(),
-              "registry": len(json.loads((source / "docs/scripts/mutations.json").read_text())),
+              "registry": len(load_source(str(source))),
               "selected_mutations": len(selected), "template": str(args.template), "scope": __doc__}
     (args.output / "invocation.json").write_text(json.dumps(record, indent=2) + "\n")
     return run_logged(command, args.output / "launch.log")

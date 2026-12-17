@@ -73,6 +73,15 @@ function Get-FletClientSource {
         -Destination $WorkDir -StripComponents 1 -Description "flet $Version source"
 }
 
+# Flutter runs CMake's Visual Studio generator with no toolset; a global MSBuild property is the one a generated project cannot override.
+function Invoke-FletWindowsBuild {
+    param([Parameter(Mandatory)][string]$Flutter, [Parameter(Mandatory)][string]$ClientDir)
+    Set-Content -LiteralPath (Join-Path $ClientDir 'Directory.Build.rsp') -Value '/p:PlatformToolset=ClangCL' -Encoding ascii
+    Invoke-WithProcessEnvironment -Environment (Get-ClangClToolsetEnvironment -Label 'Flet client') -ScriptBlock {
+        Invoke-FletFlutter -Flutter $Flutter -ClientDir $ClientDir -Arguments 'build', 'windows', '--release'
+    }
+}
+
 # Trims, locks and builds both clients; returns the Release folder that holds flet.exe.
 function Build-FletClient {
     param([Parameter(Mandatory)][string]$ClientDir, [Parameter(Mandatory)][string]$Flutter, [Parameter(Mandatory)][string]$Python,
@@ -81,12 +90,13 @@ function Build-FletClient {
     # The committed lock carries every hosted package's sha256; pub refuses a download that differs.
     Copy-Item -LiteralPath $Lock -Destination (Join-Path $ClientDir 'pubspec.lock') -Force
     Invoke-FletFlutter -Flutter $Flutter -ClientDir $ClientDir -Arguments 'pub', 'get', '--enforce-lockfile'
-    Invoke-FletFlutter -Flutter $Flutter -ClientDir $ClientDir -Arguments 'build', 'windows', '--release'
+    Invoke-FletWindowsBuild -Flutter $Flutter -ClientDir $ClientDir
     Invoke-FletFlutter -Flutter $Flutter -ClientDir $ClientDir -Arguments 'build', 'web', '--wasm', '--release'
     $buildDir = Join-Path $ClientDir 'build'
     $exe = Get-ChildItem -LiteralPath (Join-Path $buildDir 'windows') -Recurse -Filter 'flet.exe' -File -ErrorAction SilentlyContinue |
         Where-Object { $_.Directory.Name -eq 'Release' } | Select-Object -First 1
     if (-not $exe) { throw 'flutter build windows left no Release\flet.exe' }
+    Assert-LldLinkedModule -BuildDir $exe.Directory.FullName -Label 'Flet client' -Include 'flet.exe', '*_plugin.dll'
     if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $buildDir 'web') 'main.dart.wasm') -PathType Leaf)) {
         throw 'flutter build web left no build/web/main.dart.wasm'
     }

@@ -9,12 +9,19 @@ Part of [Code quality tooling](code-quality-tooling.md).
 
 ## The mutation gate (`mutations`)
 
-`docs/scripts/verify_mutations.py` with `docs/scripts/mutations.json`, preflight
-slug `mutations`. For each recorded entry it makes a literal edit that **neuters
+`docs/scripts/verify_mutations.py` with the recipes in `docs/scripts/mutations.d/`,
+preflight slug `mutations`. For each recorded entry it makes a literal edit that **neuters
 one guarantee**, runs the named test, and requires the test to FAIL. A mutation
 the tests survive is reported and fails the gate.
 
 A key written twice in one entry fails the load (`strict_json.py`), or a merge drops a mutant.
+
+### The manifest is a directory of fragments
+
+The hub keeps one JSON list per target: the recipes for `linux/scripts/x.sh` live in
+`mutations.d/linux__scripts__x.sh.json`. `mutation_manifest.py` loads them in name order and
+refuses a misplaced recipe, an empty fragment or a stray file. Two pull requests then share a
+fragment only when they guard one target. A consumer's `--manifest` stays one file.
 
 Prepare recurring require-removal data with
 `python3 docs/scripts/generate_require_mutations.py --root ROOT --target RELATIVE_PYTHON --test TEST_COMMAND --prefix FAMILY.PREFIX --why LIMITS --output FRESH_JSON`.
@@ -30,9 +37,9 @@ writing atomically. JSON output escapes non-ASCII characters without changing an
 decoded recipe value. Deliberately corrupt strings used by encoding mutations must
 remain data: writing them literally makes source encoding checks reject the clean
 baseline before the mutation runs. The merger fixture checks semantic preservation,
-escaped Unicode and repeated writes; it does not prove that recipe tests bite.
-Run the mutation gate afterwards: an applicable anchor does
-not prove the test catches the mutation.
+escaped Unicode and repeated writes.
+Then run the mutation gate: an applicable anchor does
+not prove a bite.
 
 `--root` selects both the files executed and the Git checkout used by `--changed` or
 `--push-range`. Running a Hub-installed driver against another checkout must not select
@@ -55,7 +62,7 @@ own path. This gives a recipe the image's pinned `PYTHON_VERSION` and its chain-
 wheels, and `KATAGLYPHIS_IN_CONTAINER=1`, so a recipe may run a consumer's guarded entry script.
 The bare-runner path does not set it. PyPI has no ORT or GenAI wheel for that Python, so the bare runner cannot install
 an app extra on it. Mutation logs are uploaded from ignored
-`logs/code-quality/mutations/`. Each consumer owns its recipes because each recipe must
+`logs/code-quality/mutations/` as `mutation-gates-<run id>-<manifest>[-<shard>]`. Each consumer owns its recipes because each recipe must
 break one of that consumer's guarantees.
 
 **Why it exists.** Reading a test cannot tell you whether it can fail. In one session,
@@ -76,9 +83,8 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10535 entries** over **1303 distinct test commands**; both digits are derived, not typed
-(`## Doc numbers are derived`). A full uncapped run took 5m58s at 180 entries, a one-off
-figure.
+command, paid once per command, not once per entry. The manifest holds **{derived:mutation-total} entries** over **{derived:mutation-distinct} distinct test commands**; the docs build fills both in
+(`## Doc numbers are derived`).
 
 If a baseline times out, its failure reports whether the test leader was still running or
 had exited while a child kept a capture pipe open. It includes at most the first and last
@@ -296,7 +302,7 @@ distinct command it holds.
 A pull request runs `preflight` and `submodule-cycles` as the nightly run does, plus
 `pr-mutations`: `verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"`, the
 pre-push hook's selection over the base branch ([§ The pre-push hook](#the-pre-push-hook)).
-It is the one sampled CI run, by owner decision. The selection is deterministic, and the
+It is the one sampled CI run, by owner decision; a [proof receipt](proof-receipts.md#never-skipped) may stand in for it, never a sample. The selection is deterministic, and the
 nightly shards still prove every entry.
 
 - The checkout fetches full history. A shallow merge commit has no merge base, and the
@@ -347,7 +353,7 @@ refresh the table from a green run's log:
 ```bash
 gh run view <run-id> -R Kataglyphis/ANTfrastructure --log > logs/code-quality/mutations-run.log
 python3 docs/scripts/mutation_shards.py --from-log logs/code-quality/mutations-run.log \
-  --manifest docs/scripts/mutations.json --write docs/scripts/mutation-costs.json
+  --manifest docs/scripts/mutations.d --write docs/scripts/mutation-costs.json
 ```
 
 **Measured on the round-robin and planned runs**. On round-robin slices (run 41183472080,
@@ -481,7 +487,7 @@ says so:
 - only entries whose find sits on a staged changed line: each is placed in the staged
   blob, and one whose find does not occur exactly once is sampled, not skipped,
 - at most `PRECOMMIT_MUTATION_CAP` entries (default **16**; `0` = uncapped),
-- **newest first** — `mutations.json` is appended to, so the newest entries are the ones
+- **newest first** — each fragment is appended to, so the newest entries are the ones
   written in the commit being made, the ones most likely never to have bitten,
 - and when it cut, it prints `SAMPLED <n> of <m> entries on changed lines … NOT full coverage`.
   A green hook must never imply coverage it did not pay for; that rule has cost
@@ -499,8 +505,7 @@ to end against a real staged index, with the parts timed separately.
 | mutation step | 8.7 s — all 9 matched entries, no sampling | 13.4 s — 16 of 264, sampled |
 | **hook, end to end** | **15.0 s** | **33.0 s** |
 
-Both columns predate the changed-line selection. Neither is a worst case: the newest-first
-sample is not cost-aware: one staged *gate* script can outcost a wide commit.
+Neither column is a worst case: one staged *gate* script can outcost a wide commit.
 
 **Dockerfile lint**. A hadolint finding reached `develop` because no hook tier ran
 `dockerfile-lint`. The hook hands its staged list to `lint-dockerfiles.sh --staged`, which
@@ -509,18 +514,13 @@ lints only the staged Dockerfiles of its own set, or the whole set when a gate i
 pays 0.7-1.2 s, one Dockerfile 3.9-5.9 s and a gate input 33-36 s (the full gate: 46 s).
 Suite `test-lint-dockerfiles-staged.sh`.
 
-**Derived doc numbers**. When `docs/scripts/mutations.json`, the hook itself or a page
-that quotes their numbers is staged, the hook also runs `test-doc-numbers.sh`. It costs
-8.1 s on the Windows dev host and nothing on a commit that stages none of those files. It
-is here because adding a mutation changes the total the owning page quotes.
+**Typed derived numbers**. When a page is staged, the hook runs `doc_numbers.py check` on
+it, in well under a second. A page that types a measured number instead of its token fails
+([doc numbers](code-quality-tooling.md#doc-numbers-are-derived)).
 
-**The cap moved 6 → 16**, when the gate learned to shard. Same rig, and the same
-newest-first sample of the 77-file diff, measured both ways. 6 entries cost **9.3 s**
-sharded against **15.5 s** serial. 16 cost **13.4 s** against **44.9 s**. Sixteen sharded
-therefore costs 4 s more wall time than six used to, while proving 2.7× as many entries.
-The hook's budget is seconds of WALL time, and sharding is the
-only thing that buys coverage without spending more of it. End to end the same commit is
-**33.0 s** at 16 and **29.0 s** at 6.
+**The cap is 16** because the gate shards. On the same rig, 16 entries cost **13.4 s**
+sharded against **44.9 s** serial, and the whole commit **33.0 s**. Sharding is the only
+thing that buys coverage without more wall time.
 
 `--print-mutation-plan <cap> <manifest> <file-of-staged-paths>` prints
 `plan <run> <matched>` and the ids, without running anything. It reads the staged lines
@@ -537,7 +537,7 @@ actually run, and the abort on a surviving mutation. Their recipes are
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 147 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. {derived:family:mutations} entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the

@@ -20,6 +20,7 @@ For an already closed direct owned-wrapper run, use `python3 linux/scripts/local
 | Repeated operation | Canonical entry points |
 |---|---|
 | Append reviewed operational notes while preserving the exact prior bytes | `linux/scripts/append-operational-memory.py` with its two `operational_memory` companions |
+| Sign [proof receipts](proof-receipts.md) for a merge tree's CI jobs | `linux/scripts/prove-locally.sh` |
 | Freeze and run every preflight group | `linux/scripts/run-isolated-preflight.py`; `local-proof/replay-full-preflight.py` reuses an explicitly supplied bounded unit profile |
 | Compare exact finished Linux package binary members | `linux/scripts/verify_package_binary.py` for directories/TAR/DEB; `06-packaging/verify-native-appimage-binary.sh` for matching native AppImages; keep original producer/assembly provenance separate |
 | Observe existing builds | `linux/scripts/watch-build-units.py`; `local-proof/observe-full-preflight.py` also checks the owned container and optional resource counters |
@@ -61,8 +62,7 @@ preserve independent refusal fixtures and actual parse-valid guard mutations.
 
 ## Run artifacts and operational scripts
 
-Preserve every operational script in the repo. The canonical implementation must be
-Git-tracked; an ignored `logs/` copy is evidence only. Promote a recurring helper before its next
+Preserve every operational script in the repo. Promote a recurring helper before its next
 use, retain its required companions and parameterize run-specific inputs. This page's toolkit owns
 the reusable proof, checkpoint and authorized cleanup drivers. Reuse and extend the canonical
 helper; do not regenerate regular preflight, monitoring or probe drivers in scratch space.

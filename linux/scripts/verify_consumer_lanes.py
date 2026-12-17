@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: MIT
 """The lane rule: a family repository calls every hub quality lane its tree needs, on push and pull_request.
 
+A tier-2 lane (mutation-gates, code-quality-report) may run from a scheduled nightly.yml instead.
+
 Usage: verify_consumer_lanes.py [--root DIR]; on without any file, <root>/consumer-lanes.allow
 (`<lane> | <reason>` a line) exempts a lane. A missing lane prints the caller workflow to add.
 docs/code-quality-tooling.md#consumer-lanes-consumer-lanes
@@ -32,6 +34,9 @@ LANES = ("lint-gates", "submodule-pins", "code-quality-report", "security-audit"
 HUB_CALL = re.compile(r"^Kataglyphis/ANTfrastructure/\.github/workflows/([\w.-]+)\.ya?ml@\S+$", re.IGNORECASE)
 LOCAL_CALL = re.compile(r"^\./\.github/workflows/([\w.-]+\.ya?ml)$")
 OFF = ("false", "${{ false }}", "${{false}}")
+NIGHTLY = "nightly.yml"
+# Tier 2 of docs/branch-and-release-strategy.md#the-rule: the nightly run is their push and pull_request.
+NIGHTLY_LANES = frozenset({"mutation-gates", "code-quality-report"})
 
 
 def lockfile_names() -> tuple[str, ...]:
@@ -139,6 +144,23 @@ def callers(flows: dict[str, tuple[set[str], list[tuple[str, str]]]], hub: bool)
     return found
 
 
+def nightly_reach(flows: dict[str, tuple[set[str], list[tuple[str, str]]]]) -> set[str]:
+    """A scheduled nightly.yml and every workflow it reaches through local calls."""
+    if "schedule" not in flows.get(NIGHTLY, (set(), []))[0]:
+        return set()
+    reach, todo = {NIGHTLY}, [NIGHTLY]
+    while todo:
+        for kind, target in flows[todo.pop()][1]:
+            if kind == "local" and target in flows and target not in reach:
+                reach.add(target)
+                todo.append(target)
+    return reach
+
+
+def wired(lane: str, name: str, got: set[str], nightly: set[str]) -> bool:
+    return set(EVENTS) <= got or (lane in NIGHTLY_LANES and name in nightly)
+
+
 def load_allow(path: Path) -> tuple[dict[str, str], list[str]]:
     """({lane: reason}, problems): one `<lane> | <reason>` a line, `#` starts a comment line."""
     rows: dict[str, str] = {}
@@ -202,19 +224,21 @@ def grade(root: Path) -> tuple[list[str], list[str]]:
     need = required(tracked, hub)
     flows, problems = read_workflows(root, tracked)
     found = callers(flows, hub)
+    nightly = nightly_reach(flows)
     allow, allow_problems = load_allow(root / ALLOW)
     problems += allow_problems
     snippets: list[str] = []
     hub_checkout = _hub_checkout(root)
     for lane, why in need.items():
-        good = sorted(name for name, got in found[lane].items() if set(EVENTS) <= got)
+        good = sorted(name for name, got in found[lane].items() if wired(lane, name, got, nightly))
         if good or lane in allow:
             continue
         partial = sorted(found[lane].items())
         if partial:
             where = "; ".join(f"{name} runs on {', '.join(sorted(got)) or 'nothing'}" for name, got in partial)
+            nightly_hint = f", call it from a scheduled {NIGHTLY}" if lane in NIGHTLY_LANES else ""
             problems.append(f"{lane}: called, but not on push and pull_request ({where}); "
-                            f"add both to its on:, or list it in {ALLOW}")
+                            f"add both to its on:{nightly_hint}, or list it in {ALLOW}")
         else:
             problems.append(f"{lane}: required ({why}), but no tracked workflow calls it; "
                             f"add the caller below, or list it in {ALLOW}")
@@ -222,7 +246,7 @@ def grade(root: Path) -> tuple[list[str], list[str]]:
     for lane in allow:
         if lane not in need:
             problems.append(f"{ALLOW} lists {lane}, which this tree does not require; delete the row")
-        elif any(set(EVENTS) <= got for got in found[lane].values()):
+        elif any(wired(lane, name, got, nightly) for name, got in found[lane].items()):
             problems.append(f"{ALLOW} lists {lane}, which a workflow calls on push and pull_request now; delete the row")
     return problems, snippets
 

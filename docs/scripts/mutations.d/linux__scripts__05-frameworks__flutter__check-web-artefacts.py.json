@@ -1,0 +1,74 @@
+[
+ {
+  "id": "web-artefacts.icon-depth",
+  "target": "linux/scripts/05-frameworks/flutter/check-web-artefacts.py",
+  "find": "header[24] != 8",
+  "replace": "header[24] > 16",
+  "test": "bash linux/scripts/tests/test-check-web-artefacts.sh",
+  "why": "a 16-bit icon must fail"
+ },
+ {
+  "id": "web-artefacts.title-match",
+  "target": "linux/scripts/05-frameworks/flutter/check-web-artefacts.py",
+  "find": "    if title.group(1).strip() != name:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-check-web-artefacts.sh",
+  "why": "a tab title the manifest does not share must fail"
+ },
+ {
+  "id": "web-artefacts.lock-version",
+  "target": "linux/scripts/05-frameworks/flutter/check-web-artefacts.py",
+  "find": "if m and m.group(1) != pinned.get(\"SQLITE3_WASM_VERSION\"):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-check-web-artefacts.sh",
+  "why": "a lock on another sqlite3 than the wasm's must fail"
+ },
+ {
+  "id": "web-artefacts.apache-icons",
+  "target": "linux/scripts/05-frameworks/flutter/check-web-artefacts.py",
+  "find": "    if (root / \"web/.htaccess\").is_file():",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-check-web-artefacts.sh",
+  "why": "Apache's default Alias /icons/ made jonasheinle.de's app icons 404 for two releases"
+ },
+ {
+  "id": "web-artefacts.icon-on-disk",
+  "target": "linux/scripts/05-frameworks/flutter/check-web-artefacts.py",
+  "find": "        if \"://\" not in value and not value.startswith(\"data:\") and not (root / \"web\" / site.lstrip(\"/\")).is_file():",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-check-web-artefacts.sh",
+  "why": "a half-done icon move leaves the manifest naming a file the build lacks"
+ },
+ {
+  "id": "web-artefacts.icons-dir",
+  "target": "linux/scripts/05-frameworks/flutter/check-web-artefacts.py",
+  "find": "        if where == \"web/manifest.json\" and not site.startswith(f\"/{icons_dir}/\"):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-check-web-artefacts.sh",
+  "why": "--icons-dir is where the app keeps its icons; a manifest icon elsewhere is a stray copy"
+ },
+ {
+  "id": "web-artefacts.og-image",
+  "target": "linux/scripts/05-frameworks/flutter/check-web-artefacts.py",
+  "find": "for m in re.finditer(r'<meta\\b[^>]*\\bproperty=\"og:image\"",
+  "replace": "for m in re.finditer(r'<nometa\\b[^>]*\\bproperty=\"og:image\"",
+  "test": "bash linux/scripts/tests/test-check-web-artefacts.sh",
+  "why": "the og:image is an absolute URL to /icons/ and 404ed on Apache like the manifest's"
+ },
+ {
+  "id": "flutter.android-launcher-gate",
+  "target": "linux/scripts/05-frameworks/flutter/check-web-artefacts.py",
+  "find": " + check_android_launcher(root)",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-check-web-artefacts.sh",
+  "why": "A missing or corrupt Android launcher must fail the shared Flutter gate."
+ },
+ {
+  "id": "flutter.android-launcher-all-densities",
+  "target": "linux/scripts/05-frameworks/flutter/check-web-artefacts.py",
+  "find": "ANDROID_DENSITIES = (\"mdpi\", \"hdpi\", \"xhdpi\", \"xxhdpi\", \"xxxhdpi\")",
+  "replace": "ANDROID_DENSITIES = (\"mdpi\", \"xhdpi\", \"xxhdpi\", \"xxxhdpi\")",
+  "test": "bash linux/scripts/tests/test-check-web-artefacts.sh",
+  "why": "A missing standard Android icon density must not pass."
+ }
+]

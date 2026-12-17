@@ -21,6 +21,7 @@ The chain builds an add-on after the manifest lane when its opt-in knob is set: 
 
 - amd64 and arm64 only: esp-rs publishes no riscv64 build.
 - The installer builds ESP-IDF's `hello_world` for esp32s3 offline before the image is tagged.
+- `:latest` ends as the runtime user, who cannot write `/opt`, so the install RUN switches to root and the stage switches back.
 - `esp-smoke` runs `smoke-esp-image.sh` as the runtime user (uid 1001, `kataglyphis`), not root, because a firmware lane runs its tools as that user.
 
 ## The Android add-on (`:latest-android`)
@@ -46,6 +47,30 @@ The lanes are declared in `shared/config/image-consumer-lanes.json`: `latest` se
 
 To check a consumer: search its lanes for the names above and for `/opt/android`. A lane that matches moves its image tag to `:latest-android` in the same change. A lane that only builds `linux` or `web` stays on `:latest`.
 
+## An add-on runs this checkout's scripts
+
+An add-on stage starts from `:latest`, whose `/opt/scripts/core` is as old as that index. A hub script the add-on runs comes from the current checkout, so every library and pin file it sources must come from that checkout too.
+
+Each add-on Dockerfile names its plan with `LABEL org.kataglyphis.build-script-closure=<profile>`: `esp-addon` or `android-addon`, both including `addon-core`, under `linux/scripts/script-closures/`. `build-addon-image.sh` stages that plan as the `hub-scripts` build context ([selected script closures](shared-script-libraries.md#selected-script-closures)). The Dockerfile names it through a `FROM hub-scripts AS <name>-scripts` alias, as `Dockerfile.sdk` does, and each RUN mounts it read-only at `/<name>-scripts`. The plan keeps the checkout's layout, `06-packaging/` beside `01-core/`, so an installer finds its libraries where it looks in a checkout and never falls back to `/opt/scripts/core`. The plan lists single files, so a change to an unlisted script keys no add-on layer.
+
+### The `addon-closure` gate
+
+`verify_addon_script_closure.py` reads every `linux/Dockerfile.*` stage that resolves, through an ARG default, to an image tagged `:latest`, and every stage built FROM one. For each RUN there it follows the `.sh` scripts the RUN runs from a context bind mount, a COPY or the staged `hub-scripts` plan or its alias, and fails when:
+
+- a file of `linux/scripts/01-core` that a script reading `TR_CORE_DIR` names outside a comment is not mounted at `$TR_CORE_DIR/<file>` from that same file, and so on through each mounted library (`load-versions-env.sh` names `versions.env`). Unset, `TR_CORE_DIR` is `01-core` beside the script's directory, as the installers resolve it;
+- `TR_CORE_DIR` is under `/opt/scripts`;
+- a sibling file the script names is not mounted or copied beside it;
+- a RUN sets a variable to an `/opt/scripts` path, runs a script from there or from a path nothing mounts, or a script sources one there.
+
+`test-addon-script-closure.sh` holds its cases, and the `addon-closure.*` recipes in `docs/scripts/mutations.d/` break each rule.
+
+It does not cover:
+
+- a library sourced through a path built at run time from a list, such as `smoke-common.sh`'s best-effort `platform.sh` lookup, which prefers `/opt/scripts/core`;
+- Python, which it does not follow; the add-ons' Python helpers import only the standard library today;
+- a chain stage: its parent is the same run's image, whose `/opt/scripts` is current;
+- a name it over-reads: a library named only in a message is still required, which is safe.
+
 ## Not yet
 
 - The chain proof of `:latest-esp`: the next chain's `OK esp32` on amd64 and arm64 (CON309).
@@ -58,3 +83,11 @@ To check a consumer: search its lanes for the names above and for `/opt/android`
 **Cause.** `registry_pin_ref` pinned the index's first child, not the index. `nerdctl manifest inspect --verbose` prints one entry per child and no index digest, and `registry-digest.py` took the first. That pin is a single manifest with no children, so every arch fails. Stage and wrapper tags are single manifests; this builder is the one caller that pins an index, and its dry run did not pin.
 
 **Fix.** For an index, `registry-digest.py` reads the tag from the registry: the sha256 of the bytes served, which must match `Docker-Content-Digest`, with the `~/.docker/config.json` login. The index must list every child nerdctl saw. A single manifest still pins its `.Descriptor.digest`. `--dry-run` prints the pin and each arch's child; `test-registry-digest.sh` keeps the first child from returning.
+
+## `installer_pin_defaults: command not found`
+
+**Symptom.** `build-addon-image.sh --addon esp` fails on amd64 with `/tmp/esp/install-esp32-toolchain.sh: line 115: installer_pin_defaults: command not found` (exit 127).
+
+**Cause.** `Dockerfile.esp` mounted only the installer. The installer finds its libraries at `../01-core` beside itself, and failing that at `/opt/scripts/core`. In the add-on that is the copy baked into `:latest`, older than `installer_pin_defaults`, and its `tool-pins.env` is as old. `Dockerfile.android-addon` had the same skew: the flet step set `TR_CORE_DIR=/opt/scripts/core`, the emulator step fell back to it, and a COPY put today's `versions.env` beside the old libraries.
+
+**Fix.** Each add-on RUN mounts its installer with the libraries and pin files it reads from a staged script-closure plan, laid out as a checkout ([this checkout's scripts](#an-add-on-runs-this-checkouts-scripts)). The `addon-closure` gate fails an add-on RUN that leaves one out.

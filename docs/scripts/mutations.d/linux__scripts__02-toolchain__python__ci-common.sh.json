@@ -1,0 +1,26 @@
+[
+ {
+  "id": "uv-cache-seed.restore-only-its-arch",
+  "target": "linux/scripts/02-toolchain/python/ci-common.sh",
+  "find": "  if ! grep -qxF \"arch $(uname -m)\" \"${record}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-uv-cache-seed.sh",
+  "why": "another arch's built wheels would be copied into the consumer's cache"
+ },
+ {
+  "id": "lib.python-ci-prefers-bind-mount",
+  "target": "linux/scripts/02-toolchain/python/ci-common.sh",
+  "find": "prepare_ci_workspace() {\n  python_workspace_prefer_mount",
+  "replace": "prepare_ci_workspace() {\n  :",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "CI must select the bind mount before changing directory and configuring Flutter and git"
+ },
+ {
+  "id": "lib.python-ci-companion-import-status",
+  "target": "linux/scripts/02-toolchain/python/ci-common.sh",
+  "find": "source \"$_CI_COMMON_DIR/../../01-core/python_uv.sh\" || return $?",
+  "replace": "source \"$_CI_COMMON_DIR/../../01-core/python_uv.sh\"",
+  "test": "bash linux/scripts/tests/test-python-path-policies.sh",
+  "why": "a conditional CI import must propagate its missing uv companion rather than continue defining unrelated functions and return success"
+ }
+]

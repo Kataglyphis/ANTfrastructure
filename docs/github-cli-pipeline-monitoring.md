@@ -151,6 +151,25 @@ One hub workflow on the hub's `GITHUB_TOKEN` (every family repository is public)
 consumer, no secret. Logic and cases: `linux/scripts/develop_red.py`,
 `linux/scripts/tests/test-develop-red.sh`.
 
+### The pre-push hook asks first
+
+The pre-push hook asks the hub for open `develop-red` issues of the repository it pushes to,
+before any other check. A push to `develop` or `main` of a red repository is refused. The push
+that fixes it names every open issue it answers:
+
+```bash
+KATAGLYPHIS_DEVELOP_RED_ACK=831,815 git push
+```
+
+- Only the watch's own issues for this repository count, read from their mark, not their title.
+- A push to any other branch lists the open issues and goes on: a fix on a branch must stay possible.
+- No answer from GitHub refuses a push to `develop` or `main`. The hook found a red develop
+  pushed over before, because the shell that pushed had no `gh` to ask with. The token comes from
+  `GITHUB_TOKEN`, `GH_TOKEN` or `gh auth token`; without one the public hub is read unauthenticated.
+- A remote outside `github.com/Kataglyphis` is not asked about.
+
+Logic and cases: `linux/scripts/develop_red_guard.py`, `linux/scripts/tests/test-develop-red-guard.sh`.
+
 ## The orientation AGENTS.md carried
 
 Moved out of `AGENTS.md` on 2026-09-15 (owner decision D10), unedited except for this heading, the relative links and the `skipped` bullet (the opt-in markers it named were retired on 2026-09-24). The RULES stayed there; this is the reference behind them.

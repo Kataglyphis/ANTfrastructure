@@ -1,0 +1,10 @@
+[
+ {
+  "id": "host.proof-native-cleanup",
+  "target": "linux/scripts/probe-ort-plugin.sh",
+  "find": "trap cleanup EXIT",
+  "replace": "trap : EXIT",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Extracting the production verifier must preserve the native probe cleanup trap and final raw status."
+ }
+]

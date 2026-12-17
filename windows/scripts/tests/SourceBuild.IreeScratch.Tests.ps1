@@ -160,6 +160,7 @@ Describe 'IREE build root and the cache mount' {
             $links = [System.Collections.Generic.List[string]]::new()
             # Off Windows a junction is a silent no-op, so the stub records it and stands a plain dir in its place.
             function New-Item {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'the stub stands in for the cmdlet on purpose')]
                 param([string]$ItemType, [string]$Path, [string]$Target, [switch]$Force)
                 if ($ItemType -eq 'Junction') { $links.Add("$Path -> $Target"); $ItemType = 'Directory' }
                 Microsoft.PowerShell.Management\New-Item -ItemType $ItemType -Path $Path -Force:$Force

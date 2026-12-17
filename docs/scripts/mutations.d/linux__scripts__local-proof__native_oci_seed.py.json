@@ -1,0 +1,274 @@
+[
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-plain-directory",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert value.is_dir() and value.resolve(strict=True) == value, 'OCI context directory must have no symlink components'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-plain-metadata",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert path.is_file() and not path.is_symlink(), 'OCI proof and metadata must be regular files'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-parent-status",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "assert proof['status'] in {'passed-qualified-native-compiler-OCI-and-base-ancestry', 'passed-qualified-native-SDK-OCI-and-compiler-ancestry', 'passed-native-ROCm-GPU-OCI-and-SDK-ancestry-only', MEDIA_STATUS, ANDROID_STATUS, DEFAULT_MEDIA_STATUS, DEFAULT_ANDROID_STATUS} or proof['status'] in FOREIGN_DEFAULT_STATUSES or proof['status'] in NVIDIA_STAGE_STATUSES, 'Verified native OCI parent required'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-parent-blob-proof",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert proof['all_native_blob_sizes_and_sha256_verified'] is True, 'Parent blob verification is required'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-parent-terminal",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert proof['stopped']['ActiveState'] == 'inactive' and proof['stopped']['MainPID'] == '0', 'Parent export must be sealed'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-parent-index",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert sha(context / 'index.json') == proof['index_sha256'], 'Parent index bytes differ'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-parent-image",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert layout[0] == proof['manifest'] and layout[1]['config']['digest'] == proof['config'], 'Parent manifest or config differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-parent-count",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert len(layout[1]['layers']) == proof['layers'], 'Parent layer count differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-regular-identity",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert stat.S_ISREG(value.st_mode), 'Only regular layer files may be shared'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-empty-context",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert not any(context.iterdir()), 'Shared OCI destination must be empty'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-nonoverlap",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert not context.is_relative_to(parent) and not parent.is_relative_to(context), 'OCI parent and child contexts overlap'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-preserved-receipt",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert not receipt.exists() and not receipt.is_symlink(), 'Preserve the existing OCI seed receipt'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-receipt-schema",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert type(record['schema_version']) is int and record['schema_version'] in {1,2} and record['status'] == 'seeded-verified-parent-layer-links-only', 'Unexpected OCI seed receipt'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-receipt-proof",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert record['parent_proof'] == str(proof_path.resolve()) and record['parent_proof_sha256'] == sha(proof_path), 'OCI seed parent proof differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-receipt-context",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert record['parent_context'] == str(parent) and record['child_context'] == str(context), 'OCI seed context binding differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-receipt-parent",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert record['parent_manifest'] == layout[0] and record['parent_index_sha256'] == proof['index_sha256'], 'OCI seed parent identity differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-receipt-layers",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert [row['digest'] for row in record['linked_layers']] == [row['digest'] for row in layers], 'OCI seed layer inventory differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-receipt-path",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "        assert row['relative_path'] == str(destination.relative_to(context)), 'OCI seed layer path differs'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-receipt-inodes",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "        assert identity(source,stable=stable) == row['identity'] and identity(destination,stable=stable) == row['identity'], 'Shared OCI layer identity or parent metadata changed'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-receipt-bytes",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "    assert record['shared_unique_layer_bytes'] == sum(layer['size'] for layer in layers), 'OCI shared-byte accounting differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-reuse-private-metadata",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "        assert (context / name).stat().st_ino != (parent / name).stat().st_ino or (context / name).stat().st_dev != (parent / name).stat().st_dev, 'OCI child metadata must remain independent'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Synthetic OCI and real tar controls must reject unverified, escaping, overwritten or misreported shared layers; these controls do not accept an image."
+ },
+ {
+  "id": "compiler-llvm-tools.media-handoff-native-media-parent",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": ", MEDIA_STATUS, ANDROID_STATUS, DEFAULT_MEDIA_STATUS, DEFAULT_ANDROID_STATUS}",
+  "replace": ", ANDROID_STATUS, DEFAULT_MEDIA_STATUS, DEFAULT_ANDROID_STATUS}",
+  "test": "bash linux/scripts/tests/test-media-handoff.sh",
+  "why": "Independent native-byte and command fixtures must reject changed Media/Android scope, parent/source identity or failed transport; this proves no real build, authenticated receipt or FINAL acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.android-handoff-native-parent-status",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": ", MEDIA_STATUS, ANDROID_STATUS, DEFAULT_MEDIA_STATUS, DEFAULT_ANDROID_STATUS}",
+  "replace": ", MEDIA_STATUS, DEFAULT_MEDIA_STATUS, DEFAULT_ANDROID_STATUS}",
+  "test": "bash linux/scripts/tests/test-android-handoff.sh",
+  "why": "Independent Android controls bind actual source/Media ancestry, exact bytes, recursive workers and raw statuses; no real Android build, authenticated provenance or FINAL acceptance follows."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-replay-schema2-writer",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "result = {'schema_version':2,",
+  "replace": "result = {'schema_version':1,",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "New receipts must use the stable schema while legacy readers retain their policy."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-replay-schema-exact-type",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "type(record['schema_version']) is int and ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "A boolean must not impersonate a legacy schema with matching full identities."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-replay-stable-schema2",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "stable = record['schema_version'] == 2",
+  "replace": "stable = False",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Sibling and descendant links must preserve a new receipt without dropping stable identity checks."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-replay-strict-schema1",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "stable = record['schema_version'] == 2",
+  "replace": "stable = True",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Legacy receipts retain exact ctime and cannot be silently reinterpreted as schema 2."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-replay-ctime-exclusion",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": " if not stable or name != 'st_ctime_ns'",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "Only schema 2 excludes ctime so ordinary future links cannot invalidate its stable identity."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-replay-source-identity",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "identity(source,stable=stable) == row['identity'] and identity(destination,stable=stable) == row['identity']",
+  "replace": "identity(destination,stable=stable) == row['identity']",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "A same-byte replacement of the parent inode must still refuse."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-replay-child-identity",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "identity(source,stable=stable) == row['identity'] and identity(destination,stable=stable) == row['identity']",
+  "replace": "identity(source,stable=stable) == row['identity']",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "A same-byte replacement of the child inode must still refuse."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-replay-default-media-parent",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": ", DEFAULT_MEDIA_STATUS, DEFAULT_ANDROID_STATUS}",
+  "replace": ", DEFAULT_ANDROID_STATUS}",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "The default native Media parent uses its own verified byte status rather than a fabricated ROCm status."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-replay-default-android-parent",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": ", DEFAULT_MEDIA_STATUS, DEFAULT_ANDROID_STATUS}",
+  "replace": ", DEFAULT_MEDIA_STATUS}",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "The default native Android parent uses its own verified byte status rather than a fabricated ROCm status."
+ },
+ {
+  "id": "compiler-llvm-tools.oci-parent-replay-recorded-inode",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": "for name in STAT_FIELDS if not stable or name != 'st_ctime_ns'",
+  "replace": "for name in STAT_FIELDS if name != 'st_ino' and (not stable or name != 'st_ctime_ns')",
+  "test": "bash linux/scripts/tests/test-native-oci-seed.sh",
+  "why": "New receipts must retain every stable identity field, including the original inode."
+ },
+ {
+  "id": "compiler-llvm-tools.default-handoff-native-status",
+  "target": "linux/scripts/local-proof/native_oci_seed.py",
+  "find": " or proof['status'] in FOREIGN_DEFAULT_STATUSES or proof['status'] in NVIDIA_STAGE_STATUSES, 'Verified native OCI parent required'",
+  "replace": " or proof['status'] in NVIDIA_STAGE_STATUSES, 'Verified native OCI parent required'",
+  "test": "bash linux/scripts/tests/test-default-handoff.sh",
+  "why": "The canonical byte reader must recognize the exact reviewed foreign default statuses."
+ }
+]

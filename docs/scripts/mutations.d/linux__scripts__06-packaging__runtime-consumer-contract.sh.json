@@ -1,0 +1,450 @@
+[
+ {
+  "id": "probe.contract-workspace-location",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    /workspace*) printf 'BAD %s points into the bind-mounted checkout: %s\\n' \"${row}\" \"${val}\" ;;",
+  "replace": "    /nowhere*)   printf 'BAD %s points into the bind-mounted checkout: %s\\n' \"${row}\" \"${val}\" ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "location and writability are two separate assertions: on a consumer's host /workspace IS a writable bind mount, so without the location arm the shipped CCACHE_DIR=/workspace/.ccache passes"
+ },
+ {
+  "id": "probe.contract-writable",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    *)           if [ \"${write}\" = yes ]; then",
+  "replace": "    *)           if [ \"${write}\" != skip ]; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "moving a cache out of the checkout is only half the fix; without the writability arm the unwritable /usr/local/rustup/tmp and /usr/local/cargo of the shipped image pass"
+ },
+ {
+  "id": "probe.contract-image-user",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "      *\" ${want} \"*) ;;\n      *) printf \"the probe ran as",
+  "replace": "      *) ;;\n      *) printf \"the probe ran as",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "as root every directory answers writable, so a probe that did not run as the image's own Config.User proves nothing and must stop the gate instead of printing seven green rows"
+ },
+ {
+  "id": "probe.contract-done-marker",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  if ! printf '%s\\n' \"${probe}\" | grep -qxF -- 'CCPROBE_DONE'; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "exit status is not evidence: a probe that died on line 1 prints nothing, and without the sentinel the gate reads the empty output as a compliant image"
+ },
+ {
+  "id": "probe.contract-empty-table",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  if [ \"${asserted:-0}\" = 0 ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the gate reduces to its row table, so a table that came back empty asserted nothing; printing PASS for it is the hole the gate exists to close"
+ },
+ {
+  "id": "probe.contract-nofact",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    *) printf 'NOFACT %s no WRITE line\\n' \"${row}\"; return 0 ;;",
+  "replace": "    *) ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a row the probe never reported must fail, not be judged from the remaining half of its facts -- a silently dropped row is exactly how all four defects shipped green"
+ },
+ {
+  "id": "probe.contract-exemption-rot",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "_consumer_exempt_verdict() {\n  case \"$3\" in",
+  "replace": "_consumer_exempt_verdict() {\n  case \"no\" in",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an exemption that cannot stop applying is a permanent blind spot; the riscv64 Flutter arms must fail the day upstream ships a riscv64 SDK, and must not be granted when the rot signal is missing"
+ },
+ {
+  "id": "probe.contract-owner-count",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  elif [ \"${n}\" != 0 ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the 37 root-owned paths under /opt/flutter are the one defect a consumer cannot repair at runtime; without this arm the gate reports the tree as owned by the runtime uid"
+ },
+ {
+  "id": "probe.contract-android-platform-tools",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  elif [ \"${dir}\" != yes ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an exported ANDROID_HOME is not an SDK; the directory it names has to exist, or 'flutter build apk' still stops with '[!] No Android SDK found'"
+ },
+ {
+  "id": "probe.contract-android-path",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  elif [ \"${onpath}\" != yes ]; then\n    printf 'BAD %s neither %s/platform-tools nor cmdline-tools/latest/bin is on PATH' \"${row}\" \"${val}\"",
+  "replace": "  elif false; then\n    printf 'BAD %s neither %s/platform-tools nor cmdline-tools/latest/bin is on PATH' \"${row}\" \"${val}\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "flutter finds the SDK by variable but adb / sdkmanager / avdmanager are found by PATH; half a wiring is not the contract the consumer asked for"
+ },
+ {
+  "id": "probe.jdk-needs-java-home",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "      elif [ -z \"${home}\" ]; then\n        printf 'BAD %s java runs but JAVA_HOME is unset, which is what Gradle reads' \"${row}\"",
+  "replace": "      elif false; then\n        printf 'BAD %s java runs but JAVA_HOME is unset, which is what Gradle reads' \"${row}\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "Gradle reads JAVA_HOME, not PATH: java on PATH with the variable unset is exactly the shape the Android lane died on"
+ },
+ {
+  "id": "probe.appimagetool-readability",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  elif [ \"${readable}\" != yes ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "executable is not usable: an AppImage must read its own file, so the gate must check readability and not mere presence"
+ },
+ {
+  "id": "probe.contract-flutter-owner-asserted",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    riscv64:esp32) return 0 ;;\n",
+  "replace": "    riscv64:esp32) return 0 ;;\n    riscv64:flutter-owner) return 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the riscv64 image measures 0 foreign-owned paths, so the row PASSES; exempting it would let CC1 defect 4 ship green on that arch"
+ },
+ {
+  "id": "probe.contract-exempt-fact-per-row",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    appimagetool) printf '%s' 'appimagetool-readable' ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an exemption re-checked by ANOTHER row's fact cannot rot at all: a riscv64 appimagetool would read EXEMPT forever"
+ },
+ {
+  "id": "probe.contract-exempt-fact-is-read",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "      fact=\"$(_consumer_exempt_fact \"${row}\")\"",
+  "replace": "      fact=flutter-sdk",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the per-row table is only worth anything if the verdict loop actually consults it"
+ },
+ {
+  "id": "probe.ort-crate-env-lib-dir",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    /usr/local/lib/onnxruntime-cpu/lib|/usr/local/lib/onnxruntime-gpu/lib) ;;",
+  "replace": "    *) ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "ORT_LIB_LOCATION must resolve into the chain prefix, not /opt/opencv5/lib"
+ },
+ {
+  "id": "probe.ort-crate-env-link-lib",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "FACT ort-link-lib)\" != yes ]; then",
+  "replace": "FACT ort-link-lib)\" = never ]; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "ort-sys's -l onnxruntime needs the linker name in that dir"
+ },
+ {
+  "id": "probe.ort-crate-env-dylib",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    \"${lreal}\"/libonnxruntime.so*) ;;",
+  "replace": "    *) ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "ORT_DYLIB_PATH must open the chain file, not the OpenCV install copy"
+ },
+ {
+  "id": "probe.ort-crate-env-switches",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "      1|true) ;;",
+  "replace": "      *) ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "ORT_PREFER_DYNAMIC_LINK and ORT_SKIP_DOWNLOAD must both be on"
+ },
+ {
+  "id": "probe.ort-crate-env-lib-path",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  if [ \"${v}\" != '<unset>' ]; then\n    printf 'ORT_LIB_PATH is set",
+  "replace": "  if false; then\n    printf 'ORT_LIB_PATH is set",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "ORT_LIB_PATH outranks ORT_LIB_LOCATION in ort-sys"
+ },
+ {
+  "id": "probe.ort-crate-env-cargo-offline",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    '<unset>'|1|true) ;;\n    *) printf 'CARGO_NET_OFFLINE",
+  "replace": "    *) ;;\n    *) printf 'CARGO_NET_OFFLINE",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a falsy CARGO_NET_OFFLINE shadows ORT_SKIP_DOWNLOAD"
+ },
+ {
+  "id": "probe.ort-crate-env-nofact",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  if [ \"$(_consumer_contract_fact \"$2\" FACT ort-probe)\" != yes ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an unset variable and a missing line read the same; only the completion fact tells them apart"
+ },
+ {
+  "id": "probe.ort-crate-env-dispatch",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "        ort-crate-env) line=\"$(_consumer_ort_env_verdict \"${row}\" \"${probe}\")\" ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "without its arm the row falls to the directory verdict and never reads its facts"
+ },
+ {
+  "id": "probe.ort-crate-env-lib-path-empty",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  if [ \"${v}\" != '<unset>' ]; then",
+  "replace": "  if [ -n \"${v}\" ] && [ \"${v}\" != '<unset>' ]; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "ort-sys reads a set-but-EMPTY ORT_LIB_PATH before ORT_LIB_LOCATION"
+ },
+ {
+  "id": "probe.ort-crate-env-cargo-offline-empty",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    '<unset>'|1|true) ;;",
+  "replace": "    ''|'<unset>'|1|true) ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a set-but-empty CARGO_NET_OFFLINE is the first skip switch ort-sys finds, and it re-arms the download"
+ },
+ {
+  "id": "packaging.gtk4-contract-row-bad",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    \"OK: gtk4 \"*) printf 'OK %s %s' \"${row}\" \"${have#OK: }\" ;;",
+  "replace": "    *) printf 'OK %s %s' \"${row}\" \"${have#OK: }\" ;;",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "the gate's ERROR line would read as a passing contract row (CON129)"
+ },
+ {
+  "id": "probe.gnu-time-row-dispatched",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "        gnu-time)      line=\"$(_consumer_gnu_time_verdict \"${row}\" \"${probe}\")\" ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "without its arm the row falls to the directory verdict and never reads its fact"
+ },
+ {
+  "id": "probe.gnu-time-probe-stderr",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "_gt=\"$(/usr/bin/time -v true 2>&1)\"",
+  "replace": "_gt=\"$(/usr/bin/time -v true)\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "GNU time writes its report to stderr, so without the redirect a working binary reads as absent"
+ },
+ {
+  "id": "probe.gnu-time-probe-verbose",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "/usr/bin/time -v true 2>&1",
+  "replace": "/usr/bin/time true 2>&1",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "only -v prints the peak RSS line a lane reads"
+ },
+ {
+  "id": "probe.gnu-time-absent-is-fact",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "\"${_gt_peak:-$(printf '%s\\n' \"${_gt}\" | head -1)}\"",
+  "replace": "\"${_gt_peak}\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a missing binary must arrive as a fact with the shell's error, not as an empty line"
+ },
+ {
+  "id": "probe.gnu-time-zero-peak-bad",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  *': '[1-9]*) printf 'FACT gnu-time yes\\n' ;;",
+  "replace": "  *': '[0-9]*) printf 'FACT gnu-time yes\\n' ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a zero peak RSS is no measurement, so it must not hold the row"
+ },
+ {
+  "id": "probe.gnu-time-absent-bad",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  _consumer_require_fact \"$2\" \"$1\" gnu-time \"/usr/bin/time -v true gave no peak RSS above zero: ${peak}\" || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "today's :latest has no /usr/bin/time, and the row must say so"
+ },
+ {
+  "id": "probe.gnu-time-absent-answers-no",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  *) printf 'FACT gnu-time no\\n' ;;",
+  "replace": "  *) : ;;",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an image without the binary must answer no, or the row reads NOFACT instead of naming the gap"
+ },
+ {
+  "id": "chrome-emulator.smoke-riscv64-exempt",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    riscv64:chrome) return 0 ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "riscv64 has no Chrome for Testing build; without the arm the row reads BAD there"
+ },
+ {
+  "id": "probe.free-threaded-python-gil-off",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  elif [ \"${have}\" != \"${want}\" ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the row must prove the shipped interpreter is PYTHON_VERSION with the GIL off, not merely present"
+ },
+ {
+  "id": "probe.free-threaded-python-source-build",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    if [ \"${build}\" != 'prefix=/opt/python-freethreaded Py_GIL_DISABLED=1' ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "only the sysconfig prefix tells the toolchain's source build from uv's python-build-standalone download it replaced, and the import line is what proves ctypes and ssl on every arch"
+ },
+ {
+  "id": "uv-cache-seed.row-riscv64-must-be-seeded",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "      *) printf 'BAD %s the riscv64 seed does not verify: %s' \"${row}\" \"${have}\" ;;",
+  "replace": "      *) printf 'OK %s %s' \"${row}\" \"${have}\" ;;",
+  "test": "bash linux/scripts/tests/test-uv-cache-seed.sh",
+  "why": "a riscv64 image without its seed would pass the contract"
+ },
+ {
+  "id": "lint-tools.row-compares-the-pins",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  elif [ \"${have}\" != \"${want}\" ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-lint-tools.sh",
+  "why": "an image whose shellcheck or hadolint is missing or off its pin would pass the contract"
+ },
+ {
+  "id": "lint-tools.contract-wants-no-hadolint-on-riscv64",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "                       [ \"${arch}\" != riscv64 ] || { _hl=''; _gl=''; }",
+  "replace": "                       [ \"${arch}\" != riscv64 ] || { _gl=''; }",
+  "test": "bash linux/scripts/tests/test-lint-tools.sh",
+  "why": "every riscv64 image would fail the lint-tools row for a hadolint it is not meant to ship"
+ },
+ {
+  "id": "lint-tools.contract-wants-no-gitleaks-on-riscv64",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "                       [ \"${arch}\" != riscv64 ] || { _hl=''; _gl=''; }",
+  "replace": "                       [ \"${arch}\" != riscv64 ] || { _hl=''; }",
+  "test": "bash linux/scripts/tests/test-lint-tools.sh",
+  "why": "gitleaks publishes no riscv64 binary, so a riscv64 image must report none (CON222)"
+ },
+ {
+  "id": "packaging.host-payload-contract-off-not-advertised",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    if [ -n \"${val}\" ] || [ -n \"${root}\" ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a payload-off image that still exports ANDROID_HOME sends flutter and Gradle to an empty SDK; SKIP would hide exactly that"
+ },
+ {
+  "id": "lib.consumer-required-facts-missing-evidence",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "then _ccrf_missing=1; fi",
+  "replace": "then :; fi",
+  "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
+  "why": "Missing required evidence must produce NOFACT before tool-specific BAD/OK verdicts."
+ },
+ {
+  "id": "lib.consumer-required-facts-value-binding",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    printf -v \"${_ccrf_destination}\" '%s' \"${_ccrf_value}\"",
+  "replace": "    printf -v \"${_ccrf_destination}\" '%s' '' ",
+  "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
+  "why": "Ordered collection must retain exact fact bytes in the caller-owned values."
+ },
+ {
+  "id": "lib.consumer-required-facts-print-status",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    _ccrf_verdict=$?",
+  "replace": "    _ccrf_verdict=0",
+  "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
+  "why": "Failed NOFACT output preserves its status except the original Android early-return policy."
+ },
+ {
+  "id": "lib.consumer-required-facts-continue-result",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  _ccrf_verdict=\"continue\"",
+  "replace": "  _ccrf_verdict=0",
+  "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
+  "why": "Complete evidence must continue to the actual consumer verdict rather than return silently."
+ },
+ {
+  "id": "lib.consumer-required-facts-optional-environment",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "path ENV appimagetool optional readable FACT appimagetool-readable required",
+  "replace": "path ENV appimagetool required readable FACT appimagetool-readable required",
+  "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
+  "why": "An absent executable location is BAD; optional environment absence must not become missing probe evidence."
+ },
+ {
+  "id": "lib.consumer-required-facts-android-lazy-evidence",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  _consumer_required_facts_continue \"${required_verdict}\" || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
+  "why": "Missing payload-off evidence stops Android before any ENV or payload lookup."
+ },
+ {
+  "id": "lib.consumer-required-facts-jdk-complete-evidence",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "onpath FACT java-on-path required javac FACT javac required",
+  "replace": "onpath FACT java-on-path required",
+  "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
+  "why": "Both JDK facts are mandatory and retain their ordered lookups before any verdict."
+ },
+ {
+  "id": "lib.consumer-required-facts-unconditional-collection",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  _consumer_collect_required_facts \"${probe}\" required_verdict \"${row}\" \"${missing}\" \"${facts[@]}\"",
+  "replace": "  if _consumer_collect_required_facts \"${probe}\" required_verdict \"${row}\" \"${missing}\" \"${facts[@]}\"; then :; fi",
+  "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
+  "why": "Collection remains unconditional so direct strict lookup failures are not suppressed by if."
+ },
+ {
+  "id": "flet-build.client-contract-riscv64-exempt",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    riscv64:esp32) return 0 ;;\n",
+  "replace": "    riscv64:flet-client) return 0 ;;\n    riscv64:esp32) return 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a riscv64 exemption for the client would hide a missing client that riscv64 now builds"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-verdict-compares-whole-fact",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  elif [ \"${have}\" = \"${want}\" ]; then",
+  "replace": "  elif [ -n \"${have}\" ]; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a tool off its pin, or one that fails its run, must read BAD, not OK because a fact line exists"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-exempt-rechecked-by-own-fact",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    playwright|mingw|flet-build|esp32) printf '%s' \"$1-present\" ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an exemption re-checked by another row's fact can never go STALE"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-flet-build-skips-only-payload-off",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  if [ \"${row}\" = flet-build ] && [ \"$(_consumer_contract_fact \"${probe}\" FACT android-payload-off)\" = yes ]; then",
+  "replace": "  if [ \"${row}\" = flet-build ]; then",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "flet-build may skip only where the image ships no Android SDK"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-riscv64-slangc-not-exempt",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    riscv64:playwright) return 0 ;;\n",
+  "replace": "    riscv64:slangc|riscv64:playwright) return 0 ;;\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "riscv64 builds slangc from source since the owner decision; an exemption arm back in the table would let a riscv64 image without it pass"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-vulkan-dev-ours",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "printf '%s pc=ours compile=yes' \"${_v%.*}\"",
+  "replace": "printf '%s pc=%s compile=yes' \"${_v%.*}\" /usr/lib/x86_64-linux-gnu/pkgconfig",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "the vulkan.pc pkg-config resolves must be the SDK's under /opt/vulkan; Ubuntu's libvulkan-dev winning is the distro copy the owner rule forbids"
+ },
+ {
+  "id": "runtime-gates.consumer-tools-vulkan-dev-dispatched",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "        auditwheel|rust-codegen|slangc|vulkan-dev|googletest|",
+  "replace": "        auditwheel|rust-codegen|slangc|googletest|",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a row the dispatcher does not route is a silently dropped consumer promise"
+ }
+]

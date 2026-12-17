@@ -1,0 +1,226 @@
+[
+ {
+  "id": "copy-coverage.missing-fails",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "    if total_missing:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "a referenced script nobody COPY'd is exit 127 deep inside a multi-hour build; reporting it and returning 0 ships that build"
+ },
+ {
+  "id": "copy-coverage.transitive-refs",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "        collect_refs(ref, provided, seen, out)",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "the media_load_arch_flags bug was transitive: the Dockerfile COPY'd what it ran, and what THAT sourced was missing"
+ },
+ {
+  "id": "copy-coverage.dir-copy-expands",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "            for f in src_path.rglob(pattern):",
+  "replace": "            for f in []:",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "a directory COPY provides every script beneath it; not expanding it makes the gate red on a healthy tree until someone deletes it"
+ },
+ {
+  "id": "copy-coverage.bind-mount-provides",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "        for m in MOUNT_RE.findall(s):\n            kv = dict(KV_RE.findall(m))\n            if \"source\" in kv and \"target\" in kv:",
+  "replace": "        for m in []:\n            kv = dict(KV_RE.findall(m))\n            if \"source\" in kv and \"target\" in kv:",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "a per-RUN bind mount is ephemeral but present while that RUN executes, and counting only COPY is a false red"
+ },
+ {
+  "id": "copy-coverage.continuations-joined",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "        if line.rstrip().endswith(\"\\\\\"):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "a COPY wrapped over backslash-newlines provides nothing when the logical line is never rejoined"
+ },
+ {
+  "id": "copy-coverage.known-base-is-per-dockerfile",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "    base_ok = KNOWN_BASE_PROVIDED.get(dockerfile.name, [])",
+  "replace": "    base_ok = [p for v in KNOWN_BASE_PROVIDED.values() for p in v]",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "the inheritance table is keyed by Dockerfile on purpose; an entry that leaked to every image would silence the class the gate exists for"
+ },
+ {
+  "id": "copy-coverage.no-dockerfiles-fails",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "        print(\"no Dockerfiles found\", file=sys.stderr)\n        return 1",
+  "replace": "        return 0",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "zero subjects is a broken checkout, and a gate that grades nothing must not report a clean sweep"
+ },
+ {
+  "id": "copy-coverage.report-is-read-only",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "    if \"--report-core-usage\" in sys.argv[1:]:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "the core-usage report is a lower bound by its own docstring; wiring a verdict to it would gate on a figure nobody should act on alone"
+ },
+ {
+  "id": "copy-coverage.leaf-name-boundary",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "\\.sh(?![A-Za-z0-9._/-])",
+  "replace": "\\.sh",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.bundle-mounted-inputs",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "    if any(mounted.get(\"/script-sources/\" + path.relative_to(SCRIPTS_SRC).as_posix()) != path for path in required):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.bundle-required-plans",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "*manifests, ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.bundle-required-selected",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "*selected.values(), ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.bundle-required-entry",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "SCRIPTS_SRC / \"stage-script-closure.py\", ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.bundle-required-module",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": ", SCRIPTS_SRC / \"script_closure.py\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.bundle-data-inputs",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "arguments[\"target\"], \"/script-sources\", \"*\")",
+  "replace": "arguments[\"target\"], \"/script-sources\", \"*.sh\")",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.bundle-transport-required",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "    bundles = script_bundles(dockerfile)\n",
+  "replace": "    bundles = script_bundles(dockerfile)\n    for files in bundles.values():\n        add_bundle(provided, files, \"/script-bundle\", \"/opt/scripts\")\n",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.bundle-bind-provision",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "                    add_bundle(provided, bundles[kv[\"from\"]], kv[\"source\"], kv[\"target\"])",
+  "replace": "                    pass",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.bundle-copy-provision",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "                add_bundle(provided, bundles[from_stage[1]], src, dest)",
+  "replace": "                pass",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.bundle-stage-reset",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "        elif line.upper().startswith(\"FROM \"):\n            stage = \"\"",
+  "replace": "        elif line.upper().startswith(\"FROM \"):\n            pass",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.report-map-arity",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "len(arguments) != 2",
+  "replace": "len(arguments) < 2",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.report-map-name",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "re.fullmatch(r\"Dockerfile\\.[A-Za-z0-9_-]+\", arguments[1]) is None",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.report-map-existing-file",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "    if not dockerfile.is_file():",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.report-map-dispatch",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "        return report_provided(sys.argv[1:])",
+  "replace": "        return 0",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "copy-coverage.named-context-external",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "            bundles[\"hub-scripts\"] = {prefix + target: source for target, source in module.read_profile(SCRIPTS_SRC, profile).items()}",
+  "replace": "            bundles[\"hub-scripts\"] = {}",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "copy-coverage.named-context-profile",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "        profile = module.profile_for(dockerfile)",
+  "replace": "        profile = None",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "copy-coverage.named-context-alias",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "                bundles[stage] = bundles[source]",
+  "replace": "                pass",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "A real declared context FROM alias preserves its selected sources through actual copy/bind transports; this does not prove BuildKit cache reuse or compiled/image acceptance."
+ },
+ {
+  "id": "copy-coverage.context-key-arg",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "            if len(re.findall(r\"^ARG HUB_SCRIPTS_KEY$\", text, re.MULTILINE)) != 1:",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ },
+ {
+  "id": "copy-coverage.context-key-selector",
+  "target": "linux/scripts/verify_script_copy_coverage.py",
+  "find": "            prefix = \"/${HUB_SCRIPTS_KEY}/files/\"",
+  "replace": "            prefix = \"/\"",
+  "test": "bash linux/scripts/tests/test-script-copy-coverage.sh",
+  "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ }
+]

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "packaging.release-offer-hash",
+  "target": "linux/scripts/06-packaging/check-source-offer.py",
+  "find": "elif hashlib.sha256(path.read_bytes()).hexdigest() != str(row[\"sha256\"]).lower():",
+  "replace": "elif False:",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "An offered file with other bytes than its index records fails the release."
+ },
+ {
+  "id": "packaging.release-offer-missing",
+  "target": "linux/scripts/06-packaging/check-source-offer.py",
+  "find": "if not path.is_file():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "An offered file the release lacks is named as missing."
+ },
+ {
+  "id": "packaging.release-offer-empty",
+  "target": "linux/scripts/06-packaging/check-source-offer.py",
+  "find": "found = [] if sources else [f\"{index} offers no source\"]",
+  "replace": "found = []",
+  "test": "bash linux/scripts/tests/test-collect-release-assets.sh",
+  "why": "An index that offers no source is a failure, not an empty pass."
+ }
+]

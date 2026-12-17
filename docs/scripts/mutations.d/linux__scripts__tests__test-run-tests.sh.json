@@ -1,0 +1,10 @@
+[
+ {
+  "id": "ordered-jobs.fixture-clears-parent-jobs",
+  "target": "linux/scripts/tests/test-run-tests.sh",
+  "find": "out=\"$(env -u RUN_TESTS_JOBS MEET=",
+  "replace": "out=\"$(env MEET=",
+  "test": "bash linux/scripts/tests/test-run-tests.sh",
+  "why": "an inherited worker cap must not select the copied fixture runner default or hide its scheduling mutation"
+ }
+]

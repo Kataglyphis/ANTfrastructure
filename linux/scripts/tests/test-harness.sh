@@ -439,6 +439,24 @@ t_kill_recorded_groups() {
   local f
   for f in "$@"; do [ ! -s "${f}" ] || kill -KILL -- "-$(cat "${f}")" 2>/dev/null || true; done
 }
+# t_kill_sessions <sid>...: SIGKILL every process group left in each session, never the caller's own; a runner that fails to reap cannot orphan a group.
+t_kill_sessions() {
+  local own sid groups group tries
+  own="$(ps -o sid= -p "$$" | tr -d ' ')"
+  for sid in "$@"; do
+    [ -n "${sid}" ] && [ "${sid}" != "${own}" ] || continue
+    # A group not yet killed can still fork a new one, so scan until the session is empty.
+    tries=5
+    while [ "${tries}" -gt 0 ]; do
+      tries=$((tries - 1))
+      groups="$(ps -eo sid=,pgid= | awk -v s="${sid}" '$1 == s {print $2}' | sort -u)"
+      [ -n "${groups}" ] || break
+      for group in ${groups}; do kill -KILL -- "-${group}" 2>/dev/null || true; done
+      sleep 0.05
+    done
+  done
+  return 0
+}
 # t_logged <file> <command...>: run it with its output in <file>, which a subshell (t_assert_rc's) cannot lose.
 t_logged() { local file="$1"; shift; "$@" > "${file}" 2>&1; }
 

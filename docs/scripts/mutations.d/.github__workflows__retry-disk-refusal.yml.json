@@ -1,0 +1,10 @@
+[
+ {
+  "id": "release.hub-nightly-retried",
+  "target": ".github/workflows/retry-disk-refusal.yml",
+  "find": "      # The hub's preflight, mutation shards and docs site run inside it.\n      - \"Nightly \u00b7 develop when it moved\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a disk refusal in the nightly docs lane would leave develop red until the next night"
+ }
+]

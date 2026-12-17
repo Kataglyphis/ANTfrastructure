@@ -1,0 +1,130 @@
+[
+ {
+  "id": "wheels-source.unknown-value",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "      return 2\n      ;;",
+  "replace": "      return 0\n      ;;",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "a typo'd RUNTIME_WHEELS_SOURCE must be a usage error, not an empty mode that runs"
+ },
+ {
+  "id": "wheels-source.setup-refuses",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  RUNTIME_WHEELS_MODE=\"$(runtime_wheels_source_mode)\" || return 2",
+  "replace": "  RUNTIME_WHEELS_MODE=\"$(runtime_wheels_source_mode)\" || true",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "the lanes' setup must stop on an unknown value before any build"
+ },
+ {
+  "id": "wheels-source.export-build-rc",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "    . || return 1\n  _runtime_wheels_seal \"${arch}\" \"${ref}\"",
+  "replace": "    . || true\n  _runtime_wheels_seal \"${arch}\" \"${ref}\"",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "a failed export build must fail the arch even when it left wheels on disk"
+ },
+ {
+  "id": "wheels-source.failed-export-stops-chain",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  if [ \"${rc}\" -eq 0 ]; then\n    runtime_build_chain \"$@\" || rc=$?",
+  "replace": "  if true; then\n    runtime_build_chain \"$@\" || rc=$?",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "no base, package or wrapper may build after the export failed"
+ },
+ {
+  "id": "wheels-source.empty-export",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  if ! compgen -G \"${dir}/opt/wheels/*.whl\" >/dev/null; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "an export that produced no wheel must stop at the export, naming the directory and the image"
+ },
+ {
+  "id": "wheels-source.wrapper-reverify",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  if [ ! -s \"${dir}.sha256\" ] || ! _runtime_wheels_manifest \"${dir}/opt\" 2>/dev/null | cmp -s - \"${dir}.sha256\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "a wheelhouse changed, added to or unsealed between export and wrapper must not be mounted"
+ },
+ {
+  "id": "wheels-source.layout-identity",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  if [ -z \"${have}\" ] || [ \"${have}\" != \"${want}\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "under ARTIFACT_CONTEXT_ROOT the export may read the android layout only when it IS the image image mode mounts"
+ },
+ {
+  "id": "wheels-source.same-image",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  ref=\"$(runtime_wheels_image_ref \"${arch}\")\"",
+  "replace": "  ref=\"$(runtime_artifact_image_ref \"${arch}\")\"",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "the export must read the ref image mode mounts, not the package's ARTIFACT_IMAGE"
+ },
+ {
+  "id": "wheels-source.discard",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "    rm -rf \"${RUNTIME_WHEELS_EXPORT_ROOT:?}/$1\" \"${RUNTIME_WHEELS_EXPORT_ROOT:?}/$1.sha256\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "each arch's staged wheelhouse must be removed after its wrapper"
+ },
+ {
+  "id": "wheels-source.pull-parity",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  runtime_pushes_intermediate_images || pull=\"--pull=false\"",
+  "replace": "  pull=\"--pull=false\"",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "the export must resolve its image with the same pull policy as the wrapper build it replaces"
+ },
+ {
+  "id": "wheels-source.nopush-published-ref",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  ref=\"$(runtime_wheels_image_ref \"${arch}\")\"\n  if is_dry_run; then",
+  "replace": "  ref=\"$(runtime_wheels_image_ref \"${arch}\")\"\n  ! runtime_use_local_artifact_context || ref=\"$(cross_android_tag \"${arch}\")\"\n  if is_dry_run; then",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "on a --no-push chain whose android tag is published the export must refuse, not quietly read another android than image mode; switching its ref is an owner decision"
+ },
+ {
+  "id": "wheels-source.ft-sealed",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  _runtime_wheels_manifest \"${dir}/opt\" > \"${dir}.sha256\" || return 1\n",
+  "replace": "  _runtime_wheels_manifest \"${dir}/opt/wheels\" > \"${dir}.sha256\" || return 1\n",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "a twin changed after the export would reach the wrapper"
+ },
+ {
+  "id": "lib.wheelhouse-host-delegation",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  wheelhouse_manifest \"$1\"",
+  "replace": "  wheelhouse_manifest \"$1\" | sed -n '1p'",
+  "test": "bash linux/scripts/tests/test-wheelhouse-manifest.sh",
+  "why": "host manifests delegate without changing ordered bytes"
+ },
+ {
+  "id": "lib.wheelhouse-host-required-import",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/01-core/wheelhouse-manifest.sh\" || exit 1",
+  "replace": "source \"$(dirname \"${BASH_SOURCE[0]}\")/01-core/wheelhouse-manifest.sh\" || return 1",
+  "test": "bash linux/scripts/tests/test-wheelhouse-manifest.sh",
+  "why": "missing mandatory host companion fails even under conditional import"
+ },
+ {
+  "id": "compiler-llvm-tools.default-runtime-export-platform",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "    platform=\"$(runtime_artifact_platform \"${arch}\")\" || return 1\n",
+  "replace": "    platform=\"linux/${arch}\"\n",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "A local OCI wheel-only build resolves the Android platform while the wrapper keeps its own target."
+ },
+ {
+  "id": "lib.wheels-export-fresh",
+  "target": "linux/scripts/lib-runtime-wheels.sh",
+  "find": "  append_fresh_run_args_when \"${RUNTIME_NO_CACHE:-}\" fresh \"${WRAPPER_DOCKERFILE_PATH:-linux/Dockerfile.torch}\" || return 1",
+  "replace": "  fresh+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-no-cache-guard.sh",
+  "why": "the wheels export reads Dockerfile.torch, which has cache mounts"
+ }
+]

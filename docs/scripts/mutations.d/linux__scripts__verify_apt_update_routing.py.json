@@ -1,0 +1,26 @@
+[
+ {
+  "id": "apt-update-retry.bare-update-not-a-finding",
+  "target": "linux/scripts/verify_apt_update_routing.py",
+  "find": "            if head.count('\"') % 2 == 0 and HELPER not in head[cut:]:\n",
+  "replace": "            if False:\n",
+  "test": "bash linux/scripts/tests/test-apt-update-retry.sh",
+  "why": "a gate that never reports a bare update lets the next one ship without the retry"
+ },
+ {
+  "id": "apt-update-retry.command-scope-blind",
+  "target": "linux/scripts/verify_apt_update_routing.py",
+  "find": "            if head.count('\"') % 2 == 0 and HELPER not in head[cut:]:\n",
+  "replace": "            if head.count('\"') % 2 == 0 and HELPER not in head:\n",
+  "test": "bash linux/scripts/tests/test-apt-update-retry.sh",
+  "why": "a helper earlier on the line must not cover a second, bare update chained after it"
+ },
+ {
+  "id": "apt-update-retry.exception-count-exact",
+  "target": "linux/scripts/verify_apt_update_routing.py",
+  "find": "        if seen.get(rel, 0) != allowed:\n",
+  "replace": "        if seen.get(rel, 0) > allowed:\n",
+  "test": "bash linux/scripts/tests/test-apt-update-retry.sh",
+  "why": "an exception row larger than its file hides the next bare update added there"
+ }
+]

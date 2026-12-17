@@ -1,0 +1,98 @@
+[
+ {
+  "id": "lib.native-tensor-empty-shape",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "shape.empty()",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Empty shapes do not describe a scalar payload implicitly."
+ },
+ {
+  "id": "lib.native-tensor-rank-bound",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "shape.size() > 8",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "The bounded recording format refuses excessive ranks."
+ },
+ {
+  "id": "lib.native-tensor-positive-dimension",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "dimension <= 0",
+  "replace": "dimension < 0",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "A zero dimension cannot become a completed diagnostic input."
+ },
+ {
+  "id": "lib.native-tensor-count-limit",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "static_cast<uint64_t>(dimension) > (1024ULL * 1024 * 1024 / 4) / count",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Excessive or overflowing element counts refuse before allocation."
+ },
+ {
+  "id": "lib.native-tensor-symlink",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "std::filesystem::is_symlink(path)",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "A link cannot masquerade as the original recorded payload."
+ },
+ {
+  "id": "lib.native-tensor-input-bytes",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "std::filesystem::file_size(path) != count * 4",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "The complete input byte count is bound to its requested shape."
+ },
+ {
+  "id": "lib.native-tensor-finite",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "!std::isfinite(values[i])",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "A nonfinite input cannot pass ordinary tensor replay controls."
+ },
+ {
+  "id": "lib.native-tensor-exclusive-file",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "exclusive_mode[] = \"wbx\"",
+  "replace": "exclusive_mode[] = \"wb\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Existing output evidence must remain untouched."
+ },
+ {
+  "id": "lib.native-tensor-output-count",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "elements(shape) != count",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Written payloads cannot disagree with their metadata shape."
+ },
+ {
+  "id": "lib.native-tensor-little-endian-read",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "uint32_t(bytes[i * 4 + 1]) << 8U",
+  "replace": "uint32_t(bytes[i * 4 + 1])",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Input decoding preserves independent known float bits."
+ },
+ {
+  "id": "lib.native-tensor-little-endian-write",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "static_cast<unsigned char>(bits >> 16U)",
+  "replace": "static_cast<unsigned char>(bits >> 8U)",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Output encoding preserves the declared little-endian float bits."
+ },
+ {
+  "id": "lib.native-tensor-schema-version",
+  "target": "shared/native/ort_tensor_io.hpp",
+  "find": "\\\"schema_version\\\":1",
+  "replace": "\\\"schema_version\\\":2",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "Native records retain the shared schema expected by independent readers."
+ }
+]

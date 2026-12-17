@@ -1,0 +1,50 @@
+[
+ {
+  "id": "wheels.ort-summary-one-owner",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh",
+  "find": "report_onnx_build_output \"Build complete\" \"${NATIVE_CPU_OUTPUT_DIR}\"",
+  "replace": "info \"Build complete. Artifacts in ${NATIVE_CPU_OUTPUT_DIR}\"\ninfo \"Wheels in ${NATIVE_CPU_OUTPUT_DIR}/wheels\"\nls -lh \"${NATIVE_CPU_OUTPUT_DIR}/wheels\"/*.whl 2>/dev/null || true\nfind \"${NATIVE_CPU_OUTPUT_DIR}/lib\" -maxdepth 1 -type f -name \"*.so*\" -printf '%f\\n' 2>/dev/null | head -20 || true",
+  "test": "bash linux/scripts/tests/test-onnx-build-summary.sh",
+  "why": "a build script that re-lists its own wheels is the fifth copy of a block whose four copies had already drifted"
+ },
+ {
+  "id": "lib.onnx-cross-native-strip-depth",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh",
+  "find": "apply_shared_library_action \"${NATIVE_CPU_OUTPUT_DIR}/lib\" 2 2",
+  "replace": "apply_shared_library_action \"${NATIVE_CPU_OUTPUT_DIR}/lib\" 1 2",
+  "test": "bash linux/scripts/tests/test-onnx-cross-staging.sh",
+  "why": "Native strip must include nested regular libraries at its original depth2."
+ },
+ {
+  "id": "lib.webgpu-build-proof-cpu-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh",
+  "find": "record_onnx_webgpu_build_products \"${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}\" \"${NATIVE_CPU_OUTPUT_DIR}\" gil BUILD_ARGS \\\n  || err \"ONNX Runtime: the native/GIL WebGPU build proof failed\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "Both production tails must bind GIL outputs before the FT pass changes their configured tree."
+ },
+ {
+  "id": "probe.native-webgpu-cpu-producer",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh",
+  "find": "build_onnx_webgpu_factory_probe \"${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}\" \"${NATIVE_CPU_OUTPUT_DIR}\" \\\n  || err \"ONNX Runtime: the target-native WebGPU factory probe build failed\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-native-build.sh",
+  "why": "The CPU producer must build its native probe before receipt publication and FT reconfiguration."
+ },
+ {
+  "id": "ort-chain.dnnl-gil-wheel-unwired",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh",
+  "find": "add_onnx_dnnl_runtime_to_wheels \"${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}/dist\"",
+  "replace": "true \"${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}/dist\"",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the GIL DNNL wheel must carry libdnnl.so.3 before it is collected"
+ },
+ {
+  "id": "lib.ort-mlas-scale-guard-call",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh",
+  "find": "[[ -x \"${BUILD_SH}\" ]] || err \"build.sh not found at ${BUILD_SH}\"\napply_ort_cpu_source_patches\n",
+  "replace": "[[ -x \"${BUILD_SH}\" ]] || err \"build.sh not found at ${BUILD_SH}\"\n",
+  "test": "bash linux/scripts/tests/test-onnx-mlas-scale-guard.sh",
+  "why": "the CPU build must apply the scale-guard patch, or riscv64 ships the null-scale fault"
+ }
+]

@@ -1,0 +1,58 @@
+[
+ {
+  "id": "lib.bump-nsis-sha1-gate",
+  "target": "docs/scripts/bump_specs_windows.py",
+  "find": "    if hashlib.sha1(data).hexdigest() != m.group(1):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "A zip whose SHA1 differs from SourceForge's must not have its SHA256 pinned."
+ },
+ {
+  "id": "lib.bump-nsis-tag-shape",
+  "target": "docs/scripts/bump_specs_windows.py",
+  "find": "    m = re.fullmatch(r\"v(\\d)(\\d{2})\", tag)",
+  "replace": "    m = re.fullmatch(r\"v(\\d)(\\d+)\", tag)",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "Four-digit maintenance tags like v3061 are not NSIS_VERSION releases."
+ },
+ {
+  "id": "version-bump.vulkan-rt-both-zips",
+  "target": "docs/scripts/bump_specs_windows.py",
+  "find": "        missing = [arch for arch in (\"X64\", \"ARM64\") if not bv.url_present(bv.vulkan_rt_zip_url(v, arch))]\n",
+  "replace": "        missing = [arch for arch in (\"X64\",) if not bv.url_present(bv.vulkan_rt_zip_url(v, arch))]\n",
+  "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
+  "why": "a LunarG release that ships the x64 runtime zip but not the ARM64 one would pin a version the arm64 lavapipe download 404s on"
+ },
+ {
+  "id": "version-bump.vulkan-rt-ceiling",
+  "target": "docs/scripts/bump_specs_windows.py",
+  "find": " if bv._vkey(str(x)) <= ceiling),",
+  "replace": "),",
+  "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
+  "why": "the runtime zips must never be newer than the SDK VULKAN_VERSION names"
+ },
+ {
+  "id": "version-bump.vulkan-rt-digest-version",
+  "target": "docs/scripts/bump_specs_windows.py",
+  "find": "bv.vulkan_rt_windows_zip_sha256(rt, arch=\"ARM64\")",
+  "replace": "bv.vulkan_rt_windows_zip_sha256(v, arch=\"ARM64\")",
+  "test": "bash linux/scripts/tests/test-bump-upstream-feeds.sh",
+  "why": "the runtime digests must be measured at VULKAN_RT_WINDOWS_VERSION, the zip the loader layers download"
+ },
+ {
+  "id": "lib.bump-scoop-published-hash",
+  "target": "docs/scripts/bump_specs_windows.py",
+  "find": "if hashlib.new(algo, data).hexdigest() != want.lower():",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a download that differs from scoop's manifest becomes the pinned SHA256"
+ },
+ {
+  "id": "version-bump.approve-lifts-wix",
+  "target": "docs/scripts/bump_specs_windows.py",
+  "find": "same_major_as=\"\" if bv.approved(key) else cur",
+  "replace": "same_major_as=cur",
+  "test": "bash linux/scripts/tests/test-bump-approve.sh",
+  "why": "an approved WiX major must move, or the approval is a hand edit after all"
+ }
+]

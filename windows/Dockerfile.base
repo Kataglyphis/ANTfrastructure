@@ -116,6 +116,16 @@ ENV SCOOP_HOME=C:\Users\ContainerAdministrator\scoop `
     CARGO_HOME=C:\Users\ContainerAdministrator\.cargo `
     CARGO_BIN=C:\Users\ContainerAdministrator\.cargo\bin
 
+# rustc otherwise links with MSVC's link.exe; set before the rust layer, so the tools it bakes link with lld-link too.
+ENV CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=lld-link `
+    CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER=lld-link
+
+# A sub-build that names no compiler (an ExternalProject such as ORT's oneDNN, cc-rs, meson) takes these, not VsDevCmd's cl and link.exe.
+ENV CC=clang-cl `
+    CXX=clang-cl `
+    CC_LD=lld-link `
+    CXX_LD=lld-link
+
 # Scoop's app roots hold no executables, so only the shim dirs go on PATH (user shims first).
 ENV PATH=$PWSH_PATH;$CMAKE_BIN;$CARGO_BIN;$FLUTTER_BIN;$LLVM_USER_BIN;$WIX;$VULKAN_SDK\Bin;$GIT_CMD;$GIT_BIN;$GIT_USRBIN;$SCOOP_USER_SHIMS;$SCOOP_GLOBAL_SHIMS;$WIN_BASE_PATH
 

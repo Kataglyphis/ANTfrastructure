@@ -1,0 +1,18 @@
+[
+ {
+  "id": "version-bump.only-report-keys-need-write-all",
+  "target": "docs/scripts/bump_approve.py",
+  "find": " - (report_keys if args.write_all else report_keys & APPROVED)",
+  "replace": " - report_keys",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a report key under --write would be silently skipped; it must be refused like any unknown key"
+ },
+ {
+  "id": "version-bump.approve-refuses-stray",
+  "target": "docs/scripts/bump_approve.py",
+  "find": "    stray = APPROVED - set(OWNER_DECIDED) - report_keys",
+  "replace": "    stray: set[str] = set()",
+  "test": "bash linux/scripts/tests/test-bump-approve.sh",
+  "why": "a mistyped approval would approve nothing and say nothing"
+ }
+]

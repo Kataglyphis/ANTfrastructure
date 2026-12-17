@@ -1,0 +1,26 @@
+[
+ {
+  "id": "large-files.blob-size",
+  "target": "linux/scripts/verify_large_files.py",
+  "find": "        kib = sizes[sha] // 1024",
+  "replace": "        kib = os.path.getsize(os.path.join(root, rel)) // 1024",
+  "test": "bash linux/scripts/tests/test-large-files.sh",
+  "why": "a CRLF checkout grows a text scene by a byte a line, so BeschleunigerBallett's suzanne.obj read as grown from 986 to 1017 KiB on Windows"
+ },
+ {
+  "id": "large-files.blob-sized-or-refused",
+  "target": "linux/scripts/verify_large_files.py",
+  "find": "    if out.returncode != 0 or lost:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-large-files.sh",
+  "why": "a blob git cannot size would be graded as missing data, never as a failure"
+ },
+ {
+  "id": "large-files.blob-sniffed",
+  "target": "linux/scripts/verify_large_files.py",
+  "find": "    return b\"\\0\" in out.stdout[:SNIFF]",
+  "replace": "    with open(os.path.join(root, rel), \"rb\") as fh:\n        return b\"\\0\" in fh.read(SNIFF)",
+  "test": "bash linux/scripts/tests/test-large-files.sh",
+  "why": "the index is graded: a working-tree read stops every commit on an unstaged deletion and misses a binary staged before an edit"
+ }
+]

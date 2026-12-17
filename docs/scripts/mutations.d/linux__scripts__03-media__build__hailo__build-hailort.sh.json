@@ -1,0 +1,74 @@
+[
+ {
+  "id": "hailo.script-validates",
+  "target": "linux/scripts/03-media/build/hailo/build-hailort.sh",
+  "find": "esac\nhailo_validate_knobs || exit 2\n",
+  "replace": "esac\n",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "build-hailort.sh stops on a typo with rc 2 before it fetches or builds anything"
+ },
+ {
+  "id": "hailo.configure-through-carrier",
+  "target": "linux/scripts/03-media/build/hailo/build-hailort.sh",
+  "find": "    hailo_nested_configure hailort-configure \"${HAILORT_SRC}/hailort/external/protobuf-build\" \\\n      \"${HAILORT_SRC}/hailort/cmake/execute_cmake.cmake\" \\\n      -S \"${HAILORT_SRC}\"",
+  "replace": "    cmake -S \"${HAILORT_SRC}\"",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "a bare configure bypasses the carrier and its gate: the nested protobuf build is uncached again"
+ },
+ {
+  "id": "hailo.pyhailort-parallel",
+  "target": "linux/scripts/03-media/build/hailo/build-hailort.sh",
+  "find": "  CMAKE_BUILD_PARALLEL_LEVEL=\"$(compute_cpp_heavy_jobs \"\")\" \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "twelve -O3 pybind11 TUs at ninja's nproc can exhaust memory under QEMU; they take the heavy-C++ cap"
+ },
+ {
+  "id": "hailo.ipo-applied",
+  "target": "linux/scripts/03-media/build/hailo/build-hailort.sh",
+  "find": "  hailo_pyhailort_ipo \"${ipo}\" \"${platform_dir}/../src/CMakeLists.txt\" \\\n    || die \"pyhailort: cannot apply HAILO_PYHAILORT_IPO=${ipo}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the build applies HAILO_PYHAILORT_IPO to the cached source before every wheel build"
+ },
+ {
+  "id": "hailo.wheel-checked",
+  "target": "linux/scripts/03-media/build/hailo/build-hailort.sh",
+  "find": "    hailo_check_pyext \"${w}\" \"${TARGET_ARCH:-amd64}\" \"${ipo}\" \\\n",
+  "replace": "    true \"${w}\" \"${TARGET_ARCH:-amd64}\" \"${ipo}\" \\\n",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the built wheel's module is checked before it is installed or staged"
+ },
+ {
+  "id": "hailo.installed-module-checked",
+  "target": "linux/scripts/03-media/build/hailo/build-hailort.sh",
+  "find": "    hailo_check_pyext \"${so:-/opt/venv/<no _pyhailort*.so>}\" \"${TARGET_ARCH:-amd64}\" \"${ipo}\" \\\n",
+  "replace": "    true \"${so:-/opt/venv/<no _pyhailort*.so>}\" \"${TARGET_ARCH:-amd64}\" \"${ipo}\" \\\n",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the module installed into /opt/venv is the shipped byte; checking only the wheel lets a broken install ship"
+ },
+ {
+  "id": "hailo.install-failure-fatal",
+  "target": "linux/scripts/03-media/build/hailo/build-hailort.sh",
+  "find": "    [ \"${ipo}\" = upstream ] \\\n      || die \"pyhailort: installing $(basename \"${wheel}\") into /opt/venv failed",
+  "replace": "    [ \"${ipo}\" = upstream ] \\\n      || warn \"pyhailort: installing $(basename \"${wheel}\") into /opt/venv failed",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "under HAILO_PYHAILORT_IPO=off a failed install stops the build; a warning would ship /opt/venv without a checked module"
+ },
+ {
+  "id": "hailo.install-no-wheel-fatal",
+  "target": "linux/scripts/03-media/build/hailo/build-hailort.sh",
+  "find": "    [ \"${ipo}\" = upstream ] || die \"pyhailort: no hailort-*.whl in",
+  "replace": "    [ \"${ipo}\" = upstream ] || warn \"pyhailort: no hailort-*.whl in",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "under HAILO_PYHAILORT_IPO=off no wheel to install stops the build instead of shipping /opt/venv without pyhailort"
+ },
+ {
+  "id": "hailo.install-no-wheel-guard",
+  "target": "linux/scripts/03-media/build/hailo/build-hailort.sh",
+  "find": "hailort-*.whl 2>/dev/null | head -1 || true)\"",
+  "replace": "hailort-*.whl 2>/dev/null | head -1)\"",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "an unguarded ls | head under pipefail turns 'no wheel' into errexit's silent rc 2 (shell-safety class 2)"
+ }
+]

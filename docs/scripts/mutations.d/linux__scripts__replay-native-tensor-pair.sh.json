@@ -1,0 +1,90 @@
+[
+ {
+  "id": "lib.native-tensor-pair-new-output",
+  "target": "linux/scripts/replay-native-tensor-pair.sh",
+  "find": "mkdir \"${output}\"",
+  "replace": "mkdir -p \"${output}\"",
+  "test": "bash linux/scripts/tests/test-native-tensor-pair.sh",
+  "why": "Every pair requires a fresh evidence root."
+ },
+ {
+  "id": "lib.native-tensor-pair-both-devices",
+  "target": "linux/scripts/replay-native-tensor-pair.sh",
+  "find": "for selected in cpu migraphx; do",
+  "replace": "for selected in cpu; do",
+  "test": "bash linux/scripts/tests/test-native-tensor-pair.sh",
+  "why": "Both CPU and MIGraphX are required before comparing tensors."
+ },
+ {
+  "id": "lib.native-tensor-pair-clean-environment",
+  "target": "linux/scripts/replay-native-tensor-pair.sh",
+  "find": "gpu_without_migraphx_overrides \"${runner[@]}\"",
+  "replace": "\"${runner[@]}\"",
+  "test": "bash linux/scripts/tests/test-native-tensor-pair.sh",
+  "why": "Inherited tuning overrides cannot alter the baseline silently."
+ },
+ {
+  "id": "lib.native-tensor-pair-native-required",
+  "target": "linux/scripts/replay-native-tensor-pair.sh",
+  "find": "gpu_without_migraphx_overrides \"${runner[@]}\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-native-tensor-pair.sh",
+  "why": "Profile and summary phases cannot replace the actual native command."
+ },
+ {
+  "id": "lib.native-tensor-pair-one-profile",
+  "target": "linux/scripts/replay-native-tensor-pair.sh",
+  "find": "[[ \"${#profiles[@]}\" == 1 ]]",
+  "replace": "[[ 1 == 1 ]]",
+  "test": "bash linux/scripts/tests/test-native-tensor-pair.sh",
+  "why": "An extra completed profile makes the device result ambiguous."
+ },
+ {
+  "id": "lib.native-tensor-pair-gpu-profile-device",
+  "target": "linux/scripts/replay-native-tensor-pair.sh",
+  "find": "then device=migraphx-plugin;",
+  "replace": "then device=cpu;",
+  "test": "bash linux/scripts/tests/test-native-tensor-pair.sh",
+  "why": "The GPU profile is checked against the actual plugin policy."
+ },
+ {
+  "id": "lib.native-tensor-pair-profile-required",
+  "target": "linux/scripts/replay-native-tensor-pair.sh",
+  "find": "\"${python}\" -I \"${hub}/shared/python/verify_ort_profile.py\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-native-tensor-pair.sh",
+  "why": "A failed profile probe must fail the pair before summary."
+ },
+ {
+  "id": "lib.native-tensor-pair-every-run",
+  "target": "linux/scripts/replay-native-tensor-pair.sh",
+  "find": "--min-runs 2",
+  "replace": "--min-runs 1",
+  "test": "bash linux/scripts/tests/test-native-tensor-pair.sh",
+  "why": "Both sequential runs require provider operators."
+ },
+ {
+  "id": "lib.native-tensor-pair-summary-required",
+  "target": "linux/scripts/replay-native-tensor-pair.sh",
+  "find": "\"${python}\" -I \"${hub}/shared/python/summarize_detector_tensors.py\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-native-tensor-pair.sh",
+  "why": "The final raw tensor validator cannot be omitted."
+ },
+ {
+  "id": "lib.native-tensor-pair-summary-runs",
+  "target": "linux/scripts/replay-native-tensor-pair.sh",
+  "find": "--runs 2",
+  "replace": "--runs 1",
+  "test": "bash linux/scripts/tests/test-native-tensor-pair.sh",
+  "why": "The tensor comparison includes both captured repetitions."
+ },
+ {
+  "id": "lib.native-tensor-pair-separator",
+  "target": "linux/scripts/replay-native-tensor-pair.sh",
+  "find": "[[ \"$6\" == -- ]]",
+  "replace": "[[ \"$6\" == wrong ]]",
+  "test": "bash linux/scripts/tests/test-native-tensor-pair.sh",
+  "why": "The explicit command-prefix separator protects argument boundaries."
+ }
+]

@@ -1,0 +1,34 @@
+[
+ {
+  "id": "compiler-llvm-tools.cache-reader-exact-input-closure",
+  "target": "linux/scripts/local-proof/seal-sccache-log-capture.py",
+  "find": "    assert inv.get(\"capture_inputs_sha256\") == expected_inputs, \"GPU/Media reader requires its complete input hashes\"",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "GPU and Media reader seals require exactly their actual worker and profile companion, rejecting missing or extra input names."
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-legacy-companion-digest",
+  "target": "linux/scripts/local-proof/seal-sccache-log-capture.py",
+  "find": "    assert hashlib.sha256(Path(filename).read_bytes()).hexdigest() == expected, \"Cache reader companion bytes changed\"",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "A present compiler reader input manifest must retain its exact companion bytes as well."
+ },
+ {
+  "id": "compiler-llvm-tools.media-cache-reader-input-closure",
+  "target": "linux/scripts/local-proof/seal-sccache-log-capture.py",
+  "find": "if capture[\"phase\"] == \"migraphx\" or capture[\"phase\"] in MEDIA_PHASE_MARKERS:",
+  "replace": "if capture[\"phase\"] == \"migraphx\":",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "Each Media phase must reject missing worker/profile hashes before any proof is written, while complete inputs can seal."
+ },
+ {
+  "id": "compiler-llvm-tools.wheelhouse-cache-reader-input-closure",
+  "target": "linux/scripts/local-proof/seal-sccache-log-capture.py",
+  "find": "if capture[\"phase\"] == \"migraphx\" or capture[\"phase\"] in MEDIA_PHASE_MARKERS:",
+  "replace": "if capture[\"phase\"] in {\"migraphx\", \"ort-cpu\", \"ort-gpu\", \"ort-web\"}:",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "The wheelhouse reader must also reject missing worker/profile hashes before any sealed proof is written."
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "rocm-stack.windows-gfx-torch-arch-unchecked",
+  "target": "windows/scripts/build/rocm-checks/Torch.ps1",
+  "find": "if ($RocmGpu -and $RocmGpu -notcontains $gfx)",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "a torch GPU the image rocBLAS cannot serve would pass the smoke check"
+ }
+]

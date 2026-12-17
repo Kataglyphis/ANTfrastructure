@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.gpu-clean-check-finish",
+  "target": ".github/actions/clean-host-package-check/action.yml",
+  "find": "run: bash \"${GITHUB_ACTION_PATH}/clean-host-gpu-receipt.sh\" finish",
+  "replace": "run: bash \"${GITHUB_ACTION_PATH}/clean-host-gpu-receipt.sh\" validate",
+  "test": "python3 shared/python/tests/test_clean_host_gpu_receipt.py",
+  "why": "the clean-host action must verify its pre-check hashes before emitting a receipt"
+ }
+]

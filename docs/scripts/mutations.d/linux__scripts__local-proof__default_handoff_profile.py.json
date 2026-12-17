@@ -1,0 +1,18 @@
+[
+ {
+  "id": "compiler-llvm-tools.default-handoff-same-target",
+  "target": "linux/scripts/local-proof/default_handoff_profile.py",
+  "find": "assert previous['target_arch'] == arch, 'Default parent target differs'",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-default-handoff.sh",
+  "why": "The AMD64 build host cannot stand in for a matching artifact target."
+ },
+ {
+  "id": "compiler-llvm-tools.default-runtime-scope-android",
+  "target": "linux/scripts/local-proof/default_handoff_profile.py",
+  "find": "default_layout(proof_path, invocation_path, invocation, parent, 'android', 'Media')",
+  "replace": "default_layout(proof_path, invocation_path, invocation, parent, 'media', 'SDK')",
+  "test": "bash linux/scripts/tests/test-default-handoff.sh",
+  "why": "Default Android reader keeps the matching Media parent and the Android producer scope."
+ }
+]

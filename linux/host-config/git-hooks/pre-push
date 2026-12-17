@@ -37,11 +37,15 @@ _range_from_develop() {
 }
 
 _ranges=()
+_pushed=()
 _refs=0
 if [ ! -t 0 ]; then
   while read -r _lref _lsha _rref _rsha; do
     _refs=$((_refs + 1))
+    # A proof receipt holds only its signed record, no source to gate: docs/proof-receipts.md#storage-and-format
+    case "${_rref}" in refs/proofs/*) continue ;; esac
     case "${_lsha}" in *[!0]*) ;; *) continue ;; esac
+    _pushed+=("--ref" "${_rref}")
     case "${_rsha}" in
       *[!0]*)
         # Git offers this tip only when the ref moved since the last fetch, and rejects the push after the proofs.
@@ -64,6 +68,10 @@ if [ "${#_ranges[@]}" -eq 0 ]; then
   exit 0
 fi
 
+# A red develop is fixed before anything else lands on it: docs/github-cli-pipeline-monitoring.md#the-pre-push-hook-asks-first
+# shellcheck disable=SC2086
+${_PY} linux/scripts/develop_red_guard.py --remote-url "${2:-}" "${_pushed[@]}" || exit 1
+
 _log="$(mktemp)"
 _plog="$(mktemp)"
 trap 'rm -f "${_log}" "${_plog}"' EXIT
@@ -73,10 +81,10 @@ if [ "${_dirty}" -gt 0 ]; then
   echo "pre-push: ${_dirty} uncommitted path(s): selection follows the commits, but every check reads this working tree"
 fi
 
-echo "pre-push: derived doc numbers and comment size over the rebased tree…"
+echo "pre-push: typed derived numbers and comment size over the rebased tree…"
 bash linux/scripts/tests/test-doc-numbers.sh >"${_log}" 2>&1 || {
   tail -n 20 "${_log}" >&2
-  echo "pre-push: derived doc numbers are STALE -- run: bash linux/scripts/tests/test-doc-numbers.sh --update" >&2
+  echo "pre-push: a page types a number a gate measures -- run: bash linux/scripts/tests/test-doc-numbers.sh --update" >&2
   exit 1
 }
 # shellcheck disable=SC2086

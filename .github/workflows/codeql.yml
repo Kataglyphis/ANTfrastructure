@@ -1,0 +1,90 @@
+# One file: the hub's own weekly and release scan is this lane, so codeql.yml stays the CodeQL lane in every repository.
+name: CodeQL (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      languages:
+        description: Space-separated CodeQL language ids, such as "c-cpp rust python actions".
+        type: string
+        required: true
+      config-file:
+        description: Optional caller-relative CodeQL config, such as .github/codeql/codeql-config.yml.
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      languages:
+        description: Space-separated CodeQL language ids.
+        type: string
+        required: true
+        default: 'actions c-cpp javascript-typescript python rust'
+      config-file:
+        description: Optional CodeQL config path.
+        type: string
+        default: ''
+  schedule:
+    - cron: '7 3 * * 0'   # the hub's weekly minute; each repository has its own, so the scans do not queue together
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# The hub- prefix keeps this group apart from a caller's: a called workflow sees the caller's github.workflow.
+concurrency:
+  group: hub-codeql-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+jobs:
+  languages:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      matrix: ${{ steps.split.outputs.matrix }}
+    steps:
+      - name: Split the language list
+        id: split
+        env:
+          # A scheduled or push run has no inputs, so the hub's own list stands in.
+          LANGUAGES: ${{ inputs.languages || 'actions c-cpp javascript-typescript python rust' }}
+        run: |
+          set -euo pipefail
+          matrix="$(jq -cn --arg l "${LANGUAGES}" '$l | split(" ") | map(select(length > 0)) | unique')"
+          if [ "${matrix}" = '[]' ]; then
+            echo "::error::the languages input names no CodeQL language"
+            exit 1
+          fi
+          printf 'matrix=%s\n' "${matrix}" >> "${GITHUB_OUTPUT}"
+
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    needs: languages
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(needs.languages.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          # codeql-action treats an empty input as unset, so no config is read unless a caller names one.
+          config-file: ${{ inputs.config-file }}
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

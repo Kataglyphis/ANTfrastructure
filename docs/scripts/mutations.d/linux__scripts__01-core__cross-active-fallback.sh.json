@@ -1,0 +1,42 @@
+[
+ {
+  "id": "lib.cross-active-preserves-provider",
+  "target": "linux/scripts/01-core/cross-active-fallback.sh",
+  "find": "  if ! command -v cross_build_is_active >/dev/null 2>&1; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-cross-active-registration.sh",
+  "why": "Existing function and PATH providers remain authoritative under both registration policies."
+ },
+ {
+  "id": "lib.cross-active-native-false",
+  "target": "linux/scripts/01-core/cross-active-fallback.sh",
+  "find": "      native) cross_build_is_active() { false; } ;;",
+  "replace": "      native) cross_build_is_active() { true; } ;;",
+  "test": "bash linux/scripts/tests/test-cross-active-registration.sh",
+  "why": "Native fallback retains the exact false callback, including late shell-alias binding."
+ },
+ {
+  "id": "lib.cross-active-core-enabled-choice",
+  "target": "linux/scripts/01-core/cross-active-fallback.sh",
+  "find": "        if command -v cross_build_enabled >/dev/null 2>&1; then",
+  "replace": "        if false; then",
+  "test": "bash linux/scripts/tests/test-cross-active-registration.sh",
+  "why": "Core selects an existing enabled provider at registration time and keeps later callback replacement observable."
+ },
+ {
+  "id": "lib.cross-active-core-approximation-choice",
+  "target": "linux/scripts/01-core/cross-active-fallback.sh",
+  "find": "          cross_build_is_active() { core_cross_build_is_active; }",
+  "replace": "          cross_build_is_active() { cross_build_enabled; }",
+  "test": "bash linux/scripts/tests/test-cross-active-registration.sh",
+  "why": "An enabled provider introduced later cannot replace the previously selected approximation."
+ },
+ {
+  "id": "lib.cross-active-typed-profile",
+  "target": "linux/scripts/01-core/cross-active-fallback.sh",
+  "find": "    *) printf 'ERROR: register_cross_active_fallback requires core or native\\n' >&2; return 2 ;;",
+  "replace": "    *) return 0 ;;",
+  "test": "bash linux/scripts/tests/test-cross-active-registration.sh",
+  "why": "Invalid profiles retain exact status2 diagnostics without changing prior binding or state."
+ }
+]

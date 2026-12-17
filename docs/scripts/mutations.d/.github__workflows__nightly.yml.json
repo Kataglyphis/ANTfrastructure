@@ -1,0 +1,42 @@
+[
+ {
+  "id": "release.hub-nightly-local-gate",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    uses: ./.github/workflows/nightly-gate.yml\n",
+  "replace": "    uses: Kataglyphis/ANTfrastructure/.github/workflows/nightly-gate.yml@develop\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a dispatch on a hub branch must grade that branch's gate, not develop's"
+ },
+ {
+  "id": "release.hub-nightly-docs-after-linux",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    needs: [changed, linux-x64]\n",
+  "replace": "    needs: changed\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a docs lane beside a red Linux lane publishes a site of a commit that failed"
+ },
+ {
+  "id": "release.hub-nightly-verdict-always",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    if: always()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a verdict skipped after a red lane reads as passed on main"
+ },
+ {
+  "id": "release.hub-nightly-verdict-needs-every-lane",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    needs: [changed, linux-x64, docs, windows-x64]\n",
+  "replace": "    needs: [changed, linux-x64, docs]\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "a lane the verdict does not need can fail while the verdict is green"
+ },
+ {
+  "id": "release.hub-nightly-windows-gated",
+  "target": ".github/workflows/nightly.yml",
+  "find": "    if: needs.changed.outputs.run == 'true'\n    permissions:\n      contents: read\n    uses: ./.github/workflows/windows-x64.yml\n",
+  "replace": "    permissions:\n      contents: read\n    uses: ./.github/workflows/windows-x64.yml\n",
+  "test": "bash linux/scripts/tests/test-hub-nightly.sh",
+  "why": "an unmoved develop would take a windows-2025 runner every night for a verdict it copies anyway"
+ }
+]

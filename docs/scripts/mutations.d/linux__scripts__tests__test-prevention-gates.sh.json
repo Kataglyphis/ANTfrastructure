@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.prevention-fixture-renders-lines",
+  "target": "linux/scripts/tests/test-prevention-gates.sh",
+  "find": "printf '%b' \"$escaped_subject\"",
+  "replace": "printf '%s' \"$escaped_subject\"",
+  "test": "bash linux/scripts/tests/test-prevention-gates.sh",
+  "why": "each language fixture must contain real lines rather than escaped backslash-n text"
+ },
+ {
+  "id": "lib.prevention-fixture-language-path",
+  "target": "linux/scripts/tests/test-prevention-gates.sh",
+  "find": "_size_at \"$path\"",
+  "replace": "_size_at linux/scripts/subject.sh",
+  "test": "bash linux/scripts/tests/test-prevention-gates.sh",
+  "why": "string and comment semantics must be tested using each caller-selected file language"
+ }
+]

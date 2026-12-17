@@ -1,0 +1,18 @@
+[
+ {
+  "id": "ort-chain.rt-map-row",
+  "target": "linux/scripts/03-media/runtime/so-package-map.txt",
+  "find": "libonnxruntime.so*\tsource-built",
+  "replace": "libonnxruntime.so.*\tsource-built",
+  "test": "bash linux/scripts/tests/test-ort-chain-runtime-gate.sh",
+  "why": "the map row must cover the unversioned soname"
+ },
+ {
+  "id": "intel-gpu.ffmpeg-libvpl-runtime-map",
+  "target": "linux/scripts/03-media/runtime/so-package-map.txt",
+  "find": "libvpl.so.*\tsource-built\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "a NEEDED libvpl.so.2 means the static link failed; apt must never repair it with Ubuntu's older dispatcher"
+ }
+]

@@ -1,0 +1,50 @@
+[
+ {
+  "id": "docs-family-menu.root-per-page",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "root = \"../\" * len(page.relative_to(site).parent.parts)",
+  "replace": "root = \"\"",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a page below the root would ask for the menu's files beside itself and show no bar"
+ },
+ {
+  "id": "docs-family-menu.generated-pages-only",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "if generator is None or body is None",
+  "replace": "if body is None",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a web app or redirect page inside the site would get a bar it has no room for"
+ },
+ {
+  "id": "docs-family-menu.second-run-adds-nothing",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": " or f\"{OUT}/menu.js\" in text",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a rebuild over the same tree would stack a second bar on every page"
+ },
+ {
+  "id": "docs-family-menu.dark-in-dartdoc",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "rules.replace(DARK, DARK_ANYWHERE)",
+  "replace": "rules",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "dartdoc marks dark mode on the body, so the menu would stay light on a dark page"
+ },
+ {
+  "id": "docs-family-menu.markers-are-required",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "    if not found or not closed:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "a renamed section in the theme would ship an unstyled menu with a green build"
+ },
+ {
+  "id": "docs-family-menu.own-site-stays-local",
+  "target": "linux/scripts/lib/docs-family-menu.py",
+  "find": "f\"{ROOT}index.html\" if site[\"current\"] else site[\"url\"]",
+  "replace": "site[\"url\"]",
+  "test": "bash linux/scripts/tests/test-docs-family-menu.sh",
+  "why": "the current entry of a local build would lead to the published site"
+ }
+]

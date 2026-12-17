@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.mgx-ck-consumer-full-bytes",
+  "target": "linux/scripts/03-media/build/migraphx/ck-host-consumer/main.cpp",
+  "find": "output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));",
+  "replace": "output << bytes.data();",
+  "test": "python3 linux/scripts/tests/migraphx_ck_consumer_tests.py CKConsumerTests.test_program_writes_exact_bytes_and_reports_argument_or_output_errors",
+  "why": "The host API probe writes every selected header byte, including embedded NULs."
+ },
+ {
+  "id": "lib.mgx-ck-consumer-empty-header",
+  "target": "linux/scripts/03-media/build/migraphx/ck-host-consumer/main.cpp",
+  "find": "!headers.contains(name) || headers.at(name).empty()",
+  "replace": "!headers.contains(name) || false",
+  "test": "python3 linux/scripts/tests/migraphx_ck_consumer_tests.py CKConsumerTests.test_missing_or_empty_actual_api_header_fails",
+  "why": "An empty selected real API header remains a failed probe."
+ },
+ {
+  "id": "lib.mgx-ck-consumer-output-status",
+  "target": "linux/scripts/03-media/build/migraphx/ck-host-consumer/main.cpp",
+  "find": "if (!output) {",
+  "replace": "if (false) {",
+  "test": "python3 linux/scripts/tests/migraphx_ck_consumer_tests.py CKConsumerTests.test_program_writes_exact_bytes_and_reports_argument_or_output_errors",
+  "why": "Output open, write and close failures cannot become a passed header probe."
+ }
+]

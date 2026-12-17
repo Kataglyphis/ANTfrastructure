@@ -1,0 +1,66 @@
+[
+ {
+  "id": "linker-select.vcpkg-overlay-triplets",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": " \"--overlay-triplets=$tripletDir\" 2>&1",
+  "replace": " 2>&1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "without the overlay vcpkg uses its stock triplets, which build with cl and link.exe."
+ },
+ {
+  "id": "linker-select.vcpkg-triplet-linker",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "\"-DCMAKE_LINKER=$($tool['lld-link'])\", ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "CMake would pick the link.exe vcvars puts on PATH."
+ },
+ {
+  "id": "linker-select.vcpkg-triplet-target",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "\"-DCMAKE_C_COMPILER_TARGET=$triple\", ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "clang-cl without a target builds x64 objects for the arm64 triplet."
+ },
+ {
+  "id": "linker-select.vcpkg-triplet-rc-flags",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": ",\n        # vcpkg's rc.exe code page flag; CMake hands RC flags to clang-cl's preprocessor too, which rejects it.\n        '-DCMAKE_RC_FLAGS=/DWIN32'",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "vcpkg's /c65001 then reaches clang-cl and every port with a .rc fails."
+ },
+ {
+  "id": "linker-select.vcpkg-compiler-check-cl",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "$_ -notmatch '[\\\\/]clang-cl\\.exe$'",
+  "replace": "$false",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "a cl.exe vcpkg detected must fail the install."
+ },
+ {
+  "id": "linker-select.vcpkg-compiler-check-none",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "if (-not $found -or @(",
+  "replace": "if (@(",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "an install that named no compiler proves nothing."
+ },
+ {
+  "id": "linker-select.vcpkg-compiler-check-wired",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "    Assert-VcpkgClangCompiler -Package $pkg -Output $installOut\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "unwired, the compiler check never runs."
+ },
+ {
+  "id": "linker-select.vcpkg-remove-before-install",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "    $null = & \"$VcpkgDir\\vcpkg.exe\" remove $pkg 2>&1\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "an already installed port keeps its old triplet's build and names no compiler."
+ }
+]

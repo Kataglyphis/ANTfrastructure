@@ -22,9 +22,9 @@ function Get-FreshRunCaseArguments {
             $null = New-Item -ItemType Directory -Force -Path (Split-Path $path -Parent)
             [IO.File]::WriteAllText($path, $script:freshRunFiles[$rel])
         }
-        $repoRoot = $dir
-        $NoCache = [bool]$NoCacheRun
-        $NoCacheStage = $Stage
+        # The dot-sourced driver functions read these by name.
+        $readByName = @{ repoRoot = $dir; NoCache = [bool]$NoCacheRun; NoCacheStage = $Stage }
+        foreach ($name in $readByName.Keys) { Set-Variable -Name $name -Value $readByName[$name] }
         $script:NoCacheStageMatched = @{}
         $script:BkFreshRunId = $null
         . $script:freshRunFunctions

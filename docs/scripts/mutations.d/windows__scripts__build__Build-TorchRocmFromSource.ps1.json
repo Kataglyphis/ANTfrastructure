@@ -1,0 +1,146 @@
+[
+ {
+  "id": "lib.torch-rocm-hip-launcher",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "foreach ($lang in 'C', 'CXX', 'HIP')",
+  "replace": "foreach ($lang in 'C', 'CXX')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmSourceBuild.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-hip-launcher.json",
+  "why": "without the HIP launcher the 262 ATen HIP kernels of the ROCm torch build compiled uncached on every run"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-knob-on",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "        $build = $value -eq '1'",
+  "replace": "        $build = $value -in '1', '0'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "FT_TORCH_TWIN=0 records the twin as skipped on Linux; building it anyway breaks the one switch both lanes read"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-define-value",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS Py_GIL_DISABLED=1)'",
+  "replace": "APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS Py_GIL_DISABLED=0)'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "pyconfig.h tests the macro, so a torch_python compiled without Py_GIL_DISABLED=1 links python3XY.lib and the GIL ABI"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-define-once",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "        '  if(NOT \"Py_GIL_DISABLED=1\" IN_LIST _kg_defs)'",
+  "replace": "        '  if(TRUE)'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "FindPython already defines it when it picks python3XYt.lib; the include must add it only when it did not"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-no-python-module",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "        '  if(NOT TARGET Python::Module)'",
+  "replace": "        '  if(FALSE)'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "without Python::Module BUILD_PYTHON is off and torch ships a wheel without _C, the failure the Linux twin hit"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-drop-gil-cache",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "    return @('-U', '_Python*', '-U', 'Python_NumPy*',",
+  "replace": "    return @('-U', 'Python_NumPy*',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "FindPython's cached results from the GIL pass would keep the GIL library in the warm tree's second configure"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-build-python",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "    if (-not (Select-String -LiteralPath $cache -Pattern '^BUILD_PYTHON:BOOL=ON$' -Quiet)) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "torch only warns when FindPython misses Development.Module, then ships a twin without torch_python or _C"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-static-gates",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "    $findings = @(Get-TorchRocmTwinWheelFinding -Wheel $wheel -AbiTag \"${pyTag}t\" -TorchPythonDll (Join-Path $venv 'Lib\\site-packages\\torch\\lib\\torch_python.dll'))",
+  "replace": "    $findings = @()",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "a twin whose module imports python3XY.dll is a GIL build under a cp3XYt name"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-gil-off",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "assert not sys._is_gil_enabled(), 'import torch enabled the GIL'; ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "an import that re-enabled the GIL only warns, so the proof must read the GIL state after it"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-room-unchecked",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": " -or $staged.Length -ne $built.Length) {",
+  "replace": ") {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "the build copy of the GIL wheel may go only while a matching staged copy exists"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-hardlink-leaks",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "try { & $Action } finally { $env:UV_LINK_MODE = $was }",
+  "replace": "& $Action",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "hardlink mode must end with the twin, so the kept GIL venv's later installs still copy"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-downloads-kept",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "    Remove-Item -LiteralPath $RuntimeDir -Recurse -Force\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "the runtime downloads must leave the scratch before the twin's wheel build"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-dll-importer",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "    if ($imports -contains $none -and @(Get-PeImportNames -Path $TorchPythonDll -IncludeDelayLoad) -contains $want) { $imports = @($imports | Where-Object { $_ -ne $none }) }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "torch's _C.pyd is a stub; torch_python.dll is the module that imports python3XYt.dll"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-dll-any-runtime",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "-IncludeDelayLoad) -contains $want)",
+  "replace": "-IncludeDelayLoad) -match '^python')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "only the free-threaded runtime makes torch_python.dll the importer"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-dll-other-findings-dropped",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "$imports = @($imports | Where-Object { $_ -ne $none })",
+  "replace": "$imports = @()",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "the DLL rule may clear only the none-imports finding, never a .pyd on the GIL runtime"
+ },
+ {
+  "id": "rocm-stack.windows-torch-twin-wheel-copied",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "    Move-Item -LiteralPath $wheel -Destination $OutputDir -Force\n",
+  "replace": "    Copy-Item -LiteralPath $wheel -Destination $OutputDir -Force\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmFreeThreadedTwin.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-ft-twin.json",
+  "why": "the twin ends with 0.4 GB of scratch, too little for a second wheel copy"
+ },
+ {
+  "id": "rocm-stack.torch-logged-stream-not-returned",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "| Tee-Object -FilePath $log | Out-Host",
+  "replace": "| Tee-Object -FilePath $log",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmSourceBuild.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-mutation.json",
+  "why": "a build stream in the pipeline turned the venv path into an array and failed the rocm torch build venv phase"
+ },
+ {
+  "id": "rocm-stack.torch-build-venv-cmake-unpinned",
+  "target": "windows/scripts/build/Build-TorchRocmFromSource.ps1",
+  "find": "-r requirements-build.txt build cmake==$(\"$CmakeVersion\".Trim())\"",
+  "replace": "-r requirements-build.txt build\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torch.RocmSourceBuild.Tests.ps1 -ResultFile logs/code-quality/torch-rocm-mutation.json",
+  "why": "an unpinned build venv took CMake 4.5.1, which refuses torch 2.15's GNU-frontend HIP beside clang-cl"
+ }
+]

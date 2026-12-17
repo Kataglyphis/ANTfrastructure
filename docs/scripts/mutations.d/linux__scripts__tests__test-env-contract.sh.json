@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.runtime-sdk-rendered-knob-collection",
+  "target": "linux/scripts/tests/test-env-contract.sh",
+  "find": "| tr -d ' ' | sort -u)",
+  "replace": "| tr -d ' ' | sort -u | grep -v '^DOC_ONLY_KNOB$')",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "knobs emitted through the catalog must enter the independent runtime consumption verdict"
+ },
+ {
+  "id": "lib.runtime-sdk-catalog-is-not-consumption",
+  "target": "linux/scripts/tests/test-env-contract.sh",
+  "find": "runtime_shared_usage_env_overrides|runtime_usage_row|runtime_usage_description",
+  "replace": "runtime_shared_usage_env_overrides|runtime_usage_row",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "documentation catalog references must not count as genuine runtime knob use"
+ },
+ {
+  "id": "lib.runtime-sdk-sdk-is-not-runtime-consumption",
+  "target": "linux/scripts/tests/test-env-contract.sh",
+  "find": "  cat \"${SCRIPTS}/lib-runtime-wheels.sh\"",
+  "replace": "  cat \"${SCRIPTS}/lib-runtime-wheels.sh\"\n  cat \"${SCRIPTS}/build-sdk-artifacts.sh\" 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "SDK-only use must not rescue an unconsumed runtime override"
+ }
+]

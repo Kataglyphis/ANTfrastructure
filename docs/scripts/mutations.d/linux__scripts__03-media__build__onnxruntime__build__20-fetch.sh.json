@@ -1,0 +1,82 @@
+[
+ {
+  "id": "lib.onnx-fetch-existing-checkout",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "if [ -d \"$directory\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-onnx-fetch-receipts.sh",
+  "why": "existing source trees must not be cloned over and only GenAI reports that it already exists"
+ },
+ {
+  "id": "lib.onnx-fetch-optional-genai",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "if [[ \"${BUILD_GENAI}\" == \"true\" ]]; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-onnx-fetch-receipts.sh",
+  "why": "disabled GenAI must not clone, synchronize or update a checkout"
+ },
+ {
+  "id": "lib.onnx-fetch-ort-sync-advisory",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "retry 3 10 \"ONNX Runtime submodule sync\" git submodule sync --recursive || true",
+  "replace": "retry 3 10 \"ONNX Runtime submodule sync\" git submodule sync --recursive",
+  "test": "bash linux/scripts/tests/test-onnx-fetch-receipts.sh",
+  "why": "an ORT sync failure must not abort its required submodule update"
+ },
+ {
+  "id": "lib.onnx-fetch-genai-sync-advisory",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "  git submodule sync --recursive || true",
+  "replace": "  git submodule sync --recursive",
+  "test": "bash linux/scripts/tests/test-onnx-fetch-receipts.sh",
+  "why": "GenAI sync failure remains advisory independently of ORT retry behavior"
+ },
+ {
+  "id": "lib.onnx-fetch-genai-update-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "  git submodule update --init --recursive",
+  "replace": "  git submodule update --init --recursive || true",
+  "test": "bash linux/scripts/tests/test-onnx-fetch-receipts.sh",
+  "why": "a failed required GenAI submodule update must stop before returning to ORT"
+ },
+ {
+  "id": "lib.onnx-fetch-return-to-ort",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "  cd \"${ORT_SRC_DIR}\"\nfi",
+  "replace": "  :\nfi",
+  "test": "bash linux/scripts/tests/test-onnx-fetch-receipts.sh",
+  "why": "post-GenAI requirements must execute from the ORT checkout"
+ },
+ {
+  "id": "lib.onnx-fetch-clone-failure-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "|| err \"$label source fetch failed\"",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-onnx-fetch-receipts.sh",
+  "why": "a failed source fetch must stop before any checkout-specific operation runs"
+ },
+ {
+  "id": "lib.onnx-fetch-helper-source",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "source \"${SCRIPT_DIR}/lib/source-fetch.sh\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ort-source-fetch.sh -k wiring",
+  "why": "the Media fetch must use the verified source helper"
+ },
+ {
+  "id": "lib.onnx-fetch-extensions-pinned",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "onnxruntime-extensions - \"${_genai_extensions_url}\" \"$(genai_extensions_src_dir)\"",
+  "replace": "onnxruntime-extensions - \"${_genai_extensions_url}\" \"/tmp/elsewhere\"",
+  "test": "bash linux/scripts/tests/test-ort-source-fetch.sh -k wiring",
+  "why": "GenAI's extensions dependency is fetched where 60-build-genai.sh points FetchContent"
+ },
+ {
+  "id": "lib.onnx-fetch-emsdk-verified-install",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/20-fetch.sh",
+  "find": "ort_emsdk_install \"${EMSDK_DIR}\" || err",
+  "replace": "(cd \"${EMSDK_DIR}\" && ./emsdk install latest) || err",
+  "test": "bash linux/scripts/tests/test-emsdk-pin.sh",
+  "why": "the fetch step installs emsdk only through the verified installer"
+ }
+]

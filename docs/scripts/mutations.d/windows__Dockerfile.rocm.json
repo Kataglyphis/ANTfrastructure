@@ -1,0 +1,18 @@
+[
+ {
+  "id": "rocm-stack.windows-tarball-in-scratch",
+  "target": "windows/Dockerfile.rocm",
+  "find": "-InstallDir 'C:\\TheRock\\build' -TarballCacheDir 'C:\\rocm-tarball-cache'",
+  "replace": "-InstallDir 'C:\\TheRock\\build'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.TarballCache.Tests.ps1",
+  "why": "the 5.2 GB tarball beside its 15.2 GB tree overflows the 20 GB RUN scratch"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-sdk-arg-drifts",
+  "target": "windows/Dockerfile.rocm",
+  "find": "ARG ROCM_GFX_TARGETS=\"gfx1200;gfx1201;gfx1036\"",
+  "replace": "ARG ROCM_GFX_TARGETS=\"gfx1200;gfx1201\"",
+  "test": "bash linux/scripts/tests/test-rocm-gfx-targets-parity.sh",
+  "why": "the rocm sdk layer's coverage gate must default to the pinned targets"
+ }
+]

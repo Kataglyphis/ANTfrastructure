@@ -1,0 +1,26 @@
+[
+ {
+  "id": "runtime-gates.preflight-simulate-fails",
+  "target": "linux/scripts/06-packaging/package-apt-plan.sh",
+  "find": "\"${rc}\" \"${lines}\" >&2\n    return 1",
+  "replace": "\"${rc}\" \"${lines}\" >&2\n    return 0",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "a simulate that apt rejects must fail the plan"
+ },
+ {
+  "id": "runtime-gates.preflight-names-depends",
+  "target": "linux/scripts/06-packaging/package-apt-plan.sh",
+  "find": "-e ': (Pre)?Depends:' ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "apt's Depends line is what names the skew; the refusal must print it"
+ },
+ {
+  "id": "runtime-gates.preflight-no-recommends",
+  "target": "linux/scripts/06-packaging/package-apt-plan.sh",
+  "find": "install --simulate --no-install-recommends",
+  "replace": "install --simulate",
+  "test": "bash linux/scripts/tests/test-runtime-input-preflight.sh",
+  "why": "the plan must resolve the same set the package stage installs, without recommends"
+ }
+]

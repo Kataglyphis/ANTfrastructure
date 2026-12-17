@@ -1,0 +1,82 @@
+[
+ {
+  "id": "workflow-lint.sha-pin-checker",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "    \"sha-pin\": check_sha_pin,\n",
+  "replace": "    \"sha-pin\": lambda rel, doc: [],\n",
+  "test": "bash linux/scripts/tests/test-workflow-sha-pin.sh",
+  "why": "an armed sha-pin that grades nothing lets actions/checkout@v7 through"
+ },
+ {
+  "id": "workflow-lint.sha-pin-census-exempt",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "if check not in live and check not in CENSUS_EXEMPT and check != PARSE",
+  "replace": "if check not in live and check != PARSE",
+  "test": "bash linux/scripts/tests/test-workflow-sha-pin.sh",
+  "why": "without the exemption every consumer that never armed sha-pin turns red for want of a census row"
+ },
+ {
+  "id": "workflow-lint.sha-pin-full-sha",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "SHA_REF = re.compile(r\"^[^@\\s]+@[0-9a-f]{40}$\")",
+  "replace": "SHA_REF = re.compile(r\"^[^@\\s]+@[0-9a-f]{7,40}$\")",
+  "test": "bash linux/scripts/tests/test-workflow-sha-pin.sh",
+  "why": "an abbreviated SHA can collide with a later commit, so only the full 40 hex digits pin"
+ },
+ {
+  "id": "workflow-lint.sha-pin-composite",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "WORKFLOW_ONLY = frozenset({\"job-timeout\", \"permissions\", \"run-filter\", \"push-scope\", \"concurrency\"})",
+  "replace": "WORKFLOW_ONLY = frozenset({\"job-timeout\", \"permissions\", \"run-filter\", \"push-scope\", \"concurrency\", \"sha-pin\"})",
+  "test": "bash linux/scripts/tests/test-workflow-sha-pin.sh",
+  "why": "the hub's composite actions run inside every consumer job, so their uses: lines need the same pin"
+ },
+ {
+  "id": "workflow-lint.run-filter-plus-repeats",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "            out[-1] = f\"(?:{out[-1]}){ch}\"\n",
+  "replace": "            out.append(re.escape(ch))\n",
+  "test": "bash linux/scripts/tests/test-workflow-run-filters.sh",
+  "why": "GitHub reads '+' as a repeat, so a lint that took it literally passed filters that never trigger"
+ },
+ {
+  "id": "workflow-lint.run-filter-class-grammar",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "_FILTER_CLASS = re.compile(r\"\\[([A-Za-z0-9-]+)\\]\")",
+  "replace": "_FILTER_CLASS = re.compile(r\"\\[([^\\]]+)\\]\")",
+  "test": "bash linux/scripts/tests/test-workflow-run-filters.sh",
+  "why": "a '[ci <lane>]' filter is invalid on GitHub and starts a phantom run on every completed workflow"
+ },
+ {
+  "id": "workflow-lint.run-filter-must-match",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "        if not any(regex.fullmatch(name) for name in WORKFLOW_NAMES):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-workflow-run-filters.sh",
+  "why": "a filter that matches no workflow name never triggers, and the retry it guards silently never ran"
+ },
+ {
+  "id": "workflow-lint.push-scope-checker",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "    \"push-scope\": check_push_scope,\n",
+  "replace": "    \"push-scope\": lambda rel, doc: [],\n",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "an unfiltered push runs every feature-branch commit twice beside its pull request"
+ },
+ {
+  "id": "workflow-lint.concurrency-checker",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "    \"concurrency\": check_concurrency,\n",
+  "replace": "    \"concurrency\": lambda rel, doc: [],\n",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a superseded run without a group keeps a runner the saturated account queue needs"
+ },
+ {
+  "id": "workflow-lint.tier-checks-always-armed",
+  "target": "linux/scripts/verify_workflow_conventions.py",
+  "find": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\", \"push-scope\", \"concurrency\"})",
+  "replace": "ALWAYS_ARMED = frozenset({\"runner-ban\", \"run-filter\"})",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "the two checks have no census, so unarmed they would report and pass for ever"
+ }
+]

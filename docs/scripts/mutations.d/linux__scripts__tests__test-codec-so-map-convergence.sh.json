@@ -1,0 +1,10 @@
+[
+ {
+  "id": "gate-fixture.codec-map-difference-direction",
+  "target": "linux/scripts/tests/test-codec-so-map-convergence.sh",
+  "find": "LC_ALL=C comm -23 \\",
+  "replace": "LC_ALL=C comm -13 \\",
+  "test": "bash linux/scripts/tests/test-codec-so-map-convergence.sh",
+  "why": "Both codec ratchets depend on selecting left-only members, including empty inputs."
+ }
+]

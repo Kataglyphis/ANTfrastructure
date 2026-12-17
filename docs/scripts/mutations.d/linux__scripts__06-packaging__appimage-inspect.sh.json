@@ -1,0 +1,18 @@
+[
+ {
+  "id": "packaging.appimage-inspect-refuses-absolute-symlink",
+  "target": "linux/scripts/06-packaging/appimage-inspect.sh",
+  "find": "      /*) printf 'REFUSE absolute symlink: %s -> %s\\n' \"${name}\" \"${target}\"; bad=1; continue ;;",
+  "replace": "      /*) continue ;;",
+  "test": "bash linux/scripts/tests/test-appimage-inspect.sh",
+  "why": "an absolute symlink in an extracted payload points at the host"
+ },
+ {
+  "id": "packaging.appimage-inspect-refuses-dot-components",
+  "target": "linux/scripts/06-packaging/appimage-inspect.sh",
+  "find": "      */../*|*/./*) printf 'REFUSE path with a dot component: %s\\n' \"${name}\"; bad=1; continue ;;",
+  "replace": "      */../*|*/./*) ;;",
+  "test": "bash linux/scripts/tests/test-appimage-inspect.sh",
+  "why": "a .. component writes outside the extraction directory"
+ }
+]

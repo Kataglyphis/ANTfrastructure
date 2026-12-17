@@ -71,6 +71,15 @@ the command fail before any `--apply` write. Injected fixture reports and
 preset are included alongside the built-in managers. An explicit `--managers`
 still means exactly the requested set.
 
+## Submodule digests move in one daily pull request
+
+The shared preset groups the submodule digests of a repository. Every `third_party/*` gitlink
+but the hub pin joins one group. The App opens that group before 6 am, so a repository gets one
+such pull request a day. The hub pin is matched by its URL and stays out of the group. It keeps its
+own pull request, which merges itself on a green tier 1. A submodule outside `third_party/` keeps
+one pull request each. `test-renovate-submodule-group.sh` applies the preset's rules to sample
+digests.
+
 Each section below moved to a topic page. Its heading stays here as a pointer, so every link to it still resolves.
 
 ## Shared driver helpers

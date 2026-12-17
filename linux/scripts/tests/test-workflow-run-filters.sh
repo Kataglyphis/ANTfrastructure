@@ -3,26 +3,14 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
-_PY="${PREFLIGHT_PYTHON:-python3}"
+source "${TESTS_DIR}/workflow-conventions-fixture.sh"
 # _findings <workflow_run filter, YAML-quoted>: the run-filter findings for a tree with a "Linux x64 · build + test" lane.
 _findings() {
-  local d; d="$(t_mktemp -d)"
-  mkdir -p "${d}/.github/workflows"
+  local d
+  d="$(wc_tree ANTfrastructure "$(printf 'name: retry\non:\n  workflow_run:\n    workflows:\n      - %s\n    types: [completed]' "$1")")"
   printf 'name: Linux x64 · build + test\non: push\n' > "${d}/.github/workflows/lane.yml"
   printf 'on: push\n' > "${d}/.github/workflows/unnamed.yml"
-  printf 'name: retry\non:\n  workflow_run:\n    workflows:\n      - %s\n    types: [completed]\n' "$1" \
-    > "${d}/.github/workflows/retry.yml"
-  PYTHONPATH="${TESTS_DIR}/.." "${_PY}" - "${d}" <<'PY'
-import sys
-from pathlib import Path
-
-import verify_workflow_conventions as v
-
-root = Path(sys.argv[1])
-for rel, check, detail, _num, why in v.collect(root, v.yaml_files(root)):
-    if check == "run-filter":
-        print(why)
-PY
+  wc_findings run-filter "${d}" | cut -f3
 }
 
 t_case "an escaped plus matches the lane's literal name"

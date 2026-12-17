@@ -8,11 +8,15 @@ import datetime
 import hashlib
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 from proof_commands import command_bytes
 from proof_commands import command_text as run
 from proof_profiles import TARGETED_STATUSES
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import load_source
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--source', required=True, type=Path)
@@ -37,7 +41,7 @@ assert not temporary.exists() and all(not (p / '.git').exists() for p in [tempor
 temporary.mkdir(mode=0o700)
 out.mkdir()
 paths = set(run(['git', '-C', str(source), 'diff', '--cached', '--name-only']).splitlines())
-registry = json.loads((source / 'docs/scripts/mutations.json').read_text())
+registry = load_source(str(source))
 selected = [entry for entry in registry if entry['target'] in paths]
 assert selected
 command = ['systemd-run', '--user', '--no-block', '--expand-environment=no', f'--unit={args.unit}']

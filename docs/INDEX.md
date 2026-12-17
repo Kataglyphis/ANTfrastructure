@@ -100,6 +100,8 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Lanes: BuildKit, nerdctl, isolation, local tags, resuming | [`windows-build-lanes.md`](windows-build-lanes.md) |
 | The component matrix, build commands and prerequisites | [`windows-build-matrix.md`](windows-build-matrix.md) |
 | The scripts, the pin suite, the structural test helpers | [`windows-script-reference.md`](windows-script-reference.md) |
+| The diagnostic probes under `windows/scripts/diagnostics/` | [`windows-diagnostic-probes.md`](windows-diagnostic-probes.md) |
+| clang-cl, lld-link and LLVM assemblers for every Windows build; the Rich-header smoke gate | [`windows-clang-cl.md`](windows-clang-cl.md) |
 | Patch policy, ONNX Runtime sources, smoke tests | [`windows-sources-and-smoke.md`](windows-sources-and-smoke.md) |
 | CPU and memory envelope, sccache levels, Bazel's cache, GPU in containers | [`windows-build-resources.md`](windows-build-resources.md) |
 | Bind mount versus tar-pipe, Dev Drive filters, data-root, the hosted-runner prologue | [`windows-container-build-performance.md`](windows-container-build-performance.md) |
@@ -135,6 +137,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Branches, CI rounds, releases, `release-publish.yml` | [`branch-and-release-strategy.md`](branch-and-release-strategy.md) |
 | Version numbers, tags, release titles, the latest-release badge | [`versioning.md`](versioning.md) |
 | Which lanes run when, per repository | [`ci-build-triggers.md`](ci-build-triggers.md) |
+| Signed local proof receipts that stand in for a pull request's preflight and mutation jobs | [`proof-receipts.md`](proof-receipts.md) |
 | Reading pipeline status with `gh`; the `develop-red` issues | [`github-cli-pipeline-monitoring.md`](github-cli-pipeline-monitoring.md) |
 | Hub references in consumer workflows, the `@develop` exemption | [`consumer-workflow-refs.md`](consumer-workflow-refs.md) |
 | Who calls which hub entry point | [`consumer-inventory.md`](consumer-inventory.md) |
@@ -152,7 +155,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Line endings: the `crlf-blobs` commit gate, LF agent clones on Windows | [`line-endings.md`](line-endings.md) |
 | Which gate has a test, a mutation or neither | [`code-quality-gates.md`](code-quality-gates.md) |
 | The mutation gate | [`mutation-gate.md`](mutation-gate.md) |
-| Merging parallel branches: the append-only merge driver, the merge-commit totals check | [`parallel-branch-merges.md`](parallel-branch-merges.md) |
+| Merging parallel branches: the append-only merge driver | [`parallel-branch-merges.md`](parallel-branch-merges.md) |
 | The mutation gate's Windows lane and its marker gate, `pester-lane` | [`mutation-gate-windows-lane.md`](mutation-gate-windows-lane.md) |
 | Code size, comment size, complexity, dead functions | [`size-and-complexity-gates.md`](size-and-complexity-gates.md) |
 | README length and badges, doc prose, doc links, AGENTS drift, doc dupes against the hub | [`readme-and-docs-gates.md`](readme-and-docs-gates.md) |

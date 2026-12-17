@@ -1,0 +1,26 @@
+[
+ {
+  "id": "chrome-emulator.wrapper-no-sandbox",
+  "target": "linux/scripts/06-packaging/install-chrome-for-testing.sh",
+  "find": "--no-sandbox --no-zygote",
+  "replace": "--no-zygote",
+  "test": "bash linux/scripts/tests/test-chrome-and-emulator.sh",
+  "why": "a container gives uid 1001 neither a setuid helper nor user namespaces, so Chrome's sandbox cannot start"
+ },
+ {
+  "id": "chrome-emulator.wrapper-no-zygote",
+  "target": "linux/scripts/06-packaging/install-chrome-for-testing.sh",
+  "find": "--no-sandbox --no-zygote --disable-dev-shm-usage",
+  "replace": "--no-sandbox --disable-dev-shm-usage",
+  "test": "bash linux/scripts/tests/test-chrome-and-emulator.sh",
+  "why": "under qemu-user the zygote's children die with SIGTRAP, so an emulated arm64 package build renders nothing"
+ },
+ {
+  "id": "chrome-emulator.cft-headless-check",
+  "target": "linux/scripts/06-packaging/install-chrome-for-testing.sh",
+  "find": "case \"${dom}\" in *cft-42*) ;;",
+  "replace": "case \"${dom}\" in *) ;;",
+  "test": "bash linux/scripts/tests/test-chrome-and-emulator.sh",
+  "why": "a browser that starts but renders nothing would ship as a working CHROME_EXECUTABLE"
+ }
+]

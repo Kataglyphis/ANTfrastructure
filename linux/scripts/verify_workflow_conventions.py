@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2025 Kataglyphis
 # SPDX-License-Identifier: MIT
-"""Six fleet workflow conventions (runner-ban, job-timeout, permissions, artifact-error, sha-pin, run-filter), asserted.
+"""Eight fleet workflow conventions (the CHECKS below), asserted; push-scope and concurrency live in workflow_trigger_checks.py.
 
 Usage: verify_workflow_conventions.py [<consumer root>]; see docs/gate-history.md#six-fleet-workflow-conventions-workflow-lint
 Not covered: what a pinned SHA contains, actions fetched inside run: blocks, and container image digests.
@@ -17,16 +17,21 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Never, TypeAlias
 
+from workflow_trigger_checks import check_concurrency, check_push_scope
+
 HERE = Path(__file__).resolve().parent
 HUB_ROOT = HERE.parent.parent
 ALLOW = HERE / "workflow-conventions.allow"
 CONSUMERS = HUB_ROOT / ".github" / "consumers.json"
 
-CHECKS = ("runner-ban", "job-timeout", "permissions", "artifact-error", "sha-pin", "run-filter")
+CHECKS = ("runner-ban", "job-timeout", "permissions", "artifact-error", "sha-pin", "run-filter", "push-scope",
+          "concurrency")
 # Pseudo-check for an unreadable file: never ramped, counted or excused, since nothing graded it.
 PARSE = "parse"
-# Armed with no knob: the runner ban was measured clean, and a run filter that matches nothing silently never triggers.
-ALWAYS_ARMED = frozenset({"runner-ban", "run-filter"})
+# Armed with no knob: measured clean, or a silent never-trigger, or (push-scope, concurrency) a held runner slot.
+ALWAYS_ARMED = frozenset({"runner-ban", "run-filter", "push-scope", "concurrency"})
+# Checks that grade triggers and jobs, which a composite action has none of.
+WORKFLOW_ONLY = frozenset({"job-timeout", "permissions", "run-filter", "push-scope", "concurrency"})
 # Advisory without a census row: armed only by the repositories measured clean of it.
 CENSUS_EXEMPT = frozenset({"sha-pin"})
 ARM_ENV = "WORKFLOW_CONVENTIONS_GATE"
@@ -321,9 +326,6 @@ def line_of(node: YamlNode, key: str, default: int = 0) -> int:
     return default
 
 
-# The five checks
-
-
 def _label_values(val: YamlNode) -> list[str]:
     """Literal strings in a runner value: a scalar, a sequence, or the `{group:, labels:}` mapping form."""
     if isinstance(val, str):
@@ -512,10 +514,9 @@ CHECKERS: dict[str, Callable[[str, YamlDocument], list[Finding]]] = {
     "artifact-error": check_artifact_error,
     "sha-pin": check_sha_pin,
     "run-filter": check_run_filter,
+    "push-scope": check_push_scope,
+    "concurrency": check_concurrency,
 }
-
-
-# The EXCUSED-with-reason table and the census ratchet
 
 
 def _allow_fail(path: Path, num: int, msg: str) -> Never:
@@ -657,12 +658,12 @@ def collect(root: Path, files: list[Path]) -> list[Finding]:
         except ParseError as exc:
             findings.append((rel, PARSE, "-", 0,
                              (f"cannot be read by this gate ({exc}), so NONE of the "
-                              "six conventions was graded over it")))
+                              "eight conventions was graded over it")))
             continue
         # A composite action has no jobs, permissions or triggers, so only the step-shaped checks apply.
         is_action = rel.startswith(".github/actions/")
         for name in CHECKS:
-            if is_action and name in ("job-timeout", "permissions", "run-filter"):
+            if is_action and name in WORKFLOW_ONLY:
                 continue
             findings.extend(CHECKERS[name](rel, doc))
     return findings

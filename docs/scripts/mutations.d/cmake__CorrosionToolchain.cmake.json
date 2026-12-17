@@ -1,0 +1,10 @@
+[
+ {
+  "id": "cmake-corrosion.windows-links-synchronization",
+  "target": "cmake/CorrosionToolchain.cmake",
+  "find": "                dbghelp\n                synchronization)",
+  "replace": "                dbghelp)",
+  "test": "bash linux/scripts/tests/test-corrosion-toolchain.sh",
+  "why": "Rust 1.100's std imports WaitOnAddress and WakeByAddress* from synchronization.lib, so a Windows C++ consumer of a Rust staticlib fails to link without it"
+ }
+]

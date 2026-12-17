@@ -1,0 +1,6 @@
+# Selected source -> image path; this is a staging plan, not build or runtime acceptance.
+01-core/downloads.sh|01-core/downloads.sh
+01-core/load-versions-env.sh|01-core/load-versions-env.sh
+01-core/platform.sh|01-core/platform.sh
+01-core/tool-pins.env|01-core/tool-pins.env
+01-core/versions.env|01-core/versions.env

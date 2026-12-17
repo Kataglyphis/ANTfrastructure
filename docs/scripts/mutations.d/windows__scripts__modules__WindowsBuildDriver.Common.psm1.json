@@ -1,0 +1,98 @@
+[
+ {
+  "id": "lib.trt-ep-driver-forward",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "'ORT_TENSORRT_EP_GSL_SHA256', 'ORT_TENSORRT_EP_FLATBUFFERS_VERSION'",
+  "replace": "'ORT_TENSORRT_EP_FLATBUFFERS_VERSION'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "the stage would take the Dockerfile default and a versions.env bump would never reach it"
+ },
+ {
+  "id": "windows-lane.ort-source-driver-pin",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "'ONNXRUNTIME_VERSION', 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT', 'ONNXRUNTIME_GENAI_VERSION'",
+  "replace": "'ONNXRUNTIME_VERSION', 'ONNXRUNTIME_GENAI_VERSION'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The driver must forward the core source pin."
+ },
+ {
+  "id": "windows-lane.ort-source-merge-scope",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "'NV_CODEC_HEADERS_REF', 'CUDA_ARCHITECTURES', 'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT'",
+  "replace": "'NV_CODEC_HEADERS_REF', 'CUDA_ARCHITECTURES'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "A core compile-only source pin must not pollute the merge cache key."
+ },
+ {
+  "id": "windows-lane.qnn-source-driver-pin",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "'ORT_QNN_EP_VERSION', 'ORT_QNN_EP_SOURCE_SHA256', 'ORT_QNN_EP_CORE_COMMIT', 'ORT_TENSORRT_EP_COMMIT'",
+  "replace": "'ORT_QNN_EP_VERSION', 'ORT_QNN_EP_SOURCE_SHA256', 'ORT_TENSORRT_EP_COMMIT'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The media-core driver forwards the separate header commit."
+ },
+ {
+  "id": "windows-lane.qnn-source-merge-scope",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "'ORT_QNN_EP_VERSION', 'ORT_QNN_EP_SOURCE_SHA256', 'ORT_QNN_EP_CORE_COMMIT', # media-core: the QNN plugin EP fork",
+  "replace": "'ORT_QNN_EP_VERSION', 'ORT_QNN_EP_SOURCE_SHA256', # media-core: the QNN plugin EP fork",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The compile-only QNN header pin must not pollute the media merge key."
+ },
+ {
+  "id": "windows-lane.genai-source-branch-forwarding",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "'ONNXRUNTIME_GENAI_VERSION', 'ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT', 'OPENCV_VERSION'",
+  "replace": "'ONNXRUNTIME_GENAI_VERSION', 'OPENCV_VERSION'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The compiling branch must forward the configured exact GenAI pin."
+ },
+ {
+  "id": "windows-lane.genai-source-merge-exclusion",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT', 'ONNXRUNTIME_GENAI_WINDOWS_SOURCE_COMMIT',",
+  "replace": "'ONNXRUNTIME_WINDOWS_SOURCE_COMMIT',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtQnnEp.Source.Tests.ps1",
+  "why": "The source-only pin must not pollute the merge cache key."
+ },
+ {
+  "id": "windows-lane.ffmpeg-pin-not-forwarded",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "'FFMPEG_VERSION', 'FFMPEG_SHA256', 'PYAV_VERSION',",
+  "replace": "'FFMPEG_VERSION', 'PYAV_VERSION',",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildDriver.MediaLane.Tests.ps1 -ResultFile logs/code-quality/ffmpeg-pin-forward-mutation.json",
+  "why": "an unforwarded pin falls back to the script default, which a versions.env bump never moves"
+ },
+ {
+  "id": "lib.ort-dnnl-pin-forward",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "        # The oneDNN the amd64 DNNL EP clones, checked in the ORT RUN.\n        'ORT_DNNL_WINDOWS_VERSION', 'ORT_DNNL_WINDOWS_COMMIT',\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1",
+  "why": "the driver would build the ORT stage without the oneDNN pin"
+ },
+ {
+  "id": "windows-lane.asset-mirror-off-ignored",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "$on = $Switch -notin '0', 'off', 'false', 'no' -and $File",
+  "replace": "$on = $File",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "KATAGLYPHIS_ASSET_MIRROR=off still hands the build the mirror"
+ },
+ {
+  "id": "sccache.s3-no-enforce-secret",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "'SCCACHE_REGION', 'SCCACHE_S3_USE_SSL')",
+  "replace": "'SCCACHE_REGION', 'SCCACHE_S3_USE_SSL', 'KATAGLYPHIS_SCCACHE_S3_ENFORCE')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildDriver.SccacheLevels.Tests.ps1 -ResultFile logs/code-quality/sccache-levels-mutation.json",
+  "why": "a name back in the secret list would hand the retired knob to every RUN"
+ },
+ {
+  "id": "windows-lane.base-disk-floor",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "'Dockerfile\\.base$'         { return 130 }",
+  "replace": "'Dockerfile\\.base$'         { return 40 }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildDriver.HostGates.Tests.ps1 -ResultFile logs/test-results/host-gates-base-floor-mutation.json",
+  "why": "a cold Dockerfile.base drains about 115 GB, and the 40 GB default let it start and fail its export"
+ }
+]

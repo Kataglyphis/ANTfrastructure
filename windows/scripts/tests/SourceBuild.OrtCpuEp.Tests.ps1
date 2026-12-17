@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 # Fixture trees cover the XNNPACK/DNNL args, the configure, staging and wheel gates and the smoke probe text; ORT's oneDNN build and a real session are proven only by a chain run.
 
-Import-TestRepoModule -Name 'WindowsSourceBuild.Common', 'WindowsNativeProvenance.Common'
+Import-TestRepoModule -Name 'WindowsSourceBuild.Common', 'WindowsNativeProvenance.Common', 'WindowsTargetArch.Common'
 Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsOrtDmlCheck.Common.psm1') -Force -DisableNameChecking
 $script:OrtScript = 'windows\scripts\build\Build-OnnxFromSource.ps1'
 $script:CpuEpFunction = @('Get-OrtCacheValueFinding', 'Get-OrtCpuEpArgs', 'Get-OrtCpuEpConfigureFinding', 'Get-OrtDnnlNoticeTitle', 'Get-OrtDnnlSource',
@@ -16,9 +16,10 @@ function New-OrtDnnlTestBuild {
     $src = Join-Path $build 'dnnl\src\dnnl\src'
     Write-TestFileTree -Root $Dir -Files @{
         'build/dnnl/src/dnnl/src/LICENSE' = 'Apache License 2.0'; 'build/dnnl/src/dnnl/src/THIRD-PARTY-PROGRAMS' = 'Xbyak BSD-3-Clause'
-        'build/dnnl/install/bin/dnnl.dll' = 'dnnl bytes'; 'build/dnnl/install/share/doc/dnnl/THIRD-PARTY-PROGRAMS' = 'install copy'
+        'build/dnnl/install/share/doc/dnnl/THIRD-PARTY-PROGRAMS' = 'install copy'
         'build/onnxruntime/ThirdPartyNotices.txt' = "_____`n`nORT's own`n"; 'ort/bin/onnxruntime.dll' = 'core'; 'ort/bin/onnxruntime_providers_dnnl.dll' = 'provider'
     }
+    New-TestStubPeFile -Path (Join-Path $build 'dnnl\install\bin\dnnl.dll')
     $null = & git init -q $src 2>&1
     $null = & git -C $src add LICENSE THIRD-PARTY-PROGRAMS 2>&1
     $null = & git -C $src -c user.email=t@example.invalid -c user.name=t commit -q -m init 2>&1
@@ -27,6 +28,13 @@ function New-OrtDnnlTestBuild {
     # Pin is what this checkout satisfies: its tag and its HEAD.
     $pin = [pscustomobject]@{ Version = 'v3.0.1'; Commit = "$(& git -C $src rev-parse HEAD)".Trim() }
     return [pscustomobject]@{ Build = $build; Src = $src; Ort = (Join-Path $Dir 'ort'); Pin = $pin }
+}
+
+# A refused oneDNN fails with -Pattern and leaves no dnnl.dll beside onnxruntime.dll.
+function Assert-OrtDnnlRefused {
+    param([Parameter(Mandatory)]$Tree, [Parameter(Mandatory)]$Pin, [Parameter(Mandatory)][string]$Because, [Parameter(Mandatory)][string]$Pattern)
+    Assert-Throws { Install-OrtDnnlRuntime -BuildDir $Tree.Build -OrtInstallDir $Tree.Ort -Pin $Pin } $Because -MessagePattern $Pattern
+    Assert-False (Test-Path -LiteralPath (Join-Path $Tree.Ort 'bin\dnnl.dll')) "$Because stages nothing"
 }
 
 Describe 'Build-OnnxFromSource.ps1 CPU EPs (XNNPACK, DNNL)' {
@@ -49,7 +57,7 @@ Describe 'Build-OnnxFromSource.ps1 CPU EPs (XNNPACK, DNNL)' {
         Invoke-InTestDir { param($dir)
             $t = New-OrtDnnlTestBuild -Dir $dir
             Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $t.Pin | Out-Null
-            Assert-Equal 'dnnl bytes' ([IO.File]::ReadAllText((Join-Path $t.Ort 'bin\dnnl.dll'))) 'the install''s dnnl.dll'
+            Assert-Equal (Get-FileHash -LiteralPath (Join-Path $t.Build 'dnnl\install\bin\dnnl.dll')).Hash (Get-FileHash -LiteralPath (Join-Path $t.Ort 'bin\dnnl.dll')).Hash 'the install''s dnnl.dll'
             Assert-Equal 'Xbyak BSD-3-Clause' ([IO.File]::ReadAllText((Join-Path $t.Ort 'licenses\onednn\THIRD-PARTY-PROGRAMS'))) 'the checkout''s texts, not the install copy'
             Assert-NativeProvenanceManifest -Path (Join-Path $t.Ort 'provenance\onednn.json') -Root $t.Ort -RequiredFile 'bin\dnnl.dll'
             $manifest = Get-Content -Raw -LiteralPath (Join-Path $t.Ort 'provenance\onednn.json') | ConvertFrom-Json
@@ -65,7 +73,7 @@ Describe 'Build-OnnxFromSource.ps1 CPU EPs (XNNPACK, DNNL)' {
         }
     }
 
-    It 'refuses a missing provider, a missing or doubled dnnl.dll and an unreadable checkout (mutation)' {
+    It 'refuses a missing provider, a missing, doubled or link.exe-linked dnnl.dll and an unreadable checkout (mutation)' {
         Invoke-InTestDir { param($dir)
             $t = New-OrtDnnlTestBuild -Dir $dir
             Remove-Item -LiteralPath (Join-Path $t.Ort 'bin\onnxruntime_providers_dnnl.dll')
@@ -75,6 +83,8 @@ Describe 'Build-OnnxFromSource.ps1 CPU EPs (XNNPACK, DNNL)' {
             Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $t.Pin } 'two dnnl.dll' -MessagePattern 'expected one dnnl\.dll .* found 2'
             Remove-Item -LiteralPath (Join-Path $t.Build 'dnnl\install') -Recurse
             Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $t.Pin } 'no dnnl.dll' -MessagePattern 'found 0'
+            New-TestStubPeFile -Path (Join-Path $t.Build 'dnnl\install\bin\dnnl.dll') -Rich
+            Assert-OrtDnnlRefused -Tree $t -Pin $t.Pin -Because 'link.exe linked dnnl.dll' -Pattern "DNNL EP: MSVC's linker built dnnl\.dll"
             Remove-Item -LiteralPath (Join-Path $t.Src '.git') -Recurse -Force
             Assert-Throws { Get-OrtDnnlSource -DnnlRoot (Join-Path $t.Build 'dnnl') } 'no clone' -MessagePattern 'expected one oneDNN checkout .* found 0'
         }
@@ -92,8 +102,7 @@ Describe 'Build-OnnxFromSource.ps1 CPU EPs (XNNPACK, DNNL)' {
         Invoke-InTestDir { param($dir)
             $t = New-OrtDnnlTestBuild -Dir $dir
             $other = [pscustomobject]@{ Version = $t.Pin.Version; Commit = '51f9bd790743e313bdecc767d8e6c5cc729e07ab' }
-            Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $other } 'other commit' -MessagePattern 'pins ORT_DNNL_WINDOWS_VERSION=v3\.0\.1 at ORT_DNNL_WINDOWS_COMMIT=51f9bd79'
-            Assert-False (Test-Path -LiteralPath (Join-Path $t.Ort 'bin\dnnl.dll')) 'nothing staged'
+            Assert-OrtDnnlRefused -Tree $t -Pin $other -Because 'other commit' -Pattern 'pins ORT_DNNL_WINDOWS_VERSION=v3\.0\.1 at ORT_DNNL_WINDOWS_COMMIT=51f9bd79'
             $retag = [pscustomobject]@{ Version = 'v3.0.2'; Commit = $t.Pin.Commit }
             Assert-Throws { Install-OrtDnnlRuntime -BuildDir $t.Build -OrtInstallDir $t.Ort -Pin $retag } 'other tag' -MessagePattern 'ORT built oneDNN v3\.0\.1'
         }

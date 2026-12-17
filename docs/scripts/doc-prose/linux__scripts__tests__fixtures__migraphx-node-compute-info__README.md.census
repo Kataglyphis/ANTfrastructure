@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+linux/scripts/tests/fixtures/migraphx-node-compute-info/README.md | avg-sentence | 18.2
+linux/scripts/tests/fixtures/migraphx-node-compute-info/README.md | long-share | 0.0
+linux/scripts/tests/fixtures/migraphx-node-compute-info/README.md | ids-per-k | 0.0
+linux/scripts/tests/fixtures/migraphx-node-compute-info/README.md | bold-per-k | 0.0

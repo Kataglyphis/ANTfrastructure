@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/windows-clang-cl-sanitizers.md | avg-sentence | 20.4
+docs/windows-clang-cl-sanitizers.md | long-share | 16.7
+docs/windows-clang-cl-sanitizers.md | ids-per-k | 2.0
+docs/windows-clang-cl-sanitizers.md | bold-per-k | 6.0

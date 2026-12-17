@@ -1,0 +1,66 @@
+[
+ {
+  "id": "lib.chain-stage-fixture-preserves-no-export",
+  "target": "linux/scripts/tests/test-chain-lifecycle.sh",
+  "find": "t_assert_eq \"0\" \"$(grep -c -e 'CROSS_NO_LOCAL_CACHE_EXPORT' \"${workdir}/sg.txt\" || true)\" \"${1:-}\"",
+  "replace": "t_assert_eq \"1\" \"$(grep -c -e 'CROSS_NO_LOCAL_CACHE_EXPORT' \"${workdir}/sg.txt\" || true)\" \"${1:-}\"",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "both rescue levers must retain cache exports after recovering disk space"
+ },
+ {
+  "id": "lib.lifecycle-fixture-sibling-reaped",
+  "target": "linux/scripts/tests/test-chain-lifecycle.sh",
+  "find": "t_stop_children \"${_sib_pid}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "The independent fixture stop must reap its live sibling before clearing ownership; EXIT still cleans up a failed proof."
+ },
+ {
+  "id": "lib.lifecycle-retention-fixture-isolated",
+  "target": "linux/scripts/tests/test-chain-lifecycle.sh",
+  "find": "  LOG_DIR=\"${workdir}/$1\"",
+  "replace": "  LOG_DIR=\"${workdir}/ret-collapsed\"",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "Independent retention cases require distinct archive roots while keeping every explicit path expectation."
+ },
+ {
+  "id": "lib.lifecycle-fixture-retention-budget",
+  "target": "linux/scripts/tests/test-chain-lifecycle.sh",
+  "find": "  CROSS_LOG_ARCHIVE_KEEP=\"$1\"",
+  "replace": "  CROSS_LOG_ARCHIVE_KEEP=99",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "Every shared fixture applies its requested retention budget rather than a stale or fixed keep count."
+ },
+ {
+  "id": "lib.lifecycle-fixture-retention-order",
+  "target": "linux/scripts/tests/test-chain-lifecycle.sh",
+  "find": "_prune_archive_with_keep() {\n  CROSS_LOG_ARCHIVE_KEEP=\"$1\"\n  _chain_prune_archived_logs\n}",
+  "replace": "_prune_archive_with_keep() {\n  _chain_prune_archived_logs\n  CROSS_LOG_ARCHIVE_KEEP=\"$1\"\n}",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "The requested fixture budget is visible before the real prune runs, and its failure status remains observable."
+ },
+ {
+  "id": "lib.lifecycle-fixture-retention-execution",
+  "target": "linux/scripts/tests/test-chain-lifecycle.sh",
+  "find": "_prune_archive_with_keep() {\n  CROSS_LOG_ARCHIVE_KEEP=\"$1\"\n  _chain_prune_archived_logs\n}",
+  "replace": "_prune_archive_with_keep() {\n  CROSS_LOG_ARCHIVE_KEEP=\"$1\"\n  :\n}",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "Shared fixture setup executes the production prune; configuring a budget alone cannot satisfy archive assertions."
+ },
+ {
+  "id": "disk-guard.lifecycle-fixture-buildkit-prune-disabled",
+  "target": "linux/scripts/tests/test-chain-lifecycle.sh",
+  "find": "export CROSS_BUILDKIT_PRUNE=0 CROSS_IMAGE_PRUNE=0",
+  "replace": "export CROSS_BUILDKIT_PRUNE=1 CROSS_IMAGE_PRUNE=0",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle-engine-isolation.sh",
+  "why": "a low-disk lifecycle fixture must not inherit permission to prune the host BuildKit store before its recovery doubles are installed"
+ },
+ {
+  "id": "disk-guard.lifecycle-fixture-image-prune-disabled",
+  "target": "linux/scripts/tests/test-chain-lifecycle.sh",
+  "find": "export CROSS_BUILDKIT_PRUNE=0 CROSS_IMAGE_PRUNE=0",
+  "replace": "export CROSS_BUILDKIT_PRUNE=0 CROSS_IMAGE_PRUNE=1",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle-engine-isolation.sh",
+  "why": "disabling only BuildKit still leaves the lifecycle fixture able to prune or retire real images through the image-store fallback"
+ }
+]

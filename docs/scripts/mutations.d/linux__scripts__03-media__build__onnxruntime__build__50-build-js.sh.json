@@ -1,0 +1,42 @@
+[
+ {
+  "id": "ort-chain.web-retry",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh",
+  "find": "sleep 5; npm ci;",
+  "replace": "sleep 5; true;",
+  "test": "bash linux/scripts/tests/test-onnx-web-build.sh",
+  "why": "The one retry must actually invoke npm ci and succeed before continuing."
+ },
+ {
+  "id": "ort-chain.web-failed-lock-fatal",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh",
+  "find": "|| err \"npm ci failed twice in ${label} (lockfile-exact install is mandatory)\"",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-onnx-web-build.sh",
+  "why": "Two failed lockfile installs must stop the build in each package directory."
+ },
+ {
+  "id": "ort-chain.web-mjs-only",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh",
+  "find": "&& ! ls \"${directory}\"/*.mjs >/dev/null 2>&1",
+  "replace": "&& true",
+  "test": "bash linux/scripts/tests/test-onnx-web-build.sh",
+  "why": "An mjs-only bundle is valid even when no js files were produced."
+ },
+ {
+  "id": "ort-chain.web-source-artifacts",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh",
+  "find": "require_onnx_web_js \"${ORT_SRC_DIR}/js/web/dist\" \"No .js or .mjs files found in js/web/dist/ after build\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-onnx-web-build.sh",
+  "why": "Missing build artifacts must fail at the source verdict, before any success cleanup."
+ },
+ {
+  "id": "ort-chain.web-copied-artifacts",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh",
+  "find": "require_onnx_web_js \"${WASM_OUTPUT_DIR}\" \"JS artifacts copy failed: no .js/.mjs in ${WASM_OUTPUT_DIR} despite dist/ containing them\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-onnx-web-build.sh",
+  "why": "An unsuccessful copy must fail even after a successful build and source verdict."
+ }
+]
