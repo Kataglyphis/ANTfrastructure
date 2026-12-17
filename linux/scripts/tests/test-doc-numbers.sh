@@ -1,228 +1,84 @@
 #!/usr/bin/env bash
-# Quoted doc numbers are measured, never re-typed; --update rewrites them; see docs/code-quality-tooling.md#doc-numbers-are-derived
+# No page types a number a gate measures; tokens resolve, the docs build fills them, --update tokenizes. See docs/code-quality-tooling.md#doc-numbers-are-derived
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
 ROOT="$(cd "${TESTS_DIR}/../../.." && pwd)"
+PY="${PREFLIGHT_PYTHON:-python3}"
+TOOL="docs/scripts/doc_numbers.py"
 
-_mode=check
-[ "${1:-}" = "--update" ] && _mode=update
-
-_out="$(python3 - "${_mode}" "${ROOT}" <<'PY'
-import os
-import re
-import subprocess
-import sys
-
-sys.path.insert(0, os.path.join(sys.argv[2], "docs", "scripts"))
-from merge_append_only import TOTALS
-from mutation_manifest import load as load_manifest
-
-MANIFEST = "docs/scripts/mutations.d"
-HOOK = "linux/host-config/git-hooks/pre-commit"
-OWNER = "docs/code-quality-tooling.md"
-MUTATION_OWNER = "docs/mutation-gate.md"
-CENSUS_OWNER = "docs/size-and-complexity-gates.md"
-FAST_OWNER = "docs/gate-operations.md"
-MIRRORS = ("AGENTS.md", "docs/cross-build-verification.md")
-# The gate table moved from AGENTS.md to the owner page, so these two must state the count.
-FAST_PAGES = (FAST_OWNER, "docs/cross-build-verification.md")
-FAMILY = re.compile(r"(\d+)([^()\n\d]{0,60}?)\(`([a-z0-9][a-z0-9-]*)\.\*`\)")
-BARE = re.compile(r"all \d+ entries|still run all \d+")
-FAST = re.compile(r"the (\d+) (?:fast|cheap whole-tree) slugs")
-SPAN = re.compile(r"`_FAST_SLUGS` \(`:(\d+)-(\d+)`\)")
-CENSUS_GATE = "linux/scripts/verify_dead_functions.py"
-CENSUS_LINE = re.compile(r"(\d+) definition\(s\) their own file never names again; "
-                         r"(\d+) of those .*?; (\d+) share their name.*?, (\d+) of them "
-                         r"unlinked")
-CENSUS_KEYS = ("considered", "isolated", "masked", "unlinked")
-CENSUS = (("considered", re.compile(r"(\d+) definitions qualify")),
-          ("isolated", re.compile(r"\*\*(\d+)\*\* rows remain")),
-          ("masked", re.compile(r"reports \*\*(\d+)\*\* rows today")),
-          ("unlinked", re.compile(r"the arm reaches \*\*(\d+)\*\* of them today")),
-          ("isolated", re.compile(r"the reachability\s+tier reports (\d+)")))
-
-
-def read(root, rel):
-    with open(os.path.join(root, rel), encoding="utf-8") as fh:
-        return fh.read()
-
-
-def write(root, rel, text):
-    with open(os.path.join(root, rel), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
-
-
-def fast_slugs(root):
-    lines = read(root, HOOK).splitlines()
-    first = next(i for i, ln in enumerate(lines, 1) if ln.startswith("_FAST_SLUGS="))
-    last = first
-    while lines[last - 1].rstrip().endswith("\\"):
-        last += 1
-    body = "".join(ln.rstrip().rstrip("\\") for ln in lines[first - 1:last])
-    body = body.split("=", 1)[1].strip().strip('"')
-    return len([s for s in body.split(",") if s]), first, last
-
-
-def census(root):
-    """The three --census headline counts, read back through the gate's own CLI."""
-    out = subprocess.run([sys.executable, os.path.join(root, CENSUS_GATE), "--census"],
-                         capture_output=True, text=True, check=False).stdout
-    hit = CENSUS_LINE.search(out)
-    if not hit:
-        raise SystemExit(f"census: {CENSUS_GATE} --census printed no header line")
-    return dict(zip(CENSUS_KEYS, (int(g) for g in hit.groups())))
-
-
-def truth(root):
-    entries = load_manifest(os.path.join(root, MANIFEST))
-    fam = {}
-    for entry in entries:
-        key = entry["id"].split(".")[0]
-        fam[key] = fam.get(key, 0) + 1
-    count, first, last = fast_slugs(root)
-    return {"total": len(entries), "distinct": len({e["test"] for e in entries}),
-            "fam": fam, "fast": count, "span": (first, last), "census": census(root)}
-
-
-def check_totals(root, t, out):
-    hits = TOTALS.findall(read(root, MUTATION_OWNER))
-    if len(hits) != 1:
-        out.append(f"totals: {MUTATION_OWNER} must carry the authority line exactly once, found {len(hits)}")
-        return
-    got = (int(hits[0][0]), int(hits[0][1]))
-    if got != (t["total"], t["distinct"]):
-        out.append(f"totals: {MUTATION_OWNER} says {got}, the manifest has ({t['total']}, {t['distinct']})")
-
-
-def check_family(root, t, out):
-    for rel in (MUTATION_OWNER,) + MIRRORS:
-        for num, _mid, prefix in FAMILY.findall(read(root, rel)):
-            have = t["fam"].get(prefix)
-            if have is None:
-                out.append(f"family: {rel} quotes prefix {prefix}, which no id carries")
-            elif int(num) != have:
-                out.append(f"family: {rel} says {num} entries for {prefix}.*, manifest has {have}")
-
-
-def check_bare(root, _t, out):
-    for rel in MIRRORS:
-        for hit in BARE.findall(read(root, rel)):
-            out.append(f"bare-total: {rel} re-quotes the manifest total ({hit!r}); {MUTATION_OWNER} owns it")
-
-
-def check_fast(root, t, out):
-    for rel in (FAST_OWNER,) + MIRRORS:
-        hits = FAST.findall(read(root, rel))
-        if not hits and rel in FAST_PAGES:
-            out.append(f"fast-slugs: {rel} no longer states the hook's fast-slug count")
-        for num in hits:
-            if int(num) != t["fast"]:
-                out.append(f"fast-slugs: {rel} says {num}, the hook lists {t['fast']}")
-
-
-def check_span(root, t, out):
-    seen = 0
-    for rel in (FAST_OWNER,) + MIRRORS:
-        for first, last in SPAN.findall(read(root, rel)):
-            seen += 1
-            if (int(first), int(last)) != t["span"]:
-                out.append(f"fast-span: {rel} says :{first}-{last}, _FAST_SLUGS spans :{t['span'][0]}-{t['span'][1]}")
-    if not seen:
-        out.append("fast-span: no page quotes the _FAST_SLUGS line span any more")
-
-
-def check_census(root, t, out):
-    page = read(root, CENSUS_OWNER)
-    for key, rx in CENSUS:
-        hits = rx.findall(page)
-        if len(hits) != 1:
-            out.append(f"census: {CENSUS_OWNER} must quote the {key} count exactly once, found {len(hits)}")
-        elif int(hits[0]) != t["census"][key]:
-            out.append(f"census: {CENSUS_OWNER} says {hits[0]} for {key}, --census reports {t['census'][key]}")
-
-
-CHECKS = (check_totals, check_family, check_bare, check_fast, check_span, check_census)
-
-
-def rewrite(root, t):
-    done = []
-    for rel in (MUTATION_OWNER, FAST_OWNER, CENSUS_OWNER) + MIRRORS:
-        before = read(root, rel)
-        after = TOTALS.sub(lambda _m: f"**{t['total']} entries** over **{t['distinct']} distinct test commands**",
-                           before)
-        after = FAMILY.sub(lambda m: f"{t['fam'].get(m.group(3), int(m.group(1)))}{m.group(2)}(`{m.group(3)}.*`)",
-                           after)
-        after = FAST.sub(lambda m: m.group(0).replace(m.group(1), str(t["fast"]), 1), after)
-        after = SPAN.sub(f"`_FAST_SLUGS` (`:{t['span'][0]}-{t['span'][1]}`)", after)
-        for key, rx in CENSUS:
-            after = rx.sub(lambda m, k=key: m.group(0).replace(
-                m.group(1), str(t["census"][k]), 1), after)
-        if after != before:
-            write(root, rel, after)
-            done.append(f"updated: {rel}")
-    return done
-
-
-def main():
-    mode, root = sys.argv[1], sys.argv[2]
-    t = truth(root)
-    if mode == "update":
-        lines = rewrite(root, t)
-    else:
-        lines = []
-        for check in CHECKS:
-            check(root, t, lines)
-    print(f"derived: total={t['total']} distinct={t['distinct']} fast={t['fast']} "
-          f"span={t['span'][0]}-{t['span'][1]} census="
-          f"{'/'.join(str(t['census'][k]) for k in CENSUS_KEYS)}")
-    print("\n".join(lines))
-
-
-main()
-PY
-)" || _out="fatal: the derivation itself failed"
-
-if [ "${_mode}" = update ]; then
-  printf '%s\n' "${_out}"
-  exit 0
+if [ "${1:-}" = "--update" ]; then
+  exec "${PY}" "${ROOT}/${TOOL}" tokenize
 fi
 
-_kind() { printf '%s\n' "${_out}" | grep -e "^$1:" || true; }
+# _rig: a throwaway tree with the tool, three recipes, and a hook whose _FAST_SLUGS spans lines 3-4 and staged block 5-7.
+_rig() {
+  local d
+  d="$(mktemp -d)"
+  mkdir -p "${d}/docs/scripts/mutations.d" "${d}/linux/host-config/git-hooks"
+  cp "${ROOT}/docs/scripts/"{doc_numbers,mutation_manifest,strict_json}.py "${d}/docs/scripts/"
+  printf '%s\n' '[{"id":"fam.a","target":"a.sh","find":"x","replace":"y","test":"t1","why":"w"},' \
+    '{"id":"fam.b","target":"a.sh","find":"x","replace":"y","test":"t2","why":"w"},' \
+    '{"id":"other.c","target":"a.sh","find":"x","replace":"y","test":"t1","why":"w"}]' \
+    > "${d}/docs/scripts/mutations.d/a.sh.json"
+  printf '%s\n' '#!/usr/bin/env bash' '' '_FAST_SLUGS="one,two,\' 'three"' '_staged_sh="x"' 'if true; then :' 'fi' \
+    > "${d}/linux/host-config/git-hooks/pre-commit"
+  git -C "${d}" init -q
+  printf '%s' "${d}"
+}
+# _page <tree> <rel> <text>: write a tracked page.
+_page() { mkdir -p "$(dirname "$1/$2")"; printf '%s\n' "$3" > "$1/$2"; git -C "$1" add -A; }
+_tool() { local d="$1"; shift; "${PY}" "${d}/${TOOL}" --root "${d}" "$@" 2>&1; }
 
-t_case "the derivation ran and measured a non-empty manifest"
-t_assert_eq "" "$(_kind fatal)"
-t_assert_contains "${_out}" "derived: total="
-t_assert_fails bash -c 'printf "%s" "$1" | grep -q -e "total=0 "' _ "${_out}"
+t_case "the real tree types no measured number, and every token resolves"
+t_assert_ok "${PY}" "${ROOT}/${TOOL}" check
 
-t_case "the manifest totals in the owning page are the manifest's own"
-t_assert_eq "" "$(_kind totals)" "stale manifest totals"
+t_case "the docs build fills every token through the tool"
+t_assert_contains "$(cat "${ROOT}/docs/conf.py")" 'app.connect("source-read", fill)'
+t_assert_contains "$(cat "${ROOT}/docs/conf.py")" 'source[0] = render(source[0], values)'
 
-t_case "every per-family count matches the ids carrying that prefix"
-t_assert_eq "" "$(_kind family)" "stale per-family mutation count"
+t_case "a token renders as the tree's own measurement"
+d="$(_rig)"
+trap 'rm -rf "${d}"' EXIT
+_page "${d}" site/p.md '**{derived:mutation-total} entries** over **{derived:mutation-distinct} distinct test commands**, {derived:family:fam} (`fam.*`), the {derived:fast-slugs} fast slugs in `_FAST_SLUGS` (`{derived:fast-span}`), staged (`{derived:staged-shell-span}`).'
+t_assert_eq '**3 entries** over **2 distinct test commands**, 2 (`fam.*`), the 3 fast slugs in `_FAST_SLUGS` (`:3-4`), staged (`:5-7`).' \
+  "$(_tool "${d}" render site/p.md)"
+t_assert_ok "${PY}" "${d}/${TOOL}" --root "${d}" check
 
-t_case "only the owning page quotes a whole-manifest total"
-t_assert_eq "" "$(_kind bare-total)" "a second page re-quotes the manifest total"
+t_case "a typed total, family, fast-slug count, span or census figure fails and names its kind"
+for typed in '**3 entries** over **2 distinct test commands**' 'CI still run all 3 entries' '2 entries (`fam.*`)' 'the 3 fast slugs' \
+  '`_FAST_SLUGS` (`:3-4`)' 'staged `.sh` files (`:5-7`,' '7 definitions qualify' '**0** rows remain'; do
+  _page "${d}" site/p.md "Text ${typed} here."
+  t_assert_fails "${PY}" "${d}/${TOOL}" --root "${d}" check
+  t_assert_contains "$(_tool "${d}" check)" "types a"
+done
 
-t_case "a count binds to the marker it precedes, not to a number further left"
-# --update rewrites the match, so a gap spanning digits would overwrite an unrelated number.
-_fam="$(python3 - "${TESTS_DIR}/test-doc-numbers.sh" <<'FAM'
-import io, re, sys
-src = io.open(sys.argv[1], encoding="utf-8").read()
-pat = re.search(r'FAMILY = re\.compile\(r"(.*)"\)', src).group(1)
-print(re.compile(pat).findall("45 knobs re-homed and 9 entries (`env-knobs.*`) pin it"))
-FAM
-)"
-t_assert_contains "${_fam}" "'9'" "the adjacent count is the one that binds"
-t_assert_eq 0 "$(printf '%s' "${_fam}" | grep -c "'45'")" "the distant number is left alone"
+t_case "a backslash keeps a token literal, and the check leaves it alone"
+_page "${d}" site/p.md 'Write `\{derived:nonsense}` for it.'
+t_assert_eq 'Write `{derived:nonsense}` for it.' "$(_tool "${d}" render site/p.md)"
+t_assert_ok "${PY}" "${d}/${TOOL}" --root "${d}" check
 
-t_case "the hook's fast-slug count is quoted correctly"
-t_assert_eq "" "$(_kind fast-slugs)" "stale fast-slug count"
+t_case "a token naming no family, or no known number, fails"
+_page "${d}" site/p.md 'There are {derived:family:gone} of them.'
+t_assert_contains "$(_tool "${d}" check)" "names a family no recipe id carries"
+_page "${d}" site/p.md 'There are {derived:nonsense} of them.'
+t_assert_contains "$(_tool "${d}" check)" "unknown token {derived:nonsense}"
 
-t_case "the quoted _FAST_SLUGS line span is where the list really is"
-t_assert_eq "" "$(_kind fast-span)" "stale _FAST_SLUGS line span"
+t_case "records keep the numbers that were true when they were written"
+_page "${d}" site/p.md 'Plain.'
+_page "${d}" CHANGELOG.md 'Added 2 entries (`fam.*`).'
+_page "${d}" site/changelog-archive-2026-01-01.md 'Added 2 entries (`fam.*`).'
+t_assert_ok "${PY}" "${d}/${TOOL}" --root "${d}" check
 
-t_case "the dead-function census figures on the page are the census's own"
-t_assert_eq "" "$(_kind census)" "re-typed census prose is how it went wrong by 11 functions"
+t_case "a page named on the command line is checked alone"
+_page "${d}" site/q.md 'Added 2 entries (`fam.*`).'
+t_assert_ok "${PY}" "${d}/${TOOL}" --root "${d}" check site/p.md
+t_assert_fails "${PY}" "${d}/${TOOL}" --root "${d}" check site/q.md
+git -C "${d}" rm -q -f site/q.md
+
+t_case "--update turns a typed number into its token, and only the number"
+_page "${d}" site/p.md 'Of 45 knobs, 9 entries (`fam.*`) pin it; the 12 fast slugs.'
+_tool "${d}" tokenize >/dev/null
+t_assert_eq 'Of 45 knobs, {derived:family:fam} entries (`fam.*`) pin it; the {derived:fast-slugs} fast slugs.' "$(cat "${d}/site/p.md")"
 
 t_summary

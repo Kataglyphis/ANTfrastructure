@@ -215,7 +215,7 @@ mid-line would flag every message that merely mentions a log file.
 
 **Proof.** `tests/test-stdout-returns.sh`, over
 throwaway trees at the gate's own depth (it derives its root from `parents[2]`),
-plus 6 mutations (`stdout-returns.*`), every one proven to bite. The fifth,
+plus {derived:family:stdout-returns} mutations (`stdout-returns.*`), every one proven to bite. The fifth,
 `root-argument-is-the-tree`, came with `--root`. This was the
 first of the fourteen `gate-proofs.allow` slugs to be closed rather than
 re-frozen. The shape generalised to the tree-consistency checkers listed above,
@@ -342,7 +342,7 @@ gate with exit 2, naming the file, the line and the expected format.
 
 **Coverage.** `tests/test-shellcheck-warnings.sh`, over throwaway trees whose subjects provoke SC2034,
 SC2155 and a source-directive pair, plus stub binaries for the paths a real
-shellcheck cannot produce. There are 22 mutations (`shellcheck-warnings.*`), and every one
+shellcheck cannot produce. There are {derived:family:shellcheck-warnings} mutations (`shellcheck-warnings.*`), and every one
 is proven to bite. `tests/test-shellcheck-batching.sh` simulates Windows' process
 limit and proves each input is checked once and every batch's findings are merged.
 The suite's
