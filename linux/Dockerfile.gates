@@ -39,7 +39,7 @@ LABEL org.opencontainers.image.title="kataglyphis_beschleuniger gates" \
 # The gate build-addon-image.sh runs before it tags or pushes the gates target.
 FROM gates AS gates-smoke
 LABEL kataglyphis.step=gates-smoke
-RUN --mount=type=bind,source=linux/scripts/06-packaging/smoke-gates-image.sh,target=/tmp/smoke/smoke-gates-image.sh,ro \
+RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/smoke-gates-image.sh,target=/tmp/smoke/smoke-gates-image.sh,ro \
     --mount=type=bind,source=linux/scripts/06-packaging/smoke-rows.sh,target=/tmp/smoke/smoke-rows.sh,ro \
     --mount=type=bind,source=linux/scripts/01-core/load-versions-env.sh,target=/tmp/smoke/load-versions-env.sh,ro \
     --mount=type=bind,source=linux/scripts/01-core/tool-pins.env,target=/tmp/smoke/tool-pins.env,ro \
