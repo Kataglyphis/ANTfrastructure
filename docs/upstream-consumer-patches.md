@@ -32,7 +32,7 @@ the sweep could not tell.
 | 4a | cargokit | `compileSdk` minor version breaks the parse | OmniAccelerANT `gradle/plugin.gradle` | open | A | PR |
 | 4b | cargokit | default toolchain is rustup's active one | OmniAccelerANT `builder.dart`, `rustup.dart` | open | A | PR or issue |
 | 4c | cargokit | `CARGOKIT_PREBUILT_DIR` copies a prebuilt library | OmniAccelerANT `cmake/cargokit.cmake` | absent | B | feature request |
-| 4d | cargokit | `build_pod.sh` in POSIX `sh` | OmniAccelerANT `build_pod.sh` | open | A | small PR |
+| 4d | cargokit | `build_pod.sh` in POSIX `sh` | OmniAccelerANT `build_pod.sh` | open | C | keep; a lint finding |
 | 4e | cargokit | Gradle 9 `ExecOperations` and `buildDirectory` | OmniAccelerANT `gradle/plugin.gradle` | #11 | ✔ | re-sync the vendored copy |
 | 4f | cargokit | `windows-arm64` target | OmniAccelerANT `target.dart` | irondash #99 | ✔ | re-sync the vendored copy |
 | 4g | cargokit | release builds use `panic=unwind` | OmniAccelerANT `builder.dart` | — | C | keep |
@@ -93,7 +93,8 @@ code. The original irondash repository is archived; flutter_rust_bridge takes ca
   Upstream #9 resolves aliases but keeps that default.
 - 4c. `CARGOKIT_PREBUILT_DIR` copies a cross-built library instead of running cargo. It is CMake
   only, so a feature request needs Gradle and pod parity.
-- 4d. The podspec runs `build_pod.sh` with `sh`, and the script uses a bash array.
+- 4d. The podspec runs `build_pod.sh` with `sh`, and the script uses a bash array. On macOS `sh` is
+  Bash, and for us this was a lint finding, not an observed build break.
 - 4e and 4f are fixed upstream: re-sync the vendored copy, then re-apply 4a to 4d and 4g.
 - 4g. Release builds set `CARGO_PROFILE_RELEASE_PANIC=unwind`: family policy, which could become an
   option.
@@ -185,3 +186,23 @@ These were found and are not local changes to upstream code:
 - OmniAccelerANT's vendored gstwebrtc-api bundle is unchanged since it was added.
 - The C++ submodules of AccelerANTgine and BeschleunigerBallett point at official upstream URLs and
   have clean trees.
+
+## Verification
+
+The verification pass checked each row below against upstream's current code. [The verdicts](upstreamable-patches.md#verification-verdicts) are defined on the Linux page.
+
+| Row | Verdict | Why | Evidence |
+| --- | --- | --- | --- |
+| [1](#1-tract-guard-the-avx-512-vnni-block) | send | The AVX-512 VNNI block in `linalg/build.rs` still lacks the `!use_masm()` guard the BF16 block below it has, on `main` and v0.23.11. A one-line PR ends our re-vendoring. | [tract `build.rs:486`](https://github.com/sonos/tract/blob/af22eac/linalg/build.rs#L486) |
+| [3](#3-llguidance-replace-instant-with-web-time) | send | The `wasm` feature still depends on the unmaintained `instant` 0.1.13 (RUSTSEC-2024-0384) and uses only `Instant`; `web-time` is already in the lockfile. A small swap ends our shim crate. | [`Cargo.toml:28`](https://github.com/guidance-ai/llguidance/blob/4109929/parser/Cargo.toml#L28), [`lib.rs:84`](https://github.com/guidance-ai/llguidance/blob/4109929/parser/src/lib.rs#L84) |
+| [4a](#4-cargokit-the-vendored-flutter-rust-builder) | send | The fork still parses `compileSdkVersion` with `substring(8)`, which breaks on `android-37.0`. Other projects patch it locally; no PR exists, and the fork merges outside PRs. | [`plugin.gradle:170`](https://github.com/fzyzcjy/cargokit/blob/6f7144d192/gradle/plugin.gradle#L170), [dart-vodozemac#66](https://github.com/famedly/dart-vodozemac/issues/66) |
+| [4b](#4-cargokit-the-vendored-flutter-rust-builder) | send | Without the option the fork still uses `stable` and overrides `rust-toolchain.toml` and `RUSTUP_TOOLCHAIN`. A small PR fits the merged toolchain PR #9, at little gain to us. | [`builder.dart:147`](https://github.com/fzyzcjy/cargokit/blob/6f7144d192/build_tool/lib/src/builder.dart#L147), [cargokit#9](https://github.com/fzyzcjy/cargokit/pull/9) |
+| [4c](#4-cargokit-the-vendored-flutter-rust-builder) | skip | `CARGOKIT_PREBUILT_DIR` is a new feature for our cross build; upstream would want Gradle and Pod parity and already has URL-based precompiled binaries. | [`options.dart:114`](https://github.com/fzyzcjy/cargokit/blob/6f7144d192/build_tool/lib/src/options.dart#L114) |
+| [4d](#4-cargokit-the-vendored-flutter-rust-builder) | skip | Still `#!/bin/sh` with Bash arrays, but macOS `sh` is Bash. For us it was a lint finding, not an observed build break; low value. | [`build_pod.sh:1`](https://github.com/fzyzcjy/cargokit/blob/6f7144d192/build_pod.sh#L1) |
+| [6](#6-onnx-runtime-quantizer-tied-embedding) | skip | The GenAI builder now shares tied embeddings itself (int4). Our int8 rewrite after `quantize_dynamic` is a small stable special case, not worth a feature request. | [`base.py:1231`](https://github.com/microsoft/onnxruntime-genai/blob/271a99b/src/python/py/models/builders/base.py#L1231) |
+| [10](#10-nlohmannjson-gcc-tu-local-warnings) | unclear | Upstream fixed TU-local errors under GCC in PRs #5164 and #5797, and our submodule pin has both. A GCC build without the two waivers shows whether nlohmann or only Abseil still triggers it. | [json#5797](https://github.com/nlohmann/json/pull/5797), [json#5164](https://github.com/nlohmann/json/pull/5164) |
+| [11](#11-abseil-cpp-under-clang-cl-as-system) | unclear | No Abseil or LLVM issue, and the cause is unknown (maybe duplicate search paths, llvm#105738). Reduce it with `/external:I` and Abseil 20260817.0. | [llvm-project#105738](https://github.com/llvm/llvm-project/issues/105738) |
+| [13](#13-fmt-in-spdlog-gcc-lto-stringop-overflow) | skip | The warning comes from `memcpy` in `write2digits` under GCC LTO; fmt has called such reports GCC false positives (#3838, #4125), and LTO off costs us nothing. | [fmt#4125](https://github.com/fmtlib/fmt/issues/4125), [fmt#3838](https://github.com/fmtlib/fmt/issues/3838) |
+| [14](#14-esp-who-example-rewrites) | fixed | esp-who `master` pins BSP 6.0.0 in its lockfiles and updated `sdkconfig.bsp` in the same commit. Our pin is older, so raise `ESP_WHO_COMMIT` instead of rewriting; not built. | [esp-who commit](https://github.com/espressif/esp-who/commit/fd4566e26f) |
+| [15b](#15-geniex-benchmark-workarounds) | fixed | GenieX honours explicitly set sampler values, temperature 0 included, since PR #1693, in v0.12.0. Drop the `top_k` 1 workaround after a re-probe on v0.13.0. | [GenieX#1693](https://github.com/qualcomm/GenieX/pull/1693), [`geniex.h:541`](https://github.com/qualcomm/GenieX/blob/dbdbc43/sdk/include/geniex.h#L541), [`chat_test.go:300`](https://github.com/qualcomm/GenieX/blob/dbdbc43/cli/server/handler/chat_test.go#L300) |
+| [15c](#15-geniex-benchmark-workarounds) | unclear | The llama.cpp half is fixed by PR #1567 from v0.10.0; the QAIRT half is unproven, and #1708 shows open prefix-cache drift. Re-probe both lanes on v0.13.0 without the spacer. | [GenieX#1567](https://github.com/qualcomm/GenieX/pull/1567), [GenieX#1554](https://github.com/qualcomm/GenieX/issues/1554), [GenieX#1708](https://github.com/qualcomm/GenieX/issues/1708) |

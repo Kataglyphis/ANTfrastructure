@@ -76,6 +76,9 @@ Signed-off-by: Jonas Heinle <jonasheinle@googlemail.com>
 
 ## Submission steps
 
+The same patch is already on `gcc-patches@` with no replies. Reply on that thread with our numbers;
+do not send a second patch.
+
 1. **Bugzilla**: comment on PR100017/PR101060 (or file a new PR) noting `src/c++23`
    never received the `-nostdinc++` fix, with a minimal Canadian-cross repro
    (`--build=x86_64-linux-gnu --host=aarch64-linux-gnu --target=aarch64-linux-gnu`,
