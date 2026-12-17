@@ -5,8 +5,8 @@
 .github/actions/README.md | ids-per-k | 2.3
 .github/actions/README.md | bold-per-k | 3.3
 .github/actions/README.md | words | 4889
-AGENTS.md | avg-sentence | 13.6
-AGENTS.md | long-share | 1.1
+AGENTS.md | avg-sentence | 13.5
+AGENTS.md | long-share | 1.0
 AGENTS.md | ids-per-k | 0.0
 AGENTS.md | bold-per-k | 0.0
 README.md | avg-sentence | 12.4
@@ -67,10 +67,10 @@ docs/build-watch-list.md | avg-sentence | 17.6
 docs/build-watch-list.md | long-share | 7.9
 docs/build-watch-list.md | ids-per-k | 9.0
 docs/build-watch-list.md | bold-per-k | 17.0
-docs/ci-build-triggers.md | avg-sentence | 13.0
-docs/ci-build-triggers.md | long-share | 1.2
-docs/ci-build-triggers.md | ids-per-k | 2.7
-docs/ci-build-triggers.md | bold-per-k | 2.7
+docs/ci-build-triggers.md | avg-sentence | 12.9
+docs/ci-build-triggers.md | long-share | 1.1
+docs/ci-build-triggers.md | ids-per-k | 2.6
+docs/ci-build-triggers.md | bold-per-k | 2.6
 docs/code-quality-tooling.md | avg-sentence | 11.6
 docs/code-quality-tooling.md | long-share | 5.8
 docs/code-quality-tooling.md | ids-per-k | 2.0
