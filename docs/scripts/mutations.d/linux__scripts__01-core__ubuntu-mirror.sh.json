@@ -1,0 +1,58 @@
+[
+ {
+  "id": "cross-build.arch-table-knows-ports",
+  "target": "linux/scripts/01-core/ubuntu-mirror.sh",
+  "find": "    amd64|i386|386) return 1 ;;\n    \"\") return 1 ;;\n    *) return 0 ;;",
+  "replace": "    *) return 1 ;;",
+  "test": "bash linux/scripts/tests/test-cross-apt.sh",
+  "why": "AS1: every non-x86 Ubuntu arch lives on ports.ubuntu.com; answering 'archive' for arm64 routes the HOST stanza at a URL that 404s binary-arm64, and apt cannot skip a wrongly-routed arch because the Release file advertises all seven"
+ },
+ {
+  "id": "lib.ubuntu-mirror-source-files-nullglob-enable",
+  "target": "linux/scripts/01-core/ubuntu-mirror.sh",
+  "find": "  shopt -s nullglob\n  _umsf_output=(",
+  "replace": "  _umsf_output=(",
+  "test": "bash linux/scripts/tests/test-ubuntu-mirror-source-files.sh",
+  "why": "Missing glob groups must disappear rather than become literal filenames."
+ },
+ {
+  "id": "lib.ubuntu-mirror-source-files-nullglob-clear",
+  "target": "linux/scripts/01-core/ubuntu-mirror.sh",
+  "find": "  shopt -u nullglob\n}\n\nubuntu_archive_regex",
+  "replace": "  :\n}\n\nubuntu_archive_regex",
+  "test": "bash linux/scripts/tests/test-ubuntu-mirror-source-files.sh",
+  "why": "Enumeration must clear nullglob even when it was enabled by the caller."
+ },
+ {
+  "id": "lib.ubuntu-mirror-source-files-literal-main",
+  "target": "linux/scripts/01-core/ubuntu-mirror.sh",
+  "find": "    \"${_umsf_root%/}/etc/apt/sources.list\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ubuntu-mirror-source-files.sh",
+  "why": "The literal main source path remains in the result even when missing."
+ },
+ {
+  "id": "lib.ubuntu-mirror-source-files-group-order",
+  "target": "linux/scripts/01-core/ubuntu-mirror.sh",
+  "find": "    \"${_umsf_root%/}/etc/apt/sources.list.d/\"*.list\n    \"${_umsf_root%/}/etc/apt/sources.list.d/\"*.sources",
+  "replace": "    \"${_umsf_root%/}/etc/apt/sources.list.d/\"*.sources\n    \"${_umsf_root%/}/etc/apt/sources.list.d/\"*.list",
+  "test": "bash linux/scripts/tests/test-ubuntu-mirror-source-files.sh",
+  "why": "List files precede deb822 source files independently of filename sorting."
+ },
+ {
+  "id": "lib.ubuntu-mirror-source-files-quoted-root",
+  "target": "linux/scripts/01-core/ubuntu-mirror.sh",
+  "find": "    \"${_umsf_root%/}/etc/apt/sources.list.d/\"*.list",
+  "replace": "    ${_umsf_root%/}/etc/apt/sources.list.d/*.list",
+  "test": "bash linux/scripts/tests/test-ubuntu-mirror-source-files.sh",
+  "why": "A root containing spaces must remain one path."
+ },
+ {
+  "id": "lib.apt-update-retry-retries",
+  "target": "linux/scripts/01-core/ubuntu-mirror.sh",
+  "find": "    [ \"${rc}\" -ne 0 ] || return 0\n",
+  "replace": "    return \"${rc}\"\n",
+  "test": "bash linux/scripts/tests/test-apt-update-retry.sh",
+  "why": "a mirror mid-sync fails apt-get update for minutes; one attempt kills a stage hours in"
+ }
+]

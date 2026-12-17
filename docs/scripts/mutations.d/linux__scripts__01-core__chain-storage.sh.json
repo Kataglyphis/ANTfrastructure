@@ -1,0 +1,114 @@
+[
+ {
+  "id": "disk-guard.stage-images-first",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  _disk_guard_image_store_fallback \"${bc_dir}\" \"${threshold}\" \"$(_disk_guard_stage_tags \"${completed_stage}\" 1)\" 0\n  free_gb=\"$(_disk_guard_free_gb \"${bc_dir}\")\"\n  [ -n \"${free_gb}\" ] || return 1\n  if [ \"${free_gb}\" -lt \"${threshold}\" ]; then\n    _chain_evict_slugs \"${bc_dir}\" protected _chain_bc_free_gb _chain_num_below \"${threshold}\" free_gb\n    [ -n \"${free_gb}\" ] || return 1\n  fi\n",
+  "replace": "  _chain_evict_slugs \"${bc_dir}\" protected _chain_bc_free_gb _chain_num_below \"${threshold}\" free_gb\n  [ -n \"${free_gb}\" ] || return 1\n  _disk_guard_image_store_fallback \"${bc_dir}\" \"${threshold}\" \"$(_disk_guard_stage_tags \"${completed_stage}\" 1)\" 0\n  free_gb=\"$(_disk_guard_free_gb \"${bc_dir}\")\"\n  [ -n \"${free_gb}\" ] || return 1\n",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "the between-stage guard spends the free image lever before the export eviction"
+ },
+ {
+  "id": "disk-guard.stage-guard-unwired",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "        _disk_guard_buildkit_fallback \"${bc_dir}\" \"${threshold}\"\n        free_gb=\"$(_disk_guard_free_gb \"${bc_dir}\")\"\n",
+  "replace": "        :\n",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "CROSS_NO_LOCAL_CACHE_EXPORT=1 costs every remaining stage its cache export; the store is the last thing to try before paying that"
+ },
+ {
+  "id": "disk-guard.stage-guard-recheck",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "      if [ -z \"${free_gb}\" ] || [ \"${free_gb}\" -lt \"${threshold}\" ]; then\n        log \"[disk-guard] still",
+  "replace": "      if [ \"${free_gb}\" -lt \"${threshold}\" ] || true; then\n        log \"[disk-guard] still",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "a store that DID rescue the stage must keep the cache exports on; re-reading free space and then ignoring it makes the reclaim pointless"
+ },
+ {
+  "id": "disk-guard.stage-guard-episode",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  _disk_guard_reclaim_begin\n  # Images first: the arch loop",
+  "replace": "  # Images first: the arch loop",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "same latch, other gate: after the first between-stage prune every later stage would log `already pruned once here` and reclaim nothing"
+ },
+ {
+  "id": "chain-status.image-lever-wired-between-stages",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  _disk_guard_image_store_fallback \"${bc_dir}\" \"${threshold}\" \"$(_disk_guard_stage_tags \"${completed_stage}\" 1)\" 0\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "the between-stage guard is one of the two places nothing is in flight; unwired, the chain gives up on cache exports with the image store untouched"
+ },
+ {
+  "id": "chain-status.image-lever-protects-the-completed-stage",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "\"$(_disk_guard_stage_tags \"${completed_stage}\" 1)\" 0\n",
+  "replace": "\"$(_disk_guard_stage_tags \"${completed_stage}\" 0)\" 0\n",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "the stage just completed is the NEXT stage's parent; dropping it from the protected set is how a local OCI handoff loses the image it is about to read"
+ },
+ {
+  "id": "disk-guard.force-bypass-before-trim",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "if [ \"${FORCE_LOW_DISK:-0}\" = \"1\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "forced admission must return before removing cache exports"
+ },
+ {
+  "id": "disk-guard.runtime-start-counts-the-lane-once",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  if [ \"${FROM_STAGE}\" = runtime ]; then printf '%s' \"$(_chain_runtime_lane_need_gb)\"; return 0; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a --from-stage runtime run warned of 535 GB for a 415 GB lane"
+ },
+ {
+  "id": "disk-guard.preflight-reclaims-when-short",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  if [ \"${free_gb}\" -lt \"${combined}\" ] && _chain_preflight_reclaim \"${free_gb}\" \"${combined}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a chain short of disk stops instead of freeing what it may"
+ },
+ {
+  "id": "disk-guard.preflight-reclaim-honours-forced-low-disk",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": " || [ \"${FORCE_LOW_DISK:-0}\" = 1 ]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "FORCE_LOW_DISK means continue on the warm caches, which a reclaim would cool"
+ },
+ {
+  "id": "disk-guard.preflight-reclaim-dry-run",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  if is_dry_run; then\n    log \"  [DRY RUN] would run reclaim-build-space.sh",
+  "replace": "  if false; then\n    log \"  [DRY RUN] would run reclaim-build-space.sh",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a dry-run chain must not delete anything"
+ },
+ {
+  "id": "disk-guard.preflight-reclaim-failure-warns",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "    warn \"reclaim-build-space.sh failed (rc=${rc}); the preflight judges the disk as it is\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-storage-sdk-refactors.sh",
+  "why": "a broken reclaim must be visible, not swallowed by the preflight that follows"
+ },
+ {
+  "id": "disk-guard.pre-stage-gate-refuses",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  warn \"[disk-guard] ${stage} would run out of disk: ${free_gb}G free after reclaiming, ~${need}G needed. Reclaim between runs (reclaim-build-space.sh) or set FORCE_LOW_DISK=1.\"\n  return 1\n",
+  "replace": "  warn \"[disk-guard] ${stage} would run out of disk: ${free_gb}G free after reclaiming, ~${need}G needed. Reclaim between runs (reclaim-build-space.sh) or set FORCE_LOW_DISK=1.\"\n  return 0\n",
+  "test": "bash linux/scripts/tests/test-chain-stage-disk-gate.sh",
+  "why": "a stage whose measured peak does not fit must not start"
+ },
+ {
+  "id": "lib.chain-disk-check-verdict",
+  "target": "linux/scripts/01-core/chain-storage.sh",
+  "find": "  [ \"${free:-0}\" -ge \"${need}\" ] || return 3",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "a disk check that cannot say no lets an upload hold the disk the next build needs"
+ }
+]

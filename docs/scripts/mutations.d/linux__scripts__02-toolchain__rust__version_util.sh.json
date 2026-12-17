@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.numeric-rust-four-part-policy",
+  "target": "linux/scripts/02-toolchain/rust/version_util.sh",
+  "find": "    if ! version_has_numeric_parts \"$version\" 4; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-numeric-version-policy.sh",
+  "why": "Rust normalizes three-part versions then still validates four parts before choosing its historical fallback."
+ },
+ {
+  "id": "lib.numeric-rust-export-guard",
+  "target": "linux/scripts/02-toolchain/rust/version_util.sh",
+  "find": "declare -F version_has_numeric_parts >/dev/null || err 'Required version_has_numeric_parts missing from load-versions-env.sh.'",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-numeric-version-imports.sh",
+  "why": "The Rust utility must diagnose a missing numeric API instead of silently printing its normal invalid-input fallback."
+ },
+ {
+  "id": "lib.numeric-rust-source-status",
+  "target": "linux/scripts/02-toolchain/rust/version_util.sh",
+  "find": "if [ \"$_rust_version_loader_status\" -ne 0 ]; then exit \"$_rust_version_loader_status\"; fi",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-numeric-version-imports.sh",
+  "why": "A failed Rust version-module source must remain failed even if it defined the requested predicate before returning."
+ }
+]

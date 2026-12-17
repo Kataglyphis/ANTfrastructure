@@ -1,0 +1,82 @@
+[
+ {
+  "id": "lib.mgx-backend-build-prefix-raw",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-backend.sh",
+  "find": "python3 \"${SCRIPT_DIR}/stage-backend-install.py\" check-prefix --prefix \"${MIGRAPHX_SOURCE_PREFIX}\"",
+  "replace": "python3 \"${SCRIPT_DIR}/stage-backend-install.py\" check-prefix --prefix \"${MIGRAPHX_SOURCE_PREFIX}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendLifecycleTests.test_prefix_prepare_jobs_build_install_and_stage_failures_remain_raw",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-build-raw",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-backend.sh",
+  "find": "cmake --build \"${work}/build\" --parallel \"${jobs}\"",
+  "replace": "cmake --build \"${work}/build\" --parallel \"${jobs}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendLifecycleTests.test_prefix_prepare_jobs_build_install_and_stage_failures_remain_raw",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-install-raw",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-backend.sh",
+  "find": "cmake --install \"${work}/build\"",
+  "replace": "cmake --install \"${work}/build\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendLifecycleTests.test_prefix_prepare_jobs_build_install_and_stage_failures_remain_raw",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-source-stability",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-backend.sh",
+  "find": "sha256sum --check \"${work}/source-inputs.sha256\"",
+  "replace": ": \"${work}/source-inputs.sha256\"",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendLifecycleTests.test_missing_cache_original_notice_or_changed_inputs_cannot_pass",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-stage-raw",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-backend.sh",
+  "find": "--source-sha256 \"${MIGRAPHX_WINDOWS_SOURCE_SHA256}\" --patch \"${patch_file}\" --python-patch \"${python_patch_file}\"",
+  "replace": "--source-sha256 \"${MIGRAPHX_WINDOWS_SOURCE_SHA256}\" --patch \"${patch_file}\" --python-patch \"${python_patch_file}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendLifecycleTests.test_prefix_prepare_jobs_build_install_and_stage_failures_remain_raw",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-cache-required",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-backend.sh",
+  "find": "[[ -n \"${CMAKE_COMPILER_CACHE_PIN:-}\" ]]",
+  "replace": "true",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendLifecycleTests.test_missing_cache_original_notice_or_changed_inputs_cannot_pass",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-source-notice-census",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-backend.sh",
+  "find": "sha256sum \"${work}/source/LICENSE\" >> \"${work}/source-inputs.sha256\"",
+  "replace": ": \"${work}/source/LICENSE\"",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendLifecycleTests.test_missing_cache_original_notice_or_changed_inputs_cannot_pass",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-backend-build-memory-job-cap",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-backend.sh",
+  "find": "jobs=\"$(compute_cpp_heavy_jobs \"${JOBS:-}\")\"",
+  "replace": "jobs=\"${JOBS:-}\"",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendLifecycleTests.test_same_shell_preparation_jobs_install_and_notice_stage_arguments",
+  "why": "Installed output, original bytes and explicit provenance must fail independently; fixture libraries do not establish a real backend or complete licence review."
+ },
+ {
+  "id": "lib.mgx-pybind-notice-caller-pin",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-backend.sh",
+  "find": "--pybind-version \"${PY_PYBIND11_VERSION:?missing selected pybind11 pin}\"",
+  "replace": "--pybind-version 3.0.0",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendLifecycleTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ },
+ {
+  "id": "lib.mgx-backend-automatic-heavy-jobs",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-backend.sh",
+  "find": "compute_cpp_heavy_jobs \"${JOBS:-}\"",
+  "replace": "compute_cpp_heavy_jobs \"${JOBS:-2}\"",
+  "test": "bash linux/scripts/tests/test-migraphx-backend-build.sh",
+  "why": "An unset request must reach the unchanged memory-capped automatic policy; explicit requests remain capped."
+ }
+]

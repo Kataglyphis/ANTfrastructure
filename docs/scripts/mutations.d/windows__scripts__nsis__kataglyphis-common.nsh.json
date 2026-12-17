@@ -1,0 +1,10 @@
+[
+ {
+  "id": "windows-lane.nsis-refusal-nonzero",
+  "target": "windows/scripts/nsis/kataglyphis-common.nsh",
+  "find": "  SetErrorLevel 2\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.Common.Tests.ps1",
+  "why": "a silent install that refuses the wrong architecture or a present MSI must exit nonzero, or the caller reads success"
+ }
+]

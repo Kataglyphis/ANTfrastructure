@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/build-parallelism-memory-tuning.md | avg-sentence | 19.1
+docs/build-parallelism-memory-tuning.md | long-share | 17.3
+docs/build-parallelism-memory-tuning.md | ids-per-k | 3.7
+docs/build-parallelism-memory-tuning.md | bold-per-k | 27.8
+docs/build-parallelism-memory-tuning.md | words | 3694

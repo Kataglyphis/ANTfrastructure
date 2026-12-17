@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.cpack-nsis-path-check-limit",
+  "target": "cmake/CPackNsisPathCheck.cmake",
+  "find": "GREATER_EQUAL 260",
+  "replace": "GREATER_EQUAL 261",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "a path of exactly 260 characters passes the check and fails makensis"
+ },
+ {
+  "id": "lib.cpack-nsis-path-check-nsis-only",
+  "target": "cmake/CPackNsisPathCheck.cmake",
+  "find": "if(NOT\n   CPACK_GENERATOR\n   STREQUAL\n   \"NSIS\")\n  return()\nendif()\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "the long-path refusal stops the ZIP and WiX packages too"
+ }
+]

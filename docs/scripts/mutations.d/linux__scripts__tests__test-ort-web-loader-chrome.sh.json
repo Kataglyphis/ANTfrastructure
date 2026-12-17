@@ -1,0 +1,10 @@
+[
+ {
+  "id": "docs-site.loader-suite-needs-webgpu-marker",
+  "target": "linux/scripts/tests/test-ort-web-loader-chrome.sh",
+  "find": "# mutation-gate: needs a WebGPU adapter\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-mutation-push.sh",
+  "why": "the loader's jspi and asyncify cases need a real adapter; unmarked, a push on a host without one goes red"
+ }
+]

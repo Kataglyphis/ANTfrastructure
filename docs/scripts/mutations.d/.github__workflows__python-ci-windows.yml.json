@@ -1,0 +1,122 @@
+[
+ {
+  "id": "windows-lane.powershell-lint-defaults-off",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "which is what lint-path is.\n        required: false\n        type: boolean\n        default: false",
+  "replace": "which is what lint-path is.\n        required: false\n        type: boolean\n        default: true",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "an input that defaults ON makes every caller that predates it suddenly run a Windows lint job"
+ },
+ {
+  "id": "windows-lane.arm64-tests-defaults-off",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "existing callers are unchanged.\n        required: false\n        type: boolean\n        default: false",
+  "replace": "existing callers are unchanged.\n        required: false\n        type: boolean\n        default: true",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "on by default, every existing caller gets a windows-11-arm job its lock was never checked for"
+ },
+ {
+  "id": "windows-lane.arm64-job-gated",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "    if: ${{ inputs.arm64-tests }}\n    needs: stage-python-for-windows-arm64\n",
+  "replace": "    if: ${{ true }}\n    needs: stage-python-for-windows-arm64\n",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "an ungated device job runs on every caller, whatever arm64-tests says"
+ },
+ {
+  "id": "windows-lane.arm64-inputs-through-env",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "\"$name=$([Environment]::GetEnvironmentVariable($name))\"",
+  "replace": "\"$name=${{ inputs.arm64-python-versions }}\"",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "an input interpolated into the script is a script injection; env carries it as data into the container"
+ },
+ {
+  "id": "windows-lane.arm64-stage-gated",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "    if: ${{ inputs.arm64-tests }}\n    name: stage the arm64 legs in :winarm64\n",
+  "replace": "    if: ${{ true }}\n    name: stage the arm64 legs in :winarm64\n",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "an ungated stage job pulls :winarm64 and cross-builds for every caller, whatever arm64-tests says"
+ },
+ {
+  "id": "windows-lane.arm64-device-installs-nothing",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "          ./Invoke-StagedTests.ps1 *>&1 | Tee-Object -FilePath $log\n",
+  "replace": "          uv pip install --system pytest\n          ./Invoke-StagedTests.ps1 *>&1 | Tee-Object -FilePath $log\n",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "the device runs what :winarm64 staged; an install there is a CI-time download the image exists to remove (CON113)"
+ },
+ {
+  "id": "windows-lane.arm64-failed-leg-fails",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "if ($failed -gt 0) { throw \"$failed arm64 test(s) or wheel proof(s) failed\" }",
+  "replace": "if ($false) { throw \"$failed arm64 test(s) or wheel proof(s) failed\" }",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "a failed test or wheel proof on the device must red the job, not only the summary line"
+ },
+ {
+  "id": "windows-lane.powershell-lint-job-is-gated",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "    if: ${{ inputs.lint-powershell }}",
+  "replace": "    if: ${{ always() }}",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "without the gate the job runs for every caller regardless of the input, which is the same defect as defaulting it on"
+ },
+ {
+  "id": "windows-lane.python-build-job-is-gated",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "    if: ${{ inputs.build-python-package }}",
+  "replace": "    if: ${{ always() }}",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "without the gate the build job runs for every caller, so the PowerShell lint cannot be taken alone: a repo with no Python package would trade a two-minute lint for a winamd64 image pull, a package build and a ./dist/ upload, which is why one consumer kept a hand-written copy of a job it had measured as identical"
+ },
+ {
+  "id": "windows-lane.python-build-gate-defaults-on",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "        default: true",
+  "replace": "        default: false",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "an input that gates the build must default ON, or every caller written before it silently stops building and the lane goes green having done nothing"
+ },
+ {
+  "id": "windows-lane.build-job-asserts-its-ghcr-token",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "          if (-not $env:GHCR_PAT) {",
+  "replace": "          if ($false) {",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "GHCR_PAT is required: false so a lint-only caller need not own a registry token; the job that DOES need one must then say so itself, or an empty secret surfaces four steps later as a ghcr docker login failure that names the registry instead of the missing input"
+ },
+ {
+  "id": "windows-lane.build-script-prefers-the-repo-script",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "if (-not $file -and (Test-Path -LiteralPath 'scripts/windows/Build-Windows.ps1' -PathType Leaf)) {",
+  "replace": "if ($false) {",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "a caller relying on the default must keep running its own Build-Windows.ps1 until it deletes it, or the hub driver runs on a repo without its python-ci.psd1"
+ },
+ {
+  "id": "windows-lane.build-script-defaults-empty",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "          build driver).\n        required: false\n        type: string\n        default: ''",
+  "replace": "          build driver).\n        required: false\n        type: string\n        default: C:\\workspace\\scripts\\windows\\Build-Windows.ps1",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "a fixed default path skips the resolution step, so a repo without its own script gets a missing-file failure instead of the hub driver"
+ },
+ {
+  "id": "windows-lane.powershell-complexity-strict-opt-in",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "find": "strict: ${{ inputs.complexity-strict }}",
+  "replace": "strict: false",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "The opt-in must turn a consumer complexity finding into a failed job while report mode stays the default."
+ },
+ {
+  "find": "          # Only the arm64 test job of this run reads the stage.\n          retention-days: 1\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/artifact_retention_tests.py RetentionTests.test_every_reusable_upload_keeps_the_ref_policy_or_is_a_same_run_handoff",
+  "target": ".github/workflows/python-ci-windows.yml",
+  "id": "windows-lane.handoff-retention-one-day",
+  "why": "a same-run handoff must not keep its bytes for the 90-day default"
+ }
+]

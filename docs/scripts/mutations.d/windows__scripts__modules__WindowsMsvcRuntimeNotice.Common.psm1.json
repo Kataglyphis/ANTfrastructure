@@ -1,0 +1,34 @@
+[
+ {
+  "id": "msvc-notice.gate-requires-notice",
+  "target": "windows/scripts/modules/WindowsMsvcRuntimeNotice.Common.psm1",
+  "find": "    if ($notices.Count -ne 1) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msvc.RuntimeNotice.Tests.ps1 -ResultFile logs/code-quality/msvc-notice-mutation.json",
+  "why": "a package that carries the MSVC runtime without its notice breaks the redistribution terms"
+ },
+ {
+  "id": "msvc-notice.staged-with-runtime",
+  "target": "windows/scripts/modules/WindowsMsvcRuntimeNotice.Common.psm1",
+  "find": "    if ($dlls.Count -eq 0) { return $null }\n",
+  "replace": "    return $null\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msvc.RuntimeNotice.Tests.ps1 -ResultFile logs/code-quality/msvc-notice-mutation.json",
+  "why": "a bundle that carries the runtime must get Redist.txt and the end-user notice"
+ },
+ {
+  "id": "windows-lane.nsis-msvc-branch",
+  "target": "windows/scripts/modules/WindowsMsvcRuntimeNotice.Common.psm1",
+  "find": "    if ([IO.Path]::GetExtension($Path) -ieq '.exe') { return @(Get-NsisSetupFileNames -Path $Path) }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Nsis.PackageGates.Tests.ps1",
+  "why": "The MSVC notice gate reads an NSIS setup's files."
+ },
+ {
+  "id": "msvc-notice.openmp-runtime-named",
+  "target": "windows/scripts/modules/WindowsMsvcRuntimeNotice.Common.psm1",
+  "find": "|vccorlib140|vcomp140)\\.dll$'",
+  "replace": "|vccorlib140)\\.dll$'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Msvc.RuntimeNotice.Tests.ps1 -ResultFile logs/code-quality/msvc-notice-mutation.json",
+  "why": "a bundle carrying vcomp140.dll alone would ship it without Redist.txt and the end-user notice"
+ }
+]

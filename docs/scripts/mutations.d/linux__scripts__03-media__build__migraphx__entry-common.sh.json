@@ -1,0 +1,58 @@
+[
+ {
+  "id": "lib.mgx-source-common-import",
+  "target": "linux/scripts/03-media/build/migraphx/entry-common.sh",
+  "find": "source \"${SCRIPT_DIR}/source-common.sh\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-migraphx-source-plan.sh",
+  "why": "The source entry point carries its shared verified archive and compiler owner."
+ },
+ {
+  "id": "lib.mgx-sdk-source-import",
+  "target": "linux/scripts/03-media/build/migraphx/entry-common.sh",
+  "find": "source \"${SCRIPT_DIR}/source-common.sh\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "SDK probing uses the shared source-built compiler owner."
+ },
+ {
+  "id": "lib.mgx-entry-init-raw",
+  "target": "linux/scripts/03-media/build/migraphx/entry-common.sh",
+  "find": "media_common_init \"${SCRIPT_DIR}\" || return",
+  "replace": "media_common_init \"${SCRIPT_DIR}\" || true",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "Media initialization failure stops the entry with its selected raw status."
+ },
+ {
+  "id": "lib.mgx-entry-module-raw",
+  "target": "linux/scripts/03-media/build/migraphx/entry-common.sh",
+  "find": "source_module cross-gcc.sh || return",
+  "replace": "source_module cross-gcc.sh || true",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "Selected GCC module import failures remain fatal and raw."
+ },
+ {
+  "id": "lib.mgx-entry-gcc-api",
+  "target": "linux/scripts/03-media/build/migraphx/entry-common.sh",
+  "find": "declare -F gcc_toolchain_resolve_prefix >/dev/null",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "A missing required toolchain export fails before work allocation."
+ },
+ {
+  "id": "lib.mgx-entry-core-raw",
+  "target": "linux/scripts/03-media/build/migraphx/entry-common.sh",
+  "find": "source \"${SCRIPT_DIR}/../../core/common.sh\" || return",
+  "replace": "source \"${SCRIPT_DIR}/../../core/common.sh\" || true",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "A missing selected core file cannot turn into an unrelated later status."
+ },
+ {
+  "id": "lib.mgx-entry-source-scope",
+  "target": "linux/scripts/03-media/build/migraphx/entry-common.sh",
+  "find": "#!/usr/bin/env bash\n# Imports stay in the entry shell so module declarations and compiler setup keep their caller scope.\nsource \"${SCRIPT_DIR}/../../core/common.sh\" || return\nmedia_common_init \"${SCRIPT_DIR}\" || return\nsource_module cross-gcc.sh || return\ndeclare -F gcc_toolchain_resolve_prefix >/dev/null || { printf 'Missing GCC toolchain resolver\\n' >&2; return 1; }\nsource \"${SCRIPT_DIR}/source-common.sh\"\n",
+  "replace": "_migraphx_entry_mutant() {\n#!/usr/bin/env bash\n# Imports stay in the entry shell so module declarations and compiler setup keep their caller scope.\nsource \"${SCRIPT_DIR}/../../core/common.sh\" || return\nmedia_common_init \"${SCRIPT_DIR}\" || return\nsource_module cross-gcc.sh || return\ndeclare -F gcc_toolchain_resolve_prefix >/dev/null || { printf 'Missing GCC toolchain resolver\\n' >&2; return 1; }\nsource \"${SCRIPT_DIR}/source-common.sh\"\n}\n_migraphx_entry_mutant\n",
+  "test": "bash linux/scripts/tests/test-migraphx-sdk-closure.sh",
+  "why": "Framework declarations stay in the entry shell rather than a helper local scope."
+ }
+]

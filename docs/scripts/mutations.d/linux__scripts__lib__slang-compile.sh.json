@@ -1,0 +1,82 @@
+[
+ {
+  "id": "lib.slang-invalid-emit-not-copied",
+  "target": "linux/scripts/lib/slang-compile.sh",
+  "find": "  if ! offenders=\"$(slang_compile_wgsl_varyings_are_located \"$tmp_out\")\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-slang-compile.sh",
+  "why": "an emit whose varying struct members carry no @builtin/@location must never reach the destination file; skipping the validator is how a naga-rejected shader gets committed"
+ },
+ {
+  "id": "lib.slang-invariant-output-only",
+  "target": "linux/scripts/lib/slang-compile.sh",
+  "find": "    if op == OP_DECORATE and inst[2:4] == [BUILTIN, POSITION] and inst[1] in output_variables:",
+  "replace": "    if op == OP_DECORATE and inst[2:4] == [BUILTIN, POSITION]:",
+  "test": "bash linux/scripts/tests/test-slang-compile.sh",
+  "why": "Invariant belongs on the vertex stage's Output Position; decorating an Input Position too is a module the consumer never asked for"
+ },
+ {
+  "id": "lib.slang-invariant-rejected-module-fails",
+  "target": "linux/scripts/lib/slang-compile.sh",
+  "find": "      elif [[ \"$target\" == \"spirv\" && -n \"$invariant_position\" ]] && ! _slang_compile_spirv_post \"$slangc\" \"$out_file\"; then",
+  "replace": "      elif [[ \"$target\" == \"spirv\" && -n \"$invariant_position\" ]] && ! _slang_compile_spirv_post \"$slangc\" \"$out_file\" && false; then",
+  "test": "bash linux/scripts/tests/test-slang-compile.sh",
+  "why": "a patched module spirv-val rejects must fail the run; a green run with an invalid module is a device-creation crash later"
+ },
+ {
+  "id": "lib.slang-invalid-emit-is-fatal",
+  "target": "linux/scripts/lib/slang-compile.sh",
+  "find": "      2) wgsl_invalid+=(\"$out_name\") ;;",
+  "replace": "      2) : ;;",
+  "test": "bash linux/scripts/tests/test-slang-compile.sh",
+  "why": "outcome 2 is what makes slang_compile_main exit 1; dropping it turns a toolchain regression into a silent green run"
+ },
+ {
+  "id": "lib.slang-emit-failure-reported",
+  "target": "linux/scripts/lib/slang-compile.sh",
+  "find": "      1) wgsl_failed+=(\"$src_file\") ;;",
+  "replace": "      1) : ;;",
+  "test": "bash linux/scripts/tests/test-slang-compile.sh",
+  "why": "a slangc that failed must be named in the summary, or a shader silently stops being regenerated"
+ },
+ {
+  "id": "lib.slang-outcome-survives-errexit",
+  "target": "linux/scripts/lib/slang-compile.sh",
+  "find": "    _slang_emit_one_wgsl \"$slangc\" \"$src_file\" \"$out_name\" \"$dst_rel\" \"$slangc_version\" || rc=$?",
+  "replace": "    _slang_emit_one_wgsl \"$slangc\" \"$src_file\" \"$out_name\" \"$dst_rel\" \"$slangc_version\"",
+  "test": "bash linux/scripts/tests/test-slang-compile.sh",
+  "why": "the helper reports its outcome as a return code, so the call must be guarded: unguarded, the caller's set -e kills the whole run on the first failed emit instead of collecting it"
+ },
+ {
+  "id": "lib.slang-version-floor",
+  "target": "linux/scripts/lib/slang-compile.sh",
+  "find": "    wgsl_emit_enabled=0",
+  "replace": "    wgsl_emit_enabled=1",
+  "test": "bash linux/scripts/tests/test-slang-compile.sh",
+  "why": "below the manifest's slangc floor the combined emit drops @location(N); emitting anyway overwrites the correct checked-in WGSL with output naga rejects"
+ },
+ {
+  "id": "lib.slang-dead-patch-warns",
+  "target": "linux/scripts/lib/slang-compile.sh",
+  "find": "    if [[ \"$before_sum\" == \"$after_sum\" ]]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-slang-compile.sh",
+  "why": "a depth-texture patch that matches nothing means slangc's output moved under the pattern; silence there is how a patch table rots unnoticed"
+ },
+ {
+  "id": "lib.slang-missing-source-skipped",
+  "target": "linux/scripts/lib/slang-compile.sh",
+  "find": "  if [[ ! -f \"$src_path\" ]]; then return 3; fi",
+  "replace": "  if false; then return 3; fi",
+  "test": "bash linux/scripts/tests/test-slang-compile.sh",
+  "why": "a wgslMap row naming a file this tree does not have must be skipped, not compiled from a path that does not exist"
+ },
+ {
+  "id": "packaging.slang-compile-pinned-slangc-first",
+  "target": "linux/scripts/lib/slang-compile.sh",
+  "find": "  if [[ -n \"${SLANGC:-}\" && -x \"${SLANGC}\" ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-slang-compile.sh",
+  "why": "the image's pinned slangc must win over the Vulkan SDK's older one"
+ }
+]

@@ -1,0 +1,122 @@
+[
+ {
+  "id": "lib.cmake-policy-single-argument",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "    \"-DCMAKE_POLICY_VERSION_MINIMUM=${CMAKE_POLICY_VERSION_MINIMUM:-3.5}\"",
+  "replace": "    -DCMAKE_POLICY_VERSION_MINIMUM=${CMAKE_POLICY_VERSION_MINIMUM:-3.5}",
+  "test": "bash linux/scripts/tests/test-cross-cmake-argv.sh",
+  "why": "an operator-provided policy value must remain one CMake option without splitting or globbing"
+ },
+ {
+  "id": "trailing-return.resolve-tools-refuses-empty-cxx",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "      [ -x \"${_ert_out[cxx]}\" ] || return 1",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "derive_cxx_from_cc now answers with an empty string instead of rc 1, so the caller must test the value or it sails on with CXX unset"
+ },
+ {
+  "id": "rust.web-lane-cc-launcher-prefix",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "  export CC=\"${_etv[cc]}\" CXX=\"${_etv[cxx]}\"",
+  "replace": "  export CC=\"sccache ${_etv[cc]}\" CXX=\"${_etv[cxx]}\"",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "a launcher in CC makes every cc-crate compile a prefixed command, which the producer never asks for"
+ },
+ {
+  "id": "rust.web-lane-cc-shim",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "  export CC=\"${_etv[cc]}\" CXX=\"${_etv[cxx]}\"",
+  "replace": "  export CC=\"$(make_host_compiler_wrapper \"${TMPDIR:-/tmp}/cc-shim/gcc\" \"${_etv[cc]}\")\" CXX=\"${_etv[cxx]}\"",
+  "test": "bash linux/scripts/tests/test-web-lane-tools.sh",
+  "why": "a generated shim in CC hides the toolchain behind a script, and the ELF check must refuse it"
+ },
+ {
+  "id": "lib.media-probe-rust-field",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "if command -v \"cross_target_${_cctre_field}_rust\" >/dev/null 2>&1; then\n      printf -v \"${_cctre_output}[${_cctre_field}]\" '%s' \"$(\n        case \"${_cctre_field}\" in",
+  "replace": "if command -v \"cross_target_upper_rust\" >/dev/null 2>&1; then\n      printf -v \"${_cctre_output}[${_cctre_field}]\" '%s' \"$(\n        case upper in",
+  "test": "bash linux/scripts/tests/test-gstreamer-cargo-bindings.sh",
+  "why": "Upper and lower target Rust environment names remain independent ordered probes."
+ },
+ {
+  "id": "lib.media-probe-host-scope",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "[ \"${scope}\" != host ] || export HOST_CC=\"${compiler}\"",
+  "replace": "export HOST_CC=\"${compiler}\"",
+  "test": "bash linux/scripts/tests/test-gstreamer-cargo-bindings.sh",
+  "why": "Standalone target-style bindings must not overwrite the host compiler override."
+ },
+ {
+  "id": "lib.media-probe-empty-wrapper",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "    c)\n      export \"CARGO_TARGET_${rust_env}_LINKER=${compiler}\"",
+  "replace": "    c)\n      [ -n \"${compiler}\" ] || return 0\n      export \"CARGO_TARGET_${rust_env}_LINKER=${compiler}\"",
+  "test": "bash linux/scripts/tests/test-gstreamer-cargo-bindings.sh",
+  "why": "Existing empty host-wrapper outputs remain observable as explicitly empty bindings."
+ },
+ {
+  "id": "lib.directory-visitor-cross-duplicates",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "  _calp_state=\"${_calp_state:+${_calp_state}:}$2\"",
+  "replace": "  case \":${_calp_state}:\" in *\":$2:\"*) return 0 ;; esac\n  _calp_state=\"${_calp_state:+${_calp_state}:}$2\"",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "Cross paths retain repeated directories instead of borrowing LLVM deduplication policy."
+ },
+ {
+  "id": "lib.directory-visitor-cross-post-loop",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "    \"/usr/${_elp[triplet]}/lib\"\n  if [ -n \"${target_link_path}\" ]; then",
+  "replace": "    \"/usr/${_elp[triplet]}/lib\" || return $?\n  if [ -n \"${target_link_path}\" ]; then",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "An ignored readonly for-control failure still reaches export or printf when errexit is suppressed."
+ },
+ {
+  "id": "lib.directory-visitor-cross-readiness",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "  path_require_directory_visitor _cross_append_library_path || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-directory-visitor.sh",
+  "why": "Both callers fail before iteration when their required platform readiness API is absent or incomplete."
+ },
+ {
+  "id": "lib.target-rust-callback-caller-scope",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "  local _cctre_output=\"$1\" _cctre_field",
+  "replace": "  local _cctre_output=\"$1\" _cctre_field\n  local output=SHADOW_OUTPUT field=SHADOW_FIELD probe=SHADOW_PROBE",
+  "test": "bash linux/scripts/tests/test-target-rust-callback-scope.sh",
+  "why": "provided hooks keep literal global and caller-local output, field and probe bindings through the actual GStreamer caller"
+ },
+ {
+  "id": "lib.target-rust-callback-alias-binding",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "_cctre_provider 2>/dev/null || true",
+  "replace": "\"cross_target_${_cctre_field}_rust\" 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-target-rust-callback-scope.sh",
+  "why": "alias-only and late-bound providers execute just as the original literal captures did"
+ },
+ {
+  "id": "lib.target-rust-callback-captured-scope",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "      printf -v \"${_cctre_output}[${_cctre_field}]\" '%s' \"$(\n        case \"${_cctre_field}\" in\n          upper) _cctre_provider() { cross_target_upper_rust; } ;;\n          lower) _cctre_provider() { cross_target_lower_rust; } ;;\n        esac\n        _cctre_provider 2>/dev/null || true\n      )\"",
+  "replace": "      case \"${_cctre_field}\" in\n        upper) _cctre_provider() { cross_target_upper_rust; } ;;\n        lower) _cctre_provider() { cross_target_lower_rust; } ;;\n      esac\n      printf -v \"${_cctre_output}[${_cctre_field}]\" '%s' \"$(_cctre_provider 2>/dev/null || true)\"",
+  "test": "bash linux/scripts/tests/test-target-rust-callback-scope.sh",
+  "why": "provider transport declarations stay in the original captured subshell and never persist as parent functions"
+ },
+ {
+  "id": "lib.target-rust-callback-required-output",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "local _cctre_output=\"$1\" _cctre_field",
+  "replace": "local _cctre_output=\"${1:-}\" _cctre_field",
+  "test": "bash linux/scripts/tests/test-target-rust-callback-scope.sh",
+  "why": "the required output operand retains native nounset failure even when no optional provider exists"
+ },
+ {
+  "id": "lib.target-rust-callback-probe-order",
+  "target": "linux/scripts/01-core/cross-env.sh",
+  "find": "for _cctre_field in upper lower; do",
+  "replace": "for _cctre_field in lower upper; do",
+  "test": "bash linux/scripts/tests/test-target-rust-callback-scope.sh",
+  "why": "the lower hook sees the published upper field after exactly one ordered availability check and probe per field"
+ }
+]

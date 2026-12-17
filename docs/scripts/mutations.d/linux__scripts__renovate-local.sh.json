@@ -1,0 +1,146 @@
+[
+ {
+  "id": "renovate.refusal-exits-two",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "  EXIT_CODE=\"${EXIT_REFUSED}\"",
+  "replace": "  EXIT_CODE=0",
+  "test": "bash linux/scripts/tests/test-renovate-exit.sh",
+  "why": "a plan-time refusal exiting 0 is indistinguishable, to a caller, from a repo with nothing behind -- which is what it did until 2026-09-10"
+ },
+ {
+  "id": "renovate.signal-rolls-the-run-back",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "trap 'on_signal INT 130' INT\ntrap 'on_signal TERM 143' TERM\ntrap 'on_signal HUP 129' HUP",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-renovate-exit.sh",
+  "why": "untrapped, a signal during the lock refresh left the manifest written, the lockfile half-written and the copies deleted -- at rc 0 for SIGINT"
+ },
+ {
+  "id": "renovate.both-halves-settle-together",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "  apply_files\n  apply_default_submodules\n",
+  "replace": "  apply_files\n  settle_targets\n  apply_default_submodules\n",
+  "test": "bash linux/scripts/tests/test-renovate-exit.sh",
+  "why": "settling between the halves is exactly the bug: apply_files discarded its safety net one line before the gitlink half began, so a signal there found BACKUP_STATE=applied and rolled nothing back"
+ },
+ {
+  "id": "renovate.sigpipe-is-trapped",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "trap 'on_signal PIPE 141' PIPE",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-renovate-exit.sh",
+  "why": "SIGPIPE is fatal by default, so `--apply | head` killed the run at whatever byte it had reached -- measured leaving the manifest at its new value with the lockfile never refreshed, while the caller read head's rc 0 as the script's"
+ },
+ {
+  "id": "renovate.wreckage-is-refused",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "assert_no_wreckage\ncheck_approve_target",
+  "replace": "check_approve_target",
+  "test": "bash linux/scripts/tests/test-renovate-exit.sh",
+  "why": "a marker nobody reads is a file, not a guard: the refusal is what turns an untrappable kill into rc 1 with instructions instead of rc 0 over a manifest whose lock was never refreshed"
+ },
+ {
+  "id": "renovate.skipped-deps-are-listed",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "    note \"$((n + ${#APPLY_PATHS[@]})) update(s) available (manager(s): ${MANAGERS})\"\n  fi\n  report_skipped\n}",
+  "replace": "    note \"$((n + ${#APPLY_PATHS[@]})) update(s) available (manager(s): ${MANAGERS})\"\n  fi\n}",
+  "test": "bash linux/scripts/tests/test-renovate-local.sh",
+  "why": "a skipped dependency is never behind, so without the NOT CHECKED list ROCM_VERSION=10.0 under semver read as up to date and TheRock 10.1 went unreported"
+ },
+ {
+  "id": "renovate.lock-maintenance-is-applied",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "  LOCK_JOBS+=(${MAINT_JOBS[@]+\"${MAINT_JOBS[@]}\"})",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
+  "why": "the report listed the maintained lock and --apply then said 'nothing to apply': the drift lockFileMaintenance exists for stayed, behind a green run"
+ },
+ {
+  "id": "renovate.bootstrap-installs-from-the-lock",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "    \"${NPM_BIN}\" ci --engine-strict",
+  "replace": "    \"${NPM_BIN}\" install --engine-strict",
+  "test": "bash linux/scripts/tests/test-renovate-bootstrap.sh",
+  "why": "a fresh resolve takes whatever the registry holds that minute: on 2026-10-19 renovate 44.157.0 failed ETARGET for five minutes while AWS published a dependency after its dependents"
+ },
+ {
+  "id": "renovate.bootstrap-refuses-a-lock-of-another-version",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "  [ \"${locked}\" = \"${RENOVATE_VERSION}\" ] \\",
+  "replace": "  true \\",
+  "test": "bash linux/scripts/tests/test-renovate-bootstrap.sh",
+  "why": "a lock left behind by a tool-pins.env bump would install the old Renovate under the new pin's name"
+ },
+ {
+  "id": "renovate.bootstrap-prefix-keyed-by-lock",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "    NPM_PREFIX=\"${CACHE_ROOT}/renovate-${RENOVATE_VERSION}-$(sha256sum \"${RENOVATE_NPM_DIR}/package-lock.json\" | cut -c1-12)\"",
+  "replace": "    NPM_PREFIX=\"${CACHE_ROOT}/renovate-${RENOVATE_VERSION}\"",
+  "test": "bash linux/scripts/tests/test-renovate-bootstrap.sh",
+  "why": "a regenerated lock for the same version must reinstall, not reuse the prefix the old lock filled"
+ },
+ {
+  "id": "renovate.bootstrap-keeps-print-bin-stdout",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "    \"${NPM_BIN}\" ci --engine-strict --no-fund --no-audit --no-update-notifier --loglevel=error >&2)",
+  "replace": "    \"${NPM_BIN}\" ci --engine-strict --no-fund --no-audit --no-update-notifier --loglevel=error)",
+  "test": "bash linux/scripts/tests/test-renovate-bootstrap.sh",
+  "why": "node \"$(renovate-local.sh --print-bin)\" must get the path alone, not npm's 'added N packages' line before it"
+ },
+ {
+  "id": "renovate.uv-exports-plan",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "  plan_uv_exports\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh",
+  "why": "declared compatibility exports must join the lock update plan"
+ },
+ {
+  "id": "renovate.uv-exports-rollback",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "  refresh_uv_exports || undo_run \"uv compatibility export failed\"",
+  "replace": "  refresh_uv_exports || true",
+  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh",
+  "why": "a failed derived export must undo every touched manifest, lock and export"
+ },
+ {
+  "id": "renovate.uv-exports-tracked",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "  assert_uv_exports_tracked\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh",
+  "why": "a dirty configuration or untracked export must refuse before writing"
+ },
+ {
+  "id": "renovate.uv-submodule-rollback",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "  snapshot_targets ${EDIT_FILES[@]+\"${EDIT_FILES[@]}\"} ${UV_EXPORT_PATHS[@]+\"${UV_EXPORT_PATHS[@]}\"}",
+  "replace": "  snapshot_targets ${EDIT_FILES[@]+\"${EDIT_FILES[@]}\"}",
+  "test": "bash linux/scripts/tests/test-renovate-submodule-default.sh",
+  "why": "a late submodule checkout failure must restore completed uv exports"
+ },
+ {
+  "id": "renovate.pin-sweep-rides-the-report",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_flet_lock; report_pin_coverage ;;\n",
+  "replace": "  report) run_report; report_default_submodules; report_lock_maintenance; report_flet_lock; report_pin_coverage ;;\n",
+  "test": "bash linux/scripts/tests/test-renovate-pin-sweep.sh",
+  "why": "a report that skips the sweep calls a stale vendor pin current"
+ },
+ {
+  "id": "lib.renovate-apply-coverage-summary",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "run_apply; apply_pin_sweep; apply_flet_lock; report_pin_coverage ;;",
+  "replace": "run_apply; apply_pin_sweep; apply_flet_lock ;;",
+  "test": "bash linux/scripts/tests/test-renovate-pin-sweep.sh",
+  "why": "An apply run must name the pins it did not move."
+ },
+ {
+  "id": "renovate.approve-needs-sweep",
+  "target": "linux/scripts/renovate-local.sh",
+  "find": "  pin_sweep_tool >/dev/null || err \"--approve",
+  "replace": "  true || err \"--approve",
+  "test": "bash linux/scripts/tests/test-renovate-pin-sweep.sh",
+  "why": "an approval in a run without the sweep would be dropped silently"
+ }
+]

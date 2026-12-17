@@ -1,0 +1,210 @@
+[
+ {
+  "id": "lib.script-closure-profile-shape",
+  "target": "linux/scripts/script_closure.py",
+  "find": "re.fullmatch(r\"[a-z][a-z0-9-]*\", profile) is None",
+  "replace": "False",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-profile-cycle",
+  "target": "linux/scripts/script_closure.py",
+  "find": " or profile in trail",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-empty",
+  "target": "linux/scripts/script_closure.py",
+  "find": "    if not selected:",
+  "replace": "    if False:",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-relative-path",
+  "target": "linux/scripts/script_closure.py",
+  "find": "    if not path.parts or path.is_absolute() or \"\\\\\" in value or \"..\" in path.parts:",
+  "replace": "    if False:",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-symlink",
+  "target": "linux/scripts/script_closure.py",
+  "find": "path.is_symlink() or ",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-source-root",
+  "target": "linux/scripts/script_closure.py",
+  "find": "not actual.is_relative_to(root.resolve()) or ",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-regular-file",
+  "target": "linux/scripts/script_closure.py",
+  "find": " or not actual.is_file()",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-duplicate-target",
+  "target": "linux/scripts/script_closure.py",
+  "find": "        if selected.keys() & entries.keys():",
+  "replace": "        if False:",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-reserved-receipt",
+  "target": "linux/scripts/script_closure.py",
+  "find": "            if target_path.split(\"/\")[0] == \"SCRIPT-CLOSURE.json\":",
+  "replace": "            if False:",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-payload-hash",
+  "target": "linux/scripts/script_closure.py",
+  "find": "hashlib.sha256(payload).hexdigest()",
+  "replace": "\"0\" * 64",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-script-mode",
+  "target": "linux/scripts/script_closure.py",
+  "find": "mode = 0o755 if target.endswith(\".sh\") else 0o644",
+  "replace": "mode = 0o644",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-stable-time",
+  "target": "linux/scripts/script_closure.py",
+  "find": "        os.utime(path, (0, 0))",
+  "replace": "        pass",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-refuse-existing",
+  "target": "linux/scripts/script_closure.py",
+  "find": "    output.mkdir()",
+  "replace": "    output.mkdir(exist_ok=True)",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-cli-failure",
+  "target": "linux/scripts/script_closure.py",
+  "find": "        return 2",
+  "replace": "        return 0",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-required-stage",
+  "target": "linux/scripts/script_closure.py",
+  "find": "        stage(args.root, args.profile, args.output)",
+  "replace": "        pass",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-complete-marker",
+  "target": "linux/scripts/script_closure.py",
+  "find": "    print(\"SCRIPT_CLOSURE_STAGED \" + args.profile)",
+  "replace": "    pass",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-closure-input-plans",
+  "target": "linux/scripts/script_closure.py",
+  "find": "        manifests.add(manifest)",
+  "replace": "        pass",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Declared script bundles retain real source bytes,deterministic output,actual stage transport and complete mounted inputs; fixtures and metadata do not prove BuildKit hits,compiler builds,ELF ABI or GPU/final-image acceptance."
+ },
+ {
+  "id": "lib.script-context-literal-profile",
+  "target": "linux/scripts/script_closure.py",
+  "find": "    return profiles[0]",
+  "replace": "    return \"missing\"",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-ambiguous-profile",
+  "target": "linux/scripts/script_closure.py",
+  "find": "    if len(profiles) != 1:",
+  "replace": "    if not profiles:",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-query-inputs",
+  "target": "linux/scripts/script_closure.py",
+  "find": "                read_profile(args.root, profile)",
+  "replace": "                pass",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-query-output",
+  "target": "linux/scripts/script_closure.py",
+  "find": "                print(profile)",
+  "replace": "                pass",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-namespace-full-digest",
+  "target": "linux/scripts/script_closure.py",
+  "find": "    key = hashlib.sha256(receipt_bytes).hexdigest()",
+  "replace": "    key = hashlib.sha256(receipt_bytes).hexdigest()[:16]",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ },
+ {
+  "id": "lib.script-namespace-addressed-tree",
+  "target": "linux/scripts/script_closure.py",
+  "find": "    tree = output / key / \"files\" if addressed else output",
+  "replace": "    tree = output / \"wrong\" / \"files\" if addressed else output",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ },
+ {
+  "id": "lib.script-namespace-context-mode",
+  "target": "linux/scripts/script_closure.py",
+  "find": "    return _stage(root, profile, output, True)",
+  "replace": "    return _stage(root, profile, output, False)",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ },
+ {
+  "id": "lib.script-namespace-cli-mode",
+  "target": "linux/scripts/script_closure.py",
+  "find": "        if args.context:",
+  "replace": "        if False:",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ },
+ {
+  "id": "lib.script-namespace-query-exclusive",
+  "target": "linux/scripts/script_closure.py",
+  "find": "            if args.profile is not None or args.context:",
+  "replace": "            if args.profile is not None:",
+  "test": "python3 linux/scripts/tests/script_closure_tests.py",
+  "why": "Full-SHA selected-file namespaces prevent equal-stat stale transfer; host arguments,production selectors and exact byte/step verdicts remain mandatory. Synthetic fixtures do not prove real BuildKit reuse,vendor builds or final image/GPU acceptance."
+ }
+]

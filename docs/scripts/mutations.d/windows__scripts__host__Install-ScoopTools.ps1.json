@@ -1,0 +1,74 @@
+[
+ {
+  "id": "windows-lane.scoop-pin-hash-compared",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "if ($mismatch.Count -ne 0) {",
+  "replace": "if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "a tool whose download changed under its pin installs without a word"
+ },
+ {
+  "id": "windows-lane.scoop-pin-hash-own-version",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "$_.Name.StartsWith(\"$App#$Version#\", [StringComparison]::Ordinal)",
+  "replace": "$_.Name.StartsWith(\"$App#\", [StringComparison]::Ordinal)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "another version's or app's cached download counts toward the pin"
+ },
+ {
+  "id": "windows-lane.scoop-pin-hash-needs-download",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "if ($files.Count -eq 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "an install that left nothing to hash passes as verified"
+ },
+ {
+  "id": "windows-lane.scoop-pin-sha-format",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "if ($value -notmatch '^[0-9a-fA-F]{64}$')",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "a truncated SHA256 pin reaches the comparison and fails as a mismatch, naming no key"
+ },
+ {
+  "id": "windows-lane.scoop-pin-version-required",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "if ([string]::IsNullOrWhiteSpace($version)) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "an ARG the driver forgot installs scoop's current manifest as app@ instead of failing"
+ },
+ {
+  "id": "windows-lane.scoop-pin-install-hashed",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "    Assert-ScoopDownloadSha256 -CacheDir $CacheDir -App $value.App -Version $value.Version -Expected $value.Sha256\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "the pinned versions install, but no download is checked against its SHA256"
+ },
+ {
+  "id": "windows-lane.scoop-only-openssl-floats",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "Install-ScoopPinnedOpenSsl -SslPin $sslPin -ScoopRoot $scoopRoot -CacheDir $scoopCache\n",
+  "replace": "Install-ScoopPinnedOpenSsl -SslPin $sslPin -ScoopRoot $scoopRoot -CacheDir $scoopCache\nInstall-ScoopPackage -Package 'main/ripgrep'\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.PinnedTools.Tests.ps1",
+  "why": "a tool slips back onto the floating manifest"
+ },
+ {
+  "id": "windows-lane.openssl-manifest-keeps-autoupdate",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": "foreach ($name in 'checkver', 'autoupdate', 'url', 'hash')",
+  "replace": "foreach ($name in 'url', 'hash')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "the local manifest keeps scoop's update hooks, so scoop may move OpenSSL off the pin"
+ },
+ {
+  "id": "windows-lane.scoop-cache-name-token",
+  "target": "windows/scripts/host/Install-ScoopTools.ps1",
+  "find": ".ToLowerInvariant().Substring(0, 7)",
+  "replace": ".ToLowerInvariant().Substring(0, 8)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Scoop.OpenSslPin.Tests.ps1",
+  "why": "the preseeded installer misses scoop's cache name, so scoop downloads from slproweb anyway"
+ }
+]

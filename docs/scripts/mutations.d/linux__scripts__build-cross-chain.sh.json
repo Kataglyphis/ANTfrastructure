@@ -1,0 +1,282 @@
+[
+ {
+  "id": "trailing-return.chain-exit-trap-returns-zero",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  if declare -F cross_cleanup_local_context_workdir >/dev/null 2>&1; then\n    cross_cleanup_local_context_workdir\n  fi",
+  "replace": "  declare -F cross_cleanup_local_context_workdir >/dev/null 2>&1 \\\n    && cross_cleanup_local_context_workdir",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "an EXIT trap whose last command is a false && list returns 1 under set -e, turning a chain that finished green into a failed run"
+ },
+ {
+  "id": "chain-status.evict-protects-the-undeletable",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "      _prot_ref=\"${_prot_ref},${victim}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "an undeletable slug that does not join the protected list stays the LRU pick forever and the eviction loop spins for the rest of the run"
+ },
+ {
+  "id": "chain-status.evict-protected-is-a-nameref",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  local -n _prot_ref=\"$2\"",
+  "replace": "  local _prot_ref=\"$2\"",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a by-value copy makes the anti-spin append invisible to the next pick_victim call -- the same spin, one level further from the symptom"
+ },
+ {
+  "id": "wheels-source.chain-checks-first",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  runtime_wheels_source_mode >/dev/null || exit 2",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "the chain must refuse a typo at its start, not at the runtime lane hours later"
+ },
+ {
+  "id": "hailo.chain-start-check",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  runtime_wheels_source_mode >/dev/null || exit 2\n  hailo_validate_knobs || exit 2",
+  "replace": "  runtime_wheels_source_mode >/dev/null || exit 2",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "a typo'd switch stops the chain before its first stage, not at the wrapper hours later"
+ },
+ {
+  "id": "packaging.host-payload-chain-checks-early",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  hailo_validate_knobs || exit 2\n  runtime_host_payload_arches >/dev/null || exit 2\n",
+  "replace": "  hailo_validate_knobs || exit 2\n",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "the runtime lane reads HOST_PAYLOAD_ARCHES hours after the chain starts; a typo must stop the chain before its first stage, not at the first package build"
+ },
+ {
+  "id": "runtime-push.chain-checks-knob",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  runtime_push_mode >/dev/null || exit 2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-push-queue.sh -k wiring",
+  "why": "the chain reaches the runtime lane hours in; a typo must stop it at its start"
+ },
+ {
+  "id": "lib.cross-cli-chain-targets",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "    --cross-targets) orchestrator_set_cross_targets \"$2\" ;;",
+  "replace": "    --cross-targets) : ;;",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Each cross-lane callback retains target assignment and consumed-argument count."
+ },
+ {
+  "id": "lib.cross-cli-chain-help",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  runtime_usage_row '--image-repo REPO' 27",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-runtime-sdk-help.sh",
+  "why": "Each cross-lane entrypoint emits the canonical repository row in its complete independently frozen help output."
+ },
+ {
+  "id": "lib.child-stop-disk-reset",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  parallel_stop_child_advisory \"${_CHAIN_DISK_WATCH_PID}\"\n  _CHAIN_DISK_WATCH_PID=\"\"",
+  "replace": "  parallel_stop_child_advisory \"${_CHAIN_DISK_WATCH_PID}\"",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "stopped disk watchers clear the saved PID even after advisory cleanup failures"
+ },
+ {
+  "id": "lib.child-stop-watch-start-api",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  _disk_guard_positive_integer \"${threshold}\" || return 0\n  parallel_require_child_stop || return $?",
+  "replace": "  _disk_guard_positive_integer \"${threshold}\" || return 0",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "a selected disk watcher checks cleanup readiness before starting its child"
+ },
+ {
+  "id": "lib.child-stop-watch-stop-api",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  [ -n \"${_CHAIN_DISK_WATCH_PID}\" ] || return 0\n  parallel_require_child_stop || return $?",
+  "replace": "  [ -n \"${_CHAIN_DISK_WATCH_PID}\" ] || return 0",
+  "test": "bash linux/scripts/tests/test-runtime-child-stop.sh",
+  "why": "missing cleanup API cannot clear a saved watcher PID and report a successful stop"
+ },
+ {
+  "id": "lib.log-dir-chain-required",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "--log-dir) orchestrator_consume_log_dir \"$@\" ;;",
+  "replace": "--log-dir) _OARG_SHIFT=2 ;;",
+  "test": "bash linux/scripts/tests/test-log-dir-consumer.sh",
+  "why": "Each actual handler must assign its log directory through the consumer."
+ },
+ {
+  "id": "lib.log-dir-chain-argv",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "--log-dir) orchestrator_consume_log_dir \"$@\" ;;",
+  "replace": "--log-dir) orchestrator_consume_log_dir \"$1\" \"$2\" ;;",
+  "test": "bash linux/scripts/tests/test-log-dir-consumer.sh",
+  "why": "Full handler positional context remains visible to nameref array subscripts."
+ },
+ {
+  "id": "lib.chain-sibling-pid-empty-excluded",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "_chain_is_live_other_pid() {\n  [ -n \"$1\" ] && [ \"$1\" != \"$$\" ] || return 1\n  kill -0 \"$1\" 2>/dev/null\n}",
+  "replace": "_chain_is_live_other_pid() {\n  [ \"$1\" != \"$$\" ] || return 1\n  kill -0 \"$1\" 2>/dev/null\n}",
+  "test": "bash linux/scripts/tests/test-chain-sibling-pid.sh",
+  "why": "An empty pidfile does not invoke a process probe."
+ },
+ {
+  "id": "lib.chain-sibling-pid-self-excluded",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "_chain_is_live_other_pid() {\n  [ -n \"$1\" ] && [ \"$1\" != \"$$\" ] || return 1\n  kill -0 \"$1\" 2>/dev/null\n}",
+  "replace": "_chain_is_live_other_pid() {\n  [ -n \"$1\" ] || return 1\n  kill -0 \"$1\" 2>/dev/null\n}",
+  "test": "bash linux/scripts/tests/test-chain-sibling-pid.sh",
+  "why": "The current process never counts as a sibling and retains its own claimed pidfile."
+ },
+ {
+  "id": "lib.chain-sibling-pid-probe-required",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "_chain_is_live_other_pid() {\n  [ -n \"$1\" ] && [ \"$1\" != \"$$\" ] || return 1\n  kill -0 \"$1\" 2>/dev/null\n}",
+  "replace": "_chain_is_live_other_pid() {\n  [ -n \"$1\" ] && [ \"$1\" != \"$$\" ] || return 1\n  return 0\n}",
+  "test": "bash linux/scripts/tests/test-chain-sibling-pid.sh",
+  "why": "Stale pidfiles do not protect a dead process or prevent takeover."
+ },
+ {
+  "id": "lib.chain-sibling-pid-raw-probe-status",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "_chain_is_live_other_pid() {\n  [ -n \"$1\" ] && [ \"$1\" != \"$$\" ] || return 1\n  kill -0 \"$1\" 2>/dev/null\n}",
+  "replace": "_chain_is_live_other_pid() {\n  [ -n \"$1\" ] && [ \"$1\" != \"$$\" ] || return 1\n  kill -0 \"$1\" 2>/dev/null || return 1\n}",
+  "test": "bash linux/scripts/tests/test-chain-sibling-pid.sh",
+  "why": "The shared predicate retains raw nonzero probe statuses for its caller."
+ },
+ {
+  "id": "lib.chain-sibling-pid-quiet-probe",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "_chain_is_live_other_pid() {\n  [ -n \"$1\" ] && [ \"$1\" != \"$$\" ] || return 1\n  kill -0 \"$1\" 2>/dev/null\n}",
+  "replace": "_chain_is_live_other_pid() {\n  [ -n \"$1\" ] && [ \"$1\" != \"$$\" ] || return 1\n  kill -0 \"$1\"\n}",
+  "test": "bash linux/scripts/tests/test-chain-sibling-pid.sh",
+  "why": "Probe diagnostics stay suppressed without suppressing stdout or changing status."
+ },
+ {
+  "id": "lib.chain-sibling-pid-reader-delegates",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  _chain_is_live_other_pid \"${other}\" || return 0",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-chain-sibling-pid.sh",
+  "why": "The reader must expose a live sibling to archive and refusal checks."
+ },
+ {
+  "id": "lib.chain-sibling-pid-writer-delegates",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "    if _chain_is_live_other_pid \"${other}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-chain-sibling-pid.sh",
+  "why": "The writer cannot clobber the pidfile of a live sibling."
+ },
+ {
+  "id": "chain-status.runtime-state-wrong-tag",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  runtime_child_state \"$1\" \"${FINAL_IMAGE}-$1\"",
+  "replace": "  runtime_child_state \"$1\" \"${FINAL_IMAGE}\"",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "the failure report reads each arch's own wrapper tag"
+ },
+ {
+  "id": "chain-status.dry-run-stage-guard-reclaims-nothing",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  if is_dry_run; then return 0; fi\n  local completed_stage=\"${1:-}\"\n",
+  "replace": "  local completed_stage=\"${1:-}\"\n",
+  "test": "bash linux/scripts/tests/test-disk-guard.sh",
+  "why": "a low-disk dry run would evict cache exports and prune images on the host that only asked for a plan"
+ },
+ {
+  "id": "chain-status.arch-pipeline-driver-unwired",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "    if chain_arch_pipeline_takes \"${stage}\"; then continue; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-arch-pipeline.sh -k driver",
+  "why": "the switch must reach the stage loop"
+ },
+ {
+  "id": "chain-status.arch-pipeline-driver-unvalidated",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  chain_arch_pipeline_validate || exit 2\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-arch-pipeline.sh -k driver",
+  "why": "an unknown value must stop the driver before it builds"
+ },
+ {
+  "id": "disk-guard.chain-uses-variant-default-arches",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "TARGET_ARCHES=\"$(resolve_arch_list \"$(cross_variant_default_arches)\")\"",
+  "replace": "TARGET_ARCHES=\"$(resolve_arch_list)\"",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "The chain must take the variant's default arches when none are named."
+ },
+ {
+  "id": "disk-guard.gpu-variant-lane-budget",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "[ -z \"${CROSS_GPU_VARIANT:-}\" ] || : \"${CROSS_RUNTIME_LANE_GB:=280}\"",
+  "replace": "[ -z \"${CROSS_GPU_VARIANT:-}\" ] || : \"${CROSS_RUNTIME_LANE_GB:=180}\"",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "a rocm runtime lane with 225 GB free filled the disk; 180 GB lets it start into that failure"
+ },
+ {
+  "id": "disk-guard.runtime-build-jobs-handoff",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  [ \"${_CHAIN_RUNTIME_BUILD_JOBS:-1}\" -le 1 ] || helper_args+=(--parallel-archs --max-parallel-archs \"${_CHAIN_RUNTIME_BUILD_JOBS}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-chain-lifecycle.sh",
+  "why": "a sized concurrency the helper never hears of builds in turn anyway"
+ },
+ {
+  "id": "lib.chain-push-choice-called",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  _chain_require_push_choice\n  cross_run_id_ensure",
+  "replace": "  cross_run_id_ensure",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "a chain run that names neither --push nor --no-push must stop before it builds or pushes anything"
+ },
+ {
+  "id": "lib.chain-push-contradiction-refused",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "    err \"--push and --no-push",
+  "replace": "    log \"--push and --no-push",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--push beside --no-push must stop, not let one of them win silently"
+ },
+ {
+  "id": "lib.chain-push-flag-reset",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  ONLY_STAGE=\"\"\n  _chain_push_enabled=0\n",
+  "replace": "  ONLY_STAGE=\"\"\n",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "only the --push flag opts in; a variable leaked from the caller's environment must not"
+ },
+ {
+  "id": "lib.chain-push-env-no-push-chooses",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  if [ \"${_chain_push_enabled}\" = 1 ] || [ \"${CROSS_NO_PUSH:-0}\" = 1 ]; then\n    return 0",
+  "replace": "  if [ \"${_chain_push_enabled}\" = 1 ]; then\n    return 0",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--no-push and CROSS_NO_PUSH=1 are the local choice; the autopilot and local proofs pass them"
+ },
+ {
+  "id": "lib.chain-push-read-only-free",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  if [ \"${DESCRIBE_CHAIN}\" -eq 1 ] || [ \"${VERIFY_CHAIN_ONLY}\" -eq 1 ]; then",
+  "replace": "  if [ \"${VERIFY_CHAIN_ONLY}\" -eq 1 ]; then",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--describe-chain builds and pushes nothing, so it needs no push choice"
+ },
+ {
+  "id": "lib.chain-push-flag-live",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  ONLY_STAGE=\"\"\n  _chain_push_enabled=0\n",
+  "replace": "  ONLY_STAGE=\"\"\n  _chain_push_enabled=0\n  ORCHESTRATOR_UNSUPPORTED_FLAGS=\"--push\"\n",
+  "test": "bash linux/scripts/tests/test-chain-push-optin.sh",
+  "why": "--push is the opt-in now; listing it as inert would warn that the flag that pushes does nothing"
+ },
+ {
+  "id": "lib.chain-disk-check-no-push-choice",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  [ \"${DISK_CHECK_ONLY}\" -eq 0 ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-family-run.sh",
+  "why": "the read-only disk check builds nothing, so it needs no push choice"
+ }
+]

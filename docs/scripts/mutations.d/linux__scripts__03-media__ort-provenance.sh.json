@@ -1,0 +1,642 @@
+[
+ {
+  "id": "ort-chain.genai-byte-rule",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "*) echo \"${path} is not the chain's ${name} (foreign ONNX Runtime bytes)${sfx}\" ;;",
+  "replace": "*) : ;;",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "a file named like a chain ORT file must carry the chain bytes"
+ },
+ {
+  "id": "ort-chain.genai-unreadable",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "|| sum=\"unreadable\"",
+  "replace": "|| sum=\"${GENAI_ORT_CHAIN_SHA[${1##*/}]# }\"",
+  "test": "bash linux/scripts/tests/test-genai-ort.sh",
+  "why": "a dangling link under a chain ORT name must fail, not be skipped"
+ },
+ {
+  "id": "ort-chain.g2-byte-compare",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "*) echo \"${path} is not the chain's ${name} (foreign ONNX Runtime bytes)${sfx}\" ;;",
+  "replace": "*) : ;;",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "an ORT file under a chain name must carry the chain's bytes"
+ },
+ {
+  "id": "ort-chain.g2-unknown-binary",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "    echo \"${path} is an ONNX Runtime binary the chain does not build${sfx}\"",
+  "replace": "    : \"${path} is an ONNX Runtime binary the chain does not build${sfx}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "an ORT binary the chain does not build is foreign"
+ },
+ {
+  "id": "ort-chain.g2-archive",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "      echo \"an ONNX Runtime archive: ${path}${sfx}\"",
+  "replace": "      : \"an ONNX Runtime archive: ${path}${sfx}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "an ORT archive (release, NuGet, wheel, pyke .tar.lzma2) in a build input fails"
+ },
+ {
+  "id": "ort-chain.g2-fetched-dir",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "      D) echo \"fetched ONNX Runtime content at ${path}${sfx}\" ;;",
+  "replace": "      D) : ;;",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a FetchContent/NuGet/release ORT dir in the tree fails even when it is empty"
+ },
+ {
+  "id": "ort-chain.g2-hidden",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "\\( \"${file_candidates[@]}\" \\) \\\n        -printf",
+  "replace": "\\( \"${file_candidates[@]}\" \\) ! -path '*/.*' \\\n        -printf",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "hidden files and dirs are scanned too"
+ },
+ {
+  "id": "ort-chain.g2-pyke",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "if [ -n \"${f}\" ]; then echo \"pyke's ORT download cache holds ${f}\"; fi",
+  "replace": "if false; then echo \"pyke's ORT download cache holds ${f}\"; fi",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "anything in pyke's ORT cache is a foreign ORT"
+ },
+ {
+  "id": "ort-chain.g2-record-file",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "if [ -f \"${tok}\" ]; then _ortg_name_finding \"${tok}\" | sed -e \"s#^#${rec}: #\"",
+  "replace": "if [ -f \"${tok}\" ]; then :",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "an ORT file a record names outside the chain must carry chain bytes"
+ },
+ {
+  "id": "ort-chain.g2-record-absent",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "else echo \"${rec} names ${tok}, an ONNX Runtime file outside the chain (not on disk to compare)\"; fi",
+  "replace": "else :; fi",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "an ORT file a record names outside the chain fails even when it is gone"
+ },
+ {
+  "id": "ort-chain.g2-record-segment",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "echo \"${rec} names an ONNX Runtime path outside the chain: ${tok}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a record naming an ORT dir outside the chain fails"
+ },
+ {
+  "id": "ort-chain.g2-record-searchdir",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "      _ortg_name_finding \"${d}\" | sed -e \"s#^#${rec} searches ${d%/*}: #\"",
+  "replace": "      : \"${d}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a search dir a record names must not hold a foreign ORT (a distro libonnxruntime)"
+ },
+ {
+  "id": "ort-chain.g2-record-symlink",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "if _ortg_under \"${reals[${i}]:-}\" \"${_ORTG_REFS_AT[@]+\"${_ORTG_REFS_AT[@]}\"}\"; then _ORTG_REFS=$((_ORTG_REFS + 1))",
+  "replace": "if false; then _ORTG_REFS=$((_ORTG_REFS + 1))",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a record naming the chain through a symlink still counts as the chain"
+ },
+ {
+  "id": "ort-chain.g2-chain-ref",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "if [ \"${_ORTG_REFS}\" -eq 0 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a build no record ties to the chain proves nothing and fails"
+ },
+ {
+  "id": "ort-chain.g2-log",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "{ grep -n -i -E -e \"${_ORTG_FETCH_RE}\" || true; }",
+  "replace": "{ grep -n -i -E -e \"no-such-fetch-line\" || true; }",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a configure/build log that fetched ORT fails"
+ },
+ {
+  "id": "ort-chain.g2-log-genai",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "-e 's/onnx ?runtime[-_. ]?(genai|extensions)/GENAI/Ig'",
+  "replace": "-e 's/no-such-text/GENAI/Ig'",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "GenAI's and extensions' own fetches are not ORT fetches"
+ },
+ {
+  "id": "ort-chain.g2-shim-link",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "        echo \"the shim link ${l} leaves the chain for ${real}\"",
+  "replace": "        :",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a shim's links must land in the chain"
+ },
+ {
+  "id": "ort-chain.g2-shim-dangling",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "then echo \"the shim link ${l} is dangling\"; continue; fi",
+  "replace": "then continue; fi",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a dangling shim link fails"
+ },
+ {
+  "id": "ort-chain.g2-vacuous",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "then echo \"the tree(s) hold no files: a vacuous scan, not a clean build\"; fi",
+  "replace": "then :; fi",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "an empty tree is a vacuous scan, not a pass"
+ },
+ {
+  "id": "ort-chain.g2-no-tree",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "then echo \"no tree at ${r} to check\"; continue; fi",
+  "replace": "then continue; fi",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a tree that is not there fails"
+ },
+ {
+  "id": "ort-chain.g2-anchors",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "[ -n \"${_ORTG_SHA[${name}]:-}\" ] || echo \"the chain ONNX Runtime (${all% }) has no ${name} to compare against\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a chain without its C API header or core lib cannot be compared against"
+ },
+ {
+  "id": "ort-chain.g2-no-chain",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "if [ \"${#_ORTG_ROOTS[@]}\" -eq 0 ]; then echo \"no chain ONNX Runtime at any of: ${all% }\"; fi",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "no chain root at all fails"
+ },
+ {
+  "id": "ort-chain.g2-one-line",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "  all=\"$(printf '%s ' \"$@\")\"",
+  "replace": "  all=\"$*\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a finding stays one line under the consumers' IFS=$'\\n\\t'"
+ },
+ {
+  "id": "ort-chain.g2-missing-record",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "then echo \"the build record ${rec} is missing\"; continue; fi",
+  "replace": "then continue; fi",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a build record that is not there fails"
+ },
+ {
+  "id": "ort-chain.g2-missing-log",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "then echo \"the build log ${log} is missing\"; continue; fi",
+  "replace": "then continue; fi",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a build log that is not there fails"
+ },
+ {
+  "id": "ort-chain.g2-fail-closed",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "  if [ \"${n}\" != 0 ]; then",
+  "replace": "  if [ \"${n}\" = 999999 ]; then",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "any finding fails the gate and writes no stamp"
+ },
+ {
+  "id": "ort-chain.g2-stale-stamp",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "${SUDO_WRAP:+\"${SUDO_WRAP}\"} rm -f \"${stamp}\"",
+  "replace": ": \"${stamp}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a failing rerun leaves no earlier stamp behind"
+ },
+ {
+  "id": "ort-chain.g2-stamp-core",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "for root in \"${_ORTG_ROOTS[@]}\"; do body+=",
+  "replace": "for root in \"${_ORTG_ROOTS[@]}\"; do : body+=",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "the stamp names the chain core lib's sha256, which the census requires"
+ },
+ {
+  "id": "ort-chain.g2-no-stamp-arg",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "if [ -z \"${stamp}\" ]; then echo \"no --stamp file given\" > \"${out}\"; fi",
+  "replace": "if false; then echo \"no --stamp file given\" > \"${out}\"; fi",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a gate run without a stamp file fails"
+ },
+ {
+  "id": "ort-chain.g2-bad-consumer",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "case \"${consumer}\" in \"\" | *[!a-z0-9-]*) echo",
+  "replace": "case \"${consumer}\" in \"NEVER\") echo",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a consumer name the census contract cannot hold fails"
+ },
+ {
+  "id": "ort-chain.g2-link-walked",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "        queue+=(\"${real}\")",
+  "replace": "        : \"${real}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a dir link in a tree whose target leaves the trees and the chain is walked too"
+ },
+ {
+  "id": "ort-chain.g2-link-listed",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "      L) _ORTG_FOUND_LINKS+=(\"${path}\") ;;",
+  "replace": "      L) : ;;",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "the tree scan lists every dir link it meets, for the walk and for the record paths spelled through it"
+ },
+ {
+  "id": "ort-chain.g2-link-holds-tree",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "then echo \"the link ${l} points at ${real}, which holds the tree itself\"; continue; fi",
+  "replace": "then continue; fi",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a dir link to an ancestor of the tree (or /) is a finding, not a walk of the whole disk"
+ },
+ {
+  "id": "ort-chain.g2-link-recorded",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "      _ORTG_TREE_LINKS+=(\"${l}\")",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "the dir links found land where the record split reads them"
+ },
+ {
+  "id": "ort-chain.g2-link-record-resolved",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "        && ! _ortg_under \"${tok}\" \"${_ORTG_TREE_LINKS[@]+\"${_ORTG_TREE_LINKS[@]}\"}\"; then _ortg_intree \"${tok}\"",
+  "replace": "        ; then _ortg_intree \"${tok}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a record path lexically in a tree but spelled through one of its dir links is read at its target, not exempted"
+ },
+ {
+  "id": "ort-chain.g2-segment-real",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "elif _ortg_ort_segment \"${tok}\" || _ortg_ort_segment \"$3\"; then",
+  "replace": "elif _ortg_ort_segment \"${tok}\"; then",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "an ORT dir name reached through a link counts as an ORT path"
+ },
+ {
+  "id": "ort-chain.g2-static-component",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "_ORTG_BIN_RE='^(lib)?onnxruntime(_[a-z0-9_]+)?\\.",
+  "replace": "_ORTG_BIN_RE='^(lib)?onnxruntime(_providers_[a-z0-9_]+)?\\.",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a static ORT component (libonnxruntime_session.a, libonnxruntime_providers.a) is an ORT binary"
+ },
+ {
+  "id": "ort-chain.g2-bin-genai-excluded",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "  if _ortg_component_name \"${lc}\"; then return 1; fi",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "GenAI's and extensions' own libraries are not ORT binaries"
+ },
+ {
+  "id": "ort-chain.g2-intree-graded",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "      if [ -f \"${f}\" ]; then _ortg_name_finding \"${f}\" | sed -e \"s#^#${rec}: #\"; fi",
+  "replace": "      : \"${f}\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "an ORT library a record names inside a tree is graded, not exempted"
+ },
+ {
+  "id": "ort-chain.g2-cache-whole",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "    CMakeCache.txt) { sed -n -E",
+  "replace": "    CMakeCache.NEVER) { sed -n -E",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a CMakeCache value is read whole, so a path with spaces is not cut"
+ },
+ {
+  "id": "ort-chain.g2-arg-whole",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "if (s ~ /^\\// && s !~ /[ \\t][-\\/][A-Za-z]/) print \"P\" s; else print \"T\" $0",
+  "replace": "print \"T\" $0",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "an argument that is one absolute path is kept whole, spaces and all"
+ },
+ {
+  "id": "ort-chain.g2-ninja-space",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "-e 's/\\$ /\\x01/g'",
+  "replace": "-e 's/NEVER /\\x01/g'",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "ninja's escaped space stays inside the path"
+ },
+ {
+  "id": "ort-chain.g2-quoted-whole",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "-e \"s#\\\"${_ORTG_FLAG_RE}?(/[^\\\"]+)\\\"# ${q}\\\\2${q} #g\"",
+  "replace": "-e \"s#NEVER##g\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a quoted path (a flag's, a JSON string) is kept whole"
+ },
+ {
+  "id": "ort-chain.g2-core-session",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "for sub in onnxruntime onnxruntime/core/session; do",
+  "replace": "for sub in onnxruntime; do",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a searched include dir is read in ORT's older onnxruntime/core/session layout too"
+ },
+ {
+  "id": "ort-chain.g2-log-mandatory",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "if [ \"${#_ORTG_LOGS[@]}\" -eq 0 ]; then echo \"no build log was given",
+  "replace": "if false; then echo \"no build log was given",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a gate run with no build log is a finding: the fetch-trace arm would otherwise never run"
+ },
+ {
+  "id": "ort-chain.g2-no-tmp",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "out=\"$(mktemp)\" || { echo \"ORT-GATE FAILED (${consumer}): no temp file for the findings, so nothing was checked\" >&2; return 1; }",
+  "replace": "out=\"$(mktemp)\" || true",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "no temp file for the findings fails the gate by name"
+ },
+ {
+  "id": "ort-chain.g2-count-unreadable",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "  if [ \"${n}\" != 0 ]; then",
+  "replace": "  if [ \"${n}\" -gt 0 ]; then",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a finding count that is not a number fails closed (an integer test would pass it)"
+ },
+ {
+  "id": "ort-chain.g2-resolve-count",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "if [ \"${#reals[@]}\" -ne \"${#raw[@]}\" ]; then echo \"$1: only ${#reals[@]} of its ${#raw[@]} path(s) resolved\"; return 0; fi",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "record paths realpath did not resolve are a finding, not a shorter list"
+ },
+ {
+  "id": "ort-chain.g2-cache-sdks",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": " tree \"${FFMPEG_SDK_CACHE:-/var/cache/ffmpeg-sdks}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "the FFmpeg SDK cache mount is a default G2 root"
+ },
+ {
+  "id": "ort-chain.g2-cache-cargo",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "tree \"${cargo}/registry\" tree \"${cargo}/git\"",
+  "replace": "tree \"${cargo}/git\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "cargo's registry mount is a default G2 root"
+ },
+ {
+  "id": "ort-chain.g2-cache-uv",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": " uv \"${UV_CACHE_DIR:-${xdg}/uv}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "uv's cache is a default G2 root, at UV_CACHE_DIR when set"
+ },
+ {
+  "id": "ort-chain.g2-cache-pip",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": " pip \"${PIP_CACHE_DIR:-${xdg}/pip}\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "pip's cache is a default G2 root, at PIP_CACHE_DIR when set"
+ },
+ {
+  "id": "ort-chain.g2-cache-nuget",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "    tree \"${NUGET_PACKAGES:-${HOME:-/root}/.nuget/packages}\" tree \"${QNN_SDK_CACHE_DIR:-/var/cache/qnn-sdk}\"\n",
+  "replace": "    tree \"${QNN_SDK_CACHE_DIR:-/var/cache/qnn-sdk}\"\n",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "NuGet's package folder is a default G2 root, as on Windows"
+ },
+ {
+  "id": "ort-chain.g2-uv-http-only",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "-type f -name '*.http' -printf",
+  "replace": "-type f -printf",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "only an ORT wheel uv fetched over HTTP fails: a local chain wheel (.rev) and resolver metadata do not"
+ },
+ {
+  "id": "ort-chain.g2-uv-genai",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "      onnxruntime-genai* | onnxruntime-extensions*) ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "GenAI's and extensions' wheels in uv's cache are not ORT"
+ },
+ {
+  "id": "ort-chain.g2-uv-unreadable",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "      *) echo \"cannot read all of $1: ${line}\"; continue ;;",
+  "replace": "      *) continue ;;",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a uv cache G2 cannot read is a finding, not a pass"
+ },
+ {
+  "id": "ort-chain.g2-pip-top-level",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "any(n.startswith(\"onnxruntime/\") for n in zf.namelist())",
+  "replace": "any(\"onnxruntime/\" in n for n in zf.namelist())",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "only a top-level onnxruntime/ package is ORT: optimum's optimum/onnxruntime/ is not"
+ },
+ {
+  "id": "ort-chain.g2-pip-no-python",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "|| { echo \"cannot inspect pip's HTTP cache at $1/http-v2 (python3 failed)\"; return 0; }",
+  "replace": "|| return 0",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a pip cache G2 cannot inspect is a finding, not a pass"
+ },
+ {
+  "id": "ort-chain.g2-pip-unreadable",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "      \"E \"*) echo \"pip's HTTP cache at $1/http-v2: ${rel#E }\" ;;",
+  "replace": "      \"E \"*) ;;",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a pip cache body or directory G2 cannot read is a finding, not a pass"
+ },
+ {
+  "id": "ort-chain.g2-pip-open",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "    with open(path, \"rb\") as fh:\n        if fh.read(4) != b\"PK\\x03\\x04\":\n            return False\n",
+  "replace": "    if not zipfile.is_zipfile(path):\n        return False\n",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "is_zipfile() swallows an unreadable body's OSError; the scanner opens it so the read error is a finding"
+ },
+ {
+  "id": "ort-chain.g2-cache-tree",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "else _ortg_tree_findings \"$2\"; fi ;;",
+  "replace": "else :; fi ;;",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "cargo, the FFmpeg SDK cache, NuGet and every --cache are graded like a tree"
+ },
+ {
+  "id": "ort-chain.g2-cache-counters",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "  local kind dir\n  (\n    while IFS=$'\\t' read -r kind dir; do _ortg_cache_findings \"${kind}\" \"${dir}\"; done < <(ort_gate_default_caches)\n    for dir in \"${_ORTG_CACHES[@]+\"${_ORTG_CACHES[@]}\"}\"; do _ortg_cache_findings tree \"${dir}\"; done\n  )\n",
+  "replace": "  local kind dir\n  {\n    while IFS=$'\\t' read -r kind dir; do _ortg_cache_findings \"${kind}\" \"${dir}\"; done < <(ort_gate_default_caches)\n    for dir in \"${_ORTG_CACHES[@]+\"${_ORTG_CACHES[@]}\"}\"; do _ortg_cache_findings tree \"${dir}\"; done\n  }\n",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a cache walk runs in a subshell, so its files never reach the stamp's tree count"
+ },
+ {
+  "id": "ort-chain.g2-root-token",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "  [ -n \"${name}\" ] || return 0\n  if [ -n \"${_ORTG_SHA[${name}]:-}\" ] || _ortg_is_bin \"${name}\"; then\n    if [ -f",
+  "replace": "  if [ -n \"${_ORTG_SHA[${name}]:-}\" ] || _ortg_is_bin \"${name}\"; then\n    if [ -f",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "a record token of '/' (a cross build's CMAKE_FIND_ROOT_PATH) must not die on an empty subscript"
+ },
+ {
+  "id": "lib.ort-chain-digest-boundaries",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "*\" $(_ortg_sha \"${path}\") \"*)",
+  "replace": "*\"$(_ortg_sha \"${path}\")\"*)",
+  "test": "bash linux/scripts/tests/test-ort-chain-digests.sh",
+  "why": "chain hash membership requires complete space-delimited tokens and preserves each consumer delimiter policy"
+ },
+ {
+  "id": "lib.ort-chain-digest-counter",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "_ORTG_COMPARED=$((_ORTG_COMPARED + 1))",
+  "replace": "_ORTG_COMPARED=$((_ORTG_COMPARED + 0))",
+  "test": "bash linux/scripts/tests/test-ort-chain-digests.sh",
+  "why": "G2 counts each chain-named comparison while GenAI and archive exemptions leave that counter unchanged"
+ },
+ {
+  "id": "lib.ort-fetchcontent-src",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "for _ofdn_name in \"$@\" onnxruntime-src onnxruntime-subbuild onnxruntime-build; do",
+  "replace": "for _ofdn_name in \"$@\" onnxruntime-subbuild onnxruntime-build; do",
+  "test": "bash linux/scripts/tests/test-ort-fetchcontent-directories.sh",
+  "why": "Both consumers must retain the exact fetched ONNX Runtime src directory name."
+ },
+ {
+  "id": "lib.ort-fetchcontent-subbuild",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "for _ofdn_name in \"$@\" onnxruntime-src onnxruntime-subbuild onnxruntime-build; do",
+  "replace": "for _ofdn_name in \"$@\" onnxruntime-src onnxruntime-build; do",
+  "test": "bash linux/scripts/tests/test-ort-fetchcontent-directories.sh",
+  "why": "Both consumers must retain the exact fetched ONNX Runtime subbuild directory name."
+ },
+ {
+  "id": "lib.ort-fetchcontent-build",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "for _ofdn_name in \"$@\" onnxruntime-src onnxruntime-subbuild onnxruntime-build; do",
+  "replace": "for _ofdn_name in \"$@\" onnxruntime-src onnxruntime-subbuild; do",
+  "test": "bash linux/scripts/tests/test-ort-fetchcontent-directories.sh",
+  "why": "Both consumers must retain the exact fetched ONNX Runtime build directory name."
+ },
+ {
+  "id": "lib.ort-fetchcontent-case-sensitive",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "    _ofdn_names+=(-name \"${_ofdn_name}\")",
+  "replace": "    _ofdn_names+=(-iname \"${_ofdn_name}\")",
+  "test": "bash linux/scripts/tests/test-ort-fetchcontent-directories.sh",
+  "why": "FetchContent names stay case-sensitive independently of release package matching."
+ },
+ {
+  "id": "lib.ort-fetchcontent-disjunction",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "then _ofdn_names+=(-o); fi",
+  "replace": "then :; fi",
+  "test": "bash linux/scripts/tests/test-ort-fetchcontent-directories.sh",
+  "why": "The shared predicate accepts each fetched name rather than requiring mutually exclusive names simultaneously."
+ },
+ {
+  "id": "lib.ort-fetchcontent-g2-exact-ortlib",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "_ortg_fetchcontent_directory_names fetched_directory_names ortlib-src ortlib-subbuild ortlib-build",
+  "replace": "_ortg_fetchcontent_directory_names fetched_directory_names ortlib-src ortlib-subbuild",
+  "test": "bash linux/scripts/tests/test-ort-fetchcontent-directories.sh",
+  "why": "Provenance retains all three exact ortlib fetched directory categories."
+ },
+ {
+  "id": "lib.path-containment-provenance-policy",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "path_under_roots trim-one \"$@\"",
+  "replace": "path_under_roots verbatim \"$@\"",
+  "test": "bash linux/scripts/tests/test-path-containment.sh",
+  "why": "Provenance retains its historical trim-one matching policy."
+ },
+ {
+  "id": "lib.path-containment-provenance-companion",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/../01-core/path-helpers.sh\" || return $?",
+  "replace": "source \"$(dirname \"${BASH_SOURCE[0]}\")/../01-core/path-helpers.sh\" || true",
+  "test": "bash linux/scripts/tests/test-path-containment.sh",
+  "why": "A missing companion must stop provenance loading before its gate API is declared."
+ },
+ {
+  "id": "lib.ort-component-name-exemption",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "  case \"${1,,}\" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions* | *onnxruntime[-_.]ep[-_.]* | *onnxruntime_providers_*_plugin.so*) return 0 ;; esac",
+  "replace": "  case \"${1,,}\" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions* | *onnxruntime[-_.]ep[-_.]* | *onnxruntime_providers_*_plugin.so*) return 1 ;; esac",
+  "test": "bash linux/scripts/tests/test-ort-name-selection.sh",
+  "why": "GenAI and extensions remain excluded from core binary and archive classifications while ordinary ORT names retain their findings."
+ },
+ {
+  "id": "lib.ort-tree-archive-candidates",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "  _ortg_file_candidates file_candidates archives",
+  "replace": "  _ortg_file_candidates file_candidates",
+  "test": "bash linux/scripts/tests/test-ort-name-selection.sh",
+  "why": "Tree scans still inspect arbitrary tar.lzma2 archives while preserving the original filename predicate and raw suffix diagnostics."
+ },
+ {
+  "id": "lib.ort-record-candidate-scope",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "  _ortg_file_candidates file_candidates\n",
+  "replace": "  _ortg_file_candidates file_candidates archives\n",
+  "test": "bash linux/scripts/tests/test-ort-name-selection.sh",
+  "why": "Record-directory scans retain their one-level filename policy and must not gain tree-only tar.lzma2 candidates."
+ },
+ {
+  "id": "lib.ort-provider-header-candidates",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "  _ofc_predicate=(-iname '*onnxruntime*' -o -name '*_provider_factory.h')",
+  "replace": "  _ofc_predicate=(-iname '*onnxruntime*')",
+  "test": "bash linux/scripts/tests/test-ort-name-selection.sh",
+  "why": "Provider headers without onnxruntime in their filename still reach byte comparison in both tree and record scans."
+ },
+ {
+  "id": "provenance.plugin-ep-module-is-a-consumer",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": "  case \"${1,,}\" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions* | *onnxruntime[-_.]ep[-_.]* | *onnxruntime_providers_*_plugin.so*) return 0 ;; esac\n",
+  "replace": "  case \"${1,,}\" in *onnxruntime[-_.]genai* | *onnxruntime[-_.]extensions*) return 0 ;; esac\n",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "libonnxruntime_ep_tensorrt.so is a plugin that imports ORT; read as 'an ORT binary the chain does not build' it fails its own G2 (the third in-image run)"
+ },
+ {
+  "id": "provenance.plugin-ep-csharp-package-is-a-consumer",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": " ! -iname 'microsoft.ml.onnxruntime.ep.*' \\) \\) -printf 'D\\t%p\\n' \\) \\\n",
+  "replace": " \\) \\) -printf 'D\\t%p\\n' \\) \\\n",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "the plugin's own csharp/Microsoft.ML.OnnxRuntime.EP.TensorRT dir is not fetched ORT content"
+ },
+ {
+  "id": "intel-gpu.openvino-g2-plugin-name",
+  "target": "linux/scripts/03-media/ort-provenance.sh",
+  "find": " | *onnxruntime_providers_*_plugin.so*) return 0 ;; esac",
+  "replace": ") return 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "G2 would refuse the plugin's own module in its build tree"
+ }
+]

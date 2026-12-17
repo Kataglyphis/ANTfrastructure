@@ -1,0 +1,34 @@
+[
+ {
+  "id": "compiler-llvm-tools.cache-reader-current-worker",
+  "target": "linux/scripts/local-proof/replay-sccache-log-capture.py",
+  "find": "script = Path(__file__).with_name(\"capture-live-sccache-log.py\")",
+  "replace": "script = Path(command[command.index(\"--pid\") - 1])",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "A historical transport template must invoke the current canonical worker that implements the reviewed phase."
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-fresh-unit-log",
+  "target": "linux/scripts/local-proof/replay-sccache-log-capture.py",
+  "find": "command[index] = value.split(\"=\", 1)[0] + \"=append:\" + str(out.parent / f\"{args.phase}-error-capture-unit.log\")",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "Both unit streams belong beside the new invocation, never in a historical compiler log."
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-worker-companion-digest",
+  "target": "linux/scripts/local-proof/replay-sccache-log-capture.py",
+  "find": "hashlib.sha256(path.read_bytes()).hexdigest()",
+  "replace": "\"0\" * 64",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "Current worker and companion content hashes must be real, not only matching filenames."
+ },
+ {
+  "id": "compiler-llvm-tools.cache-reader-bounded-transport",
+  "target": "linux/scripts/local-proof/replay-sccache-log-capture.py",
+  "find": "\"MemoryMax=256M\"",
+  "replace": "\"MemoryMax=512M\"",
+  "test": "bash linux/scripts/tests/test-live-cache-capture.sh",
+  "why": "The replay must retain the reviewed bounded memory transport profile."
+ }
+]

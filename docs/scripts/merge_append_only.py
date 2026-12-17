@@ -12,9 +12,6 @@ from collections.abc import Callable
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import strict_json
 
-TOTALS = re.compile(r"\*\*(\d+) entries\*\* over \*\*(\d+) distinct test commands\*\*")
-MASK = "**# entries** over **# distinct test commands**"
-
 
 def read(path: str) -> str:
     with open(path, encoding="utf-8", newline="") as fh:
@@ -117,22 +114,17 @@ def appended_text(accept: Accept) -> Callable[[str, str, str, str], str | None]:
     return lambda base, ours, theirs, marker: append_both(base, ours, theirs, marker, accept)
 
 
-def totals_masked(base: str, ours: str, theirs: str, marker: str) -> str | None:
-    """Merge with the derived totals masked, then keep ours'; the merge-commit hook re-checks them."""
-    kept = TOTALS.search(ours)
-    if kept is None or len(TOTALS.findall(ours)) != 1:
-        return None
-    rc, merged = merge_file(*(TOTALS.sub(MASK, t) for t in (base, ours, theirs)), marker)
-    if rc or merged.count(MASK) != 1:
-        return None
-    return merged.replace(MASK, kept.group(0))
-
-
 RESOLVERS = {
     "CHANGELOG.md": appended_text(any_text),
-    "docs/scripts/mutations.json": appended_text(entries_from_one_side),
-    "docs/mutation-gate.md": totals_masked,
 }
+FRAGMENT_DIR = "docs/scripts/mutations.d/"
+
+
+def resolver(path: str) -> Callable[[str, str, str, str], str | None] | None:
+    """The resolver for a path; every mutation fragment shares one, since each is a JSON list of recipes."""
+    if path.startswith(FRAGMENT_DIR) and path.endswith(".json"):
+        return appended_text(entries_from_one_side)
+    return RESOLVERS.get(path)
 
 
 def main(argv: list[str]) -> int:
@@ -143,7 +135,7 @@ def main(argv: list[str]) -> int:
     if rc == 0:
         write(ours_path, text)
         return 0
-    resolve = RESOLVERS.get(path.replace(os.sep, "/"))
+    resolve = resolver(path.replace(os.sep, "/"))
     resolved = resolve(base, ours, theirs, marker) if resolve else None
     if resolved is None:
         write(ours_path, text)

@@ -1,0 +1,34 @@
+[
+ {
+  "id": "lib.onnx-wasm-proof-fixture-status",
+  "target": "linux/scripts/tests/python-proof-fixture.sh",
+  "find": "  printf '%s\\n' \"${_tpf_output}\"",
+  "replace": "  _tpf_status=0\n  printf '%s\\n' \"${_tpf_output}\"",
+  "test": "bash linux/scripts/tests/test-python-proof-fixture.sh",
+  "why": "A passing unittest summary cannot hide a nonzero child status."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-fixture-count",
+  "target": "linux/scripts/tests/python-proof-fixture.sh",
+  "find": "'^Ran [1-9][0-9]* tests? in '",
+  "replace": "'^Ran [0-9]+ tests? in '",
+  "test": "bash linux/scripts/tests/test-python-proof-fixture.sh",
+  "why": "Zero executed tests cannot pass a proof fixture."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-fixture-summary",
+  "target": "linux/scripts/tests/python-proof-fixture.sh",
+  "find": "grep -F -x -q OK",
+  "replace": "grep -E -q '^OK$|^FAILED '",
+  "test": "bash linux/scripts/tests/test-python-proof-fixture.sh",
+  "why": "A zero-exit failing suite cannot masquerade as success."
+ },
+ {
+  "id": "lib.onnx-wasm-proof-fixture-return",
+  "target": "linux/scripts/tests/python-proof-fixture.sh",
+  "find": "if [ \"${_tpf_status}\" -ne 0 ] || [ \"${_tpf_count_status}\" -ne 0 ] || [ \"${_tpf_summary_status}\" -ne 0 ]; then return 1; fi",
+  "replace": "if [ \"${_tpf_status}\" -ne 0 ] || [ \"${_tpf_count_status}\" -ne 0 ] || [ \"${_tpf_summary_status}\" -ne 0 ]; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-python-proof-fixture.sh",
+  "why": "The shared fixture function itself returns failure before the final suite summary."
+ }
+]

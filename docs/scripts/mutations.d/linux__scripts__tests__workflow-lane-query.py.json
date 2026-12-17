@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.workflow-query-build-role",
+  "target": "linux/scripts/tests/workflow-lane-query.py",
+  "find": "build = V.value(jobs, sys.argv[2])",
+  "replace": "build = V.value(jobs, \"missing-build\")",
+  "test": "bash linux/scripts/tests/test-reusable-linux-lane.sh",
+  "why": "Queries must inspect the lane-specific build job while the Linux plan remains separately selected."
+ },
+ {
+  "id": "lib.workflow-query-focus-role",
+  "target": "linux/scripts/tests/workflow-lane-query.py",
+  "find": "job = V.value(jobs, sys.argv[3])",
+  "replace": "job = None",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "The lint focus and Python build job remain independently selected in the shared metadata reader."
+ },
+ {
+  "id": "lib.workflow-query-run-blocks",
+  "target": "linux/scripts/tests/workflow-lane-query.py",
+  "find": "out.append(lines[i])",
+  "replace": "out.append(\"\")",
+  "test": "bash linux/scripts/tests/test-reusable-windows-lane.sh",
+  "why": "Opaque run blocks must remain available to the existing environment and staged-device contract assertions."
+ }
+]

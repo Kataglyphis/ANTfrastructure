@@ -1,0 +1,346 @@
+[
+ {
+  "id": "probe.genai-bind-flavour",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "        if re.fullmatch(r\"onnxruntime-genai(-[a-z0-9-]+)?\", name):",
+  "replace": "        if name == \"onnxruntime-genai\":",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "on nvidia the GenAI dist is onnxruntime-genai-cuda / -trt-rtx; asking only for the plain name turns a broken binding into a SKIP"
+ },
+ {
+  "id": "probe.genai-tier1-flavour",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    version = genai_dist_version()",
+  "replace": "    version = None",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "tier 1's metadata fallback must read a flavoured GenAI's version too"
+ },
+ {
+  "id": "probe.genai-unexpected-config-exception",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    except (OSError, RuntimeError, ValueError) as exc:",
+  "replace": "    except Exception as exc:",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "an unexpected Config exception must fail loudly instead of counting as proof that native code rejected the model path"
+ },
+ {
+  "id": "probe.shared-python-payload-guard",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "smoke_python_probe_command() {\n  printf 'if [ -z \"${%s:-}\" ]; then",
+  "replace": "smoke_python_probe_command() {\n  printf 'if [ -z \"${%s:-}\" ] && false; then",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "an empty environment crossing must exit with the ABSENT sentinel before Python runs"
+ },
+ {
+  "id": "lib.smoke-object-cleanup",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  rm -rf \"${temporary}\" || cleanup_status=$?",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-smoke-object-lifecycle.sh",
+  "why": "Compiler and verifier failures must not leave their temporary object directories behind."
+ },
+ {
+  "id": "lib.smoke-object-compile-failure",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    status=1\n  fi\n  rm -rf \"${temporary}\" || cleanup_status=$?",
+  "replace": "    status=0\n  fi\n  rm -rf \"${temporary}\" || cleanup_status=$?",
+  "test": "bash linux/scripts/tests/test-smoke-object-lifecycle.sh",
+  "why": "A compiler failure must fail its object probe and retain caller-owned diagnostic accounting."
+ },
+ {
+  "id": "lib.smoke-object-verifier-status",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "\"${verifier}\" \"${temporary}/${name}\" \"$@\" || status=$?",
+  "replace": "\"${verifier}\" \"${temporary}/${name}\" \"$@\" || true",
+  "test": "bash linux/scripts/tests/test-smoke-object-lifecycle.sh",
+  "why": "A failed verifier must return its actual status after cleanup."
+ },
+ {
+  "id": "lib.smoke-object-cleanup-status",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  [ \"${status}\" -ne 0 ] || status=\"${cleanup_status}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-smoke-object-lifecycle.sh",
+  "why": "Failed object-directory cleanup must not report a successful probe or leave its caller green."
+ },
+ {
+  "id": "lib.genai-smoke-tiny-mismatch",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "        fails.extend(f\"tiny model: {problem}\" for problem in tiny_problems)",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "a binding that decodes the tiny model wrongly must fail tier 4, not merely miss its proof line"
+ },
+ {
+  "id": "lib.genai-smoke-tiny-proven",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "            proven.append(\"generate() decoded the tiny test model token for token: 'abc' -> 'defg'\")",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "an exact decode is the only generate() proof the image smoke has; it must be reported"
+ },
+ {
+  "id": "lib.genai-smoke-tiny-not-skipped",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "if not MODEL_DIR and not TINY_MODEL_PY:",
+  "replace": "if not MODEL_DIR:",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "a run that decoded the tiny model must not also claim that no generation was attempted"
+ },
+ {
+  "id": "lib.smoke-compiler-elf-owner-loaded",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    smoke_load_platform\n    command -v elf_machine_name",
+  "replace": "    :\n    command -v elf_machine_name",
+  "test": "bash linux/scripts/tests/test-smoke-elf-owner.sh",
+  "why": "Absent preloaded ELF helpers must resolve the canonical platform parser."
+ },
+ {
+  "id": "lib.smoke-compiler-elf-owner-isolated",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  (\n    smoke_load_platform\n    command -v elf_machine_name >/dev/null 2>&1 || exit 1\n    elf_machine_name \"$1\"\n  )",
+  "replace": "  smoke_load_platform\n  command -v elf_machine_name >/dev/null 2>&1 || return 1\n  elf_machine_name \"$1\"",
+  "test": "bash linux/scripts/tests/test-smoke-elf-owner.sh",
+  "why": "Loading the canonical parser must not leak platform functions or guard state into standalone smoke callers."
+ },
+ {
+  "id": "lib.smoke-compiler-elf-override-status",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    elf_machine_name \"$1\"\n    return",
+  "replace": "    elf_machine_name \"$1\"\n    return 0",
+  "test": "bash linux/scripts/tests/test-smoke-elf-owner.sh",
+  "why": "Preloaded helper output, side effects and failure status retain their existing direct-call policy."
+ },
+ {
+  "id": "lib.smoke-compiler-elf-missing-owner-fails",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "command -v elf_machine_name >/dev/null 2>&1 || exit 1",
+  "replace": "command -v elf_machine_name >/dev/null 2>&1 || return 0",
+  "test": "bash linux/scripts/tests/test-smoke-arch-parity.sh",
+  "why": "A missing parser companion must not report a successful empty inspection."
+ },
+ {
+  "id": "lib.genai-exception-records-failure",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "def record_exception(operation, exc):\n    fails.append(f\"{operation} raised {type(exc).__name__}: {exc!s}\")",
+  "replace": "def record_exception(operation, exc):\n    pass",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "Every native or generation exception must reach the failing aggregate summary."
+ },
+ {
+  "id": "lib.genai-exception-native-delegates",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "        record_exception(\"og.Tensor round-trip\", exc)",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "Tensor execution errors remain fatal and retain their operation-specific diagnostic."
+ },
+ {
+  "id": "lib.genai-exception-generation-delegates",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "        record_exception(\"generate()\", exc)",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "Generation errors remain fatal even when all native binding checks passed."
+ },
+ {
+  "id": "lib.genai-exception-str-format",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "def record_exception(operation, exc):\n    fails.append(f\"{operation} raised {type(exc).__name__}: {exc!s}\")",
+  "replace": "def record_exception(operation, exc):\n    fails.append(f\"{operation} raised {type(exc).__name__}: {exc}\")",
+  "test": "bash linux/scripts/tests/test-genai-smoke-payload.sh",
+  "why": "Exception diagnostics preserve str conversion without invoking custom exception __format__."
+ },
+ {
+  "id": "lib.smoke-native-cross-skip",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "if smoke_cross_presence_gate \"$1\" \"$2\"; then return 0; fi",
+  "replace": "if false && smoke_cross_presence_gate \"$1\" \"$2\"; then return 0; fi",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "foreign targets prove presence without running the native tool callback"
+ },
+ {
+  "id": "lib.smoke-native-callback-errexit",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  shift 2\n  \"$@\"\n}",
+  "replace": "  shift 2\n  if \"$@\"; then :; fi\n}",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "native callbacks remain unconditional so unexpected failures retain caller errexit"
+ },
+ {
+  "id": "lib.smoke-native-callback-status",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  shift 2\n  \"$@\"\n}",
+  "replace": "  shift 2\n  \"$@\" || true\n}",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "conditional callers still receive the actual callback status"
+ },
+ {
+  "id": "lib.smoke-native-callback-arguments",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  shift 2\n  \"$@\"\n}",
+  "replace": "  shift 2\n  $@\n}",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "empty and spaced callback arguments retain their array boundaries"
+ },
+ {
+  "id": "lib.smoke-native-callback-scope",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "smoke_native_dispatch() {",
+  "replace": "smoke_native_dispatch() {\n  local label=hidden path=hidden",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "dispatch does not shadow callback-visible caller variables"
+ },
+ {
+  "id": "lib.smoke-native-encode-rate",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "rate=${_sfte_rate}",
+  "replace": "rate=1",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "H264 keeps rate one while advertised encoder roundtrips retain rate two"
+ },
+ {
+  "id": "lib.smoke-native-encode-options",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    -c:v \"$@\" \"${_sfte_output}\" 2>/dev/null",
+  "replace": "    -c:v \"$1\" \"${_sfte_output}\" 2>/dev/null",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "the H264 preset remains between codec and output without changing other codecs"
+ },
+ {
+  "id": "lib.smoke-native-encode-stderr",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "\"${_sfte_output}\" 2>/dev/null",
+  "replace": "\"${_sfte_output}\"",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "encoder stderr stays suppressed while caller diagnostics remain visible"
+ },
+ {
+  "id": "lib.smoke-native-encode-stdout",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "\"${_sfte_output}\" 2>/dev/null",
+  "replace": "\"${_sfte_output}\" >/dev/null 2>&1",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "encoder stdout remains visible before the caller reports encode success"
+ },
+ {
+  "id": "lib.smoke-native-decode-status",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  \"$1\" -y -i \"$2\" -f null /dev/null 2>/dev/null",
+  "replace": "  \"$1\" -y -i \"$2\" -f null /dev/null 2>/dev/null || true",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "a failed null decode remains a failed H264 or advertised codec verdict"
+ },
+ {
+  "id": "lib.smoke-native-decode-stderr",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  \"$1\" -y -i \"$2\" -f null /dev/null 2>/dev/null",
+  "replace": "  \"$1\" -y -i \"$2\" -f null /dev/null",
+  "test": "bash linux/scripts/tests/test-smoke-native-dispatch.sh",
+  "why": "decoder stderr remains suppressed independently of its result"
+ },
+ {
+  "id": "boot.genai-model-named-for-wheel-smoke",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    '  export ORCHESTRANT_SMOKE_GENAI_MODEL=\"$d/tiny-genai\"' \\\n",
+  "replace": "    '  ORCHESTRANT_SMOKE_GENAI_MODEL=\"$d/tiny-genai\"' \\\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an unexported name never reaches orchestrant.smoke, whose GenAI check then only warns and the amd64 floor goes red"
+ },
+ {
+  "id": "amd64-v3.renderer-bad-fails",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    BAD)  fail \"${bad//@2@/${value}}\" ;;",
+  "replace": "    BAD)  echo \"${bad//@2@/${value}}\" ;;",
+  "test": "bash linux/scripts/tests/test-amd64-isa-gate.sh",
+  "why": "a BAD verdict of either ISA gate must fail the smoke, not print"
+ },
+ {
+  "id": "amd64-v3.renderer-none-fails",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    NONE) fail \"${none}\" ;;",
+  "replace": "    NONE) : ;;",
+  "test": "bash linux/scripts/tests/test-amd64-isa-gate.sh",
+  "why": "a probe that found nothing is a vacuous pass unless NONE fails"
+ },
+ {
+  "id": "amd64-v3.arch-gate-own-arch-only",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  [ \"$2\" = \"$1\" ] || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-amd64-isa-gate.sh",
+  "why": "an arch-specific gate must not grade another architecture's image"
+ },
+ {
+  "id": "probe.compiler-defaults.smoke-exact-patch",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "[ \"${BASH_REMATCH[2]}\" = \"${expected}\" ]",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-llvm-alternatives.sh",
+  "why": "A newer distro patch does not satisfy the selected source pin."
+ },
+ {
+  "id": "probe.compiler-defaults.smoke-child-status",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "if banner=\"$(\"${binary}\" --version 2>&1)\"; then",
+  "replace": "if banner=\"$(\"${binary}\" --version 2>&1)\" || true; then",
+  "test": "bash linux/scripts/tests/test-llvm-alternatives.sh",
+  "why": "A failing executable cannot pass by printing the expected version."
+ },
+ {
+  "id": "probe.compiler-defaults.smoke-first-line",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "first=\"${banner%%$'\\n'*}\"",
+  "replace": "first=\"${banner}\"",
+  "test": "bash linux/scripts/tests/test-llvm-alternatives.sh",
+  "why": "A later valid token cannot replace a missing compiler banner."
+ },
+ {
+  "id": "lib.smoke-link-stderr",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  if printf 'int main(void){return 0;}\\n' | \"${cc_path}\" -x c - -o \"${cc_exe}\"; then",
+  "replace": "  if printf 'int main(void){return 0;}\\n' | \"${cc_path}\" -x c - -o \"${cc_exe}\" 2>/dev/null; then",
+  "test": "bash linux/scripts/tests/test-smoke-compiler-link.sh",
+  "why": "Real linker diagnostics must remain observable on stderr."
+ },
+ {
+  "id": "lib.smoke-link-failure-count",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    fail \"${label}: link smoke FAILED (rc=${link_status})\"",
+  "replace": "    pass \"${label}: link smoke FAILED (rc=${link_status})\"",
+  "test": "bash linux/scripts/tests/test-smoke-compiler-link.sh",
+  "why": "A failed link must increment the actual smoke aggregate."
+ },
+ {
+  "id": "lib.smoke-link-raw-status",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    link_status=$?\n    fail \"${label}: link smoke FAILED (rc=${link_status})\"",
+  "replace": "    link_status=0\n    fail \"${label}: link smoke FAILED (rc=${link_status})\"",
+  "test": "bash linux/scripts/tests/test-smoke-compiler-link.sh",
+  "why": "The failure message must preserve the real linker status."
+ },
+ {
+  "id": "lib.smoke-link-allocation-exit",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "    fail \"${label}: cannot allocate link smoke directory\"\n    return 1",
+  "replace": "    fail \"${label}: cannot allocate link smoke directory\"\n    return 0",
+  "test": "bash linux/scripts/tests/test-smoke-compiler-link.sh",
+  "why": "Invalid temporary allocation must fail before executing the compiler."
+ },
+ {
+  "id": "lib.smoke-link-directory-exists",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  tmpdir=\"$(mktemp -d)\" && [ -n \"${tmpdir}\" ] && [ -d \"${tmpdir}\" ] || {",
+  "replace": "  tmpdir=\"$(mktemp -d)\" && [ -n \"${tmpdir}\" ] || {",
+  "test": "bash linux/scripts/tests/test-smoke-compiler-link.sh",
+  "why": "A successful allocator reporting a missing directory cannot enter a link probe."
+ },
+ {
+  "id": "lib.smoke-link-cleanup-status",
+  "target": "linux/scripts/06-packaging/smoke-common.sh",
+  "find": "  rm -rf \"${tmpdir}\" || cleanup_status=$?",
+  "replace": "  rm -rf \"${tmpdir}\" || cleanup_status=0",
+  "test": "bash linux/scripts/tests/test-smoke-compiler-link.sh",
+  "why": "Failed cleanup must fail the aggregate and retain its original status."
+ }
+]

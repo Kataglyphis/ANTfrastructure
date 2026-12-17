@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lib.sudo-policy-nonroot-selection",
+  "target": "linux/scripts/01-core/sudo-policy.sh",
+  "find": "if \"$1\" \"${@:6}\"; then",
+  "replace": "if ! \"$1\" \"${@:6}\"; then",
+  "test": "bash linux/scripts/tests/test-sudo-policy.sh",
+  "why": "Root and nonroot branches retain their original privilege predicate and publisher selection."
+ },
+ {
+  "id": "lib.sudo-policy-availability-enforced",
+  "target": "linux/scripts/01-core/sudo-policy.sh",
+  "find": "\"$2\" \"${@:6}\" >/dev/null 2>&1 || \"$3\" \"${@:6}\"",
+  "replace": "\"$2\" \"${@:6}\" >/dev/null 2>&1 || true",
+  "test": "bash linux/scripts/tests/test-sudo-policy.sh",
+  "why": "A missing sudo command reaches the original bound die action before publication."
+ },
+ {
+  "id": "lib.sudo-policy-availability-quiet",
+  "target": "linux/scripts/01-core/sudo-policy.sh",
+  "find": "\"$2\" \"${@:6}\" >/dev/null 2>&1",
+  "replace": "\"$2\" \"${@:6}\"",
+  "test": "bash linux/scripts/tests/test-sudo-policy.sh",
+  "why": "Availability probes remain quiet while callbacks retain parent-shell effects."
+ },
+ {
+  "id": "lib.sudo-policy-nonroot-publisher",
+  "target": "linux/scripts/01-core/sudo-policy.sh",
+  "find": "    \"$4\" \"${@:6}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-sudo-policy.sh",
+  "why": "Selected nonroot publication executes in the caller shell and writes the original outputs."
+ },
+ {
+  "id": "lib.sudo-policy-root-publisher",
+  "target": "linux/scripts/01-core/sudo-policy.sh",
+  "find": "    \"$5\" \"${@:6}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-sudo-policy.sh",
+  "why": "Selected root publication clears only the fields owned by that caller."
+ },
+ {
+  "id": "lib.sudo-policy-availability-argv",
+  "target": "linux/scripts/01-core/sudo-policy.sh",
+  "find": "\"$2\" \"${@:6}\" >/dev/null 2>&1",
+  "replace": "\"$2\" >/dev/null 2>&1",
+  "test": "bash linux/scripts/tests/test-sudo-policy.sh",
+  "why": "Even quiet availability callbacks retain the original caller arguments including empty values."
+ },
+ {
+  "id": "lib.sudo-policy-publisher-status",
+  "target": "linux/scripts/01-core/sudo-policy.sh",
+  "find": "  return $?",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-sudo-policy.sh",
+  "why": "The shared policy returns the selected publisher status instead of hiding a failed publication."
+ },
+ {
+  "id": "lib.sudo-policy-parent-scope",
+  "target": "linux/scripts/01-core/sudo-policy.sh",
+  "find": "sudo_policy_select() {\n",
+  "replace": "sudo_policy_select() {\n  local SUDO=masked SUDO_WRAP=masked\n",
+  "test": "bash linux/scripts/tests/test-sudo-policy.sh",
+  "why": "New helper locals must not hide the parent SUDO outputs read by original publishers."
+ },
+ {
+  "id": "lib.sudo-policy-copied-api-used",
+  "target": "linux/scripts/01-core/sudo-policy.sh",
+  "find": "sudo_policy_select() {",
+  "replace": "sudo_policy_retired() {",
+  "test": "bash linux/scripts/tests/test-sudo-policy-closures.sh",
+  "why": "A complete copied common owner really invokes the shipped policy API."
+ }
+]

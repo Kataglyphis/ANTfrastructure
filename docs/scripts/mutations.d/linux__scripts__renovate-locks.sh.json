@@ -1,0 +1,90 @@
+[
+ {
+  "id": "renovate.unproven-backup-is-kept",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "    applied|restored) rm -rf \"${BACKUP_DIR:?}\" ;;",
+  "replace": "    *) rm -rf \"${BACKUP_DIR:?}\" ;;",
+  "test": "bash linux/scripts/tests/test-renovate-exit.sh",
+  "why": "a copy may be deleted only because the file was PROVEN put back; deleting it whenever nothing failed also deletes it when no restore was ever attempted"
+ },
+ {
+  "id": "renovate.gitlink-is-snapshotted",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "  snapshot_gitlinks ${APPLY_PATHS[@]+\"${APPLY_PATHS[@]}\"}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-exit.sh",
+  "why": "with no gitlink recorded the undo has nothing to put a submodule back to, which is why a signal or a failure in the submodule half undid NOTHING while the header, the docs and the report all promised a rollback"
+ },
+ {
+  "id": "renovate.kill-leaves-a-marker",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "  write_inflight\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-exit.sh",
+  "why": "SIGKILL cannot be trapped, so the marker written before the first byte is the only record that a half-applied tree exists; without it the next run over the same report exited 0 calling the wreckage 'already applied'"
+ },
+ {
+  "id": "renovate.backup-copies-are-named",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "  printf '%s\\t%s\\n' \"${n}\" \"${rel}\" >> \"${BACKUP_DIR}/MANIFEST\" \\\n    || err \"cannot record ${rel} in ${BACKUP_DIR}/MANIFEST; nothing written\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-renovate-exit.sh",
+  "why": "the copies are named 0 and 1 because restore_targets indexes them by position; with the mapping only in a shell array, a kill left a directory of anonymous files and nothing to say where any of them belonged"
+ },
+ {
+  "id": "renovate.lock-maintenance-upgrades",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "    uv)           printf '%s\\n' uv lock --upgrade ;;",
+  "replace": "    uv)           printf '%s\\n' uv lock ;;",
+  "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
+  "why": "a plain `uv lock` keeps every locked version that still satisfies the manifest, so a maintenance run moved nothing: WebDavClient's uv.lock sat 41 packages behind that way"
+ },
+ {
+  "id": "renovate.lock-maintenance-dry-run-puts-the-lock-back",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "    cp -p \"${keep}\" \"${dir}/${lock}\"; rm -f \"${keep}\"\n",
+  "replace": "    rm -f \"${keep}\"\n",
+  "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
+  "why": "the report half promises it writes no lock; a dry run that writes one anyway must be undone, or a report leaves a moved lock in the tree"
+ },
+ {
+  "id": "renovate.lock-maintenance-dry-run-needs-its-summary",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "    uv)    grep -qE '^Resolved [0-9]+ package' <<<\"${out}\" || return 0\n",
+  "replace": "    uv)\n",
+  "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
+  "why": "counting change lines in output that is not uv's resolver summary reads an error, or a stub's silence, as '0 entries would move': an up-to-date claim nobody measured"
+ },
+ {
+  "id": "renovate.lock-maintenance-dry-run-failure-is-unknown",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "  if [ \"${rc}\" -ne 0 ]; then\n    printf \"behind: unknown",
+  "replace": "  if false; then\n    printf \"behind: unknown",
+  "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
+  "why": "a dry run that failed half way may have printed some change lines; counting them reports a partial number as the whole drift"
+ },
+ {
+  "id": "lib.renovate-lock-report-prefix",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "note_listing_prefix ''",
+  "replace": "note_listing_prefix '  '",
+  "test": "bash linux/scripts/tests/test-renovate-reporting.sh",
+  "why": "Unreadable lock diagnostics retain their unindented bytes before rollback dispatch."
+ },
+ {
+  "id": "renovate.uv-lock-dry-working-dir",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "out=\"$(run_lock_argv \"${tool}\" \"${dir}\" \"${argv[@]}\" </dev/null 2>&1)\"",
+  "replace": "out=\"$(cd \"${dir}\" && \"${argv[@]}\" </dev/null 2>&1)\"",
+  "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
+  "why": "the report-only uv dry run must not follow an inherited working-directory override"
+ },
+ {
+  "id": "renovate.uv-lock-working-dir",
+  "target": "linux/scripts/renovate-locks.sh",
+  "find": "env -u UV_WORKING_DIR \"$@\"",
+  "replace": "\"$@\"",
+  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh && bash linux/scripts/tests/test-renovate-lockmaint.sh",
+  "why": "uv lock updates and reports must not follow an inherited working-directory override"
+ }
+]

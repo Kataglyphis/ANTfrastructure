@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.fixture-portability-compiler-helper",
+  "target": "linux/scripts/tests/test-compiler-target-verdicts.sh",
+  "find": "if grep -Eq \"^${helper}\\(\\)\"",
+  "replace": "if rg -q \"^${helper}\\(\\)\"",
+  "test": "bash linux/scripts/tests/test-fixture-tool-portability.sh",
+  "why": "Every fixture assertion must run on a CI host without optional ripgrep; a missing search tool must not masquerade as a successful negative assertion."
+ }
+]

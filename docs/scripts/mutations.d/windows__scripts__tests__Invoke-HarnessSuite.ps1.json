@@ -1,0 +1,26 @@
+[
+ {
+  "id": "windows-lane.harness-suite-failed-assertion",
+  "target": "windows/scripts/tests/Invoke-HarnessSuite.ps1",
+  "find": "if ($failed.Count -gt 0 -or $results.Count -eq 0) { exit 1 }",
+  "replace": "if ($results.Count -eq 0) { exit 1 }",
+  "test": "bash linux/scripts/tests/test-harness-suite-driver.sh -k failed",
+  "why": "every recipe on this driver needs a failed assertion to fail the run"
+ },
+ {
+  "id": "windows-lane.harness-suite-empty",
+  "target": "windows/scripts/tests/Invoke-HarnessSuite.ps1",
+  "find": "if ($failed.Count -gt 0 -or $results.Count -eq 0) { exit 1 }",
+  "replace": "if ($failed.Count -gt 0) { exit 1 }",
+  "test": "bash linux/scripts/tests/test-harness-suite-driver.sh -k empty",
+  "why": "a suite that ran no assertion proves nothing and must not pass"
+ },
+ {
+  "id": "windows-lane.harness-suite-top-level-error",
+  "target": "windows/scripts/tests/Invoke-HarnessSuite.ps1",
+  "find": "$ErrorActionPreference = 'Stop'",
+  "replace": "$ErrorActionPreference = 'Continue'",
+  "test": "bash linux/scripts/tests/test-harness-suite-driver.sh -k error",
+  "why": "an error outside any assertion means the suite did not finish, whatever passed before it"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "runtime-gates.ap4-strip-needs-a-section-table",
+  "target": "linux/scripts/verify-shipped-wrapper.sh",
+  "find": "    if ! grep -q '\\.shstrtab' <<< \"${_sections}\"; then\n",
+  "replace": "    if false; then\n",
+  "test": "bash linux/scripts/tests/test-verify-shipped-wrapper.sh",
+  "why": "a libavcodec cut short in extraction has no section table, so it would read as stripped; does not prove the strip of any other library"
+ }
+]

@@ -26,6 +26,10 @@
 
 - The weekly inventory failed: its reuse scan found the owned repository `portfolio` without a declared checkout. `.github/consumers.json` lists it now.
 
+## 2026-12-17 — The esp add-on installs on the target arch
+
+- The first `:latest-esp` build past the closure fix recorded no toolchain, and `esp-smoke` failed with `asserted nothing`: `:latest` ships `ENV BUILD_MODE=cross`, which `install-esp32-toolchain.sh` reads as a cross artifact build. The install RUN now sets `BUILD_MODE=native`, as it runs on the target arch; `test-addon-image.sh` and the `lib.addon-esp-native-build-mode` mutant keep it ([ESP add-on](docs/addon-images.md#the-esp-add-on-latest-esp)).
+
 ## 2026-12-17 — The crash dump test runs on the build host only
 
 - `CrashDump.Native.Tests.ps1` builds its fixture in the local `bk-windows-toolchain` image, which a GitHub runner does not have, so the nightly Windows lane failed. On a runner it now prints why it is skipped; on any other Windows host a missing image still fails.
@@ -155,6 +159,25 @@ The first release of the hub itself. From here on a tag names a state of the hub
 - `versions.env` pins emsdk for the Media stage's ORT Web build: `ORT_EMSDK_VERSION=4.0.23`, the submodule commit `c0bb220c…`, release `aaa43392…`, node `22.16.0`, and SHA256s of the two linux-x64 archives emsdk installs (owner decision 2026-12-16). Both hashes match an upstream digest: node's `SHASUMS256.txt`, and Google Cloud Storage's MD5 for the release binaries.
 - `lib/emsdk-pin.sh` checks the commit, version, release and node, fetches each archive through `download_verified_file`, and runs `emsdk install` with `EMSDK_KEEP_DOWNLOADS=1` behind a refused proxy. `20-fetch.sh` loses its unchecked `emsdk install latest || true` fallback; `40-build-wasm.sh` refuses to start without the pinned SDK and passes `--emsdk_version`.
 - `bump_versions.py` gains `spec_ort_emsdk`, held with `ONNXRUNTIME_VERSION`. New suite `test-emsdk-pin.sh`; 16 mutants bite.
+
+## 2026-12-16 — No pull request commits a derived doc number
+
+- A page writes `{derived:<name>}` for a number a gate measures, and the docs build fills it in through `docs/scripts/doc_numbers.py` (decision D8 of the test-tiering plan). The mutation totals, the per-prefix family counts, the hook's fast-slug count and spans and the dead-function census figures are tokens now; `docs/code-quality-gates.md` is a stub whose table `verify_gate_registry.py --print` renders at build time.
+- `doc_numbers.py check` fails a page that types one of those numbers instead, or a token that resolves to nothing. The commit hook checks the staged pages and the push hook the tree; `test-doc-numbers.sh --update` turns a typed number into its token.
+- The `pre-merge-commit` hook, the merge driver's totals masking and `mutation-gate.md`'s `merge=append-only` line are gone: a merge has no committed number left to refuse.
+- `test-doc-numbers.sh` is rewritten around the tool; 12 new mutants, 5 re-pointed, 14 dropped with the code they guarded.
+
+## 2026-12-16 — The mutation manifest is one fragment per target
+
+- `docs/scripts/mutations.json` is split into `docs/scripts/mutations.d/`, one JSON list per target (`linux/scripts/x.sh` → `linux__scripts__x.sh.json`), so two pull requests that guard different files no longer edit the same file (decision D9 of the test-tiering plan). The split is lossless: every id, entry and key order is kept, and each target keeps its recipes' order; only the order across targets is now the fragment names' order.
+- `mutation_manifest.py` is the one loader and writer. It refuses a recipe in another target's fragment, an empty fragment, a stray file, and a tree that holds both forms. `--manifest` still takes one file, so consumers' manifests are unchanged, and a revision from before the split still loads (push selection, `source_ci`, the local proofs).
+- Every reader moved to it: `verify_mutations.py`, `mutation_push.py`, `merge_mutation_recipes.py`, the gate registry, the pre-commit and pre-merge-commit hooks, `test-doc-numbers.sh`, `seal-mutation-unit.py`, `source_ci` and the `local-proof` tools. The append-only merge driver covers every fragment. The gate registry now credits a gate with the modules its imports import too, so `strict_json.py` stays the mutation gate's.
+- New suite `test-mutation-manifest.sh`, with 12 new mutants; 7 recipes re-pointed at the moved text.
+
+## 2026-12-16 — The doc-prose census is one file per page
+
+- `docs/scripts/doc-prose.census` is split into `docs/scripts/doc-prose/`, one file per page (`docs/x.md` → `docs__x.md.census`, the `*` row in `_all-pages.census`), so two pull requests share a census file only when they edit the same page (decision D9 of the test-tiering plan). The split is lossless: the loaded rows are identical, 462 rows in 119 files.
+- `verify_doc_prose.py` reads and writes either form: the hub's directory, or a consumer's single `doc-prose.census`, which is unchanged. It refuses a row in another page's file, a stray file and an empty file, and `--write` deletes the file of a page that is gone. `test-doc-prose.sh -k fragments` covers it, with five new mutants.
 
 ## 2026-12-16 — Android GenAI reads its ORT from the AAR layout
 

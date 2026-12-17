@@ -1,0 +1,154 @@
+[
+ {
+  "id": "onnx-ep-qnn.cpu-prefix-refuses-in-tree-provider",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    refuse_in_tree_provider \"${PREFIX}\" 'libonnxruntime_providers_qnn.so*' /usr/local/lib/onnxruntime-ep-qnn\n",
+  "replace": "",
+  "why": "a second QNN EP in the CPU prefix would be the in-tree one coming back unnoticed",
+  "test": "bash linux/scripts/tests/test-qnn-plugin-ep.sh"
+ },
+ {
+  "id": "lib.media-artifact-empty-verdict",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "if [ ! -s \"$1\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-verifier-artifact-parity.sh",
+  "why": "empty files and admitted dangling symlinks must fail once with the existing empty-artifact diagnostic"
+ },
+ {
+  "id": "lib.genai-artifact-c-header",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "verify_file_exists \"${PREFIX}/include/ort_genai_c.h\" \"GenAI C header\" || true",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-genai-artifact-gate.sh",
+  "why": "a GenAI tree without its C header ships, and the Rust binding fails at its first build in a consumer"
+ },
+ {
+  "id": "lib.genai-artifact-cpp-header",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "verify_file_exists \"${PREFIX}/include/ort_genai.h\" \"GenAI C++ header\" || true",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-genai-artifact-gate.sh",
+  "why": "a GenAI tree without its C++ header ships, and the C++ binding fails at its first build in a consumer"
+ },
+ {
+  "id": "lib.genai-artifact-wheel-not-library",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "\"${PREFIX}/lib:libonnxruntime_genai*.so*\" || true",
+  "replace": "\"${PREFIX}/lib:libonnxruntime_genai*.so*\" \"${PREFIX}/wheels:*.whl\" || true",
+  "test": "bash linux/scripts/tests/test-genai-artifact-gate.sh",
+  "why": "a wheel serves Python only; accepting it as the GenAI artifact passes a tree no native binding can link"
+ },
+ {
+  "id": "lib.qnn-query-child-strict",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "set -euo pipefail",
+  "replace": "set -uo pipefail",
+  "test": "bash linux/scripts/tests/test-qnn-runtime-query.sh",
+  "why": "the sole CPU verification child retains strict flags independently of the redundant removed outer set command"
+ },
+ {
+  "id": "onnx-ep-tensorrt.gpu-prefix-refuses-in-tree-provider",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    refuse_in_tree_provider \"${PREFIX}\" 'libonnxruntime_providers_tensorrt.so*' /usr/local/lib/onnxruntime-ep-tensorrt\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "an in-tree TensorRT EP beside the plugin is a second TensorRT EP the census and consumers would find"
+ },
+ {
+  "id": "onnx-ep-tensorrt.verify-stage-fatal-on-nvidia",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    if [ \"${ENABLE_NVIDIA:-false}\" != \"true\" ] || [ \"${ENABLE_TENSORRT:-true}\" = \"false\" ]; then\n      echo \"SKIP [${STAGE}]: no plugin TensorRT EP",
+  "replace": "    if true; then\n      echo \"SKIP [${STAGE}]: no plugin TensorRT EP",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "an nvidia image with TensorRT and no plugin must fail its verify stage, hours before the runtime gate"
+ },
+ {
+  "id": "onnx-ep-tensorrt.verify-stage-reads-exports",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    if plugin_ep_module_has_export \"${so}\" \"${sym}\"; then pass_check \"${label} exports ${sym}\"\n",
+  "replace": "    if true; then pass_check \"${label} exports ${sym}\"\n",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "the verify stage must read the module's entry points through the shared probe; a pass without reading would wave the legacy CUDA EP through"
+ },
+ {
+  "id": "onnx-ep-tensorrt.in-tree-refusal-reads-the-prefix",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "  if found=\"$(find \"$1/lib\" -maxdepth 1 -name \"$2\" -print -quit 2>/dev/null)\" && [ -n \"${found}\" ]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "the shared refusal must look at the prefix; a helper that never finds anything lets an in-tree provider ship beside its plugin"
+ },
+ {
+  "id": "onnx-ep-tensorrt.verify-stage-refuses-legacy-bridge",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "  if plugin_ep_module_has_export \"$1\" GetProvider; then fail_check \"$2 exports the legacy GetProvider bridge: the in-tree EP, not the plugin\"\n",
+  "replace": "  if false; then fail_check \"$2 exports the legacy GetProvider bridge: the in-tree EP, not the plugin\"\n",
+  "test": "bash linux/scripts/tests/test-tensorrt-plugin-ep.sh",
+  "why": "ORT 1.31.1's in-tree CUDA module exports CreateEpFactories and ReleaseEpFactory as well; a stage that reads only those waves the legacy EP through"
+ },
+ {
+  "id": "intel-gpu.openvino-verify-fatal-amd64",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "      amd64|x86_64) ;;\n      *) echo \"SKIP [${STAGE}]: no plugin OpenVINO EP",
+  "replace": "      *) echo \"SKIP [${STAGE}]: no plugin OpenVINO EP",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "amd64 without the plugin fails its stage instead of skipping"
+ },
+ {
+  "id": "intel-gpu.openvino-in-tree-refused",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    refuse_in_tree_provider \"${PREFIX}\" 'libonnxruntime_providers_openvino.so*' /usr/local/lib/onnxruntime-ep-openvino\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-plugin-ep.sh",
+  "why": "the OpenVINO EP has a plugin, so an in-tree build in the chain ORT is a second source"
+ },
+ {
+  "id": "lib.genai-artifact-llguidance-crate-licences",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "verify_file_exists \"${PREFIX}/licenses/onnxruntime-genai/llguidance-crates/manifest.json\" \"llguidance crate licence manifest\" || true",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-genai-artifact-gate.sh",
+  "why": "a GenAI root with a static llguidance but none of its crates' texts ships, and a consumer copies an incomplete notice set (CON327)"
+ },
+ {
+  "id": "wheels.torch-rocm-gate-requires",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "        if re.match(r\"(rocm|triton|pytorch-triton)\", req.lower()):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "a Requires-Dist on rocm or triton installs a second ROCm with the wheel"
+ },
+ {
+  "id": "wheels.torch-rocm-gate-bundled-libs",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    if libs:\n        bad.append(f\"{wheels[0].name} bundles",
+  "replace": "    if False:\n        bad.append(f\"{wheels[0].name} bundles",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "a ROCm library inside the wheel shadows the image's at import"
+ },
+ {
+  "id": "wheels.torch-rocm-gate-one-rocm-wheel",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    if len(wheels) != 1 or f\"+{tag}-\" not in wheels[0].name:\n",
+  "replace": "    if not wheels:\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "a second torch, or one not built for the pinned ROCm, must fail the stage"
+ },
+ {
+  "id": "wheels.torch-chain-gate-mkl-requires",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "        if re.match(r\"(mkl|intel-openmp)\", req.lower()):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "CON263: a Requires-Dist on mkl brings back the BLAS that ignores AVX-512 on AMD"
+ },
+ {
+  "id": "wheels.torch-chain-gate-mkl-bundled",
+  "target": "linux/scripts/03-media/runtime/verify-media-artifacts.sh",
+  "find": "    if any(mkl.search(\"/\" + n.split(\"/\", 1)[-1]) for n in names):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-torch-rocm-wheel-gate.sh",
+  "why": "CON263: an MKL inside the wheel is the same regression as one beside it"
+ }
+]

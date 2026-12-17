@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.migraphx-padding-max-guard",
+  "target": "linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch",
+  "find": "+    if(op.mode == op::pooling_mode::average or op.mode == op::pooling_mode::max)",
+  "replace": "+    if(op.mode == op::pooling_mode::average)",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "MaxPool must retain explicit zero padding rather than fold it into ignored outside values."
+ },
+ {
+  "id": "lib.migraphx-padding-average-guard",
+  "target": "linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch",
+  "find": "+    if(op.mode == op::pooling_mode::average or op.mode == op::pooling_mode::max)",
+  "replace": "+    if(op.mode == op::pooling_mode::max)",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "Average pooling retains its existing explicit-padding policy."
+ },
+ {
+  "id": "lib.migraphx-padding-lp-fold",
+  "target": "linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch",
+  "find": "+    if(op.mode == op::pooling_mode::average or op.mode == op::pooling_mode::max)",
+  "replace": "+    if(true)",
+  "test": "bash linux/scripts/tests/test-migraphx-padding.sh",
+  "why": "The unrelated LP pooling optimization must remain available."
+ }
+]

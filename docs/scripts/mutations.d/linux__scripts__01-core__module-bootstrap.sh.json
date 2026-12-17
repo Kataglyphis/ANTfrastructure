@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.required-platform-symbol",
+  "target": "linux/scripts/01-core/module-bootstrap.sh",
+  "find": "  command -v \"${symbol}\" >/dev/null 2>&1 \\",
+  "replace": "  true \\",
+  "test": "bash linux/scripts/tests/test-media-platform-bootstrap.sh",
+  "why": "selected platform candidates missing elf_unresolved_needed must fail closed without trying another platform"
+ },
+ {
+  "id": "lib.module-bootstrap-source-runs",
+  "target": "linux/scripts/01-core/module-bootstrap.sh",
+  "find": "      source \"${_bsf_candidate}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-module-bootstrap.sh",
+  "why": "the first existing module is sourced before framework or required-symbol validation"
+ },
+ {
+  "id": "lib.module-bootstrap-first-existing-wins",
+  "target": "linux/scripts/01-core/module-bootstrap.sh",
+  "find": "      break",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-module-bootstrap.sh",
+  "why": "later candidates must not hide the selected installed module or replace its framework"
+ },
+ {
+  "id": "lib.module-bootstrap-framework-initializes",
+  "target": "linux/scripts/01-core/module-bootstrap.sh",
+  "find": "  source_modules_framework \"${caller_dir}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-module-bootstrap.sh",
+  "why": "module bootstrap initializes exactly the selected framework with the original caller directory"
+ },
+ {
+  "id": "lib.module-bootstrap-missing-module-fatal",
+  "target": "linux/scripts/01-core/module-bootstrap.sh",
+  "find": "  [ \"${_bsm_found}\" -eq 1 ]",
+  "replace": "  true",
+  "test": "bash linux/scripts/tests/test-module-bootstrap.sh",
+  "why": "no existing module must retain the exact fatal diagnostic instead of continuing into imports"
+ },
+ {
+  "id": "lib.module-bootstrap-selected-flag",
+  "target": "linux/scripts/01-core/module-bootstrap.sh",
+  "find": "      _bsf_found=1",
+  "replace": "      _bsf_found=0",
+  "test": "bash linux/scripts/tests/test-module-bootstrap.sh",
+  "why": "successful selection must be reported through the output flag without making source conditional"
+ }
+]

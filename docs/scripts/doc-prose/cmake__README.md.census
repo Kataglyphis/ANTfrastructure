@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+cmake/README.md | avg-sentence | 15.0
+cmake/README.md | long-share | 5.9
+cmake/README.md | ids-per-k | 1.9
+cmake/README.md | bold-per-k | 3.9
+cmake/README.md | words | 3199

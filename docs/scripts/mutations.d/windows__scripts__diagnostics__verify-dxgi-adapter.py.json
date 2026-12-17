@@ -1,0 +1,18 @@
+[
+ {
+  "id": "intel-gpu.dxgi-vendor-id",
+  "target": "windows/scripts/diagnostics/verify-dxgi-adapter.py",
+  "find": "\"intel\": 0x8086}",
+  "replace": "\"intel\": 0x8087}",
+  "test": "python3 -m unittest windows/scripts/tests/test_dxgi_adapter.py",
+  "why": "Intel's PCI vendor id is 0x8086; a wrong id refuses every Intel adapter and accepts none"
+ },
+ {
+  "id": "gpu-runtime.dxgi-software-adapter-refused",
+  "target": "windows/scripts/diagnostics/verify-dxgi-adapter.py",
+  "find": "    if desc.flags & 2 or desc.vendor != VENDORS[vendor]:",
+  "replace": "    if desc.vendor != VENDORS[vendor]:",
+  "test": "python3 -m unittest windows/scripts/tests/test_dxgi_adapter.py",
+  "why": "the software adapter (WARP) reports a real vendor id, so only its flag tells it from the GPU"
+ }
+]

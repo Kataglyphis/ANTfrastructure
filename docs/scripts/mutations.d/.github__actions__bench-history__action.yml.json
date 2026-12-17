@@ -1,0 +1,10 @@
+[
+ {
+  "id": "bench-history.short-retention",
+  "target": ".github/actions/bench-history/action.yml",
+  "find": "        retention-days: 90",
+  "replace": "        retention-days: 7",
+  "test": "bash linux/scripts/tests/test-bench-history.sh -k action",
+  "why": "a weekly series must outlive the cache's 7-day eviction"
+ }
+]

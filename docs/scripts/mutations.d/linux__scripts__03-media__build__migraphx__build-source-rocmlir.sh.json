@@ -1,0 +1,106 @@
+[
+ {
+  "id": "lib.mgx-rocmlir-build-prepare-scope",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/prepare-source-rocmlir.sh\" \"$@\"",
+  "replace": "bash \"$(dirname \"${BASH_SOURCE[0]}\")/prepare-source-rocmlir.sh\" \"$@\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_exact_build_target_leaf_install_and_memory_capped_jobs",
+  "why": "Preparation publishes the selected compiler, Python and cache into the actual build shell."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-prepare-argv",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "/prepare-source-rocmlir.sh\" \"$@\"",
+  "replace": "/prepare-source-rocmlir.sh\" \"$1\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_exact_build_target_leaf_install_and_memory_capped_jobs",
+  "why": "The builder forwards all four original argument boundaries into canonical preparation."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-required-cache",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "[[ -n \"${CMAKE_COMPILER_CACHE_PIN:-}\" ]]",
+  "replace": "true",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_prepare_jobs_plan_build_install_and_archive_failures_remain_raw",
+  "why": "A full vendor build refuses an unresolved compiler-cache pin."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-build-jobs",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "--parallel \"${jobs}\"",
+  "replace": "--parallel \"${JOBS}\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_exact_build_target_leaf_install_and_memory_capped_jobs",
+  "why": "The build uses the memory-capped result rather than the uncapped caller request."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-build-target",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "--target librockCompiler",
+  "replace": "--target rockCompiler",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_exact_build_target_leaf_install_and_memory_capped_jobs",
+  "why": "The actual upstream Linux fat-library target is librockCompiler."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-package-install",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "cmake --install \"${work}/build/mlir/tools/rocmlir-lib\"",
+  "replace": "cmake --install \"${work}/build\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_exact_build_target_leaf_install_and_memory_capped_jobs",
+  "why": "Install the complete generated rocMLIR package rather than assuming unbuilt LLVM toolchain install targets exist."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-raw-build",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "cmake --build \"${work}/build\" --target librockCompiler --parallel \"${jobs}\"",
+  "replace": "cmake --build \"${work}/build\" --target librockCompiler --parallel \"${jobs}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_prepare_jobs_plan_build_install_and_archive_failures_remain_raw",
+  "why": "Required plan, build and installation failures must remain fatal with their raw child status."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-raw-install",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "cmake --install \"${work}/build/mlir/tools/rocmlir-lib\"",
+  "replace": "cmake --install \"${work}/build/mlir/tools/rocmlir-lib\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_prepare_jobs_plan_build_install_and_archive_failures_remain_raw",
+  "why": "Required plan, build and installation failures must remain fatal with their raw child status."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-raw-plan",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "--cache-launcher \"${CMAKE_COMPILER_CACHE_PIN}\"",
+  "replace": "--cache-launcher \"${CMAKE_COMPILER_CACHE_PIN}\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_prepare_jobs_plan_build_install_and_archive_failures_remain_raw",
+  "why": "Required plan, build and installation failures must remain fatal with their raw child status."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-prefix-verdict",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "migraphx_rocmlir_prefix_contract \"${work}/host-deps\" \"${clang_root}/bin/llvm-ar\" \"${work}/installed-archive-members.txt\"",
+  "replace": ":",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_each_required_installed_payload_is_mandatory",
+  "why": "A successful installer cannot replace checks of the actual required archive, exports and headers."
+ },
+ {
+  "id": "lib.mgx-rocmlir-build-original-notices",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "migraphx_stage_rocmlir_notices \"${work}/source\" \"${work}/host-deps/share/licenses/rocmlir\" \"${SCRIPT_DIR}/rocmlir-source-notices.sha256\"",
+  "replace": ":",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_missing_original_notice_fails_after_install_without_success",
+  "why": "The installed vendor output retains verified original source texts before a successful result."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-required-builder-child",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "bash \"${SCRIPT_DIR}/verify-source-rocmlir.sh\" \"${work}/api-check\" \"${work}/host-deps\" \"${work}/source\"",
+  "replace": "bash \"${SCRIPT_DIR}/verify-source-rocmlir.sh\" \"${work}/api-check\" \"${work}/host-deps\" \"${work}/source\" || true",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_build_tests.py RocmlirBuildLifecycleTests.test_required_external_api_check_preserves_failure_after_notices",
+  "why": "A failed external API child after notice staging cannot produce builder success."
+ },
+ {
+  "id": "lib.mgx-rocmlir-automatic-heavy-jobs",
+  "target": "linux/scripts/03-media/build/migraphx/build-source-rocmlir.sh",
+  "find": "compute_cpp_heavy_jobs \"${JOBS:-}\"",
+  "replace": "compute_cpp_heavy_jobs \"${JOBS:-2}\"",
+  "test": "bash linux/scripts/tests/test-migraphx-rocmlir-build.sh",
+  "why": "An unset request must reach the unchanged memory-capped automatic policy; explicit requests remain capped."
+ }
+]

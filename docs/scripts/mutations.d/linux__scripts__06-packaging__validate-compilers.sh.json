@@ -1,0 +1,258 @@
+[
+ {
+  "id": "native-gcc-san.smoke-fatal",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "    validate_fail \"gcc-sanitizers\"",
+  "replace": "    echo \"gcc-sanitizers\"",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "a -fsanitize compile or link failure must fail the wrapper smoke"
+ },
+ {
+  "id": "native-gcc-san.smoke-wiring",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  _smoke_optimization_level\n  _smoke_gcc_sanitizers\n",
+  "replace": "  _smoke_optimization_level\n",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "validate_smoke must call the sanitizer smoke"
+ },
+ {
+  "id": "native-gcc-san.smoke-flags",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "if g++ -O1 -fsanitize=address,undefined \"${d}/s.cpp\"",
+  "replace": "if g++ -O1 \"${d}/s.cpp\"",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the wrapper smoke must compile and link with -fsanitize=address,undefined"
+ },
+ {
+  "id": "native-gcc-san.smoke-program",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  printf '#include <sanitizer/common_interface_defs.h>\\nalignas(8) static char b[8];\\nint main(int c, char **) {\\n  __sanitizer_annotate_contiguous_container(b, b + 8, b + 8, b + 8);\\n  return (8 >> c) == 4 ? 0 : 1;\\n}\\n' > \"${d}/s.cpp\"",
+  "replace": "  printf 'int main(){return 0;}\\n' > \"${d}/s.cpp\"",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the smoke TU must include the header the arm64 image lacked, and call UBSan"
+ },
+ {
+  "id": "native-gcc-san.smoke-ubsan-call",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "return (8 >> c) == 4 ? 0 : 1;",
+  "replace": "return (c << 3) == 8 ? 0 : 1;",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "a constant shift exponent makes no UBSan call under C++20, so an --as-needed link drops libubsan"
+ },
+ {
+  "id": "packaging.atheris-probes-legacy-path",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "    x86_64 | aarch64) lib=\"lib/linux/libclang_rt.fuzzer_no_main-${machine}.a\" ;;",
+  "replace": "    x86_64 | aarch64) lib=\"lib/${machine}-unknown-linux-gnu/libclang_rt.fuzzer_no_main.a\" ;;",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "the smoke must probe what atheris probes, not what clang finds (CON38)"
+ },
+ {
+  "id": "packaging.atheris-sanitizer-siblings",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "    [ -f \"${found/.fuzzer_no_main/.${rt}}\" ] || validate_fail",
+  "replace": "    true || validate_fail",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "atheris merges the sanitizers named after the libFuzzer path (CON38)"
+ },
+ {
+  "id": "packaging.tidy-gcc-graded",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "    _smoke_gcc_selection \"clang-tidy via ${cc}\" \"${sel}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "clang-tidy's GCC selection must be graded, not only the bare driver's (CON39)"
+ },
+ {
+  "id": "packaging.llvm-tool-version-against-pin",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "    if [ -n \"${want}\" ] && [ \"${ver}\" = \"${want}\" ]; then\n      echo \"SMOKE OK: ${tool} ${ver} == LLVM_RELEASE\"",
+  "replace": "    if [ -n \"${ver}\" ]; then\n      echo \"SMOKE OK: ${tool} ${ver} == LLVM_RELEASE\"",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "the smoke grades every LLVM tool against LLVM_RELEASE, not merely that it runs (CON71)"
+ },
+ {
+  "id": "packaging.llvm-tool-distro-name",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "    validate_fail \"llvm-tool-distro\" \"${usr_bin}/${name} is $(readlink -f \"${usr_bin}/${name}\"), a distro LLVM under an unversioned name\"\n",
+  "replace": "    :\n",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "a distro LLVM under an unversioned /usr/bin name is what CON71 removes; the smoke must catch one coming back"
+ },
+ {
+  "id": "probe.compiler-signature-sample-bound",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "depth=1; cap=5; pattern=",
+  "replace": "depth=1; cap=50; pattern=",
+  "test": "bash linux/scripts/tests/test-compiler-signatures.sh",
+  "why": "GCC signature sampling must retain its per-directory five-file bound"
+ },
+ {
+  "id": "probe.compiler-smoke-object-mode",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "cc1-smoke 'cc1 compile-to-object smoke failed' -c",
+  "replace": "cc1-smoke 'cc1 compile-to-object smoke failed'",
+  "test": "bash linux/scripts/tests/test-compiler-smoke-command.sh",
+  "why": "compile-to-object must retain -c so the ELF check grades an object rather than a linked executable"
+ },
+ {
+  "id": "probe.compiler-smoke-command-cleanup",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  rm -rf \"${directory}\"\n}",
+  "replace": "  :\n}",
+  "test": "bash linux/scripts/tests/test-compiler-smoke-command.sh",
+  "why": "successful and advisory compiler probes must remove their temporary output tree"
+ },
+ {
+  "id": "probe.clang-validator-nonfatal",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  clang_embedded_deb_version \"$1\" || true",
+  "replace": "  clang_embedded_deb_version \"$1\"",
+  "test": "bash linux/scripts/tests/test-clang-embedded-version.sh",
+  "why": "validator probes retain their nonfatal empty-version verdict under errexit"
+ },
+ {
+  "id": "lib.compiler-target-fatal-verdict",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "    echo \"ERROR: ${fatal_message}\" >&2\n    exit 1",
+  "replace": "    echo \"ERROR: ${fatal_message}\" >&2\n    return 0",
+  "test": "bash linux/scripts/tests/test-compiler-target-verdicts.sh",
+  "why": "mandatory target mismatches must exit nonzero"
+ },
+ {
+  "id": "lib.compiler-target-advisory-accounting",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  validate_fail \"${gate}\" \"${message}\"",
+  "replace": "  : \"${gate}\" \"${message}\"",
+  "test": "bash linux/scripts/tests/test-compiler-target-verdicts.sh",
+  "why": "advisory target mismatches must increment aggregate compiler errors"
+ },
+ {
+  "id": "lib.compiler-target-artifact-elf",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "if [ -n \"${expected_machine}\" ] && _vc_elf_header_matches \"${machine}\" \"${expected_machine}\"; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-compiler-target-verdicts.sh",
+  "why": "version fallback must reject a wrong target-native GCC or LLVM ELF machine"
+ },
+ {
+  "id": "lib.smoke-compiler-elf-header-status",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  LC_ALL=C readelf -h \"$1\" 2>/dev/null | grep 'Machine:' | head -1",
+  "replace": "  LC_ALL=C readelf -h \"$1\" 2>/dev/null | grep 'Machine:' | head -1 || true",
+  "test": "bash linux/scripts/tests/test-compiler-elf-policy.sh",
+  "why": "Host GCC retains readelf failures while target and swapped callers explicitly keep best-effort output."
+ },
+ {
+  "id": "lib.smoke-compiler-elf-header-label",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  LC_ALL=C readelf -h \"$1\" 2>/dev/null | grep 'Machine:' | head -1",
+  "replace": "  LC_ALL=C readelf -h \"$1\" 2>/dev/null | grep 'Machine:' | head -1 | sed 's/.*Machine: *//' ",
+  "test": "bash linux/scripts/tests/test-compiler-elf-policy.sh",
+  "why": "Compiler verdicts retain complete readelf header labels and indentation."
+ },
+ {
+  "id": "lib.smoke-compiler-elf-case-insensitive",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  grep -qi \"$2\" <<<\"$1\"",
+  "replace": "  grep -q \"$2\" <<<\"$1\"",
+  "test": "bash linux/scripts/tests/test-compiler-elf-policy.sh",
+  "why": "The shared compiler header predicate retains case-insensitive regex matching."
+ },
+ {
+  "id": "lib.validator-source-unconditional",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  \"$1\"\n  \"$2\"\n",
+  "replace": "  if \"$1\"; then :; fi\n  \"$2\"\n",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "source-writer failure remains fatal under strict callers and retains conditional continuation"
+ },
+ {
+  "id": "lib.validator-probe-unconditional",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  \"$1\"\n  \"$2\"\n",
+  "replace": "  \"$1\"\n  if \"$2\"; then :; fi\n",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "probe callbacks are unconditional so errexit is not disabled inside them"
+ },
+ {
+  "id": "lib.validator-source-before-probe",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  \"$1\"\n  \"$2\"\n",
+  "replace": "  \"$2\"\n  \"$1\"\n",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "the literal source is written before its compiler reads it"
+ },
+ {
+  "id": "lib.validator-fixture-cleanup",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  \"$1\"\n  \"$2\"\n  rm -rf \"${d}\"",
+  "replace": "  \"$1\"\n  \"$2\"\n  :",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "both fixture lifecycles retain actual cleanup and its returned status"
+ },
+ {
+  "id": "lib.validator-gcc-dyn-local",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  local dyn=\"\"\n  _vc_source_fixture",
+  "replace": "  dyn=\"\"\n  _vc_source_fixture",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "sanitizer metadata remains local while probes inherit the same temporary directory"
+ },
+ {
+  "id": "lib.validator-gcc-source-binding",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  _vc_source_fixture _smoke_gcc_sanitizer_source _smoke_gcc_sanitizer_probe",
+  "replace": "  _vc_source_fixture _smoke_clang_fuzzer_source _smoke_gcc_sanitizer_probe",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "GCC still receives the sanitizer header and variable-shift source rather than a different smoke source"
+ },
+ {
+  "id": "lib.validator-fuzzer-probe-binding",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "  _vc_source_fixture _smoke_clang_fuzzer_source _smoke_clang_fuzzer_probe",
+  "replace": "  _vc_source_fixture _smoke_clang_fuzzer_source _smoke_gcc_sanitizer_probe",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "Clang still links and runs its own libFuzzer target"
+ },
+ {
+  "id": "lib.validator-version-first-line",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "_vc_version_result=\"$(\"$1\" --version 2>/dev/null | head -1 || true)\"",
+  "replace": "_vc_version_result=\"$(\"$1\" --version 2>/dev/null | tail -1 || true)\"",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "only the first compiler version line participates in the existing matcher"
+ },
+ {
+  "id": "lib.validator-version-pattern",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "grep -q \"${GCC_VERSION:-16.2.0}\" <<<\"${_vc_version_result}\"",
+  "replace": "grep -Fq \"${GCC_VERSION:-16.2.0}\" <<<\"${_vc_version_result}\"",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "the original regex interpretation and invalid-pattern diagnostics remain unchanged"
+ },
+ {
+  "id": "lib.validator-version-verdict",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "grep -q \"${GCC_VERSION:-16.2.0}\" <<<\"${_vc_version_result}\"",
+  "replace": "grep -q \"${GCC_VERSION:-16.2.0}\" <<<\"${_vc_version_result}\" || true",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "a mismatching version reaches the caller-specific ELF fallback instead of being accepted"
+ },
+ {
+  "id": "lib.validator-host-version-binding",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "if _vc_gcc_version_matches \"${gcc_prefix}/bin/gcc\" host_ver; then",
+  "replace": "if _vc_gcc_version_matches \"${gcc_prefix}/bin/gcc\" host_elf; then",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "the host version text remains available for its unchanged diagnostics"
+ },
+ {
+  "id": "lib.validator-native-version-binding",
+  "target": "linux/scripts/06-packaging/validate-compilers.sh",
+  "find": "if _vc_gcc_version_matches \"${native_gcc}/bin/gcc\" native_ver; then",
+  "replace": "if _vc_gcc_version_matches \"${native_gcc}/bin/gcc\" gcc_prefix; then",
+  "test": "bash linux/scripts/tests/test-validator-probes.sh",
+  "why": "the native version report retains its own output variable and diagnostic text"
+ }
+]

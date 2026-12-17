@@ -1,0 +1,82 @@
+[
+ {
+  "id": "llvm-target.no-package-stage-copy",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "find": "  publish_llvm_target_ld_path\n  record_gpu_provenance\n}",
+  "replace": "  publish_llvm_target_ld_path\n  record_gpu_provenance\n  cp -a \"${_lib}\" \"/usr/local/llvm-target/lib/${_soname}\"\n}",
+  "test": "bash linux/scripts/tests/test-llvm-target-prefix.sh",
+  "why": "the package stage held a second copy of the fill for months and its filename-only guard is what let the foreign arches take the builder's libs; one owner or the bug comes back"
+ },
+ {
+  "find": "  [ \"${ENABLE_DEEPSTREAM:-false}\" = \"true\" ] || return 0\n",
+  "id": "deepstream.copy-gate",
+  "replace": "",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "an image that did not ask must not receive the artifact's DeepStream tree"
+ },
+ {
+  "find": "    printf '[ERROR] ENABLE_DEEPSTREAM=true but the artifact has no /opt/nvidia/deepstream\\n' >&2\n    return 1",
+  "id": "deepstream.copy-missing-fatal",
+  "replace": "    return 0",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "asking for DeepStream from an artifact without it must fail"
+ },
+ {
+  "id": "cuda-stack.tensorrt-copy-gate",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "find": "  [ \"${ENABLE_TENSORRT:-false}\" = \"true\" ] || return 0\n  local m=",
+  "replace": "  local m=",
+  "test": "bash linux/scripts/tests/test-cuda-runtime-payload.sh",
+  "why": "an image that did not ask must not receive the artifact's TensorRT"
+ },
+ {
+  "id": "cuda-stack.tensorrt-copy-runtime-only",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "find": "\"/usr/lib/${ma}/libnvinfer*.so.${m}\" \"/usr/lib/${ma}/libnvinfer*.so.${m}.*\"",
+  "replace": "\"/usr/lib/${ma}/libnvinfer*\"",
+  "test": "bash linux/scripts/tests/test-cuda-runtime-payload.sh",
+  "why": "the dev links and the shim must stay behind: the SLA names only the runtime .so files"
+ },
+ {
+  "id": "cuda-stack.tensorrt-copy-missing-fatal",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "find": "    printf '[ERROR] ENABLE_TENSORRT=true but the artifact has no libnvinfer.so.%s (TENSORRT_VERSION=%s)\\n' \"${m}\" \"${TENSORRT_VERSION:-}\" >&2\n    return 1",
+  "replace": "    return 0",
+  "test": "bash linux/scripts/tests/test-cuda-runtime-payload.sh",
+  "why": "an EP built against TensorRT must not ship without it"
+ },
+ {
+  "id": "lib.rocm-source-paths-main-call",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "find": "  publish_rocm_ld_path\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-rocm-loader-paths.sh",
+  "why": "Source-prefix runtime paths retain priority,legacy HIP paths,ASAN exclusion,deduplication and raw failures; filesystem fixtures do not prove ELF ABI,real loader choice or image/GPU acceptance."
+ },
+ {
+  "id": "probe.llvm-loader-required-export",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "find": "declare -F publish_llvm_target_ld_path >/dev/null || {",
+  "replace": ": || {",
+  "test": "bash linux/scripts/tests/test-log-fallbacks.sh",
+  "why": "An empty required companion must fail before payload or logger use."
+ },
+ {
+  "id": "gpu-runtime.provenance-recorded-amd",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "find": "  if [ \"${ENABLE_AMD:-false}\" = true ]; then python3 -I \"${gen}\" amd",
+  "replace": "  if false; then python3 -I \"${gen}\" amd",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the rocm package must write its record"
+ },
+ {
+  "id": "gpu-runtime.provenance-recorded",
+  "target": "linux/scripts/06-packaging/copy-media-payloads.sh",
+  "find": "  publish_llvm_target_ld_path\n  record_gpu_provenance\n",
+  "replace": "  publish_llvm_target_ld_path\n",
+  "test": "bash linux/scripts/tests/test-gpu-runtime-provenance.sh",
+  "why": "the package stage must write the record"
+ }
+]

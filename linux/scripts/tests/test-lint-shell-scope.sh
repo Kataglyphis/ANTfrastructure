@@ -41,8 +41,8 @@ t_assert_fails grep -q -E -e '^[[:space:]]*shellcheck ' "${LIVE_HOOK}"
 t_case "--print-bin prints an executable, so the hook's resolution cannot be vacuous"
 t_assert_ok test -x "$(bash "${SUBJECT}" --print-bin)"
 
-# The doc's two `:NN-MM` hook spans are re-derived here, so moving either block fails instead of rotting.
-DOC="${TESTS_DIR}/../../../docs/cross-build-verification.md"
+# The doc's two hook spans are tokens the docs build fills; this re-derives them independently of doc_numbers.py.
+DOC_TEXT="$("${PREFLIGHT_PYTHON:-python3}" "${TESTS_DIR}/../../../docs/scripts/doc_numbers.py" render docs/cross-build-verification.md)"
 # _span <first-line-regex> <awk-body-picking-the-last-line>
 _span() {
   local a b
@@ -54,10 +54,10 @@ _slugs_span()  { _span '^_FAST_SLUGS=' 'NR>=s && !/\\$/ { print NR; exit }'; }
 _staged_span() { _span '^_staged_sh='  'NR>s && /^fi$/ { print NR; exit }'; }
 
 t_case "the doc's _FAST_SLUGS offset is the span the hook actually has"
-t_assert_contains "$(cat "${DOC}")" "(\`$(_slugs_span)\`)"
+t_assert_contains "${DOC_TEXT}" "(\`$(_slugs_span)\`)"
 
 t_case "the doc's staged-shell-block offset is the span the hook actually has"
-t_assert_contains "$(cat "${DOC}")" "(\`$(_staged_span)\`,"
+t_assert_contains "${DOC_TEXT}" "(\`$(_staged_span)\`,"
 
 t_case "both derivations found a real span, so neither assertion can pass on empty"
 t_assert_fails test "$(_slugs_span)" = ":-"

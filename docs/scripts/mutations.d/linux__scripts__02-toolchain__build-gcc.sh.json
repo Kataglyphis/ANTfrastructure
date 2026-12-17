@@ -1,0 +1,274 @@
+[
+ {
+  "id": "native-gcc-san.scope",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "[ \"${HOST_TRIPLET}\" = \"${TARGET_TRIPLET}\" ]",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "a Canadian with host != target must not ask for libsanitizer"
+ },
+ {
+  "id": "native-gcc-san.build",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": " ${_gcc_san:+\"all-${_gcc_san}\"}",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the Canadian native must build libsanitizer"
+ },
+ {
+  "id": "native-gcc-san.install",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": " ${_gcc_san:+\"install-${_gcc_san}\"}",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "built but never installed ships nothing"
+ },
+ {
+  "id": "native-gcc-san.producer-assert",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "[ -z \"${_gcc_san}\" ] || _gcc_assert_sanitizer_installed",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-native-gcc-sanitizers.sh",
+  "why": "the silent SANITIZER_SUPPORTED=no path must fail the GCC build, not ship green"
+ },
+ {
+  "id": "native-gcc-ma.flag",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "if _gcc_is_canadian_native; then printf '%s' --enable-multiarch; fi",
+  "replace": "if _gcc_is_canadian_native; then printf '%s' --disable-multiarch; fi",
+  "test": "bash linux/scripts/tests/test-native-gcc-multiarch.sh",
+  "why": "the Canadian native must ask for multiarch: --with-native-system-header-dir turned the auto-check off"
+ },
+ {
+  "id": "native-gcc-ma.wired",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "    ${_gcc_ma:+\"${_gcc_ma}\"}\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-gcc-multiarch.sh",
+  "why": "defined but not wired changes nothing"
+ },
+ {
+  "id": "probe.gcc-strip-target-pass",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "for strip_bin in strip ${TARGET_TRIPLET:+\"${TARGET_TRIPLET}-strip\"}; do",
+  "replace": "for strip_bin in strip; do",
+  "test": "bash linux/scripts/tests/test-elf-strip.sh",
+  "why": "GCC must retain the target strip pass as well as the host strip pass"
+ },
+ {
+  "id": "lib.native-builder-release-https",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "wget -c --https-only --retry-connrefused",
+  "replace": "wget -c --retry-connrefused",
+  "test": "bash linux/scripts/tests/test-gcc-release-downloads.sh",
+  "why": "every GCC tarball and proof transfer retains HTTPS-only transport"
+ },
+ {
+  "id": "lib.native-builder-release-timeouts",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "--read-timeout=20 --timeout=20 -t \"${attempts}\"",
+  "replace": "--read-timeout=1 --timeout=1 -t \"${attempts}\"",
+  "test": "bash linux/scripts/tests/test-gcc-release-downloads.sh",
+  "why": "shared release transfers retain both bounded twenty-second timeout flags"
+ },
+ {
+  "id": "lib.native-builder-release-attempts",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "-t \"${attempts}\" \"${url}\"",
+  "replace": "-t 99 \"${url}\"",
+  "test": "bash linux/scripts/tests/test-gcc-release-downloads.sh",
+  "why": "mirror transfers retain three attempts while canonical tarballs and proofs retain five"
+ },
+ {
+  "id": "lib.native-builder-release-extra-args",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "\"${url}\" \"$@\"",
+  "replace": "\"${url}\"",
+  "test": "bash linux/scripts/tests/test-gcc-release-downloads.sh",
+  "why": "the output destination arguments follow the original URL without splitting paths or dropping -O"
+ },
+ {
+  "id": "lib.native-builder-release-failure-status",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "  wget -c --https-only --retry-connrefused --waitretry=1 --read-timeout=20 --timeout=20 -t \"${attempts}\" \"${url}\" \"$@\"",
+  "replace": "  wget -c --https-only --retry-connrefused --waitretry=1 --read-timeout=20 --timeout=20 -t \"${attempts}\" \"${url}\" \"$@\" || true",
+  "test": "bash linux/scripts/tests/test-gcc-release-downloads.sh",
+  "why": "download failure must trigger mirror fallback or remain fatal for proofs and the canonical transfer"
+ },
+ {
+  "id": "lib.cache-utils-gcc-required",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "source_toolchain_required \"${_SCRIPT_DIR}\" compiler-cache-utils.sh exit",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-compiler-cache-companions.sh",
+  "why": "native GCC must reject a missing utility before error-trap initialization or any build action"
+ },
+ {
+  "id": "lib.numeric-builder-advisory-policy",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "  warn \"GCC_VERSION '${GCC_VERSION}' does not match expected format X.Y.Z (e.g., 16.1.0)\"",
+  "replace": "  warn \"GCC_VERSION '${GCC_VERSION}' does not match expected format X.Y.Z (e.g., 16.1.0)\"; exit 1",
+  "test": "bash linux/scripts/tests/test-numeric-version-policy.sh",
+  "why": "The GCC version-format check remains advisory; invalid formatting must not become a new fatal build condition."
+ },
+ {
+  "id": "lib.numeric-builder-required-export",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "source_toolchain_required \"${_SCRIPT_DIR}\" load-versions-env.sh exit core-first version_has_numeric_parts",
+  "replace": "source_toolchain_required \"${_SCRIPT_DIR}\" load-versions-env.sh exit core-first",
+  "test": "bash linux/scripts/tests/test-numeric-version-imports.sh",
+  "why": "The numeric caller must request the new exported predicate rather than accept a file-only legacy loader."
+ },
+ {
+  "id": "lib.numeric-builder-bootstrap-failure",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "source \"${_SCRIPT_DIR}/bootstrap-import.sh\" || exit \"$?\"",
+  "replace": "source \"${_SCRIPT_DIR}/bootstrap-import.sh\"",
+  "test": "bash linux/scripts/tests/test-numeric-version-imports.sh",
+  "why": "A missing or failed bootstrap remains fatal when caller-provided legacy helpers would otherwise permit conditional initialization."
+ },
+ {
+  "id": "amd64-v3.gcc-arch-default",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "_gcc_config_opt \"--with-arch=\" \"${X86_64_GCC_ARCH-x86-64-v3}\"",
+  "replace": "_gcc_config_opt \"--with-arch=\" \"${X86_64_GCC_ARCH-x86-64}\"",
+  "test": "bash linux/scripts/tests/test-native-gcc-multiarch.sh",
+  "why": "the compiler default is the amd64 baseline: without it every source build falls back to SSE2"
+ },
+ {
+  "id": "amd64-v3.gcc-native-path",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "case \"${TARGET_TRIPLET:-$(gcc -dumpmachine 2>/dev/null || cc -dumpmachine 2>/dev/null || true)}\" in",
+  "replace": "case \"${TARGET_TRIPLET}\" in",
+  "test": "bash linux/scripts/tests/test-native-gcc-multiarch.sh",
+  "why": "the amd64 host GCC is built without --target, so keying on TARGET_TRIPLET alone skips the image's own compiler"
+ },
+ {
+  "id": "amd64-v3.gcc-tune",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "    _gcc_config_opt \"--with-tune=\" \"${X86_64_GCC_TUNE-generic}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-gcc-multiarch.sh",
+  "why": "generic tuning is explicit so the image is not biased to one CPU vendor"
+ },
+ {
+  "id": "amd64-v3.gcc-empty-drops",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "  if [ -n \"$2\" ]; then CONFIG_CMD+=(\"$1$2\"); fi",
+  "replace": "  CONFIG_CMD+=(\"$1$2\")",
+  "test": "bash linux/scripts/tests/test-native-gcc-multiarch.sh",
+  "why": "an override that empties a default must drop the option, not pass an empty one to configure"
+ },
+ {
+  "id": "lib.gcc-runtime-notices-runtime-required",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "  for notice in COPYING3 COPYING.RUNTIME; do\n    _gcc_notice_required_file",
+  "replace": "  for notice in COPYING3; do\n    _gcc_notice_required_file",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "Both original text inputs are validated before publication."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-nonempty-original",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "[ -s \"$1\" ] && ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "An empty original archive member is not an original licence text."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-regular-original",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": " && [ ! -L \"$1\" ]",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "Linked notice inputs refuse even when their target bytes match."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-archive-byte-match",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "    tar -xOf \"${archive}\" \"gcc-${GCC_VERSION}/${notice}\" | cmp - \"${source}/${notice}\" || {\n      local -a notice_status=(\"${PIPESTATUS[@]}\")\n      return \"$(( notice_status[0] != 0 ? notice_status[0] : notice_status[1] ))\"\n    }",
+  "replace": "    : \"archive comparison omitted\"",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "A rewritten extracted notice must not replace the original archive member."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-destination-unlinked",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "[ ! -L \"$1\" ] && ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "A linked notice directory must not redirect installed notices."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-copy-runtime",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "  for notice in COPYING3 COPYING.RUNTIME; do\n    ${SUDO} install",
+  "replace": "  for notice in COPYING3; do\n    ${SUDO} install",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "The runtime exception is copied beside the GPL original."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-copy-failure",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "\"${destination}/${notice}\" || return $?",
+  "replace": "\"${destination}/${notice}\" || :",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "Raw copy failures survive a conditional caller."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-hash-failure",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "checksum=\"$(sha512sum < \"${archive}\")\" || return $?",
+  "replace": "checksum=\"$(sha512sum < \"${archive}\")\" || :",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "A failed archive hash cannot become an empty successful source receipt."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-checksum-failure",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "\"${destination}/source.sha512\" >/dev/null || return $?",
+  "replace": "\"${destination}/source.sha512\" >/dev/null || :",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "A failed checksum-record write cannot be hidden by the following URL write."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-url-failure",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "\"${destination}/source.url\" >/dev/null || return $?",
+  "replace": "\"${destination}/source.url\" >/dev/null || :",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "The final source URL write remains a required operation."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-exact-source-hash",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "printf '%s  %s\\n' \"${checksum%% *}\" \"${TARBALL}\"",
+  "replace": "printf '%s  %s\\n' stale \"${TARBALL}\"",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "The checksum record contains the current measured archive digest."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-canonical-source-url",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "\"${TARBALL_URL}\" | ${SUDO} tee",
+  "replace": "\"https://example.invalid/wrong-source\" | ${SUDO} tee",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "The retained source pointer comes from the actual canonical release URL."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-builder-aborts",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "_gcc_stage_runtime_notices || exit \"$?\"",
+  "replace": "_gcc_stage_runtime_notices || :",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "A staging failure cannot continue to source cleanup even when the builder is conditionally sourced."
+ },
+ {
+  "id": "lib.gcc-runtime-notices-archive-failure-status",
+  "target": "linux/scripts/02-toolchain/build-gcc.sh",
+  "find": "notice_status[0] != 0 ? notice_status[0] : notice_status[1]",
+  "replace": "notice_status[1]",
+  "test": "bash linux/scripts/tests/test-gcc-runtime-notices.sh",
+  "why": "The text comparator's EOF failure cannot replace the archive reader's original raw failure status."
+ }
+]

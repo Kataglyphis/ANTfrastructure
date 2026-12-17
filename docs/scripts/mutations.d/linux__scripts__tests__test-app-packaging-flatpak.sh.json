@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.flatpak-install-fixture-overrides",
+  "target": "linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "find": "  _call \"$@\" -- app_packaging_package_cmake_install_flatpak",
+  "replace": "  _call -- app_packaging_package_cmake_install_flatpak",
+  "test": "bash linux/scripts/tests/test-app-packaging-flatpak.sh",
+  "why": "Shared CMake-install Flatpak fixtures must forward each failing tool or missing-payload override, keeping committed-ref and executable verdicts independent."
+ }
+]

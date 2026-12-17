@@ -1,0 +1,42 @@
+[
+ {
+  "id": "flutter.unwinder-order-any-first-definer",
+  "target": "linux/scripts/05-frameworks/flutter/check-flutter-unwinder-order.sh",
+  "find": "    libgcc_s.so*)\n",
+  "replace": "    ?*)\n",
+  "test": "bash linux/scripts/tests/test-check-flutter-unwinder-order.sh",
+  "why": "any first definer of _Unwind_RaiseException would pass, Flutter 3.50's engine included"
+ },
+ {
+  "id": "flutter.unwinder-order-unresolved-unchecked",
+  "target": "linux/scripts/05-frameworks/flutter/check-flutter-unwinder-order.sh",
+  "find": "  if [[ \"${listing}\" == *\"not found\"* ]]; then\n",
+  "replace": "  if false; then\n",
+  "test": "bash linux/scripts/tests/test-check-flutter-unwinder-order.sh",
+  "why": "an unresolved library hides its symbols, so the order would be graded on a partial list"
+ },
+ {
+  "id": "flutter.unwinder-order-readelf-failure",
+  "target": "linux/scripts/05-frameworks/flutter/check-flutter-unwinder-order.sh",
+  "find": "    if ! syms=\"$(readelf --dyn-syms -W \"${path}\" 2>&1)\"; then\n",
+  "replace": "    syms=\"$(readelf --dyn-syms -W \"${path}\" 2>&1)\" || true\n    if false; then\n",
+  "test": "bash linux/scripts/tests/test-check-flutter-unwinder-order.sh",
+  "why": "a library readelf cannot read must fail the gate, not pass as one without the unwinder"
+ },
+ {
+  "id": "flutter.unwinder-order-every-executable",
+  "target": "linux/scripts/05-frameworks/flutter/check-flutter-unwinder-order.sh",
+  "find": "  check_one \"${exe}\" || rc=1\n",
+  "replace": "  check_one \"${exe}\" || rc=1\n  break\n",
+  "test": "bash linux/scripts/tests/test-check-flutter-unwinder-order.sh",
+  "why": "every executable named must be graded, not only the first"
+ },
+ {
+  "id": "flutter.unwinder-order-launcher-follow",
+  "target": "linux/scripts/05-frameworks/flutter/check-flutter-unwinder-order.sh",
+  "find": "    exe=\"${exe}.bin\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-check-flutter-unwinder-order.sh",
+  "why": "a bundle-loader.sh --beside launcher is a script, so the gate must grade the <name>.bin it starts"
+ }
+]

@@ -1,0 +1,58 @@
+[
+ {
+  "id": "lib.windows-module-view-scan-coverage",
+  "target": "windows/scripts/tests/BuildKit.MountStub.Tests.ps1",
+  "find": "'Dockerfile.rocm-migraphx', 'Dockerfile.rocm-llama'",
+  "replace": "'Dockerfile.rocm-migraphx'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
+  "why": "Dropping a copied ROCm closure from the scan must fail the complete five-stage accounting."
+ },
+ {
+  "id": "lib.litert-direct-module-scan-coverage",
+  "target": "windows/scripts/tests/BuildKit.MountStub.Tests.ps1",
+  "find": "$modules = @($stages['buildmods'].MountedModules)",
+  "replace": "$modules = @($stages['buildmods'].MountedModules | Select-Object -Skip 1)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
+  "why": "An incomplete module-scan must fail the measured seven-module/two-RUN scan coverage."
+ },
+ {
+  "id": "lib.litert-direct-run-scan-coverage",
+  "target": "windows/scripts/tests/BuildKit.MountStub.Tests.ps1",
+  "find": "$runs = @(Get-TestDockerfileRun -Path $path -Stage 'media-litert-built')",
+  "replace": "$runs = @(Get-TestDockerfileRun -Path $path -Stage 'media-litert-built' | Select-Object -First 1)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
+  "why": "An incomplete run-scan must fail the measured seven-module/two-RUN scan coverage."
+ },
+ {
+  "id": "lib.media-direct-core-stage-scan-coverage",
+  "target": "windows/scripts/tests/BuildKit.MountStub.Tests.ps1",
+  "find": "        $coreStages = @('media-core-built-onnx', 'media-core-built-ffmpeg', 'media-core-built-opencv', 'media-core-built-hailo', 'media-core-built')",
+  "replace": "        $coreStages = @('media-core-built-ffmpeg', 'media-core-built-opencv', 'media-core-built-hailo', 'media-core-built')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/media-direct-module-mutation.json",
+  "why": "Dropping one selected core stage must fail the explicit five-stage census."
+ },
+ {
+  "id": "lib.media-direct-tvm-module-scan-coverage",
+  "target": "windows/scripts/tests/BuildKit.MountStub.Tests.ps1",
+  "find": "$tvmModules = @($modules) + @($stages['tvmmods'].MountedModules)",
+  "replace": "$tvmModules = @($modules | Select-Object -Skip 1) + @($stages['tvmmods'].MountedModules)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/media-direct-module-mutation.json",
+  "why": "The private TVM consumer must grade all seven shared modules and its private leaf."
+ },
+ {
+  "id": "lib.media-direct-tvm-run-scan-coverage",
+  "target": "windows/scripts/tests/BuildKit.MountStub.Tests.ps1",
+  "find": "$tvmRuns = @(Get-TestDockerfileRun -Path $path -Stage 'media-tvm-built')",
+  "replace": "$tvmRuns = @(Get-TestDockerfileRun -Path $path -Stage 'media-tvm-built' | Select-Object -First 0)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/media-direct-module-mutation.json",
+  "why": "An empty TVM consumer scan must fail the required one-RUN census."
+ },
+ {
+  "id": "lib.media-direct-reject-duplicate-module-scan",
+  "target": "windows/scripts/tests/BuildKit.MountStub.Tests.ps1",
+  "find": "$modules = @($stages['buildmods'].MountedModules)",
+  "replace": "$modules = @($stages['buildmods'].MountedModules)\n        $modules[0] = $modules[1]",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/media-direct-module-mutation.json",
+  "why": "Seven module entries with a duplicate cannot stand in for seven unique required modules."
+ }
+]

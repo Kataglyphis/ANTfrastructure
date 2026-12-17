@@ -1,0 +1,66 @@
+[
+ {
+  "id": "trailing-return.gst-log-dump-err-trap",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-stage.sh",
+  "find": "    if [ -f \"${_log}\" ]; then\n      echo \"--- ${_log} ---\" >&2\n      cat \"${_log}\" >&2\n    fi",
+  "replace": "    [ -f \"${_log}\" ] && echo \"--- ${_log} ---\" >&2 && cat \"${_log}\" >&2",
+  "test": "bash linux/scripts/tests/test-trailing-conditional.sh",
+  "why": "_dump_gst_build_logs is the stage's ERR trap; a trap whose own last statement is a guarded action returns 1 when the last diagnostic log is absent -- the 2026-09-02 logging.sh ERR-trap death seen from the trap side"
+ },
+ {
+  "id": "gst.cross-prepare-stage-wiring",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-stage.sh",
+  "find": "\nmedia_prepare_cross_compilers\n",
+  "replace": "\n:\n",
+  "test": "bash linux/scripts/tests/test-gstreamer-cross-prepare.sh",
+  "why": "The stage must invoke shared compiler repair before its distinct runtime repairs."
+ },
+ {
+  "id": "gst.cross-prepare-legacy-fallback",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-stage.sh",
+  "find": "  if command -v fix_libstdcxx_symlink >/dev/null 2>&1; then",
+  "replace": "  if true; then",
+  "test": "bash linux/scripts/tests/test-gstreamer-cross-prepare.sh",
+  "why": "An absent SDK repair helper must still reach the existing guarded libstdc++ fallback."
+ },
+ {
+  "id": "gst.cross-prepare-runtime-pin",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-stage.sh",
+  "find": "_gst_pin_target_libstdcxx() {\n  pin_target_libstdcxx \"${TARGET_ARCH:-${TARGETARCH:-}}\"\n}",
+  "replace": "_gst_pin_target_libstdcxx() {\n  :\n}",
+  "test": "bash linux/scripts/tests/test-gstreamer-cross-prepare.sh",
+  "why": "The existing stage-only runtime pin remains after compiler and link repair."
+ },
+ {
+  "id": "lib.media-pin-gst-pin-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-stage.sh",
+  "find": "pin_target_libstdcxx \"${TARGET_ARCH:-${TARGETARCH:-}}\"",
+  "replace": "\"pin_target_libstdcxx\" \"${TARGET_ARCH:-${TARGETARCH:-}}\"",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "Invocation aliases stay bound at the original caller parse point."
+ },
+ {
+  "id": "lib.media-pin-gst-lookup-binding",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-stage.sh",
+  "find": "_gst_pin_available() {\n  command -v pin_target_libstdcxx\n}",
+  "replace": "_gst_pin_available() {\n  builtin command -v pin_target_libstdcxx\n}",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "Lookup aliases retain their caller parse-time binding and positional context."
+ },
+ {
+  "id": "lib.media-pin-gst-required-api-status",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-stage.sh",
+  "find": "declare -F media_pin_target_libstdcxx_if_available >/dev/null || { printf 'ERROR: runtime pinning requires media_pin_target_libstdcxx_if_available from media common.sh\\n' >&2; exit 1; }",
+  "replace": "declare -F media_pin_target_libstdcxx_if_available >/dev/null || { printf 'ERROR: runtime pinning requires media_pin_target_libstdcxx_if_available from media common.sh\\n' >&2; exit 0; }",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "An old required owner cannot report an error and still turn the selected caller green."
+ },
+ {
+  "id": "lib.media-pin-gst-target-fallback",
+  "target": "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-stage.sh",
+  "find": "pin_target_libstdcxx \"${TARGET_ARCH:-${TARGETARCH:-}}\"",
+  "replace": "pin_target_libstdcxx \"${TARGET_ARCH:-}\"",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "The GStreamer pin keeps TARGET_ARCH precedence and TARGETARCH fallback independently of its gate."
+ }
+]

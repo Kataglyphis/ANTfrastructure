@@ -1,0 +1,34 @@
+[
+ {
+  "id": "workflow-lint.push-scope-paths-no-filter",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "PUSH_SCOPE_KEYS = (\"branches\", \"branches-ignore\", \"tags\", \"tags-ignore\")",
+  "replace": "PUSH_SCOPE_KEYS = (\"branches\", \"branches-ignore\", \"tags\", \"tags-ignore\", \"paths\")",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a paths filter still runs on every branch, so it does not scope the push"
+ },
+ {
+  "id": "workflow-lint.push-scope-scalar-trigger",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "        return {on: (None, num)}",
+  "replace": "        return {}",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "`on: push` is the commonest unfiltered spelling, so the scalar form must be read"
+ },
+ {
+  "id": "workflow-lint.concurrency-every-job",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "    if jobs and all(isinstance(job, dict) and \"concurrency\" in job",
+  "replace": "    if jobs and any(isinstance(job, dict) and \"concurrency\" in job",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "one job without a group still queues every superseded run"
+ },
+ {
+  "id": "workflow-lint.concurrency-exempt-triggers",
+  "target": "linux/scripts/workflow_trigger_checks.py",
+  "find": "QUEUEING_EVENTS = (\"push\", \"pull_request\")",
+  "replace": "QUEUEING_EVENTS = (\"push\", \"pull_request\", \"workflow_call\", \"schedule\", \"workflow_dispatch\")",
+  "test": "bash linux/scripts/tests/test-workflow-tier-triggers.sh",
+  "why": "a top-level group on a workflow_call-only workflow deadlocks with its caller"
+ }
+]

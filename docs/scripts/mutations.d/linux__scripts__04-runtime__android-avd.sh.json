@@ -1,0 +1,10 @@
+[
+ {
+  "id": "chrome-emulator.avd-kvm-check",
+  "target": "linux/scripts/04-runtime/android-avd.sh",
+  "find": "if [ ! -r \"${AVD_KVM_DEVICE}\" ] || [ ! -w \"${AVD_KVM_DEVICE}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-chrome-and-emulator.sh",
+  "why": "without /dev/kvm the emulator falls back to minutes of software emulation instead of saying how to pass the device"
+ }
+]

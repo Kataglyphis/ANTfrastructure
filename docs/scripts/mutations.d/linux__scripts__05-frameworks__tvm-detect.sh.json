@@ -1,0 +1,18 @@
+[
+ {
+  "id": "tvm-llvm.native-lib-dir",
+  "target": "linux/scripts/05-frameworks/tvm-detect.sh",
+  "find": "for dir in \"${1:-/opt/llvm-target}/lib/cmake/llvm\" \"${1:-/opt/llvm-target}/lib64/cmake/llvm\"; do",
+  "replace": "for dir in \"${1:-/opt/llvm-target}/lib64/cmake/llvm\"; do",
+  "test": "bash linux/scripts/tests/test-tvm-llvm-resolve.sh",
+  "why": "the shipped tree keeps its package under lib/cmake/llvm, so a native build falls back to llvm-config"
+ },
+ {
+  "id": "tvm-llvm.sdk-target-priority",
+  "target": "linux/scripts/05-frameworks/tvm-detect.sh",
+  "find": "  [ -z \"${arch}\" ] || _tvm_append_sdk_libraries candidates \"${root}\" \"${arch}\" \"${libraries[@]}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-tvm-sdk-lookup.sh",
+  "why": "a target shared library outranks a generic host static library"
+ }
+]

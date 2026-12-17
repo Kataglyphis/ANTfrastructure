@@ -1,0 +1,18 @@
+[
+ {
+  "id": "windows-lane.python-launcher-icon-link",
+  "target": "windows/scripts/modules/WindowsPythonApp.Common.psm1",
+  "find": "$script:LauncherSource /link /SUBSYSTEM:CONSOLE @icon",
+  "replace": "$script:LauncherSource /link /SUBSYSTEM:CONSOLE",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.BundleStaging.Tests.ps1 -ResultFile logs/code-quality/python-app-icon-mutation.json",
+  "why": "The linker must receive the icon resource after its linker options."
+ },
+ {
+  "id": "lib.requirement-groups-accept-blank-lines",
+  "target": "windows/scripts/modules/WindowsPythonApp.Common.psm1",
+  "find": "param([Parameter(Mandatory)][AllowEmptyString()][string[]]$Lines)",
+  "replace": "param([Parameter(Mandatory)][string[]]$Lines)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonApp.Cross.Tests.ps1 -ResultFile logs/code-quality/requirement-groups-mutation.json",
+  "why": "a requirements export carries blank lines, which a mandatory string array would refuse"
+ }
+]

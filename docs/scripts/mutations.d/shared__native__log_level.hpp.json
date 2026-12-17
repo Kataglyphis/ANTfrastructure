@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.log-level-warning-name",
+  "target": "shared/native/log_level.hpp",
+  "find": "    case Level::Warning:\n        return \"warning\";",
+  "replace": "    case Level::Warning:\n        return \"warn\";",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "spdlog and every script spell the level warning; a renamed one stops matching the output."
+ },
+ {
+  "id": "lib.log-level-parse-ignores-case",
+  "target": "shared/native/log_level.hpp",
+  "find": "            same = std::tolower(static_cast<unsigned char>(text[i])) == static_cast<unsigned char>(wanted[i]);",
+  "replace": "            same = text[i] == wanted[i];",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "ACCELERANTGINE_LOG_LEVEL=DEBUG is a valid override; a case-sensitive parse silently ignores it."
+ },
+ {
+  "id": "lib.log-level-release-default",
+  "target": "shared/native/log_level.hpp",
+  "find": "{ return release_build ? Level::Warning : Level::Trace; }",
+  "replace": "{ return release_build ? Level::Trace : Level::Warning; }",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "A release build must drop debug and info by default; the reverse floods every shipped run."
+ },
+ {
+  "id": "lib.log-level-environment-override",
+  "target": "shared/native/log_level.hpp",
+  "find": "    if (value) {\n        if (const auto parsed",
+  "replace": "    if (false) {\n        if (const auto parsed",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "A valid environment value must override the build default, or the variable does nothing."
+ },
+ {
+  "id": "lib.log-level-trace-name",
+  "target": "shared/native/log_level.hpp",
+  "find": "    case Level::Trace:\n        return \"trace\";",
+  "replace": "    case Level::Trace:\n        return \"trc\";",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "A trace threshold is written and parsed by its name; a renamed one stops matching its environment value."
+ },
+ {
+  "id": "lib.log-level-debug-keeps-trace",
+  "target": "shared/native/log_level.hpp",
+  "find": "{ return release_build ? Level::Warning : Level::Trace; }",
+  "replace": "{ return release_build ? Level::Warning : Level::Debug; }",
+  "test": "bash linux/scripts/tests/test-log-level.sh",
+  "why": "A debug build keeps every message by default; a debug default drops the trace lines BeschleunigerBallett keeps today."
+ }
+]

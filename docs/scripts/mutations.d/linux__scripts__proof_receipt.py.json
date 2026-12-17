@@ -1,0 +1,66 @@
+[
+ {
+  "id": "linux-lane.proof-receipt-signature",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if proc.returncode != 0:\n        raise Refused(f\"{folder.name}: signature",
+  "replace": "    if False:\n        raise Refused(f\"{folder.name}: signature",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a receipt anyone with push access wrote must not skip a job: only the owner's signing key counts"
+ },
+ {
+  "id": "linux-lane.proof-receipt-tree",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if body.get(\"tree\") != tree:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a receipt proves one tree; any other tree, a merge of a moved develop included, runs in full"
+ },
+ {
+  "id": "linux-lane.proof-receipt-gate-list",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if body.get(\"gate_list_sha256\") != digest:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a receipt recorded against another gate list proves nothing about the gates this tree defines"
+ },
+ {
+  "id": "linux-lane.proof-receipt-missing-gates",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    missing = sorted(required_gates(args.job, gates) - proven)",
+  "replace": "    missing = []",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a PREFLIGHT_ONLY run proves only its own gates, never the whole job"
+ },
+ {
+  "id": "linux-lane.proof-receipt-pr-mutations-base",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "and body.get(\"base_tree\") == base_tree)",
+  "replace": "and True)",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "the pull request's mutant selection depends on its base; another base selects other mutants"
+ },
+ {
+  "id": "linux-lane.proof-receipt-shard",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "        ran = [g for g in ran if g != \"mutations\"]",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "one shard of the mutation gate is a sample, and a receipt is a full run"
+ },
+ {
+  "id": "linux-lane.proof-receipt-dirty-tree",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if dirty:\n        raise Refused",
+  "replace": "    if False:\n        raise Refused",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "gates that read uncommitted files proved a tree nobody pushed"
+ },
+ {
+  "id": "linux-lane.proof-receipt-moved-tree",
+  "target": "linux/scripts/proof_receipt.py",
+  "find": "    if tree != args.start_tree:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a commit during the run means the gates read two trees, so neither is proved"
+ }
+]

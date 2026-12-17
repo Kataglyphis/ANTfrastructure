@@ -111,4 +111,4 @@ gh ssh-key add ~/.config/kataglyphis/proof-receipt/id_ed25519.pub --type signing
 a partial or foreign gate list, another base tree, a non-owner, a fork, a push, a pull request into
 `main`, a `.github/` change, a loosened verifier and an owner without a key. `test-hub-nightly.sh`
 holds the workflow wiring and `test-prepush-hook.sh` the hook's skip. Each check has a mutant in
-`docs/scripts/mutations.json`. Not covered: GitHub's API, its ref storage and a real runner.
+`docs/scripts/mutations.d/`. Not covered: GitHub's API, its ref storage and a real runner.

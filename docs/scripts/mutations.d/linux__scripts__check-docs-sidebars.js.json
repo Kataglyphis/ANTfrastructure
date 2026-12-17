@@ -1,0 +1,258 @@
+[
+ {
+  "id": "docs-site.chrome-skips-the-keyring",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "'--no-first-run', '--password-store=basic',",
+  "replace": "'--no-first-run',",
+  "test": "bash linux/scripts/tests/test-chrome-close.sh",
+  "why": "a locked desktop keyring stalls every cookie-bearing request, so every HTTP page of a Chrome suite hangs (CON144)"
+ },
+ {
+  "id": "docs-site.chrome-close-failed-initialization",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "    try { await close(); }",
+  "replace": "    try { /* missing initialization cleanup */ }",
+  "test": "bash linux/scripts/tests/test-chrome-close.sh",
+  "why": "a failed initial DevTools call rejects before the browser reaches its caller, so launch must terminate its own process group, remove its profile and unregister signal handlers"
+ },
+ {
+  "id": "docs-site.chrome-close-uses-group-callback",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "    kill();",
+  "replace": "    proc.kill('SIGKILL');",
+  "test": "bash linux/scripts/tests/test-chrome-close.sh",
+  "why": "real Chrome launches supply process-group termination while standalone child fixtures retain the direct-kill default; bypassing the callback leaves renderer descendants alive"
+ },
+ {
+  "id": "docs-site.chrome-close-reaps-before-profile",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "await Promise.race([exited, new Promise",
+  "replace": "await Promise.race([Promise.resolve(), new Promise",
+  "test": "bash linux/scripts/tests/test-chrome-close.sh",
+  "why": "kill returns before the child exits; removing a profile while its writer is still alive reproduced ENOTEMPTY in the real sidebar gate"
+ },
+ {
+  "id": "docs-site.chrome-close-bounded-retries",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "maxRetries: 10, retryDelay: 100",
+  "replace": "maxRetries: 0, retryDelay: 100",
+  "test": "bash linux/scripts/tests/test-chrome-close.sh",
+  "why": "remaining Chrome profile writers need bounded filesystem retry after the main process exits, rather than treating force as an ENOTEMPTY retry"
+ },
+ {
+  "id": "docs-site.chrome-close-failure-is-fatal",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });",
+  "replace": "  try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch {}",
+  "test": "bash linux/scripts/tests/test-chrome-close.sh",
+  "why": "exhausted cleanup retries or unrelated filesystem errors must reject the caller rather than hiding a failed cleanup behind a green page report"
+ },
+ {
+  "id": "docs-site.chrome-close-awaits-every-peer",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "const outcomes = await Promise.allSettled(",
+  "replace": "const outcomes = await Promise.all(",
+  "test": "bash linux/scripts/tests/test-chrome-close.sh",
+  "why": "one browser's cleanup failure must not report before the other launched browsers finish their own cleanup"
+ },
+ {
+  "id": "docs-site.sidebars-click-changes-state",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "    if (toggled.state === before.state) {",
+  "replace": "    if (false) {",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k callers",
+  "why": "a toggle the theme JS never bound looks fine until it is clicked: five family sites had dead toggles at every width"
+ },
+ {
+  "id": "docs-site.sidebars-off-screen",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "    if (!before.toggle.onScreen) {",
+  "replace": "    if (false) {",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k toggles",
+  "why": "a sticky sidebar pushed the article's toggle to x=-242 at 850 px, where no reader can reach it"
+ },
+ {
+  "id": "docs-site.sidebars-covered",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "    if (!before.toggle.topmost) {",
+  "replace": "    if (false) {",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k toggles",
+  "why": "a toggle under another element takes no click, though it is drawn"
+ },
+ {
+  "id": "docs-site.sidebars-goes-back",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "    results.push(after.state === before.state",
+  "replace": "    results.push(true",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k themes",
+  "why": "a sidebar that opens but never closes again traps a phone reader under it"
+ },
+ {
+  "id": "docs-site.sidebars-hidden-without-toggle",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "`FAIL ${where}: hidden, and no toggle opens it`",
+  "replace": "`ok   ${where}: hidden`",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k toggles",
+  "why": "a hidden sidebar with no toggle hides the whole navigation"
+ },
+ {
+  "id": "docs-site.sidebars-the-visible-toggle",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "[...document.querySelectorAll(spec.toggle)].find((e) => e.getBoundingClientRect().width > 0)",
+  "replace": "document.querySelector(spec.toggle)",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k toggles",
+  "why": "pydata 0.20's header put a hidden toggle first in the DOM; the reader clicks the visible one"
+ },
+ {
+  "id": "docs-site.sidebars-dialog-escape",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "    else await escape();\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k toggles",
+  "why": "below 992 px the book theme's toggle opens a modal dialog, which only Escape or its backdrop closes"
+ },
+ {
+  "id": "docs-site.sidebars-verdict",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "  if (failed) fail(",
+  "replace": "  if (false) fail(",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k tree",
+  "why": "a check that prints FAIL and exits 0 publishes the broken site anyway"
+ },
+ {
+  "id": "docs-site.sidebars-runtime-events",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "  await send('Runtime.enable');\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k tree",
+  "why": "without Runtime.enable Chrome sends no exceptionThrown, and a page that throws looks clean"
+ },
+ {
+  "id": "docs-site.sidebars-uncaught-fails",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "  for (const line of new Set(thrown.map(uncaught))) results.push(`FAIL ${w}x${h}: uncaught ${line}`);\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k tree",
+  "why": "Exhale's applier threw `$ is not defined` on every page of two sites while every toggle passed"
+ },
+ {
+  "id": "docs-site.sidebars-tree-applied",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "    if (!tree.applied) results.push(",
+  "replace": "    if (false) results.push(",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k tree",
+  "why": "a tree view whose script never ran shows every list open and folds nothing"
+ },
+ {
+  "id": "docs-site.sidebars-tree-folds",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "      if (folded.state === tree.state) results.push(",
+  "replace": "      if (false) results.push(",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k tree",
+  "why": "an applied tree without its click handler draws the buttons and does nothing"
+ },
+ {
+  "id": "docs-site.sidebars-tree-goes-back",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "        results.push(back.state === tree.state",
+  "replace": "        results.push(true",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k tree",
+  "why": "an item that opens but never folds again"
+ },
+ {
+  "id": "docs-site.sidebars-tree-own-text",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "  if (text) range.selectNodeContents(text);",
+  "replace": "  range.selectNodeContents(li.querySelector('a'));",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k usage",
+  "why": "the reader folds an item on its own text: its link opens another page"
+ },
+ {
+  "id": "docs-site.sidebars-tree-first-line",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "(li.querySelector(':scope > a') || li).scrollIntoView({ block: 'center' });",
+  "replace": "li.scrollIntoView({ block: 'center' });",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k usage",
+  "why": "BeschleunigerBallett's open first namespace is taller than the viewport: centring the whole item scrolled its text away, and the second click missed"
+ },
+ {
+  "id": "docs-site.sidebars-waits-for-the-port",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "  for (let i = 0; i < 600 && !port; i++) {",
+  "replace": "  for (let i = 0; i < 600 && !fs.existsSync(portFile); i++) {",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k usage",
+  "why": "Chrome creates DevToolsActivePort before it writes the port; a loaded runner read it empty and failed 5 mutation baselines with 'opened no page' (run 39518418220)"
+ },
+ {
+  "id": "docs-site.sidebars-tree-pages-found",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "...(kind === 'sphinx' && !isUrl(site) ? treePages(site) : [])",
+  "replace": "...[]",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k tree",
+  "why": "the callers pass the site alone, and Exhale's tree is on api/library_root.html, not index.html"
+ },
+ {
+  "id": "docs-site.sidebars-asked-pages",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "[...start, ...asked, ",
+  "replace": "[...start, ",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k usage",
+  "why": "a published site has no file list to search: the live check names its API page"
+ },
+ {
+  "id": "docs-site.sidebars-rustdoc-pages",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "const start = kind === 'rustdoc' && !isUrl(site) ? rustdocPages(site) : ['index.html'];",
+  "replace": "const start = ['index.html'];",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k themes",
+  "why": "a rustdoc site's index.html is a redirect with no sidebar, so the check would click nothing"
+ },
+ {
+  "id": "docs-site.sidebars-browsers-side-by-side",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "for (let i = 0; i < Math.min(Number(askedJobs), jobs.length); i++)",
+  "replace": "for (let i = 0; i < 1; i++)",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k browsers",
+  "why": "a site's pages and widths in one Chrome are checked in turn, which is what the knob exists to undo"
+ },
+ {
+  "id": "docs-site.sidebars-jobs-checked",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "  if (!/^[1-9]\\d*$/.test(askedJobs)) fail(",
+  "replace": "  if (false) fail(",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k browsers",
+  "why": "a count of 0 launches no Chrome and dies on browsers[0] with a stack trace instead of naming the knob"
+ },
+ {
+  "id": "docs-site.sidebars-every-job-reported",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "  const lines = found.flat();",
+  "replace": "  const lines = found.slice(0, 1).flat();",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k tree",
+  "why": "a verdict read from the first page alone passes a site whose other pages fail"
+ },
+ {
+  "id": "docs-site.sidebars-page-headers",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "[...(j % viewports.length ? [] : [`  ${job.page}`]), ",
+  "replace": "[",
+  "test": "bash linux/scripts/tests/test-docs-sidebars.sh -k tree",
+  "why": "a FAIL line without its page header names no page to fix"
+ },
+ {
+  "id": "docs-site.cdp-caller-bound",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "}, timeoutMs);",
+  "replace": "}, 30000);",
+  "test": "bash linux/scripts/tests/test-chrome-close.sh",
+  "why": "a page that holds its main thread through one WebGPU frame on SwiftShader needs the bound its caller names; the fixed 30 s failed OxidANT's browser lane"
+ },
+ {
+  "id": "docs-site.cdp-default-bound",
+  "target": "linux/scripts/check-docs-sidebars.js",
+  "find": "params = {}, timeoutMs = 30000)",
+  "replace": "params = {}, timeoutMs = 300000)",
+  "test": "bash linux/scripts/tests/test-chrome-close.sh",
+  "why": "a Chrome that stops answering must still fail a caller that names no bound within 30 s"
+ }
+]

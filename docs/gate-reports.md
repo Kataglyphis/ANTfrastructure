@@ -58,7 +58,7 @@ question is always "why does *that* suite count?".
   file in passing, and four did when this rule was written. Keyed by the file,
   `crlf-guard` read "proven" while neutering its awk pattern survived all four.
   Keyed by `check_crlf_guard`, only `tests/test-crlf-guard.sh` counts.
-- **A `mutations.json` entry is credited to the gate its id prefix names.** Ids
+- **A mutation recipe is credited to the gate its id prefix names.** Ids
   are `<slug>.<kebab>`. The entry is credited only when its `target` is one of
   that gate's own files. Those are its script, a module that script `import`s,
   a helper a `.sh` gate runs as a separate program, or a subject it loads: a
@@ -251,12 +251,9 @@ or a CR a tool writes into a pinned file.
 
 | flag | use |
 | --- | --- |
-| *(none)* | check mode — fails on a stale page, a NEW unproven slug, or a STALE frozen line |
-| `--write` | regenerate `docs/code-quality-gates.md` |
-
-The page is data, not prose: regenerate it, never hand-edit it. It must be
-regenerated whenever a slug, a suite name, a mutation entry or the hook's
-`_FAST_SLUGS` changes.
+| *(none)* | check mode — fails on a non-stub page, a NEW unproven slug, or a STALE frozen line |
+| `--write` | write the stub `docs/code-quality-gates.md`: a title and a token |
+| `--print` | print the table the docs build puts there ([why](code-quality-tooling.md#doc-numbers-are-derived)) |
 
 ### Known limits
 

@@ -1,0 +1,58 @@
+[
+ {
+  "id": "rocm-stack.windows-gfx-family-check-off",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "    if ($missing.Count -gt 0) {\n        throw \"Install-Rocm: the $GfxFamily tarball's",
+  "replace": "    if ($false) {\n        throw \"Install-Rocm: the $GfxFamily tarball's",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "a family whose rocBLAS misses a ROCM_GFX_TARGETS GPU would download and ship"
+ },
+ {
+  "id": "rocm-stack.windows-tarball-cache-no-reuse",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "(Get-FileHash -Algorithm SHA256 -LiteralPath $tarball).Hash -eq $Sha256",
+  "replace": "$false",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.TarballCache.Tests.ps1",
+  "why": "every rebuild of the rocm layer downloads 5.2 GB again"
+ },
+ {
+  "id": "rocm-stack.windows-tarball-cache-trusts-any-copy",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "(Get-FileHash -Algorithm SHA256 -LiteralPath $tarball).Hash -eq $Sha256",
+  "replace": "$true",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.TarballCache.Tests.ps1",
+  "why": "a cached tarball that no longer matches the pin would be extracted unverified"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-family-check-unwired",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "Assert-RocmWindowsFamilyCoverage -GfxFamily $GfxFamily -Targets $GfxTargets\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "the static check must run before the 5.6 GB download"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-kernel-check-unwired",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "Assert-RocmWindowsTargetKernel -Root $InstallDir -Targets $GfxTargets\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "the extracted tree must prove a rocBLAS kernel index per target"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-kernel-file-ignored",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "return @($RelativePath | Where-Object { -not [System.IO.File]::Exists(",
+  "replace": "return @($RelativePath | Where-Object { $false -and [System.IO.File]::Exists(",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "a tree without TensileLibrary_lazy_<gfx>.dat for a target would pass"
+ },
+ {
+  "id": "rocm-stack.windows-gfx-multiarch-loses-igpu",
+  "target": "windows/scripts/host/Install-Rocm.ps1",
+  "find": "'gfx103X-all' = 1030..1036;",
+  "replace": "'gfx103X-all' = 1030..1035;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Rocm.GfxCoverage.Tests.ps1",
+  "why": "the pinned multiarch family must be graded as serving the gfx1036 iGPU"
+ }
+]

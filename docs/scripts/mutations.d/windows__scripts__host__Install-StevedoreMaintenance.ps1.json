@@ -1,0 +1,34 @@
+[
+ {
+  "id": "windows-lane.install-replace-archives",
+  "target": "windows/scripts/host/Install-StevedoreMaintenance.ps1",
+  "find": "if ($Replace -and (Test-Path -LiteralPath $Layout.Root))",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Install.Tests.ps1",
+  "why": "-Replace archives the old installation before it installs"
+ },
+ {
+  "id": "windows-lane.install-refuses-existing",
+  "target": "windows/scripts/host/Install-StevedoreMaintenance.ps1",
+  "find": "if (Test-Path -LiteralPath $Layout.Root) { throw 'Installation already exists",
+  "replace": "if ($false) { throw 'Installation already exists",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Install.Tests.ps1",
+  "why": "an installation is never overwritten in place"
+ },
+ {
+  "id": "windows-lane.install-carry-over-explicit-wins",
+  "target": "windows/scripts/host/Install-StevedoreMaintenance.ps1",
+  "find": "$Bound.ContainsKey($pair[0]) -or ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Install.Tests.ps1 -ResultFile logs/test-results/delegation-install-mutation.json",
+  "why": "an explicit -ReaderSid or -StoreRoot wins over the installed one"
+ },
+ {
+  "id": "windows-lane.install-carry-over-replace-only",
+  "target": "windows/scripts/host/Install-StevedoreMaintenance.ps1",
+  "find": "-not $Replace -or ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Install.Tests.ps1 -ResultFile logs/test-results/delegation-install-mutation.json",
+  "why": "only a -Replace carries the installed reader and store over"
+ }
+]

@@ -10,6 +10,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import default_manifest, load_source
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--directory', required=True, type=Path)
 parser.add_argument('--reference', required=True, type=Path)
@@ -37,14 +40,14 @@ def main() -> None:
     reference = json.loads(args.reference.read_text())
     assert reference['status'] == 'passed-complete-Linux-source-preflight-only'
     assert (source / 'linux/scripts/preflight.sh').read_bytes() == (Path(reference['source_snapshot']) / 'linux/scripts/preflight.sh').read_bytes()
-    assert len(json.loads((source / 'docs/scripts/mutations.json').read_text())) == inv['full_registry']
+    assert len(load_source(str(source))) == inv['full_registry']
     names = ['mutations-only.log', 'mutator-extraction.json', 'mutation-proof.json', 'mutation-proof-stopped.json', 'complete-preflight-proof.json', 'seal-orchestration.json']
     assert not any((out / name).exists() for name in names), 'Preserve previous artifacts and inspect a partial sealing attempt'
     commands = [
         ['python3', str(tool_dir / 'extract-preflight-mutator.py'), '--source', str(out / 'preflight.log'),
          '--output', str(out / 'mutations-only.log'), '--receipt', str(out / 'mutator-extraction.json')],
         ['python3', str(source / 'linux/scripts/seal-mutation-unit.py'), '--unit', inv['unit'],
-         '--manifest', str(source / 'docs/scripts/mutations.json'), '--log', str(out / 'mutations-only.log'), '--output', str(out / 'mutation-proof.json')],
+         '--manifest', str(Path(default_manifest(str(source / "docs/scripts")))), '--log', str(out / 'mutations-only.log'), '--output', str(out / 'mutation-proof.json')],
         ['python3', str(tool_dir / 'complete-preflight-receipt.py'), '--directory', str(out), '--reference', str(args.reference.resolve())],
     ]
     outputs = []

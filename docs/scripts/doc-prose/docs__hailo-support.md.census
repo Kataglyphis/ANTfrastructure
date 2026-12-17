@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/hailo-support.md | avg-sentence | 18.8
+docs/hailo-support.md | long-share | 13.9
+docs/hailo-support.md | ids-per-k | 6.8
+docs/hailo-support.md | bold-per-k | 10.0
+docs/hailo-support.md | words | 4259

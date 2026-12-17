@@ -1,0 +1,74 @@
+[
+ {
+  "id": "lib.mgx-rocmlir-api-replay-registry-unique",
+  "target": "linux/scripts/launch-migraphx-source-check.py",
+  "find": "require(len(current) == len(registry),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_source_launcher_tests.py MigraphxSourceLauncherTests.test_empty_unknown_or_internally_duplicated_selection_refuses",
+  "why": "Trusted-profile replay retains current recipe definitions, immutable tools, resource bounds, unit ownership and raw status; it launches no vendor build."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-replay-input-unique",
+  "target": "linux/scripts/launch-migraphx-source-check.py",
+  "find": "require(bool(names) and len(names) == len(set(names)),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_source_launcher_tests.py MigraphxSourceLauncherTests.test_empty_unknown_or_internally_duplicated_selection_refuses",
+  "why": "Trusted-profile replay retains current recipe definitions, immutable tools, resource bounds, unit ownership and raw status; it launches no vendor build."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-replay-current-recipes",
+  "target": "linux/scripts/launch-migraphx-source-check.py",
+  "find": "return [entry for entry in registry if entry[\"id\"] in wanted]",
+  "replace": "return [entry for entry in entries if entry[\"id\"] in wanted]",
+  "test": "python3 linux/scripts/tests/migraphx_source_launcher_tests.py MigraphxSourceLauncherTests.test_selection_uses_current_registry_and_deduplicates_across_inputs",
+  "why": "Trusted-profile replay retains current recipe definitions, immutable tools, resource bounds, unit ownership and raw status; it launches no vendor build."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-replay-empty-selection",
+  "target": "linux/scripts/launch-migraphx-source-check.py",
+  "find": "require(bool(wanted) and not (wanted - current.keys()),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_source_launcher_tests.py MigraphxSourceLauncherTests.test_empty_unknown_or_internally_duplicated_selection_refuses",
+  "why": "Trusted-profile replay retains current recipe definitions, immutable tools, resource bounds, unit ownership and raw status; it launches no vendor build."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-replay-busy-unit",
+  "target": "linux/scripts/launch-migraphx-source-check.py",
+  "find": "require(state == \"not-found\",",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_source_launcher_tests.py MigraphxSourceLauncherTests.test_busy_unit_and_changed_tool_locks_cannot_launch",
+  "why": "Trusted-profile replay retains current recipe definitions, immutable tools, resource bounds, unit ownership and raw status; it launches no vendor build."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-replay-tool-locks",
+  "target": "linux/scripts/launch-migraphx-source-check.py",
+  "find": "require((source / relative).read_bytes() == (previous_source / relative).read_bytes(),",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_source_launcher_tests.py MigraphxSourceLauncherTests.test_busy_unit_and_changed_tool_locks_cannot_launch",
+  "why": "Trusted-profile replay retains current recipe definitions, immutable tools, resource bounds, unit ownership and raw status; it launches no vendor build."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-replay-resource-policy",
+  "target": "linux/scripts/launch-migraphx-source-check.py",
+  "find": "require(payload.count(flag) == 1 and payload[payload.index(flag) + 1] == expected,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_source_launcher_tests.py MigraphxSourceLauncherTests.test_changed_profile_owner_worker_or_bounds_refuse",
+  "why": "Trusted-profile replay retains current recipe definitions, immutable tools, resource bounds, unit ownership and raw status; it launches no vendor build."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-replay-unit-policy",
+  "target": "linux/scripts/launch-migraphx-source-check.py",
+  "find": "require(value in command,",
+  "replace": "require(True,",
+  "test": "python3 linux/scripts/tests/migraphx_source_launcher_tests.py MigraphxSourceLauncherTests.test_changed_profile_owner_worker_or_bounds_refuse",
+  "why": "Trusted-profile replay retains current recipe definitions, immutable tools, resource bounds, unit ownership and raw status; it launches no vendor build."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-replay-raw-launch",
+  "target": "linux/scripts/launch-migraphx-source-check.py",
+  "find": "return run_logged(command, args.output / \"launch.log\")",
+  "replace": "run_logged(command, args.output / \"launch.log\")\n    return 0",
+  "test": "python3 linux/scripts/tests/migraphx_source_launcher_tests.py MigraphxSourceLauncherTests.test_raw_launch_status_and_current_selected_receipt_are_preserved",
+  "why": "Trusted-profile replay retains current recipe definitions, immutable tools, resource bounds, unit ownership and raw status; it launches no vendor build."
+ }
+]

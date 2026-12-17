@@ -1,0 +1,50 @@
+[
+ {
+  "id": "packaging.pe-hardening.dynamic-base",
+  "target": "windows/scripts/modules/WindowsPeHardening.Common.psm1",
+  "find": "if (-not $pe.DynamicBase) { 'DYNAMIC_BASE' }",
+  "replace": "if ($false) { 'DYNAMIC_BASE' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PeHardening.Tests.ps1",
+  "why": "missing ASLR must fail the PE gate"
+ },
+ {
+  "id": "packaging.pe-hardening.nx-compat",
+  "target": "windows/scripts/modules/WindowsPeHardening.Common.psm1",
+  "find": "if (-not $pe.NxCompat) { 'NX_COMPAT' }",
+  "replace": "if ($false) { 'NX_COMPAT' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PeHardening.Tests.ps1",
+  "why": "missing DEP must fail the PE gate"
+ },
+ {
+  "id": "packaging.pe-hardening.high-entropy",
+  "target": "windows/scripts/modules/WindowsPeHardening.Common.psm1",
+  "find": "if ($pe.Pe32Plus -and -not $pe.HighEntropyVa) { 'HIGH_ENTROPY_VA' }",
+  "replace": "if ($false) { 'HIGH_ENTROPY_VA' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PeHardening.Tests.ps1",
+  "why": "a PE32+ without high-entropy ASLR must fail"
+ },
+ {
+  "id": "packaging.pe-hardening.guard-cf",
+  "target": "windows/scripts/modules/WindowsPeHardening.Common.psm1",
+  "find": "if (-not $pe.GuardCf -and (Split-Path -Leaf $file) -notin $NoCfg) { 'GUARD_CF' }",
+  "replace": "if ($false) { 'GUARD_CF' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PeHardening.Tests.ps1",
+  "why": "missing CFG must fail outside the existing explicit vendor selection"
+ },
+ {
+  "id": "packaging.pe-hardening.flag-offset",
+  "target": "windows/scripts/modules/WindowsPeHardening.Common.psm1",
+  "find": "$flags = [BitConverter]::ToUInt16($layout.Bytes, $optional + 70)",
+  "replace": "$flags = [BitConverter]::ToUInt16($layout.Bytes, $optional + 68)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PeHardening.Tests.ps1",
+  "why": "flags must come from DllCharacteristics rather than a neighboring field"
+ },
+ {
+  "id": "packaging.pe-hardening.verdict",
+  "target": "windows/scripts/modules/WindowsPeHardening.Common.psm1",
+  "find": "if ($misses.Count -gt 0) { throw \"PE hardening:",
+  "replace": "if ($false) { throw \"PE hardening:",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only PeHardening.Tests.ps1",
+  "why": "reported missing hardening must cause failure"
+ }
+]

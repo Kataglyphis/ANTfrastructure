@@ -1,0 +1,10 @@
+[
+ {
+  "id": "cross-build.closure-follows-dot-sourced-builder",
+  "target": "windows/scripts/tests/Modules.ScriptCallClosure.Tests.ps1",
+  "find": "(?i)^\\. \\(Join-Path",
+  "replace": "(?i)^NEVER\\. \\(Join-Path",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Modules.ScriptCallClosure.Tests.ps1 -ResultFile logs/test-results/closure-mutation.json",
+  "why": "a script that dot-sources a sibling builder gets its module imports from it."
+ }
+]

@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/linux-host-setup.md | avg-sentence | 16.7
+docs/linux-host-setup.md | long-share | 8.1
+docs/linux-host-setup.md | ids-per-k | 3.0
+docs/linux-host-setup.md | bold-per-k | 10.2
+docs/linux-host-setup.md | words | 11265

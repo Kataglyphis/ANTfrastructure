@@ -1,0 +1,18 @@
+[
+ {
+  "id": "mutations.workflow-in-image-gets-the-marker",
+  "target": ".github/workflows/mutation-gates.yml",
+  "find": "docker run --init --rm -e KATAGLYPHIS_IN_CONTAINER=1 -v",
+  "replace": "docker run --init --rm -v",
+  "test": "bash linux/scripts/tests/test-mutation-workflow.sh",
+  "why": "an in-image recipe that runs a consumer's guarded entry script would be refused"
+ },
+ {
+  "id": "mutations.workflow-bare-runner-gets-no-marker",
+  "target": ".github/workflows/mutation-gates.yml",
+  "find": "          runner=()\n",
+  "replace": "          runner=()\n          export KATAGLYPHIS_IN_CONTAINER=1\n",
+  "test": "bash linux/scripts/tests/test-mutation-workflow.sh",
+  "why": "the marker on the bare runner would claim a container that is not there"
+ }
+]

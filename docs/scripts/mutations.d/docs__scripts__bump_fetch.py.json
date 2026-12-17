@@ -1,0 +1,26 @@
+[
+ {
+  "id": "version-bump.checksum-network-only",
+  "target": "docs/scripts/bump_fetch.py",
+  "find": "        except OSError:\n            text = None\n        if text is None:",
+  "replace": "        except Exception:\n            text = None\n        if text is None:",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "a checksum mirror's network failure may fall through, but a parser bug must not masquerade as a missing checksum"
+ },
+ {
+  "id": "version-bump.release-api-fallback-narrow",
+  "target": "docs/scripts/bump_fetch.py",
+  "find": "    except (OSError, json.JSONDecodeError):\n        rel = None",
+  "replace": "    except Exception:\n        rel = None",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "only an unavailable or invalid-JSON release API response may trigger the large asset-hash fallback"
+ },
+ {
+  "id": "version-bump.artifact-probe-network-only",
+  "target": "docs/scripts/bump_fetch.py",
+  "find": "    except OSError:\n        return False",
+  "replace": "    except Exception:\n        return False",
+  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "why": "an unavailable artifact endpoint is a negative candidate, but an implementation error must not be treated as absence"
+ }
+]

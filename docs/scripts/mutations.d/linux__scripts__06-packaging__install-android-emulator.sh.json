@@ -1,0 +1,18 @@
+[
+ {
+  "id": "chrome-emulator.emu-sysimg-revision",
+  "target": "linux/scripts/06-packaging/install-android-emulator.sh",
+  "find": "_emu_expect \"${img}\" Pkg.Revision \"${ANDROID_EMULATOR_SYSIMG_REVISION}\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-chrome-and-emulator.sh",
+  "why": "a system image other than the pin can carry a translator that SIGILLs on arm64 code"
+ },
+ {
+  "id": "chrome-emulator.emu-amd64-only",
+  "target": "linux/scripts/06-packaging/install-android-emulator.sh",
+  "find": "if [ \"${arch}\" != amd64 ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-chrome-and-emulator.sh",
+  "why": "the Linux emulator is x86_64-only; on arm64 it would ship 4.4 GB that cannot run"
+ }
+]

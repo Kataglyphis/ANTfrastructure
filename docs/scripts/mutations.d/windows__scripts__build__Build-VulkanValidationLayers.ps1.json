@@ -1,0 +1,26 @@
+[
+ {
+  "id": "sccache.vvl-session",
+  "target": "windows/scripts/build/Build-VulkanValidationLayers.ps1",
+  "find": "    Start-SccacheServerSession\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "The arm64 VVL dependencies' RUN must start its own sccache server."
+ },
+ {
+  "id": "sccache.vvl-drain",
+  "target": "windows/scripts/build/Build-VulkanValidationLayers.ps1",
+  "find": "    Complete-SccacheServerSession\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "The arm64 VVL RUN must drain uploads before its layer commits."
+ },
+ {
+  "id": "sccache.vvl-stats",
+  "target": "windows/scripts/build/Build-VulkanValidationLayers.ps1",
+  "find": "    Write-SccacheStatsToStderr -Advanced -RequireRemote\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "The arm64 VVL RUN must record its counters."
+ }
+]

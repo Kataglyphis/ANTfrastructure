@@ -1,0 +1,66 @@
+[
+ {
+  "id": "run-and-lists.and-member-flagged",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "        if op == \"&&\" and after and not (lenient or is_test(pipe)):",
+  "replace": "        if op == \"&&\" and not after and not (lenient or is_test(pipe)):",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "a failed && member followed by another command must be a finding"
+ },
+ {
+  "id": "run-and-lists.later-or-handles",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "        if \"||\" in ops[j:]:",
+  "replace": "        if op == \"||\":",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "a later || handles every earlier member, so judging them is a false red"
+ },
+ {
+  "id": "run-and-lists.errexit-off-inside-member",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "(False, False) if op == \"&&\"",
+  "replace": "(False, errexit) if op == \"&&\"",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "bash ignores set -e inside a non-final && member"
+ },
+ {
+  "id": "run-and-lists.errexit-off-list",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "        if more and not errexit and not is_test(andor[-1][0]):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "with errexit off, any statement before the last is swallowed"
+ },
+ {
+  "id": "run-and-lists.loop-later-iteration",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "return check_list(cmd[1], True, errexit)",
+  "replace": "return check_list(cmd[1], after, errexit)",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "a loop body's failure is lost when a later iteration passes"
+ },
+ {
+  "id": "run-and-lists.unparseable-reported",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "            out.append((number, f\"unparseable RUN ({exc}); simplify it\"))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "a RUN the parser cannot read must fail, not be skipped"
+ },
+ {
+  "id": "run-and-lists.substitution-folded",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "FOLD_TAIL = (\"$\", \"=\", \"<\", \">\", \"@\")",
+  "replace": "FOLD_TAIL = (\"=\", \"<\", \">\", \"@\")",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "an && inside $( ) is not a list of the RUN"
+ },
+ {
+  "id": "run-and-lists.assignment-is-the-last-member",
+  "target": "linux/scripts/verify_run_and_lists.py",
+  "find": "    pipe = parts[-1][0]\n",
+  "replace": "    pipe = parts[1][0]\n",
+  "test": "bash linux/scripts/tests/test-run-and-lists.sh",
+  "why": "only a list whose final action is an assignment chooses a value"
+ }
+]

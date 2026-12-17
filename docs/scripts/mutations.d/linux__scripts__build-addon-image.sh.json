@@ -1,0 +1,34 @@
+[
+ {
+  "id": "slim.variant-refused",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "  [ -z \"$(cross_variant)\" ] || err",
+  "replace": "  true || err",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "The slim image derives from :latest only, never from a GPU variant."
+ },
+ {
+  "id": "packaging.esp-addon-arch-refused",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "      esp:amd64|esp:arm64|android:amd64) ;;",
+  "replace": "      *) ;;",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "esp-rs publishes Linux builds for amd64 and arm64 only; another arch fails inside the install step, after hours."
+ },
+ {
+  "id": "packaging.android-addon-arch-refused",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "      android:*) err \"[android] the Android SDK and NDK run on linux-x86_64 only, not ${arch}\" ;;",
+  "replace": "      android:*) ;;",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "The Android SDK and NDK run on linux-x86_64 only; an arm64 add-on would plan a payload the host cannot run, and fail after hours."
+ },
+ {
+  "id": "lib.registry-digest-addon-dry-run",
+  "target": "linux/scripts/build-addon-image.sh",
+  "find": "      log \"[DRY RUN] ${arch}: from ${parent}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-registry-digest.sh",
+  "why": "the dry run shows the pinned child each arch builds from, so a wrong pin shows before a build"
+ }
+]
