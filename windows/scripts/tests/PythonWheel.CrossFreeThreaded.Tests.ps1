@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # NOT covered: the build itself, which needs :winarm64's two free-threaded trees and VS's ARM64 tools (proved there, CON75).

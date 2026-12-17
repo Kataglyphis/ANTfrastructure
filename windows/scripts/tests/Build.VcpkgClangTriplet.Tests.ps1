@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # vcpkg builds with clang-cl, lld-link and llvm-lib; docs/windows-clang-cl.md § The rule.

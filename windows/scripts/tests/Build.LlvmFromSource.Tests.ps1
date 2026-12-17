@@ -1,4 +1,6 @@
 #requires -Version 7.0
+# mutation-gate: runs on the Windows lane
+
 # Copyright (c) 2026 Kataglyphis
 # SPDX-License-Identifier: MIT
 # Hub #180: a clang-cl relinked without /Brepro changes its bytes, and sccache then misses every media compile.
