@@ -30,7 +30,7 @@ _vendors() { printf '%s' "$1/litert/vendors/CMakeLists.txt"; }
 
 # <tree> <keep qualcomm>: prints RC= and ARGS=; stderr goes to ${_work}/err.
 _run_guard() {
-  ( source "${GUARD}"; litert_vendor_fetch_args "$1" "$2"; printf 'RC=%s\nARGS=%s\n' "$?" "${LITERT_VENDOR_FETCH_ARGS[*]}" ) 2>"${_work}/err"
+  ( source "${GUARD}"; local -a got=(); litert_vendor_fetch_args got "$1" "$2"; printf 'RC=%s\nARGS=%s\n' "$?" "${got[*]}" ) 2>"${_work}/err"
 }
 
 t_case "the guard file exists where Dockerfile.android can COPY it"
@@ -79,8 +79,7 @@ t_assert_fails grep -qE -e '^[[:space:]]*(info|warn|err)[[:space:]]' "${GUARD}"
 
 t_case "the CROSS lane reaches the guard and passes its switches to cmake"
 t_assert_contains "$(cat "${LITERT_DIR}/build-litert.sh")" "android/litert-qairt-guard.sh"
-t_assert_contains "$(cat "${LITERT_DIR}/build-litert.sh")" 'litert_vendor_fetch_args "${LITERT_SRC}" "${keep_qualcomm}"'
-t_assert_contains "$(cat "${LITERT_DIR}/build-litert.sh")" 'cmake_args+=("${LITERT_VENDOR_FETCH_ARGS[@]}")'
+t_assert_contains "$(cat "${LITERT_DIR}/build-litert.sh")" 'litert_vendor_fetch_args cmake_args "${LITERT_SRC}" "${keep_qualcomm}"'
 
 t_case "the cross lane switches Samsung off through the same anchored helper"
 t_assert_contains "$(cat "${LITERT_DIR}/build-litert.sh")" "LITERT_ENABLE_SAMSUNG 'if(LITERT_ENABLE_SAMSUNG AND LITECORE_HEADERS_DIR)'"
@@ -89,8 +88,8 @@ t_case "the ANDROID lane reaches it too — the defect this test exists for"
 t_assert_contains "$(cat "${LITERT_DIR}/android/build-android.sh")" "litert-qairt-guard.sh"
 
 t_case "and the android lane actually CALLS it and hands its switches to cmake"
-t_assert_contains "$(cat "${LITERT_DIR}/android/build-android.sh")" 'litert_vendor_fetch_args "${PWD}" 0 || exit 1'
-t_assert_contains "$(cat "${LITERT_DIR}/android/build-android.sh")" '"${LITERT_VENDOR_FETCH_ARGS[@]}" \'
+t_assert_contains "$(cat "${LITERT_DIR}/android/build-android.sh")" 'litert_vendor_fetch_args vendor_fetch_args "${PWD}" 0 || exit 1'
+t_assert_contains "$(cat "${LITERT_DIR}/android/build-android.sh")" '"${vendor_fetch_args[@]}" \'
 
 t_case "neither lane still defines its own copy of the function"
 t_assert_eq "0" "$(grep -c -e '^litert_vendor_fetch_args()' "${LITERT_DIR}/build-litert.sh")"

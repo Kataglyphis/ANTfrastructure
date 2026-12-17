@@ -205,8 +205,7 @@ configure_litert() {
         cmake_args+=("-DQAIRT_HEADERS_DIR=${qairt_inc}" "-DLITERT_ENABLE_NPU=ON")
         keep_qualcomm=1
     fi
-    litert_vendor_fetch_args "${LITERT_SRC}" "${keep_qualcomm}" || err "LiteRT: a vendor switch no longer gates its unhashed SDK download"
-    cmake_args+=("${LITERT_VENDOR_FETCH_ARGS[@]}")
+    litert_vendor_fetch_args cmake_args "${LITERT_SRC}" "${keep_qualcomm}" || err "LiteRT: a vendor switch no longer gates its unhashed SDK download"
     # Cross GCC 16 ICEs on the Samsung vendor code, and no image ships its SDK header.
     litert_vendor_off cmake_args "${LITERT_SRC}/litert/vendors/CMakeLists.txt" LITERT_ENABLE_SAMSUNG 'if(LITERT_ENABLE_SAMSUNG AND LITECORE_HEADERS_DIR)' \
         || err "LiteRT: LITERT_ENABLE_SAMSUNG no longer gates the Samsung vendor build"
