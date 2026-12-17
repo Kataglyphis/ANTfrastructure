@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/01-core/*.sh
 SCRIPTS="${1:-${TESTS_DIR}/..}"
 CORE="${SCRIPTS}/01-core"
 RBF="${CORE}/runtime-build-fns.sh"

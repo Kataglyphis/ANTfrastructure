@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 GATE="docs/scripts/verify_mutations.py"
 REPO="${TESTS_DIR%/linux/scripts/tests}"
 HOOKS="${REPO}/linux/host-config/git-hooks"

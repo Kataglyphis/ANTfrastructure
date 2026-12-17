@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 CORE="${TESTS_DIR}/../01-core"
 GATE_SOURCE="${1:-${CORE}/verify-arg-consistency.sh}"
 

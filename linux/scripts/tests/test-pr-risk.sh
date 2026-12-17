@@ -30,6 +30,7 @@ for p in linux/host-config/git-hooks/pre-push .githooks/pre-commit shared/linux/
   linux/scripts/preflight.sh docs/scripts/verify_mutations.py docs/scripts/mutation_parse.py \
   linux/scripts/verify_comment_size.py linux/scripts/verify-shell-eol.sh linux/scripts/lint-shell.sh \
   linux/scripts/lib/code-quality.sh linux/scripts/tests/run-tests.sh linux/scripts/tests/test-harness.sh \
+  linux/scripts/test_impact.py \
   .github/workflows/linux-x64.yml .github/actions/native-worker-test-tools/action.yml linux/.dockerignore; do
   _classify "${p}"
   t_assert_eq 0 "${rc}" "${p}"

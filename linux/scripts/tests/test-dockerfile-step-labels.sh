@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Step-label gate: every chain RUN names its layer; see docs/shell-and-container-gates.md#step-labels-dockerfile-lint
 set -u
+# test-deps: linux/Dockerfile*
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"

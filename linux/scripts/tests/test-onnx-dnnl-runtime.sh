@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: fixtures
 LIB="${_T_SCRIPTS}/03-media/build/onnxruntime/build/lib"
 PY="$(command -v python3 || command -v python)"
 work="$(mktemp -d)"

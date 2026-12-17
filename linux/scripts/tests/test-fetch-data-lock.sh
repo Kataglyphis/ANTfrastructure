@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: cmake/KataglyphisFetchData.cmake
 FETCH="${TESTS_DIR}/../lib/fetch-data-lock.py"
 CMAKE_MODULES="$(cd "${TESTS_DIR}/../../../cmake" && pwd)"
 PY="${PREFLIGHT_PYTHON:-python3}"

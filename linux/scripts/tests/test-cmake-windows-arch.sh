@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The hub cmake/ follows a Windows cross build's CMAKE_SYSTEM_PROCESSOR. See docs/windows-cross-builds.md#consumer-cross-lanes-container-ci-windowsyml
 set -u
+# test-deps: cmake/msvc-runtime-notice.txt
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/cmake-project-fixture.sh
 source "${TESTS_DIR}/cmake-project-fixture.sh"

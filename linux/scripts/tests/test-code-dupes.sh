@@ -4,6 +4,7 @@ set -u
 : "${SKIP_REAL_TREE:=}"
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 source "${TESTS_DIR}/gate-tree.sh"
 GATE="$(cd "${TESTS_DIR}/../../.." && pwd)/docs/scripts/verify_code_dupes.py"
 SCRIPTS_DIR="$(cd "${TESTS_DIR}/.." && pwd)"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # bump_coverage.py: who moves each pin, drift and stale table rows; it does not look up upstream versions. See docs/dependency-pins-and-lockfiles.md#what-one-call-does-not-move
 set -u
+# test-deps: docs/scripts/*.py windows/scripts/host/scoop-pins.json
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/bump-versions-fixture.sh
 source "${TESTS_DIR}/bump-versions-fixture.sh" || exit 1

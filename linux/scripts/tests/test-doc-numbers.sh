@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: tree
 ROOT="$(cd "${TESTS_DIR}/../../.." && pwd)"
 PY="${PREFLIGHT_PYTHON:-python3}"
 TOOL="docs/scripts/doc_numbers.py"

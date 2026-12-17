@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # lib-chain-arch-pipeline.sh with a stub stage runner and registry, plus the real driver's dry run; not covered: a BuildKit build, a real image removal, disk accounting of a chain.
 set -u
+# test-deps: linux/Dockerfile* linux/scripts/01-core/*.sh linux/scripts/script-closures/core-common.txt linux/scripts/script-closures/sdk-core.txt
 source "${BASH_SOURCE[0]%/*}/test-harness.sh"
 t_private_tmpdir
 source "${BASH_SOURCE[0]%/*}/meet.sh"

@@ -1,0 +1,123 @@
+<!--
+Copyright (c) 2026 Kataglyphis
+SPDX-License-Identifier: MIT
+-->
+
+# Test tiers and change-impact selection
+
+A change runs only the script suites it can break, and the nightly run on `develop` runs them
+all. `linux/scripts/test_impact.py` is the one selector. Each suite declares what its text
+cannot show, and a `test-deps` preflight gate holds those declarations. This page owns the
+selector, the declarations and the two suite tiers. Which lane runs which tier is in
+[ci-build-triggers.md](ci-build-triggers.md).
+
+## Run a selection by hand
+
+```bash
+python3 linux/scripts/test_impact.py select --range origin/develop...HEAD --tier unit --explain
+RUN_TESTS_RANGE=origin/develop...HEAD RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh
+```
+
+`select` prints one suite name per line. Its last stderr line names the reason: the
+changed paths that picked the suites, or why it picked every suite. `--range` repeats, and the
+selection is the union. `--stdin` reads changed paths instead of a range.
+
+`run-tests.sh` takes two knobs:
+
+| Knob | Effect |
+|---|---|
+| `RUN_TESTS_RANGE` | Space-separated git ranges. Only the suites the selector prints run. |
+| `RUN_TESTS_TIER` | `unit`, `integration` or `all` (the default). Any other value exits 2. |
+
+Neither knob is set by default, so `make preflight` still runs every suite.
+
+## How the selector picks
+
+It reads the tracked tree with `git ls-files` and builds one graph per suite:
+
+1. A suite reaches every tracked file its code names: a repo path, a path from its own
+   directory, a distinctive basename, or a directory and name such as `git-hooks/pre-push`.
+   Whole-line comments do not count; they name doc pages and history, not inputs.
+2. It follows named code files three levels deep. It follows `source`, `.` and
+   `source_module` lines and Python imports to the end of the chain, since each link runs.
+3. A non-code file counts when the suite, or a file the suite names directly, names it.
+4. A fixture directory a suite names stands for every file in it.
+
+A change then selects:
+
+- every suite that reaches a changed path;
+- every suite whose `# test-deps:` glob matches a changed path;
+- every suite with `# test-scope: tree`.
+
+### When it runs every suite
+
+The selector fails open. Any doubt runs every suite:
+
+| Cause | Reason line |
+|---|---|
+| A core file changed: the harness, `run-tests.sh`, `linux/scripts/lib/`, `lib-ordered-jobs.sh`, `versions.env`, `tool-pins.env`, `.gitmodules` or the selector | `ALL: core file changed` |
+| A changed file that 30% or more of the suites reach | `ALL: core file changed` |
+| A changed path no suite reaches and no declaration matches | `ALL: no suite reaches` |
+| An empty diff | `ALL: no changed paths` |
+| A failed `git diff`, an unreadable tree or another selector error | `ALL: the selector failed` |
+
+Markdown pages, `docs/*.rst`, `logs/` and images are not unknown when no suite reaches
+them: the preflight doc gates read them, and the selector narrows only the `script-tests`
+slug. A deleted file reaches no suite, so a deletion runs everything.
+
+`run-tests.sh` adds its own fallback: when the selector exits non-zero or prints nothing, it
+runs every suite and says so.
+
+### What it does not cover
+
+- A dependency no file names: an environment variable set in one script and read in
+  another, a generated file, or a path built at run time.
+- A suite that reads a file through a glob it did not declare.
+- Flakes. A suite that fails on load or leaves files in `TMPDIR` fails whether or not it
+  was selected.
+
+The nightly full run catches each of these within a day. A red there files a `develop-red`
+issue and nothing else; a person adds the missing declaration
+([A red develop opens an issue](github-cli-pipeline-monitoring.md#a-red-develop-opens-an-issue)).
+
+## Declaring what a suite reads
+
+Three marker lines, each alone on its line at column 0 of the suite:
+
+| Marker | Meaning |
+|---|---|
+| `# test-deps: <glob>...` | The suite also reads these paths. A glob is `fnmatch`, so `*` crosses `/`. |
+| `# test-scope: tree` | The suite reads the whole tree, so every selection includes it. |
+| `# test-scope: fixtures` | The suite walks only a tree it builds itself, so the walk is no input. |
+| `# test-tier: integration` | The suite needs a real browser or container engine. |
+
+The `test-deps` preflight slug (`test_impact.py check`) fails when:
+
+- a suite walks the tree (`git ls-files`, `os.walk`, `rglob`, `glob.glob`, `find` from the
+  repo root) outside a comment and declares neither `test-deps` nor a `test-scope`;
+- a `test-deps` glob matches no tracked file;
+- a `test-scope` or `test-tier` value is unknown;
+- a suite calls `t_skip_unless_chrome`, Chrome's `findChrome()` or `command -v` on a
+  container engine without `# test-tier: integration`.
+
+It does not prove a declaration complete. A suite that reads a glob of shell files through a
+variable, `"${DIR}"/*.sh`, matches no walk pattern; its declaration was written from a trace.
+
+### How the declarations were found
+
+Each suite ran once under `strace -f -y -e trace=openat,execve`. Every tracked file it opened
+that the graph did not reach became a declaration: a glob where it read a directory, the
+tree scope where it read most of the repository. To check a new suite the same way:
+
+```bash
+strace -f -qq -y -e trace=openat,execve -o /tmp/t.strace bash linux/scripts/tests/test-x.sh
+grep -oE '= [0-9]+<[^>]+>' /tmp/t.strace | sed -E 's/^= [0-9]+<//; s/>$//' | sort -u
+```
+
+## Tiers
+
+A suite is `unit` unless it carries `# test-tier: integration`, so the two tiers split the
+suites with no overlap and no gap. Integration suites need a real Chrome (the live-site,
+docs-sidebar, ORT Web loader and WebGPU read-back checks) or a real container engine
+(`run-in-ci-image.sh`'s memory cap). Under load their DevTools waits time out, so they run
+apart from the unit suites.

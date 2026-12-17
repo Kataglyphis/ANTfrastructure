@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/LICENSE
 t_skip_unless 'Linux dynamic-loader fixtures' test "$(uname -s)" = Linux
 for tool in cc cmake; do t_skip_unless "${tool}" command -v "${tool}"; done
 t_private_tmpdir

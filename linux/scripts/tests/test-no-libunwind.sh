@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/06-packaging/*.py linux/scripts/06-packaging/*.sh
 GST="${TESTS_DIR}/../03-media/build/gstreamer/common/build-gstreamer-monorepo.sh"
 CAM="${TESTS_DIR}/../03-media/build/libcamera/build-libcamera.sh"
 RT_SMOKE="${TESTS_DIR}/../06-packaging/smoke-runtime-image.sh"

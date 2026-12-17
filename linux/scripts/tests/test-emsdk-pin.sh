@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: windows/scripts/host/scoop-pins.json
 ORT_BUILD="${TESTS_DIR}/../03-media/build/onnxruntime/build"
 LIB="${ORT_BUILD}/lib/emsdk-pin.sh"
 PINS="${TESTS_DIR}/../01-core/versions.env"

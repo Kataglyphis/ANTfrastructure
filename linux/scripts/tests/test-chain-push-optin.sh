@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/Dockerfile.toolchain linux/scripts/01-core/*.sh
 CHAIN="${TESTS_DIR}/../build-cross-chain.sh"
 W="$(t_mktemp -d)"
 mkdir -p "${W}/bin"

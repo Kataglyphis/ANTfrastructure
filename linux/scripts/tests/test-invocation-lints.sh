@@ -2,6 +2,7 @@
 # Lints for bug classes shellcheck misses; the controls matter, as a scan of no files looks clean.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# test-scope: tree
 source "${TESTS_DIR}/test-harness.sh"
 # cd+pwd: the tests/ exclusion matches the printed path, so an unresolved `..` would exclude everything.
 SCRIPTS_DIR="$(cd "${TESTS_DIR}/.." && pwd)"

@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/01-core/*.sh
 # shellcheck source=linux/scripts/tests/sourced-module-fixture.sh
 source "${TESTS_DIR}/sourced-module-fixture.sh"
 LIB_DIR="${TESTS_DIR}/../lib"

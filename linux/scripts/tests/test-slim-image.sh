@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/01-core/registry-digest.py linux/scripts/01-core/*.sh
 CLOSURE="${TESTS_DIR}/../06-packaging/slim-closure.py"
 SMOKE="${TESTS_DIR}/../06-packaging/smoke-slim-image.sh"
 BUILD="${TESTS_DIR}/../build-slim-image.sh"

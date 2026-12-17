@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/Dockerfile* linux/scripts/verify_script_copy_coverage.py linux/scripts/script-closures/core-common.txt linux/scripts/script-closures/migraphx-image.txt
 
 LIB="${TESTS_DIR}/../01-core/sccache-s3-level.sh"
 LINUX_DIR="${TESTS_DIR}/../.."

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # shared/native/install_paths.hpp's layouts, search order and per-user directories, compiled with fatal warnings.
 set -u
+# test-deps: shared/native/install_paths.hpp
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"

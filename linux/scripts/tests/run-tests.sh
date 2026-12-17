@@ -24,10 +24,33 @@ trap 'oj_reap; rm -rf "${_RUN_TMP}"' EXIT
 # Deliberate tool caches outlive a suite, so they stay outside its TMPDIR.
 export HADOLINT_CACHE_DIR="${HADOLINT_CACHE_DIR:-${TMPDIR:-/tmp}}" ACTIONLINT_CACHE_DIR="${ACTIONLINT_CACHE_DIR:-${TMPDIR:-/tmp}}"
 
+# RUN_TESTS_TIER: unit, integration or all; only a '# test-tier: integration' line makes a suite integration. See docs/test-tiers.md
+TIER="${RUN_TESTS_TIER:-all}"
+case "${TIER}" in unit | integration | all) ;; *) echo "run-tests: RUN_TESTS_TIER is unit, integration or all, not '${TIER}'" >&2; exit 2 ;; esac
+# RUN_TESTS_RANGE: space-separated git ranges; only test_impact.py's suites run, and a selector that fails runs every suite.
+declare -A PICKED=()
+if [ -n "${RUN_TESTS_RANGE:-}" ]; then
+  _sel_args=()
+  read -r -a _ranges <<< "${RUN_TESTS_RANGE}"
+  for _r in "${_ranges[@]}"; do _sel_args+=(--range "${_r}"); done
+  # shellcheck disable=SC2086 # PREFLIGHT_PYTHON may be a command line
+  if _sel="$(${PREFLIGHT_PYTHON:-python3} "${TESTS_DIR}/../test_impact.py" select "${_sel_args[@]}")" && [ -n "${_sel}" ]; then
+    while IFS= read -r _name; do PICKED["${_name}"]=1; done <<< "${_sel}"
+  else
+    echo "run-tests: the selector failed or picked nothing; running every suite" >&2
+  fi
+fi
+
 SUITE_NAMES=()
 for suite in "${TESTS_DIR}"/test-*.sh; do
   [ -f "${suite}" ] || continue
   [ "$(basename "${suite}")" = "test-harness.sh" ] && continue   # the harness, not a suite
+  [ "${#PICKED[@]}" -eq 0 ] || [ -n "${PICKED[$(basename "${suite}")]:-}" ] || continue
+  if [ "${TIER}" != all ]; then
+    _tier=unit
+    if grep -qx '# test-tier: integration' "${suite}"; then _tier=integration; fi
+    [ "${_tier}" = "${TIER}" ] || continue
+  fi
   mkdir "${_RUN_TMP}/${#SUITE_NAMES[@]}" || exit 2
   # A suite that skips the harness still runs subjects that write `git config --global`.
   oj_add env "TMPDIR=${_RUN_TMP}/${#SUITE_NAMES[@]}" "GIT_CONFIG_GLOBAL=${_RUN_TMP}/${#SUITE_NAMES[@]}.gitconfig" bash "${suite}"

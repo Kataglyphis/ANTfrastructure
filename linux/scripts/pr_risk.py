@@ -32,6 +32,7 @@ RISKY_PATTERNS = (
     "linux/scripts/lint-*.sh",
     "linux/scripts/tests/run-tests.sh",
     "linux/scripts/tests/test-harness.sh",
+    "linux/scripts/test_impact.py",
     "docs/scripts/verify_*.py",
     "docs/scripts/mutation_*.py",
 )

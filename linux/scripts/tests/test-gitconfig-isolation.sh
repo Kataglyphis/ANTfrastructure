@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/02-toolchain/python/free-threaded-wheel.py
 { read -r REPO_ROOT; read -r _work; } < <(t_suite_init)
 FAKE_HOME="${_work}/home"
 mkdir -p "${FAKE_HOME}"

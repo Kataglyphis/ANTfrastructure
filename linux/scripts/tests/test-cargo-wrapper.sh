@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/02-toolchain/rust/*.sh
 RUST_DIR="$(cd "${TESTS_DIR}/../02-toolchain/rust" && pwd)"
 
 _WORK="$(mktemp -d)"

@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-scope: fixtures
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
 FB="${SCRIPTS}/06-packaging/install-flet-build.sh"
 TOOL="${SCRIPTS}/06-packaging/flet-build-toolchain.py"

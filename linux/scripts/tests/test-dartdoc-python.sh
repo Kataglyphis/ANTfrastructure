@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/06-packaging/*.py linux/scripts/06-packaging/*.sh
 LIB="$(cd "${TESTS_DIR}/../lib" && pwd)"
 REAL_PY="$(command -v "${PREFLIGHT_PYTHON:-python3}")"
 t_source_functions "${LIB}/dartdoc-build.sh" _dartdoc_build_parser_pin || exit 1

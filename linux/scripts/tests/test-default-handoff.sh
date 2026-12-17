@@ -3,6 +3,7 @@
 set -euo pipefail
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/source_ci/common.py
 python3 "${TESTS_DIR}/default_handoff_tests.py" "$@"
 
 # Default Media links every SDK ancestor, so its export parent is the SDK on each arch (mutant default-handoff-sdk-parent).

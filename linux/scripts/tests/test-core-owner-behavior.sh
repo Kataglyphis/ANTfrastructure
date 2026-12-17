@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/01-core/tag-naming.sh
 CORE="${1:-${TESTS_DIR}/../01-core}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # preflight's check_shared_config: the manifest declares the assets, and undeclared ones are never mentioned; see shared/config/README.md
 set -u
+# test-deps: .antfrastructure-shared.manifest
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/preflight-gate-fixture.sh
 source "${TESTS_DIR}/preflight-gate-fixture.sh"

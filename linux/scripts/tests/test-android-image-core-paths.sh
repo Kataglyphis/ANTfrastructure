@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh linux/scripts/03-media/build/gstreamer/android/build-gstreamer.sh
 
 # _relative_only <build dir>: each Android script and core file it sources only by a relative path.
 _relative_only() {

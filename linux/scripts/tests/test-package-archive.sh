@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/*.json linux/scripts/*.lock linux/scripts/*.py linux/scripts/*.sh linux/scripts/*.txt
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
 
 _work="$(mktemp -d)"

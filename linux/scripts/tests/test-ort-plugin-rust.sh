@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Policy, live-VM and fake-HIP fixtures cannot establish an installed bridge, real ORT ABI, Windows loading or GPU inference.
 set -euo pipefail
+# test-deps: linux/scripts/01-core/sccache-launcher.sh shared/rust/ort_plugin_eps.rs shared/rust/tests/bounded_process_tests.rs shared/rust/tests/isolated_helper_tests.rs
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"

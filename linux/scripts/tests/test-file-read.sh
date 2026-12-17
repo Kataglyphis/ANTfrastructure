@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # shared/native/file_read.hpp: Windows device names, regular files only, and exact bytes, compiled with fatal warnings.
 set -u
+# test-deps: shared/native/file_read.hpp
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"

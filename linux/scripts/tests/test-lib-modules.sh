@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/01-core/*.sh
 LIB_DIR="${TESTS_DIR}/../lib"
 
 # A source annotation cannot replace the library's own import command.

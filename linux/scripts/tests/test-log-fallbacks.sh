@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Copied logger fixtures cover bytes, lookup precedence and status, not real builds, downloads or payload copies.
 set -u
+# test-deps: linux/Dockerfile.media linux/Dockerfile.toolchain
 source "$(dirname "${BASH_SOURCE[0]}")/test-workspace-fixture.sh"
 t_fixture_workspace_init WORK_ROOT
 WORK="${WORK_ROOT}/logger fixtures"

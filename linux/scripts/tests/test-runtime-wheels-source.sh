@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/Dockerfile*
 source "${TESTS_DIR}/runtime-flow-fixtures.sh"
 source "${TESTS_DIR}/runtime-wheels-fixtures.sh"
 rw_hermetic_env

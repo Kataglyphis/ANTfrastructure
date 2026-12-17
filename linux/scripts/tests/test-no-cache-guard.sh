@@ -4,6 +4,7 @@ set -u
 FLAG="--no-cache"
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/Dockerfile* linux/llm-stack/Dockerfile linux/webserver/Dockerfile windows/Dockerfile* windows/scripts/diagnostics/*Dockerfile*
 SCRIPTS="$(cd "${TESTS_DIR}/.." && pwd)"
 HUB="$(cd "${SCRIPTS}/../.." && pwd)"
 _work="$(t_mktemp -d)"

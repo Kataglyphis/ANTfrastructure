@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/host-config/qa_venv_cleanup.py linux/scripts/qa_venv_usage.py
 source "${TESTS_DIR}/git-fixture-env.sh"
 t_needs "POSIX file and inode fixtures" t_posix_python
 work="$(t_mktemp -d)" || exit 1

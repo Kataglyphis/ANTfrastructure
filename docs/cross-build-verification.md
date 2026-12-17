@@ -402,7 +402,7 @@ script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
 `preflight.sh` keeps its check list in the `KNOWN_SLUGS` array
-(`preflight.sh:8-34`, 53 slugs), which is also the vocabulary
+(`preflight.sh:8-35`, 54 slugs), also the vocabulary
 `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=` accept. **That array decides
 membership and run order**; the table groups slugs by kind.
 
@@ -413,7 +413,7 @@ membership and run order**; the table groups slugs by kind.
 | `shellcheck` | `lint-shell.sh` | classes 6, 7 — `shellcheck -S error` over every file `lint-shell.sh --list-files` names |
 | `copy-coverage` | `verify_script_copy_coverage.py` | class 1 — a referenced `/opt/scripts` path never COPY'd/mounted into its image |
 | `addon-closure` | `verify_addon_script_closure.py` | [add-ons](addon-images.md#the-addon-closure-gate) |
-| `context-paths` | `verify_dockerfile_context_paths.py` | class 1's other half — a COPY/`--mount=type=bind` source that no longer exists in that Dockerfile's build context, which BuildKit fails at context checksum before instruction one |
+| `context-paths` | `verify_dockerfile_context_paths.py` | class 1's other half — a COPY/`--mount=type=bind` source missing from that Dockerfile's build context; BuildKit fails before instruction one |
 | `critical-fixes` | `verify-critical-fixes.sh` | classes 2, 3 — the host half (fix5-fix11; fix11 is the ONNX Runtime single-source denylist, which reads `windows/` too); the /opt-probing half is [`smoke-critical-fixes.sh`](#the-in-image-half-of-critical-fixes), which no build stage runs |
 | `patch-integrity` | `verify-patch-integrity.sh` | a malformed unified diff, or an orphaned patch nothing references |
 | `artifact-parity` | `verify-artifact-copy-parity.sh` | `Dockerfile.package`'s artifact-COPY lane — missing artifact-source stage, undocumented src/dst relocation |
@@ -435,6 +435,7 @@ membership and run order**; the table groups slugs by kind.
 | `python-types` | `lint-python-types.sh` | ty strictly checks documentation and Linux verifier quality scripts, reports the remaining tracked Python; Ruff reports missing parameter and return annotations |
 | `secret-scan` | `lint-secrets.sh` | gitleaks over the working tree (`detect --no-git`), ENFORCING — triaged false positives are value-pinned allowlist entries in `.gitleaks.toml`, each carrying a written justification (`.gitleaksignore` is a superseded, deliberately empty stub: its `file:rule:line` fingerprints stopped matching on the first unrelated edit) |
 | `android-parity` | `01-core/verify-android-stage-parity.sh` | the five parallel Android library stages diverging beyond `ANDROID_LIB` |
+| `test-deps` | `test_impact.py check` | [test-tiers.md](test-tiers.md#declaring-what-a-suite-reads) |
 | `script-tests` | `linux/scripts/tests/run-tests.sh` | unit-test regressions in the tag/build-arg/disk-guard logic; prints the assertion aggregate above |
 | `acl-pin` | `linux/scripts/tests/test-acl-commit-pin.sh` | the Arm Compute Library checkout is the commit behind its tag: `ACL_COMMIT` sits beside `ACL_VERSION`, and the build refuses any other commit |
 | `stage-graph` | inline `cross_stage_validate_graph` | bad parent refs, missing dockerfiles, unresolvable tags, cycles |

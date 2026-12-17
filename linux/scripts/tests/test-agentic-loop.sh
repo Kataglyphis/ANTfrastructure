@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: shared/agentic-loop/prompts/refactor-planner.md
 LIB="${TESTS_DIR}/../lib/agentic-loop.sh"
 
 t_skip_unless "jq, of which agentic-loop's config readers are one pass" command -v jq

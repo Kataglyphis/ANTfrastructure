@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 38-build-openvino-plugin-ep.sh's git seed gate, ORT shim, library verdict, skip, verify stage and the image wiring; no download, no compiler, no Intel device.
 set -u
+# test-deps: linux/scripts/03-media/build/onnxruntime/build/plugin-ep-seeds.txt
 EP_SCRIPT=38-build-openvino-plugin-ep.sh
 # shellcheck source=linux/scripts/tests/plugin-ep-fixture.sh
 source "$(dirname "${BASH_SOURCE[0]}")/plugin-ep-fixture.sh"

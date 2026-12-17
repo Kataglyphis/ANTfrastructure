@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/01-core/*.sh
 # shellcheck source=linux/scripts/chain-autopilot.sh
 source "${TESTS_DIR}/../chain-autopilot.sh"
 set +e +o pipefail

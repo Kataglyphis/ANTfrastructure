@@ -22,6 +22,14 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-16 — One selector picks the script suites a change can break
+
+- `linux/scripts/test_impact.py` (decision D2 of the test-tiering plan) maps changed paths to the suites that reach them, through names, `source` chains, imports and the new `# test-deps:` / `# test-scope:` declarations. It runs every suite for a core file, an unknown path, an empty diff or any error of its own.
+- `run-tests.sh` takes `RUN_TESTS_RANGE` and `RUN_TESTS_TIER`; neither is set yet, so every lane still runs every suite. The pre-push hook and CI wiring follow in a second pull request.
+- The declarations come from an `strace` of every suite; the new `test-deps` preflight slug refuses an undeclared tree walk, a stale glob or a browser suite outside `# test-tier: integration`.
+- Against the red pull request runs the plan measured, it selects 15 of the 17 failing suites; both misses were not caused by their diff. Over the last 40 merged pull requests the median selection is 37% of the suite CPU.
+- `test-test-impact.sh` and 16 `test-deps.*` and `script-tests.*` mutants prove it.
+
 ## 2026-12-16 — A pull request's mutation scope fails open to the twelve shards
 
 - `docs/scripts/mutation_scope.py` is the one selection behind the pre-push hook and `pr-mutations`. An entry is in scope when the diff changes its target, a file its test command names, or its recipe. A Windows suite passed to `-Only` now counts as named, which the old substring match missed. Selection is deterministic from the diff, so CI still never samples ([the pull request check](docs/mutation-gate.md#the-pull-request-check)).

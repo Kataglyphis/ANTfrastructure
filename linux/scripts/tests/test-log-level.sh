@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # shared/native/log_level.hpp: level names, the environment override and the build default, compiled with fatal warnings.
 set -u
+# test-deps: shared/native/log_level.hpp
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"

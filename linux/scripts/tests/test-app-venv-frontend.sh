@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/scripts/06-packaging/*.py linux/scripts/06-packaging/*.sh
 ASSEMBLE="${TESTS_DIR}/../03-media/runtime/assemble-torch-app.sh"
 STV="${TESTS_DIR}/../06-packaging/smoke-torch-venv.sh"
 

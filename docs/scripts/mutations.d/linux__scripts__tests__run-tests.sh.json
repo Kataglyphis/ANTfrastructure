@@ -71,5 +71,21 @@
   "replace": " bash \"${suite}\"",
   "test": "bash linux/scripts/tests/test-gitconfig-isolation.sh",
   "why": "a suite that does not source the harness gets its private global config only from run-tests.sh"
+ },
+ {
+  "id": "script-tests.selector-failure-runs-every-suite",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "  [ \"${#PICKED[@]}\" -eq 0 ] || [ -n \"${PICKED[$(basename \"${suite}\")]:-}\" ] || continue",
+  "replace": "  [ -n \"${PICKED[$(basename \"${suite}\")]:-}\" ] || continue",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k runner",
+  "why": "when the selector fails or picks nothing the runner runs every suite, never none"
+ },
+ {
+  "id": "script-tests.tier-from-the-marker",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "    if grep -qx '# test-tier: integration' \"${suite}\"; then _tier=integration; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-test-impact.sh -k runner",
+  "why": "RUN_TESTS_TIER splits the suites by the marker, so the nightly integration job runs the browser suites"
  }
 ]

@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/Dockerfile* linux/scripts/stage-script-closure.py linux/scripts/*.sh linux/scripts/*.txt
 source "${TESTS_DIR}/../01-core/disk-guard.sh"
 
 workdir="$(mktemp -d)"

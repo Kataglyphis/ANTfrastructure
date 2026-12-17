@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Lock file maintenance: Renovate builds it but never reports it locally, so renovate-local.sh carries it. See docs/dependency-updates.md#lock-file-maintenance
 set -u
+# test-deps: .gitattributes
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/renovate-fixtures.sh"
 
 # The fixture config with the preset's block spliced in front of its empty packageRules.

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Covers staged CPack ZIP/DEB and generated WiX RTF; does not run WiX or install an MSI.
 set -u
+# test-deps: cmake/CPackNsisPathCheck.cmake
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/cmake-project-fixture.sh
 source "${TESTS_DIR}/cmake-project-fixture.sh"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # sync_versions.py --check ORs nine sub-checks, so each gets its own fixture; see docs/gate-history.md#the-two-that-stay-frozen-with-better-reasons
 set -u
+# test-scope: tree
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=linux/scripts/tests/test-workspace-fixture.sh
 source "${TESTS_DIR}/test-workspace-fixture.sh"

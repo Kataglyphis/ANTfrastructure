@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fake cache failures prove public fixture routing and raw compiler status, not real daemon health, cache hits or inference.
 set -u
+# test-deps: shared/native/isolated_helper.h shared/native/hip_copy.hpp
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-workspace-fixture.sh"
 declare ROOT work cache_output cache_status cache_case_output

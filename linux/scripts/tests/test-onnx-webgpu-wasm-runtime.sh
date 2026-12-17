@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Real host C/Node transports with fake APIs/loaders test verdicts, not Emscripten, real ORT or GPU inference.
 set -u
+# test-deps: linux/scripts/tests/*
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/python-proof-fixture.sh"
 t_private_tmpdir

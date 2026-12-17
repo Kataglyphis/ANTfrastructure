@@ -3,6 +3,7 @@
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
+# test-deps: linux/Dockerfile* linux/llm-stack/Dockerfile linux/webserver/Dockerfile windows/Dockerfile*
 GATE="${TESTS_DIR}/../03-media/verify-genai-ort.sh"
 # Git Bash on a Windows host makes copies for `ln -s` without this; a no-op on Linux.
 export MSYS=winsymlinks:nativestrict
