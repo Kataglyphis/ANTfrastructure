@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/sbom.md | avg-sentence | 21.7
+docs/sbom.md | long-share | 21.1
+docs/sbom.md | ids-per-k | 6.5
+docs/sbom.md | bold-per-k | 22.7

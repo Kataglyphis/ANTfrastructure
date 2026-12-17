@@ -217,7 +217,7 @@ fi
 # Consumer repos link hub pages by path and see a move only at their next pin bump. See docs/writing-docs.md#moving-or-deleting-a-page
 run_check doc-moves "moved doc pages" ${PREFLIGHT_PYTHON} docs/scripts/verify_doc_moves.py
 
-# Prose rates only fall: each page against docs/scripts/doc-prose.census. See docs/code-quality-tooling.md#doc-prose-doc-prose
+# Prose rates only fall: each page against its file in docs/scripts/doc-prose/. See docs/code-quality-tooling.md#doc-prose-doc-prose
 run_check doc-prose "docs prose ratchet" ${PREFLIGHT_PYTHON} linux/scripts/verify_doc_prose.py
 
 # The curated SBOM covers the source-built (copyleft) components syft cannot read.

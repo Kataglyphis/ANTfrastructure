@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/build-resource-monitoring.md | avg-sentence | 19.7
+docs/build-resource-monitoring.md | long-share | 14.6
+docs/build-resource-monitoring.md | ids-per-k | 1.0
+docs/build-resource-monitoring.md | bold-per-k | 2.0

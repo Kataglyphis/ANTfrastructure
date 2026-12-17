@@ -424,7 +424,7 @@ membership and run order**; the table groups slugs by kind.
 | `doc-links` | `docs/scripts/verify_doc_links.py` | broken relative links, dead anchors, `file.md § Heading` refs, missing `INDEX.md`/toctree coverage |
 | `doc-dupes` | `docs/scripts/verify_doc_dupes.py` | a passage copied into a second page; deliberate overlap is budgeted in `docs/scripts/doc-dupes.allow`, which itself fails when an entry goes stale |
 | `doc-moves` | `verify_doc_moves.py` | a stub that expired or broke ([rule](writing-docs.md#moving-or-deleting-a-page)) |
-| `doc-prose` | `verify_doc_prose.py` | a page whose prose rates grew past its `docs/scripts/doc-prose.census` row or fell without lowering it, a new page over the fixed limits, an `AGENTS.md` over its word count; `run-lint-gates.sh` runs it over every consumer, report-only until seeded |
+| `doc-prose` | `verify_doc_prose.py` | a page whose prose rates grew past its `docs/scripts/doc-prose/` row or fell without lowering it, a new page over the fixed limits, an `AGENTS.md` over its word count; `run-lint-gates.sh` runs it over every consumer, report-only until seeded |
 | `sbom` | `docs/scripts/generate_sbom.py --check` | the committed curated SBOM drifting from `deps.json` + `versions.env` |
 | `env-knobs` | `lint-env-knobs.sh` | a consumed `${VAR:-}` knob with no owner; advisory unless `KNOB_GATE=1` — stale allow rows always fail |
 | `mirror-consistency` | `01-core/verify-ubuntu-mirror-consistency.sh` | class 8 — a Dockerfile missing the canonical Ubuntu mirror ARGs |

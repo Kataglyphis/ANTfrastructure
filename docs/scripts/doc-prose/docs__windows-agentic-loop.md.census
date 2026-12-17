@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/windows-agentic-loop.md | avg-sentence | 17.0
+docs/windows-agentic-loop.md | long-share | 9.3
+docs/windows-agentic-loop.md | ids-per-k | 0.8
+docs/windows-agentic-loop.md | bold-per-k | 5.5
+docs/windows-agentic-loop.md | words | 3555

@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/windows-container-build-performance.md | avg-sentence | 19.3
+docs/windows-container-build-performance.md | long-share | 13.7
+docs/windows-container-build-performance.md | ids-per-k | 2.3
+docs/windows-container-build-performance.md | bold-per-k | 13.0
+docs/windows-container-build-performance.md | words | 5230

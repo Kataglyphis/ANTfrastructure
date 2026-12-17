@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/upstreamable-patches.md | avg-sentence | 17.7
+docs/upstreamable-patches.md | long-share | 10.3
+docs/upstreamable-patches.md | ids-per-k | 5.8
+docs/upstreamable-patches.md | bold-per-k | 22.5
+docs/upstreamable-patches.md | words | 5953
