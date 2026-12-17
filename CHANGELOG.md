@@ -38,6 +38,7 @@
 
 - `hand_volumes_to()` chowned only a named volume's mount root, so entries an earlier root run wrote stayed root-owned; a consumer's uv cache volume then failed with `failed to open file /uv-cache/sdists-v10/.git: Permission denied`. The root container now walks the tree with `find` and changes only what the run's user and group do not own yet, as `uid:gid` ([run-in-ci-image.sh](docs/shared-script-libraries.md#run-in-ci-imagesh--run-a-command-in-the-ci-image)).
 - `test-proof-workflows.sh` runs the recorded hand-over against a nested tree and a symlink; two mutation recipes restore the root-only chown and drop the owner filter, and both are caught.
+- `test-sccache-pinned-install.sh` took its probes' first line with `head -n 1`; under load the probe's second write met the closed pipe and died before removing its work directory, so the runner failed the suite for a TMPDIR leftover. `sed -n 1p` reads every line.
 
 ## 2026-12-17 — AccelerANTgine and BeschleunigerBallett build FuzzTest from the hub's module (CON343)
 
