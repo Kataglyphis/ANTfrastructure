@@ -77323,26 +77323,26 @@
  },
  {
   "id": "sccache.pyav-lld-link",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
   "find": "'link.exe' = 'lld-link.exe'; ",
   "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
   "why": "setuptools must find lld-link, not MSVC's or Git's link.exe."
  },
  {
   "id": "sccache.pyav-llvm-lib",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
   "find": "; 'lib.exe' = 'llvm-lib.exe'",
   "replace": "",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
   "why": "setuptools must find llvm-lib, not MSVC's lib.exe."
  },
  {
   "id": "sccache.pyav-llvm-tool-missing",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "target": "windows/scripts/modules/WindowsSccacheShim.Build.psm1",
   "find": "if (-not (Test-Path -LiteralPath $llvmTool -PathType Leaf)) { throw",
   "replace": "if ($false) { throw",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
   "why": "A missing lld-link must stop the build, not fall back to MSVC."
  },
  {
@@ -77355,24 +77355,24 @@
  },
  {
   "id": "sccache.pyav-rich-gate",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
   "find": "if ($msvc.Count) { throw",
   "replace": "if ($false) { throw",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
   "why": "A PyAV module MSVC's linker wrote must fail the build."
  },
  {
   "id": "sccache.pyav-rich-gate-empty",
-  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
-  "find": "if ($pyds.Count -eq 0) { throw",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
+  "find": "if ($modules.Count -eq 0) { throw",
   "replace": "if ($false) { throw",
-  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
   "why": "A build with no module proves nothing and must fail."
  },
  {
   "id": "sccache.pyav-rich-gate-twin",
   "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
-  "find": "                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))\n        Assert-PyavClangLinked -BuildDir (Join-Path $pyavDir 'build')",
+  "find": "                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))\n        Assert-LldLinkedModule -Label 'PyAV' -BuildDir (Join-Path $pyavDir 'build')",
   "replace": "                -Arguments $pyavTwinCmd -CleanPath (Join-Path $pyavDir 'build'))",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
   "why": "The free-threaded twin's modules must be graded too."
@@ -77452,8 +77452,8 @@
  {
   "id": "sccache.tvm-ffi-ninja",
   "target": "windows/scripts/modules/WindowsTvm.Common.psm1",
-  "find": "$compilerEnv = @{ CMAKE_GENERATOR = 'Ninja' }",
-  "replace": "$compilerEnv = @{}",
+  "find": "CMAKE_GENERATOR = 'Ninja'; CC = 'clang-cl'",
+  "replace": "CC = 'clang-cl'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-version-mutation.json",
   "why": "scikit-build-core's default Visual Studio generator ignores a compiler launcher."
  },
@@ -80611,6 +80611,302 @@
   "replace": "id=pip-cache-${TARGETARCH} --mount=type=cache,target=/var/cache/qnn-sdk,sharing=locked,",
   "test": "bash linux/scripts/tests/test-qnn-community-zip.sh",
   "why": "a locked QNN mount serializes every QNN-resolving stage behind the longest one"
+ },
+ {
+  "id": "rust.cargo-lld-link-amd64",
+  "target": "windows/Dockerfile.base",
+  "find": "ENV CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=lld-link `\n    CARGO_TARGET_AARCH64",
+  "replace": "ENV CARGO_TARGET_AARCH64",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "without it rustc links every amd64 crate, build script and baked cargo tool with MSVC's link.exe."
+ },
+ {
+  "id": "rust.cargo-lld-link-arm64",
+  "target": "windows/Dockerfile.base",
+  "find": "    CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER=lld-link\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "the arm64 lane's crates would link with MSVC's link.exe, which its LIB does not suit."
+ },
+ {
+  "id": "linker-select.meson-rust-ld-lld-link",
+  "target": "windows/scripts/modules/WindowsMeson.Common.psm1",
+  "find": " \"rust_ld = 'lld-link'\",",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SharedOperations.Tests.ps1 -ResultFile logs/test-results/shared-operations-mutation.json",
+  "why": "meson links gst-ptp-helper for an -msvc target with the link.exe of a bare cl it finds itself."
+ },
+ {
+  "id": "linker-select.meson-gst-ar-llvm-lib",
+  "target": "windows/scripts/build/Build-GstreamerFromSource.ps1",
+  "find": "    $env:AR  = 'llvm-lib'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "meson tries lib.exe before llvm-lib, so amd64 GStreamer archives its static libraries with MSVC's lib."
+ },
+ {
+  "id": "linker-select.meson-codec-ar-llvm-lib",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": " AR = 'llvm-lib';",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegCodecs.Tests.ps1 -ResultFile logs/test-results/ffmpeg-codecs-mutation.json",
+  "why": "dav1d and x264 would be archived by MSVC's lib.exe."
+ },
+ {
+  "id": "linker-select.torchvision-lld-link-shims",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "    $env:PATH = \"$(New-TorchvisionLinkerShim -WorkDir $WorkDir);$env:PATH\"\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "setuptools would link torchvision's modules with MSVC's link.exe again."
+ },
+ {
+  "id": "linker-select.torchvision-rich-gate",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "    Assert-LldLinkedModule -Label 'torchvision' -BuildDir (Join-Path $visionSrc 'build')\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "a bypassed shim would ship an MSVC-linked module unseen."
+ },
+ {
+  "id": "linker-select.torchvision-shim-module-mount",
+  "target": "windows/Dockerfile.torch",
+  "find": "    --mount=type=bind,source=windows/scripts/modules/WindowsSccacheShim.Build.psm1,target=C:\\bkmnt\\modules\\WindowsSccacheShim.Build.psm1 `\n    & 'C:\\bkmnt\\Build-TorchvisionRocmFromSource.ps1'",
+  "replace": "    & 'C:\\bkmnt\\Build-TorchvisionRocmFromSource.ps1'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "without the mount the RUN cannot import the shim module and fails at its first line."
+ },
+ {
+  "id": "linker-select.llvm-clang-default-linker-lld",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "    '-DCLANG_DEFAULT_LINKER=lld',\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "without it every clang-cl that links on its own calls MSVC's link.exe."
+ },
+ {
+  "id": "linker-select.llvm-default-linker-gate-wired",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "Assert-ClangDefaultLinker -ClangCl $clangCl -WorkDir",
+  "replace": "$null = $clangCl -or",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "an unwired gate ships a clang-cl whose default linker nobody checked."
+ },
+ {
+  "id": "linker-select.llvm-default-linker-rich",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "    if (Test-PeRichHeader -Path $exe) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "the Rich header is the only proof of which linker ran."
+ },
+ {
+  "id": "linker-select.llvm-default-linker-exit",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "a clang-cl that cannot link must fail the layer, not pass an absent exe."
+ },
+ {
+  "id": "cross-build.closure-follows-dot-sourced-builder",
+  "target": "windows/scripts/tests/Modules.ScriptCallClosure.Tests.ps1",
+  "find": "(?i)^\\. \\(Join-Path",
+  "replace": "(?i)^NEVER\\. \\(Join-Path",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Modules.ScriptCallClosure.Tests.ps1 -ResultFile logs/test-results/closure-mutation.json",
+  "why": "a script that dot-sources a sibling builder gets its module imports from it."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-llvm-lib",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "-CommandLine \"llvm-lib.exe /nologo /machine:$Machine",
+  "replace": "-CommandLine \"lib.exe /nologo /machine:$Machine",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "MSVC's lib.exe is the tool clang-cl everywhere removes."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-library-line",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "[string[]](@(\"LIBRARY $dll\") + @(",
+  "replace": "[string[]](@(",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "llvm-lib has no /name, so without the LIBRARY line the import library names no DLL."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-named-check",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "    if (-not $named) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "an import library that names no DLL links and then fails to load."
+ },
+ {
+  "id": "linker-select.ffmpeg-implib-wired",
+  "target": "windows/scripts/build/Build-FfmpegFromSource.ps1",
+  "find": "                New-FfmpegImportLib -DefPath $defFile.FullName -LibPath $libPath -Machine (Get-LibMachineArg -Arch $ffTargetArch)\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "unwired, a missing import library stays missing."
+ },
+ {
+  "id": "linker-select.vcpkg-overlay-triplets",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": " \"--overlay-triplets=$tripletDir\" 2>&1",
+  "replace": " 2>&1",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "without the overlay vcpkg uses its stock triplets, which build with cl and link.exe."
+ },
+ {
+  "id": "linker-select.vcpkg-triplet-linker",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "\"-DCMAKE_LINKER=$($tool['lld-link'])\", ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "CMake would pick the link.exe vcvars puts on PATH."
+ },
+ {
+  "id": "linker-select.vcpkg-triplet-target",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "\"-DCMAKE_C_COMPILER_TARGET=$triple\", ",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "clang-cl without a target builds x64 objects for the arm64 triplet."
+ },
+ {
+  "id": "linker-select.vcpkg-triplet-rc-flags",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": ",\n        # vcpkg's rc.exe code page flag; CMake hands RC flags to clang-cl's preprocessor too, which rejects it.\n        '-DCMAKE_RC_FLAGS=/DWIN32'",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "vcpkg's /c65001 then reaches clang-cl and every port with a .rc fails."
+ },
+ {
+  "id": "linker-select.vcpkg-compiler-check-cl",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "$_ -notmatch '[\\\\/]clang-cl\\.exe$'",
+  "replace": "$false",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "a cl.exe vcpkg detected must fail the install."
+ },
+ {
+  "id": "linker-select.vcpkg-compiler-check-none",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "if (-not $found -or @(",
+  "replace": "if (@(",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "an install that named no compiler proves nothing."
+ },
+ {
+  "id": "linker-select.vcpkg-compiler-check-wired",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "    Assert-VcpkgClangCompiler -Package $pkg -Output $installOut\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "unwired, the compiler check never runs."
+ },
+ {
+  "id": "linker-select.vcpkg-base-rich-gate",
+  "target": "windows/scripts/build/Test-Toolchain.ps1",
+  "find": "Assert-LldLinkedModule -BuildDir 'C:\\vcpkg\\installed' -Label 'vcpkg' -Include '*.dll'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "only the Rich header proves which linker vcpkg used."
+ },
+ {
+  "id": "linker-select.vcpkg-remove-before-install",
+  "target": "windows/scripts/host/Install-Vcpkg.ps1",
+  "find": "    $null = & \"$VcpkgDir\\vcpkg.exe\" remove $pkg 2>&1\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "an already installed port keeps its old triplet's build and names no compiler."
+ },
+ {
+  "id": "tvm-llvm.tvm-ffi-cc-clang-cl",
+  "target": "windows/scripts/modules/WindowsTvm.Common.psm1",
+  "find": "@{ CMAKE_GENERATOR = 'Ninja'; CC = 'clang-cl'; CXX = 'clang-cl' }",
+  "replace": "@{ CMAKE_GENERATOR = 'Ninja' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-mutation.json",
+  "why": "Ninja alone takes MSVC's cl and link.exe for tvm-ffi."
+ },
+ {
+  "id": "tvm-llvm.tvm-fresh-wheel-clang-cl",
+  "target": "windows/scripts/build/Build-TvmFromSource.ps1",
+  "find": "            Invoke-WithProcessEnvironment -Environment (Get-TvmFfiCompilerEnvironment) -ScriptBlock {\n",
+  "replace": "            & {\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.TvmFfiVersion.Tests.ps1 -ResultFile logs/test-results/tvm-ffi-mutation.json",
+  "why": "a fresh scikit-build tree configures again and takes MSVC's cl."
+ },
+ {
+  "id": "sdist-compiler.cross-wheel-lld-gate",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "        if ($LldLinked) { Assert-LldLinkedModule",
+  "replace": "        if ($false) { Assert-LldLinkedModule",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonWheel.CrossFreeThreaded.Tests.ps1 -ResultFile logs/test-results/cross-ft-mutation.json",
+  "why": "a wheel setuptools linked with link.exe would pass."
+ },
+ {
+  "id": "sdist-compiler.cross-wheel-lld-gate-wired",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    Assert-WheelTargetArch -WheelPath $wheel.FullName -LldLinked\n",
+  "replace": "    Assert-WheelTargetArch -WheelPath $wheel.FullName\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonWheel.CrossFreeThreaded.Tests.ps1 -ResultFile logs/test-results/cross-ft-mutation.json",
+  "why": "every cross wheel must prove lld-link."
+ },
+ {
+  "id": "sdist-compiler.sdist-shim-target",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "$(if ($Target) { \"--target=$Target \" })",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/test-results/sdist-compiler-mutation.json",
+  "why": "clang-cl without the target builds host objects for an arm64 wheel."
+ },
+ {
+  "id": "sdist-compiler.cross-ft-clang-shim",
+  "target": "windows/scripts/python/New-CrossFreeThreadedWheel.ps1",
+  "find": "    $null = Enable-ClangClCrossShim -WorkDir $work\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonWheel.CrossFreeThreaded.Tests.ps1 -ResultFile logs/test-results/cross-ft-mutation.json",
+  "why": "setuptools then compiles with VS's cl and links with link.exe."
+ },
+ {
+  "id": "sdist-compiler.arm64-stage-clang-shim",
+  "target": "windows/scripts/python/New-Arm64PythonTestStage.ps1",
+  "find": "    $null = Enable-ClangClCrossShim -WorkDir $work\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonArm64Stage.Tests.ps1 -ResultFile logs/test-results/arm64-stage-mutation.json",
+  "why": "setuptools then compiles with VS's cl and links with link.exe."
+ },
+ {
+  "id": "sdist-compiler.target-sdist-clang-shim",
+  "target": "windows/scripts/build/Build-TargetSdistWheel.ps1",
+  "find": "$null = Enable-ClangClCrossShim -WorkDir $work -LlvmBin $LlvmBin\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.TargetSdistWheel.Tests.ps1 -ResultFile logs/test-results/target-sdist-mutation.json",
+  "why": "setuptools then compiles psutil with VS's cl."
+ },
+ {
+  "id": "sdist-compiler.sdist-shim-cross-needs-lib",
+  "target": "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+  "find": "    if (-not $env:LIB) { throw 'the cross clang-cl shim",
+  "replace": "    if ($false) { throw 'the cross clang-cl shim",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/test-results/sdist-compiler-mutation.json",
+  "why": "without VsDevCmd's target LIB lld-link links the host's libraries or none."
+ },
+ {
+  "id": "linker-select.cpython-image-llvm",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "Invoke-WithProcessEnvironment -Environment $llvm -ScriptBlock { & cmd /c",
+  "replace": "& { & cmd /c",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "the ClangCL toolset then compiles and links with VS's own LLVM."
+ },
+ {
+  "id": "linker-select.cpython-one-llvm-version",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
+  "find": "    if ($versions.Count -ne 1) { throw \"${Label}: $ClangCl needs one resource directory",
+  "replace": "    if ($versions.Count -lt 1) { throw \"${Label}: $ClangCl needs one resource directory",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "two resource directories leave the toolset's header version a guess."
  },
  {
   "id": "sccache.s3-reupload-all-or-fail",
@@ -84747,6 +85043,270 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-renovate-submodule-group.sh",
   "why": "a submodule outside third_party was never asked to join the group"
+ },
+ {
+  "id": "linker-select.base-default-cc",
+  "target": "windows/Dockerfile.base",
+  "find": "ENV CC=clang-cl `\n    CXX",
+  "replace": "ENV CXX",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "an ExternalProject such as ORT's oneDNN compiles with VsDevCmd's cl"
+ },
+ {
+  "id": "linker-select.base-default-cxx",
+  "target": "windows/Dockerfile.base",
+  "find": "    CXX=clang-cl `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "C++ sub-builds that name no compiler take cl"
+ },
+ {
+  "id": "linker-select.base-default-cc-ld",
+  "target": "windows/Dockerfile.base",
+  "find": "    CC_LD=lld-link `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "meson links clang-cl C targets with link.exe"
+ },
+ {
+  "id": "linker-select.base-default-cxx-ld",
+  "target": "windows/Dockerfile.base",
+  "find": "    CC_LD=lld-link `\n    CXX_LD=lld-link\n",
+  "replace": "    CC_LD=lld-link\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
+  "why": "meson links clang-cl C++ targets with link.exe"
+ },
+ {
+  "id": "linker-select.ort-dnnl-rich-gate",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "    Assert-LldLinkedModule -BuildDir $dll[0].DirectoryName -Label 'DNNL EP' -Include 'dnnl.dll'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtCpuEp.Tests.ps1 -ResultFile logs/test-results/ort-cpu-ep-mutation.json",
+  "why": "a oneDNN that link.exe linked ships in the ORT wheel unnoticed"
+ },
+ {
+  "id": "linker-select.image-gate-rich-marker",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
+  "find": ".GetString($bytes, 0x40, $stubEnd - 0x40).Contains('Rich')",
+  "replace": ".GetString($bytes, 0x40, $stubEnd - 0x40).Contains('RICH')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "the reader never sees link.exe output"
+ },
+ {
+  "id": "linker-select.image-gate-pe-signature",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
+  "find": " -or [BitConverter]::ToUInt32($Bytes, $peOff) -ne 0x00004550) {",
+  "replace": ") {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "a text file named .dll passes as a PE without a Rich header"
+ },
+ {
+  "id": "linker-select.image-gate-own-wheel",
+  "target": "windows/scripts/modules/WindowsLinkerGate.Common.psm1",
+  "find": "$File -like $_['Path'] -and (-not $IsOwn -or $_['InOwnWheel'])",
+  "replace": "$File -like $_['Path']",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "the site-packages entry excuses a wheel the chain built"
+ },
+ {
+  "id": "linker-select.image-gate-arch-entry",
+  "target": "windows/scripts/modules/WindowsLinkerGate.Common.psm1",
+  "find": "Where-Object { -not $_['Arch'] -or $_['Arch'] -eq $Arch }",
+  "replace": "Where-Object { $true }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "the amd64 SDK copy excuses the arm64 layer the chain builds"
+ },
+ {
+  "id": "linker-select.image-gate-unreadable",
+  "target": "windows/scripts/modules/WindowsLinkerGate.Common.psm1",
+  "find": "catch { $findings.Add(\"${file}: unreadable as a PE ($($_.Exception.Message))\") }",
+  "replace": "catch { }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "a PE the reader cannot parse passes"
+ },
+ {
+  "id": "linker-select.image-gate-record-required",
+  "target": "windows/scripts/modules/WindowsSitePackages.Common.psm1",
+  "find": "if ($RequireRecord) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "an own wheel without a RECORD passes as a prebuilt one"
+ },
+ {
+  "id": "linker-select.image-gate-site-root",
+  "target": "windows/scripts/modules/WindowsLinkerGate.Common.psm1",
+  "find": "if ($at -ge 0) { [void]$roots.Add(",
+  "replace": "if ($at -lt 0) { [void]$roots.Add(",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "no site-packages is read, so an own wheel's file passes under the PyPI entry"
+ },
+ {
+  "id": "linker-select.image-gate-list-cargo",
+  "target": "windows/scripts/build/linker-prebuilt.psd1",
+  "find": "'C:\\Users\\ContainerAdministrator\\.cargo\\bin\\rust*.exe'",
+  "replace": "'C:\\Users\\ContainerAdministrator\\.cargo\\bin\\*.exe'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "the cargo-installed tools would pass as rustup proxies"
+ },
+ {
+  "id": "linker-select.image-gate-smoke-any-finding",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "-Condition { $findings.Count -eq 0 }",
+  "replace": "-Condition { $true }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "the smoke gate prints findings and stays green"
+ },
+ {
+  "id": "linker-select.image-gate-smoke-floor",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "    '26' = @{ Gpu = 1; Cpu = 1; Arm64 = 1 }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "a skipped section 26 passes the floors"
+ },
+ {
+  "id": "linker-select.image-gate-smoke-default-rich",
+  "target": "windows/scripts/build/Test-Container.ps1",
+  "find": "-and -not (Test-PeRichHeader -Path $exe)",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "a default CMake build linked by link.exe passes"
+ },
+ {
+  "id": "linker-select.flet-rsp-toolset",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "-Value '/p:PlatformToolset=ClangCL'",
+  "replace": "-Value '/p:Configuration=Release'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "Flutter's generator keeps the MSVC toolset, so flet.exe and its plugins link with link.exe"
+ },
+ {
+  "id": "linker-select.flet-image-llvm",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "Invoke-WithProcessEnvironment -Environment (Get-ClangClToolsetEnvironment -Label 'Flet client') -ScriptBlock {",
+  "replace": "& {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "the ClangCL toolset compiles the client with VS's bundled LLVM, not the image's"
+ },
+ {
+  "id": "linker-select.flet-rich-gate",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "    Assert-LldLinkedModule -BuildDir $exe.Directory.FullName -Label 'Flet client' -Include 'flet.exe', '*_plugin.dll'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "a plugin link.exe linked ships in the client unnoticed"
+ },
+ {
+  "id": "linker-select.kleidiai-elf-filter",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "''(^|;)\\s*\\.(type|size)\\s[^;]*''",
+  "replace": "''(^|;)\\s*\\.(nosuch)\\s[^;]*''",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "COFF has no .type/.size, so every KleidiAI kernel fails to assemble"
+ },
+ {
+  "id": "linker-select.kleidiai-gnu-branch",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "-x assembler-with-cpp -U_MSC_VER",
+  "replace": "-x assembler-with-cpp -U__clang__",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "the armasm branch of KleidiAI's macros reaches clang, which cannot read it"
+ },
+ {
+  "id": "linker-select.kleidiai-preprocess-exit",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "'if ($LASTEXITCODE) { exit $LASTEXITCODE }',",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "a failed preprocess assembles a stale or missing .i instead of failing the build"
+ },
+ {
+  "id": "linker-select.probe-tool-needs-output",
+  "target": "windows/scripts/modules/WindowsToolchainProbe.Common.psm1",
+  "find": "if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $Output))",
+  "replace": "if ($LASTEXITCODE -eq 0)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsToolchainProbe.Common.Tests.ps1 -ResultFile logs/code-quality/probe-module-mutation.json",
+  "why": "a tool that exits 0 without writing its output would count as built"
+ },
+ {
+  "id": "linker-select.probe-pair-llvm-side",
+  "target": "windows/scripts/modules/WindowsToolchainProbe.Common.psm1",
+  "find": "    if (-not $Llvm.Ok) { return \"LLVM-FAILS $($Llvm.Detail)\" }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsToolchainProbe.Common.Tests.ps1 -ResultFile logs/code-quality/probe-module-mutation.json",
+  "why": "a failed LLVM run would be fingerprinted instead of reported"
+ },
+ {
+  "id": "linker-select.probe-pair-case",
+  "target": "windows/scripts/modules/WindowsToolchainProbe.Common.psm1",
+  "find": "-cne (& $Fingerprint $Llvm.Detail)",
+  "replace": "-ne (& $Fingerprint $Llvm.Detail)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsToolchainProbe.Common.Tests.ps1 -ResultFile logs/code-quality/probe-module-mutation.json",
+  "why": "disassembly that differs only in case would pass as the same code"
+ },
+ {
+  "id": "linker-select.mlas-arm64-gnu-twin",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "\"/aarch64/\\\\1.S\"",
+  "replace": "\"/arm64/\\\\1.S\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "an arm64 kernel would map to a .S that does not exist, so configure stops on every one"
+ },
+ {
+  "id": "linker-select.mlas-arm64-missing-twin-fatal",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "'  message(FATAL_ERROR \"MLAS kernel",
+  "replace": "'  message(STATUS \"MLAS kernel",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "a kernel without a GNU twin would configure and fail only at build time"
+ },
+ {
+  "id": "linker-select.mlas-arm64-second-pass",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($CMakeText -match 'asm_gnu_filename') { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "a second pass would stack a second mapping on an already patched loop"
+ },
+ {
+  "id": "linker-select.mlas-arm64-anchor-count",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if ($found.Count -ne 1) { throw",
+  "replace": "if ($found.Count -lt 1) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "a loop ORT duplicated would be rewritten twice, unnoticed"
+ },
+ {
+  "id": "linker-select.arm64-route-no-armasm",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "        @{ In = @($ninja, $rules); Pattern = 'armasm64'; Present = $false; Fail = '{0} Ninja line(s) still run armasm64, first: {1}' },\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "an arm64 kernel still assembled by armasm64 would pass configure"
+ },
+ {
+  "id": "linker-select.arm64-route-kleidiai-rule",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "@{ In = @($rules); Pattern = [regex]::Escape($leaf); Present = $true;",
+  "replace": "@{ In = @($rules); Pattern = 'rule '; Present = $true;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "KleidiAI fetched fresh, without the rule, would pass configure"
+ },
+ {
+  "id": "linker-select.arm64-route-mlas-loop",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "Pattern = \"$([regex]::Escape($leaf)).*[/\\\\]aarch64[/\\\\]\\w+\\.S\"; Present = $true;",
+  "replace": "Pattern = [regex]::Escape($leaf); Present = $true;",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "an MLAS loop the edit missed would pass configure"
+ },
+ {
+  "id": "linker-select.arm64-route-verdict",
+  "target": "windows/scripts/build/Build-OnnxFromSource.ps1",
+  "find": "if (($lines.Count -gt 0) -ne $route.Present) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtArm64Asm.Tests.ps1 -ResultFile logs/code-quality/arm64-asm-mutation.json",
+  "why": "every route row would be read and none enforced, so an armasm64 line or a missed rule would configure green"
  },
  {
   "id": "lib.addon-esp-installs-as-root",

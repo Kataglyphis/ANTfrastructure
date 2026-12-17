@@ -297,9 +297,11 @@ Switch-BuildPhase '2. Meson via source CPython'
 function Initialize-GstCompiler {
     param([string]$resolvedInstallDir, [bool]$SkipPluginGate)
 Switch-BuildPhase '3. clang-cl toolchain + sccache'
-    log 'Setting CC/CXX to clang-cl...'
+    log 'Setting CC/CXX to clang-cl, AR to llvm-lib...'
     $env:CC  = 'clang-cl'
     $env:CXX = 'clang-cl'
+    # meson tries lib.exe before llvm-lib for a clang-cl build; a cross file's ar covers only the target.
+    $env:AR  = 'llvm-lib'
     $clangCheck = Get-Command 'clang-cl' -ErrorAction SilentlyContinue
     if (-not $clangCheck) {
         throw 'clang-cl not found on PATH. Ensure LLVM/Clang is installed.'

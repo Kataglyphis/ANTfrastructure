@@ -45,3 +45,18 @@ Describe 'Torchvision ROCm host compiler cache' {
             -UnconditionalText @{ 'Enable-TorchvisionRocmCompilerCache' = "Enable-TorchvisionRocmCompilerCache -WorkDir `$WorkDir -BuildEnv `$visionEnv -SccachePath `$sccachePath -PatchRoot (Join-Path `$scriptAssetRoot 'patches')" }
     }
 }
+
+Describe 'Torchvision ROCm links with lld-link' {
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:VisionCacheBuilder -FunctionName 'New-TorchvisionLinkerShim')
+
+    It 'puts link and lib shims for the image''s LLVM first on PATH and grades the built modules (mutation)' {
+        function New-LlvmLinkerShim { param($ClangCl, $OutDir) $script:VisionShimArgs = @($ClangCl, $OutDir) }
+        Assert-Equal (Join-Path 'work' 'llvm-linker-shim') (New-TorchvisionLinkerShim -WorkDir 'work' -ClangCl 'C:\llvm\bin\clang-cl.exe')
+        Assert-Equal 'C:\llvm\bin\clang-cl.exe|work\llvm-linker-shim' (($script:VisionShimArgs -join '|') -replace '/', '\') 'the named clang-cl''s LLVM, into the shim dir'
+        $text = Get-RepoText $script:VisionCacheBuilder
+        $order = @('$env:PATH = "$(Join-Path $build.RocmRoot ''bin'');$env:PATH"', '$env:PATH = "$(New-TorchvisionLinkerShim -WorkDir $WorkDir);$env:PATH"',
+            'setup.py bdist_wheel', "Assert-LldLinkedModule -Label 'torchvision' -BuildDir (Join-Path `$visionSrc 'build')", 'Install-TorchRocmBuiltWheel')
+        Assert-TestTextOrder -Text $text -Order $order
+        Assert-Match 'source=windows/scripts/modules/WindowsSccacheShim\.Build\.psm1,target=C:\\bkmnt\\modules\\WindowsSccacheShim\.Build\.psm1 `\r?\n\s*& ''C:\\bkmnt\\Build-TorchvisionRocmFromSource\.ps1''' (Get-RepoText 'windows/Dockerfile.torch') 'the RUN mounts the shim module'
+    }
+}

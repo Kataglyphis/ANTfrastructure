@@ -7,9 +7,10 @@ Import-Module (Join-Path $PSScriptRoot 'WindowsTargetArch.Common.psm1') -ErrorAc
 
 Set-StrictMode -Version Latest
 
+# rust_ld: for an -msvc target meson takes the linker of a bare cl it finds itself, which is link.exe.
 function Format-MesonWindowsBinaries {
     param([Parameter(Mandatory)][string]$C, [Parameter(Mandatory)][string]$Cpp, [string[]]$ExtraLine = @())
-    (@('[binaries]', "c = [$C]", "cpp = [$Cpp]", "ar = 'llvm-lib'", "strip = 'llvm-strip'",
+    (@('[binaries]', "c = [$C]", "cpp = [$Cpp]", "ar = 'llvm-lib'", "rust_ld = 'lld-link'", "strip = 'llvm-strip'",
         "windres = 'llvm-rc'", "pkg-config = 'pkg-config'", "cmake = 'cmake'") + $ExtraLine) -join "`n"
 }
 

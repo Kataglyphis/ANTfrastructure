@@ -106,6 +106,9 @@ $archModulePath = Join-Path $scriptAssetRoot 'modules\WindowsTargetArch.Common.p
 if (-not (Test-Path $archModulePath)) { throw "Required module not found: $archModulePath" }
 Import-Module $archModulePath -Force
 
+# vcpkg's stock triplets link with MSVC's link.exe; Install-Vcpkg.ps1's clang-cl triplets replace them.
+Assert-LldLinkedModule -BuildDir 'C:\vcpkg\installed' -Label 'vcpkg' -Include '*.dll'
+
 $armTriple  = Get-ClangTargetTriple -Arch 'arm64'
 $armMachine = Get-PeMachineType -Arch 'arm64'
 

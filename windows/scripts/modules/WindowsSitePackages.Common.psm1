@@ -50,15 +50,33 @@ function Find-RecordCaseMismatch {
         [void]$exact.Add($rel)
         $folded[$rel] = $rel
     }
+    foreach ($row in @(Get-DistRecordRow -SitePackages $root -Distribution $Distribution)) {
+        $path = $row.Path.Replace('\', '/')
+        if ($path.StartsWith('../') -or $exact.Contains($path) -or -not $folded.ContainsKey($path)) { continue }
+        [pscustomobject]@{ Distribution = $row.Distribution; Record = $path; OnDisk = $folded[$path] }
+    }
+}
+
+function Get-DistRecordRow {
+    <#
+    .SYNOPSIS
+        Each RECORD path of the distributions under -SitePackages, as Distribution and Path.
+    .PARAMETER Distribution
+        Only these distributions, in any spelling; empty reads every one.
+    .PARAMETER RequireRecord
+        Throw for a distribution without a RECORD instead of skipping it.
+    #>
+    param([Parameter(Mandatory)][string]$SitePackages, [string[]]$Distribution = @(), [switch]$RequireRecord)
     $wanted = @($Distribution | ForEach-Object { ($_ -replace '[-_.]+', '-').ToLowerInvariant() })
-    foreach ($dist in @(Get-DistInfoVersion -SitePackages $root)) {
+    foreach ($dist in @(Get-DistInfoVersion -SitePackages $SitePackages)) {
         if ($wanted.Count -gt 0 -and $dist.Name -notin $wanted) { continue }
-        $record = Join-Path (Join-Path $root $dist.Directory) 'RECORD'
-        if (-not (Test-Path -LiteralPath $record -PathType Leaf)) { continue }
+        $record = Join-Path (Join-Path $SitePackages $dist.Directory) 'RECORD'
+        if (-not (Test-Path -LiteralPath $record -PathType Leaf)) {
+            if ($RequireRecord) { throw "$(Join-Path $SitePackages $dist.Directory) has no RECORD, so its files cannot be told from a prebuilt wheel's" }
+            continue
+        }
         foreach ($row in @(Import-Csv -LiteralPath $record -Header Path, Hash, Size)) {
-            $path = "$($row.Path)".Replace('\', '/')
-            if (-not $path -or $path.StartsWith('../') -or $exact.Contains($path) -or -not $folded.ContainsKey($path)) { continue }
-            [pscustomobject]@{ Distribution = $dist.Name; Record = $path; OnDisk = $folded[$path] }
+            if ($row.Path) { [pscustomobject]@{ Distribution = $dist.Name; Path = "$($row.Path)" } }
         }
     }
 }
@@ -116,5 +134,5 @@ function Merge-SitePackageTree {
     Write-Host "site-packages merge: $($dists.Count) distributions in $Destination, every RECORD entry spelled as on disk"
 }
 
-Export-ModuleMember -Function Get-DistInfoVersion, Find-SitePackagesVersionConflict, Find-RecordCaseMismatch,
+Export-ModuleMember -Function Get-DistInfoVersion, Get-DistRecordRow, Find-SitePackagesVersionConflict, Find-RecordCaseMismatch,
     Format-RecordCaseMismatch, Merge-SitePackageTree

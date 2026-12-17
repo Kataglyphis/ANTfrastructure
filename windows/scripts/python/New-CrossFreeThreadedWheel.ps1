@@ -24,7 +24,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-foreach ($module in 'WindowsSourceBuild.Common', 'WindowsPythonWheel.Common') {
+foreach ($module in 'WindowsSourceBuild.Common', 'WindowsPythonWheel.Common', 'WindowsSdistCompiler.Common') {
     Import-Module (Join-Path $PSScriptRoot "..\modules\$module.psm1") -Force -DisableNameChecking
 }
 
@@ -45,6 +45,7 @@ $work = [IO.Directory]::CreateTempSubdirectory('ft-cross-').FullName
 try {
     $venv = New-FreeThreadedBuildPython -GilPython $gil -VenvDir (Join-Path $work 'venv') -Package $requires
     $env:CYTHONIZE = 'True'
+    $null = Enable-ClangClCrossShim -WorkDir $work
     $wheel = Invoke-CrossWheelBuild -Python $venv.Exe -Source $RepoRoot -LibDir $target.LibDir -AbiTag (Get-FreeThreadedAbiTag) -WorkDir $work
     if (-not $wheel) {
         Write-Host "free-threaded wheel: the build is pure, and the py3-none-any wheel already serves $tag"

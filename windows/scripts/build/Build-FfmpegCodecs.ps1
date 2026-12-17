@@ -112,12 +112,12 @@ function Invoke-CodecCmake([string]$SourceDir, [string]$BuildDir, [string[]]$Opt
     Invoke-NinjaBuildWithRetry -BuildDir $BuildDir -Install -InstallConfig 'Release' | Out-Host
 }
 
-# One meson project: release, NDEBUG, static, clang-cl (meson would otherwise pick cl.exe).
+# One meson project: release, NDEBUG, static, clang-cl and llvm-lib (meson would otherwise pick cl.exe and lib.exe).
 function Invoke-CodecMeson([string]$Name, [string]$SourceDir, [string[]]$Options, [string]$Compiler = 'clang-cl') {
     $buildDir = Join-Path $WorkDir "$Name-build"
     # meson reads CFLAGS/CXXFLAGS for the native compiler: the amd64 floor (CON265); this script exits on a cross lane.
     $isa = Get-WindowsTargetSimdFlags -Arch amd64
-    Invoke-WithProcessEnvironment -Environment @{ CC = $Compiler; CXX = $Compiler; CFLAGS = $isa; CXXFLAGS = $isa } -ScriptBlock {
+    Invoke-WithProcessEnvironment -Environment @{ CC = $Compiler; CXX = $Compiler; AR = 'llvm-lib'; CFLAGS = $isa; CXXFLAGS = $isa } -ScriptBlock {
         $setup = @('setup', $buildDir, $SourceDir, "--prefix=$Prefix", '--libdir=lib',
             '--buildtype=release', '-Db_ndebug=true', '--default-library=static',
             # FFmpeg's DLLs link the static CRT, so meson's /MD default leaves __imp_ refs configure cannot resolve.
