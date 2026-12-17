@@ -81,6 +81,8 @@ addon_build_arch() {
   parent="$(addon_parent_ref "${index_pin}" "${arch}")" || return 1
   append_common_build_args args "${arch}"
   args+=(--platform "linux/${arch}" -f "$(addon_dockerfile)" --build-arg "SOURCE_IMAGE=${parent}")
+  # Its installers' libraries come from this checkout, not :latest's /opt/scripts: docs/addon-images.md#an-add-on-runs-this-checkouts-scripts
+  append_script_closure_context args "$(addon_dockerfile)" || return 1
   if [ "${ADDON_NAME}" = android ]; then
     # The chain's artifact carries the SDK and the prebuilt libraries; :latest no longer does. Pinned like the source.
     artifact="$(registry_pin_ref "${NERDCTL_BIN}" "$(cross_android_tag "${arch}")")" \

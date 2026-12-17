@@ -253,7 +253,7 @@ while IFS=: read -r _n _; do _RUNS+=("${_n}"); done < <(printf '%s\n' "${_PKG_ST
 t_assert_eq 2 "${#_RUNS[@]}" "the DeepStream RUN and the Chrome RUN are found"
 t_assert_ok test "${_RUNS[0]:-0}" -lt "${_RUNS[1]:-0}"
 t_assert_fails grep -q 'install-android-emulator.sh' <<< "${_PKG_STAGE}"
-t_assert_contains "$(cat "${ADDONF}")" "install-android-emulator.sh,target"
+t_assert_contains "$(cat "${ADDONF}")" "bash /android-scripts/06-packaging/install-android-emulator.sh"
 
 t_case "CHROME_EXECUTABLE names the wrapper and is empty on riscv64"
 t_assert_contains "${_PKG_STAGE}" $'ARG CHROME_ON=${CHROME_ARCH/riscv64/}\nENV CHROME_EXECUTABLE=${CHROME_ON:+/usr/local/bin/chrome}'

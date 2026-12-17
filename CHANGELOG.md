@@ -30,6 +30,11 @@
 - Fix: `slim-closure.py` read dpkg-query's diversion lines for the usrmerge loader as package names, so the first slim build failed its apt install.
 - `test-gates-image.sh`, a new `test-slim-image.sh` case, eleven `packaging.gates-*` mutants and `slim.closure-diversion` prove it; five slim and esp mutants follow the moved lines. Page: [`docs/gates-image.md`](docs/gates-image.md).
 
+## 2026-12-16 — An add-on runs this checkout's libraries, not `:latest`'s
+
+- `build-addon-image.sh --addon esp` died with `installer_pin_defaults: command not found`: `Dockerfile.esp` mounted the installer alone, so it sourced the libraries and `tool-pins.env` baked into `:latest`, three weeks older. The esp RUN and both `Dockerfile.android-addon` installer RUNs now mount the `esp-addon` and `android-addon` script-closure plans, which `build-addon-image.sh` stages as `hub-scripts` in the checkout's layout, so each installer finds this checkout's `01-core` beside it; the android add-on no longer copies `versions.env` over `:latest`'s. The first build past that then stopped with `mkdir: Permission denied`: `:latest` ends as uid 1001, so the esp install now runs as root and the image ships the runtime user ([failure](docs/addon-images.md#installer_pin_defaults-command-not-found)).
+- The new `addon-closure` gate (`verify_addon_script_closure.py`) fails an add-on RUN whose script reads a library or pin not mounted from the same checkout. `test-addon-script-closure.sh` and 15 `addon-closure.*` mutants prove it ([gate](docs/addon-images.md#the-addon-closure-gate)).
+
 ## 2026-12-16 — The pre-push hook refuses a push onto a red develop
 
 - Batch 2 was pushed to develop while #797, #815 and #831 were open: the WSL shell had no `gh` to ask with, so the AGENTS.md rule was skipped, not checked.
