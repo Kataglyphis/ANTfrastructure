@@ -208,9 +208,8 @@ _rc_if() {  # <failing gate> <this gate>: the exit code this gate's stub returns
 _abort_rig() {  # $1 = which gate fails, $2 = staged list; prints the output, then rc=<n>
   printf '#!/usr/bin/env bash\nexit %s\n' "$(_rc_if "$1" preflight)" \
     > "${_root}/linux/scripts/preflight.sh"
-  mkdir -p "${_root}/linux/scripts/tests"
-  printf '#!/usr/bin/env bash\nexit %s\n' "$(_rc_if "$1" docnumbers)" \
-    > "${_root}/linux/scripts/tests/test-doc-numbers.sh"
+  printf 'import sys; sys.exit(%s)\n' "$(_rc_if "$1" docnumbers)" \
+    > "${_root}/docs/scripts/doc_numbers.py"
   printf '#!/usr/bin/env bash\nprintf "%%s\\n" "%s/bin/shellcheck"\nexit %s\n' \
     "${_work}" "$(_rc_if "$1" printbin)" \
     > "${_root}/linux/scripts/lint-shell.sh"
@@ -230,7 +229,7 @@ _abort_rig() {  # $1 = which gate fails, $2 = staged list; prints the output, th
   printf '%s\nrc=%s\n' "${_o}" "${_rc}"
 }
 printf 'linux/scripts/subject.sh\ndocs/page.md\ndocs/scripts/mutations.d/x.sh.json\n' > "${_work}/abort-staged.txt"
-printf 'linux/scripts/subject.sh\ndocs/page.md\n' > "${_work}/no-doc-number-input.txt"
+printf 'linux/scripts/subject.sh\ndocs/scripts/mutations.d/x.sh.json\n' > "${_work}/no-doc-page.txt"
 
 t_case "a failing fast preflight gate aborts the commit"
 _out="$(_abort_rig preflight)"
@@ -263,16 +262,15 @@ _out="$(_abort_rig blobeol)"
 t_assert_contains "${_out}" "a staged blob gained CR over an LF one"
 t_assert_contains "${_out}" "rc=1"
 
-t_case "stale derived doc numbers abort the commit when the manifest is staged"
-# A staged manifest moves the quoted totals, so the hook must re-derive them.
+t_case "a staged page that types a measured number aborts the commit"
 _out="$(_abort_rig docnumbers)"
-t_assert_contains "${_out}" "derived doc numbers are STALE"
+t_assert_contains "${_out}" "a page types a number a gate measures"
 t_assert_contains "${_out}" "rc=1"
 
-t_case "the doc-numbers suite is not run when none of its inputs is staged"
-_out="$(_abort_rig docnumbers "${_work}/no-doc-number-input.txt")"
-t_assert_fails grep -q -e 'derived doc numbers' <<<"${_out}"
-t_assert_contains "${_out}" "rc=0" "a commit that moves no input must not pay for the suite"
+t_case "a staged recipe with no staged page passes: the manifest no longer moves a committed number"
+_out="$(_abort_rig docnumbers "${_work}/no-doc-page.txt")"
+t_assert_fails grep -q -e 'typed derived numbers' <<<"${_out}"
+t_assert_contains "${_out}" "rc=0"
 
 t_case "a dockerfile lint failure aborts the commit"
 _out="$(_abort_rig dockerfile)"

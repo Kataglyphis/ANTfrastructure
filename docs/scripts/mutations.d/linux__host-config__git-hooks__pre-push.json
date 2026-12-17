@@ -82,10 +82,10 @@
  {
   "id": "mutations.push-doc-numbers-abort",
   "target": "linux/host-config/git-hooks/pre-push",
-  "find": "  echo \"pre-push: derived doc numbers are STALE -- run: bash linux/scripts/tests/test-doc-numbers.sh --update\" >&2\n  exit 1",
-  "replace": "  echo \"pre-push: derived doc numbers are STALE -- run: bash linux/scripts/tests/test-doc-numbers.sh --update\" >&2\n  exit 0",
+  "find": "  echo \"pre-push: a page types a number a gate measures -- run: bash linux/scripts/tests/test-doc-numbers.sh --update\" >&2\n  exit 1",
+  "replace": "  echo \"pre-push: a page types a number a gate measures -- run: bash linux/scripts/tests/test-doc-numbers.sh --update\" >&2\n  exit 0",
   "test": "bash linux/scripts/tests/test-prepush-hook.sh",
-  "why": "printed and let through, a stale number reaches CI"
+  "why": "printed and let through, a typed number reaches develop"
  },
  {
   "id": "mutations.push-comment-size-runs",
