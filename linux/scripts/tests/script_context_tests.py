@@ -37,6 +37,7 @@ if [[ "$WIRED" == 1 ]]; then
   cross_stage_build_args() { local -n slot="$1"; slot+=(--configured 1); }
   _cross_stage_run_dispatch() { printf '%s\0' "$@" > "$DISPATCH"; }
   _cross_stage_record_local() { return 0; }
+  cross_handoff_entry_check() { return 0; }
   if cross_stage_run sdk amd64 0; then raw=0; else raw=$?; fi
 else
   if append_script_closure_context args "$DOCKERFILE"; then raw=0; else raw=$?; fi
