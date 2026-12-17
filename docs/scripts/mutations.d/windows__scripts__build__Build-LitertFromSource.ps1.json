@@ -14,5 +14,21 @@
   "replace": "'-DTFLITE_ENABLE_BENCHMARK_MODEL=OFF'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.LitertEigen.Tests.ps1 -ResultFile logs/code-quality/litert-eigen-host-pass.json",
   "why": "the arm64 lane's host flatc pass configures the same tflite tree and would clone Eigen from GitLab on its own"
+ },
+ {
+  "id": "lib.litert-capi-parity-missing-source-passes",
+  "target": "windows/scripts/build/Build-LitertFromSource.ps1",
+  "find": "    if ($missing.Count) { throw ",
+  "replace": "    if ($false) { throw ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.LitertCapi.Tests.ps1 -ResultFile logs/code-quality/litert-capi-parity.json",
+  "why": "v2.5.0 moved TfLiteInterpreterCreate into c_api_create.cc, so a target without it builds a DLL that exports no create call and gst's tflite plugin fails to link"
+ },
+ {
+  "id": "lib.litert-capi-create-source-dropped",
+  "target": "windows/scripts/build/Build-LitertFromSource.ps1",
+  "find": "    ${TFLITE_SOURCE_DIR}/core/c/c_api_create.cc\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.LitertCapi.Tests.ps1 -ResultFile logs/code-quality/litert-capi-create.json",
+  "why": "the injected tensorflowlite_c would lack TfLiteInterpreterCreate, which v2.5.0 moved into c_api_create.cc"
  }
 ]

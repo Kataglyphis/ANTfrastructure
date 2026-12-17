@@ -86,5 +86,13 @@
   "replace": "true",
   "test": "bash linux/scripts/tests/test-cmake-compiler-cache-pin.sh",
   "why": "the TFLite C API build fetches pthreadpool too, so its configure needs the gate"
+ },
+ {
+  "id": "lib.litert-linux-samsung-left-on",
+  "target": "linux/scripts/03-media/build/litert/build-litert.sh",
+  "find": "    litert_vendor_off cmake_args \"${LITERT_SRC}/litert/vendors/CMakeLists.txt\" LITERT_ENABLE_SAMSUNG 'if(LITERT_ENABLE_SAMSUNG AND LITECORE_HEADERS_DIR)' \\\n        || err \"LiteRT: LITERT_ENABLE_SAMSUNG no longer gates the Samsung vendor build\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-litert-qairt-guard.sh",
+  "why": "with a staged QAIRT the vendors tree is built, and v2.5.0's default-on Samsung would hit the GCC 16 ICE and the missing SDK header"
  }
 ]

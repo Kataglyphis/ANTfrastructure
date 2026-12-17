@@ -31,6 +31,16 @@
 - The pages now say how each upstream takes contributions where it matters: Hailo only on its forum, onnxruntime-ep-amdgpu as issues with the patch (pull requests are for collaborators), IREE with a DCO sign-off, and LiteRT's maintainers do not support CMake pip builds.
 - Not changed: no build script or patch; nothing was filed upstream. `windows-failures.md`, `windows-host-setup.md` and `windows-diagnostic-probes.md` still describe an observed log-clip deadlock, which the pass's code reading contradicts; that needs a re-test, not an edit.
 
+## 2026-12-17 — LiteRT v2.5.0 on both lanes, with its vendor switches in place of our patches
+
+- `LITERT_VERSION` moves from v2.3.0 to v2.5.0, with the Windows source commit, the cp314 wheel URL and its two sha256 pins. Every vendor edit was re-derived against the v2.5.0 tree.
+- The vendor SDK downloads (QAIRT, NeuroPilot, LiteCore) now sit behind upstream's `LITERT_ENABLE_<VENDOR>` switches. Both lanes pass them off instead of rewriting `if()` lines or staging stub header dirs, and `litert_vendor_off` fails the stage when a switch no longer gates its download. Android now also keeps NeuroPilot's unhashed S3 fetch off.
+- `LITERT_SAMSUNG_DISPATCH=0` passes `LITERT_ENABLE_SAMSUNG=OFF` and patches nothing; the cross lane passes the same switch in place of the stubbed Samsung directory.
+- The Linux lane builds `vendors/` only with a staged QAIRT, so amd64 and riscv64 no longer build the Google Tensor and Arm dispatch libraries; nothing shipped or gated them.
+- The Eigen mirror regex takes v2.5.0's hashed TensorFlow-mirror URL as well as GitLab's.
+- Windows: patch `004` declares the `x64_windows-clang-cl` platform, since `@org_tensorflow` is now a shim. Patch `001` (OpenVINO) and the absl, highwayhash and snappy rewrites are dropped as fixed upstream or no longer fetched. The injected `tensorflowlite_c` adds `c_api_create.cc`, and `Assert-LitertCapiSourceParity` fails on a C API source upstream adds later.
+- LiteRT-LM stays at 0.20.1: its Bazel lane pins its own LiteRT commit and never reads `LITERT_VERSION`.
+
 ## 2026-12-17 — The consumer upstream inventory is tracked, and MIGraphX's zero-pad fix is merged
 
 - `docs/upstream-consumer-patches.md` takes the consumer audit out of the ignored `logs/`: one table of the 21 local changes the consumer repositories make to non-family upstream code (tract, burn, llguidance, cargokit, ONNX Runtime, opencv-python, mlflow, corrosion, nlohmann/json, Abseil, fmt, esp-who, GenieX), graded like the Linux page, with the send-first order and one detail section each. `docs/INDEX.md` lists it beside the chain registers.

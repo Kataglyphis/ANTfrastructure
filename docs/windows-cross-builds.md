@@ -45,7 +45,7 @@ produce, and which gates keep it honest.
 > [clang](windows-clang-cl.md#arm64-assembly-with-clang). ORT gets that tree as
 > `FETCHCONTENT_SOURCE_DIR_KLEIDIAI`. Proven in `:winamd64`: 178/178 objects, SME2 kernels in
 > `kleidiai.lib`. **Not available at the pinned versions, checked against their sources:**
-> - XNNPACK in LiteRT v2.3.0 (`d89ef666`) forces `XNNPACK_ENABLE_KLEIDIAI` OFF on Windows with a plain `SET`.
+> - XNNPACK in LiteRT v2.5.0 (`e445d90a`) forces `XNNPACK_ENABLE_KLEIDIAI` OFF on Windows ARM64.
 > - OpenCV 5.0.0 offered `WITH_KLEIDICV` only for `ANDROID OR UNIX`. 5.1.0 adds clang-cl (`CV_CLANG_CL`), default ON on
 >   AArch64, so the arm64 cross lane may now configure KleidiCV; no arm64 build has proved it yet.
 > - Arm NN v26.07 has no Windows support, and ACL v53.3.0 calls Windows builds experimental and

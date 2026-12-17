@@ -16,7 +16,7 @@ case "${1:-}" in
     echo "Build and install LiteRT (TensorFlow Lite) from source."
     echo ""
     echo "Arguments:"
-    echo "  version  LiteRT release tag (default: v2.3.0 or \$LITERT_VERSION)"
+    echo "  version  LiteRT release tag (default: v2.5.0 or \$LITERT_VERSION)"
     echo ""
     echo "Environment:"
     echo "  LITERT_PREFIX   Install prefix (default: /usr/local)"
@@ -28,7 +28,7 @@ case "${1:-}" in
     ;;
 esac
 
-LITERT_VERSION="${LITERT_VERSION:-${1:-v2.3.0}}"
+LITERT_VERSION="${LITERT_VERSION:-${1:-v2.5.0}}"
 : "${LITERT_SRC:=${TMPDIR:-/tmp}/litert-$$}"
 : "${LITERT_PREFIX:=/usr/local}"
 : "${BUILD_TYPE:=Release}"
@@ -136,25 +136,6 @@ _litert_qairt_include_dir() {
     printf '%s\n' "${inc}"
 }
 
-# Upstream vendors the Samsung .cc/.h files but not the SDK header they include.
-_litert_samsung_sdk_present() {
-    local header
-    header="$(find "${LITERT_SRC}" /usr/include /usr/local/include \
-        -name graph_wrapper_api.h -print -quit 2>/dev/null)" || return 1
-    if [ -n "${header}" ]; then return 0; fi
-    return 1
-}
-
-_litert_disable_samsung_vendor() {
-    local arch="${TARGET_ARCH:-${TARGETARCH:-amd64}}"
-    info "Removing Samsung vendor sources to avoid GCC 16.1.0 ICE in cross builds (arch=${arch})"
-    rm -rf "${LITERT_SRC}/litert/vendors/samsung" 2>/dev/null || true
-    mkdir -p "${LITERT_SRC}/litert/vendors/samsung"
-    cat > "${LITERT_SRC}/litert/vendors/samsung/CMakeLists.txt" <<CMAKE_EOF
-message(STATUS "Samsung vendor disabled for ${arch}")
-CMAKE_EOF
-}
-
 # Keeps the target toolchain env away from LiteRT's nested host-only flatc build.
 _litert_configure_cross_host_flatbuffers() {
     local -n _lcf_args="$1"
@@ -215,30 +196,24 @@ configure_litert() {
 
     cmake_args+=("${LITERT_EIGEN_FETCH_FLAGS[@]}")
 
-    # QAIRT_HEADERS_DIR, not NPU, is the Qualcomm switch; see docs/qnn-linux.md#what-is-real-and-what-was-invented
-    litert_vendor_header_stub="${LITERT_SRC}/litert/.vendor-headers-absent"
-    mkdir -p "${litert_vendor_header_stub}"
-    # Upstream's NeuroPilot and LiteCore downloads skip when the header dir exists, so a stub keeps them off.
-    cmake_args+=("-DNEUROPILOT_HEADERS_DIR=${litert_vendor_header_stub}"
-                 "-DLITECORE_HEADERS_DIR=${litert_vendor_header_stub}")
+    # Qualcomm needs NPU on for vendors/ and the staged headers; see docs/qnn-linux.md#what-is-real-and-what-was-invented
+    local keep_qualcomm=0
     if [ -n "${LITERT_QNN_HOME:-}" ]; then
         local qairt_inc
         qairt_inc="$(_litert_qairt_include_dir)"
         info "LiteRT: Qualcomm dispatch ON (QAIRT headers from ${qairt_inc})"
         cmake_args+=("-DQAIRT_HEADERS_DIR=${qairt_inc}" "-DLITERT_ENABLE_NPU=ON")
-    else
-        # Any QAIRT_HEADERS_DIR force-enables Qualcomm, so patch out upstream's unhashed download instead.
-        _litert_disable_qairt_header_download
+        keep_qualcomm=1
     fi
+    litert_vendor_fetch_args "${LITERT_SRC}" "${keep_qualcomm}" || err "LiteRT: a vendor switch no longer gates its unhashed SDK download"
+    cmake_args+=("${LITERT_VENDOR_FETCH_ARGS[@]}")
+    # Cross GCC 16 ICEs on the Samsung vendor code, and no image ships its SDK header.
+    litert_vendor_off cmake_args "${LITERT_SRC}/litert/vendors/CMakeLists.txt" LITERT_ENABLE_SAMSUNG 'if(LITERT_ENABLE_SAMSUNG AND LITECORE_HEADERS_DIR)' \
+        || err "LiteRT: LITERT_ENABLE_SAMSUNG no longer gates the Samsung vendor build"
 
     append_litert_preferred_cmake_compiler_args cmake_args
     if command -v append_cmake_cross_args >/dev/null 2>&1; then
         append_cmake_cross_args cmake_args
-    fi
-
-    # Cross GCC 16 ICEs on the Samsung vendor code, and native builds lack its unvendored SDK header.
-    if cross_build_is_active || ! _litert_samsung_sdk_present; then
-        _litert_disable_samsung_vendor
     fi
 
     if cross_build_is_active; then
@@ -264,7 +239,7 @@ build_litert() {
     run_cmake_build_with_fallback "$(litert_build_subdir)" "${NPROC}"
 }
 
-# tensorflow/lite -> tflite/; since v2.3.0 a real tensorflow/lite holding only a bazel BUILD alias stands in its place.
+# tensorflow/lite -> tflite/; since v2.3.0 a real tensorflow/lite holding only bazel BUILD files stands in its place.
 _litert_link_tensorflow_lite() {
     local link="${LITERT_SRC}/tensorflow/lite" stray
     mkdir -p "${LITERT_SRC}/tensorflow"
