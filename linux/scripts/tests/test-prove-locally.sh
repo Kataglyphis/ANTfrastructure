@@ -30,6 +30,7 @@ elif os.environ["STUB_SCOPE"] == "crash":
     sys.exit(1)
 else:
     print("scope=" + os.environ["STUB_SCOPE"])
+    print("selection_sha256=" + "ab" * 32)
 PY
 git -C "${_r}" init -q -b develop
 git -C "${_r}" add -A
@@ -47,7 +48,7 @@ _prove selected
 t_assert_eq 0 "${rc}" "${out}"
 t_assert_grep "${LOG}" "preflight skip=mutations"
 t_assert_grep "${LOG}" "mutants --push-range HEAD...HEAD"
-t_assert_grep "${LOG}" "receipt record --start-tree T --gate pr-mutations --base HEAD"
+t_assert_grep "${LOG}" "receipt record --start-tree T --gate pr-mutations --base HEAD --scope selected --selection-sha256 $(printf 'ab%.0s' {1..32})$"
 
 t_case "a full scope runs the whole manifest: a pr-mutations receipt would skip the shards CI owes"
 _prove full

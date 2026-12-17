@@ -10,9 +10,17 @@
  {
   "id": "mutations.prove-locally-scope-failure",
   "target": "linux/scripts/prove-locally.sh",
-  "find": "--print-scope | sed -n 's/^scope=//p')\" || scope=''",
-  "replace": "--print-scope | sed -n 's/^scope=//p')\"",
+  "find": "--print-scope)\" || printed=''",
+  "replace": "--print-scope)\"",
   "test": "bash linux/scripts/tests/test-prove-locally.sh",
   "why": "a crashed scope must fail open to the whole manifest, not abort the proof"
+ },
+ {
+  "id": "mutations.prove-locally-records-selection",
+  "target": "linux/scripts/prove-locally.sh",
+  "find": "    --scope \"${scope}\" --selection-sha256 \"${selection}\"",
+  "replace": "    --scope \"${scope}\"",
+  "test": "bash linux/scripts/tests/test-prove-locally.sh",
+  "why": "the receipt carries the selection its run proved, which CI compares with the pull request's"
  }
 ]

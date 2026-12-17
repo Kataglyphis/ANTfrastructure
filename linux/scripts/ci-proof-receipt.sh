@@ -62,8 +62,24 @@ _signers() {
   return 0
 }
 
+# _mutation_scope: --scope and --selection-sha256 for verify, from the base branch's selector; any failure means full.
+_mutation_scope() {
+  local printed scope selection
+  mkdir -p "${work}/base"
+  if git archive 'HEAD^1' -- ':(glob)docs/scripts/*.py' 2>/dev/null | tar -x -C "${work}/base" 2>/dev/null \
+    && printed="$(python3 "${work}/base/docs/scripts/verify_mutations.py" --root "${PWD}" \
+      --manifest "${PWD}/docs/scripts/mutations.d" --push-range 'HEAD^1...HEAD' --print-scope 2>/dev/null)"; then
+    scope="$(sed -n 's/^scope=//p' <<< "${printed}")"
+    selection="$(sed -n 's/^selection_sha256=//p' <<< "${printed}")"
+  fi
+  [ "${scope:-}" = selected ] || scope=full
+  printf '%s\n' --scope "${scope}" --selection-sha256 "${selection:-}"
+}
+
 _identity
 _tree_scope
+scope_args=()
+[ "${job}" != pr-mutations ] || mapfile -t scope_args < <(_mutation_scope)
 tree="$(git rev-parse 'HEAD^{tree}')"
 _fetch_receipts "${tree}" || _refuse "no receipt for tree ${tree:0:12} under refs/proofs"
 _signers || _refuse "${OWNER} has no SSH signing key on GitHub"
@@ -71,7 +87,7 @@ _signers || _refuse "${OWNER} has no SSH signing key on GitHub"
 git show 'HEAD^1:linux/scripts/proof_receipt.py' > "${work}/proof_receipt.py" 2>/dev/null \
   || _refuse "the base branch has no proof_receipt.py"
 ids="$(python3 "${work}/proof_receipt.py" verify --tree "${tree}" --job "${job}" \
-  --base-tree "$(git rev-parse 'HEAD^1^{tree}')" --receipts "${work}/r" \
+  --base-tree "$(git rev-parse 'HEAD^1^{tree}')" "${scope_args[@]}" --receipts "${work}/r" \
   --signers "${work}/signers" --principal "${OWNER}" 2>"${work}/why")" \
   || _refuse "$(tr '\n' ' ' < "${work}/why")"
 _verdict true "Proved locally by receipt ${ids} on tree ${tree:0:12}; the ${job} steps are skipped."

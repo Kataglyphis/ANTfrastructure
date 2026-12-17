@@ -36,9 +36,12 @@ bash linux/scripts/verify-uv-exports.sh
 bash linux/scripts/01-core/check-webdav-types.sh
 "${receipt[@]}" record --start-tree "${tree}" --gate ci:verify-uv-exports --gate ci:check-webdav-types
 
+selection=''
 if [ "${full}" -eq 0 ]; then
   # shellcheck disable=SC2086 # the interpreter may be a command line
-  scope="$(${PREFLIGHT_PYTHON} docs/scripts/verify_mutations.py --push-range "${base}...HEAD" --print-scope | sed -n 's/^scope=//p')" || scope=''
+  printed="$(${PREFLIGHT_PYTHON} docs/scripts/verify_mutations.py --push-range "${base}...HEAD" --print-scope)" || printed=''
+  scope="$(sed -n 's/^scope=//p' <<< "${printed}")"
+  selection="$(sed -n 's/^selection_sha256=//p' <<< "${printed}")"
   if [ "${scope}" != selected ]; then
     echo "prove-locally: mutation scope ${scope:-failed}, so the whole manifest runs, as CI's shards would" >&2
     full=1
@@ -51,7 +54,8 @@ else
   PREFLIGHT_SKIP=mutations bash linux/scripts/preflight.sh
   # shellcheck disable=SC2086 # the interpreter may be a command line
   ${PREFLIGHT_PYTHON} docs/scripts/verify_mutations.py --push-range "${base}...HEAD"
-  "${receipt[@]}" record --start-tree "${tree}" --gate pr-mutations --base "${base}"
+  "${receipt[@]}" record --start-tree "${tree}" --gate pr-mutations --base "${base}" \
+    --scope "${scope}" --selection-sha256 "${selection}"
 fi
 
 if [ "${push}" -eq 1 ]; then
