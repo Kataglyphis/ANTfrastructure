@@ -22,6 +22,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-17 — The esp add-on installs on the target arch
+
+- The first `:latest-esp` build past the closure fix recorded no toolchain, and `esp-smoke` failed with `asserted nothing`: `:latest` ships `ENV BUILD_MODE=cross`, which `install-esp32-toolchain.sh` reads as a cross artifact build. The install RUN now sets `BUILD_MODE=native`, as it runs on the target arch; `test-addon-image.sh` and the `lib.addon-esp-native-build-mode` mutant keep it ([ESP add-on](docs/addon-images.md#the-esp-add-on-latest-esp)).
+
 ## 2026-12-17 — The crash dump test runs on the build host only
 
 - `CrashDump.Native.Tests.ps1` builds its fixture in the local `bk-windows-toolchain` image, which a GitHub runner does not have, so the nightly Windows lane failed. On a runner it now prints why it is skipped; on any other Windows host a missing image still fails.

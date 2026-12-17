@@ -46,6 +46,9 @@ _ESP_STAGE="$(sed -n '/ AS esp$/,/^FROM esp AS esp-smoke$/p' "${DOCKERFILE_ESP}"
 t_assert_eq "USER root" "$(grep -E '^USER |install-esp32-toolchain.sh$' <<< "${_ESP_STAGE}" | head -1)" "USER root comes before the install RUN"
 t_assert_eq "USER kataglyphis" "$(grep '^USER ' <<< "${_ESP_STAGE}" | tail -1)" "the pushed esp target runs as the runtime user"
 
+t_case "the esp install overrides :latest's BUILD_MODE=cross, or the installer records no toolchain and the smoke asserts nothing"
+t_assert_contains "$(grep -B1 'bash /esp-scripts/06-packaging/install-esp32-toolchain.sh' "${DOCKERFILE_ESP}")" "BUILD_MODE=native"
+
 t_case "the esp smoke runs as the runtime user, not root"
 t_assert_contains "$(sed -n '/^FROM esp AS esp-smoke$/,$p' "${DOCKERFILE_ESP}")" "USER kataglyphis"
 
