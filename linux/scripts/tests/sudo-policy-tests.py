@@ -7,7 +7,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -70,8 +71,19 @@ boundary=$?
 printf 'RESULT:%s BOUNDARY:%s SUDO:<%s> WRAP:<%s>\n' "$result" "$boundary" "$SUDO" "$SUDO_WRAP"
 """
 
-DEPENDENCIES = ("compiler-cache-utils.sh", "load-versions-env.sh", "versions.env",
+DEPENDENCIES = ("compiler-cache-utils.sh", "load-versions-env.sh",
                 "platform.sh", "cross-active-fallback.sh")
+
+
+def read_pins(scripts: Path) -> str:
+    """The versions.env lines the sourced fixture names; reading the whole file was most of each case."""
+    sources = [scripts / "01-core" / name for name in (*DEPENDENCIES, "common.sh")]
+    sources.append(scripts / "02-toolchain/bootstrap.sh")
+    names = set(re.findall(r"[A-Z][A-Z0-9_]*", "".join(path.read_text() for path in sources)))
+    lines = (scripts / "01-core/versions.env").read_text().splitlines()
+    kept = [line for line in lines if re.match(r"[A-Z]", line) and line.split("=", 1)[0] in names]
+    assert kept, "versions.env names none of the sourced fixture's pins"
+    return "\n".join(kept) + "\n"
 
 
 def populate(work: Path, scripts: Path) -> str:
@@ -79,6 +91,7 @@ def populate(work: Path, scripts: Path) -> str:
         (work / folder).mkdir()
     for name in DEPENDENCIES:
         shutil.copyfile(scripts / "01-core" / name, work / "common-core" / name)
+    (work / "common-core/versions.env").write_text(read_pins(scripts))
     leaf = (scripts / "01-core/sudo-policy.sh").read_text()
     (work / "01-core/sudo-policy.sh").write_text(leaf)
     (work / "common-core/sudo-policy.sh").write_text(leaf)
@@ -95,21 +108,27 @@ def environment(work: Path, case: Sequence[Any]) -> dict[str, str]:
     return result
 
 
-def check_receipt(work: Path, scripts: Path, leaf: str, row: Sequence[Sequence[Any]], real_euid: bool = False) -> None:
-    case, expected = row
-    context, delegate = case[7], case[8]
+def prepare_receipts(work: Path, scripts: Path, real_euid: bool, delegate: int) -> Path:
+    """One fixture tree per (EUID seam, delegation) pair, shared by every receipt that needs it."""
+    tree = work / f"receipts-{int(real_euid)}-{delegate}"
+    tree.mkdir(parents=True)
+    populate(tree, scripts)
     common = (scripts / "01-core/common.sh").read_text()
     bootstrap = (scripts / "02-toolchain/bootstrap.sh").read_text()
     if not real_euid:
         common = common.replace("${EUID:", "${TEST_EUID:")
         bootstrap = bootstrap.replace("${EUID:", "${TEST_EUID:")
-    bootstrap = bootstrap.replace("/opt/scripts/core", str(work / "no-installed"))
-    (work / "common-core/common.sh").write_text(common)
-    (work / "toolchain/bootstrap.sh").write_text(bootstrap)
+    bootstrap = bootstrap.replace("/opt/scripts/core", str(tree / "no-installed"))
+    (tree / "common-core/common.sh").write_text(common)
+    (tree / "toolchain/bootstrap.sh").write_text(bootstrap)
     if delegate:
-        (work / "common-core/sudo-policy.sh").unlink(missing_ok=True)
-    else:
-        (work / "common-core/sudo-policy.sh").write_text(leaf)
+        (tree / "common-core/sudo-policy.sh").unlink()
+    return tree
+
+
+def check_receipt(work: Path, row: Sequence[Sequence[Any]]) -> None:
+    case, expected = row
+    context = case[7]
     call = ("if require_sudo 'head with spaces' ''; then result=0; else result=$?; fi"
             if context == "conditional" else "require_sudo 'head with spaces' ''\nresult=$?")
     result = subprocess.run(["bash", "-c", WORKER.replace("@CALL@", call)],
@@ -119,6 +138,21 @@ def check_receipt(work: Path, scripts: Path, leaf: str, row: Sequence[Sequence[A
                     result.stderr.replace(str(work), "@WORK@"))
     actual = [result.returncode, result.stdout.replace(str(work), "@WORK@"), stderr]
     assert actual == expected, (case, actual, expected)
+
+
+def run_parallel(check: Callable[[Any], None], items: Sequence[Any]) -> None:
+    """Fails on the first failed case without waiting for the queued rest."""
+    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
+        try:
+            list(pool.map(check, items))
+        except BaseException:
+            pool.shutdown(cancel_futures=True)
+            raise
+
+
+def check_receipts(work: Path, scripts: Path, rows: Sequence[Sequence[Sequence[Any]]], real_euid: bool) -> None:
+    trees = {delegate: prepare_receipts(work, scripts, real_euid, delegate) for delegate in (0, 1)}
+    run_parallel(lambda row: check_receipt(trees[row[0][8]], row), rows)
 
 
 COLD_WORKER = r'''
@@ -369,17 +403,14 @@ def main() -> None:
     assert len(rows) == 904
     with tempfile.TemporaryDirectory(prefix="sudo-policy-") as directory:
         work = Path(directory)
-        leaf = populate(work, scripts)
-        for row in rows:
-            check_receipt(work, scripts, leaf, row)
+        check_receipts(work, scripts, rows, real_euid=False)
         euid = subprocess.run(["bash", "-c", 'printf %s "$EUID"'], capture_output=True,
                               text=True, check=True).stdout
         uid_class = "0" if euid == "0" else "1000"
         real_rows = [row for row in rows if row[0][1:5] == ["after", uid_class, 0, "return"]
                      and row[0][8] == 0]
         assert len(real_rows) == 24
-        for row in real_rows:
-            check_receipt(work, scripts, leaf, row, real_euid=True)
+        check_receipts(work / "real", scripts, real_rows, real_euid=True)
     cold = list(itertools.product(("common", "bootstrap"),
                                   ("complete", "missing", "wrong", "stale-wrong", "failed", "readonly-helper", "readonly-stale-wrong"),
                                   (0, 1), ("direct", "conditional")))
@@ -389,8 +420,7 @@ def main() -> None:
     cold += [("bootstrap", mode, strict, context) for mode in
              ("external-complete", "external-installed", "external-matched", "external-bare")
              for strict, context in itertools.product((0, 1), ("direct", "conditional"))]
-    for case in cold:
-        check_cold(scripts, case)
+    run_parallel(lambda case: check_cold(scripts, case), cold)
     check_protocol(scripts)
     for style, strict, context in itertools.product(("bare", "relative", "bare-unset-pwd"), (0, 1), ("direct", "conditional")):
         check_changed_directory(scripts, style, strict, context)
