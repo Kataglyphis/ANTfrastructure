@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+linux/jetson-webcam/README.md | avg-sentence | 20.3
+linux/jetson-webcam/README.md | long-share | 20.0
+linux/jetson-webcam/README.md | ids-per-k | 1.0
+linux/jetson-webcam/README.md | bold-per-k | 1.0

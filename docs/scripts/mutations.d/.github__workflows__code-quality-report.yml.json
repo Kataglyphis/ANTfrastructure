@@ -1,0 +1,34 @@
+[
+ {
+  "id": "hub-reuse.workflow-invokes-scanner",
+  "target": ".github/workflows/code-quality-report.yml",
+  "find": "            python3 \"${hub}/docs/scripts/verify_hub_reuse.py\" \\",
+  "replace": "            python3 \"${hub}/docs/scripts/verify_hub_reuse_missing.py\" \\",
+  "test": "bash linux/scripts/tests/test-code-quality-report-workflow.sh",
+  "why": "the reusable measurement workflow must execute the Hub reuse scanner rather than only write a report placeholder"
+ },
+ {
+  "id": "hub-reuse.missing-owned-scanner-fails",
+  "target": ".github/workflows/code-quality-report.yml",
+  "find": "              cat logs/code-quality/measurements/hub-reuse.txt >&2\n              exit 1",
+  "replace": "              cat logs/code-quality/measurements/hub-reuse.txt >&2\n              :",
+  "test": "bash linux/scripts/tests/test-code-quality-report-workflow.sh",
+  "why": "an owned caller with an old ANTfrastructure gitlink must fail instead of publishing a green upgrade notice"
+ },
+ {
+  "id": "quality-report.workflow-crash-passes",
+  "target": ".github/workflows/code-quality-report.yml",
+  "find": "            1) grep -q '^quality-report: verdict=regressed ' logs/code-quality/quality-report.txt ;;",
+  "replace": "            1) true ;;",
+  "test": "bash linux/scripts/tests/test-code-quality-report-workflow.sh -k grade",
+  "why": "a quality-report crash that exits 1 must fail the job, not pass as a regression"
+ },
+ {
+  "id": "python.static-quality-report-fetches-docs-theme",
+  "target": ".github/workflows/code-quality-report.yml",
+  "find": "          git -C \"${hub}\" submodule update --init --depth 1 -- third_party/DocumANTation || exit 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-code-quality-report-workflow.sh -k grade",
+  "why": "quality-report.sh counts ty diagnostics through python-static.sh, which resolves docs/conf.py's theme only from the fetched DocumANTation"
+ }
+]

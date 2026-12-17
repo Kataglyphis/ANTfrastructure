@@ -1,0 +1,170 @@
+[
+ {
+  "id": "compiler-llvm-tools.unique-plan-require-source-assert-1",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert head == SOURCE_REVISION, 'GNU_UNIQUE requires its exact reviewed source'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The require_source boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-require-source-assert-2",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert set(changes) == FIXTURE_CHANGES, 'Unreviewed changes after the compiler repair'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The require_source boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-require-source-assert-3",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "        assert (source / name).read_bytes() == expected, 'Reviewed compiler repair bytes differ: ' + name\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The require_source boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-fingerprint-assert-1",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert not relative.is_absolute() and '..' not in relative.parts, 'Input path escapes its source'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The fingerprint boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-reference-inputs-assert-1",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert previous['source_revision'] == REFERENCE_REVISION, 'GNU_UNIQUE requires the reviewed compiler6 baseline'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The reference_inputs boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-reference-inputs-assert-2",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert git(source, 'rev-parse', 'HEAD').decode().strip() == REFERENCE_REVISION, 'Compiler6 source head differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The reference_inputs boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-reference-inputs-assert-3",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert not git(source, 'status', '--porcelain').strip(), 'Compiler6 source is dirty'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The reference_inputs boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-reference-inputs-assert-4",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert report['source_revision'] == REFERENCE_REVISION, 'Compiler6 input report source differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The reference_inputs boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-reference-inputs-assert-5",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert unchanged and not (unchanged.keys() & changed.keys()), 'Compiler6 input groups overlap or are empty'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The reference_inputs boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-reference-inputs-assert-6",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert ADDED_INPUT not in inputs and not (source / ADDED_INPUT).exists(), 'New companion already appears in the baseline'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The reference_inputs boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-reference-inputs-assert-7",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "        assert fingerprint(source, name) == expected, 'Compiler6 input fingerprint differs: ' + name\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The reference_inputs boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-validate-changes-assert-1",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert set(differences) == INPUTS, 'Compiler inputs differ from the reviewed GNU_UNIQUE profile'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The validate_changes boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-validate-changes-assert-2",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert differences[ADDED_INPUT]['previous'] is None, 'New companion needs an explicit absent baseline'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The validate_changes boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-validate-changes-assert-3",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert all(value['previous'] is not None for name, value in differences.items() if name != ADDED_INPUT), 'Existing compiler input lost its baseline'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The validate_changes boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-expected-dockerfile-assert-1",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert text.count(anchor) == 1, 'Unrecognized compiler6 LLVM companion anchor'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The expected_dockerfile boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-hook-count-assert-1",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    assert matched > 0, 'GNU_UNIQUE source commit has no matching normal hook mutations'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The hook_count boundary must reject the corresponding independently controlled invalid input."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-hook-cap",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "    return min(16, matched)\n",
+  "replace": "    return matched\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "Normal hooks retain their existing sixteen-entry cap when more files match."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-source-revision",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "SOURCE_REVISION = 'a4741df72654abd91008f75ced01f57e7b4a1461'\n",
+  "replace": "SOURCE_REVISION = 'cccccccccccccccccccccccccccccccccccccccc'\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The compiler profile retains its independently reviewed source lineage."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-reference-revision",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "REFERENCE_REVISION = '652e5440c9cbbecee486ff86dab873b9ace967ec'\n",
+  "replace": "REFERENCE_REVISION = 'cccccccccccccccccccccccccccccccccccccccc'\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The compiler profile retains its independently reviewed source lineage."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-repair-revision",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "REPAIR_REVISION = '60ce0c91e8831fbf1e2886b887a75dafbf4c2910'\n",
+  "replace": "REPAIR_REVISION = 'cccccccccccccccccccccccccccccccccccccccc'\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The compiler profile retains its independently reviewed source lineage."
+ },
+ {
+  "id": "compiler-llvm-tools.unique-plan-required-mount",
+  "target": "linux/scripts/local-proof/compiler_unique_profile.py",
+  "find": "MOUNT = '    --mount=type=bind,source=' + ADDED_INPUT + ',target=/opt/scripts/toolchain/llvm-gnu-unique.sh,ro \\\\\\n'\n",
+  "replace": "MOUNT = ''\n",
+  "test": "bash linux/scripts/tests/test-compiler-unique-profile.sh",
+  "why": "The current Dockerfile comparison requires the real narrow LLVM companion mount."
+ }
+]

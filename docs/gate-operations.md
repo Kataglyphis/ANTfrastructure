@@ -282,7 +282,7 @@ list into a new caller. Slugs, suites and shellcheck runs go side by side; `PREF
 `MSYS=winsymlinks:nativestrict PREFLIGHT_PYTHON="uv run --no-project python" bash linux/scripts/preflight.sh`.
 
 Manifest sizes, per-prefix mutation counts and the hook's own slug list are pinned by
-`linux/scripts/tests/test-doc-numbers.sh`, which reads them out of `mutations.json` and the hook
+`linux/scripts/tests/test-doc-numbers.sh`, which reads them out of `mutations.d/` and the hook
 and fails on drift ([§ Doc numbers are derived](code-quality-tooling.md#doc-numbers-are-derived)). Wall-clock figures
 cannot be pinned: write them with the date they were measured, or leave the digit out.
 
@@ -399,7 +399,7 @@ already use supplies all four:
    the message. Asserting only the message is how these tests went hollow.
 3. **The clean counterpart it must accept** with rc 0, so the offending case is
    not passing for some unrelated reason.
-4. **A `mutations.json` entry that neuters the verdict**, proven to make the
+4. **A mutation recipe that neuters the verdict**, proven to make the
    suite fail.
 
 `tests/test-prevention-gates.sh` does this for `comment-size` (a 2-line block

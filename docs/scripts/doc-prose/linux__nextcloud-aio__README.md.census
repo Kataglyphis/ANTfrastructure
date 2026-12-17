@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+linux/nextcloud-aio/README.md | avg-sentence | 13.2
+linux/nextcloud-aio/README.md | long-share | 0.0
+linux/nextcloud-aio/README.md | ids-per-k | 0.0
+linux/nextcloud-aio/README.md | bold-per-k | 0.0

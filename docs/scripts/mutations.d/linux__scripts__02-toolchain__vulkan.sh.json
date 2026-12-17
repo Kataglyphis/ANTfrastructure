@@ -1,0 +1,338 @@
+[
+ {
+  "id": "vulkan.host-pkgconfig-half-excludes-the-target",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "    export VULKAN_HOST_PKG_CONFIG_LIBDIR=\"${host_pkgconfig}\"",
+  "replace": "    export VULKAN_HOST_PKG_CONFIG_LIBDIR=\"/usr/lib/${target_triplet}/pkgconfig:${host_pkgconfig}\"",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "the host SDK build searches this path; one target-triplet entry in it hands a host tool the foreign xcb module, whose LIBRARY_DIRS becomes an absolute find_library result that ld cannot skip -- the x86_64 vulkaninfo link then fails and takes the sdk stage with it"
+ },
+ {
+  "id": "vulkan.host-build-swaps-the-pkgconfig-path",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  export PKG_CONFIG_LIBDIR=\"${VULKAN_HOST_PKG_CONFIG_LIBDIR}\"",
+  "replace": "  export PKG_CONFIG_LIBDIR=\"${PKG_CONFIG_LIBDIR}\"",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "without the swap the host build keeps the cross search path it is sudo --preserve-env'd with, which is exactly the configuration that failed; the compilers were already saved and restored here and pkg-config was the one that was not"
+ },
+ {
+  "id": "vulkan.sdk-source-prune-wired",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "    _vulkan_prune_sdk_sources \"${target_dir}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "the prune is unreachable unless the cross install calls it, and without the call every foreign lane carries 4.09 GB of ./vulkansdk build tree from the SDK stage all the way into the runtime image"
+ },
+ {
+  "id": "vulkan.sdk-source-prune-guard",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  [ -d \"${target_dir}/source\" ] || return 0",
+  "replace": "  [ -d \"${target_dir}/source\" ] || true",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "a tree with no source/ must be a silent no-op; without the early return the helper logs a prune it did not do and rm -rf's a path that is not there, which under the caller's errexit is one bad rm away from killing the SDK stage"
+ },
+ {
+  "id": "vulkan.sdk-rest-wired",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  _vulkan_target_build_sdk_rest \"${arch_suffix}\" \"${archdir}\" \"${target_dir}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "the table is dead text unless _build_vulkan_targets walks it; without the call the foreign prefix falls back to the four TVM needs and every other SDK component silently stops being cross-built"
+ },
+ {
+  "id": "vulkan.sdk-rest-src-first-candidate",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "    [ -d \"${root}/${d}\" ] && { printf '%s' \"${root}/${d}\"; return 0; }",
+  "replace": "    [ -d \"${root}/${d}\" ] && { printf '%s' \"${root}/${d}\"; }",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "the candidates are ordered, and shaderc's real CMake project is the FIRST of them (shaderc/src) with the bare checkout name behind it; without the return every later candidate is appended too and the argv names a path that does not exist"
+ },
+ {
+  "id": "vulkan.sdk-rest-extra-args",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "      -DSPIRV_HEADERS_INSTALL_DIR=\"${archdir}\" \\\n      ${extra}",
+  "replace": "      -DSPIRV_HEADERS_INSTALL_DIR=\"${archdir}\"",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "the third column is the only place a row says what it needs -- VOLK_INSTALL=ON, SHADERC_ENABLE_INSTALL=ON, SPIRV_CROSS_CLI=ON; dropping it configures every component with defaults that install nothing"
+ },
+ {
+  "id": "vulkan.sdk-rest-missing-source-skips",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  [ -d \"${src}\" ] || { log \"${label}: source missing at ${src}; skipping\"; return 0; }",
+  "replace": "  [ -d \"${src}\" ] || log \"${label}: source missing at ${src}; skipping\"",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "./vulkansdk fetches a different subset per lane, so most rows have no source; without the early return each one is counted as attempted and cmake is configured against a path that is not there"
+ },
+ {
+  "id": "vulkan.spirv-tools-executables-built",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "        -DSPIRV_SKIP_EXECUTABLES=OFF \\",
+  "replace": "        -DSPIRV_SKIP_EXECUTABLES=ON \\",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "the spirv-* executables are what make the foreign-arch prefix a usable SDK rather than link fodder for TVM; skipping them ships libs with no tools, which is the state HT5's prune would then make permanent"
+ },
+ {
+  "id": "vulkan.cross-library-architecture",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "      -DCMAKE_LIBRARY_ARCHITECTURE=\"${_xbuild_triplet}\" \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "without it find_library never looks in /usr/lib/<triplet>, so the TARGET's X11, XCB, ZSTD and OpenGL read as 'NOT found' with the dev packages installed -- the 2026-09-05 gfxreconstruct failure"
+ },
+ {
+  "id": "vulkan.required-component-is-fatal",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "    die \"REQUIRED Vulkan cross-component(s) failed for ${arch_suffix}",
+  "replace": "    log \"REQUIRED Vulkan cross-component(s) failed for ${arch_suffix}",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "a lost loader/SPIRV-Tools/glslang/shaderc/Vulkan-Tools/ValidationLayers is a regression, not optionality; downgrading it to a log is how the prefix shipped 2 tools of 52 for months"
+ },
+ {
+  "id": "vulkan.dynamic-args-wired",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "    _vulkan_target_dynamic_args \"${label}\" \"${target_dir}\" \"${archdir}\" \"${triplet}\" dyn\n",
+  "replace": "    dyn=()\n",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "the path-shaped flags a static table cannot carry: without the call slang cross-builds its own generators and runs them (exit 127) and the caps viewer never finds the target Qt6"
+ },
+ {
+  "id": "vulkan.slang-generators-must-exist",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "      if [ -x \"${gen}/slang-embed\" ]; then",
+  "replace": "      if true; then",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "pointing SLANG_GENERATORS_PATH at a directory the host build never produced hands the cross configure a path with no generators in it, which fails later and further from the cause"
+ },
+ {
+  "id": "vulkan.host-list-checks-out-vk4",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  _vulkan_sdk_components_ref+=(vulkan-tools gfxreconstruct vcv slang vulkantools dxc cdl)",
+  "replace": "  _vulkan_sdk_components_ref+=(vulkan-tools gfxreconstruct vcv slang)",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "a name dropped here takes the CHECKOUT with it, so the row skips at the -d test and is never even counted as attempted -- exactly how riscv64 lost slang and how dxc/vulkantools/cdl went unnoticed for months"
+ },
+ {
+  "id": "vulkan.dxc-reads-the-vendor-cache",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "      [ -f \"${src}/cmake/caches/PredefinedParams.cmake\" ] \\\n        && _vk_dyn_ref+=(-C\"${src}/cmake/caches/PredefinedParams.cmake\")",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "most of DXC's option set does not exist until the vendor -C cache file is read; without it the configure takes defaults that build none of the dx* tools"
+ },
+ {
+  "id": "vulkan.dxc-uses-host-tblgen",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "        _vk_dyn_ref+=(-DLLVM_TABLEGEN=\"${gen}/llvm-tblgen\")\n        [ -x \"${gen}/clang-tblgen\" ] && _vk_dyn_ref+=(-DCLANG_TABLEGEN=\"${gen}/clang-tblgen\")",
+  "replace": "        :",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "an LLVM 3.7 fork cross-builds its own tblgens for the TARGET and then tries to run them: exit 127, the same Canadian cross llvm-cross.sh and slang already solve"
+ },
+ {
+  "id": "vulkan.vulkantools-gets-qt-and-the-loader",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "      _vk_dyn_ref+=(-DQT_HOST_PATH=/usr -DCMAKE_REQUIRE_FIND_PACKAGE_Qt6=TRUE)\n      _vk_dyn_ref+=(-DCMAKE_PREFIX_PATH=\"${archdir};/usr/lib/${triplet}\")\n      _vk_dyn_ref+=(-DVULKAN_LOADER_INSTALL_DIR=\"${archdir}\")\n      _vk_dyn_ref+=(-DVULKAN_UTILITY_LIBRARIES_INSTALL_DIR=\"${archdir}\")",
+  "replace": "      _vk_dyn_ref+=(-DVULKAN_UTILITY_LIBRARIES_INSTALL_DIR=\"${archdir}\")",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "vkconfig-gui is Qt6 and the layers resolve the loader by raw path; without both the component dies the same two ways the caps viewer did"
+ },
+ {
+  "id": "vulkan.vulkantools-qt-is-required",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "-DQT_HOST_PATH=/usr -DCMAKE_REQUIRE_FIND_PACKAGE_Qt6=TRUE",
+  "replace": "-DQT_HOST_PATH=/usr",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "upstream find_package(Qt6 QUIET) skips the whole configurator with a message() and exits 0, so the row counts as BUILT and the SDK ships without vkconfig -- a vacuous success no downstream check can see"
+ },
+ {
+  "id": "vulkan.dxc-vendored-spirv-tools-no-werror",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "-DHLSL_INCLUDE_TESTS=OFF -DSPIRV_WERROR=OFF -DLLVM_ENABLE_WERROR=OFF",
+  "replace": "-DHLSL_INCLUDE_TESTS=OFF",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "MEASURED 2026-09-09: without it the riscv64 cross-build dies at external/SPIRV-Tools/source/util/timer.h on GCC 16 -Warray-bounds promoted by -Werror, and the lane silently ships 23/24 -- the standalone SPIRV-Tools builder in the same file already carries the flag for the identical warning"
+ },
+ {
+  "id": "vulkan.dxc-nonsdk-prune-wired",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  _vulkan_target_prune_nonsdk_dxc \"${archdir}\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "the helper is unreachable unless _build_vulkan_targets calls it, and without the call both foreign prefixes keep the 1 278 LLVM 3.7 headers and 4 validator libs LunarG's own clean_nonsdk_files drops -- the VK7 asymmetry amd64 has never had"
+ },
+ {
+  "id": "vulkan.dxc-nonsdk-prune-runs-after-the-row-that-writes-them",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  _vulkan_target_build_sdk_rest \"${arch_suffix}\" \"${archdir}\" \"${target_dir}\" \"${target_triplet}\"\n  _vulkan_target_prune_nonsdk_dxc \"${archdir}\"",
+  "replace": "  _vulkan_target_prune_nonsdk_dxc \"${archdir}\"\n  _vulkan_target_build_sdk_rest \"${arch_suffix}\" \"${archdir}\" \"${target_dir}\" \"${target_triplet}\"",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "dxc is the LAST row of _VK_TARGET_COMPONENTS and the sole writer of all eight paths; a prune ahead of it deletes nothing and still logs and exits 0, which is the silent shape VK4 already paid for"
+ },
+ {
+  "id": "vulkan.dxc-nonsdk-prune-marker-guard",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  [ -f \"${archdir}/include/dxc/dxcapi.h\" ] || return 0",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "dxcapi.h is the vendor's own marker that a dxc install landed in THIS prefix; without it the helper rm -rf's include/llvm out of whatever directory it is handed, and /opt/llvm-target's include/llvm is 41 MB of real LLVM 23 headers that LLVMConfig.cmake and 1.3 GB of libLLVM*.a resolve through"
+ },
+ {
+  "id": "vulkan.dxc-nonsdk-prune-keeps-the-public-api",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  for rel in include/clang include/clang-c include/llvm include/llvm-c \\\n",
+  "replace": "  for rel in include/dxc include/clang include/clang-c include/llvm include/llvm-c \\\n",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "clean_nonsdk_files KEEPS include/dxc -- build_dxc installs dxcapi.h and WinAdapter.h there on purpose and amd64 ships them; over-pruning swaps the VK7 asymmetry for its mirror image and takes the only public DXC API header with it"
+ },
+ {
+  "id": "vulkan.glslang-shared-pass-exists",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "        -DBUILD_SHARED_LIBS=ON \\\n      || log \"glslang: shared pass failed; the prefix keeps the static half only\"",
+  "replace": "        -DBUILD_SHARED_LIBS=OFF \\\n      || log \"glslang: shared pass failed; the prefix keeps the static half only\"",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "VK6: without BUILD_SHARED_LIBS=ON the first pass is a duplicate of the second and libglslang.so/libSPIRV.so/libglslang-default-resource-limits.so never exist on the foreign arches -- 9 of the 13 files amd64 has and they do not"
+ },
+ {
+  "id": "vulkan.glslang-static-pass-lands-last",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "-DBUILD_SHARED_LIBS=OFF; then",
+  "replace": "-DBUILD_SHARED_LIBS=ON; then",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "the LAST install owns lib/cmake/glslang, so a shared-last order makes find_package(glslang) describe SHARED imported targets and silently changes what every consumer links -- the flags are exclusive, not additive"
+ },
+ {
+  "id": "vulkan.spirv-cross-emits-the-shared-c-api",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "-DSPIRV_CROSS_CLI=ON -DSPIRV_CROSS_ENABLE_TESTS=OFF -DSPIRV_CROSS_SHARED=ON",
+  "replace": "-DSPIRV_CROSS_CLI=ON -DSPIRV_CROSS_ENABLE_TESTS=OFF",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "VK6: SPIRV_CROSS_SHARED defaults OFF, so libspirv-cross-c-shared.so* and lib/pkgconfig/spirv-cross-c-shared.pc simply never install on the foreign arches"
+ },
+ {
+  "id": "vulkan.loader-wsi-on",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "        -DBUILD_WSI_XCB_SUPPORT=ON \\\n        -DBUILD_WSI_XLIB_SUPPORT=ON \\\n",
+  "replace": "        -DBUILD_WSI_XCB_SUPPORT=OFF \\\n        -DBUILD_WSI_XLIB_SUPPORT=OFF \\\n",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "CON41: the arm64/riscv64 loader was cross-built with WSI OFF, so it listed no X11 surface extension and every windowed Vulkan test aborted there while amd64's LunarG loader drove llvmpipe under xvfb-run"
+ },
+ {
+  "id": "vulkan.loader-wsi-exports-checked",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "      if [ -n \"${_wsi_missing}\" ]; then",
+  "replace": "      if false; then",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "CON41: a loader that configured and installed but exports no vkCreate{Xcb,Xlib,Wayland}SurfaceKHR must fail the REQUIRED verdict at build time, not ship and abort a consumer's windowed tests"
+ },
+ {
+  "id": "vulkan.loader-wsi-reads-every-symbol",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "    grep -qw -- \"${s}\" <<<\"${syms}\" || missing=\"${missing} ${s}\"",
+  "replace": "    grep -q -- \"vkCreate\" <<<\"${syms}\" || missing=\"${missing} ${s}\"",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "any vkCreate* export (vkCreateInstance is always there) must not stand in for the three surface entry points"
+ },
+ {
+  "id": "vulkan.shared-attempt-count",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  _vk_attempted=$((_vk_attempted + 1))",
+  "replace": "  _vk_attempted=$((_vk_attempted + 0))",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "Each attempted target component must retain its count, including glslang two-pass builds."
+ },
+ {
+  "id": "vulkan.shared-success-count",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  _vk_ok=$((_vk_ok + 1))",
+  "replace": "  _vk_ok=$((_vk_ok + 0))",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "Successful required and optional components must contribute to the final SDK verdict."
+ },
+ {
+  "id": "vulkan.shared-install-prefix",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "      -DCMAKE_INSTALL_PREFIX=\"$archdir\" \"$@\"",
+  "replace": "      -DCMAKE_INSTALL_PREFIX=/wrong \"$@\"",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "The shared component launcher must retain each target architecture install prefix and argument order."
+ },
+ {
+  "id": "vulkan.shared-build-failure",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "      -DCMAKE_INSTALL_PREFIX=\"$archdir\" \"$@\"",
+  "replace": "      -DCMAKE_INSTALL_PREFIX=\"$archdir\" \"$@\"; return 0",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "A failed component launcher must remain a failure for required-component verdicts."
+ },
+ {
+  "id": "lib.toolchain-downloads-vulkan-bootstrap-required",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/bootstrap-import.sh\" || return $?",
+  "replace": "source \"$(dirname \"${BASH_SOURCE[0]}\")/bootstrap-import.sh\"",
+  "test": "bash linux/scripts/tests/test-toolchain-download-loader.sh",
+  "why": "The source-only Vulkan module returns a failed bootstrap before loading downloads."
+ },
+ {
+  "id": "lib.guarded-link-vulkan-flags",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "path_symlink_missing \"/usr/include/${entry}\" \"${target_include_dir}/${entry}\" -s optional",
+  "replace": "path_symlink_missing \"/usr/include/${entry}\" \"${target_include_dir}/${entry}\" -sfn optional",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "Vulkan retains its failing ln -s behavior on a dangling destination"
+ },
+ {
+  "id": "lib.guarded-link-vulkan-required-export",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "path-helpers.sh exit core-paths-only path_symlink_missing",
+  "replace": "path-helpers.sh exit core-paths-only",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "copied old helpers and stale loaded guards cannot silently omit the required link function"
+ },
+ {
+  "id": "lib.guarded-link-vulkan-conditional-import",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "path-helpers.sh exit core-paths-only path_symlink_missing",
+  "replace": "path-helpers.sh return core-paths-only path_symlink_missing",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "conditional library imports cannot swallow a missing required companion or export"
+ },
+ {
+  "id": "lib.guarded-link-vulkan-dispatcher",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/bootstrap-import.sh\" || return $?",
+  "replace": "source \"$(dirname \"${BASH_SOURCE[0]}\")/bootstrap-import.sh\"",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "the source-only Vulkan caller propagates initializer failure under conditional import instead of swallowing a missing dispatcher"
+ },
+ {
+  "id": "lib.vulkan-component-pins-launcher",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "append_cmake_compiler_cache_pin cache_pin \"${launcher}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "the foreign-arch Vulkan components compiled 7768 objects uncached for 79 minutes per arch"
+ },
+ {
+  "id": "lib.vulkan-component-gates-pin",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "cmake_assert_compiler_cache_pin \"${build_dir}\" \"${launcher}\" || err",
+  "replace": "true || err",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "a Vulkan component whose launcher was replaced must stop the sdk stage"
+ },
+ {
+  "id": "lib.vulkan-exports-launcher-for-vulkansdk",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  export CMAKE_C_COMPILER_LAUNCHER=\"${launcher}\" CMAKE_CXX_COMPILER_LAUNCHER=\"${launcher}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-vulkan-target-decomposition.sh",
+  "why": "./vulkansdk's own cmake runs see no launcher unless the environment carries it"
+ },
+ {
+  "id": "vulkan.gcc-runtime-refuses-foreign-arch",
+  "target": "linux/scripts/02-toolchain/vulkan.sh",
+  "find": "  case \"$(elf_machine_name \"$(readlink -f \"$2\")\" 2>/dev/null || true)\" in *\"${want}\"*) return 0 ;; esac\n  return 1",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-vulkan-gcc-runtime-links.sh",
+  "why": "the sdk stage linked the host's x86-64 libstdc++ into /usr/lib/aarch64-linux-gnu until the ELF machine check refused it"
+ }
+]

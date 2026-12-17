@@ -1,0 +1,90 @@
+[
+ {
+  "id": "lib.cmake-build-vulkan-script-on-link",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "  project_env_source_vulkan\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-vulkan-env-active-link.sh",
+  "why": "a consumer lane that names --vulkan-setup-script re-pins the arch dir the entrypoint left on the link (CON48)"
+ },
+ {
+  "id": "lib.cmake-build-vulkan-default-must-exist",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "        && -f \"${CMAKE_BUILD_DEFAULT_VULKAN_SETUP_SCRIPT}\" ]]; then",
+  "replace": "        ]]; then",
+  "test": "bash linux/scripts/tests/test-lib-smoke.sh",
+  "why": "cmake_build_prepare_env sources VULKAN_SETUP_SCRIPT unconditionally once it is set, so adopting a caller default that is not on disk turns a missing SDK into a sourcing error much later; the -f test is what stops it"
+ },
+ {
+  "id": "lib.cmake-build-vulkan-flag-beats-env",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "  if [[ -n \"${version_arg}\" ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-lib-smoke.sh",
+  "why": "an explicit --vulkan-version must override the VULKAN_VERSION the image exported, or the flag silently does nothing on every image that presets one"
+ },
+ {
+  "id": "lib.cmake-build-skip-configure-optional-value",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "      if [[ $# -ge 2 && \"${2}\" != -* ]]; then",
+  "replace": "      if [[ $# -ge 2 ]]; then",
+  "test": "bash linux/scripts/tests/test-lib-smoke.sh",
+  "why": "--skip-configure takes an OPTIONAL value; without the -* guard it swallows the following flag as its value, so `--skip-configure --parallel 5` sets SKIP_CONFIGURE=--parallel and drops the job count"
+ },
+ {
+  "id": "lib.cmake-build-configure-args-reach-cmake",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "      cmake -B \"${BUILD_DIR}\" --preset \"${PRESET}\" ${CMAKE_BUILD_CONFIGURE_ARGS[@]+\"${CMAKE_BUILD_CONFIGURE_ARGS[@]}\"}",
+  "replace": "      cmake -B \"${BUILD_DIR}\" --preset \"${PRESET}\"",
+  "test": "bash linux/scripts/tests/test-lib-smoke.sh",
+  "why": "a parsed-but-not-forwarded --configure-arg is the exact shape of a knob that looks wired and changes nothing"
+ },
+ {
+  "id": "lib.cmake-build-configure-arg-accumulates",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "      CMAKE_BUILD_CONFIGURE_ARGS+=(\"$2\"); return 2 ;;",
+  "replace": "      CMAKE_BUILD_CONFIGURE_ARGS=(\"$2\"); return 2 ;;",
+  "test": "bash linux/scripts/tests/test-lib-smoke.sh",
+  "why": "the flag is REPEATABLE; overwriting keeps only the last -D and the consumer that needs two silently loses one"
+ },
+ {
+  "id": "lib.cmake-build-configure-args-reset-per-parse",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "  CMAKE_BUILD_CONFIGURE_ARGS=( ${CMAKE_BUILD_DEFAULT_CONFIGURE_ARGS[@]+\"${CMAKE_BUILD_DEFAULT_CONFIGURE_ARGS[@]}\"} )",
+  "replace": "  CMAKE_BUILD_CONFIGURE_ARGS=( ${CMAKE_BUILD_CONFIGURE_ARGS[@]+\"${CMAKE_BUILD_CONFIGURE_ARGS[@]}\"} ${CMAKE_BUILD_DEFAULT_CONFIGURE_ARGS[@]+\"${CMAKE_BUILD_DEFAULT_CONFIGURE_ARGS[@]}\"} )",
+  "test": "bash linux/scripts/tests/test-lib-smoke.sh",
+  "why": "two parses in one shell must not compound; a wrapper that parses twice would configure with flags it dropped"
+ },
+ {
+  "id": "lib.cmake-build-configure-arg-empty-is-fatal",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "      [[ -n \"${2:-}\" ]] || err \"--configure-arg expects a value (e.g. --configure-arg -DCMAKE_LINK_WHAT_YOU_USE=FALSE)\"",
+  "replace": "      [[ -n \"${2:-}\" ]] || true",
+  "test": "bash linux/scripts/tests/test-lib-smoke.sh",
+  "why": "an empty value reaches cmake as an empty argument, whose error names the source directory and not the caller"
+ },
+ {
+  "id": "linker-select.cmake-build-wired",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "  # Opt-in (KATAGLYPHIS_LINKER); unset leaves the image's linker in charge.\n  linker_select_env\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-linker-select.sh",
+  "why": "cmake_build_prepare_env is where every cmake-build.sh consumer gets the switch; dropped, KATAGLYPHIS_LINKER=mold builds with the default linker and says nothing"
+ },
+ {
+  "id": "lib.cmake-main-env-failure-stops",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "  cmake_build_prepare_env || return $?\n",
+  "replace": "  cmake_build_prepare_env\n",
+  "test": "bash linux/scripts/tests/test-lib-cmake-build.sh",
+  "why": "a rejected linker or cache setting must stop the build, not configure it with the image defaults"
+ },
+ {
+  "id": "sccache.cmake-build-report-propagates",
+  "target": "linux/scripts/lib/cmake-build.sh",
+  "find": "  if ! cmake_build_report_cache && [ \"${_build_rc}\" -eq 0 ]; then _build_rc=1; fi",
+  "replace": "  cmake_build_report_cache || true",
+  "test": "bash linux/scripts/tests/test-lib-cmake-build.sh",
+  "why": "cmake_build_main's job-end report must fail a green build that lost cache entries"
+ }
+]

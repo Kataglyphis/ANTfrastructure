@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.arm64-acceptance-workflow-image",
+  "target": ".github/workflows/windows-arm64.yml",
+  "find": "          checkout: 'false'\n          submodules: 'false'\n          image-arm64: ${{ steps.image.outputs.ref }}",
+  "replace": "          checkout: 'false'\n          submodules: 'false'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.Arm64AcceptanceWiring.Tests.ps1 -ResultFile logs/code-quality/arm64-acceptance-wiring-mutation.json",
+  "why": "the pull and export actions must consume the same selected candidate image"
+ },
+ {
+  "id": "lib.arm64-acceptance-workflow-gate",
+  "target": ".github/workflows/windows-arm64.yml",
+  "find": "-Gate { & ./Test-Arm64Bundle.ps1 -ZipPath ./bundle.zip }",
+  "replace": "-Gate { }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.Arm64AcceptanceWiring.Tests.ps1 -ResultFile logs/code-quality/arm64-acceptance-wiring-mutation.json",
+  "why": "an empty callback must not replace the actual device gate and its default assertion floor"
+ },
+ {
+  "find": "retention-days: ${{ github.event_name == 'workflow_dispatch' && 14 || 2 }}",
+  "replace": "retention-days: 14",
+  "test": "python3 linux/scripts/tests/artifact_retention_tests.py RetentionTests.test_the_arm64_bundle_lives_long_enough_only_for_a_manual_candidate",
+  "target": ".github/workflows/windows-arm64.yml",
+  "id": "windows-lane.arm64-bundle-retention-by-trigger",
+  "why": "the daily device replay re-uploads a ~2 GB bundle that only its own gate job reads"
+ }
+]

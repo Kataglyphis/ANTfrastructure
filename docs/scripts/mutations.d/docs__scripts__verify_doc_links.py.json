@@ -1,0 +1,162 @@
+[
+ {
+  "id": "doc-links.code-pointers",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "    n_pointers = check_code_pointers(docs, findings)\n",
+  "replace": "    n_pointers = 0  # code pointers unchecked\n",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "286 docs/ pointers live in CODE; without this pass a moved page or renamed heading leaves them dangling and nothing notices (6 were on 2026-09-03)"
+ },
+ {
+  "id": "doc-links.consumer-linked-targets-kept",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "    n_consumer = check_consumer_targets(findings)\n",
+  "replace": "    n_consumer = 0  # consumer-linked targets unchecked\n",
+  "test": "bash linux/scripts/tests/test-consumer-doc-links.sh",
+  "why": "a hub rename broke the doc-link lint of every consumer that linked the page; without this pass the hub never notices"
+ },
+ {
+  "id": "doc-links.consumer-gitlink-skip",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "                and (REPO_ROOT / rel).is_file()]  # a nested submodule is a gitlink: a directory\n",
+  "replace": "                ]\n",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "a submodule below a consumer's top level is a gitlink in git ls-files; reading it as a file crashed the gate on DocumANTation (2026-10-19)"
+ },
+ {
+  "id": "doc-links.local-section-ref-unchecked",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "            if m.group(\"sec\") in have:\n                continue",
+  "replace": "            if True:\n                continue",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "a bare (\u00a7 1a) pointing at no section must be caught, not merely counted"
+ },
+ {
+  "id": "doc-links.git-free-floor",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "        return _static_ignores(paths)\n    asked = {line.strip() for line in proc.stdout.splitlines() if line.strip()}",
+  "replace": "        return set()\n    asked = {line.strip() for line in proc.stdout.splitlines() if line.strip()}",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "without git the gate must skip the same paths, or it lints model output and kills its own mutation entries"
+ },
+ {
+  "id": "doc-links.tracked-output-floor",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "    return asked | _static_ignores(paths)",
+  "replace": "    return asked",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "git check-ignore never reports a TRACKED file and .gitignore re-admits dated run dirs, so trusting git alone puts 66 model-output files back in the scan -- which is how 28280c43 turned the gate red"
+ },
+ {
+  "id": "doc-links.header-scope",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "HEADER_LINES = 10",
+  "replace": "HEADER_LINES = 0",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "the header rule is scoped to a leading comment block ON PURPOSE -- a zero window finds nothing, so the whole check goes inert while its allow file still reads as 45 reviewed rows, which is exactly the cover an allowlist must never become"
+ },
+ {
+  "id": "doc-links.header-anchor-exempt",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "                if m.group(2):\n                    continue",
+  "replace": "                if False:\n                    continue",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "an anchored pointer is the shape the house rule ASKS for; counting it as bare reports every compliant header and makes the gate's advice contradict itself"
+ },
+ {
+  "id": "doc-links.header-section-ref-exempt",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "            if SECTION_SIGN in line:\n                continue",
+  "replace": "            if False:\n                continue",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "`page.md \u00a7 Heading` already says which section it means and check_section_refs already validates it; reporting it as bare demands a second spelling of a reference the gate can already follow"
+ },
+ {
+  "id": "doc-links.header-stale-row",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "    for key in sorted(frozen - set(found)):",
+  "replace": "    for key in sorted(set()):",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "without the stale half the freeze is one-way: a row whose pointer gained an anchor, or whose file was deleted, sits there forever reading as a reviewed exception for something that no longer exists"
+ },
+ {
+  "id": "doc-links.header-suffix-scope",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "        if f.suffix not in HEADER_SUFFIXES:\n            continue",
+  "replace": "        if False:\n            continue",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "the house header convention is a .sh/.py comment-block rule; applying it to every scanned file (Makefile fragments, YAML, patches) reports first-10-line prose that was never promised an anchor"
+ },
+ {
+  "id": "doc-links.header-open-backlog",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "UNFREEZABLE_PAGES = (\"refactoring-backlog.md\",)",
+  "replace": "UNFREEZABLE_PAGES = ()",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "an OPEN backlog entry is archived the day it closes, so a header pointer at refactoring-backlog.md is built to rot and freezing it only hides that -- which is exactly what the nine group-(b) rows did before this wave re-pointed every one of them. Neutering the tuple lets a frozen row cover the shape again and the gate reports the tree clean"
+ },
+ {
+  "id": "doc-links.root-argument-is-the-tree",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "        REPO_ROOT = Path(gate_scope.resolve_root(args.root, str(HUB_ROOT)))",
+  "replace": "        REPO_ROOT = HUB_ROOT",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "the argument is the only thing that puts a consumer's tree in front of this gate; ignoring it grades ANTfrastructure -- which is clean and frozen -- and reports that verdict as the consumer's, which is a green run over a tree nobody looked at"
+ },
+ {
+  "id": "doc-links.link-roots-follow-root",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "        LINK_ROOTS = REPO_ROOT / LINK_ROOTS.name\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "a consumer's doc-link-roots.allow would never be read, so a pandoc source's root-relative link fails the gate though the build finds it (DocumANTation, CON119)"
+ },
+ {
+  "id": "doc-links.link-roots-scoped-by-glob",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "        if fnmatch.fnmatchcase(doc.rel, glob) and (base / target).exists():\n",
+  "replace": "        if (base / target).exists():\n",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "a root declared for the pandoc sources would also excuse a README link that GitHub cannot resolve"
+ },
+ {
+  "id": "doc-links.link-roots-stale",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "        if label not in used:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "a row no link needs is cover for the next broken link from those pages"
+ },
+ {
+  "id": "doc-links.numbered-mention-passes",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "            if num and num.group(1) in NUMBERED_HEADING.findall(other.body):\n                continue",
+  "replace": "            if False:\n                continue",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "a section number with prose after it was read as one heading name, and three consumer backlogs failed on a plain mention in one day"
+ },
+ {
+  "id": "doc-links.numbered-mention-number-checked",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "num.group(1) in NUMBERED_HEADING.findall(other.body)",
+  "replace": "num.group(1)",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "the number must name a numbered section of the page, or any digit after the sign makes a reference pass"
+ },
+ {
+  "id": "doc-links.consumer-hint-names-stub-rule",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "(leave a stub at the old path: docs/writing-docs.md#moving-or-deleting-a-page)",
+  "replace": "(keep it)",
+  "test": "bash linux/scripts/tests/test-doc-moves.sh",
+  "why": "a vanished consumer target is fixed by a stub in the agreed shape; the finding must say where that shape is written"
+ },
+ {
+  "id": "doc-links.backlog-is-a-site-page",
+  "target": "docs/scripts/verify_doc_links.py",
+  "find": "\"CHANGELOG.md\", \"BACKLOG.md\")",
+  "replace": "\"CHANGELOG.md\")",
+  "test": "bash linux/scripts/tests/test-doc-links.sh",
+  "why": "the docs site renders BACKLOG.md and refuses its dead anchors; a source gate that skips it let five moved-section links through to a failed publish"
+ }
+]

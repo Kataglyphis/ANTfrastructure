@@ -1,0 +1,130 @@
+[
+ {
+  "id": "lib.webgpu-media-completed-delivery",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "product = runtime.completed_product(prefix, receipt, phase)",
+  "replace": "product = runtime.delivery.current_product(receipt, phase)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "Pending wheel repairs must stop the media replay."
+ },
+ {
+  "id": "lib.webgpu-media-selected-wheel",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "wheel = selected_wheel(prefix, pool, phase, args.source_ref)",
+  "replace": "wheel = next(pool.glob(\"*.whl\"))",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "Preparation must use the completed receipt rather than select an arbitrary collected wheel."
+ },
+ {
+  "id": "lib.webgpu-media-native-phase",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "for phase in (\"native\", \"gil\", \"free-threaded\"):",
+  "replace": "for phase in (\"gil\", \"free-threaded\"):",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "Native registration must execute beside both Python products."
+ },
+ {
+  "id": "lib.webgpu-media-ft-phase",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "for phase in (\"native\", \"gil\", \"free-threaded\"):",
+  "replace": "for phase in (\"native\", \"gil\"):",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "A successful GIL product cannot substitute for free-threaded execution."
+ },
+ {
+  "id": "lib.webgpu-media-ft-interpreter",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "else (args.ft_python, args.ft_wheels))",
+  "replace": "else (args.gil_python, args.ft_wheels))",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "The FT phase must use its selected FT interpreter."
+ },
+ {
+  "id": "lib.webgpu-media-offline-default",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "if not args.allow_network:",
+  "replace": "if args.allow_network:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "Only explicit network opt-in may permit fetching the pinned dependency."
+ },
+ {
+  "id": "lib.webgpu-media-numpy-pin",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "f\"numpy=={args.numpy_version}\", str(wheel)",
+  "replace": "\"numpy\", str(wheel)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "Dependency preparation must retain the caller-supplied exact NumPy pin."
+ },
+ {
+  "id": "lib.webgpu-media-raw-child",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "    result.check_returncode()",
+  "replace": "    pass",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "A failed child must retain its raw failure instead of accepting stdout."
+ },
+ {
+  "id": "lib.webgpu-media-phase-verdict",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "if result.get(\"phase\") != phase:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "A zero-status child with another phase cannot publish a passed proof."
+ },
+ {
+  "id": "lib.webgpu-media-raw-status",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "return error.returncode if error.returncode > 0 else 128 - error.returncode",
+  "replace": "return 1",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "The CLI must retain the failing child status."
+ },
+ {
+  "id": "lib.webgpu-media-timeout-output",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "        save_streams(log, error)",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "Timed-out children must preserve their partial stdout and stderr after reaping."
+ },
+ {
+  "id": "lib.webgpu-media-fresh-evidence",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "args.work_dir.mkdir(mode=0o700)",
+  "replace": "args.work_dir.mkdir(mode=0o700, exist_ok=True)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "Existing evidence must never be reused or overwritten."
+ },
+ {
+  "id": "lib.webgpu-media-pool-boundary",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "    wheel.relative_to(pool.resolve(strict=True))",
+  "replace": "    pool.resolve(strict=True)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "A wheel symlink cannot redirect installation outside its selected collection."
+ },
+ {
+  "id": "lib.webgpu-media-timeout-bound",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "if args.timeout <= 0:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "The driver refuses an unbounded child timeout before starting work."
+ },
+ {
+  "id": "lib.webgpu-media-no-dependencies",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "\"--no-deps\", \"--only-binary=:all:\"",
+  "replace": "\"--only-binary=:all:\"",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "Installation must not resolve and fetch a substitute ORT or unpinned dependency graph."
+ },
+ {
+  "id": "lib.webgpu-media-isolated-child",
+  "target": "linux/scripts/03-media/runtime/ort_webgpu_media.py",
+  "find": "str(python), \"-I\", str(Path(runtime.__file__).resolve())",
+  "replace": "str(python), str(Path(runtime.__file__).resolve())",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-media.sh",
+  "why": "Factory execution must isolate Python environment and user-site overrides."
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.media-runtime-foreign-directml",
+  "target": "windows/scripts/modules/WindowsMediaRuntime.Common.psm1",
+  "find": "Where-Object { $_.Name -eq 'DirectML.dll' }",
+  "replace": "Where-Object { $_.Name -eq 'never-directml.dll' }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only WindowsMediaRuntime.Common.Tests.ps1 -ResultFile logs/code-quality/media-runtime-directml.json",
+  "why": "a GStreamer root must not supply DirectML.dll; only the chain install may stage its redist bytes"
+ }
+]

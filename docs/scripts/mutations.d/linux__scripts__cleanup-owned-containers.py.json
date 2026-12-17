@@ -1,0 +1,18 @@
+[
+ {
+  "id": "host.owned-receipt-verdict",
+  "target": "linux/scripts/cleanup-owned-containers.py",
+  "find": "\"stopped-or-absent\" if status == 0 else \"failed\"",
+  "replace": "\"stopped-or-absent\"",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A failed cleanup must leave a failed receipt."
+ },
+ {
+  "id": "host.owned-receipt-no-replace",
+  "target": "linux/scripts/cleanup-owned-containers.py",
+  "find": "args.output.open(\"x\", encoding=\"utf-8\")",
+  "replace": "args.output.open(\"w\", encoding=\"utf-8\")",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Existing cleanup evidence must refuse before another container command."
+ }
+]

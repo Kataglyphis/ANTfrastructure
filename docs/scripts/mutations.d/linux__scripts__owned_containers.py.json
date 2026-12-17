@@ -1,0 +1,98 @@
+[
+ {
+  "id": "host.proof-owned-cleanup",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "f\"label={self.label}={self.run_id}\"",
+  "replace": "\"status=exited\"",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Only the unique run label may select containers for cleanup; a name collision must preserve foreign containers."
+ },
+ {
+  "id": "host.owned-id-check",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "if not re.fullmatch(r\"[0-9a-f]{64}\", value):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Reject short or path-like IDs before any container mutation."
+ },
+ {
+  "id": "host.owned-run-token",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "if not re.fullmatch(r\"[0-9a-f]{32}\", self.run_id):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A nonempty fresh-run token is required before engine queries."
+ },
+ {
+  "id": "host.owned-label-check",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "if not re.fullmatch(r\"org\\.kataglyphis\\.[a-z0-9.-]+\", self.label):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Reject empty or selector-like ownership labels before engine calls."
+ },
+ {
+  "id": "host.owned-inspect-owner",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "if record.get(\"Id\") != cid or not isinstance(labels, dict) or labels.get(self.label) != self.run_id:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "An engine selector alone cannot authorize removing a mismatched inspected container."
+ },
+ {
+  "id": "host.owned-cid-binding",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "if expected not in owned and expected in self.ids(owned=False):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A saved foreign CID must refuse cleanup before touching any container."
+ },
+ {
+  "id": "host.owned-settled-check",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "if not self.settled(cid, retain=retain):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A successful stop command cannot prove the retained payload actually stopped."
+ },
+ {
+  "id": "host.owned-final-inventory",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "if remaining - owned or (remaining and not retain):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A late owned container must fail the final cleanup inventory."
+ },
+ {
+  "id": "host.owned-stopped-facts",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "return state.get(\"Running\") is False and type(state.get(\"Pid\")) is int and state[\"Pid\"] == 0 and state.get(\"Status\") in (\"created\", \"exited\")",
+  "replace": "return state.get(\"Running\") is False",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Running=false alone is insufficient without PID0 and a stopped status."
+ },
+ {
+  "id": "host.owned-retain-filesystem",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "command = [\"stop\", \"--time\", \"10\"] if retain else [\"rm\", \"--force\"]",
+  "replace": "command = [\"rm\", \"--force\"]",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Retained failed proof containers must keep their stopped filesystem."
+ },
+ {
+  "id": "host.owned-raw-status",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "status = status or result.returncode",
+  "replace": "status = status or 0",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Preserve the first raw engine failure even when final inventory also fails."
+ },
+ {
+  "id": "host.owned-state-object",
+  "target": "linux/scripts/owned_containers.py",
+  "find": "if not isinstance(state, dict):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A missing inspected state must fail before mutating the container, and cannot escape as successful cleanup."
+ }
+]

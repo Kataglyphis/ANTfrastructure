@@ -1,0 +1,130 @@
+[
+ {
+  "id": "lib.webgpu-build-proof-typed-mode",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "if entries != [f\"{name}:{kind}={value}\"]:",
+  "replace": "if not entries:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "Missing, duplicate, mistyped or disabled entries cannot bind a selected native mode."
+ },
+ {
+  "id": "lib.webgpu-build-proof-all-flags",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "\"onnxruntime_USE_EP_API_ADAPTERS\",",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "The adapter flag belongs to the mode proof independently of the WebGPU enable flag."
+ },
+ {
+  "id": "lib.webgpu-build-proof-elf-products",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "if header != b\"\\x7fELF\":",
+  "replace": "if False and header != b\"\\x7fELF\":",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "Text or empty products cannot become valid native or Python build receipts."
+ },
+ {
+  "id": "lib.webgpu-build-proof-prefix-boundary",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "relative = library.relative_to(prefix.resolve())",
+  "replace": "relative = Path(library.name)",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "A symlink to a foreign core must not bind that file to this prefix."
+ },
+ {
+  "id": "lib.webgpu-build-proof-native-hash",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "return {\"kind\": \"native-core\", \"path\": relative.as_posix(), \"sha256\": digest}",
+  "replace": "return {\"kind\": \"native-core\", \"path\": relative.as_posix(), \"sha256\": \"0\" * 64}",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "The core digest must describe its actual bytes."
+ },
+ {
+  "id": "lib.webgpu-build-proof-python-hash",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "\"member\": entry.filename, \"sha256\": digest}]",
+  "replace": "\"member\": entry.filename, \"sha256\": \"0\" * 64}]",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "Native core hashes cannot stand in for separately linked Python extensions."
+ },
+ {
+  "id": "lib.webgpu-build-proof-unique-wheel",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "if len(wheels) != 1:",
+  "replace": "if len(wheels) == 0:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "Ambiguous staged ORT wheels cannot select an arbitrary product."
+ },
+ {
+  "id": "lib.webgpu-build-proof-unique-extension",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "if len(entries) != 1:",
+  "replace": "if len(entries) == 0:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "Duplicate wheel members cannot choose arbitrary extension bytes."
+ },
+ {
+  "id": "lib.webgpu-build-proof-wheel-abi",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "if free_threaded != (phase == \"free-threaded\"):",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "A GIL wheel cannot be recorded as the FT linker product or the reverse."
+ },
+ {
+  "id": "lib.webgpu-build-proof-explicit-no-wheel",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "if phase != \"gil\" or wheels:",
+  "replace": "if phase != \"gil\":",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "An explicit no-wheel build cannot silently discard a staged Python product."
+ },
+ {
+  "id": "lib.webgpu-build-proof-ft-source",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "previous.get(\"source\") != source",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "FT must extend the same source revision and ref as the native/GIL build."
+ },
+ {
+  "id": "lib.webgpu-build-proof-ft-mode",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "phases[\"gil\"].get(\"configured_flags\") != flags",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "FT must not silently change the GIL WebGPU selection."
+ },
+ {
+  "id": "lib.webgpu-build-proof-ft-once",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "set(phases) != {\"gil\"}",
+  "replace": "\"gil\" not in phases",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "A repeated FT phase cannot overwrite an earlier bound product."
+ },
+ {
+  "id": "lib.webgpu-build-proof-retained-gil-bytes",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "if phases[\"gil\"].get(\"products\") != expected_products:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "Native/GIL products must retain the bytes recorded before FT reconfiguration."
+ },
+ {
+  "id": "lib.webgpu-build-proof-source-identity",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "not re.fullmatch(r\"[a-f0-9]{40}\", args.source_revision)",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "A short or malformed Git identity cannot become a source receipt."
+ },
+ {
+  "id": "lib.webgpu-build-proof-native-product-required",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/ort-webgpu-build-proof.py",
+  "find": "products.insert(0, native_product(args.prefix))",
+  "replace": "pass",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-build-proof.sh",
+  "why": "A GIL build receipt also binds the separately shipped native core."
+ }
+]

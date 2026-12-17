@@ -1,0 +1,226 @@
+[
+ {
+  "id": "uv-chain-ort.torch-census-copy-dest",
+  "target": "linux/Dockerfile.torch",
+  "find": "linux/scripts/03-media/runtime/ort-venv-census.py /opt/scripts/03-media/final/ort-venv-census.py",
+  "replace": "linux/scripts/03-media/runtime/ort-venv-census.py /opt/scripts/03-media/ort-venv-census.py",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "the image the store is declared in must ship the census where its own python_uv.sh looks; elsewhere every in-image sync fails on a missing census"
+ },
+ {
+  "id": "wheels-source.export-stage-source",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY --link --from=wheels-source /opt/wheels /opt/wheels",
+  "replace": "COPY --link --from=torch /opt/wheels /opt/wheels",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "wheels-export must copy the one stage the torch RUN mounts in image mode"
+ },
+ {
+  "id": "wheels-source.torch-run-stamp",
+  "target": "linux/Dockerfile.torch",
+  "find": "    echo \"[torch-run] start epoch=$(date -u +%s) arch=${TARGETARCH}\"; \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "the torch RUN's start stamp is how a lane log splits the wait before the RUN from the work in it"
+ },
+ {
+  "id": "hailo.cap-parity",
+  "target": "linux/Dockerfile.torch",
+  "find": "        SCCACHE_CACHE_SIZE=48G CCACHE_MAXSIZE=48G \\",
+  "replace": "        CCACHE_MAXSIZE=48G \\",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "without base's cap the Hailo RUN's sccache server runs at compiler-cache.sh's default, and a smaller one trims the shared mount"
+ },
+ {
+  "id": "hailo.dockerfile-default",
+  "target": "linux/Dockerfile.torch",
+  "find": "ARG HAILO_NESTED_CACHE=carry",
+  "replace": "ARG HAILO_NESTED_CACHE=off",
+  "test": "bash linux/scripts/tests/test-hailo-build.sh",
+  "why": "the chain's default is the Dockerfile ARG; it must be the library's default"
+ },
+ {
+  "id": "wheels-source.ft-wrapper-ships-store",
+  "target": "linux/Dockerfile.torch",
+  "find": "# Late, so a new twin re-keys no venv or Hailo layer; no GIL path reads them: docs/consumer-image-contract.md#the-free-threaded-wheels\nCOPY --link --from=wheels-source /opt/wheels-free-threaded /opt/wheels-free-threaded\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": ":latest would ship no twin at all"
+ },
+ {
+  "id": "uv-chain-ort.ft-torch-env",
+  "target": "linux/Dockerfile.torch",
+  "find": "ENV PYTHON_WHEELS_FREE_THREADED=/opt/wheels-free-threaded\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-uv-chain-ort.sh",
+  "why": "without the advertisement the reconcile never finds the twins the image ships"
+ },
+ {
+  "id": "lib.dartdoc-python-image-copies-requirements",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY linux/scripts/lib/dartdoc-guides.requirements.txt /opt/scripts/packaging/dartdoc-guides.requirements.txt\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "the torch RUN reads the pin from the copied file; without it the install fails the image build"
+ },
+ {
+  "id": "lib.dartdoc-python-image-copy-before-run",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY linux/scripts/lib/dartdoc-guides.requirements.txt /opt/scripts/packaging/dartdoc-guides.requirements.txt\nCOPY --chmod=755 linux/scripts/06-packaging/package-image-wiring.sh /opt/scripts/packaging/package-image-wiring.sh\nCOPY --chmod=755 linux/scripts/01-core/wheelhouse-manifest.sh /opt/scripts/core/wheelhouse-manifest.sh\nCOPY --chmod=755 linux/scripts/01-core/native-gcc-system-paths.sh /opt/scripts/core/native-gcc-system-paths.sh\n\n# The only channel for media's optional wheels; libtvm*.so does not follow: docs/linux-cross-builds.md#tvm-cross-wheels-what-must-not-be-simplified-away\nLABEL kataglyphis.step=torch-venv\nRUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=bind,from=wheels-source,source=/opt/wheels,target=/opt/wheels,rw \\\n    set -euo pipefail; \\\n    echo \"[torch-run] start epoch=$(date -u +%s) arch=${TARGETARCH}\"; \\\n    export UV_LOCK_TIMEOUT=14400 UV_HTTP_TIMEOUT=1200 PIP_DEFAULT_TIMEOUT=1200; \\\n    rm -rf /root/.cache/uv/git-v0/locks/ 2>/dev/null || true; \\\n    bash /opt/scripts/packaging/setup-torch-venv.sh\n",
+  "replace": "COPY --chmod=755 linux/scripts/06-packaging/package-image-wiring.sh /opt/scripts/packaging/package-image-wiring.sh\nCOPY --chmod=755 linux/scripts/01-core/wheelhouse-manifest.sh /opt/scripts/core/wheelhouse-manifest.sh\nCOPY --chmod=755 linux/scripts/01-core/native-gcc-system-paths.sh /opt/scripts/core/native-gcc-system-paths.sh\n\n# The only channel for media's optional wheels; libtvm*.so does not follow: docs/linux-cross-builds.md#tvm-cross-wheels-what-must-not-be-simplified-away\nLABEL kataglyphis.step=torch-venv\nRUN --mount=type=secret,id=asset_mirror,required=false --mount=type=cache,target=/var/cache/apt,sharing=locked,id=apt-cache-${TARGETARCH} \\\n    --mount=type=cache,target=/var/lib/apt,sharing=locked,id=apt-lib-${TARGETARCH} \\\n    --mount=type=cache,target=/root/.cache/uv,id=uv-cache-${TARGETARCH} \\\n    --mount=type=bind,from=wheels-source,source=/opt/wheels,target=/opt/wheels,rw \\\n    set -euo pipefail; \\\n    echo \"[torch-run] start epoch=$(date -u +%s) arch=${TARGETARCH}\"; \\\n    export UV_LOCK_TIMEOUT=14400 UV_HTTP_TIMEOUT=1200 PIP_DEFAULT_TIMEOUT=1200; \\\n    rm -rf /root/.cache/uv/git-v0/locks/ 2>/dev/null || true; \\\n    bash /opt/scripts/packaging/setup-torch-venv.sh\nCOPY linux/scripts/lib/dartdoc-guides.requirements.txt /opt/scripts/packaging/dartdoc-guides.requirements.txt\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a COPY below the torch RUN arrives after setup-torch-venv.sh read the file, so the install fails the image build"
+ },
+ {
+  "id": "probe.venv-ty-dockerfile-invocation",
+  "target": "linux/Dockerfile.torch",
+  "find": "      amd64) bash /tmp/venv-probe-ty/check.sh /opt/venv /opt/scripts/packaging/venv-version-probe.py /tmp/venv-probe-ty/tool-pins.env && \\",
+  "replace": "      amd64) true && \\",
+  "test": "bash linux/scripts/tests/test-venv-probe-types.sh",
+  "why": "the built x64 venv must actually run the pinned type gate against its copied probe"
+ },
+ {
+  "id": "probe.venv-ty-loader-mount",
+  "target": "linux/Dockerfile.torch",
+  "find": "source=linux/scripts/01-core/load-ty-tool.sh,target=/tmp/venv-probe-ty/load-ty-tool.sh,ro",
+  "replace": "source=linux/scripts/01-core/load-versions-env.sh,target=/tmp/venv-probe-ty/load-ty-tool.sh,ro",
+  "test": "bash linux/scripts/tests/test-venv-probe-types.sh",
+  "why": "the image build must mount the shared pinned ty loader beside the checker"
+ },
+ {
+  "id": "lib.torch-bootstrap-copy",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY --chmod=755 linux/scripts/01-core/module-bootstrap.sh linux/scripts/01-core/logging.sh",
+  "replace": "COPY --chmod=755 linux/scripts/01-core/logging.sh",
+  "test": "bash linux/scripts/tests/test-media-platform-bootstrap.sh",
+  "why": "Torch must ship the bootstrap companion its venv gate sources before requiring the ELF walker"
+ },
+ {
+  "id": "lib.apt-cleanup-docker-companion-copy",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY --chmod=755 linux/scripts/06-packaging/package-image-wiring.sh /opt/scripts/packaging/package-image-wiring.sh",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-apt-list-cleanup.sh",
+  "why": "the required helper must be refreshed before the image executes Torch setup"
+ },
+ {
+  "id": "lib.wheelhouse-docker-copy",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY --chmod=755 linux/scripts/01-core/wheelhouse-manifest.sh /opt/scripts/core/wheelhouse-manifest.sh",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-wheelhouse-manifest.sh",
+  "why": "Torch stage carries the minimal shared byte-manifest owner before execution"
+ },
+ {
+  "id": "lib.native-gcc-env-torch-copy",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY --chmod=755 linux/scripts/01-core/native-gcc-system-paths.sh /opt/scripts/core/native-gcc-system-paths.sh",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-native-gcc-env.sh",
+  "why": "both consumer stages carry the shared runtime profile dependency before execution"
+ },
+ {
+  "id": "lib.toolchain-downloads-torch-bootstrap",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY --chmod=755 linux/scripts/02-toolchain/vulkan.sh linux/scripts/02-toolchain/bootstrap.sh linux/scripts/02-toolchain/bootstrap-import.sh linux/scripts/02-toolchain/vulkan-install.sh /usr/local/bin/",
+  "replace": "COPY --chmod=755 linux/scripts/02-toolchain/vulkan.sh linux/scripts/02-toolchain/bootstrap-import.sh linux/scripts/02-toolchain/vulkan-install.sh /usr/local/bin/",
+  "test": "bash linux/scripts/tests/test-toolchain-download-loader.sh",
+  "why": "The copied Vulkan runtime entry requires the canonical bootstrap beside it."
+ },
+ {
+  "id": "lib.toolchain-downloads-torch-install-library",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY --chmod=755 linux/scripts/02-toolchain/vulkan.sh linux/scripts/02-toolchain/bootstrap.sh linux/scripts/02-toolchain/bootstrap-import.sh linux/scripts/02-toolchain/vulkan-install.sh /usr/local/bin/",
+  "replace": "COPY --chmod=755 linux/scripts/02-toolchain/vulkan.sh linux/scripts/02-toolchain/bootstrap.sh linux/scripts/02-toolchain/bootstrap-import.sh /usr/local/bin/",
+  "test": "bash linux/scripts/tests/test-toolchain-download-loader.sh",
+  "why": "The real copied Vulkan entry must source its sibling provisioning declarations without executing them."
+ },
+ {
+  "id": "lib.guarded-link-torch-fresh-core",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY --chmod=755 linux/scripts/01-core/ /opt/scripts/core/",
+  "replace": "COPY --chmod=755 linux/scripts/01-core/platform.sh /opt/scripts/core/platform.sh",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "the fresh loose Vulkan bundle cannot depend on an inherited older path helper API"
+ },
+ {
+  "id": "lib.guarded-link-torch-initializer-copy",
+  "target": "linux/Dockerfile.torch",
+  "find": "linux/scripts/02-toolchain/bootstrap-import.sh ",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-guarded-links.sh",
+  "why": "the loose Vulkan runtime bundle includes its adjacent initializer rather than relying on inherited files elsewhere"
+ },
+ {
+  "id": "lib.sudo-policy-torch-whole-core",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY --chmod=755 linux/scripts/01-core/ /opt/scripts/core/\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-sudo-policy-closures.sh",
+  "why": "Existing whole-core copies carry the new companion without widening any build closure."
+ },
+ {
+  "id": "probe.ft-deps-runtime-lock",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY linux/scripts/06-packaging/free-threaded-probe-deps.json /opt/scripts/packaging/free-threaded-probe-deps.json",
+  "replace": "COPY linux/scripts/06-packaging/free-threaded-probe-deps.json /opt/scripts/packaging/unused.json",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "The installed helper needs its exact lock companion."
+ },
+ {
+  "id": "probe.ft-deps-runtime-builder",
+  "target": "linux/Dockerfile.torch",
+  "find": "TARGETARCH=\"${TARGETARCH}\" bash /opt/scripts/packaging/build-free-threaded-probe-deps.sh",
+  "replace": "TARGETARCH=\"${TARGETARCH}\" true",
+  "test": "bash linux/scripts/tests/test-free-threaded-probe-deps.sh",
+  "why": "The runtime layer must actually build the offline pool."
+ },
+ {
+  "id": "lib.full-preflight-ft-run-drain",
+  "target": "linux/Dockerfile.torch",
+  "find": "    TARGETARCH=\"${TARGETARCH}\" bash /opt/scripts/packaging/build-free-threaded-probe-deps.sh; \\\n    bash /opt/scripts/core/sccache-s3-level.sh drain\n",
+  "replace": "    TARGETARCH=\"${TARGETARCH}\" bash /opt/scripts/packaging/build-free-threaded-probe-deps.sh; \\\n    true\n",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "A RUN mounting sccache ends in the canonical drain and carries its library. Source/fixture contracts do not prove actual GPU/image acceptance."
+ },
+ {
+  "id": "lib.full-preflight-ft-drain-library",
+  "target": "linux/Dockerfile.torch",
+  "find": "    --mount=type=bind,source=linux/scripts/01-core/sccache-s3-level.sh,target=/opt/scripts/core/sccache-s3-level.sh,ro \\\n    set -euo pipefail; \\\n    TARGETARCH=\"${TARGETARCH}\" bash /opt/scripts/packaging/build-free-threaded-probe-deps.sh;",
+  "replace": "    set -euo pipefail; \\\n    TARGETARCH=\"${TARGETARCH}\" bash /opt/scripts/packaging/build-free-threaded-probe-deps.sh;",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "The FT compiler RUN retains the narrow canonical drain mount. Source/fixture contracts do not prove actual GPU/image acceptance."
+ },
+ {
+  "id": "smoke.ft-probe-library-shipped",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY --chmod=755 linux/scripts/03-media/free-threaded-wheels.sh /opt/scripts/03-media/free-threaded-wheels.sh\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-probe-inputs.sh -k ft_probe_inputs",
+  "why": "the free-threaded store probe sources this library inside the shipped image"
+ },
+ {
+  "id": "smoke.ft-probe-table-shipped",
+  "target": "linux/Dockerfile.torch",
+  "find": "COPY linux/scripts/03-media/free-threaded-twins.txt /opt/scripts/03-media/free-threaded-twins.txt\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-probe-inputs.sh -k ft_probe_inputs",
+  "why": "the sourced library reads its twin table beside itself"
+ },
+ {
+  "id": "packaging.runtime-image-drops-sccache-log",
+  "target": "linux/Dockerfile.torch",
+  "find": "    rm -f /tmp/sccache.log; \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "a build's root-owned /tmp/sccache.log shipped in :latest-rocm, and uid 1001's sccache server could not open it (CON187)"
+ },
+ {
+  "id": "hailo.wrapper-mem-divisor-dockerfile",
+  "target": "linux/Dockerfile.torch",
+  "find": "        BUILD_MEM_DIVISOR=\"${BUILD_MEM_DIVISOR}\" \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
+  "why": "a divisor the hailort RUN does not pass on sizes nothing"
+ }
+]

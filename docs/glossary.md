@@ -172,6 +172,8 @@ does not show where its inputs came from.
 - Local workflow receipt: written by a local stage build, export, cleanup or transfer once it has
   checked its own result. A stopped receipt follows a unit that ended and was cleaned up. See
   [local-proof-workflows.md](local-proof-workflows.md).
+- Proof receipt: a signed record that the owner's host passed a set of gates on one git tree; it
+  lets a matching pull request skip CI work. See [proof-receipts.md](proof-receipts.md).
 - Frozen test receipt: in a script suite, a saved copy of a helper's original output that a
   refactored helper must reproduce byte for byte.
 

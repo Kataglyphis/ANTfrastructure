@@ -399,7 +399,7 @@ Three things about the gate are load-bearing:
   verifies.
 - **Coverage floors, not just "0 failures".** `-MinPassed` / `-MaxSkipped` (driver:
   `-SmokeMinPassed` / `-SmokeMaxSkipped`, defaults 178 / 3; the GPU lane raises the effective floor
-  to 198 unless overridden) make "nothing ran" a distinct failure, **exit 3 = INSUFFICIENT
+  to 201 unless overridden) make "nothing ran" a distinct failure, **exit 3 = INSUFFICIENT
   COVERAGE**. The verdict used to read only `$summary.Failed`, so a run where every section skipped
   printed "All smoke tests passed!" and exited 0. These defaults describe the **amd64** lane; never
   re-tune them to accommodate arm64, which has its OWN floor column and driver defaults (76/20,

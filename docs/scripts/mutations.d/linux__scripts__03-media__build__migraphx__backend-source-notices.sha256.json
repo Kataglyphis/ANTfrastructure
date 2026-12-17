@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.mgx-pybind-notice-original-policy",
+  "target": "linux/scripts/03-media/build/migraphx/backend-source-notices.sha256",
+  "find": "83965b843b98f670d3a85bd041ed4b372c8ec50d7b4a5995a83ac697ba675dcb  pybind11/LICENSE",
+  "replace": "03965b843b98f670d3a85bd041ed4b372c8ec50d7b4a5995a83ac697ba675dcb  pybind11/LICENSE",
+  "test": "python3 linux/scripts/tests/migraphx_backend_build_tests.py MigraphxBackendInstallTests",
+  "why": "Original pybind11 notice staging binds selected Python version,unique regular original bytes and configured CMake origin before provenance;fixture and source proofs do not complete binary licence review or image/GPU acceptance."
+ }
+]

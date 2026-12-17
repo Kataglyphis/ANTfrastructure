@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.pe-icon-tools-bootstrap",
+  "target": "linux/scripts/lib/pe-icon-tools.sh",
+  "find": "source \"$(dirname \"${BASH_SOURCE[0]}\")/log-bootstrap.sh\" || return $?",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-lib-modules.sh",
+  "why": "The shared PE tool module must import the common logging bootstrap."
+ }
+]

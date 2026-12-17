@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sdist-compiler.lane-ci-unshimmed",
+  "target": "windows/scripts/python/Invoke-PythonCiBuild.ps1",
+  "find": "Invoke-WithClangClSdist -BuiltOutput $syncOut -SitePackages (Join-Path $envPath 'Lib\\site-packages') -LogInfo $script:UvLogInfo -Script {",
+  "replace": "& {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only TorchApp.SdistCompiler.Tests.ps1 -ResultFile logs/code-quality/sdist-compiler-mutation.json",
+  "why": "a test leg would build sdists with the VS compiler"
+ }
+]

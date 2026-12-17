@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.ort-plugin-native-existing-suite-reuse",
+  "target": "shared/native/tests/ort_plugin_eps_test.cpp",
+  "find": "        existing_device_reuse(bundle);",
+  "replace": "        static_cast<void>(&existing_device_reuse);",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "The independent external-case counter rejects a compile-valid omitted fixture group."
+ },
+ {
+  "id": "lib.ort-plugin-native-existing-suite-errors",
+  "target": "shared/native/tests/ort_plugin_eps_test.cpp",
+  "find": "        existing_device_failures(bundle);",
+  "replace": "        static_cast<void>(&existing_device_failures);",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "The independent external-case counter rejects a compile-valid omitted fixture group."
+ },
+ {
+  "id": "lib.ort-plugin-native-existing-suite-paths",
+  "target": "shared/native/tests/ort_plugin_eps_test.cpp",
+  "find": "        existing_device_paths(root, bundle);",
+  "replace": "        static_cast<void>(&existing_device_paths);",
+  "test": "bash linux/scripts/tests/test-ort-plugin-native.sh",
+  "why": "The independent external-case counter rejects a compile-valid omitted fixture group."
+ }
+]

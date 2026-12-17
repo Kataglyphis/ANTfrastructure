@@ -1,0 +1,114 @@
+[
+ {
+  "id": "packaging.ort-profile-reject-transfer-only",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "and not event[\"args\"][\"op_name\"].strip().casefold().startswith(\"memcpy\")",
+  "replace": "and True",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "a GPU memory-transfer event must not prove model computation ran on the GPU"
+ },
+ {
+  "id": "packaging.ort-profile-require-operator",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "and isinstance(event[\"args\"].get(\"op_name\"), str)\n        and event[\"args\"][\"op_name\"].strip()\n        and not event[\"args\"][\"op_name\"].strip().casefold().startswith(\"memcpy\")",
+  "replace": "and True",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "provider events without an identified model operator cannot prove accelerated inference"
+ },
+ {
+  "id": "packaging.ort-profile-cpu-accelerator-name",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "\"xnnpack\": \"XnnpackExecutionProvider\",",
+  "replace": "\"xnnpack\": \"CPUExecutionProvider\",",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py -k test_cpu_accelerators_need_their_own_operators",
+  "why": "a session that fell back to the CPU provider must not prove XNNPACK ran"
+ },
+ {
+  "id": "packaging.ort-profile-migraphx-plugin-name",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "\"migraphx\": \"MIGraphX\",",
+  "replace": "\"migraphx\": \"MIGraphXExecutionProvider\",",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "a profile proves the registered plugin by its own name; the removed in-tree provider's name must not pass"
+ },
+ {
+  "id": "packaging.ort-profile-repeat-count",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "if len(runs) < minimum:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "one profiled inference cannot establish repeated GPU execution"
+ },
+ {
+  "id": "packaging.ort-profile-each-run",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "if not any(",
+  "replace": "if False and not any(",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "every repeated inference must contain a requested-provider model operator"
+ },
+ {
+  "id": "packaging.ort-profile-sequential-runs",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "if previous[0] != current[0] or previous[2] > current[1]:",
+  "replace": "if False:",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "repeated model runs must be non-overlapping and belong to one process"
+ },
+ {
+  "id": "packaging.ort-profile-repeat-enforced",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "if args.min_runs is not None:\n            require_profiled_runs(",
+  "replace": "if False:\n            require_profiled_runs(",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "the optional repeat contract must actually run when requested"
+ },
+ {
+  "id": "lib.proof-native-runtime-plugin-provider",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "    \"migraphx-plugin\": \"MIGraphX\",\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-source-ci.sh",
+  "why": "the plugin profile uses its real provider name independently of the legacy built-in name"
+ },
+ {
+  "id": "packaging.ort-profile-webgpu-name",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "\"webgpu\": \"WebGpuExecutionProvider\",",
+  "replace": "\"webgpu\": \"CPUExecutionProvider\",",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "a WebGPU build that fell back to the CPU must not prove WebGPU ran"
+ },
+ {
+  "id": "packaging.ort-profile-jsep-name",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "\"jsep\": \"JsExecutionProvider\",",
+  "replace": "\"jsep\": \"WebGpuExecutionProvider\",",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "the JSEP build's provider is JsExecutionProvider; the WebGPU EP's name proves another build"
+ },
+ {
+  "id": "packaging.ort-profile-placement-count",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "counts[provider] += int(nodes)",
+  "replace": "counts[provider] += 1",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "a placement line names how many nodes went to the provider; one line is not one node"
+ },
+ {
+  "id": "packaging.ort-profile-placements-mode",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "            counts = placement_counts(events)\n",
+  "replace": "            pass\n",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "--placements reads a browser's log lines, which hold no profile events"
+ },
+ {
+  "id": "packaging.ort-profile-shares",
+  "target": "shared/python/verify_ort_profile.py",
+  "find": "{provider: nodes / total for provider",
+  "replace": "{provider: nodes for provider",
+  "test": "python3 shared/python/tests/test_verify_ort_profile.py",
+  "why": "a share is a fraction of all counted nodes"
+ }
+]

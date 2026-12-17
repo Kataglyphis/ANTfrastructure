@@ -1,0 +1,114 @@
+[
+ {
+  "id": "lib.mgx-rocmlir-api-header-version",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "static_assert(MLIR_MIGRAPHX_DIALECT_API_VERSION == ROCMLIR_REQUIRED_API_VERSION);",
+  "replace": "static_assert(true);",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_incompatible_header_api_fails_actual_compilation",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-register-dialects",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "  mlirRegisterRocMLIRDialects(registry);\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_real_compiled_program_observes_registration_namespace_and_pipeline",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-register-passes",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "  mlirRegisterRocMLIRPasses();\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_real_compiled_program_observes_registration_namespace_and_pipeline",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-registry-guard",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "if (registry.ptr == nullptr)",
+  "replace": "if (false)",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_runtime_invalid_context_dialect_namespace_and_pipeline_refuse",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-context-guard",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "if (mlirContextIsNull(context))",
+  "replace": "if (false)",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_runtime_invalid_context_dialect_namespace_and_pipeline_refuse",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-context-threading",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "mlirContextCreateWithRegistry(registry, false)",
+  "replace": "mlirContextCreateWithRegistry(registry, true)",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_real_compiled_program_observes_registration_namespace_and_pipeline",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-dialect-guard",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "bool valid = !mlirDialectIsNull(dialect);",
+  "replace": "bool valid = true;",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_runtime_invalid_context_dialect_namespace_and_pipeline_refuse",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-namespace",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "std::string_view(name.data, 8) == \"migraphx\"",
+  "replace": "std::string_view(name.data, 8) != \"migraphx\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_real_compiled_program_observes_registration_namespace_and_pipeline",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-namespace-length",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "name.length == 8",
+  "replace": "true",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_runtime_invalid_context_dialect_namespace_and_pipeline_refuse",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-pipeline-registration",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "      mlirMIGraphXAddHighLevelPipeline(manager);\n",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_real_compiled_program_observes_registration_namespace_and_pipeline",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-pipeline-chunks",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "->append(text.data, static_cast<std::size_t>(text.length))",
+  "replace": "->assign(text.data, static_cast<std::size_t>(text.length))",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_real_compiled_program_observes_registration_namespace_and_pipeline",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-pipeline-state",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "if (!valid || pipeline.find(\"migraphx-to-tosa\") == std::string::npos)",
+  "replace": "if (!valid)",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_runtime_invalid_context_dialect_namespace_and_pipeline_refuse",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-output-flush",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": " << std::flush",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_program_output_failure_remains_fatal",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-output-status",
+  "target": "linux/scripts/03-media/build/migraphx/rocmlir-host-consumer/main.cpp",
+  "find": "return std::cout ? 0 : 4;",
+  "replace": "return 0;",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_program_output_failure_remains_fatal",
+  "why": "The compiled production probe must observe C API state and chunked pipeline output; fixture linkage is not genuine vendor or GPU proof."
+ }
+]

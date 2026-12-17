@@ -1,0 +1,170 @@
+[
+ {
+  "id": "package.cargo-native-helper.success",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "finished[0].get(\"success\") is not True",
+  "replace": "finished[0].get(\"success\") is None",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "A failed Cargo build cannot identify delivered artifacts."
+ },
+ {
+  "id": "package.cargo-native-helper.single-build",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "len(finished) != 1",
+  "replace": "not finished",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "Repeated build completion records are refused."
+ },
+ {
+  "id": "package.cargo-native-helper.final-build",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "result[-1] != finished[0]",
+  "replace": "finished[0] != finished[0]",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "The successful build completion is the final record."
+ },
+ {
+  "id": "package.cargo-native-helper.single-record",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "if len(rows) != 1:",
+  "replace": "if not rows:",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "Duplicate module or build-script records never silently choose the first."
+ },
+ {
+  "id": "package.cargo-native-helper.exact-package",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "r.get(\"package_id\") == package",
+  "replace": "r.get(\"package_id\") is not None",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "Only the explicitly selected helper package may supply the worker."
+ },
+ {
+  "id": "package.cargo-native-helper.module-not-test",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "row.get(\"profile\", {}).get(\"test\") is not False",
+  "replace": "row.get(\"profile\", {}).get(\"test\") is None",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "Test executables cannot identify packaged native artifacts."
+ },
+ {
+  "id": "package.cargo-native-helper.duplicate-env",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "len(values) != len(pairs)",
+  "replace": "len(values) > len(pairs)",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "Repeated helper environment keys are ambiguous and refused."
+ },
+ {
+  "id": "package.cargo-native-helper.env-schema",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "all(isinstance(v, str) for v in p)",
+  "replace": "bool(p)",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "Cargo helper environment values are strings before use."
+ },
+ {
+  "id": "package.cargo-native-helper.basename",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9_.+-]*\", name) or name in (\".\", \"..\"):",
+  "replace": "if name is None:",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "The helper name remains a single safe basename."
+ },
+ {
+  "id": "package.cargo-native-helper.canonical-out",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "if not out.is_absolute() or out.resolve(strict=True) != out:",
+  "replace": "if out.is_absolute() and out.resolve(strict=True) != out:",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "OUT_DIR remains absolute and canonical."
+ },
+ {
+  "id": "package.cargo-native-helper.exact-path",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "values.get(path_env) != str(helper)",
+  "replace": "values.get(path_env) is None",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "The full helper path equals the selected OUT_DIR and basename."
+ },
+ {
+  "id": "package.cargo-native-helper.no-source-links",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "metadata = path.lstat()",
+  "replace": "metadata = path.stat()",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "A linked native module or helper cannot redirect staging."
+ },
+ {
+  "id": "package.cargo-native-helper.nonempty",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "metadata.st_size < 64",
+  "replace": "metadata.st_size < 0",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "Empty native sources fail before header processing or destination writes."
+ },
+ {
+  "id": "package.cargo-native-helper.executable",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "if executable and not metadata.st_mode & 0o111:",
+  "replace": "if executable and not metadata.st_mode & 0o111 and False:",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "The staged native worker must be executable."
+ },
+ {
+  "id": "package.cargo-native-helper.target",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "elf_target(header) != (2, 1, machine)",
+  "replace": "elf_target(header) not in ((2, 1, machine), (2, 1, 183))",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "Selected module and helper both match the requested target."
+ },
+ {
+  "id": "package.cargo-native-helper.elf-type",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "not in (2, 3):",
+  "replace": "not in (1, 2, 3):",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "A relocatable object header is not a native executable or shared module."
+ },
+ {
+  "id": "package.cargo-native-helper.destination",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "if not stat.S_ISDIR(destination.lstat().st_mode) or destination.resolve(strict=True) != destination:",
+  "replace": "if not destination.is_dir():",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "A linked output directory cannot redirect the published companion."
+ },
+ {
+  "id": "package.cargo-native-helper.copy-hash",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "file_sha(str(temporary)) != expected",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "Copied bytes must retain the selected worker digest."
+ },
+ {
+  "id": "package.cargo-native-helper.source-hash",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "file_sha(str(helper)) != expected",
+  "replace": "False",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "A changed worker source cannot produce a passed copy."
+ },
+ {
+  "id": "package.cargo-native-helper.no-replace",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "os.link(temporary, destination / helper.name)",
+  "replace": "os.replace(temporary, destination / helper.name)",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "Publishing never replaces an existing output file."
+ },
+ {
+  "id": "package.cargo-native-helper.temp-cleanup",
+  "target": "linux/scripts/06-packaging/stage-cargo-native-helper.py",
+  "find": "temporary.unlink(missing_ok=True)",
+  "replace": "temporary.exists()",
+  "test": "bash linux/scripts/tests/test-cargo-native-helper.sh",
+  "why": "Failed copies and publications leave no staging temporary file."
+ }
+]

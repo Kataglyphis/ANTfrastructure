@@ -1,0 +1,34 @@
+[
+ {
+  "id": "handoff.reuse-closure-skips-nothing",
+  "target": "linux/scripts/runtime-build-key.py",
+  "find": "_SKIP_DIRS = frozenset({\"__pycache__\"})",
+  "replace": "_SKIP_DIRS = frozenset()",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a test run's __pycache__ is outside the build context and must not change the key"
+ },
+ {
+  "id": "handoff.reuse-closure-follows-from",
+  "target": "linux/scripts/runtime-build-key.py",
+  "find": "if fields.get(\"type\", \"bind\") != \"bind\" or \"from\" in fields:",
+  "replace": "if fields.get(\"type\", \"bind\") != \"bind\":",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a bind from another stage reads no context file"
+ },
+ {
+  "id": "handoff.reuse-closure-misses-copy",
+  "target": "linux/scripts/runtime-build-key.py",
+  "find": "        found.extend(_copy_sources(line))",
+  "replace": "        pass",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a COPYed script must be in the key, or editing it would not rebuild the child"
+ },
+ {
+  "id": "handoff.reuse-closure-keeps-pyc",
+  "target": "linux/scripts/runtime-build-key.py",
+  "find": "_SKIP_SUFFIXES = (\".pyc\",)",
+  "replace": "_SKIP_SUFFIXES = (\".never\",)",
+  "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
+  "why": "a .pyc is outside the build context and must not change the key"
+ }
+]

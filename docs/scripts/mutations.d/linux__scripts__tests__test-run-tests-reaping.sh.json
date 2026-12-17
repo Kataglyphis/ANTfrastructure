@@ -1,0 +1,28 @@
+[
+ {
+  "id": "ordered-jobs.bounded-runner-join",
+  "target": "linux/scripts/tests/test-run-tests-reaping.sh",
+  "find": "  return 1\n}\n_require_join() {",
+  "replace": "  return 0\n}\n_require_join() {",
+  "test": "bash linux/scripts/tests/test-run-tests-reaping.sh",
+  "why": "a stuck runner must fail the suite after its process group is killed, not silently pass"
+ },
+ {
+  "id": "ordered-jobs.publication-barrier-required",
+  "target": "linux/scripts/tests/test-run-tests-reaping.sh",
+  "find": "      builtin printf ready > \"$REAP_FIXTURE_ROOT/publication.ready\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-run-tests-reaping.sh",
+  "timeout": 90,
+  "why": "Owned scheduler lifecycle must preserve signal policy and fail closed after supervisor or cleanup failures."
+ },
+ {
+  "id": "ordered-jobs.reaping-suite-kills-runner-sessions",
+  "target": "linux/scripts/tests/test-run-tests-reaping.sh",
+  "find": "  t_kill_sessions \"${_SESSIONS[@]}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-run-tests-reaping.sh",
+  "timeout": 90,
+  "why": "a fixture runner whose reaping is broken orphaned its suite's group under PID 1 for a day; the suite must reap every session it started"
+ }
+]

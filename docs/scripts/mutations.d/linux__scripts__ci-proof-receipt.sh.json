@@ -1,0 +1,50 @@
+[
+ {
+  "id": "linux-lane.proof-receipt-owner-actor",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "    [ \"${who}\" = \"${OWNER}\" ] || _refuse",
+  "replace": "    [ -n \"${who}\" ] || _refuse",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "Renovate, a bot or a collaborator must never skip a job, receipt or not"
+ },
+ {
+  "id": "linux-lane.proof-receipt-fork",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "  [ \"${HEAD_REPO:-}\" = \"${REPOSITORY:-}\" ] || _refuse",
+  "replace": "  true || _refuse",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a fork's pull request runs in full"
+ },
+ {
+  "id": "linux-lane.proof-receipt-main",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "  [ \"${BASE_REF:-}\" = develop ] || _refuse",
+  "replace": "  true || _refuse",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "promotion to main is never skipped"
+ },
+ {
+  "id": "linux-lane.proof-receipt-event",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "  [ \"${EVENT_NAME:-}\" = pull_request ] || _refuse",
+  "replace": "  true || _refuse",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a push or the nightly run is never skipped"
+ },
+ {
+  "id": "linux-lane.proof-receipt-workflow-change",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "  [ -z \"${touched}\" ] || _refuse",
+  "replace": "  true || _refuse",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a change to a workflow or action can break the job's own setup, which no local run proves"
+ },
+ {
+  "id": "linux-lane.proof-receipt-base-verifier",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "git show 'HEAD^1:linux/scripts/proof_receipt.py'",
+  "replace": "git show 'HEAD:linux/scripts/proof_receipt.py'",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "a pull request could loosen its own verifier and wave itself through"
+ }
+]

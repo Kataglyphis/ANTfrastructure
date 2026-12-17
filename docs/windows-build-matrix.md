@@ -603,11 +603,9 @@ going, step 2) and runs from admin shells only; Stevedore's `docker.exe` stays t
 tool. Run with `--isolation process` for the host's full CPU count (Hyper-V isolation is capped at
 2 CPUs): § Running the Image.
 
-The full native Windows test runner also builds `CrashDump.Native.Tests.ps1`'s
-real x64 MSVC fixture. Run it with installed MSVC and a working Visual Studio
-CMake generator. A host with only Stevedore may default to NMake, reject the
-fixture's `-A x64` and lack `cl.exe`; that local run remains failed. The
-Windows x64 CI runner provides the compiler environment.
+The full Windows test runner also builds and crashes the fixture of `CrashDump.Native.Tests.ps1`, inside the
+local `bk-windows-toolchain` image. Build that image first. A GitHub runner has no such image and skips the test
+with a notice.
 
 **Provisioning a FRESH machine?** Follow the ordered checklist in
 [Fresh Windows Host Bring-Up](windows-host-setup.md): it sequences everything on this page

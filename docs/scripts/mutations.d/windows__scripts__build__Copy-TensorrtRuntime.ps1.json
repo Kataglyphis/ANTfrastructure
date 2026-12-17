@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.trt-runtime-arm64-to-bundle",
+  "target": "windows/scripts/build/Copy-TensorrtRuntime.ps1",
+  "find": "$shipRoot = if ($TargetArch -eq 'arm64') { $BundleDestination } else { Join-Path $Destination 'current' }",
+  "replace": "$shipRoot = Join-Path $Destination 'current'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "the arm64 image would carry ~900 MB of TensorRT DLLs no x64 process can load, a second copy of the bundle's"
+ },
+ {
+  "id": "lib.trt-runtime-image-keeps-notice",
+  "target": "windows/scripts/build/Copy-TensorrtRuntime.ps1",
+  "find": "$licenseDirs = @(@((Join-Path $shipRoot 'licenses'), (Join-Path $Destination 'current\\licenses')) | Select-Object -Unique)",
+  "replace": "$licenseDirs = @(Join-Path $shipRoot 'licenses')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
+  "why": "the arm64 image's TENSORRT_ROOT would be empty, and the -ExpectGpu smoke gate would read TensorRT as never staged"
+ }
+]

@@ -353,5 +353,57 @@ _section_refusals() {
   t_assert_contains "${OUT}" "Skipping it would make the inventory lie"
 }
 
-t_sections _section_grading _section_namesake _section_root _section_declared _section_shared _section_shapes _section_dangling _section_doc_links _section_refusals -- "$@"
+# _token_bin: a fake gh reporting GH_SCOPES, and a git whose clone fails echoing its URL as git would.
+_token_bin() {
+  local b="${_work}/token-bin"
+  mkdir -p "${b}"
+  cat > "${b}/gh" <<'GH'
+#!/bin/sh
+echo "HTTP/2.0 200 OK"
+[ "${GH_SCOPES}" = fine-grained ] || printf 'X-Oauth-Scopes: %s\n' "${GH_SCOPES}"
+printf '\n{"login":"Kataglyphis"}\n'
+GH
+  printf '#!/bin/sh\n[ "$1" != clone ] || { echo "fatal: could not read from $7" >&2; exit 128; }\nexec %s "$@"\n' \
+    "$(command -v git)" > "${b}/git"
+  chmod +x "${b}/gh" "${b}/git"
+  printf '%s' "${b}"
+}
+
+# _token_run <scopes> [extra args...]: an online run with GHCR_TOKEN set; consumer-a is cloned from github.com.
+_token_run() {
+  local scopes="$1" b
+  shift
+  b="$(_token_bin)"
+  sed 's#"clone_url": "unused", "ref": "main", "self": false#"clone_url": "https://github.com/Kataglyphis/consumer-a.git", "ref": "main", "self": false#' \
+    "${_inv}" > "${_work}/online.json"
+  OUT="$(PATH="${b}:${PATH}" GHCR_TOKEN=s3cret-fixture GH_SCOPES="${scopes}" \
+    "${PY}" "${GATE}" --inventory "${_work}/online.json" --hub-root "${_h}" --local "hub-self=${_h}" "$@" 2>&1)"
+  rc=$?
+}
+
+_section_token() {
+  t_case "a classic GHCR_TOKEN without the repo scope fails before any clone"
+  _token_run 'read:packages, write:packages'
+  t_assert_eq "1" "${rc}" "without repo the owned list and the clones see public repos only; output was: ${OUT}"
+  t_assert_contains "${OUT}" "GHCR_TOKEN lacks the repo scope"
+  t_assert_eq "" "$(printf '%s' "${OUT}" | grep -F 'cloning' || true)" "the scope check runs before the first clone"
+
+  t_case "a failed clone names GHCR_TOKEN and its read access, and never prints the token"
+  _token_run 'repo, write:packages'
+  t_assert_eq "1" "${rc}" "an unclonable consumer is a finding; output was: ${OUT}"
+  t_assert_contains "${OUT}" "GHCR_TOKEN needs read access to consumer-a"
+  t_assert_contains "${OUT}" "x-access-token:***@github.com"
+  t_assert_eq "" "$(printf '%s' "${OUT}" | grep -F 's3cret-fixture' || true)" "the findings file becomes a public issue body"
+
+  t_case "a fine-grained GHCR_TOKEN reports no scopes, so its clone is the check"
+  _token_run fine-grained
+  t_assert_eq "1" "${rc}" "output was: ${OUT}"
+  t_assert_contains "${OUT}" "GHCR_TOKEN needs read access to consumer-a"
+
+  t_case "--offline never clones, so it never checks the token"
+  _token_run 'read:packages' --offline --local "consumer-a=${_c}"
+  t_assert_eq "0" "${rc}" "output was: ${OUT}"
+}
+
+t_sections _section_grading _section_namesake _section_root _section_declared _section_shared _section_shapes _section_dangling _section_doc_links _section_refusals _section_token -- "$@"
 t_summary

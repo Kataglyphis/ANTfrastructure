@@ -1,0 +1,58 @@
+[
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-node-required",
+  "target": "windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1",
+  "find": "@('001-node-compute-info-lifetime.patch', '002-kernel-registry-lifetime.patch')",
+  "replace": "@('002-kernel-registry-lifetime.patch')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "the node cleanup correction must be applied, not silently omitted"
+ },
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-registry-required",
+  "target": "windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1",
+  "find": "@('001-node-compute-info-lifetime.patch', '002-kernel-registry-lifetime.patch')",
+  "replace": "@('001-node-compute-info-lifetime.patch')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "the registry ownership correction must be applied, not silently omitted"
+ },
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-fatal-patch",
+  "target": "windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1",
+  "find": "        Invoke-RequiredSourcePatch -SourceDir $SourceDir -PatchFile (Join-Path $PatchDir $name)",
+  "replace": "        try { Invoke-RequiredSourcePatch -SourceDir $SourceDir -PatchFile (Join-Path $PatchDir $name) } catch { Write-Warning $_ }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "missing and stale patches must stop the source build"
+ },
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-before-configure",
+  "target": "windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1",
+  "find": "    Invoke-OrtAmdgpuEpSourcePatch -SourceDir $epRoot -PatchDir $PatchDir",
+  "replace": "    Write-Verbose 'lifetime corrections omitted'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "the real primary source must receive both corrections before seed/configure work"
+ },
+ {
+  "id": "onnx-ep-amdgpu.windows-lifetime-entry-selection",
+  "target": "windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1",
+  "find": "$seeds = Initialize-OrtAmdgpuEpSeeds -WorkDir $WorkDir -PatchDir $PatchDir",
+  "replace": "$seeds = Initialize-OrtAmdgpuEpSeeds -WorkDir $WorkDir -PatchDir ''",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtAmdgpuLifetime.Tests.ps1 -Jobs 1 -ResultFile logs/test-results/amdgpu-lifetime-mutation.json",
+  "why": "the selected mounted patch directory must reach the source initializer"
+ },
+ {
+  "id": "rocm-stack.winamd64-plugin-notice-staged",
+  "target": "windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1",
+  "find": "    Save-OrtAmdgpuEpNotice -InstallDir $InstallDir -MigraphxDir $MigraphxDir",
+  "replace": "    # Save-OrtAmdgpuEpNotice -InstallDir $InstallDir -MigraphxDir $MigraphxDir",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPluginContract.Tests.ps1 -ResultFile logs/code-quality/migraphx-plugin-contract.json",
+  "why": "without the call the root ships MIGraphX's DLLs without their texts and no provenance"
+ },
+ {
+  "id": "rocm-stack.winamd64-plugin-notice-lf",
+  "target": "windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1",
+  "find": "\"onnxruntime-ep-amdgpu $Commit`nsource-sha256 $SourceSha256`n\"",
+  "replace": "\"onnxruntime-ep-amdgpu $Commit`r`nsource-sha256 $SourceSha256`r`n\"",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Rocm.MigraphxPluginContract.Tests.ps1 -ResultFile logs/code-quality/migraphx-plugin-contract.json",
+  "why": "the Linux root's provenance is LF; one byte-for-byte notice check serves both only when Windows writes it the same way"
+ }
+]

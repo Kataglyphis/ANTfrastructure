@@ -1,0 +1,38 @@
+[
+ {
+  "id": "lib.native-worker-tools-caller-pins",
+  "target": "linux/scripts/ensure-native-worker-test-tools.sh",
+  "find": "unset FLUTTER_VERSION FLUTTER_SDK_SHA256",
+  "replace": ": inherited pins retained",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "Native source test setup uses the canonical pin instead of an inherited stale override.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.native-worker-tools-required-compilers",
+  "target": "linux/scripts/ensure-native-worker-test-tools.sh",
+  "find": "for tool in cc c++ rustc sccache; do \"${tool}\" --version; done",
+  "replace": ": compiler probes omitted",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "Every compiler and cache prerequisite failure must retain its raw status before an SDK fetch.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.native-worker-tools-complete-pin",
+  "target": "linux/scripts/ensure-native-worker-test-tools.sh",
+  "find": ": \"${FLUTTER_VERSION:?}\" \"${FLUTTER_SDK_SHA256:?}\"",
+  "replace": ": incomplete pin accepted",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "A successful resolver with half a pin cannot authorize an installer invocation.",
+  "timeout": 30
+ },
+ {
+  "id": "lib.native-worker-tools-required-dart",
+  "target": "linux/scripts/ensure-native-worker-test-tools.sh",
+  "find": "\"${dart_binary}\" --version",
+  "replace": ": Dart probe omitted",
+  "test": "bash linux/scripts/tests/test-native-worker-tools.sh",
+  "why": "A retained SDK must execute its Dart and retain a failed runtime status.",
+  "timeout": 30
+ }
+]

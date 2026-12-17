@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lint-gates.agents-drift-input-off",
+  "target": ".github/workflows/lint-gates.yml",
+  "find": "      agents-drift:\n        description: >-\n          Pass --agents-drift: hold AGENTS.md, the docs build list and BACKLOG.md\n          to the tree. Needs the six-section AGENTS.md and quality-report.toml.\n        type: boolean\n        default: false\n",
+  "replace": "      agents-drift:\n        description: >-\n          Pass --agents-drift: hold AGENTS.md, the docs build list and BACKLOG.md\n          to the tree. Needs the six-section AGENTS.md and quality-report.toml.\n        type: boolean\n        default: true\n",
+  "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
+  "why": "every other caller stays off until it opts in"
+ },
+ {
+  "id": "lint-gates.agents-drift-passes-flag",
+  "target": ".github/workflows/lint-gates.yml",
+  "find": "          if [ \"${LINT_AGENTS_DRIFT}\" = 'true' ]; then args+=(--agents-drift); fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-lint-gates-workflow.sh",
+  "why": "the input must reach the aggregator"
+ }
+]

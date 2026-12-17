@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/upstream-libstdcxx-c++23-nostdinc++.md | avg-sentence | 20.5
+docs/upstream-libstdcxx-c++23-nostdinc++.md | long-share | 14.3
+docs/upstream-libstdcxx-c++23-nostdinc++.md | ids-per-k | 0.0
+docs/upstream-libstdcxx-c++23-nostdinc++.md | bold-per-k | 13.0

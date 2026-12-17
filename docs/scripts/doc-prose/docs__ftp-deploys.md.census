@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/ftp-deploys.md | avg-sentence | 24.7
+docs/ftp-deploys.md | long-share | 28.8
+docs/ftp-deploys.md | ids-per-k | 3.4
+docs/ftp-deploys.md | bold-per-k | 6.7
+docs/ftp-deploys.md | words | 3912

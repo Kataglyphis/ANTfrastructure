@@ -1,0 +1,218 @@
+[
+ {
+  "id": "harvest.failed-pin-read-is-fatal",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "      pin_value=\"$(cat \"${flagdir}/pin.${name}\")\" || {\n        warn \"Cannot read parallel worker pin: ${flagdir}/pin.${name}\"\n        return 1\n      }",
+  "replace": "      pin_value=\"$(cat \"${flagdir}/pin.${name}\")\" || true",
+  "test": "bash linux/scripts/tests/test-parallel-loop.sh",
+  "why": "a pin read that emits partial bytes and fails must not publish that pin or the built flag, including under an errexit-disabled caller"
+ },
+ {
+  "id": "harvest.empty-pin-is-fatal",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "      [ -n \"${pin_value}\" ] || { warn \"Empty parallel worker pin: ${flagdir}/pin.${name}\"; return 1; }",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-parallel-loop.sh",
+  "why": "an empty worker pin must not clear a valid parent pin or advertise a completed build"
+ },
+ {
+  "id": "cross-build.pull-flag",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "printf '%s' \"--pull=true\"",
+  "replace": "printf '%s' \"--pull=false\"",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "a pushing build refreshes its base"
+ },
+ {
+  "id": "cross-build.local-no-retry",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "[ \"${push_flag}\" -eq 1 ] && _max_attempts=\"${PUSH_MAX_ATTEMPTS:-4}\"",
+  "replace": "_max_attempts=\"${PUSH_MAX_ATTEMPTS:-4}\"",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "retry is a push concept"
+ },
+ {
+  "id": "cross-build.salvage-loop",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "for _tgt in \"${_salvage_targets[@]}\"; do",
+  "replace": "for _tgt in; do",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "a failed build salvages its named stages"
+ },
+ {
+  "id": "cross-build.salvage-disk-guard",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "&& _cross_salvage_disk_ok \"${_cache_dir}\"; then",
+  "replace": "; then",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "a short disk must not be filled further"
+ },
+ {
+  "id": "harvest.both-flag-kinds",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "  for f in \"${flagdir}\"/pin.*.* \"${flagdir}\"/built.*.*; do",
+  "replace": "  for f in \"${flagdir}\"/pin.*.*; do",
+  "test": "bash linux/scripts/tests/test-parallel-loop.sh",
+  "why": "--no-push writes only built.<stage>.<arch>, and pin.* alone loses it"
+ },
+ {
+  "id": "cross-build.429-must-be-anchored",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "|(status|code):? ?429([^0-9]|$)",
+  "replace": "|[^0-9]429[^0-9]",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "a bare 429 matches BuildKit's own elapsed-time prefix (#15 429.0), so any step running 429.x seconds makes the NEXT deterministic failure look rate-limited and buys three full stage rebuilds"
+ },
+ {
+  "id": "cross-build.dns-is-transient",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "|could not resolve host|temporary failure in name resolution",
+  "replace": "|__never_matches_dns__|temporary failure in name resolution",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "a DNS blip cloning from github killed a whole 3-arch chain at sdk-riscv64 -- the STAGE BARRIER takes every arch down, so one failed lookup costs the run"
+ },
+ {
+  "id": "cross-build.smoke-failure-is-hard",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "  [ -n \"${log_file}\" ] && [ -r \"${log_file}\" ] || return 0\n  tail -n 300",
+  "replace": "  [ -n \"${log_file}\" ] && [ -r \"${log_file}\" ] || return 0\n  return 0\n  tail -n 300",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "classifying every failure as transient retries a dead build to the cap; the log tail has to be read, not assumed"
+ },
+ {
+  "id": "cross-build.regcache-drop-after-two",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "  [ \"${_cbrc_fails}\" -ge 2 ] || return 0",
+  "replace": "  [ \"${_cbrc_fails}\" -ge 99 ] || return 0",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "the ghcr cache IMPORT is itself the failing read (2026-08-18), so a retry that keeps type=registry re-reads the same broken blob for the rest of the ladder"
+ },
+ {
+  "id": "cross-build.regcache-drop-keeps-local",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "      --cache-from:type=registry*|--cache-to:type=inline*)",
+  "replace": "      --cache-from:*|--cache-to:*)",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "widening the drop to every cache tier takes the LOCAL export with it, and the local cache is exactly what still fast-forwards the retry"
+ },
+ {
+  "id": "lib.core-owner-built-map",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    _csmb_built_flag[\"${arch}\"]=1",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-core-owner-behavior.sh",
+  "why": "Built state must reach the caller-owned map."
+ },
+ {
+  "id": "lib.core-owner-built-marker",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    : > \"${PARALLEL_LOOP_FLAGDIR}/built.${stage}.${arch}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-core-owner-behavior.sh",
+  "why": "Parallel workers publish built-state markers for harvest."
+ },
+ {
+  "id": "lib.core-owner-pin-marker",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "      printf '%s' \"$3\" > \"${PARALLEL_LOOP_FLAGDIR}/pin.${stage}.${arch}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-core-owner-behavior.sh",
+  "why": "Parallel capture preserves the digest pin file alongside its built marker."
+ },
+ {
+  "id": "lib.script-context-owner-import",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "source \"${_CROSS_STAGE_BUILD_SH_DIR}/context-management.sh\"",
+  "replace": ":",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-dispatch-wiring",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "  append_script_closure_context build_args \"${dockerfile}\" || return",
+  "replace": "  :",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.script-context-dispatch-status",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "  append_script_closure_context build_args \"${dockerfile}\" || return",
+  "replace": "  append_script_closure_context build_args \"${dockerfile}\" || return 0",
+  "test": "python3 linux/scripts/tests/script_context_tests.py",
+  "why": "Host-selected script contexts preserve actual selected bytes,fail before dispatch on required errors and retain caller arguments. These controls do not prove BuildKit cache reuse,compiled libraries,ELF ABI or finished GPU/image acceptance."
+ },
+ {
+  "id": "lib.sccache-host-unreachable-warns",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "die \"sccache S3: ${hp} takes no TCP connection from this host",
+  "replace": "warn \"sccache S3: ${hp} takes no TCP connection from this host -- building without the S3 level\"; return 0; die \"sccache S3: ${hp} takes no TCP connection from this host",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "the warn-and-continue path this rule ends: a host with its file would build on disk alone, silently"
+ },
+ {
+  "id": "lib.sccache-host-wait-no-poll",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "if [ $(( $(date +%s) - start )) -ge \"${wait_s}\" ]; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "one missed connect must not stop a host whose level comes back within the wait"
+ },
+ {
+  "id": "lib.sccache-host-wait-ignores-knob",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "wait_s=\"${KATAGLYPHIS_SCCACHE_S3_HOST_WAIT:-120}\"",
+  "replace": "wait_s=0",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "KATAGLYPHIS_SCCACHE_S3_HOST_WAIT must set the wait; a fixed zero stops a host at its first missed connect"
+ },
+ {
+  "id": "lib.sccache-host-missing-file-dies",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "[ -f \"${file}\" ] || return 0",
+  "replace": "[ -f \"${file}\" ] || die \"no host S3 file\"",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "CI and other hosts have no host file and must keep building on disk alone"
+ },
+ {
+  "id": "lib.sccache-host-optout-ignored",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "0|off|false|no) return 0 ;; esac",
+  "replace": "0|false|no) return 0 ;; esac",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "KATAGLYPHIS_SCCACHE_S3=off is the only opt-out, so it must still skip the host file on a host that has one"
+ },
+ {
+  "id": "lib.sccache-host-wrong-mode-warns",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "die \"sccache S3: ${file} ${problem}; re-run",
+  "replace": "warn \"sccache S3: ${file} ${problem}\"; return 0; die \"sccache S3: ${file} ${problem}; re-run",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "a file readable by others is a fault to fix, not a reason to build without the level silently"
+ },
+ {
+  "id": "lib.sccache-host-prints-full-endpoint",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "die \"sccache S3: ${hp} takes no TCP connection from this host after",
+  "replace": "die \"sccache S3: ${endpoint} takes no TCP connection from this host after",
+  "test": "bash linux/scripts/tests/test-sccache-s3-level.sh",
+  "why": "the message names host:port only, so a log that is shared never carries the full endpoint"
+ },
+ {
+  "id": "lib.cross-stage-no-cache-is-fresh",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    append_fresh_run_args build_cmd \"${dockerfile}\" || return 1",
+  "replace": "    build_cmd+=(--no-cache)",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "NO_CACHE=1 must not empty the chain's cache mounts"
+ },
+ {
+  "id": "lib.chain-runtime-defer-publish",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "  elif [ \"${CROSS_RUNTIME_DEFER_PUBLISH:-0}\" = \"1\" ]; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "a deferred run must not push the wrappers or the index from inside the chain"
+ }
+]

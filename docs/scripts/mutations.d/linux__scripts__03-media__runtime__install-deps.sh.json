@@ -1,0 +1,26 @@
+[
+ {
+  "id": "packaging.openblas-media-final-installs",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "DEBIAN_FRONTEND=noninteractive openblas_torch_runtime_install /opt/wheels /opt/wheels-free-threaded \\\n",
+  "replace": "true \\\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "media final's free-threaded proof loads the +openblas torch twin with no libopenblas.so.0"
+ },
+ {
+  "id": "packaging.openblas-media-final-reads-the-ft-store",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "openblas_torch_runtime_install /opt/wheels /opt/wheels-free-threaded",
+  "replace": "openblas_torch_runtime_install /opt/wheels",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a lane whose only +openblas torch is the free-threaded twin would skip the runtime"
+ },
+ {
+  "id": "packaging.openblas-media-final-fails-loud",
+  "target": "linux/scripts/03-media/runtime/install-deps.sh",
+  "find": "    || { echo \"FATAL: the OpenMP OpenBLAS the chain's +openblas torch loads is not installed\" >&2; exit 1; }\n",
+  "replace": "    || true\n",
+  "test": "bash linux/scripts/tests/test-openblas-torch.sh",
+  "why": "a failed install would surface later as an unexplained torch load error in the proof"
+ }
+]

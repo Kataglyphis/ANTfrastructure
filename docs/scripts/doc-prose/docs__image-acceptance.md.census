@@ -1,0 +1,6 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/image-acceptance.md | avg-sentence | 15.0
+docs/image-acceptance.md | long-share | 2.6
+docs/image-acceptance.md | ids-per-k | 1.4
+docs/image-acceptance.md | bold-per-k | 0.0
+docs/image-acceptance.md | words | 3658

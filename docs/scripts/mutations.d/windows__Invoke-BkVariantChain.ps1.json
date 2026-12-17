@@ -1,0 +1,18 @@
+[
+ {
+  "id": "variant-chain.push-beside-next-build-by-default",
+  "target": "windows/Invoke-BkVariantChain.ps1",
+  "find": "$ConcurrentPush = -not $SerialPush",
+  "replace": "$ConcurrentPush = [bool]$SerialPush",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/chain-mutation.json",
+  "why": "every upload would wait inside its own build again, the opposite of the owner's standard"
+ },
+ {
+  "id": "variant-chain.repository-from-versions-env",
+  "target": "windows/Invoke-BkVariantChain.ps1",
+  "find": "['IMAGE_REGISTRY_PREFIX']",
+  "replace": "['IMAGE_REGISTRY']",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Driver.VariantChain.Tests.ps1 -ResultFile logs/code-quality/chain-mutation.json",
+  "why": "a chain without -Repository would have no package to push to"
+ }
+]

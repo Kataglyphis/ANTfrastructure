@@ -1,0 +1,18 @@
+[
+ {
+  "id": "image-env.windows-endpoint-arg",
+  "target": "windows/Dockerfile.toolchain-builder",
+  "find": "ARG SCCACHE_FORCE_LOCAL\nARG SCCACHE_LOG=\"warn\"",
+  "replace": "ARG SCCACHE_ENDPOINT\nARG SCCACHE_FORCE_LOCAL\nARG SCCACHE_LOG=\"warn\"",
+  "test": "bash linux/scripts/tests/test-image-env.sh",
+  "why": "re-adding an endpoint ARG, whose value BuildKit writes into the image history, fails the shipped tree"
+ },
+ {
+  "id": "windows-lane.toolchain-tensorrt-dirs",
+  "target": "windows/Dockerfile.toolchain-builder",
+  "find": "-Path 'C:\\tensorrt', 'C:\\tensorrt-bundle' | Out-Null\n",
+  "replace": "-Path 'C:\\tensorrt' | Out-Null\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.SolveOrderParity.Tests.ps1 -ResultFile logs/test-results/trt-sdk-layer-mutation.json",
+  "why": "without the bundle dir in the toolchain, the CPU lane's trt-sdk bind has no source"
+ }
+]

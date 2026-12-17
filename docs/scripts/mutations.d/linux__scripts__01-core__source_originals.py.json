@@ -1,0 +1,82 @@
+[
+ {
+  "id": "lib.gstreamer-original-notices-regular",
+  "target": "linux/scripts/01-core/source_originals.py",
+  "find": "stat.S_ISREG(info.st_mode) and info.st_nlink == 1",
+  "replace": "info.st_nlink == 1",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "A symlink is not a selected original regular file."
+ },
+ {
+  "id": "lib.gstreamer-original-notices-single-link",
+  "target": "linux/scripts/01-core/source_originals.py",
+  "find": "stat.S_ISREG(info.st_mode) and info.st_nlink == 1",
+  "replace": "stat.S_ISREG(info.st_mode)",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "Shared original inodes are refused before staging."
+ },
+ {
+  "id": "lib.gstreamer-original-notices-nonempty",
+  "target": "linux/scripts/01-core/source_originals.py",
+  "find": "int(not allow_empty) <= info.st_size <= max_bytes",
+  "replace": "0 <= info.st_size <= max_bytes",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "An empty committed original with a matching hash still cannot satisfy the notice contract."
+ },
+ {
+  "id": "lib.gstreamer-original-notices-bounded-original",
+  "target": "linux/scripts/01-core/source_originals.py",
+  "find": "int(not allow_empty) <= info.st_size <= max_bytes",
+  "replace": "int(not allow_empty) <= info.st_size",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "Selected notice inputs stay bounded before reading."
+ },
+ {
+  "id": "lib.gstreamer-original-notices-source-parents",
+  "target": "linux/scripts/01-core/source_originals.py",
+  "find": "    plain_parents(path)\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "A selected notice cannot traverse a symlinked source directory."
+ },
+ {
+  "id": "lib.gstreamer-original-notices-output-parents",
+  "target": "linux/scripts/01-core/source_originals.py",
+  "find": "    plain_parents(destination)\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "A linked output parent cannot redirect the original-text payload."
+ },
+ {
+  "id": "lib.gstreamer-original-notices-fresh-output",
+  "target": "linux/scripts/01-core/source_originals.py",
+  "find": "    destination.mkdir()",
+  "replace": "    destination.mkdir(exist_ok=True)",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "An existing output cannot be refreshed while retaining stale provenance or payloads."
+ },
+ {
+  "id": "lib.gstreamer-original-notices-unique-policy",
+  "target": "linux/scripts/01-core/source_originals.py",
+  "find": "len(result) == len(pairs)",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "Duplicate policy keys cannot hide replaced review inputs."
+ },
+ {
+  "id": "lib.image-source-originals-relative-output",
+  "target": "linux/scripts/01-core/source_originals.py",
+  "find": "not Path(relative).is_absolute()\n            and all(part not in (\"\", \".\", \"..\") for part in relative.split(\"/\"))",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "The shared fresh writer rejects absolute and traversing payload paths before allocation."
+ },
+ {
+  "id": "lib.image-source-originals-changed-size",
+  "target": "linux/scripts/01-core/source_originals.py",
+  "find": "len(data) == info.st_size",
+  "replace": "True",
+  "test": "bash linux/scripts/tests/test-gstreamer-original-notices.sh -k notice",
+  "why": "A changed read size must fail even when the regular-file metadata was initially valid."
+ }
+]

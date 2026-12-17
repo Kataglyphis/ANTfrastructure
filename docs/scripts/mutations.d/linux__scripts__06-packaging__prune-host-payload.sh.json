@@ -1,0 +1,26 @@
+[
+ {
+  "id": "packaging.host-payload-rust-native-kept",
+  "target": "linux/scripts/06-packaging/prune-host-payload.sh",
+  "find": "  if compgen -G \"${rustup}/toolchains/*-${triple}\" >/dev/null; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "amd64's copied toolchain is its own, and so is a native arm64 artifact's; without the triple check HOST_PAYLOAD=off would empty a working rustup and force a reinstall the package stage never needed"
+ },
+ {
+  "id": "packaging.host-payload-cargo-registry-kept",
+  "target": "linux/scripts/06-packaging/prune-host-payload.sh",
+  "find": "  _empty_dir \"${cargo}\" registry",
+  "replace": "  _empty_dir \"${cargo}\"",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "ensure_native_rust_toolchain spares the cargo registry, so the arm64 image always shipped the artifact's; the prune must leave the same bytes or it changes the image instead of only its layers"
+ },
+ {
+  "id": "packaging.host-payload-marker-written",
+  "target": "linux/scripts/06-packaging/prune-host-payload.sh",
+  "find": "  } > \"${payload}/${ANDROID_PAYLOAD_OFF_MARKER}\"",
+  "replace": "  } > /dev/null",
+  "test": "bash linux/scripts/tests/test-host-payload.sh",
+  "why": "smoke-android.sh, the emulator installer and the contract gate read the marker; an emptied /opt/android without it reads as a lost SDK, and the amd64 smoke goes red on its own pruning"
+ }
+]

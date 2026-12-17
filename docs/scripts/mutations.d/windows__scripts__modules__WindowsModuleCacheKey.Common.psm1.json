@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.sccache-buster-ps-counts-build-dirs",
+  "target": "windows/scripts/modules/WindowsModuleCacheKey.Common.psm1",
+  "find": "$_ -like 'build*'",
+  "replace": "$_ -like 'nobuild*'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only ModuleCacheKey.Tests.ps1",
+  "why": "the Windows key must skip build directories as the Linux key does"
+ }
+]

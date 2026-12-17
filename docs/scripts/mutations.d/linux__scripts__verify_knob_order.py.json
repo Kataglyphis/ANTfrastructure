@@ -1,0 +1,138 @@
+[
+ {
+  "id": "knob-order.reads-unguarded",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "elif not m.group(\"op\").startswith(GUARDED):",
+  "replace": "elif False:",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "${X} is the abort this gate exists for"
+ },
+ {
+  "id": "knob-order.guarded-forms-are-reads",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "GUARDED = (\":-\", \":+\", \":=\", \":?\", \"-\", \"+\", \"=\", \"?\")",
+  "replace": "GUARDED = (\"\\0\",)",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "${X:-} cannot abort; flagging it buries real rows"
+ },
+ {
+  "id": "knob-order.arm-exit-counts",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "        if head in ABORTS and self.frames:\n            self.frames[-1].dead = True\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "an arm that leaves constrains nothing after the compound"
+ },
+ {
+  "id": "knob-order.if-without-else-holds",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "return set.intersection(*self.arms) | self.entry if self.complete and self.arms else set(self.entry)",
+  "replace": "return set.intersection(*self.arms) | self.entry if self.arms else set(self.entry)",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "a compound with no else may run no arm at all"
+ },
+ {
+  "id": "knob-order.early-return-ignored",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "return self.defined.intersection(*self.returned) if self.returned else self.defined",
+  "replace": "return self.defined",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "return 0 skips a later default on that path"
+ },
+ {
+  "id": "knob-order.subshell-leaks",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "        for m in SUBST_CALL.finditer(stmt.code):\n            self.walker.visit(m.group(1), self.defined)\n",
+  "replace": "        for m in SUBST_CALL.finditer(stmt.code):\n            self.defined = self.defined | self.walker.visit(m.group(1), self.defined)\n",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "an assignment in $(f) dies with the child shell"
+ },
+ {
+  "id": "knob-order.guard-operator-ignored",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "        if piece in (\"&&\", \"||\"):\n            return True\n",
+  "replace": "        if piece in (\"&&\", \"||\"):\n            return conditional\n",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "a default behind && does not run on the false path"
+ },
+ {
+  "id": "knob-order.substitution-operator-is-a-guard",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "pieces = SPLIT.split(mask_substitutions(stmt.code))",
+  "replace": "pieces = SPLIT.split(stmt.code)",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "separators inside $(...) belong to the child shell"
+ },
+ {
+  "id": "knob-order.callback-not-walked",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "        for word in WORD.findall(text):\n            if word != head:\n                self.walker.visit(word, self.defined)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "a function named as an argument runs at this call, as the GStreamer callbacks did"
+ },
+ {
+  "id": "knob-order.helpers-as-entries",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "for name in sorted(self.p.bodies, key=self.mentioned):",
+  "replace": "for name in self.p.bodies:",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "a helper walked ahead of its only caller reports a read its caller made safe"
+ },
+ {
+  "id": "knob-order.call-defines-nothing",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "self.defined = self.defined | added | self.own | binds",
+  "replace": "self.defined = self.defined | self.own | binds",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "a default in a called function holds after the call"
+ },
+ {
+  "id": "knob-order.default-defines-nothing",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "self.defined = self.defined | added | self.own | binds",
+  "replace": "self.defined = self.defined | added | binds",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "the default itself is the definition"
+ },
+ {
+  "id": "knob-order.export-defines",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "keep = m.group(1) not in (\"export\", \"readonly\")",
+  "replace": "keep = True",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "export X leaves X unset"
+ },
+ {
+  "id": "knob-order.emptiness-test-ignored",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "        self.tested.update(EMPTY_TEST.findall(stmt.live))\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "a read behind [ -n \"${X:-}\" ] is safe, the sccache-s3-level shape"
+ },
+ {
+  "id": "knob-order.tree-scope",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "SKIP_PART = \"/tests/\"",
+  "replace": "SKIP_PART = \"/\"",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "a scan that visits nothing cannot fail"
+ },
+ {
+  "id": "knob-order.root-ignored",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "tops = SCAN if gate_scope.is_hub(root, ROOT) else None",
+  "replace": "tops = SCAN",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "a consumer tree must be graded, not filtered to the hub layout"
+ },
+ {
+  "id": "knob-order.verdict",
+  "target": "linux/scripts/verify_knob_order.py",
+  "find": "    return 1 if found else 0\n",
+  "replace": "    return 0\n",
+  "test": "bash linux/scripts/tests/test-knob-order.sh",
+  "why": "rows without a failing status are a report, not a gate"
+ }
+]

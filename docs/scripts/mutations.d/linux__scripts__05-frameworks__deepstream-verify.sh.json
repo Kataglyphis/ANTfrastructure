@@ -1,0 +1,106 @@
+[
+ {
+  "find": "grep -E ' (gst_plugin_[A-Za-z0-9_]+_get_desc|gst_plugin_desc)$' >/dev/null || printf '%s\\n' \"${f}\"",
+  "id": "deepstream.non-plugin-detect",
+  "replace": "grep -E ' (gst_plugin_[A-Za-z0-9_]+_get_desc|gst_plugin_desc)$' >/dev/null || true",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "a helper .so left in gst-plugins/ crashes the registry scan, so it must be found"
+ },
+ {
+  "find": "    printf 'BROKEN %s -> %s\\n' \"${file}\" \"${soname}\"",
+  "id": "deepstream.verify-broken",
+  "replace": "    :",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "an unexcused unresolved soname must fail the closure gate"
+ },
+ {
+  "find": "[ -n \"${used[${f}|${n}]:-}\" ] ||",
+  "id": "deepstream.verify-stale",
+  "replace": "true ||",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "an allowlist entry that no longer applies must fail as stale"
+ },
+ {
+  "find": "*) printf 'SECOND-GSTREAMER",
+  "id": "deepstream.verify-second-gstreamer",
+  "replace": "*) : 'SECOND-GSTREAMER",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "a plugin resolving GStreamer outside /opt/gstreamer must fail"
+ },
+ {
+  "find": "grep -E ' (gst_plugin_[A-Za-z0-9_]+_get_desc|gst_plugin_desc)$' >/dev/null ||",
+  "id": "deepstream.non-plugin-no-sigpipe",
+  "replace": "grep -qE ' (gst_plugin_[A-Za-z0-9_]+_get_desc|gst_plugin_desc)$' ||",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "grep -q SIGPIPEs nm on a large plugin, and under pipefail a real plugin is moved out of gst-plugins/"
+ },
+ {
+  "id": "deepstream.verify-builder-resources",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "find": "|| bad+=\" ${f##*/}\"",
+  "replace": "|| true",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "a missing builder-resource link must fail the gate, not wait for the first engine build on a GPU"
+ },
+ {
+  "id": "deepstream.verify-v4l2-plugin-wired",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "find": "    if [ \"$(dsv_arch)\" = amd64 ]; then dsv_check_v4l2_plugin; else dsv_ok",
+  "replace": "    if false; then dsv_check_v4l2_plugin; else dsv_ok",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "the amd64 NVDEC plugin link is a gate of the package stage"
+ },
+ {
+  "id": "deepstream.verify-foreign-trt",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "find": "    $2 !~ /\\.so\\.10$/ {print \"FOREIGN-TRT\", $1, \"->\", $2, \"=>\", $3; next}",
+  "replace": "    $2 !~ /\\.so\\.10$/ {next}",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "DeepStream 9.1 is a TensorRT 10 build; linking the image's TensorRT 11 is the wrong ABI"
+ },
+ {
+  "id": "deepstream.verify-trt-runtime-only",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "find": "{next} {print \"NOT-RUNTIME\", $0}'",
+  "replace": "{next} {next}'",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "a header, dev link, tool or archive in the TensorRT prefix must fail the DeepStream gates"
+ },
+ {
+  "id": "deepstream.verify-runs-trt-runtime-only",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "find": "  dsv_check_trt_builder_resources\n  dsv_check_trt_runtime_only\n",
+  "replace": "  dsv_check_trt_builder_resources\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "the runtime-only check gates the build, the package and the smoke only through dsv_main"
+ },
+ {
+  "id": "deepstream.sbsa-vpi-excused",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "find": "[ \"$(dsv_arch)\" != arm64 ] || DSV_ALLOWED_MISSING+=(\"${DSV_ALLOWED_MISSING_ARM64[@]}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "the three VPI consumers of the Jetson .deb cannot resolve on the SBSA route; unexcused they fail the closure gate on every arm64 package stage"
+ },
+ {
+  "id": "deepstream.sbsa-amd64-excuses",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "find": "[ \"$(dsv_arch)\" != amd64 ] || DSV_ALLOWED_MISSING+=(\"${DSV_ALLOWED_MISSING_AMD64[@]}\")\n",
+  "replace": "DSV_ALLOWED_MISSING+=(\"${DSV_ALLOWED_MISSING_AMD64[@]}\")\n",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "the Jetson .deb ships no UCX plugin and no Maxine helper; excused on arm64 too, those entries fail the closure gate as stale"
+ },
+ {
+  "id": "deepstream.elements-by-arch",
+  "target": "linux/scripts/05-frameworks/deepstream-verify.sh",
+  "find": "[ \"${e}\" = nvv4l2decoder ] && [ \"$(dsv_arch)\" != amd64 ] && continue",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-deepstream.sh",
+  "why": "the SBSA route has no nvv4l2decoder; demanding it would fail every arm64 package"
+ }
+]

@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.module-shadow-fixture-dispatch",
+  "target": "linux/scripts/tests/test-module-resolution.sh",
+  "find": "  source_module armnn-support.sh",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-module-resolution.sh",
+  "why": "Both shadowing fixtures must execute production module resolution before asserting the selected module marker."
+ }
+]

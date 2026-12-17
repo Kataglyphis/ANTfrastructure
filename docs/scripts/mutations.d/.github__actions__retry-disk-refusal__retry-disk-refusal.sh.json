@@ -1,0 +1,34 @@
+[
+ {
+  "id": "actions.disk-refusal-marker-exact",
+  "target": ".github/actions/retry-disk-refusal/retry-disk-refusal.sh",
+  "find": "grep -qxF -e 'runner-disk-refusal'",
+  "replace": "grep -qF -e 'runner-disk-refusal'",
+  "test": "bash linux/scripts/tests/test-retry-disk-refusal.sh",
+  "why": "a failure whose title only mentions the marker must not re-run"
+ },
+ {
+  "id": "actions.disk-refusal-one-job-endpoint",
+  "target": ".github/actions/retry-disk-refusal/retry-disk-refusal.sh",
+  "find": "\"repos/${REPO}/actions/jobs/${refused%% *}/rerun\"",
+  "replace": "\"repos/${REPO}/actions/runs/${RUN_ID}/rerun-failed-jobs\"",
+  "test": "bash linux/scripts/tests/test-retry-disk-refusal.sh",
+  "why": "rerun-failed-jobs would also re-run a genuine test failure beside the refusal"
+ },
+ {
+  "id": "actions.disk-refusal-attempt-cap",
+  "target": ".github/actions/retry-disk-refusal/retry-disk-refusal.sh",
+  "find": "if [ \"${RUN_ATTEMPT}\" -ge \"${MAX_ATTEMPTS}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-retry-disk-refusal.sh",
+  "why": "an unbounded retry could spin on a fleet of small runners"
+ },
+ {
+  "id": "actions.disk-refusal-api-failure-is-loud",
+  "target": ".github/actions/retry-disk-refusal/retry-disk-refusal.sh",
+  "find": "gh api -X POST \"repos/${REPO}/actions/jobs/${refused%% *}/rerun\" >/dev/null",
+  "replace": "gh api -X POST \"repos/${REPO}/actions/jobs/${refused%% *}/rerun\" >/dev/null || true",
+  "test": "bash linux/scripts/tests/test-retry-disk-refusal.sh",
+  "why": "a refused re-run must fail the retry job, not claim it started"
+ }
+]

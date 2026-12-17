@@ -1,0 +1,154 @@
+[
+ {
+  "id": "probe.opencv-riscv64-png-fails-early",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "genuinely acceptable.\" >&2\n        exit 1",
+  "replace": "genuinely acceptable.\" >&2\n        _otarp_opts+=(\"-DWITH_PNG=OFF\")",
+  "test": "bash linux/scripts/tests/test-opencv-riscv64-seams.sh",
+  "why": "a PNG-less riscv64 OpenCV builds green and only surfaces as a red runtime smoke a stage later -- that fail-late footgun cost iree-0714a..e, which is why this exits instead of degrading"
+ },
+ {
+  "id": "probe.opencv-riscv64-freetype-says-what-is-missing",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "        echo \"[WARN] riscv64 OpenCV: static target harfbuzz not staged",
+  "replace": "        echo \"[WARN] riscv64 OpenCV: freetype off (",
+  "test": "bash linux/scripts/tests/test-opencv-riscv64-seams.sh",
+  "why": "the WARN names each of the four files and whether it is there; without that the operator cannot tell a missing .a from a missing .pc, and the freetype module just silently is not there"
+ },
+ {
+  "id": "probe.opencv-riscv64-seams-are-wired",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "            _ota_riscv64_freetype _ota_cmake_opts\n            _ota_riscv64_png _ota_cmake_opts\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-opencv-riscv64-seams.sh",
+  "why": "two extracted helpers nothing calls are two functions' worth of riscv64 knowledge that stops reaching the cmake line -- the dead-function gate is what catches an extraction that forgot its call site"
+ },
+ {
+  "id": "ort-chain.opencv-silent-off",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "|| die \"OpenCV must build against the chain ONNX Runtime at ${OPENCV_ORT_CHAIN_ROOT}\"",
+  "replace": "|| cmake_opts+=(\"-DWITH_ONNXRUNTIME=OFF\")",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "the silent WITH_ONNXRUNTIME=OFF fallback must not come back"
+ },
+ {
+  "id": "ort-chain.opencv-wired-configure",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "opencv_ort_assert_configure \"${build_dir}\" \"${ort_compat}\" \"${ort_ver}\" \\",
+  "replace": "true \"${build_dir}\" \"${ort_compat}\" \"${ort_ver}\" \\",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "configure_opencv must run the configure gate"
+ },
+ {
+  "id": "ort-chain.opencv-wired-install",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "opencv_ort_assert_installed \"${OPENCV_PREFIX}\" \\",
+  "replace": "true \"${OPENCV_PREFIX}\" \\",
+  "test": "bash linux/scripts/tests/test-ort-chain-build-gates.sh",
+  "why": "install_opencv must run the install gate"
+ },
+ {
+  "id": "ort-chain.g2-opencv-fatal",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "|| die \"OpenCV's build inputs reach an ONNX Runtime other than the chain's\"",
+  "replace": "|| true \"OpenCV's build inputs reach an ONNX Runtime other than the chain's\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "OpenCV dies on a G2 finding"
+ },
+ {
+  "id": "ort-chain.g2-opencv-stamp-path",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "--stamp \"${OPENCV_PREFIX}/ort-provenance/opencv.json\"",
+  "replace": "--stamp \"${OPENCV_PREFIX}/opencv.json\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "OpenCV's stamp lands where the census reads it"
+ },
+ {
+  "id": "ort-chain.g2-opencv-sourced",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "source \"${SCRIPT_DIR}/../../ort-provenance.sh\"",
+  "replace": ": \"${SCRIPT_DIR}/../../ort-provenance.sh\"",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "build-opencv.sh sources G2 by its per-file path"
+ },
+ {
+  "id": "ort-chain.g2-opencv-records",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": " --record \"${OPENCV_SRC}/build/CMakeCache.txt\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-provenance-build.sh",
+  "why": "OpenCV hands G2 both of its records"
+ },
+ {
+  "id": "lib.media-install-strip-opencv-wiring",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "media_strip_prefixes_if_available \"${OPENCV_PREFIX}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-media-install-strip.sh",
+  "why": "Installed media prefixes keep optional function-only strip dispatch, quiet missing helpers, advisory strip status, exact paths and install/provenance/listing order."
+ },
+ {
+  "id": "lib.python-provider-opencv-ready",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "            cross_python_provider_api_ready || return $?",
+  "replace": "            :",
+  "test": "bash linux/scripts/tests/test-python-provider-context.sh",
+  "why": "Actual OpenCV refuses an older or guarded owner rather than interpreting a failed capture as optional absence."
+ },
+ {
+  "id": "lib.python-provider-opencv-binding",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "_opencv_python_provider() { cross_target_python_library; }",
+  "replace": "_opencv_python_provider() { command cross_target_python_library; }",
+  "test": "bash linux/scripts/tests/test-python-provider-context.sh",
+  "why": "OpenCV retains provider aliases established after the owner loads but before its function declaration."
+ },
+ {
+  "id": "lib.python-provider-opencv-no-leak",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "_opencv_cmake_python_opts() {\n",
+  "replace": "_opencv_cmake_python_opts() {\n    _opencv_python_provider() { :; }\n",
+  "test": "bash linux/scripts/tests/test-python-provider-context.sh",
+  "why": "OpenCV provider callback declarations remain capture-local."
+ },
+ {
+  "id": "probe.opencv-cuda-cache-selected-call",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "opencv_cuda_cache_args _ocmcd_out \"${_cuda_launcher}\"",
+  "replace": " : _ocmcd_out \"${_cuda_launcher}\"",
+  "test": "bash linux/scripts/tests/test-opencv-cuda-cache.sh",
+  "why": "The selected sccache-class launcher must reach the classic FindCUDA arguments and child environment."
+ },
+ {
+  "id": "probe.opencv-cuda-cache-configure-call",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "    opencv_cuda_cache_assert \"${build_dir}\"",
+  "replace": "    : \"${build_dir}\"",
+  "test": "bash linux/scripts/tests/test-opencv-cuda-cache.sh",
+  "why": "OpenCV must run the cache wiring verdict after configuration; a detached helper proves nothing."
+ },
+ {
+  "id": "amd64-v3.opencv-request-wired",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "    opencv_amd64_baseline_args _occmo_out\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-amd64-isa-gate.sh",
+  "why": "a request nothing appends is not a request"
+ },
+ {
+  "id": "amd64-v3.opencv-check-wired",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": "    opencv_assert_amd64_baseline \"${build_dir}/opencv-configure.log\" \\\n        || die \"OpenCV amd64 configure did not take the AVX2 baseline\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-amd64-isa-gate.sh",
+  "why": "a configure that fell back must stop the build, not ship"
+ },
+ {
+  "id": "probe.opencv-version-pin-required",
+  "target": "linux/scripts/03-media/build/opencv/build-opencv.sh",
+  "find": ": \"${OPENCV_VERSION:?OPENCV_VERSION not set; pass --opencv-version or forward versions.env}\"",
+  "replace": ": \"${OPENCV_VERSION:=5.x}\"",
+  "test": "bash linux/scripts/tests/test-opencv-version-pin.sh",
+  "why": "a literal fallback builds a stale OpenCV ref green whenever the pin is not forwarded"
+ }
+]

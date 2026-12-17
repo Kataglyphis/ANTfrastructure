@@ -1,0 +1,58 @@
+[
+ {
+  "id": "python.free-threaded-helper.official-classifier",
+  "target": "linux/scripts/02-toolchain/python/free-threaded-wheel.py",
+  "find": "CLASSIFIER = \"Programming Language :: Python :: Free Threading\"\n",
+  "replace": "CLASSIFIER = \"Programming Language :: Python :: 3.14t\"\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "the unofficial 3.14t classifier, which PyPI refuses, would opt a project in and the official one would not"
+ },
+ {
+  "id": "python.free-threaded-helper.classifier-family-not-prefix",
+  "target": "linux/scripts/02-toolchain/python/free-threaded-wheel.py",
+  "find": "hits = [c for c in classifiers if c == CLASSIFIER or c.startswith(CLASSIFIER + \" :: \")]\n",
+  "replace": "hits = [c for c in classifiers if c.startswith(CLASSIFIER)]\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "any classifier that merely begins with the family's text would opt a project in"
+ },
+ {
+  "id": "python.free-threaded-helper.package-init-loads-as-the-package",
+  "target": "linux/scripts/02-toolchain/python/free-threaded-wheel.py",
+  "find": "            found.append((name.removesuffix(\".__init__\"), str(item.locate())))\n",
+  "replace": "            found.append((name, str(item.locate())))\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "a compiled pkg/__init__ exports PyInit_pkg, so loading it as pkg.__init__ fails the proof of every Cython wheel with a package"
+ },
+ {
+  "id": "python.free-threaded-helper.only-site-packages-files",
+  "target": "linux/scripts/02-toolchain/python/free-threaded-wheel.py",
+  "find": "        if suffix and not rel.startswith(\"../\"):\n",
+  "replace": "        if suffix:\n",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "a file a wheel installs outside site-packages would be loaded as a module of the package"
+ },
+ {
+  "id": "wheels.ft-proof-encloses-package",
+  "target": "linux/scripts/02-toolchain/python/free-threaded-wheel.py",
+  "find": "                enclose(name)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "torch._C's init would import an unimportable torch, and no torch twin could ever be proved"
+ },
+ {
+  "id": "python.free-threaded-helper.bare-so-needs-pyinit",
+  "target": "linux/scripts/02-toolchain/python/free-threaded-wheel.py",
+  "find": "            if suffix in BARE_SUFFIXES and not exports_init(str(item.locate()), name):\n                continue\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "a library bundled beside the modules, such as ORT's providers_shared, would be loaded as one and fail the proof"
+ },
+ {
+  "id": "python.free-threaded-helper.pyinit-whole-name",
+  "target": "linux/scripts/02-toolchain/python/free-threaded-wheel.py",
+  "find": ".rsplit(\".\", 1)[-1].encode() + b\"\\0\"",
+  "replace": ".rsplit(\".\", 1)[-1].encode()",
+  "test": "bash linux/scripts/tests/test-python-free-threaded-wheel.sh",
+  "why": "a library whose symbols merely begin with PyInit_<its name> would count as a module"
+ }
+]

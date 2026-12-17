@@ -1,0 +1,162 @@
+[
+ {
+  "id": "windows-lane.delegation-selector",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if ($image.Tag -cnotmatch $pattern) { continue }",
+  "replace": "if ($image.Tag -cnotmatch $pattern) { $Matches = @{ lane = '-nvidia'; arch = '' } }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
+  "why": "Final SDK and unrelated tags must remain protected"
+ },
+ {
+  "id": "windows-lane.delegation-merge",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if (-not @($Snapshot.Images | Where-Object { ($_.Tag -creplace '^docker.io/', '') -ceq $merge }).Count) { continue }",
+  "replace": "if ($false) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
+  "why": "A corresponding merged image is required before branch retirement"
+ },
+ {
+  "id": "windows-lane.delegation-reference",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if ($image.Config -cin @($protectedContainers | ForEach-Object Image) -or $image.Manifest -cin @($protectedContainers | ForEach-Object Image)) { continue }",
+  "replace": "if ($false) { continue }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
+  "why": "Retained containers protect their referenced image"
+ },
+ {
+  "id": "windows-lane.delegation-marked",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "($_.Disposable -or $_.Kind -ceq 'buildkit-step') -and -not $_.Running",
+  "replace": "$true -and -not $_.Running",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
+  "why": "Unmarked stopped containers have no deletion authorization"
+ },
+ {
+  "id": "windows-lane.delegation-stopped",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "-not $_.Running -and $_.Status",
+  "replace": "$true -and $_.Status",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
+  "why": "A running container never becomes a retirement candidate"
+ },
+ {
+  "id": "windows-lane.delegation-cache-preservation",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if ((@($Plan.CacheMounts | Sort-Object) -join \"`n\") -cne (@($Snapshot.CacheMounts | Sort-Object) -join \"`n\"))",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
+  "why": "Compiler cache identity drift must fail completion"
+ },
+ {
+  "id": "windows-lane.delegation-build-step",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "($_.Disposable -or $_.Kind -ceq 'buildkit-step')",
+  "replace": "($_.Disposable)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "a stopped BuildKit step container is retired even though it carries no disposable label"
+ },
+ {
+  "id": "windows-lane.delegation-leftovers-always",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if ($Plan.Containers.Count -or $Plan.Husks.Count) { return '' }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "leftovers are removed even when the drive is above the target"
+ },
+ {
+  "id": "windows-lane.delegation-skip-target",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if ($Plan.Step -ceq 'intermediates' -and $Snapshot.FreeBytes -ge $TargetBytes) { return 'Capacity target already met.' }",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "media branches go only while the drive is below the target"
+ },
+ {
+  "id": "windows-lane.delegation-skip-exhausted",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if ($Plan.RegularCache -and $Snapshot.UnusedPrivateRegularBytes -le 0)",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "an exhausted cache prune is not repeated"
+ },
+ {
+  "id": "windows-lane.delegation-skip-intermediates",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if ($Plan.Step -ceq 'intermediates' -and -not $Plan.Images.Count)",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "the media step reports why it has nothing to remove"
+ },
+ {
+  "id": "windows-lane.delegation-leftovers-husk-listing",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if ($Step -ceq 'leftovers' -and -not $Snapshot.HusksListed)",
+  "replace": "if ($false)",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "a leftovers plan built without the husk listing would keep every husk silently"
+ },
+ {
+  "id": "windows-lane.delegation-husk-gone",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if (Test-Path -LiteralPath $husk.Path) { throw \"Selected store husk remains",
+  "replace": "if ($false) { throw \"Selected store husk remains",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "a selected husk that survived its delete fails the run"
+ },
+ {
+  "id": "windows-lane.delegation-husk-retained",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if (-not (Test-Path -LiteralPath $husk.Path)) { throw \"Retained store husk disappeared",
+  "replace": "if ($false) { throw \"Retained store husk disappeared",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "a husk the plan kept must still exist after the step"
+ },
+ {
+  "id": "windows-lane.delegation-free-target",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "    return 150",
+  "replace": "    return 100",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-target-mutation.json",
+  "why": "a reclaim to 100 GB leaves too little for a cold Dockerfile.base"
+ },
+ {
+  "id": "windows-lane.delegation-lane-and-arch-branch",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "(?<lane>-(?:nvidia|rocm))?(?<arch>-arm64)?$",
+  "replace": "(?:(?<lane>-(?:nvidia|rocm))|(?<arch>-arm64))?$",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "an nvidia or rocm arm64 media branch is retired beside its own merged image"
+ },
+ {
+  "id": "windows-lane.delegation-husk-only-leftovers",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "$Plan.Containers.Count -or $Plan.Husks.Count",
+  "replace": "$Plan.Containers.Count",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "an eligible husk alone runs the leftovers step"
+ },
+ {
+  "id": "windows-lane.delegation-step-narrows-images",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "if ($Step -and $Step -cne 'intermediates') { $images = @() }",
+  "replace": "if ($false) { $images = @() }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "only the intermediates step may remove a media-branch image"
+ },
+ {
+  "id": "windows-lane.delegation-step-narrows-containers",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "{ $containers = @(); $husks = @() }",
+  "replace": "{ $husks = @() }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "only the leftovers step may remove a stopped build-step container"
+ },
+ {
+  "id": "windows-lane.delegation-step-narrows-husks",
+  "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
+  "find": "{ $containers = @(); $husks = @() }",
+  "replace": "{ $containers = @() }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
+  "why": "only the leftovers step may remove a store husk"
+ }
+]

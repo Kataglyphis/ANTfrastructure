@@ -1,0 +1,26 @@
+[
+ {
+  "id": "buildkit.push-tag-takes-the-repository",
+  "target": "windows/scripts/modules/WindowsBuildKit.Common.psm1",
+  "find": "    if ($lastSegment -match ':') { return ($lastSegment -split ':')[-1] }\n",
+  "replace": "    if ($lastSegment -match ':') { return ($lastSegment -split ':')[0] }\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.ConsumerDispatch.Tests.ps1 -ResultFile logs/code-quality/buildkit-consumer-dispatch.json",
+  "why": "The consumer lanes are dispatched for the pushed tag, not the image's name."
+ },
+ {
+  "id": "buildkit.dispatch-without-tag-runs",
+  "target": "windows/scripts/modules/WindowsBuildKit.Common.psm1",
+  "find": "    if (-not $tag) {\n        Write-Warning \"[bk] -PushRef '$PushRef' names no tag; no consumer lanes dispatched\"\n        return $false\n    }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.ConsumerDispatch.Tests.ps1 -ResultFile logs/code-quality/buildkit-consumer-dispatch.json",
+  "why": "A push ref without a tag dispatches nothing, rather than every consumer on an empty tag."
+ },
+ {
+  "id": "buildkit.dispatch-probe-skips-gh",
+  "target": "windows/scripts/modules/WindowsBuildKit.Common.psm1",
+  "find": "        if ($LASTEXITCODE -ne 0) { $probes[$probe] }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only BuildKit.ConsumerDispatch.Tests.ps1",
+  "why": "a host without gh or python3 learns of it only after the push"
+ }
+]

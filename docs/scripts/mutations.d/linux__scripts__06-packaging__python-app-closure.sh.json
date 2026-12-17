@@ -1,0 +1,10 @@
+[
+ {
+  "id": "packaging.elf-closure-old-name",
+  "target": "linux/scripts/06-packaging/python-app-closure.sh",
+  "find": "exec bash \"$(dirname \"${BASH_SOURCE[0]}\")/elf-closure.sh\" \"$@\"",
+  "replace": "exec true",
+  "test": "bash linux/scripts/tests/test-elf-closure.sh",
+  "why": "CPackCommon.cmake, python-app-bundle.sh and the consumers call the walker by this path"
+ }
+]

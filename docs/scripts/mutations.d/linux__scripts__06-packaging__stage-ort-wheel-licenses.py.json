@@ -1,0 +1,162 @@
+[
+ {
+  "id": "package.ort-wheel-identity",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "    return file_sha(str(copied)) == expected",
+  "replace": "    return True",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "A different ELF must never acquire another wheel's notices."
+ },
+ {
+  "id": "package.ort-wheel-all-libraries",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "if all(wheel_has_library(archive, library, strip, scratch, require_unstripped) for library in libraries):",
+  "replace": "if any(wheel_has_library(archive, library, strip, scratch, require_unstripped) for library in libraries):",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "Every selected packaged ORT library must match the same wheel."
+ },
+ {
+  "id": "package.ort-wheel-unique",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "    if len(matches) != 1:",
+  "replace": "    if len(matches) == 0:",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "Multiple matching wheels cannot establish a unique source."
+ },
+ {
+  "id": "package.ort-wheel-duplicate-entry",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "    if len(entries) != 1:\n        raise ValueError(f\"duplicate wheel entry: {name}\")",
+  "replace": "    if len(entries) == 0:\n        raise ValueError(f\"duplicate wheel entry: {name}\")",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "Duplicate wheel members cannot silently override original bytes."
+ },
+ {
+  "id": "package.ort-wheel-blank-notice",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": " or not content.decode(\"utf-8\").strip()",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "A blank text is not a license."
+ },
+ {
+  "id": "package.ort-wheel-original-text",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "            texts[name] = content",
+  "replace": "            texts[name] = content.upper()",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "The delivered texts must retain the exact original bytes."
+ },
+ {
+  "id": "package.ort-wheel-output-symlink",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "        if path.is_symlink():",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "License output cannot be redirected by a symlink."
+ },
+ {
+  "id": "package.ort-wheel-architecture",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "        if elf_target(header) != native_target:",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "A foreign ELF must not reach the target-specific strip provider."
+ },
+ {
+  "id": "package.ort-wheel-large-cap",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "MAX_LIBRARY_BYTES = 1024 * 1024 * 1024",
+  "replace": "MAX_LIBRARY_BYTES = 256 * 1024 * 1024",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "NVIDIA's provider exceeds the former 256 MiB limit."
+ },
+ {
+  "id": "package.ort-wheel-bounded-stream",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "while chunk := stream.read(CHUNK_BYTES):",
+  "replace": "while chunk := stream.read():",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "Wheel libraries must be read in bounded chunks."
+ },
+ {
+  "id": "package.ort-wheel-existing-text",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": " or target.read_bytes() != content",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "A repeated staging run must refuse a stale or changed license."
+ },
+ {
+  "id": "packaging.ort-restore-linked-input",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "    if library.is_symlink():",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "An internal symlink is not an explicit regular native file eligible for replacement."
+ },
+ {
+  "id": "packaging.ort-restore-linked-root",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "        if path.is_symlink():",
+  "replace": "        if path.is_symlink() and path != destination:",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "The existing notice writer owns linked-root refusal before any native originals publish; the new mode must retain that canonical guard."
+ },
+ {
+  "id": "packaging.ort-restore-root-boundary",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "if not root.is_dir() or not target.is_relative_to(root):",
+  "replace": "if not root.is_dir():",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "Native originals cannot overwrite files outside the declared bundle, including through a parent link."
+ },
+ {
+  "id": "packaging.ort-restore-duplicate-target",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "if target in seen:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "Repeated destination arguments must refuse before notices or any native bytes change."
+ },
+ {
+  "id": "packaging.ort-restore-input-unchanged",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "if library.is_symlink() or not library.is_file() or file_sha(str(library)) != expected:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "A file replaced during copy must survive; an earlier wheel match is not authority to overwrite later bytes."
+ },
+ {
+  "id": "packaging.ort-restore-copy-complete",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "if file_sha(str(pending)) != original_sha:",
+  "replace": "if False:",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "A silent short copy must fail before replacing the proved native input."
+ },
+ {
+  "id": "packaging.ort-restore-temporary-cleanup",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "            pending.unlink(missing_ok=True)",
+  "replace": "            pass",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "Failed copying or atomic replacement must remove its unpublished temporary file."
+ },
+ {
+  "id": "packaging.ort-restore-validate-before-write",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "            originals = original_library_plan(wheel, args.library, args.destination, args.strip, Path(temp), inputs) if args.restore_unstripped else []\n            output = write_texts(args.destination, texts)",
+  "replace": "            output = write_texts(args.destination, texts)\n            originals = original_library_plan(wheel, args.library, args.destination, args.strip, Path(temp), inputs) if args.restore_unstripped else []",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "All destination checks must complete before writing even the original notices."
+ },
+ {
+  "id": "packaging.ort-restore-publish-after-copy",
+  "target": "linux/scripts/06-packaging/stage-ort-wheel-licenses.py",
+  "find": "        try:\n            with original.open(\"rb\") as source:",
+  "replace": "        try:\n            os.replace(pending, library)\n            with original.open(\"rb\") as source:",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "A failed copy cannot touch the prior native library; publish only a complete validated temporary."
+ }
+]

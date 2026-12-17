@@ -1,0 +1,18 @@
+[
+ {
+  "id": "slim.smoke-ldd-closure",
+  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
+  "find": "  smoke_is \"${missing}\" 0\n}\n_workspace_writable",
+  "replace": "  return 0\n}\n_workspace_writable",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "The ldd-closure row must fail on a missing library."
+ },
+ {
+  "id": "slim.python-pin",
+  "target": "linux/scripts/06-packaging/smoke-slim-image.sh",
+  "find": "_python_pin() { smoke_is \"$(python3 -c 'import platform; print(platform.python_version())')\" \"${PYTHON_VERSION}\"; }",
+  "replace": "_python_pin() { true; }",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "The slim Python must be the versions.env pin."
+ }
+]

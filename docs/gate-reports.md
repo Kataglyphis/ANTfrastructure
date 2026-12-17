@@ -58,7 +58,7 @@ question is always "why does *that* suite count?".
   file in passing, and four did when this rule was written. Keyed by the file,
   `crlf-guard` read "proven" while neutering its awk pattern survived all four.
   Keyed by `check_crlf_guard`, only `tests/test-crlf-guard.sh` counts.
-- **A `mutations.json` entry is credited to the gate its id prefix names.** Ids
+- **A mutation recipe is credited to the gate its id prefix names.** Ids
   are `<slug>.<kebab>`. The entry is credited only when its `target` is one of
   that gate's own files. Those are its script, a module that script `import`s,
   a helper a `.sh` gate runs as a separate program, or a subject it loads: a

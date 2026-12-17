@@ -1,0 +1,18 @@
+[
+ {
+  "id": "host.lavapipe-loader-only-forwarded",
+  "target": "windows/scripts/host/Install-LavapipeHost.ps1",
+  "find": " -LoaderOnly:$LoaderOnly\n",
+  "replace": "\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.HostLoaderOnly.Tests.ps1 -ResultFile logs/code-quality/lavapipe-host-loader-only-mutation.json",
+  "why": "without the forward the host fetches Mesa and registers lavapipe on a runner that asked for the loader alone"
+ },
+ {
+  "id": "host.lavapipe-loader-only-returns-early",
+  "target": "windows/scripts/host/Install-LavapipeHost.ps1",
+  "find": "    return @{ Icd = ''; LoaderDir = $lavapipeDir; VulkanInfo = $vulkanInfo }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Lavapipe.HostLoaderOnly.Tests.ps1 -ResultFile logs/code-quality/lavapipe-host-loader-only-mutation.json",
+  "why": "falling through sets VK_DRIVER_FILES and registers an ICD path the loader-only install never wrote"
+ }
+]

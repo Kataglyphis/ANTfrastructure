@@ -507,7 +507,7 @@ a decision on the in-box bytes verdict.
 9. **Licences:** a `docs/deps/deps.json` row for anything it ships beside the
    chain ORT.
 10. **Mutation-test it**: a suite that goes red when its check is removed, and a
-    `docs/scripts/mutations.json` entry on Linux.
+    `docs/scripts/mutations.d/` recipe on Linux.
 
 ### A plugin EP built from an ORT fork is a chain root
 

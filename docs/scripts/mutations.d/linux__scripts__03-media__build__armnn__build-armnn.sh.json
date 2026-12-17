@@ -1,0 +1,42 @@
+[
+ {
+  "id": "version-forwarding.real-tree-matching-fallback-red",
+  "target": "linux/scripts/03-media/build/armnn/build-armnn.sh",
+  "find": "${ARMNN_VERSION:?build-armnn.sh: ARMNN_VERSION unset}",
+  "replace": "${ARMNN_VERSION:-v26.12}",
+  "test": "bash linux/scripts/01-core/verify-arg-consistency.sh",
+  "why": "the real gate must refuse a literal fallback on a real pin, even one that matches versions.env today"
+ },
+ {
+  "id": "lib.media-install-strip-armnn-wiring",
+  "target": "linux/scripts/03-media/build/armnn/build-armnn.sh",
+  "find": "media_strip_prefixes_if_available \"${ARMNN_INSTALL_DIR}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-media-install-strip.sh",
+  "why": "Installed media prefixes keep optional function-only strip dispatch, quiet missing helpers, advisory strip status, exact paths and install/provenance/listing order."
+ },
+ {
+  "id": "lib.media-dev-symlink-build-delegation",
+  "target": "linux/scripts/03-media/build/armnn/build-armnn.sh",
+  "find": "media_missing_dev_symlink \"${destination}\" \"${source}\"",
+  "replace": "false",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "Every caller must retain the shared eligibility check without losing its own link operation."
+ },
+ {
+  "id": "lib.media-dev-symlink-build-message-order",
+  "target": "linux/scripts/03-media/build/armnn/build-armnn.sh",
+  "find": "    ln -sf \"${source}\" \"${destination}\"\n    info \"${message}\"",
+  "replace": "    info \"${message}\"\n    ln -sf \"${source}\" \"${destination}\"",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "Build diagnostics follow ln and must not run when a strict direct link operation fails."
+ },
+ {
+  "id": "lib.armnn-patch-before-configure",
+  "target": "linux/scripts/03-media/build/armnn/build-armnn.sh",
+  "find": "  clone_armnn\n  patch_armnn_sources\n",
+  "replace": "  clone_armnn\n",
+  "test": "bash linux/scripts/tests/test-armnn-source-group-patch.sh",
+  "why": "CMake 4.5 rejects the unpatched source_group call"
+ }
+]

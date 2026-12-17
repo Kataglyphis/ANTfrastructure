@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.verified-installer-curl-fatal",
+  "target": "linux/scripts/01-core/verified-script-install.sh",
+  "find": "  curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o \"${_vsi_file}\" \"${_vsi_url}\"",
+  "replace": "  curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o \"${_vsi_file}\" \"${_vsi_url}\" || true",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "a failed or omitted fetch cannot execute stale or missing installer bytes"
+ },
+ {
+  "id": "lib.verified-installer-hash-required",
+  "target": "linux/scripts/01-core/verified-script-install.sh",
+  "find": "| sha256sum -c - || \"${_vsi_failure}\" \"${_vsi_file}\"",
+  "replace": "| sha256sum -c - || true",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "a pinned hash mismatch invokes the caller-specific refusal instead of executing the script"
+ },
+ {
+  "id": "lib.verified-installer-execution-fatal",
+  "target": "linux/scripts/01-core/verified-script-install.sh",
+  "find": "  sh \"${_vsi_file}\" \"$@\"",
+  "replace": "  sh \"${_vsi_file}\" \"$@\" || true",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "strict installer execution failures retain their original exit status and skip cleanup"
+ },
+ {
+  "id": "lib.verified-installer-cleanup",
+  "target": "linux/scripts/01-core/verified-script-install.sh",
+  "find": "  rm -f \"${_vsi_file}\"",
+  "replace": "  : \"${_vsi_file}\"",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "successful installer execution still removes the actual downloaded file"
+ },
+ {
+  "id": "lib.verified-installer-arguments",
+  "target": "linux/scripts/01-core/verified-script-install.sh",
+  "find": "  sh \"${_vsi_file}\" \"$@\"",
+  "replace": "  sh \"${_vsi_file}\"",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "Rust profile and pinned toolchain arguments reach sh as separate arguments"
+ },
+ {
+  "id": "lib.verified-installer-optional-hash",
+  "target": "linux/scripts/01-core/verified-script-install.sh",
+  "find": "if [ -n \"${_vsi_digest}\" ]; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-verified-installers.sh",
+  "why": "an absent optional checksum still skips hashing rather than manufacturing a refusal"
+ }
+]

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "docs-site.ort-web-llm-gate-arm64-skips",
+  "target": "linux/scripts/lib/ort-web-llm-gate.sh",
+  "find": "  if [ \"${arch}\" != x86_64 ]; then",
+  "replace": "  if [ \"${arch}\" = none ]; then",
+  "test": "bash linux/scripts/tests/test-genai-contract-fixture.sh",
+  "why": "arm64 hosts and the Pi run the tiny model only"
+ },
+ {
+  "id": "docs-site.ort-web-llm-gate-ci-fails",
+  "target": "linux/scripts/lib/ort-web-llm-gate.sh",
+  "find": "    if [ -n \"${ci}\" ]; then echo",
+  "replace": "    if false; then echo",
+  "test": "bash linux/scripts/tests/test-genai-contract-fixture.sh",
+  "why": "amd64 CI that lost the model must fail, not skip"
+ },
+ {
+  "id": "docs-site.ort-web-llm-gate-model-dir",
+  "target": "linux/scripts/lib/ort-web-llm-gate.sh",
+  "find": "  if [ ! -f \"${dir}/genai_config.json\" ]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-genai-contract-fixture.sh",
+  "why": "a directory without genai_config.json is no model to decode"
+ }
+]

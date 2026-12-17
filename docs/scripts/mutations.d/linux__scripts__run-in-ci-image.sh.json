@@ -1,0 +1,538 @@
+[
+ {
+  "id": "host.proof-explicit-image",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -z \"${IMAGE}\" ]; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "An explicitly selected immutable image must reach the existing runner without falling back to the CI default."
+ },
+ {
+  "id": "host.proof-nerdctl-apparmor",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ \"${ENGINE##*/}\" = nerdctl ]; then COMMON+=(--security-opt apparmor=unconfined); fi",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Manual nerdctl probes retain the host AppArmor setting used by the build lane."
+ },
+ {
+  "id": "host.proof-shared-value-options",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -n \"${CI_IMAGE_VALUE_OPTIONS[$1]:-}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "The existing runner must retain all value-option boundaries and refuse missing or empty inputs before invoking the engine."
+ },
+ {
+  "id": "host.run-image-volume-reaches-run",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "for volume in \"${VOLUMES[@]}\"; do ARGS+=(--mount \"type=volume,source=${volume%%:*},target=${volume#*:}\"); done",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A named volume is the only way a cache outlives the run; each --volume must reach the engine as a volume mount."
+ },
+ {
+  "id": "host.run-image-volume-shape-refused",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[[ \"${2-}\" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*:/[^,:]*$ ]] || die \"--volume",
+  "replace": "[ -n \"${2-}\" ] || die \"--volume",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A value without a name, with a relative path or with a comma would become another mount than the one asked for."
+ },
+ {
+  "id": "host.run-image-env-reaches-run",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "for pair in \"${ENVS[@]}\"; do ARGS+=(-e \"${pair}\"); done",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Each --env must reach the container, an empty value too."
+ },
+ {
+  "id": "host.run-image-env-shape-refused",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[[ \"${2-}\" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || die \"--env",
+  "replace": "[ -n \"${2-}\" ] || die \"--env",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A bare NAME would copy the host's value into the container, which the option does not promise."
+ },
+ {
+  "id": "host.run-image-privileged",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ \"${PRIVILEGED}\" -eq 0 ] || ARGS+=(--privileged)",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "The consumers' lanes run privileged; a local run that asks for it must get it, and one that does not must not."
+ },
+ {
+  "id": "host.run-image-rootless-runs-as-root",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  USER_SPEC=0:0\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Under a rootless engine on Linux any user but root cannot write the bind-mounted checkout."
+ },
+ {
+  "id": "host.run-image-rootless-tar-owners",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "ENVS+=(TAR_OPTIONS=--no-same-owner)",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "As root GNU tar restores an archive's owners, and one beyond the subuid range fails the extraction."
+ },
+ {
+  "id": "host.run-image-rootless-keeps-callers-tar",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "has_env TAR_OPTIONS || ENVS+=",
+  "replace": "ENVS+=",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A TAR_OPTIONS the caller passed is the caller's choice; the default must not follow it and win."
+ },
+ {
+  "id": "host.run-image-rootful-keeps-image-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "== *rootless* ]]; then",
+  "replace": "== * ]]; then",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A rootful engine and CI run the image's own user; only a rootless one gets root."
+ },
+ {
+  "id": "host.run-image-rootless-keeps-callers-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -z \"${USER_SPEC}\" ] && [ \"$(uname -s)\" = Linux ]",
+  "replace": "if [ \"$(uname -s)\" = Linux ]",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "An explicit --user is kept under a rootless engine too."
+ },
+ {
+  "id": "host.run-image-age-line",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "printf 'run-in-ci-image.sh: image %s, %s%s\\n' \"${IMAGE}\" \"${AGE}\" \"${LIMITS}\" >&2",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A month-old local image looked like broken code; every run names the image and its creation date on stderr."
+ },
+ {
+  "id": "host.run-image-volume-handed-to-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  *) hand_volumes_to \"${RUN_USER}\" ;;",
+  "replace": "  *) : ;;",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A new named volume is root's; a run under another user could not write its cache."
+ },
+ {
+  "id": "host.run-image-root-needs-no-handing",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  ''|0|0:*|root|root:*) ;;",
+  "replace": "  '') ;;",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A run as root owns every volume already; a second container start for it is waste."
+ },
+ {
+  "id": "host.run-image-user-from-local-copy",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  RUN_USER=\"$(image_user)\"",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Without --user the image's own user runs, and a volume must be handed to that user."
+ },
+ {
+  "id": "host.run-image-pull-before-image-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -n \"${CREATED}\" ] || engine pull",
+  "replace": "true || engine pull",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "Only a local copy names the image's user; without one the helper pulls before it asks."
+ },
+ {
+  "id": "host.run-image-memory-reaches-run",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  ARGS+=(--memory \"${MEMORY}\")\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-limits.sh",
+  "why": "A build at the WSL VM's cap swapped the VM until the Windows host froze; the cap must reach the container."
+ },
+ {
+  "id": "host.run-image-memory-shape-refused",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${MEMORY}\" ] || [[ \"${MEMORY}\" =~ ^[1-9][0-9]*[kmgKMG]?$ ]] || die",
+  "replace": "[ -z \"${MEMORY}\" ] || true || die",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-limits.sh",
+  "why": "A malformed size reached the engine as an error after the image check; it is refused first."
+ },
+ {
+  "id": "host.run-image-exit-status",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "exec_engine() { MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' exec \"${ENGINE_CMD[@]}\" \"$@\"; }",
+  "replace": "exec_engine() { MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \"${ENGINE_CMD[@]}\" \"$@\" || exit 1; }",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-limits.sh",
+  "why": "A container killed at its memory cap exits 137; a runner that flattens it to 1 hides the cap behind an ordinary failure."
+ },
+ {
+  "id": "host.run-image-stale-copy-pulled",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -n \"${AGE_DAYS}\" ] && [ \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\" -gt 0 ] && [ \"${AGE_DAYS}\" -gt \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\" ]; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "A three-week-old local :latest graded a branch with another toolchain than CI's; a copy over the limit is pulled."
+ },
+ {
+  "id": "host.run-image-failed-pull-runs-old-copy",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  if engine pull \"${ON_PLATFORM[@]}\" \"${IMAGE}\" >&2; then",
+  "replace": "  engine pull \"${ON_PLATFORM[@]}\" \"${IMAGE}\" >&2 || die \"could not pull ${IMAGE}\"; if true; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "An offline host must still build on its old copy; a failed refresh warns instead of stopping the run."
+ },
+ {
+  "id": "host.run-image-wslc-engine",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  ENGINE=wslc.exe\n",
+  "replace": "  ENGINE=nerdctl\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a Windows host must run Linux images in wslc, not the host's own engine"
+ },
+ {
+  "id": "host.run-image-wslc-windows-path",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  REPO_ROOT=\"${WIN_ROOT}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "wslc binds C:/... paths; a /c/... path mounts nothing"
+ },
+ {
+  "id": "host.run-image-wslc-refuses-platform",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ -z \"${PLATFORM}\" ] || die \"wslc has no --platform; run ${PLATFORM} on a Linux host\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a dropped --platform would run another arch than asked"
+ },
+ {
+  "id": "host.run-image-wslc-refuses-privileged",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"${PRIVILEGED}\" -eq 0 ] || die \"wslc has no --privileged; run this lane on a Linux host\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "wslc rejects --privileged, so the run would fail late and unclear"
+ },
+ {
+  "id": "host.run-image-wslc-no-memory-swap",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"${WSLC}\" -eq 1 ] || ARGS+=(--memory-swap \"${MEMORY}\")\n",
+  "replace": "  ARGS+=(--memory-swap \"${MEMORY}\")\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "wslc rejects --memory-swap, so a capped run would not start"
+ },
+ {
+  "id": "host.run-image-wslc-json-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "grep -o \"\\\"${1#Config.}\\\":",
+  "replace": "grep -o \"\\\"${1}\\\":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "wslc prints JSON only, so the image's user must come from its Config.User key"
+ },
+ {
+  "id": "host.run-image-empty-workspace",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "bash -lc \"${EMPTY_CHECK}; ${INNER}\"",
+  "replace": "bash -lc \"${INNER}\"",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "An engine that cannot see the checkout binds an empty /workspace without an error, and the run tests nothing."
+ },
+ {
+  "id": "host.run-image-trusts-submodules",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "git config --global --add safe.directory '*'",
+  "replace": "git config --global --add safe.directory /workspace",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "A Windows-drive checkout is root-owned to uid 1001, submodules too; trusting only /workspace fails every gate reading a submodule."
+ },
+ {
+  "id": "host.run-image-refuses-worktree",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -f \"${REPO_ROOT}/.git\" ] && grep -q '^gitdir: .*/worktrees/' \"${REPO_ROOT}/.git\"; then",
+  "replace": "if false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "A worktree's gitdir is a host path the container cannot open; without the refusal every git gate fails as not a checkout."
+ },
+ {
+  "id": "host.run-image-s3-auto-mount",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  SECRET_FILE=\"${S3_KEY_FILE}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "KATAGLYPHIS_SCCACHE_S3=on must mount the host key file without a consumer passing --secret-file."
+ },
+ {
+  "id": "host.run-image-s3-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [ \"${NO_S3_LEVEL}\" -eq 1 ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "--no-s3-level must leave a present host key file out of the run."
+ },
+ {
+  "id": "host.run-image-s3-env-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [[ \"${KATAGLYPHIS_SCCACHE_S3}\" =~ ^(0|off|false|no)$ ]]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "KATAGLYPHIS_SCCACHE_S3=off is the hub's one host opt-out, so the runner must honour it too."
+ },
+ {
+  "id": "host.run-image-s3-mode-refused",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"$(stat -c '%a' \"${S3_KEY_FILE}\")\" = 600 ] \\\n",
+  "replace": "  true \\\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "A host key file others can read must fail loudly, not be mounted."
+ },
+ {
+  "id": "host.run-image-s3-explicit-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -n \"${SECRET_FILE}\" ]; then\n  S3_LEVEL=\"on (--secret-file",
+  "replace": "if false; then\n  S3_LEVEL=\"on (--secret-file",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "An explicit --secret-file must not be replaced by the host's default key file."
+ },
+ {
+  "id": "host.run-image-s3-contradiction-refused",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${SECRET_FILE}\" ] || [ \"${NO_S3_LEVEL}\" -eq 0 ] || die",
+  "replace": "true || die",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "--secret-file with --no-s3-level asks for both; the runner must refuse rather than pick one."
+ },
+ {
+  "id": "host.run-image-s3-server-prestart",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "source /opt/scripts/core/sccache-s3-level.sh && sccache_start_server; fi; ",
+  "replace": "fi; ",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "A server the first compile autostarts has no S3 level, and the drain then fails the run."
+ },
+ {
+  "id": "host.run-image-s3-wslc-skip",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [ \"${WSLC}\" -eq 1 ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "wslc cannot pass the host key file; an asked-for level must be skipped there instead of failing every run."
+ },
+ {
+  "id": "host.run-image-sccache-status-line",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "printf 'run-in-ci-image.sh: sccache: disk level %s, S3 level %s, RUSTC_WRAPPER %s; KATAGLYPHIS_IN_CONTAINER=%s\\n' \\\n",
+  "replace": "printf '' \\\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A reader of the log must see which cache levels and defaults the run had."
+ },
+ {
+  "id": "host.run-image-sccache-default-volume",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${SCCACHE_VOLUME}\" ] || ARGS+=(--mount",
+  "replace": "true || ARGS+=(--mount",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A disk level inside the container dies with it, so a run without a caller's volume caches nothing between runs."
+ },
+ {
+  "id": "host.run-image-sccache-volume-opt-out",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ \"${NO_SCCACHE_VOLUME}\" -eq 1 ]; then\n  DISK_LEVEL+=",
+  "replace": "if false; then\n  DISK_LEVEL+=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "--no-sccache-volume must leave the default volume out."
+ },
+ {
+  "id": "host.run-image-sccache-caller-volume-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [[ \"${DISK_LEVEL}\" != volume\\ * ]]; then",
+  "replace": "elif true; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A caller's own volume at the sccache directory must not get a second mount there."
+ },
+ {
+  "id": "host.run-image-sccache-volume-name-lowercase",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  SCCACHE_VOLUME=\"${SCCACHE_VOLUME,,}\"\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A volume name with capitals or spaces would be refused by the engine."
+ },
+ {
+  "id": "host.run-image-rustc-wrapper-default",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if ! has_env RUSTC_WRAPPER; then\n  # The image's copy first",
+  "replace": "if false; then\n  # The image's copy first",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The image ships RUSTC_WRAPPER empty, so without the default no cargo compile in a local run reaches sccache."
+ },
+ {
+  "id": "host.run-image-rustc-wrapper-image-first",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "for __rw in /opt/scripts/core/sccache-launcher.sh /workspace/third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh; do",
+  "replace": "for __rw in /workspace/third_party/ANTfrastructure/linux/scripts/01-core/sccache-launcher.sh /opt/scripts/core/sccache-launcher.sh; do",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The image's launcher matches the image's sccache; the checkout's copy is the fallback."
+ },
+ {
+  "id": "host.run-image-in-container-default",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=(KATAGLYPHIS_IN_CONTAINER=1)",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "The consumers' build scripts refuse a host run and read this to know they are in the container."
+ },
+ {
+  "id": "host.run-image-in-container-caller-wins",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "has_env KATAGLYPHIS_IN_CONTAINER || ENVS+=",
+  "replace": "ENVS+=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-defaults.sh",
+  "why": "A KATAGLYPHIS_IN_CONTAINER the caller passes is the caller's choice; the default must not follow it."
+ },
+ {
+  "id": "host.run-image-wsl-prefers-nerdctl",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  if [ \"${HOST_KIND}\" = wsl ] && answers nerdctl info; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a WSL distro's ext4 checkout and S3 key file need its own engine; wslc first refuses every such run"
+ },
+ {
+  "id": "host.run-image-wsl-then-docker",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  elif [ \"${HOST_KIND}\" = wsl ] && answers docker info; then",
+  "replace": "  elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a WSL distro with docker but no nerdctl must still run in its own engine before wslc"
+ },
+ {
+  "id": "host.run-image-wsl-engine-only-in-wsl",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  if [ \"${HOST_KIND}\" = wsl ] && answers nerdctl info; then",
+  "replace": "  if answers nerdctl info; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a Git Bash host's nerdctl drives the Windows engine, which holds no Linux images"
+ },
+ {
+  "id": "host.run-image-wsl-kernel-detected",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "*[Mm]icrosoft*) echo wsl ;;",
+  "replace": "*[Mm]icrosoft*) echo linux ;;",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "a WSL distro read as plain Linux never falls back to wslc when no Linux engine answers"
+ },
+ {
+  "id": "host.run-image-engine-must-answer",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "answers() { command -v \"$1\" >/dev/null 2>&1 || return 1; MSYS_NO_PATHCONV=1 \"$@\" >/dev/null 2>&1; }",
+  "replace": "answers() { command -v \"$1\" >/dev/null 2>&1; }",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "an engine on PATH whose daemon is down must not be picked over one that answers"
+ },
+ {
+  "id": "host.run-image-hooks-checked",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "HOOKS_FIX=\"$(git_hooks_fix \"${REPO_ROOT}\" \"${_SCRIPT_DIR}/../..\")\"",
+  "replace": "HOOKS_FIX=\"\"",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "the runner is where agents pass; a hub clone without hooks must stop there"
+ },
+ {
+  "id": "host.run-image-hooks-hub-refuses",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"$(cd \"${_SCRIPT_DIR}/../..\" && pwd -P)\" != \"$(cd \"${REPO_ROOT}\" && pwd -P)\" ] \\\n    || die",
+  "replace": "  true \\\n    || die",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "a warning in a long test log is read by no one; the hub clone refuses"
+ },
+ {
+  "id": "host.run-image-hooks-consumer-warns",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  [ \"$(cd \"${_SCRIPT_DIR}/../..\" && pwd -P)\" != \"$(cd \"${REPO_ROOT}\" && pwd -P)\" ] \\\n    || die",
+  "replace": "  false \\\n    || die",
+  "test": "bash linux/scripts/tests/test-git-hooks-check.sh",
+  "why": "a consumer keeps the warning-only rule its own gates follow"
+ },
+ {
+  "id": "host.run-image-rootless-runs-image-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  CI_USER=\"$(image_user)\"\n",
+  "replace": "  CI_USER=\"\"\n",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "CI runs as the image's user, and a test of a refusal never refuses for root."
+ },
+ {
+  "id": "host.run-image-root-image-keeps-bind",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  case \"${CI_USER}\" in ''|0|0:*|root|root:*) CI_USER=\"\" ;; esac\n",
+  "replace": "  :\n",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "An image whose user is root needs no copy; it runs on the bind mount as before."
+ },
+ {
+  "id": "host.run-image-copy-drops-to-image-user",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "HOME=\"$h\" setpriv --reuid=\"$u\" --regid=\"$g\" --init-groups bash -lc \"$2\"",
+  "replace": "HOME=\"$h\" bash -lc \"$2\"",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "The copy exists so the command runs as the image's user; without setpriv it runs as root."
+ },
+ {
+  "id": "host.run-image-copy-writes-back-by-ctime",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "find . -cnewer /tmp/run-in-ci-image.copied",
+  "replace": "find . -newer /tmp/run-in-ci-image.copied",
+  "test": "bash linux/scripts/tests/test-proof-workflows.sh",
+  "why": "A tool that restores old mtimes still changes ctime, so only ctime finds every file the run wrote."
+ },
+ {
+  "id": "host.run-image-registry-digest-pull",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "grep -qxF \"${LOCAL_DIGEST}\" <<<\"${REGISTRY_DIGESTS}\" \\\n",
+  "replace": "true \\\n",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "CI pulls the tag on every run, so a local copy the registry no longer names must be pulled however new it is."
+ },
+ {
+  "id": "host.run-image-registry-not-asked-at-zero",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ \"${RUN_IN_CI_IMAGE_MAX_AGE_DAYS}\" -eq 0 ] || REGISTRY_DIGESTS=",
+  "replace": "REGISTRY_DIGESTS=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "A limit of 0 keeps any local copy, so an offline host asks no registry."
+ },
+ {
+  "id": "host.run-image-digest-on-status-line",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "[ -z \"${LOCAL_DIGEST}\" ] || AGE+=\", digest ${LOCAL_DIGEST}\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-age.sh",
+  "why": "Every run names the digest it ran, so a local verdict can be matched to CI's image."
+ },
+ {
+  "id": "host.run-image-s3-off-as-in-ci",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "elif [ -z \"${KATAGLYPHIS_SCCACHE_S3:-}\" ]; then",
+  "replace": "elif false; then",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-secret.sh",
+  "why": "CI has no S3 level, and a server the runner starts changes what a cache test sees."
+ },
+ {
+  "id": "host.run-image-eol-warning-dropped",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "  printf 'run-in-ci-image.sh: WARNING: %s\\n' \"${EOL_WARNING}\" >&2",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "The container grades the CRLF bytes, so the caller must hear about them."
+ },
+ {
+  "id": "host.run-image-eol-scans-ext4",
+  "target": "linux/scripts/run-in-ci-image.sh",
+  "find": "if [ -n \"$(win_path \"${REPO_ROOT}\")\" ] && EOL_WARNING=",
+  "replace": "if EOL_WARNING=",
+  "test": "bash linux/scripts/tests/test-run-in-ci-image-wsl.sh",
+  "why": "Only a Windows-drive clone pays for the scan."
+ }
+]

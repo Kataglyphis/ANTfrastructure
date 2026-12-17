@@ -1,0 +1,242 @@
+[
+ {
+  "id": "packaging.cmake-closure-no-default-system",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "list(APPEND _args --no-default-system)",
+  "replace": "list(APPEND _args --system \"libGL.so.1\")",
+  "test": "bash linux/scripts/tests/test-linux-closure-install.sh",
+  "why": "CMake must pass the caller's requested system exclusion policy to the ELF walker"
+ },
+ {
+  "id": "cmake-arch.arm64-runtime-keeps-arm64ec",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "  list(\n    FILTER\n    _libs\n    EXCLUDE\n    REGEX\n    \"[/\\\\\\\\]vcruntime[0-9]+_1\\\\.dll$\")\n",
+  "replace": "  list(FILTER _libs EXCLUDE REGEX \"^$\")\n",
+  "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
+  "why": "an arm64 package ships the ARM64EC (x64-machine) vcruntime140_1.dll and the cross lane's arch gate fails it"
+ },
+ {
+  "id": "cmake-arch.package-dlls-installed",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "    install(\n      DIRECTORY \"${KATAGLYPHIS_PACKAGE_DLL_DIR}/\"\n      DESTINATION bin\n      FILES_MATCHING\n      PATTERN \"*.dll\")\n",
+  "replace": "    message(STATUS \"package DLLs: ${KATAGLYPHIS_PACKAGE_DLL_DIR}\")\n",
+  "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
+  "why": "the staged DLL closure never reaches a package, so an MSI or ZIP misses the media stack on a clean machine"
+ },
+ {
+  "id": "cmake-arch.package-dlls-only-dlls",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "      FILES_MATCHING\n      PATTERN \"*.dll\")\n",
+  "replace": "      )\n",
+  "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
+  "why": "whatever else sits in the staging directory (a closure log) ships in every package"
+ },
+ {
+  "id": "packaging.cpack-installs-license",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "    RENAME LICENSE)",
+  "replace": "    RENAME LICENSE.mutant)",
+  "test": "bash linux/scripts/tests/test-cmake-package-license.sh",
+  "why": "Every CPack output must contain the actual project license."
+ },
+ {
+  "id": "packaging.cpack-wix-actual-license",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "        kataglyphis_write_license_rtf(\"${_kgcpack_license_page}\" \"${KGCPACK_WIX_LICENSE_RTF}\")",
+  "replace": "        file(WRITE \"${KGCPACK_WIX_LICENSE_RTF}\" \"PLACEHOLDER\")",
+  "test": "bash linux/scripts/tests/test-cmake-package-license.sh",
+  "why": "WiX must display the real terms rather than a placeholder."
+ },
+ {
+  "id": "lib.cpack-nsis-zlib-compressor",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "set(CPACK_NSIS_COMPRESSOR \"zlib\")",
+  "replace": "set(CPACK_NSIS_COMPRESSOR \"lzma\")",
+  "test": "bash linux/scripts/tests/test-cmake-package-license.sh",
+  "why": "CPack defaults to lzma, whose CPL-1.0 stub ships without a source notice"
+ },
+ {
+  "id": "package.cmake-pe-icon-source",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "  target_sources(\"${target}\" PRIVATE \"${_resource}\")",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-windows-icon-pe.sh",
+  "why": "Both x64 and ARM64 PE executables must contain their configured icon."
+ },
+ {
+  "id": "cmake-msvc-notice.installs-redist",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "  install(FILES \"${_text}\" DESTINATION licenses/msvc-runtime)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
+  "why": "a CPack package that installs the MSVC runtime must install its Redist.txt"
+ },
+ {
+  "id": "packaging.immutable-helper-library-paths",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "if(NOT\n         _directory\n         MATCHES\n         \"^[A-Za-z0-9_./+ -]+$\"\n         OR IS_ABSOLUTE \"${_directory}\"\n         OR _directory MATCHES \"(^|/)\\\\.\\\\.?(/|$)|/$\")",
+  "replace": "if(FALSE)",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "Immutable helper library directories must be safe relative paths."
+ },
+ {
+  "id": "packaging.immutable-helper-helper-paths",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "if(NOT\n       _path\n       MATCHES\n       \"^[A-Za-z0-9_./+ -]+$\"\n       OR IS_ABSOLUTE \"${_path}\"\n       OR _path MATCHES \"(^|/)\\\\.\\\\.?(/|$)|/$\")",
+  "replace": "if(FALSE)",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "Immutable helper paths must refuse traversal and absolute selections."
+ },
+ {
+  "id": "packaging.immutable-helper-unique-basename",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "if(_name IN_LIST _names)",
+  "replace": "if(FALSE)",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "Different installed directories cannot collide in one private native payload name."
+ },
+ {
+  "id": "packaging.immutable-helper-requires-loader",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "if(ARG_IMMUTABLE_HELPERS AND NOT ARG_LOADER)",
+  "replace": "if(FALSE)",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "An immutable helper declaration requires the shared portable launcher."
+ },
+ {
+  "id": "packaging.immutable-helper-preserve-forwarding",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "--preserve-bytes ${_external}",
+  "replace": "${_external}",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "CMake must actually request byte-preserving helper transport."
+ },
+ {
+  "id": "packaging.immutable-helper-protect-native-path",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "  list(APPEND ARG_PROTECT ${_helper_protect})",
+  "replace": "  set(_helper_protection_removed TRUE)",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "The ELF closure must not rewrite the exact private helper payload."
+ },
+ {
+  "id": "packaging.immutable-helper-final-staged-hash",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "${_helper_verify}\")",
+  "replace": "\")",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "A successful closure that altered a helper must still fail installation."
+ },
+ {
+  "id": "packaging.immutable-helper-appimage-helper-list",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "${_keep_ort}${_helper_keep}",
+  "replace": "${_keep_ort}",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "One AppImage patcher must preserve helpers together with optional ORT files."
+ },
+ {
+  "id": "packaging.immutable-helper-library-only-targets",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "if(_loader_args OR NOT ARG_IMMUTABLE_HELPERS)",
+  "replace": "if(TRUE)",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "A non-bin helper with library-only targets must not run an empty ordinary launcher step."
+ },
+ {
+  "id": "packaging.immutable-helper-external-sdk-forwarding",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "set(_external \"--external-library-path\")",
+  "replace": "set(_external \"\")",
+  "test": "bash linux/scripts/tests/test-linux-immutable-helpers.sh",
+  "why": "Opted-in helpers must retain the host SDK library path on both branches."
+ },
+ {
+  "id": "lib.cpack-nsis-versionless-key",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY \"${PROJECT_NAME}\")",
+  "replace": "set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY \"${PROJECT_NAME}-${PROJECT_VERSION}\")",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "every version gets its own uninstall key, so an upgrade leaves the old install registered beside the new one"
+ },
+ {
+  "id": "lib.cpack-nsis-default-on",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "set(KGCPACK_NSIS_DEFAULT ON)",
+  "replace": "set(KGCPACK_NSIS_DEFAULT OFF)",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "a CMake repo that names no NSIS_DEFAULT silently stops shipping its setup"
+ },
+ {
+  "id": "lib.cpack-nsis-default-honoured",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "    if(ENABLE_NSIS_PACKAGING)\n      set(CPACK_GENERATOR \"NSIS;ZIP\")\n    endif()\n",
+  "replace": "    set(CPACK_GENERATOR \"NSIS;ZIP\")\n",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "NSIS_DEFAULT OFF still builds a setup, so the switch is decoration"
+ },
+ {
+  "id": "lib.cpack-nsis-license-page-used",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "set(CPACK_RESOURCE_FILE_LICENSE \"${_kgcpack_license_page}\")",
+  "replace": "set(CPACK_RESOURCE_FILE_LICENSE \"${KGCPACK_LICENSE_FILE}\")",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "the NSIS licence page drops the MSVC runtime notice the package carries"
+ },
+ {
+  "id": "lib.cpack-nsis-license-page-notice",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "file(WRITE \"${_page}\" \"${_license_text}\\n\\n${_notice_text}\")",
+  "replace": "file(WRITE \"${_page}\" \"${_license_text}\")",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "the combined page loses the runtime notice in both NSIS and WiX"
+ },
+ {
+  "id": "lib.cpack-nsis-path-check-wired",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "    list(APPEND CPACK_PRE_BUILD_SCRIPTS \"${_KATAGLYPHIS_NSIS_PATH_CHECK}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "makensis meets a long staged path with no name for it, mid-package"
+ },
+ {
+  "id": "lib.cpack-nsis-sign-uninstaller",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "\\n!uninstfinalize '${_cmd}' = 0\\n\")",
+  "replace": "\\n\")",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "the uninstaller written into the setup ships unsigned"
+ },
+ {
+  "id": "lib.cpack-nsis-sign-stops",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "!finalize '${_cmd}' = 0\\n!uninstfinalize '${_cmd}' = 0\\n",
+  "replace": "!finalize '${_cmd}'\\n!uninstfinalize '${_cmd}'\\n",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "a failed signature no longer stops makensis, so an unsigned setup ships"
+ },
+ {
+  "id": "lib.cpack-nsis-sign-quotes",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "\"X\\\\\\\"!include '${_nsh}'\\\\\\\"\"",
+  "replace": "\"X\\\"!include '${_nsh}'\\\"\"",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "CPackConfig.cmake drops the quotes, so makensis splits the /X argument and never includes the signing header"
+ },
+ {
+  "id": "lib.cpack-nsis-sign-absolute",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "  if(NOT IS_ABSOLUTE \"${pfx}\")\n",
+  "replace": "  if(FALSE)\n",
+  "test": "bash linux/scripts/tests/test-cmake-cpack-nsis.sh",
+  "why": "a relative PFX resolves against makensis's directory at package time, not the caller's"
+ },
+ {
+  "id": "cmake-msvc-notice.openmp-runtime-named",
+  "target": "cmake/CPackCommon.cmake",
+  "find": "|vccorlib140|vcomp140)\\\\.dll$\")",
+  "replace": "|vccorlib140)\\\\.dll$\")",
+  "test": "bash linux/scripts/tests/test-cmake-windows-arch.sh",
+  "why": "a CPack package installing vcomp140.dll alone would ship it without its notice"
+ }
+]

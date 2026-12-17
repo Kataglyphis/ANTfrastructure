@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.chain-latest-opts-in-push",
+  "target": "linux/scripts/chain-latest.sh",
+  "find": "--from-stage \"${CHAIN_FROM_STAGE}\" \"${CHAIN_PUSH}\" \\",
+  "replace": "--from-stage \"${CHAIN_FROM_STAGE}\" \\",
+  "test": "bash linux/scripts/tests/test-chain-latest.sh",
+  "why": "the :latest unit publishes, so it must pass --push or the chain refuses to start"
+ },
+ {
+  "id": "lib.chain-latest-family-unit-guard",
+  "target": "linux/scripts/chain-latest.sh",
+  "find": " || systemctl --user is-active --quiet \"${CHAIN_FAMILY_UNIT}\"; }",
+  "replace": "; }",
+  "test": "bash linux/scripts/tests/test-chain-latest.sh",
+  "why": "a running family unit owns the worktree; a :latest start must not reset it"
+ }
+]

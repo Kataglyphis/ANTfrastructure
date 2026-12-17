@@ -1,0 +1,18 @@
+[
+ {
+  "id": "artifact-parity.completeness-check",
+  "target": "linux/scripts/verify-artifact-copy-parity.sh",
+  "find": "  check_completeness \"${pairs}\"",
+  "replace": "  : # completeness check disabled",
+  "test": "bash linux/scripts/tests/test-artifact-copy-completeness.sh",
+  "why": "without the completeness check a built-but-not-copied artifact (Flutter 2026-09-03) ships as missing and nothing notices"
+ },
+ {
+  "id": "artifact-parity.relocation-fails",
+  "target": "linux/scripts/verify-artifact-copy-parity.sh",
+  "find": "    echo \"FAIL: ${failures} undocumented artifact COPY relocation(s).\"\n    exit 1\n",
+  "replace": "    echo \"FAIL: ${failures} undocumented artifact COPY relocation(s).\"\n    true\n",
+  "test": "bash linux/scripts/tests/test-artifact-copy-completeness.sh",
+  "why": "an artifact copied to another path than it was built at ships where nothing looks for it"
+ }
+]

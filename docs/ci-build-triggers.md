@@ -40,8 +40,10 @@ The file names are one per platform and arch
   `build-mode: none` job per id in its `languages` input. Each repository's own `codeql.yml`
   calls it weekly and on a push to `main` ([the caller](adopting-in-a-new-project.md#the-codeql-caller)).
   GitHub refuses that upload while the default setup is on.
-- The shared `default.json` opens the ANTfrastructure gitlink pull request daily before 6am.
-  It merges itself once tier 1 is green.
+- A consumer may pin a hub commit once tier 1 is green on that commit. It waits for no nightly or
+  release run. The shared `default.json` opens the ANTfrastructure gitlink pull request daily
+  before 6am. It merges itself once the consumer's tier 1 is green. To pin one commit by hand, use
+  [`pin-antfrastructure-submodule.py`](adopting-in-a-new-project.md#bumping-the-pin).
 - `lint-workflows.sh` fails an unfiltered push (`push-scope`). It also fails a push or pull
   request workflow without a group (`concurrency`).
 
@@ -118,6 +120,8 @@ into `develop` runs:
 - preflight, `pr-mutations` and their `PR verdict`
   ([the pull request check](mutation-gate.md#the-pull-request-check))
 
+A [proof receipt](proof-receipts.md#what-ci-accepts) can stand in for preflight and `pr-mutations`.
+Only the owner's pull request reads one.
 The twelve mutation shards and the site build skip there by a job-level `if:`.
 They run in `nightly.yml` with the Windows script tests. Its `Nightly verdict` grades the `develop` head.
 

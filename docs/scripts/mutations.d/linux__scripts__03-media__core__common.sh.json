@@ -1,0 +1,322 @@
+[
+ {
+  "id": "cross-build.media-init-refuses-a-missing-cross-predicate",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  for _fn in log cross_build_is_active mem_capped_jobs; do",
+  "replace": "  for _fn in log mem_capped_jobs; do",
+  "test": "bash linux/scripts/tests/test-cross-fallback-parity.sh",
+  "why": "this assertion is the ONLY reason the 03-media fallback clone could be deleted"
+ },
+ {
+  "id": "cross-build.media-init-refusal-is-a-branch",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "    echo \"ERROR: media_common_init: critical module(s) did not load -- missing:${_missing}\" >&2",
+  "replace": "    echo \"WARN: media_common_init: missing:${_missing}\" >&2",
+  "test": "bash linux/scripts/tests/test-cross-fallback-parity.sh",
+  "why": "a warning instead of a refusal lets the caller reach a function that is not there"
+ },
+ {
+  "id": "sccache.media-launcher-env-after-resolve",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  compiler_cache_launcher_env || return $?\n  _mcl_launcher=\"$(compiler_cache_launcher)\" || return $?",
+  "replace": "  _mcl_launcher=\"$(compiler_cache_launcher)\" || return $?\n  compiler_cache_launcher_env || return $?",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "resolving before the server address is established is the TCP 4226 class: the compiles run against a launcher whose address was set after it was chosen"
+ },
+ {
+  "id": "sccache.media-launcher-fails-without-resolver",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "    printf 'ERROR: media_compiler_launcher needs 01-core/common.sh, the one compiler-cache resolver\\n' >&2\n    return 1\n",
+  "replace": "    printf 'ERROR: media_compiler_launcher needs 01-core/common.sh, the one compiler-cache resolver\\n' >&2\n    return 0\n",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "a media step without the resolver compiled uncached and said nothing"
+ },
+ {
+  "id": "sccache.media-launcher-required-policy",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  _mcl_launcher=\"$(compiler_cache_launcher)\" || return $?\n}",
+  "replace": "  _mcl_launcher=\"$(compiler_cache_launcher)\" || true\n}",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "the optional policy turned a dead sccache into an uncached media build"
+ },
+ {
+  "id": "sccache.media-launcher-subshell-return",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  local -n _mcl_launcher=\"$1\"\n  _mcl_launcher=\"\"",
+  "replace": "  local _mcl_launcher=\"\"\n  trap 'printf \"%s\" \"${_mcl_launcher}\"' RETURN",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "the reason this helper takes an out-variable: a printing version is called as $( ), and the sccache server address compiler_cache_launcher_env exports dies with that subshell before any compile runs"
+ },
+ {
+  "id": "sccache.media-launcher-out-var-not-cleared",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  local -n _mcl_launcher=\"$1\"\n  _mcl_launcher=\"\"",
+  "replace": "  local -n _mcl_launcher=\"$1\"",
+  "test": "bash linux/scripts/tests/test-compiler-cache-launcher.sh",
+  "why": "an out-parameter must be defined by the call, not merely maybe-assigned: without the pre-clear a stale caller value survives on a cacheless host and becomes the compiler prefix"
+ },
+ {
+  "id": "gst.media-jobs-default-cap",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "    compute_jobs_with_mem_cap \"\" \"${1:-2000}\"",
+  "replace": "    compute_jobs_with_mem_cap \"\" 2000",
+  "test": "bash linux/scripts/tests/test-media-jobs.sh",
+  "why": "a fixed 2000 is what forced the android gstreamer lane to keep its own copy of the whole block for one number"
+ },
+ {
+  "id": "gst.cross-prepare-native-guard",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  if [ \"${BUILD_MODE:-native}\" = cross ] && { [ -z \"${CC:-}\" ] || [ -z \"${CXX:-}\" ]; }; then",
+  "replace": "  if [ \"${BUILD_MODE:-native}\" != cross ] && { [ -z \"${CC:-}\" ] || [ -z \"${CXX:-}\" ]; }; then",
+  "test": "bash linux/scripts/tests/test-gstreamer-cross-prepare.sh",
+  "why": "Native mode must not invoke the optional cross compiler resolver."
+ },
+ {
+  "id": "gst.cross-prepare-one-missing-compiler",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "{ [ -z \"${CC:-}\" ] || [ -z \"${CXX:-}\" ]; }",
+  "replace": "{ [ -z \"${CC:-}\" ] && [ -z \"${CXX:-}\" ]; }",
+  "test": "bash linux/scripts/tests/test-gstreamer-cross-prepare.sh",
+  "why": "Either missing compiler export is sufficient to require cross-compiler repair."
+ },
+ {
+  "id": "gst.cross-prepare-optional-resolver",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "    if command -v resolve_cross_cc_cxx_for_arch >/dev/null 2>&1; then",
+  "replace": "    if true; then",
+  "test": "bash linux/scripts/tests/test-gstreamer-cross-prepare.sh",
+  "why": "Older SDKs without the resolver must remain quiet and successful under errexit."
+ },
+ {
+  "id": "gst.cross-prepare-resolver-failure",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "      resolve_cross_cc_cxx_for_arch || true",
+  "replace": "      resolve_cross_cc_cxx_for_arch",
+  "test": "bash linux/scripts/tests/test-gstreamer-cross-prepare.sh",
+  "why": "Resolver failure remains advisory for the stage, including strict callers."
+ },
+ {
+  "id": "lib.media-install-strip-optional-function",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "declare -F strip_media_prefixes",
+  "replace": "command -v strip_media_prefixes",
+  "test": "bash linux/scripts/tests/test-media-install-strip.sh",
+  "why": "Installed media prefixes keep optional function-only strip dispatch, quiet missing helpers, advisory strip status, exact paths and install/provenance/listing order."
+ },
+ {
+  "id": "lib.media-install-strip-advisory-status",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "strip_media_prefixes \"$@\" || true",
+  "replace": "strip_media_prefixes \"$@\"",
+  "test": "bash linux/scripts/tests/test-media-install-strip.sh",
+  "why": "Installed media prefixes keep optional function-only strip dispatch, quiet missing helpers, advisory strip status, exact paths and install/provenance/listing order."
+ },
+ {
+  "id": "lib.media-install-strip-argument-boundaries",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "strip_media_prefixes \"$@\" || true",
+  "replace": "strip_media_prefixes $* || true",
+  "test": "bash linux/scripts/tests/test-media-install-strip.sh",
+  "why": "Installed media prefixes keep optional function-only strip dispatch, quiet missing helpers, advisory strip status, exact paths and install/provenance/listing order."
+ },
+ {
+  "id": "lib.media-deps-vulkan-import",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "    source /opt/scripts/toolchain/vulkan.sh",
+  "replace": "    : /opt/scripts/toolchain/vulkan.sh",
+  "test": "bash linux/scripts/tests/test-media-python-dependencies.sh",
+  "why": "Optional toolchain imports must publish environment state and propagate a present module failure."
+ },
+ {
+  "id": "lib.media-dev-symlink-live-destination",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "if [ ! -e \"${destination}\" ] && [ -e \"${source_file}\" ]; then",
+  "replace": "if [ -e \"${source_file}\" ]; then",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "Existing files and live development links must not be replaced."
+ },
+ {
+  "id": "lib.media-dev-symlink-source-required",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "if [ ! -e \"${destination}\" ] && [ -e \"${source_file}\" ]; then",
+  "replace": "if [ ! -e \"${destination}\" ]; then",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "A missing or dangling runtime library must not create a development symlink."
+ },
+ {
+  "id": "lib.media-dev-symlink-dangling-destination",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "if [ ! -e \"${destination}\" ] && [ -e \"${source_file}\" ]; then",
+  "replace": "if [ ! -L \"${destination}\" ] && [ ! -e \"${destination}\" ] && [ -e \"${source_file}\" ]; then",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "A dangling development link remains missing under the original -e policy and must be repaired."
+ },
+ {
+  "id": "lib.media-dev-symlink-relative-source",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "*) source_file=\"${destination%/*}/${source_file}\" ;;",
+  "replace": "*) : ;;",
+  "test": "bash linux/scripts/tests/test-media-dev-symlinks.sh",
+  "why": "Relative runtime libraries are checked beside the destination, while original relative ln arguments stay intact."
+ },
+ {
+  "id": "lib.wheel-tag-gst-native-scope",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  if cross_build_is_active && command -v cross_target_arch >/dev/null 2>&1; then",
+  "replace": "  if command -v cross_target_arch >/dev/null 2>&1; then",
+  "test": "bash linux/scripts/tests/test-wheel-tag-resolution.sh",
+  "why": "Native GStreamer setup must not enable foreign-target workarounds."
+ },
+ {
+  "id": "lib.wheel-tag-gst-target-availability",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  if cross_build_is_active && command -v cross_target_arch >/dev/null 2>&1; then",
+  "replace": "  if cross_build_is_active; then",
+  "test": "bash linux/scripts/tests/test-wheel-tag-resolution.sh",
+  "why": "Absent target resolvers must remain silent and must not be called."
+ },
+ {
+  "id": "lib.wheel-tag-gst-riscv64",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "      arm64|riscv64) _mgft_match=1 ;;",
+  "replace": "      arm64) _mgft_match=1 ;;",
+  "test": "bash linux/scripts/tests/test-wheel-tag-resolution.sh",
+  "why": "The shared GStreamer selection includes both arm64 and riscv64."
+ },
+ {
+  "id": "lib.wheel-tag-gst-lookup-streams",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "    case \"$(cross_target_arch)\" in",
+  "replace": "    case \"$(cross_target_arch 2>/dev/null)\" in",
+  "test": "bash linux/scripts/tests/test-wheel-tag-resolution.sh",
+  "why": "GStreamer target lookup diagnostics remain visible to the caller."
+ },
+ {
+  "id": "lib.media-file-set-regular-type",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "[ -f \"${_mrf_path}\" ]",
+  "replace": "[ -e \"${_mrf_path}\" ]",
+  "test": "bash linux/scripts/tests/test-media-file-sets.sh",
+  "why": "directories must not satisfy a regular-file SDK completeness check while regular symlinks still do"
+ },
+ {
+  "id": "lib.media-file-set-all-members",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "case \"${_mrf_status}\" in 0) ;; *) return \"${_mrf_status}\" ;; esac",
+  "replace": "return \"${_mrf_status}\"",
+  "test": "bash linux/scripts/tests/test-media-file-sets.sh",
+  "why": "a present first member cannot hide missing later library or header artifacts"
+ },
+ {
+  "id": "lib.media-file-set-failure-status",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "_mrf_status=$?",
+  "replace": "_mrf_status=1",
+  "test": "bash linux/scripts/tests/test-media-file-sets.sh",
+  "why": "the first failed file probe retains its actual status and stops further probes"
+ },
+ {
+  "id": "lib.media-file-set-quoted-paths",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "for _mrf_path in \"$@\"; do",
+  "replace": "for _mrf_path in $*; do",
+  "test": "bash linux/scripts/tests/test-media-file-sets.sh",
+  "why": "literal spaces and glob characters in SDK roots or version stamps must reach each original -f test unchanged"
+ },
+ {
+  "id": "lib.media-pin-advisory",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "\"$2\" \"${@:3}\" || true",
+  "replace": "\"$2\" \"${@:3}\"",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "An optional pin failure remains advisory under both strict and conditional callers."
+ },
+ {
+  "id": "lib.media-pin-quiet-lookup",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "if \"$1\" \"${@:3}\" >/dev/null 2>&1; then",
+  "replace": "if \"$1\" \"${@:3}\"; then",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "Availability output stays quiet without suppressing the actual pin output."
+ },
+ {
+  "id": "lib.media-pin-availability",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "if \"$1\" \"${@:3}\" >/dev/null 2>&1; then",
+  "replace": "if true; then",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "A missing optional provider skips invocation and the FFmpeg target query."
+ },
+ {
+  "id": "lib.media-pin-lookup-argv",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "if \"$1\" \"${@:3}\" >/dev/null 2>&1; then",
+  "replace": "if \"$1\" \"$@\" >/dev/null 2>&1; then",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "Lookup prefix aliases see the original enclosing arguments rather than adapter metadata."
+ },
+ {
+  "id": "lib.media-pin-invoke-argv",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "\"$2\" \"${@:3}\" || true",
+  "replace": "\"$2\" \"${@:4}\" || true",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "Pin prefix aliases retain every caller argument, including an empty tail."
+ },
+ {
+  "id": "lib.media-pin-caller-scope",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "media_pin_target_libstdcxx_if_available() {\n",
+  "replace": "media_pin_target_libstdcxx_if_available() {\n  local host_cc=helper\n",
+  "test": "bash linux/scripts/tests/test-media-pin-advisory.sh",
+  "why": "Provided pin functions observe the original FFmpeg caller scope without generic helper locals."
+ },
+ {
+  "id": "lib.media-selector-first-candidate",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "for _mfef_candidate in \"$@\"; do",
+  "replace": "for _mfef_candidate in \"${@:2}\"; do",
+  "test": "bash linux/scripts/tests/test-media-file-selection.sh",
+  "why": "The container's first existing media file wins over the repository fallback."
+ },
+ {
+  "id": "lib.media-selector-caller-slot",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "_mfef_slot=\"${_mfef_candidate}\"",
+  "replace": "_mfef_slot=''",
+  "test": "bash linux/scripts/tests/test-media-file-selection.sh",
+  "why": "Sourced setup files retain the candidate variable the original caller loop exposed."
+ },
+ {
+  "id": "lib.media-selector-alias-arguments",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "if _media_candidate_exists \"${_mfef_caller_args[@]}\"; then",
+  "replace": "if _media_candidate_exists; then",
+  "test": "bash linux/scripts/tests/test-media-file-selection.sh",
+  "why": "A caller-bound file-test alias receives the same positional arguments as the old loop."
+ },
+ {
+  "id": "lib.media-selector-missing-status",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  done\n  return 1\n}\n\n# See docs/cross-build-verification.md",
+  "replace": "  done\n  return 0\n}\n\n# See docs/cross-build-verification.md",
+  "test": "bash linux/scripts/tests/test-media-file-selection.sh",
+  "why": "An absent optional media file leaves defaults intact without trying to source an empty path."
+ },
+ {
+  "id": "lib.media-selector-selected-source-fatal",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "source \"${_dep_env}\" || { echo \"FATAL: cannot load ${_dep_env}\" >&2; exit 1; }",
+  "replace": "source \"${_dep_env}\" || return 0",
+  "test": "bash linux/scripts/tests/test-media-file-selection.sh",
+  "why": "A selected preamble that fails must remain fatal and cannot fall through to the repo copy."
+ },
+ {
+  "id": "sccache.media-exit-report-fails-green-step",
+  "target": "linux/scripts/03-media/core/common.sh",
+  "find": "  [ \"${_rc}\" -ne 0 ] || exit 1",
+  "replace": "  return 0",
+  "test": "bash linux/scripts/tests/test-compiler-cache.sh",
+  "why": "the media EXIT trap is where most media builds report; swallowing its status was the green step that hid 16 uncached compiles"
+ }
+]

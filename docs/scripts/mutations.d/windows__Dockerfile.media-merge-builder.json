@@ -1,0 +1,26 @@
+[
+ {
+  "id": "image-env.windows-endpoint-secret",
+  "target": "windows/Dockerfile.media-merge-builder",
+  "find": "make a shared L0 a hit, not a conflict.\nRUN --mount=type=cache,target=C:\\sccache,id=sccache-winamd64-2,sharing=shared `\n    --mount=type=secret,id=sccache_s3_key_id,env=AWS_ACCESS_KEY_ID --mount=type=secret,id=sccache_s3_secret,env=AWS_SECRET_ACCESS_KEY `\n    --mount=type=secret,id=sccache_webdav_endpoint,env=SCCACHE_WEBDAV_ENDPOINT ",
+  "replace": "make a shared L0 a hit, not a conflict.\nRUN --mount=type=cache,target=C:\\sccache,id=sccache-winamd64-2,sharing=shared `\n    --mount=type=secret,id=sccache_s3_key_id,env=AWS_ACCESS_KEY_ID --mount=type=secret,id=sccache_s3_secret,env=AWS_SECRET_ACCESS_KEY `\n    ",
+  "test": "bash linux/scripts/tests/test-image-env.sh",
+  "why": "a compiling RUN that loses its endpoint secret (it would compile uncached) fails the shipped tree"
+ },
+ {
+  "id": "lib.windows-module-view-merge",
+  "target": "windows/Dockerfile.media-merge-builder",
+  "find": "     C:\\bkmods\\\n# The view keeps copied module files readable through Windows bind mounts.\nRUN cmd /c exit 0",
+  "replace": "     C:\\bkmods\\\n# The view keeps copied module files readable through Windows bind mounts.",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
+  "why": "A copied merge module closure must keep its own readable source view before a long compile can import it."
+ },
+ {
+  "id": "lib.windows-module-view-arch-merge",
+  "target": "windows/Dockerfile.media-merge-builder",
+  "find": "ARG FRESH_RUN_ID\nARG WINDOWS_TARGET_ARCH=amd64\nCOPY ",
+  "replace": "ARG FRESH_RUN_ID\nCOPY ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildKit.MountStub.Tests.ps1 -ResultFile logs/code-quality/module-view-mutation.json",
+  "why": "An external merge module view now RUNs and must keep the target architecture argument in its own scope."
+ }
+]

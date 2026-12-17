@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.native-worker.dart-module-refusal",
+  "target": "shared/rust/tests/dart_child_owner_probe.dart",
+  "find": "controls['module'] == 0 &&",
+  "replace": "controls['module'] != null &&",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "The live VM acceptance fails when the expected existing module differs from the loaded owner."
+ }
+]

@@ -1,0 +1,5 @@
+# <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
+docs/dependency-updates.md | avg-sentence | 12.2
+docs/dependency-updates.md | long-share | 5.9
+docs/dependency-updates.md | ids-per-k | 3.0
+docs/dependency-updates.md | bold-per-k | 5.0

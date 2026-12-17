@@ -1,0 +1,10 @@
+[
+ {
+  "id": "probe.wasm-webgpu-original-mit-text",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/webgpu-factory-probe/LICENSE",
+  "find": "MIT License",
+  "replace": "Foreign License",
+  "test": "bash linux/scripts/tests/test-onnx-webgpu-wasm-proof.sh",
+  "why": "The copied probe notice must retain the original Hub text rather than a replacement notice."
+ }
+]

@@ -1,0 +1,66 @@
+[
+ {
+  "id": "lib.loaded-module.symbol-owner",
+  "target": "shared/rust/loaded_module.rs",
+  "find": "    Ok(path)\n}\n\n#[cfg(any(target_os = \"linux\", target_os = \"android\"))]\nstruct Mapping",
+  "replace": "    std::env::current_exe().map_err(|error| error.to_string())\n}\n\n#[cfg(any(target_os = \"linux\", target_os = \"android\"))]\nstruct Mapping",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "A foreign function must resolve to its loaded library rather than the host executable."
+ },
+ {
+  "id": "lib.loaded-module.exclusive-range",
+  "target": "shared/rust/loaded_module.rs",
+  "find": "address >= high",
+  "replace": "address > high",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "The byte just past a mapping cannot select that mapping."
+ },
+ {
+  "id": "lib.loaded-module.path-spaces",
+  "target": "shared/rust/loaded_module.rs",
+  "find": "OsStr::from_bytes(line.trim_ascii_start())",
+  "replace": "OsStr::from_bytes(line.trim_ascii_start().split(|byte| *byte == b' ').next().unwrap_or_default())",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "A space in the actual module filename is not a field separator."
+ },
+ {
+  "id": "lib.loaded-module.path-bytes",
+  "target": "shared/rust/loaded_module.rs",
+  "find": "PathBuf::from(OsStr::from_bytes(line.trim_ascii_start()))",
+  "replace": "PathBuf::from(OsStr::from_bytes(line.trim_ascii_start()).to_string_lossy().into_owned())",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "Non-UTF8 Linux filenames retain exact bytes instead of lossy substitutions."
+ },
+ {
+  "id": "lib.loaded-module.file-backed",
+  "target": "shared/rust/loaded_module.rs",
+  "find": "if inode.parse::<u64>().map_err(|error| error.to_string())? == 0 {",
+  "replace": "if inode.parse::<u64>().map_err(|error| error.to_string())? == u64::MAX {",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "An anonymous mapping is refused even when its synthetic pathname is absolute."
+ },
+ {
+  "id": "lib.loaded-module.absolute-path",
+  "target": "shared/rust/loaded_module.rs",
+  "find": "if !path.is_absolute() {",
+  "replace": "if path.as_os_str().is_empty() {",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "The textual mapping fallback cannot reinterpret a relative pathname under a changed cwd."
+ },
+ {
+  "id": "lib.loaded-module.ambiguous-newline",
+  "target": "shared/rust/loaded_module.rs",
+  "find": "bytes == b\"\\\\012\"",
+  "replace": "bytes == b\"\\\\013\"",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "Ambiguous proc mapping newline escapes cannot identify an exact file."
+ },
+ {
+  "id": "lib.loaded-module.null-address",
+  "target": "shared/rust/loaded_module.rs",
+  "find": "if address.is_null() {",
+  "replace": "if address as usize == usize::MAX {",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "A null symbol is rejected explicitly before mapping lookup."
+ }
+]

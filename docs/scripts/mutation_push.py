@@ -6,7 +6,6 @@ See docs/mutation-gate.md#the-pre-push-hook
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 import shlex
@@ -16,6 +15,8 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from itertools import pairwise
 from typing import TypeVar
+
+from mutation_manifest import FRAGMENTS_REL, LEGACY_REL, load_at, load_tree_at
 
 E = TypeVar("E", bound=Mapping[str, object])
 _WEBGPU_MARKER = re.compile(r"^# mutation-gate: needs a WebGPU adapter$", re.MULTILINE)
@@ -59,8 +60,14 @@ def touches(entry: Mapping[str, object], touched: Iterable[str]) -> bool:
 def _changed_recipes(root: str, spec: str, manifest: str, entries: Sequence[E]) -> set[str]:
     """Ids of recipes added or edited in a range: a new recipe on old code touches neither target nor test."""
     base = _git(root, "merge-base", *spec.split("...", 1)).strip()
-    known = {row["id"]: row for row in json.loads(_git(root, "show", f"{base}:{manifest}"))}
+    # The hub's base may predate the split into fragments, so its manifest is read in whichever form it has.
+    rows = load_tree_at(root, base) if manifest == FRAGMENTS_REL else load_at(root, base, manifest)
+    known = {row["id"]: row for row in rows}
     return {str(e["id"]) for e in entries if known.get(e["id"]) != e}
+
+
+def _in_manifest(path: str, rel: str) -> bool:
+    return path == rel or path.startswith(rel + "/") or (rel == FRAGMENTS_REL and path == LEGACY_REL)
 
 
 def select_push(entries: Sequence[E], ranges: Sequence[str], root: str, manifest: str) -> list[E]:
@@ -73,7 +80,7 @@ def select_push(entries: Sequence[E], ranges: Sequence[str], root: str, manifest
             raise ValueError(f"--push-range takes <remote>...<local>, got {spec!r}")
         files = set(_git(root, "diff", "--name-only", "-z", spec).split("\0")) - {""}
         touched |= files
-        if rel in files:
+        if any(_in_manifest(path, rel) for path in files):
             recipes |= _changed_recipes(root, spec, rel, entries)
     return [e for e in entries if e["id"] in recipes or touches(e, touched)]
 

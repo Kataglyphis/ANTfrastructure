@@ -1,0 +1,282 @@
+[
+ {
+  "id": "rust.native-toolchain-triple",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "compgen -G \"${RUSTUP_HOME}/toolchains/*-${triple}\" >/dev/null",
+  "replace": "compgen -G \"${RUSTUP_HOME}/toolchains/*\" >/dev/null",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "accepting ANY toolchain dir is the 2026-09-01 ship: the builder's x86_64 rustup passes as native on arm64/riscv64 (2 GB of exit-127 binaries at the front of PATH)"
+ },
+ {
+  "id": "flutter.bootstrap-hard-fail",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "        echo \"ERROR: flutter --version failed while bootstrapping the ${arch} Dart SDK; the shipped Flutter would be unusable\" >&2\n        return 1",
+  "replace": "        echo \"ERROR: flutter --version failed while bootstrapping the ${arch} Dart SDK; the shipped Flutter would be unusable\" >&2\n        return 0",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "the sdk stage's best-effort `flutter --version` WARNING is how both shipped images carried a 716 MB SDK with an empty bin/cache for months; a bootstrap that cannot fail the stage is that WARNING again"
+ },
+ {
+  "id": "flutter.bootstrap-cache-handover",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    hand_root_created_paths_to_runtime_user /opt/flutter",
+  "replace": "    chown -R \"${RUNTIME_UID:?}:${RUNTIME_UID}\" /opt/flutter/bin/cache",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "root leaves more behind than bin/cache -- the git fetch and the flutter_tools pub get run as root too; handing over only the cache IS the 2026-09-04 image, whose root-owned .dart_tool broke flutter pub get for every consumer, unfixably from inside a read-only overlay layer"
+ },
+ {
+  "id": "rust.toolchain-handover",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    hand_root_created_paths_to_runtime_user \"${RUSTUP_HOME:?}\" \"${CARGO_HOME:?}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "the COPY --chown covers amd64 only; on arm64/riscv64 ensure_native_rust_toolchain rm -rf's both trees and re-installs them as root, so without the handover the foreign arches ship exactly the unwritable toolchain the consumer reported"
+ },
+ {
+  "id": "rust.handover-only-root-owned",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    find \"$@\" ! -user \"${uid}\" -exec chown -h \"${uid}:${uid}\" {} +",
+  "replace": "    chown -R \"${uid}:${uid}\" \"$@\"",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "a blanket chown -R rewrites metadata on every file of a tree that entered via COPY --chown, forcing a copy-up of rustup+cargo (2.2 GB) and /opt/flutter (716 MB) into this RUN's layer on every arch -- the exact cost docs/artifact-copy-completeness.md says the COPY-time chown exists to avoid"
+ },
+ {
+  "id": "flutter.bootstrap-whole-tree-chown",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    hand_root_created_paths_to_runtime_user /opt/flutter",
+  "replace": "    chown -R \"${RUNTIME_UID:?}:${RUNTIME_UID}\" /opt/flutter",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "the right ownership by the wrong means: chown -R rewrites the metadata of the COPY --chown'd ~700 MB framework checkout and copies it up into this RUN layer on every arch -- the size rule as an assertion"
+ },
+ {
+  "id": "flutter.bootstrap-inline-chown-copy",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    hand_root_created_paths_to_runtime_user /opt/flutter",
+  "replace": "    find /opt/flutter ! -user \"${RUNTIME_UID:?}\" -exec chown -h \"${RUNTIME_UID}:${RUNTIME_UID}\" {} +",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "functionally identical and still wrong: the flutter and rust sites landed the same find/chown idiom in the same file on the same day, and a second copy drifts from the one the size rule (a tree the COPY --chown already owns draws zero chown calls) is proven against"
+ },
+ {
+  "id": "packaging.jdk-installed",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    _sdp_out+=(\"${JDK_PACKAGE:?JDK_PACKAGE is required (01-core/versions.env)}\")",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "the SDK COPY leaves the source stage's JDK behind, so the runtime image must install its own or Gradle has nothing to run"
+ },
+ {
+  "id": "packaging.java-home-anchored",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    ln -sfn \"${home}\" /usr/lib/jvm/default-java",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "JAVA_HOME points at the anchor; without the symlink the ENV names a path that does not exist and Gradle fails as if no JDK were installed"
+ },
+ {
+  "id": "packaging.cross-gcc-packages-dropped",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    append_cross_gcc_packages _sdp_out \"${GCC_PREFIX:-/opt/gcc-${GCC_VERSION:-}}\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "CON329: without the call the package image ships the cross GCCs with dangling binutils links, and they run the x86 as"
+ },
+ {
+  "id": "packaging.cross-gcc-packages-native-too",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "        [ \"${arch}\" != \"${own}\" ] || continue\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "the image's own triplet has no -cross libc package; asking for it fails the strict apt install of every image"
+ },
+ {
+  "id": "rust.web-lane-nightly-pin",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    if \"${rustup}\" toolchain install \"${nightly_toolchain}\" --profile minimal \\\n         --component rust-src --target wasm32-unknown-unknown; then",
+  "replace": "    if true; then",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "CON1: the dated pin is immutable, so `rustup toolchain install <pin>` is a genuine no-op on a warm image; without it every consumer run auto-installs nightly through a path rustup itself calls deprecated, and a floating channel would be UPDATED -- which renames files out of the read-only image layer (EXDEV)"
+ },
+ {
+  "id": "rust.web-lane-unpinned-skipped",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "        [ -n \"${version}\" ] || { echo \"WARN: no version pinned for ${name}; skipping\"; continue; }",
+  "replace": "        :",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "an empty version reaches `--version ''`, which is not a skip but an install of whatever cargo resolves; the guard is the only thing that keeps an unset knob from silently un-pinning a 258-crate build"
+ },
+ {
+  "id": "rust.web-lane-requires-cargo-home",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    if [ ! -x \"${rustup}\" ] || [ ! -x \"${cargo}\" ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "without the precondition the function runs ${CARGO_HOME}/bin/rustup as a bare path that is not there, and the stage dies on 127 in an arch that simply has no Rust rather than skipping"
+ },
+ {
+  "id": "package.rust-wipe-spares-the-cargo-registry",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    rm -rf \"${RUSTUP_HOME:?}\"\n    if [ -d \"${CARGO_HOME:?}\" ]; then\n        find \"${CARGO_HOME}\" -mindepth 1 -maxdepth 1 ! -name registry -exec rm -rf {} +\n    fi",
+  "replace": "    rm -rf \"${RUSTUP_HOME}\" \"${CARGO_HOME}\"",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "Dockerfile.package keeps the crate downloads on a BuildKit cache mount at ${CARGO_HOME}/registry, and rm -rf over a live mountpoint fails EBUSY -- it took the entire arm64 package image down on 2026-09-05. amd64 never reaches the wipe because its copied toolchain is already native, so the defect ships looking green"
+ },
+ {
+  "id": "package.webtools-prebuilt-needs-a-pin",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    if [ -z \"${sha}\" ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "without the pin check an unpinned arch downloads and installs release bytes nothing verified, which is strictly worse than the cargo build it replaces"
+ },
+ {
+  "id": "package.webtools-prebuilt-arch-gate",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "        *) echo \"NOTE: no ${name} release binary for ${machine}; building it from source\"; return 1 ;;",
+  "replace": "        *) target=\"${machine}-unknown-linux-musl\" ;;",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "upstream publishes no riscv64 asset; inventing the target name turns a from-source build into a 404 the lane discovers instead of a documented fallback"
+ },
+ {
+  "id": "rust.web-lane-knob-validated-upfront",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    wlt_validate_knobs || return 1",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "on amd64/arm64 the prebuilt usually succeeds and the from-source leg never runs; only the up-front check stops a typo'd switch there"
+ },
+ {
+  "id": "packaging.gtk4-dev-packages-installed",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    mapfile -t -O \"${#_sdp_out[@]}\" _sdp_out < <(gtk4_dev_packages)",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "the package stage would install no GTK 4 dev package (CON129)"
+ },
+ {
+  "id": "packaging.gtk4-gate-wired",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    verify_gtk4_dev_surface\n}",
+  "replace": "}",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "an image without a buildable GTK 4 would pass the package stage (CON129)"
+ },
+ {
+  "id": "packaging.gnu-time-by-name",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    _sdp_out+=(time)",
+  "replace": "    append_available_packages _sdp_out time",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "a best-effort append ships an image without /usr/bin/time when apt lacks it, and uid 1001 cannot install it later"
+ },
+ {
+  "id": "packaging.gnu-time-every-arch",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    _sdp_out+=(time)",
+  "replace": "    [ \"$(dpkg --print-architecture)\" != amd64 ] || _sdp_out+=(time)",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "the arm64 and riscv64 lanes measure peak RSS in their own images too"
+ },
+ {
+  "id": "packaging.pwsh-wired-into-setup",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    install_cargo_qa_tools\n    install_rust_codegen_tools\n    install_pwsh\n",
+  "replace": "    install_cargo_qa_tools\n    install_rust_codegen_tools\n",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "without the call the package stage ships no pwsh, and the consumers' PowerShell tests skip on every lane (CON131)"
+ },
+ {
+  "id": "packaging.glib-yield-wired",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    yield_older_prefix_glib\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-package-image-wiring.sh",
+  "why": "riscv64's GTK 4 would ship unloadable: undefined symbol g_get_monotonic_time_ns (CON129)"
+ },
+ {
+  "id": "rust.cargo-qa-tools-fatal",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "            || { echo \"ERROR: ${name} ${version} did not install from its pinned release binary\" >&2; return 1; }",
+  "replace": "            || true",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "an image that silently lacks a cargo QA tool sends every OxidANT run back to cargo-installing it; the stage must stop instead (CON65)"
+ },
+ {
+  "id": "rust.cargo-qa-tools-audit-glibc",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "\"${version}\" \"${target/aarch64-unknown-linux-musl/aarch64-unknown-linux-gnu}\" \"${version}\" ;;",
+  "replace": "\"${version}\" \"${target}\" \"${version}\" ;;",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "rustsec publishes no aarch64 musl cargo-audit; the musl URL 404s and the arm64 package stage stops"
+ },
+ {
+  "id": "python.free-threaded-gil-checked",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    if [ \"${report}\" != \"${version} False\" ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "a 3.14t leg on a GIL interpreter tests nothing free-threaded and still reports green (CON66)"
+ },
+ {
+  "id": "python.free-threaded-package-needs-the-tree",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    if [ ! -x \"${exe}\" ]; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "a missing toolchain tree must stop the package stage by name, never leave a dangling python3.14t link for a 3.14t leg to find"
+ },
+ {
+  "id": "lib.apt-cleanup-package-delegation",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    clear_unmounted_apt_lists",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-apt-list-cleanup.sh",
+  "why": "the package main must retain the shared list cleanup after its separate archive-cache cleanup"
+ },
+ {
+  "id": "intel-gpu.packages",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "        append_available_packages _sdp_out intel-media-va-driver libmfx-gen1.2 intel-opencl-icd\n",
+  "replace": "        :\n",
+  "test": "bash linux/scripts/tests/test-intel-gpu-userspace.sh",
+  "why": "the amd64 package stage installs Intel's free GPU user space"
+ },
+ {
+  "id": "intel-gpu.openvino-npu-installed",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    install_intel_npu_driver\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the package stage is the one that ships the driver"
+ },
+ {
+  "id": "intel-gpu.amd64-only",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    if [ \"$(dpkg --print-architecture)\" = amd64 ]; then\n        append_available_packages _sdp_out intel-media-va-driver",
+  "replace": "    if true; then\n        append_available_packages _sdp_out intel-media-va-driver",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "ports' apt-cache shows intel-media-va-driver with no installation candidate, so the arm64 and riscv64 runtime preflight refuses the plan"
+ },
+ {
+  "id": "rust.package-rustup-downloads-with-curl",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    RUSTUP_USE_CURL=1 RUST_INSTALL_CARGO_C=0 BUILD_MODE=native bash",
+  "replace": "    RUST_INSTALL_CARGO_C=0 BUILD_MODE=native bash",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "rustup 1.29's default TLS download aborts with SIGABRT under qemu-user, and the arm64 package then fails in rustup component add"
+ },
+ {
+  "id": "packaging.package-image-squashfs-and-libsecret",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    _sdp_out+=(squashfs-tools libsecret-1-0)",
+  "replace": "    _sdp_out+=(libsecret-1-0)",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "appimage-inspect needs unsquashfs on every arch"
+ },
+ {
+  "id": "packaging.package-image-rust-codegen-tools-pinned",
+  "target": "linux/scripts/06-packaging/setup-package-image.sh",
+  "find": "    [ -n \"${version}\" ] || { echo \"ERROR: ${key} is not pinned",
+  "replace": "    true || { echo \"ERROR: ${key} is not pinned",
+  "test": "bash linux/scripts/tests/test-setup-package-image.sh",
+  "why": "an unpinned cargo-expand or cxxbridge must stop the stage, not install whatever cargo resolves"
+ }
+]

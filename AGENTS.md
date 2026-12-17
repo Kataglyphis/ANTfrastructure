@@ -314,8 +314,8 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
   [Renovate driver invariants](docs/dependency-updates.md#renovate-driver-invariants).
 - `git-sync-branches.sh` puts checkouts on their branch tips and commits no gitlink
   ([branch tips](docs/adopting-in-a-new-project.md#putting-every-checkout-on-its-branch)).
-- Pin a hub commit in a consumer with `pin-antfrastructure-submodule.py`, after the hub commit is
-  published and green.
+- Pin a hub commit once tier 1 is green on it. Renovate automerges the pin daily
+  ([rule](docs/ci-build-triggers.md#the-tiers)).
 
 ## Push And Publish Rules
 

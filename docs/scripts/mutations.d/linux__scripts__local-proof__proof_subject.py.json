@@ -1,0 +1,250 @@
+[
+ {
+  "id": "compiler-llvm-tools.sdk-profile-arch",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert arch in SDK_TARGETS, 'An explicitly reviewed SDK target is required'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-source",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert invocation['source'] == plan['source'] and invocation['source_revision'] == plan['source_revision'], 'SDK source differs from its compiler'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-parent-source",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert invocation['parent_source_revision'] == plan['source_revision'], 'SDK compiler source differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-producer-unit",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert re.fullmatch(rf'webgpu-normal-sdk-{arch}-[0-9-]+\\.service', invocation['unit']), 'Unexpected SDK producer unit'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-launch",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert invocation['launch_status'] == 0 and invocation['publication'] is False, 'SDK launch was not a successful local invocation'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-source-flags",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert invocation['source_full_preflight_passed'] and invocation['producer_source_unchanged'], 'SDK source proof was not retained'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-parent-status",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert parent['status'] == 'passed-qualified-native-compiler-OCI-and-base-ancestry', 'SDK requires its actual qualified compiler parent'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-parent-blobs",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert parent['SDK_parent_prerequisites_passed'] and parent['all_native_blob_sizes_and_sha256_verified'], 'Compiler parent is incomplete'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-base-ancestry",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert parent['source_revision'] == plan['source_revision'] and parent['matched_base_layers_and_diffIDs'] == 12, 'Compiler ancestry differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-parent-image",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert parent['manifest'] == invocation['parent_manifest'] and parent['config'] == invocation['parent_config'], 'SDK parent identity differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-parent-layout",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert parent['index_sha256'] == invocation['parent_OCI_index_sha256'] and parent['layers'] == 26, 'SDK requires the reviewed complete compiler layout'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-parent-stop",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert parent['stopped']['ActiveState'] == 'inactive' and parent['stopped']['MainPID'] == '0', 'Compiler handoff was not sealed'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-full-source",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert full['status'] == 'passed-complete-Linux-source-preflight-only' and full['source_revision'] == plan['source_revision'], 'SDK requires the exact complete source proof'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-full-count",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert full['actual_full_registry_mutations'] == plan['full_registry'], 'SDK source mutation coverage differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-full-status",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert full['command_exit_status'] == full['cleanup_exit_status'] == full['independent_engine_query_exit_status'] == 0, 'SDK source proof contains a failure'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-full-cleanup",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert full['owned_container_absent'] and full['unit_stopped_after_seal'], 'SDK source proof lacks cleanup'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-candidate",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert repo.startswith('ant-local/webgpu-') and invocation['image'] == repo + suffix, 'Unexpected SDK candidate name'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-transport",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert command[:2] == ['systemd-run', '--user'] and '--expand-environment=no' in command, 'SDK transport differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-stage-command",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert command[-10:] == ['/bin/bash', str(Path(plan['source']) / 'linux/scripts/build-cross-stage.sh'), '--stage', 'sdk', '--arch', arch, '--image-repo', repo, '--log-dir', str(Path(invocation['output']) / 'logs')], 'SDK stage command differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-parent-command",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert command.count(expected_base) == 1 and command.count('CROSS_SDK_BASE_CONTEXT=' + parent['context']) == 1, 'SDK command is not bound to its qualified native parent'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-local-build",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert '--push' not in command and '--gates-only' not in command, 'SDK profile requires an actual local build'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-binding",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert record.get('subject', subject if not sdk else None) == subject, 'Stored proof subject differs'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-binding-SDK",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "        assert record.get('sdk_native_checks_required', False) == sdk, 'Stored SDK CPU requirement differs'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-binding-cross",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "        assert record.get('cross_wrapper_checks_required', False) == subject['cross_required'], 'Stored cross-wrapper requirement differs'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.sdk-profile-native-prefix",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "        native_prefix = '/opt/llvm-target' if arch == 'amd64' else '/opt/llvm-target-amd64'\n",
+  "replace": "        native_prefix = '/opt/llvm-target-amd64'\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_launch_transport",
+  "why": "The independently declared SDK and compiler controls must reject this broken producer, CPU or ancestry contract; fixtures do not prove a real image."
+ },
+ {
+  "id": "compiler-llvm-tools.image-profile-known-selector",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert profile in (None, 'compiler-cross-cpu'), 'Unknown image qualification profile'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k current_compiler_profile",
+  "why": "Synthetic current and historical controls must reject a missing or unknown selector and retain the complete CPU scope; no actual image acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.image-profile-current-selector-required",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "        assert profile == 'compiler-cross-cpu', 'Current source plans require the complete compiler CPU profile'\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k current_compiler_profile",
+  "why": "Synthetic current and historical controls must reject a missing or unknown selector and retain the complete CPU scope; no actual image acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.image-profile-explicit-cross-required",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    return profile == 'compiler-cross-cpu' or plan.get('launcher_contract') == 2\n",
+  "replace": "    return plan.get('launcher_contract') == 2\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k current_compiler_profile",
+  "why": "Synthetic current and historical controls must reject a missing or unknown selector and retain the complete CPU scope; no actual image acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.image-profile-historical-cross-retained",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    return profile == 'compiler-cross-cpu' or plan.get('launcher_contract') == 2\n",
+  "replace": "    return profile == 'compiler-cross-cpu'\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k current_compiler_profile",
+  "why": "Synthetic current and historical controls must reject a missing or unknown selector and retain the complete CPU scope; no actual image acceptance."
+ },
+ {
+  "id": "compiler-llvm-tools.foreign-sdk-image-host-architecture",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "    assert image['Os'] == 'linux' and image['Architecture'] == 'amd64', 'Foreign SDK must use the Linux amd64 build image'\n",
+  "replace": "    pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "An OCI tag naming a foreign target still selects the native Linux amd64 SDK build image."
+ },
+ {
+  "id": "compiler-llvm-tools.foreign-sdk-image-target-environment",
+  "target": "linux/scripts/local-proof/proof_subject.py",
+  "find": "        assert [row for row in environment if row.startswith(key + '=')] == [key + '=' + expected], 'Foreign SDK image environment differs: ' + key\n",
+  "replace": "        pass\n",
+  "test": "bash linux/scripts/tests/test-local-proof-tools.sh -k sdk_image_profile_refusals",
+  "why": "The image must retain one exact target architecture and build mode."
+ }
+]

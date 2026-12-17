@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sdist-compiler.cross-ft-clang-shim",
+  "target": "windows/scripts/python/New-CrossFreeThreadedWheel.ps1",
+  "find": "    $null = Enable-ClangClCrossShim -WorkDir $work\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only PythonWheel.CrossFreeThreaded.Tests.ps1 -ResultFile logs/test-results/cross-ft-mutation.json",
+  "why": "setuptools then compiles with VS's cl and links with link.exe."
+ }
+]

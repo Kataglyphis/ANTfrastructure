@@ -1,0 +1,50 @@
+[
+ {
+  "id": "lib.mgx-rocmlir-api-original-header-cmp",
+  "target": "linux/scripts/03-media/build/migraphx/verify-source-rocmlir.sh",
+  "find": "  cmp -- \"${original}\" \"${installed}\"",
+  "replace": "  : \"${original}\" \"${installed}\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_every_selected_original_header_is_compared_before_configuration",
+  "why": "A successful host probe cannot excuse changed input/header bytes, wrong output or original notice failures."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-original-header-census",
+  "target": "linux/scripts/03-media/build/migraphx/verify-source-rocmlir.sh",
+  "find": "input_files+=(\"${original_files[@]}\")",
+  "replace": ": \"${original_files[@]}\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_every_selected_installed_or_original_input_is_stable_after_api",
+  "why": "A successful host probe cannot excuse changed input/header bytes, wrong output or original notice failures."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-input-stability",
+  "target": "linux/scripts/03-media/build/migraphx/verify-source-rocmlir.sh",
+  "find": "cmp -- \"${work}/inputs-before.sha256\" \"${work}/inputs-after.sha256\"",
+  "replace": ": \"${work}/inputs-before.sha256\" \"${work}/inputs-after.sha256\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_every_selected_installed_or_original_input_is_stable_after_api",
+  "why": "A successful host probe cannot excuse changed input/header bytes, wrong output or original notice failures."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-output-identity",
+  "target": "linux/scripts/03-media/build/migraphx/verify-source-rocmlir.sh",
+  "find": "cmp -- \"${work}/expected-output.txt\" \"${work}/api-output.txt\"",
+  "replace": ": \"${work}/expected-output.txt\" \"${work}/api-output.txt\"",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_shell_worker_refuses_raw_failures_input_drift_and_invalid_api",
+  "why": "A successful host probe cannot excuse changed input/header bytes, wrong output or original notice failures."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-notice-before",
+  "target": "linux/scripts/03-media/build/migraphx/verify-source-rocmlir.sh",
+  "find": "migraphx_verify_rocmlir_notices \"${rocmlir_prefix}/share/licenses/rocmlir\" \"${SCRIPT_DIR}/rocmlir-source-notices.sha256\"\nsha256sum",
+  "replace": ":\nsha256sum",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_shell_worker_refuses_raw_failures_input_drift_and_invalid_api",
+  "why": "A successful host probe cannot excuse changed input/header bytes, wrong output or original notice failures."
+ },
+ {
+  "id": "lib.mgx-rocmlir-api-notice-after",
+  "target": "linux/scripts/03-media/build/migraphx/verify-source-rocmlir.sh",
+  "find": "migraphx_verify_rocmlir_notices \"${rocmlir_prefix}/share/licenses/rocmlir\" \"${SCRIPT_DIR}/rocmlir-source-notices.sha256\"\nprintf",
+  "replace": ":\nprintf",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_api_tests.py RocmlirAPIConsumerTests.test_shell_worker_refuses_raw_failures_input_drift_and_invalid_api",
+  "why": "A successful host probe cannot excuse changed input/header bytes, wrong output or original notice failures."
+ }
+]

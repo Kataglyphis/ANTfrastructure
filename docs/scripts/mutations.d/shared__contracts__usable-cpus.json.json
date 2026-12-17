@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.usable-cpus-floor",
+  "target": "shared/contracts/usable-cpus.json",
+  "find": "\"affinity\": 4, \"cpu_max\": [\"150000 100000\"],\n   \"expect\": {\"usable\": 1}",
+  "replace": "\"affinity\": 4, \"cpu_max\": [\"150000 100000\"],\n   \"expect\": {\"usable\": 2}",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "a quota of 1.5 CPUs gives one usable CPU, so no binding rounds up and oversubscribes the quota"
+ },
+ {
+  "id": "lib.usable-cpus-parent-counts",
+  "target": "shared/contracts/usable-cpus.json",
+  "find": "\"affinity\": 8, \"cpu_max\": [\"max 100000\", \"200000 100000\", null],\n   \"expect\": {\"usable\": 2}",
+  "replace": "\"affinity\": 8, \"cpu_max\": [\"max 100000\", \"200000 100000\", null],\n   \"expect\": {\"usable\": 8}",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "the owner counts every cpu.max up to the root, since the kernel enforces a parent's quota on its children"
+ },
+ {
+  "id": "lib.usable-cpus-at-least-one",
+  "target": "shared/contracts/usable-cpus.json",
+  "find": "\"affinity\": 4, \"cpu_max\": [\"50000 100000\"],\n   \"expect\": {\"usable\": 1}",
+  "replace": "\"affinity\": 4, \"cpu_max\": [\"50000 100000\"],\n   \"expect\": {\"usable\": 0}",
+  "test": "bash linux/scripts/tests/test-usable-cpus.sh",
+  "why": "a quota under one CPU still leaves one, or a binding asks ORT for zero threads, which is ORT's own default"
+ }
+]

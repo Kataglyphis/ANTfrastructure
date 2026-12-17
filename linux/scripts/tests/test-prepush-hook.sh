@@ -165,6 +165,14 @@ printf 'refs/heads/gone %s refs/heads/gone 1282f76d\nrefs/heads/a aaa refs/heads
 t_assert_eq "docnumbers comments" "$(tr '\n' ' ' < "${_ARGV}.cheap" | sed 's/ $//')" "a deletion beside an update still runs the cheap checks"
 t_assert_eq "--push-range origin/develop...aaa" "$(_call 2 | grep -o -e '--push-range [^ ]*')" "and grades only the updated ref"
 
+t_case "a proof receipt carries no source: alone it runs no gate, beside a branch only the branch is graded"
+_zero40="$(printf '0%.0s' $(seq 1 40))"
+_out="$(printf 'refs/proofs/t/r ccc refs/proofs/t/r %s\n' "${_zero40}" | _push_refs; echo "rc=$?")"
+t_assert_contains "${_out}" "rc=0"
+t_assert_eq "0" "$(_calls)" "a parentless receipt commit has no merge base, so its range fails the push"
+printf 'refs/proofs/t/r ccc refs/proofs/t/r %s\nrefs/heads/a aaa refs/heads/a 1282f76d\n' "${_zero40}" | _push_refs >/dev/null
+t_assert_eq "--push-range origin/develop...aaa" "$(_call 2 | grep -o -e '--push-range .*' | sed 's/ --delegate.*//')"
+
 t_case "every pushed ref that is not a deletion is graded"
 printf 'refs/heads/a aaa refs/heads/a 1282f76d\nrefs/heads/develop ddd refs/heads/develop 2222bbbb\nrefs/heads/b bbb refs/heads/b 1282f76d\n' | _push_refs >/dev/null
 t_assert_contains "$(_call 2)" "--push-range origin/develop...aaa --push-range 2222bbbb...ddd --push-range origin/develop...bbb" "the first ref alone would leave the others unproved"
@@ -203,7 +211,7 @@ _stub_gate
 # Only the real gate proves the hook stops a push over an entry that no longer applies.
 
 _real_rig() {  # <find string planted in the manifest>
-  cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${REAL_GATE%/*}/strict_json.py" "${_root}/docs/scripts/"
+  cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${REAL_GATE%/*}/mutation_manifest.py" "${REAL_GATE%/*}/strict_json.py" "${_root}/docs/scripts/"
   printf 'GUARD=on\n' > "${_root}/subject.sh"
   printf '[{"id":"probe.one","target":"subject.sh","find":"%s","replace":"GUARD=off","test":"true","why":"probe"}]\n' \
     "$1" > "${_root}/docs/scripts/mutations.json"
@@ -223,7 +231,7 @@ t_assert_contains "${_out}" "probe.one" "and it must name the entry that rotted"
 
 t_case "the real staleness pass runs no test, so it costs a read per entry"
 # `"test": "false"` would fail every entry if the pass ran it, so a healthy verdict proves it did not.
-cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${REAL_GATE%/*}/strict_json.py" "${_root}/docs/scripts/"
+cp "${REAL_GATE}" "${REAL_GATE%/*}/mutation_parse.py" "${REAL_GATE%/*}/mutation_shards.py" "${REAL_GATE%/*}/mutation_push.py" "${REAL_GATE%/*}/mutation_workspace.py" "${REAL_GATE%/*}/mutation_manifest.py" "${REAL_GATE%/*}/strict_json.py" "${_root}/docs/scripts/"
 printf 'GUARD=on\n' > "${_root}/subject.sh"
 printf '[{"id":"probe.one","target":"subject.sh","find":"GUARD=on","replace":"GUARD=off","test":"false","why":"probe"}]\n' \
   > "${_root}/docs/scripts/mutations.json"

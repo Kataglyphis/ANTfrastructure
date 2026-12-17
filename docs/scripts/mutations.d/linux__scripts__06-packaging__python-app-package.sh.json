@@ -1,0 +1,90 @@
+[
+ {
+  "id": "packaging.python-app-tar-license",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "  verify_python_app_package_license \"${OUT_DIR}/${name}.tar.gz\" \"${name}/LICENSE\" || return $?",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
+  "why": "The tar must contain the complete project license even when self-tests are disabled."
+ },
+ {
+  "id": "packaging.python-app-deb-license",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "  verify_python_app_package_license \"${output}\" \"opt/${APP_ID}/LICENSE\" || return $?",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
+  "why": "The actual deb payload must contain the complete project license."
+ },
+ {
+  "id": "packaging.python-app-appimage-license",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "  bash \"${SCRIPT_DIR}/verify-native-appimage-license.sh\" \"${output}\" \"${UNAME_ARCH}\" \"usr/lib/${APP_ID}/LICENSE\" \"${LICENSE_FILE}\" || return $?",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
+  "why": "The built native AppImage must be checked by the shared extractor."
+ },
+ {
+  "id": "packaging.python-app-license-source",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "app_packaging_validate_project_license \"${LICENSE_FILE}\" || err \"the Python app license is required\"",
+  "replace": ":",
+  "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
+  "why": "A missing or empty source license must fail before an artifact is created."
+ },
+ {
+  "id": "package.python-gpu-no-test",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "if [ -n \"${required_provider}\" ] && [ \"${RUN_TESTS}\" != true ]; then err",
+  "replace": "if false; then err",
+  "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
+  "why": "A GPU package cannot bypass its recorded provider check."
+ },
+ {
+  "id": "packaging.python-deb-gzip",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "dpkg-deb --root-owner-group -Zgzip --build \"${root}\"",
+  "replace": "dpkg-deb --root-owner-group --build \"${root}\"",
+  "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
+  "why": "A real Python DEB must retain gzip control and payload archives for older dpkg."
+ },
+ {
+  "id": "packaging.deb-control-gpu-call",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "  verify_gpu_package \"${output}\" \"opt/${APP_ID}\" || return $?",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
+  "why": "The Python DEB must verify the finished GPU payload before its license check."
+ },
+ {
+  "id": "packaging.deb-control-gpu-failure",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "  verify_gpu_package \"${output}\" \"opt/${APP_ID}\" || return $?",
+  "replace": "  verify_gpu_package \"${output}\" \"opt/${APP_ID}\" || true",
+  "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
+  "why": "A failed GPU payload verification must stop Python DEB packaging."
+ },
+ {
+  "id": "packaging.deb-control-license-call",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "  verify_python_app_package_license \"${output}\" \"opt/${APP_ID}/LICENSE\" || return $?",
+  "replace": "  :",
+  "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
+  "why": "The Debian control fixture must detect a removed license check."
+ },
+ {
+  "id": "packaging.deb-control-license-failure",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "  verify_python_app_package_license \"${output}\" \"opt/${APP_ID}/LICENSE\" || return $?",
+  "replace": "  verify_python_app_package_license \"${output}\" \"opt/${APP_ID}/LICENSE\" || true",
+  "test": "bash linux/scripts/tests/test-deb-control-rendering.sh",
+  "why": "A failed license check must preserve its status and stop packaging."
+ },
+ {
+  "id": "package.gpu-host-artifact-name",
+  "target": "linux/scripts/06-packaging/python-app-package.sh",
+  "find": "ARTIFACT_ID=\"${APP_ID}-gpu-amd\"",
+  "replace": "ARTIFACT_ID=\"${APP_ID}\"",
+  "test": "bash linux/scripts/tests/test-python-app-package-licenses.sh",
+  "why": "an AMD artifact must not collide with the CPU artifact"
+ }
+]

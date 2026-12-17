@@ -1,0 +1,26 @@
+[
+ {
+  "id": "genai-guidance.not-requested",
+  "target": "windows/scripts/build/genai-guidance-smoke.py",
+  "find": "        params.set_guidance(\"json_schema\", json.dumps(schema))\n",
+  "replace": "        pass\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
+  "why": "a smoke that never asks for the schema would prove nothing about the mask"
+ },
+ {
+  "id": "genai-guidance.schema-unchecked",
+  "target": "windows/scripts/build/genai-guidance-smoke.py",
+  "find": "    if json.loads(answer) != json.loads(expected):\n",
+  "replace": "    if False:\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
+  "why": "valid JSON that breaks the schema must not print the sentinel"
+ },
+ {
+  "id": "genai-guidance.control-unchecked",
+  "target": "windows/scripts/build/genai-guidance-smoke.py",
+  "find": "        if control != oracle[\"continuation\"]:\n",
+  "replace": "        if False:\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.GenaiGuidance.Tests.ps1 -ResultFile logs/code-quality/genai-guidance-mutation.json",
+  "why": "if the model already emits the answer, the constrained run proves nothing"
+ }
+]

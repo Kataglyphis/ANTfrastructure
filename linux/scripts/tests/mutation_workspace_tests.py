@@ -153,9 +153,11 @@ class MutationWorkspaceTests(unittest.TestCase):
                     "why": "A fixture that outlives the signal."} for n in range(8)]
         (self.source / "mutations.json").write_text(json.dumps(entries))
         proc = self.scratch_cli("--jobs", "2")
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + 120
         while not started.exists() and time.monotonic() < deadline:
             time.sleep(0.1)
+        # A signal sent before any entry runs never reaches the queued-entry drain this case exists for.
+        self.assertTrue(started.exists(), "no entry started, so the abort path was never exercised")
         proc.terminate()
         out, _ = proc.communicate(timeout=25)
         self.assertNotEqual(proc.returncode, 0, out)

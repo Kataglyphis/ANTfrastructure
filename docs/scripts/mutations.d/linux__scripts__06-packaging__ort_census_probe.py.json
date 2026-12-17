@@ -1,0 +1,202 @@
+[
+ {
+  "id": "ort-census.probe-content",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "        instance = bool(INSTANCE.match(name) or roots)",
+  "replace": "        instance = bool(INSTANCE.match(name))",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a renamed ORT is found by its fingerprint"
+ },
+ {
+  "id": "ort-census.probe-archive",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "        if name.lower().endswith(ARCHIVE_EXT):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "wheel members are scanned"
+ },
+ {
+  "id": "ort-census.probe-ldconf",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "            self.search = ld_conf_dirs(self.root) + multi",
+  "replace": "            self.search = multi",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "ld.so.conf order decides the importer's copy"
+ },
+ {
+  "id": "ort-census.probe-ldpath",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "        for d in rpath + self.ldpath + runpath + self.search:",
+  "replace": "        for d in rpath + runpath + self.search + self.ldpath:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "LD_LIBRARY_PATH precedes the cache"
+ },
+ {
+  "id": "ort-census.probe-origin",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": ".replace(\"$ORIGIN\", origin)",
+  "replace": ".replace(\"$NOPE\", origin)",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "$ORIGIN RUNPATHs resolve inside the bundle"
+ },
+ {
+  "id": "ort-census.probe-symlink",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "        if os.path.islink(host(root, nxt)):",
+  "replace": "        if False:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "symlinks resolve inside the root, not on the host"
+ },
+ {
+  "id": "ort-census.probe-dist",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "            if any(line.startswith(\"onnxruntime/\") for line in fh):",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "RECORD ownership of onnxruntime is read"
+ },
+ {
+  "id": "ort-census.probe-nomanifest",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "    except FileNotFoundError:\n        emit(\"NOMANIFEST\", manifest)",
+  "replace": "    except FileNotFoundError:\n        pass",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a missing wheel manifest is reported"
+ },
+ {
+  "id": "ort-census.probe-whole-path",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "[\\\\/][\\w.+\\\\/-]*?\\.(?:cc|cpp|cxx|c|h|hpp|inc|cu|cuh)(?:\\x00|\\Z)\")",
+  "replace": "[\\\\/]\")",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a consumer naming the chain directory as data (liboxidant.so) is an importer, not an ORT copy"
+ },
+ {
+  "id": "ort-census.probe-terminator",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "(?:\\x00|\\Z)\")",
+  "replace": "\")",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a path-shaped word is a __FILE__ path only when its NUL follows"
+ },
+ {
+  "id": "ort-census.probe-cuda-ext",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "|inc|cu|cuh)",
+  "replace": "|inc)",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "CUDA sources fingerprint an ORT build too"
+ },
+ {
+  "id": "ort-census.probe-relative-dot",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "joined = \"|\".join(r or \".\" for r in roots)",
+  "replace": "joined = \"|\".join(roots)",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a lone relative root must not print as '-', which means no fingerprint"
+ },
+ {
+  "id": "ort-census.probe-dlopen-res",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "for name in needed or ([\"libonnxruntime.so\"] if \"OrtGetApiBase\" in abi else []):",
+  "replace": "for name in needed:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a dlopen-only importer is resolved too"
+ },
+ {
+  "id": "ort-census.probe-defines",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "    if \"OrtGetApiBase\" in abi and elf_defines(mm, b\"OrtGetApiBase\"):",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a renamed ORT with its fingerprints stripped is still found by the OrtGetApiBase it defines"
+ },
+ {
+  "id": "ort-census.probe-defines-instance",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "roots) or defines",
+  "replace": "roots)",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a file that defines OrtGetApiBase is an ORT instance graded by its bytes, never an importer"
+ },
+ {
+  "id": "ort-census.probe-defines-undef",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "if struct.unpack_from(end + \"H\", mm, at + shndx)[0] and ",
+  "replace": "if ",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an undefined (imported) OrtGetApiBase is a reference, not a definition"
+ },
+ {
+  "id": "ort-census.probe-gnu-hash",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "    if gnu is not None:",
+  "replace": "    if False:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the definition is looked up through DT_GNU_HASH, as ld.so does"
+ },
+ {
+  "id": "ort-census.probe-sysv-hash",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "    elif sysv is not None:",
+  "replace": "    elif False:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "an ELF with only a DT_HASH table is looked up too"
+ },
+ {
+  "id": "ort-census.probe-ldpath-before-runpath",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "        for d in rpath + self.ldpath + runpath + self.search:",
+  "replace": "        for d in rpath + runpath + self.ldpath + self.search:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "ld.so searches the library path before DT_RUNPATH, so a launcher's path can shadow an importer's own $ORIGIN copy"
+ },
+ {
+  "id": "ort-census.library-path-unproven-name-ends-search",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "            if self.stated and d in self.ldpath and os.path.lexists(host(self.root, posixpath.join(d, name))):",
+  "replace": "            if False:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "ld.so opens a link out of the bundle or a directory of the import's name and never reaches the chain core behind it; counted as absent, a foreign ONNX Runtime passes"
+ },
+ {
+  "id": "package.ort-wheel-elf-valid",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "        raise ValueError(\"invalid ELF identity\")",
+  "replace": "        return (0, 0, 0)",
+  "test": "bash linux/scripts/tests/test-ort-wheel-licenses.sh",
+  "why": "A corrupt wheel ELF must not be silently treated as an unrelated architecture."
+ },
+ {
+  "id": "ort-census.dlopen-runpath-core",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "                    hit = self.versioned_on_runpath(importer, dyn)",
+  "replace": "                    hit = None",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a dlopen user with no DT_NEEDED loads its RUNPATH's versioned chain core by path; ld.so's name search never finds it"
+ },
+ {
+  "id": "ort-census.dlopen-runpath-one-core",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "            if len(found) == 1:",
+  "replace": "            if found:",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "two versioned cores in one RUNPATH name no one file, so the census cannot say which the importer opens"
+ },
+ {
+  "id": "ort-census.dlopen-runpath-full-version",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "VERSIONED_CORE = re.compile(r\"libonnxruntime\\.so\\.\\d+\\.\\d+\\.\\d+\")",
+  "replace": "VERSIONED_CORE = re.compile(r\"libonnxruntime\\.so\\.\\d+(?:\\.\\d+)*\")",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the amd bundle's plugin core libonnxruntime.so.1 sits beside the wheel's full-version core and is not a second one a dlopen user opens"
+ },
+ {
+  "id": "intel-gpu.openvino-census-plugin-name",
+  "target": "linux/scripts/06-packaging/ort_census_probe.py",
+  "find": "(?:_providers_[a-z0-9_]+(?<!_plugin))?",
+  "replace": "(?:_providers_[a-z0-9_]+)?",
+  "test": "bash linux/scripts/tests/test-openvino-stack.sh",
+  "why": "the plugin's own file name must not read as an ORT the chain does not build"
+ }
+]

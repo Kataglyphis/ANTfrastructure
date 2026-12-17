@@ -3,12 +3,15 @@
 import argparse
 import collections
 import hashlib
-import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
 from source_ci.common import git, job_list, read, require, save, timestamp
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs" / "scripts"))
+from mutation_manifest import dump_text, load_tree_at
 
 
 def mutation_log(job: dict[str, Any], directory: Path, binding: dict[str, Any], total: int) -> tuple[dict[str, Any], list[str]]:
@@ -50,8 +53,8 @@ def shard_count(root: Path, head: str) -> int:
 
 
 def run(args: argparse.Namespace) -> None:
-    manifest = git(args.root, "show", args.head + ":docs/scripts/mutations.json")
-    expected = [entry["id"] for entry in json.loads(manifest)]
+    entries = load_tree_at(str(args.root), args.head)
+    expected = [entry["id"] for entry in entries]
     require(expected and len(expected) == len(set(expected)), "Empty manifest or duplicate source IDs")
     run_data = read(args.run)
     binding = read(args.tree_binding)
@@ -73,7 +76,7 @@ def run(args: argparse.Namespace) -> None:
     preflight = next(job for job in jobs if job["name"] == "preflight")
     proof = {"status": "passed-source-linux-ci-only", "observed_at": timestamp(), "scope": __doc__,
              "head": args.head, "merge_checkout": binding["merge_checkout"], "tree": binding["tree"],
-             "run_id": run_data["id"], "run_attempt": run_data["run_attempt"], "manifest_sha256": hashlib.sha256(manifest).hexdigest(),
+             "run_id": run_data["id"], "run_attempt": run_data["run_attempt"], "manifest_sha256": hashlib.sha256(dump_text(entries).encode()).hexdigest(),
              "mutation_union": len(all_ids), "unique_ids": len(set(all_ids)), "missing": 0, "extra": 0,
              "duplicates": 0, "delegated": 0, "skipped": 0, "mutation_jobs": rows,
              "preflight": preflight_log(preflight, args.log_dir, binding)}

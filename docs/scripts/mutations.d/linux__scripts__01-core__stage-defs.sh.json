@@ -1,0 +1,114 @@
+[
+ {
+  "id": "stage-graph.loop-var-leak",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": "  local stage=\"$1\" s\n",
+  "replace": "  local stage=\"$1\"\n",
+  "test": "bash linux/scripts/tests/test-stage-defs.sh",
+  "why": "the disk guard's protected-slug list depends on it"
+ },
+ {
+  "id": "stage-graph.validate-graph-verdict",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": "  _cross_stage_check_cycles || ok=1\n  return \"${ok}\"",
+  "replace": "  _cross_stage_check_cycles || ok=1\n  return 0",
+  "test": "bash linux/scripts/tests/test-stage-defs.sh",
+  "why": "a graph error must be the function's exit status; build-cross-chain.sh and preflight's stage-graph slug read nothing else"
+ },
+ {
+  "id": "stage-graph.cycle-is-a-verdict",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": "'[ERROR] Cycle detected in stage chain near \"%s\"\\n' \"${stage}\" >&2\n        ok=1",
+  "replace": "'[ERROR] Cycle detected in stage chain near \"%s\"\\n' \"${stage}\" >&2\n        ok=0",
+  "test": "bash linux/scripts/tests/test-stage-defs.sh",
+  "why": "printing the cycle is not refusing it -- the depth cap has to set the verdict, which is what the deleted `chain` array never did"
+ },
+ {
+  "find": "if [ \"${ENABLE_DEEPSTREAM:-false}\" = \"true\" ] && [ \"${CROSS_GPU_VARIANT}\" != \"nvidia\" ]; then",
+  "id": "stage-graph.deepstream-needs-nvidia-chain",
+  "replace": "if false; then",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "a default or rocm chain must refuse ENABLE_DEEPSTREAM=true"
+ },
+ {
+  "find": "      append_deepstream_build_arg _csba_out \"${arch}\" \"media ${arch}\"\n",
+  "id": "stage-graph.deepstream-media-arg",
+  "replace": "      true\n",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "without the build arg the media stage builds no DeepStream"
+ },
+ {
+  "id": "stage-graph.deepstream-default-on",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": ": \"${ENABLE_TENSORRT:=true}\" \"${ENABLE_DEEPSTREAM:=true}\" ;;",
+  "replace": ": \"${ENABLE_TENSORRT:=true}\" ;;",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "every amd64 nvidia build carries DeepStream without being asked (owner 2026-10-07)"
+ },
+ {
+  "id": "stage-graph.deepstream-default-amd64-only",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": "case \"$(cross_build_platform)\" in */amd64) : \"${ENABLE_TENSORRT:=true}\" \"${ENABLE_DEEPSTREAM:=true}\" ;; esac",
+  "replace": ": \"${ENABLE_DEEPSTREAM:=true}\"; case \"$(cross_build_platform)\" in */amd64) : \"${ENABLE_TENSORRT:=true}\" ;; esac",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "an arm64 nvidia build defaulting to DeepStream would die in deepstream.sh, which refuses arm64 (phase 7)"
+ },
+ {
+  "id": "stage-graph.tensorrt-default-on",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": ": \"${ENABLE_TENSORRT:=true}\" \"${ENABLE_DEEPSTREAM:=true}\" ;;",
+  "replace": ": \"${ENABLE_DEEPSTREAM:=true}\" ;;",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "every amd64 nvidia build carries TensorRT 11 without being asked (owner 2026-10-20)"
+ },
+ {
+  "id": "stage-graph.tensorrt-default-amd64-only",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": "          : \"${ENABLE_TENSORRT:=false}\"\n",
+  "replace": "          : \"${ENABLE_TENSORRT:=true}\"\n",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "an arm64 nvidia build has no TensorRT route, so it must not default to one"
+ },
+ {
+  "id": "stage-graph.webgpu-wasm-required",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": "      append_optional_build_arg _csba_out ORT_WEB_REQUIRED \"${ORT_WEB_REQUIRED:-}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-stage-defs.sh",
+  "why": "The canonical media lane forwards explicit strict policy."
+ },
+ {
+  "id": "stage-graph.webgpu-wasm-flavors",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": "      append_optional_build_arg _csba_out ORT_WASM_WEBGPU_FLAVORS \"${ORT_WASM_WEBGPU_FLAVORS:-}\"",
+  "replace": "      :",
+  "test": "bash linux/scripts/tests/test-stage-defs.sh",
+  "why": "An explicit disabled-flavor selection must reach the media build."
+ },
+ {
+  "id": "stage-graph.nvidia-sbsa-default-on",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": "[ \"${CROSS_NVIDIA_SBSA:-1}\" = \"1\" ]",
+  "replace": "[ \"${CROSS_NVIDIA_SBSA:-0}\" = \"1\" ]",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "Owner directive: an nvidia chain on amd64 cross-builds arm64 through SBSA unless CROSS_NVIDIA_SBSA=0."
+ },
+ {
+  "id": "stage-graph.nvidia-default-arches-include-arm64",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": "then printf 'amd64,arm64'; else",
+  "replace": "then printf 'amd64'; else",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "Without named arches an nvidia chain must build both entries of :latest-nvidia."
+ },
+ {
+  "id": "stage-graph.rocm-default-arches-amd64",
+  "target": "linux/scripts/01-core/stage-defs.sh",
+  "find": "    rocm) printf 'amd64' ;;\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gpu-variant.sh",
+  "why": "A rocm chain without named arches would fall back to riscv64 and be refused."
+ }
+]

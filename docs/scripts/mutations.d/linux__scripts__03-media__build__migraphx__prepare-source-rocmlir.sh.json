@@ -1,0 +1,114 @@
+[
+ {
+  "id": "lib.mgx-rocmlir-verdict-build-fat-librockcompiler",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "BUILD_FAT_LIBROCKCOMPILER=ON",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "The actual post-configure verdict must reject a missing or changed cache fact, independently of the intended command line."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-build-shared-libs",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "BUILD_SHARED_LIBS=OFF",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "The actual post-configure verdict must reject a missing or changed cache fact, independently of the intended command line."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-cmake-position-independent-code",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "CMAKE_POSITION_INDEPENDENT_CODE=ON",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "The actual post-configure verdict must reject a missing or changed cache fact, independently of the intended command line."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-llvm-include-tests",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "LLVM_INCLUDE_TESTS=OFF",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "The actual post-configure verdict must reject a missing or changed cache fact, independently of the intended command line."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-mlir-include-tests",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "MLIR_INCLUDE_TESTS=OFF",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "The actual post-configure verdict must reject a missing or changed cache fact, independently of the intended command line."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-mlir-enable-rocm-runner",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "MLIR_ENABLE_ROCM_RUNNER=OFF",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "The actual post-configure verdict must reject a missing or changed cache fact, independently of the intended command line."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-triton-offline-build",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "TRITON_OFFLINE_BUILD=ON",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "The actual post-configure verdict must reject a missing or changed cache fact, independently of the intended command line."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-fetchcontent-fully-disconnected",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "FETCHCONTENT_FULLY_DISCONNECTED=ON",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "The actual post-configure verdict must reject a missing or changed cache fact, independently of the intended command line."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-fetchcontent-updates-disconnected",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "FETCHCONTENT_UPDATES_DISCONNECTED=ON",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "The actual post-configure verdict must reject a missing or changed cache fact, independently of the intended command line."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-cache",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "cmake_assert_compiler_cache_pin \"${work}/build\" \"${CMAKE_COMPILER_CACHE_PIN:-}\"",
+  "replace": ":",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "Configured C and CXX launchers must remain bound to the selected cache."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-cmake-c-compiler",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "\"CMAKE_C_COMPILER=${clang_root}/bin/clang\"",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "Configured compiler, install prefix and both LLVM targets must survive the post-configure verdict."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-cmake-cxx-compiler",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "\"CMAKE_CXX_COMPILER=${clang_root}/bin/clang++\"",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "Configured compiler, install prefix and both LLVM targets must survive the post-configure verdict."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-cmake-install-prefix",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "\"CMAKE_INSTALL_PREFIX=${work}/host-deps\"",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "Configured compiler, install prefix and both LLVM targets must survive the post-configure verdict."
+ },
+ {
+  "id": "lib.mgx-rocmlir-verdict-llvm-targets-to-build",
+  "target": "linux/scripts/03-media/build/migraphx/prepare-source-rocmlir.sh",
+  "find": "\"LLVM_TARGETS_TO_BUILD=X86;AMDGPU\"",
+  "replace": "",
+  "test": "python3 linux/scripts/tests/migraphx_rocmlir_source_tests.py MigraphxRocmlirSourceTests.test_actual_cache_verdict_rejects_each_missing_or_wrong_fact",
+  "why": "Configured compiler, install prefix and both LLVM targets must survive the post-configure verdict."
+ }
+]
