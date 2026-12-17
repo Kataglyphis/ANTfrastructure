@@ -29,6 +29,11 @@
 - `ci-proof-receipt.sh` computes the pull request's scope with the base branch's selector over `HEAD^1...HEAD`. On a `full` scope only a full mutation run counts, so the shards run; on `selected` the receipt's digest must match. [`proof-receipts.md` § What CI accepts](docs/proof-receipts.md#what-ci-accepts).
 - Proved with the suite's fixture keys: a matching receipt skips, a narrower receipt on a full-scope pull request and a loosened selector do not. Eight new mutants bite, and all 38 mutants of the four files were proved.
 
+## 2026-12-17 — The sudo-policy suite runs in seconds
+
+- `test-sudo-policy.sh` took 35 s alone (28 s user CPU) on the build host, so its 24 mutation baselines hit the 300 s entry timeout under the pre-push hook's parallel jobs. Each of its 928 receipt cases loaded the whole `versions.env`; the fixture now copies only the pins its sourced scripts name, and the receipts and cold cases run on shared fixture trees in parallel. Alone it now takes about 2.4 s wall. Every assertion and receipt is kept; no timeout changed.
+- Two new mutants, `lib.sudo-policy-pin-subset-kept` and `lib.sudo-policy-receipt-tree-carries-policy`, bite. All 41 `lib.sudo-policy-*` mutants were proved with `--jobs 4` in 77 s under a load average of about 100. A slow suite is fixed at its source: [`mutation-gate.md` § The mutation gate in CI, sharded](docs/mutation-gate.md#the-mutation-gate-in-ci-sharded).
+
 ## 2026-12-17 — AccelerANTgine and BeschleunigerBallett build FuzzTest from the hub's module (CON343)
 
 - AccelerANTgine #56 and BeschleunigerBallett #105 adopt `cmake/KataglyphisFuzzTest.cmake`: one ctest-registered `fuzzTestSuite` each, the consumers' own FuzzTest blocks, header overlays and force-includes gone, and `fuzz.yml` one `uses:` of the hub's reusable lane. Both pin a hub `develop` commit with the Abseil floor and FuzzTest `main` `9a8a0332`, with `branch = main` in `.gitmodules`.
