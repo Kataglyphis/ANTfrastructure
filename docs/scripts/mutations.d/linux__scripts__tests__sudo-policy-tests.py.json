@@ -1,0 +1,18 @@
+[
+ {
+  "id": "lib.sudo-policy-receipt-tree-carries-policy",
+  "target": "linux/scripts/tests/sudo-policy-tests.py",
+  "find": "    if delegate:\n        (tree / \"common-core/sudo-policy.sh\").unlink()",
+  "replace": "    if True:\n        (tree / \"common-core/sudo-policy.sh\").unlink()",
+  "test": "bash linux/scripts/tests/test-sudo-policy.sh",
+  "why": "Only the delegation tree drops the copied policy; the shared tree of every other receipt keeps it."
+ },
+ {
+  "id": "lib.sudo-policy-pin-subset-kept",
+  "target": "linux/scripts/tests/sudo-policy-tests.py",
+  "find": "line.split(\"=\", 1)[0] in names]",
+  "replace": "line.split(\"=\", 1)[0] not in names]",
+  "test": "bash linux/scripts/tests/test-sudo-policy.sh",
+  "why": "The trimmed versions.env keeps every pin the sourced fixture reads, so common.sh still loads under nounset."
+ }
+]

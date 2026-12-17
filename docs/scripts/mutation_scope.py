@@ -10,6 +10,7 @@ See docs/mutation-gate.md#the-pull-request-check
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import os
 import re
 import shlex
@@ -140,6 +141,11 @@ def ci_scope(entries: Sequence[E], ranges: Sequence[str], root: str, manifest: s
         return Scope(list(entries), f"selection failed: {exc}")
 
 
+def selection_digest(entries: Sequence[E]) -> str:
+    """The SHA-256 of the sorted ids a --push-range run proves; a proof receipt binds its run to it."""
+    return hashlib.sha256("\n".join(sorted(str(e["id"]) for e in entries)).encode()).hexdigest()
+
+
 def print_scope(entries: Sequence[E], ranges: Sequence[str] | None, root: str, manifest: str) -> int:
     """GITHUB_OUTPUT lines for the pull request check: the scope, how many entries it proves, and why."""
     if not ranges:
@@ -149,4 +155,5 @@ def print_scope(entries: Sequence[E], ranges: Sequence[str] | None, root: str, m
     print(f"scope={'full' if scope.full else 'selected'}")
     print(f"selected={len(entries) if scope.full else len(scope.entries)}")
     print(f"reason={scope.full_reason or 'every changed path maps to its entries'}")
+    print(f"selection_sha256={selection_digest(scope.entries)}")
     return 0

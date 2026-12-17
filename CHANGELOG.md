@@ -29,6 +29,22 @@
 - `Get-OrtDepsRow`, `Get-OrtKleidiaiDepsEntry` and `Assert-OrtDependencyArchiveSha1` move from `Build-OnnxFromSource.ps1` into `WindowsSourceBuild.Common.psm1`, so the build and the probe share one checked fetch.
 - `SourceBuild.OrtKleidiai.Tests.ps1` fails when the probe calls a raw downloader, skips either pinned helper, or keeps a mismatched archive.
 
+## 2026-12-17 — A pr-mutations receipt proves only the pull request's own scope
+
+- Since #868 a `pr-mutations` receipt recorded by hand could skip the mutation shards of a pull request whose scope is `full`: CI matched only the receipt's base tree. `--print-scope` now prints `selection_sha256`, the digest of the ids a `--push-range` run proves; `prove-locally.sh` records it with the scope, and `proof_receipt.py record` refuses a `pr-mutations` receipt without both or with a full scope.
+- `ci-proof-receipt.sh` computes the pull request's scope with the base branch's selector over `HEAD^1...HEAD`. On a `full` scope only a full mutation run counts, so the shards run; on `selected` the receipt's digest must match. [`proof-receipts.md` § What CI accepts](docs/proof-receipts.md#what-ci-accepts).
+- Proved with the suite's fixture keys: a matching receipt skips, a narrower receipt on a full-scope pull request and a loosened selector do not. Eight new mutants bite, and all 38 mutants of the four files were proved.
+
+## 2026-12-17 — The sudo-policy suite runs in seconds
+
+- `test-sudo-policy.sh` took 35 s alone (28 s user CPU) on the build host, so its 24 mutation baselines hit the 300 s entry timeout under the pre-push hook's parallel jobs. Each of its 928 receipt cases loaded the whole `versions.env`; the fixture now copies only the pins its sourced scripts name, and the receipts and cold cases run on shared fixture trees in parallel. Alone it now takes about 2.4 s wall. Every assertion and receipt is kept; no timeout changed.
+- Two new mutants, `lib.sudo-policy-pin-subset-kept` and `lib.sudo-policy-receipt-tree-carries-policy`, bite. All 41 `lib.sudo-policy-*` mutants were proved with `--jobs 4` in 77 s under a load average of about 100. A slow suite is fixed at its source: [`mutation-gate.md` § The mutation gate in CI, sharded](docs/mutation-gate.md#the-mutation-gate-in-ci-sharded).
+
+## 2026-12-17 — The fleet's per-repo budget case no longer races the host
+
+- `test-renovate-fleet.sh` case F16 ran the real `renovate-local.sh` for its two fast repos under a 5 s budget, and under host load a fast repo could outrun it (rc 124). It now runs the fleet beside a stub `renovate-local.sh`: the `slow` repo sleeps six times past the budget and only the budget ends it, while the others exit at once and record that they ran. The budget stays 5 s. The suite drops from about 67 s to 24 s, because an orphaned `sleep 20` no longer holds the captured output.
+- Five runs beside 64 `yes` CPU burners on 32 cores passed. A new recipe, `lib.fleet-per-repo-budget`, drops the `timeout` runner and the case goes red.
+
 ## 2026-12-17 — AccelerANTgine and BeschleunigerBallett build FuzzTest from the hub's module (CON343)
 
 - AccelerANTgine #56 and BeschleunigerBallett #105 adopt `cmake/KataglyphisFuzzTest.cmake`: one ctest-registered `fuzzTestSuite` each, the consumers' own FuzzTest blocks, header overlays and force-includes gone, and `fuzz.yml` one `uses:` of the hub's reusable lane. Both pin a hub `develop` commit with the Abseil floor and FuzzTest `main` `9a8a0332`, with `branch = main` in `.gitmodules`.

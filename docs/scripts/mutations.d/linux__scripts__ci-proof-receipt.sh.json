@@ -46,5 +46,21 @@
   "replace": "git show 'HEAD:linux/scripts/proof_receipt.py'",
   "test": "bash linux/scripts/tests/test-proof-receipt.sh",
   "why": "a pull request could loosen its own verifier and wave itself through"
+ },
+ {
+  "id": "linux-lane.proof-receipt-ci-scope-full",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "  [ \"${scope:-}\" = selected ] || scope=full\n",
+  "replace": "  scope=selected\n",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "CI passes the pull request's own scope, so a narrower receipt on a full-scope pull request leaves the shards to run"
+ },
+ {
+  "id": "linux-lane.proof-receipt-ci-base-selector",
+  "target": "linux/scripts/ci-proof-receipt.sh",
+  "find": "git archive 'HEAD^1' -- ':(glob)docs/scripts/*.py'",
+  "replace": "git archive HEAD -- ':(glob)docs/scripts/*.py'",
+  "test": "bash linux/scripts/tests/test-proof-receipt.sh",
+  "why": "the base branch's selector scopes the pull request, so a pull request cannot loosen its own scope"
  }
 ]
