@@ -33,8 +33,8 @@ Describe 'FFmpeg codec Meson compiler environment' {
     BeforeAll {
         $sharedEnvironment = (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\modules\WindowsScripts.Shared.psm1' -FunctionName 'Invoke-WithProcessEnvironment').ToString()
         $script:MesonEnvironmentPrelude = @"
-`$script:WorkDir = 'C:\codec-test'
-`$script:Prefix = 'C:\codec-prefix'
+`$script:WorkDir = Join-Path ([IO.Path]::GetTempPath()) 'codec-test'
+`$script:Prefix = Join-Path ([IO.Path]::GetTempPath()) 'codec-prefix'
 $sharedEnvironment
 function Test-SccacheRemoteConfigured { return `$false }
 function Get-WindowsTargetSimdFlags { param([string]`$Arch) return '/clang:-march=x86-64-v3' }

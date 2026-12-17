@@ -21,10 +21,10 @@ Describe 'Build-LlvmFromSource: a reproducible clang-cl (hub #180)' {
 
     It 'reads the COFF TimeDateStamp and refuses a file that is no PE' {
         Invoke-InTestDir { param($d)
-            New-StampedPe -Path "$d\a.exe" -Stamp 0x6ACBBE2C
-            Assert-Equal ([uint32]0x6ACBBE2C) (Get-PeTimeDateStamp -Path "$d\a.exe") 'the stamp bytes'
-            Set-Content -LiteralPath "$d\b.exe" -Value 'not a PE'
-            Assert-Throws { Get-PeTimeDateStamp -Path "$d\b.exe" } -MessagePattern 'is not a PE file'
+            New-StampedPe -Path (Join-Path $d a.exe) -Stamp 0x6ACBBE2C
+            Assert-Equal ([uint32]0x6ACBBE2C) (Get-PeTimeDateStamp -Path (Join-Path $d a.exe)) 'the stamp bytes'
+            Set-Content -LiteralPath (Join-Path $d b.exe) -Value 'not a PE'
+            Assert-Throws { Get-PeTimeDateStamp -Path (Join-Path $d b.exe) } -MessagePattern 'is not a PE file'
         }
     }
 
