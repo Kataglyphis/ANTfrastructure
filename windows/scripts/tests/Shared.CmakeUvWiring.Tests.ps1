@@ -43,7 +43,7 @@ Invoke-CmakeFormatStep -WorkspacePath $workspace -UvProjectPath $project
                 @{ Find = '-UvProjectPath $project'; Replace = ''; Error = 'UvProjectPath' },
                 @{ Find = '-UvProjectPath $project'; Replace = '-RequirementsPath $project'; Error = 'UvProjectPath' },
                 @{ Find = '-UvProjectPath $project'; Replace = '-UvProjectPath $project -RequirementsPath old'; Error = 'UvProjectPath' },
-                @{ Find = 'quality/cmake-format'; Replace = 'linux/scripts/cmake-format.requirements.txt'; Error = 'hub cmake-format project' },
+                @{ Find = 'quality/cmake-format'; Replace = 'linux/scripts/legacy.requirements.txt'; Error = 'hub cmake-format project' },
                 @{ Find = 'Join-Path $workspace'; Replace = 'Join-Path $different'; Error = 'WorkspacePath' },
                 @{ Find = 'Join-Path $workspace'; Replace = 'Get-Item $workspace | Join-Path'; Error = 'one Join-Path command' },
                 @{ Find = 'Join-Path $workspace'; Replace = 'Join-Path $workspace extra'; Error = 'hub cmake-format project' },

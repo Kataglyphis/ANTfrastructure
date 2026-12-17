@@ -127,38 +127,34 @@ line was behind.
 
 A lock that reads a package by path from a submodule, like the hub's `docs/uv.lock`, needs that submodule in Renovate's clone, so the shared preset sets `cloneSubmodules`; without it the update fails its artifact step. `test-renovate-submodule-locks.sh` holds the pair together.
 
-### Generated uv compatibility exports
+### uv exports are made, not committed
 
-Some consumers still read a requirements-format file by path. The authoritative
-dependencies and hashes live in a uv project and `uv.lock`; the old file is an
-export, not an independently maintained pin. A repository can declare pairs in
-`.github/renovate-uv-exports.json`:
+A uv project's `uv.lock` is the only copy of its pins and hashes. No requirements
+file exported from it is committed: a reader that needs one makes it where it reads it,
+with `linux/scripts/01-core/uv-lock-export.sh <project> <output>`. That runs
+`uv export --frozen --no-dev --no-default-groups --no-emit-project`, clears the caller's
+group and directory overrides, and fails unless every pin carries a hash. It uses the
+`uv` on `PATH` and installs the `versions.env` pin when there is none. The readers:
 
-```json
-{"exports":[{"project":"quality/cmake-format","output":"linux/scripts/cmake-format.requirements.txt"}]}
-```
+- `Dockerfile.torch` copies `quality/dartdoc/` and the helper; `setup-torch-venv.sh`
+  exports and installs with `--require-hashes`.
+- `dartdoc-build.sh` and the runtime smoke read the parser pin from such an export.
+- `linux-x64.yml` exports `quality/dartdoc` into `RUNNER_TEMP` before `pip install --require-hashes`.
+- cmake-format: `uv_pip_install_locked_project` calls the helper with `--locked --python <venv>`;
+  Windows has `Install-UvLockedProject`.
 
-When a selected uv lock is refreshed, `renovate-local.sh --apply` includes each
-matching export in the same transaction. It refuses a dirty or untracked output,
-a changed configuration, an independent planned edit of the export, invalid paths,
-symlinks and outputs that overlap any configured project input. It snapshots the
-output before writing, then exports the refreshed lock with hashes. The export
-contains project dependencies without development or other default groups;
-group-selection and working-directory environment overrides are cleared. An export
-failure restores every touched manifest, lock, output and gitlink. `--dry-run`
-lists the output without invoking uv or writing it. The configuration and outputs
-must already be tracked, and the corresponding `pyproject.toml` and `uv.lock` must
-exist inside the checkout. A project's lock must be beside its manifest.
-The uv lock update and its report-only dry run also clear `UV_WORKING_DIR`, so an
-inherited override cannot redirect them to another project.
+A consumer that wants a requirements file calls the helper from its hub submodule:
+`bash third_party/ANTfrastructure/linux/scripts/01-core/uv-lock-export.sh third_party/ANTfrastructure/quality/cmake-format "${RUNNER_TEMP}/cmake-format.txt"`.
 
-Do not update a generated file through a second Renovate manager: exclude that
-specific output from `pip_requirements` while keeping its uv project enabled.
-CI must compare each committed export with a fresh locked export, including after
-an upstream bot's changes, since this local transaction does not run on that bot.
-The fixture `linux/scripts/tests/test-renovate-uv-exports.sh` proves dirty refusal,
-lock maintenance, multiple projects and rollback; it stubs uv and does not prove
-network resolution or a hosted Renovate bot's behavior.
+So a Renovate update of a uv project is complete with its `pyproject.toml` and `uv.lock`:
+the hosted App needs no regeneration step and no `pip_requirements` exclusion.
+`verify-uv-exports.sh` (CI's `ci:verify-uv-exports`) holds this. It runs
+`uv_lock_single_source.py check`, which fails on a tracked file whose every hashed pin a
+tracked `uv.lock` records, on a live file that names a retired export, and on a reader
+whose requirements path or export project does not exist. Then it exports each project
+a reader names with `--locked`, which fails a lock that no longer matches its manifest,
+since the readers' `--frozen` would not. `tests/test-uv-lock-single-source.sh` covers both
+with fixtures and the real `quality/dartdoc` lock.
 
 ### A consumer's uv lock in the image
 

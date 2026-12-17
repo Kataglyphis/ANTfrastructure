@@ -394,7 +394,7 @@ if [ "${RL_MODE}" = checkout ] && [ "${second}" = 1 ] && [ "${checkout}" = 1 ] \
     && [ ! -e "${RL_FAIL_ONCE}" ]; then
   "${RL_REAL_GIT}" -C "${RL_FIRST_PATH}" rev-parse HEAD > "${RL_OBSERVED_FIRST}" || exit 1
   if [ -n "${RL_UV_OBSERVED_DIR:-}" ]; then
-    for path in quality/one/uv.lock quality/two/uv.lock legacy/one.txt legacy/two.txt; do
+    for path in quality/one/uv.lock quality/two/uv.lock; do
       mkdir -p "${RL_UV_OBSERVED_DIR}/$(dirname "${path}")"
       cp "${RL_FIRST_PATH}/../${path}" "${RL_UV_OBSERVED_DIR}/${path}" || exit 1
     done
@@ -419,13 +419,11 @@ _assert_checkout_failure_undone "${ROLLBACK_REPO}" "${ROLLBACK_FIRST_AT}" "${ROL
 _uv_sub_repo() {
   local repo project
   repo="$(_default_sub_repo "$1")"
-  mkdir -p "${repo}/quality/one" "${repo}/quality/two" "${repo}/legacy" "${repo}/.github"
+  mkdir -p "${repo}/quality/one" "${repo}/quality/two"
   for project in one two; do
     printf '[project]\nname = "fixture"\ndependencies = [\n  "demo==1.0",\n]\n' > "${repo}/quality/${project}/pyproject.toml"
     printf 'version = 1\n[[package]]\nname = "demo"\nversion = "1.0"\n' > "${repo}/quality/${project}/uv.lock"
-    printf 'fixture==0\n' > "${repo}/legacy/${project}.txt"
   done
-  printf '{"exports":[{"project":"quality/one","output":"legacy/one.txt"},{"project":"quality/two","output":"legacy/two.txt"}]}\n' > "${repo}/.github/renovate-uv-exports.json"
   _commit "${repo}"
   printf '%s' "${repo}"
 }
@@ -434,7 +432,6 @@ _assert_uv_sub_files() {
   local project
   for project in one two; do
     t_assert_contains "$(cat "$1/quality/${project}/uv.lock")" "version = \"$2\""
-    t_assert_eq "$3" "$(cat "$1/legacy/${project}.txt")"
   done
 }
 
@@ -447,11 +444,11 @@ UV_SUCCESS="$(_uv_sub_repo uv-submodule-success)"
 : "${UV_SUCCESS:?a fixture repo came back empty}"
 STUB_PATH="${UV_MIXED_STUBS}:${BARE_PATH}" _run "${UV_SUCCESS}" "${UV_MIXED_REPORT}" --apply --managers pep621,git-submodules
 t_assert_eq 0 "${RC}" "combined update succeeds: ${OUT}"
-_assert_uv_sub_files "${UV_SUCCESS}" '2.0' 'fixture==1'
+_assert_uv_sub_files "${UV_SUCCESS}" '2.0'
 t_assert_eq "$(git -C "${WORK}/up-uv-submodule-success-first" rev-parse trunk)" "$(git -C "${UV_SUCCESS}/first" rev-parse HEAD)"
 t_assert_eq "$(git -C "${WORK}/up-uv-submodule-success-second" rev-parse trunk)" "$(git -C "${UV_SUCCESS}/second" rev-parse HEAD)"
 
-t_case 'submodule failure rolls back both completed uv exports and locks'
+t_case 'submodule failure rolls back both completed uv locks'
 UV_FAIL="$(_uv_sub_repo uv-submodule-failure)"
 : "${UV_FAIL:?a fixture repo came back empty}"
 UV_FAIL_FIRST="$(_module_at "${UV_FAIL}" first)"
@@ -462,8 +459,8 @@ _run_checkout_failure "${UV_FAIL}" "${WORK}/uv-submodule-failed" "${WORK}/uv-sub
 t_assert_eq 1 "${RC}" "late checkout failure cannot pass: ${OUT}"
 t_assert_contains "${OUT}" 'submodule checkout failed for second'
 t_assert_eq "$(git -C "${WORK}/up-uv-submodule-failure-first" rev-parse trunk)" "$(cat "${WORK}/uv-submodule-first")"
-_assert_uv_sub_files "${UV_OBSERVED}" '2.0' 'fixture==1'
-_assert_uv_sub_files "${UV_FAIL}" '1.0' 'fixture==0'
+_assert_uv_sub_files "${UV_OBSERVED}" '2.0'
+_assert_uv_sub_files "${UV_FAIL}" '1.0'
 t_assert_eq "${UV_FAIL_FIRST}" "$(_module_at "${UV_FAIL}" first)"
 t_assert_eq "${UV_FAIL_SECOND}" "$(_module_at "${UV_FAIL}" second)"
 t_assert_ok git -C "${UV_FAIL}" diff --quiet HEAD
