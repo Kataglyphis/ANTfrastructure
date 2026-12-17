@@ -837,6 +837,8 @@ if ($Stages -contains 'base') {
         SCCACHE_WINDOWS_VERSION      = Get-Ver 'SCCACHE_WINDOWS_VERSION'
         SCCACHE_WINDOWS_ZIP_SHA256   = Get-Ver 'SCCACHE_WINDOWS_ZIP_SHA256'
         SCCACHE_DOWNLOAD_BASE        = Get-Ver 'SCCACHE_DOWNLOAD_BASE'
+        RUSTUP_VERSION               = Get-Ver 'RUSTUP_VERSION'
+        RUSTUP_INIT_WIN_X64_SHA256   = Get-Ver 'RUSTUP_INIT_WIN_X64_SHA256'
     })
 }
 

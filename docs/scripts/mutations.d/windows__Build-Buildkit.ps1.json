@@ -102,5 +102,13 @@
   "replace": "    if ($false) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Driver.FreshRun.Tests.ps1",
   "why": "without the ARG -NoCache silently replays the stage from cache"
+ },
+ {
+  "id": "rust.rustup-init-sha-build-arg",
+  "target": "windows/Build-Buildkit.ps1",
+  "find": "        RUSTUP_INIT_WIN_X64_SHA256   = Get-Ver 'RUSTUP_INIT_WIN_X64_SHA256'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.RustupInitPin.Tests.ps1",
+  "why": "the base build would verify against the Dockerfile default, not the versions.env pin"
  }
 ]

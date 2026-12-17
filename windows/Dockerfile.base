@@ -135,6 +135,8 @@ ARG FLUTTER_RUST_BRIDGE_VERSION=2.13.0
 ARG CXXBRIDGE_CMD_VERSION=1.0.205
 ARG SCCACHE_WINDOWS_ZIP_SHA256=1a2b19e68170ce500784a9d252c2a63eeca37fe5649bccb6a6bc681072241a34
 ARG SCCACHE_DOWNLOAD_BASE=https://github.com/mozilla/sccache/releases/download/v
+ARG RUSTUP_VERSION=1.29.3
+ARG RUSTUP_INIT_WIN_X64_SHA256=38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db
 COPY windows\scripts\host\Install-RustToolchain.ps1 C:\temp\scripts\
 RUN & 'C:\temp\scripts\Install-RustToolchain.ps1'
 
