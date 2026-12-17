@@ -33,6 +33,10 @@
 - A failed clone no longer prints the token spliced into its URL, which reached the integrity issue's body.
 - `test-consumer-doc-links.sh` and `test-consumer-inventory.sh -k token` prove it, with eight new mutants.
 
+## 2026-12-17 — `test-family-run.sh` orders its cases by events, not sleeps
+
+- Under heavy host load the suite's sleep-window cases failed unmutated, so the pre-push gate reported every `test-family-run.sh` recipe as a vacuous bite. Its stub builds and pushes now wait on the event they must follow, each build probes that it holds the heavy lock, and a wait that stalls 30 s logs `AWAIT-TIMEOUT`, which every case asserts absent. Every recipe of the suite still bites, and the suite passes five runs in a row at load 205 to 218 on 32 cores.
+
 ## 2026-12-16 — An add-on runs this checkout's libraries, not `:latest`'s
 
 - `build-addon-image.sh --addon esp` died with `installer_pin_defaults: command not found`: `Dockerfile.esp` mounted the installer alone, so it sourced the libraries and `tool-pins.env` baked into `:latest`, three weeks older. The esp RUN and both `Dockerfile.android-addon` installer RUNs now mount the `esp-addon` and `android-addon` script-closure plans, which `build-addon-image.sh` stages as `hub-scripts` in the checkout's layout, so each installer finds this checkout's `01-core` beside it; the android add-on no longer copies `versions.env` over `:latest`'s. The first build past that then stopped with `mkdir: Permission denied`: `:latest` ends as uid 1001, so the esp install now runs as root and the image ships the runtime user ([failure](docs/addon-images.md#installer_pin_defaults-command-not-found)).
