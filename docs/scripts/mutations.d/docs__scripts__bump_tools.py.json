@@ -108,7 +108,23 @@
   "target": "docs/scripts/bump_tools.py",
   "find": "f\"https://raw.githubusercontent.com/rust-lang/rustup/{v}/rustup-init.sh\")",
   "replace": "\"https://sh.rustup.rs\")",
-  "test": "bash linux/scripts/tests/test-bump-versions.sh",
+  "test": "bash linux/scripts/tests/test-bump-rustup.sh",
   "why": "a bump must hash the tag install-rust.sh fetches, not whatever sh.rustup.rs serves that day"
+ },
+ {
+  "id": "lib.bump-rustup-win-sha-pair",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "        extras[\"RUSTUP_INIT_WIN_X64_SHA256\"] = bv.sha256_of_url_checked(exe, \"sha256\", published)\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-bump-rustup.sh",
+  "why": "RUSTUP_VERSION moved without the Windows exe digest makes the Windows base refuse rustup-init"
+ },
+ {
+  "id": "lib.bump-rustup-win-published-check",
+  "target": "docs/scripts/bump_tools.py",
+  "find": "bv.sha256_of_url_checked(exe, \"sha256\", published)",
+  "replace": "bv.sha256_of_url(exe)",
+  "test": "bash linux/scripts/tests/test-bump-rustup.sh",
+  "why": "a bump would pin whatever bytes the CDN served, unchecked against rustup's published .sha256"
  }
 ]

@@ -78,6 +78,23 @@ function Invoke-RustProcessWithHeartbeat {
     Remove-Item $outLog, $errLog -Force -ErrorAction SilentlyContinue
 }
 
+# The versioned archive, never the moving win.rustup.rs: the pin hashes exactly this RUSTUP_VERSION's exe.
+function Save-PinnedRustupInit {
+    param(
+        [string]$Version,
+        [string]$Sha256,
+        [Parameter(Mandatory)][string]$DestinationPath
+    )
+    if ($Version -notmatch '^\d+\.\d+\.\d+$') {
+        throw "RUSTUP_VERSION '$Version' is not an x.y.z pin (versions.env not loaded?) — refusing an unpinned rustup-init."
+    }
+    if ($Sha256 -notmatch '^[0-9a-fA-F]{64}$') {
+        throw 'RUSTUP_INIT_WIN_X64_SHA256 is not a 64-hex SHA256 (versions.env not loaded?) — refusing an unverified rustup-init.'
+    }
+    Invoke-DownloadWithRetry -Url "https://static.rust-lang.org/rustup/archive/$Version/x86_64-pc-windows-msvc/rustup-init.exe" `
+        -DestinationPath $DestinationPath -Description "rustup-init $Version" -ExpectSignature MZ -ExpectedSha256 $Sha256
+}
+
 # Linux pins the same value (install-rust.sh), so both platforms build oxidant with one rustc.
 $rustVersion = [string]$env:RUST_VERSION
 if ([string]::IsNullOrWhiteSpace($rustVersion)) {
@@ -85,8 +102,7 @@ if ([string]::IsNullOrWhiteSpace($rustVersion)) {
 }
 Write-Host "Installing Rust $rustVersion via rustup (pinned default toolchain; single provider)..."
 $rustupInit = Join-Path $env:TEMP 'rustup-init.exe'
-Invoke-DownloadWithRetry -Url 'https://win.rustup.rs/x86_64' -DestinationPath $rustupInit `
-    -Description 'rustup-init' -ExpectSignature MZ
+Save-PinnedRustupInit -Version $env:RUSTUP_VERSION -Sha256 $env:RUSTUP_INIT_WIN_X64_SHA256 -DestinationPath $rustupInit
 
 # A local file:// dist mirror fetched with Invoke-DownloadWithRetry, so rustup-init installs by file copy, never its own downloader.
 $targetTriple = 'x86_64-pc-windows-msvc'

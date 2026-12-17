@@ -70,5 +70,13 @@
   "replace": "    CC_LD=lld-link\n",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.BaseRustArgs.Tests.ps1 -ResultFile logs/test-results/base-rust-args-mutation.json",
   "why": "meson links clang-cl C++ targets with link.exe"
+ },
+ {
+  "id": "rust.rustup-init-sha-arg",
+  "target": "windows/Dockerfile.base",
+  "find": "ARG RUSTUP_INIT_WIN_X64_SHA256=38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.RustupInitPin.Tests.ps1",
+  "why": "the rust RUN runs before the versions.env bake, so it would refuse an empty pin"
  }
 ]

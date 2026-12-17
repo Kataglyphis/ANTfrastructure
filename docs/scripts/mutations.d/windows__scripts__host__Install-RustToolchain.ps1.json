@@ -1,0 +1,34 @@
+[
+ {
+  "id": "rust.rustup-init-versioned-url",
+  "target": "windows/scripts/host/Install-RustToolchain.ps1",
+  "find": "Invoke-DownloadWithRetry -Url \"https://static.rust-lang.org/rustup/archive/$Version/x86_64-pc-windows-msvc/rustup-init.exe\"",
+  "replace": "Invoke-DownloadWithRetry -Url 'https://win.rustup.rs/x86_64'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.RustupInitPin.Tests.ps1",
+  "why": "win.rustup.rs serves whatever rustup is current, so the pinned hash breaks at the next rustup release"
+ },
+ {
+  "id": "rust.rustup-init-sha-checked",
+  "target": "windows/scripts/host/Install-RustToolchain.ps1",
+  "find": " -ExpectSignature MZ -ExpectedSha256 $Sha256\n",
+  "replace": " -ExpectSignature MZ\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.RustupInitPin.Tests.ps1",
+  "why": "any MZ file, tampered or rotated, would run as rustup-init"
+ },
+ {
+  "id": "rust.rustup-init-empty-pin-refused",
+  "target": "windows/scripts/host/Install-RustToolchain.ps1",
+  "find": "    if ($Sha256 -notmatch '^[0-9a-fA-F]{64}$') {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.RustupInitPin.Tests.ps1",
+  "why": "an unloaded versions.env would download rustup-init unverified"
+ },
+ {
+  "id": "rust.rustup-init-pin-from-env",
+  "target": "windows/scripts/host/Install-RustToolchain.ps1",
+  "find": "-Sha256 $env:RUSTUP_INIT_WIN_X64_SHA256 ",
+  "replace": "-Sha256 '38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db' ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Host.RustupInitPin.Tests.ps1",
+  "why": "a hash literal in the script freezes while versions.env moves RUSTUP_VERSION"
+ }
+]

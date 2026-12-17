@@ -1167,10 +1167,8 @@ Rust is provisioned **exclusively via rustup**: `Install-RustToolchain.ps1` runs
 
 - **rustup is required**, not merely tolerated. Flutter's **Cargokit** (the build glue of
   `flutter_rust_bridge`-style plugins, e.g. `rust_builder/cargokit` in OmniAccelerANT) enumerates
-  toolchains/targets via rustup and aborts with *"rustup not found in PATH."* otherwise; a
-  scoop-only Rust (the previous setup) failed every Flutter+Rust consumer build at the CMake
-  install step.
-- **The old "never rustup" rule was broader than its failure mode.** A **toolchain-less** rustup
+  toolchains/targets via rustup and aborts with *"rustup not found in PATH."* otherwise.
+- **Only a toolchain-less rustup fails.** A **toolchain-less** rustup
   (`rustup-init --default-toolchain none`) drops proxy shims (`cargo.exe`, `rustc.exe`, …) into
   `CARGO_BIN` that resolve **no** toolchain and fail with *"rustup could not choose a version of
   cargo … no default is configured"*. A rustup installed **with a default toolchain** resolves
@@ -1178,15 +1176,18 @@ Rust is provisioned **exclusively via rustup**: `Install-RustToolchain.ps1` runs
   `C:\Users\ContainerAdministrator\.cargo`, ahead of scoop's shim dir on `PATH`, so the proxies
   winning is the *correct* outcome. Keep exactly one Rust provider: no `scoop install main/rust`
   alongside.
-- **Pinned to `RUST_VERSION`, as on Linux** (owner decision 2026-10-05, CON60). Until then this lane
-  installed `stable` at build time, so Windows and Linux built `oxidant` with different compilers
-  after every Windows chain, and the toolchain was named `stable-x86_64-pc-windows-msvc`, which a
-  `rustup update` would move silently. The mirror fetches `channel-rust-<RUST_VERSION>.toml`, and
+- **Pinned to `RUST_VERSION`, as on Linux**, so both lanes build `oxidant` with one rustc and no
+  `rustup update` moves the toolchain. The mirror fetches `channel-rust-<RUST_VERSION>.toml`, and
   the toolchain is named `<RUST_VERSION>-x86_64-pc-windows-msvc`. OmniAccelerANT's Cargokit builds
-  with whatever rustup resolves since 2026-10-05, so this pin is the app's too.
-- `Dockerfile.base` declares `RUST_VERSION` and `FLUTTER_RUST_BRIDGE_VERSION` right above the Rust
-  layer. The smoke test asserts both values, the Cargokit probe shape
+  with whatever rustup resolves, so this pin is the app's too.
+- `Dockerfile.base` declares every pin the Rust layer reads right above it. The smoke test asserts
+  `RUST_VERSION` and `FLUTTER_RUST_BRIDGE_VERSION`, the Cargokit probe shape
   (`rustup show active-toolchain`, `rustup which cargo`) and a compile/link/run probe.
+- **`rustup-init.exe` is pinned.** The script fetches the `RUSTUP_VERSION` archive's
+  `x86_64-pc-windows-msvc/rustup-init.exe` from `static.rust-lang.org`, never the moving
+  `win.rustup.rs`, and refuses it unless it matches `RUSTUP_INIT_WIN_X64_SHA256`. `spec_rustup`
+  moves the hash with the version, checked against the archive's `.sha256`. The arm64 lane fetches
+  no installer.
 
 ## Running the Image
 

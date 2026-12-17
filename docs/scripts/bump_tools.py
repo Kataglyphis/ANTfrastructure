@@ -430,13 +430,19 @@ def spec_rust(cur: str) -> SpecResult:
     return bv.gh_latest("rust-lang/rust").lstrip("v"), {}
 
 
+_RUSTUP_WIN_X64_URL = "https://static.rust-lang.org/rustup/archive/{v}/x86_64-pc-windows-msvc/rustup-init.exe"
+
+
 def spec_rustup(cur: str) -> SpecResult:
-    """rust-lang/rustup's newest tag; its immutable rustup-init.sh is hashed, never the moving sh.rustup.rs."""
+    """rust-lang/rustup's newest tag; its immutable rustup-init.sh and archived Windows exe are hashed, never the moving installers."""
     v = bv.gh_latest("rust-lang/rustup")
     extras = {}
     if v != cur and bv.WRITE_MODE:
         extras["RUSTUP_INIT_SHA256"] = bv.sha256_of_url(
             f"https://raw.githubusercontent.com/rust-lang/rustup/{v}/rustup-init.sh")
+        exe = _RUSTUP_WIN_X64_URL.format(v=v)
+        published = bv.http_text(f"{exe}.sha256").split()[0]
+        extras["RUSTUP_INIT_WIN_X64_SHA256"] = bv.sha256_of_url_checked(exe, "sha256", published)
     return v, extras
 
 
