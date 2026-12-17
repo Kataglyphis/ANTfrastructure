@@ -36,6 +36,15 @@ bash linux/scripts/verify-uv-exports.sh
 bash linux/scripts/01-core/check-webdav-types.sh
 "${receipt[@]}" record --start-tree "${tree}" --gate ci:verify-uv-exports --gate ci:check-webdav-types
 
+if [ "${full}" -eq 0 ]; then
+  # shellcheck disable=SC2086 # the interpreter may be a command line
+  scope="$(${PREFLIGHT_PYTHON} docs/scripts/verify_mutations.py --push-range "${base}...HEAD" --print-scope | sed -n 's/^scope=//p')" || scope=''
+  if [ "${scope}" != selected ]; then
+    echo "prove-locally: mutation scope ${scope:-failed}, so the whole manifest runs, as CI's shards would" >&2
+    full=1
+  fi
+fi
+
 if [ "${full}" -eq 1 ]; then
   bash linux/scripts/preflight.sh
 else

@@ -22,5 +22,13 @@
   "replace": "    if problems:",
   "test": "bash linux/scripts/tests/test-slim-image.sh",
   "why": "A closure that found no distro library proves nothing."
+ },
+ {
+  "id": "slim.closure-diversion",
+  "target": "linux/scripts/06-packaging/slim-closure.py",
+  "find": "            if line and not line.startswith(\"diversion by \"):",
+  "replace": "            if line:",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "dpkg-query lists a diverted path's diversion lines first; read as a package, they fail the slim apt install."
  }
 ]

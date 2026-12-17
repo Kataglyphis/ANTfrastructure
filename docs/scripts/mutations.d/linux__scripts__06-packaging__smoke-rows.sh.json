@@ -1,0 +1,26 @@
+[
+ {
+  "id": "slim.smoke-no-toolchain",
+  "target": "linux/scripts/06-packaging/smoke-rows.sh",
+  "find": "  smoke_is \"${found}\" 0\n}",
+  "replace": "  return 0\n}",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A compiler on PATH breaks the slim image's subset promise."
+ },
+ {
+  "id": "slim.smoke-exit-status",
+  "target": "linux/scripts/06-packaging/smoke-rows.sh",
+  "find": "  if [ \"${SMOKE_ROWS_BAD}\" -ne 0 ]; then return 1; fi\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-slim-image.sh",
+  "why": "A failed row must fail the slim-smoke gate."
+ },
+ {
+  "id": "packaging.gates-verdict-asserted-nothing",
+  "target": "linux/scripts/06-packaging/smoke-rows.sh",
+  "find": "  [ \"${SMOKE_ROWS_OK}\" -gt 0 ] || { printf '%s: asserted nothing\\n' \"$1\" >&2; return 1; }\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-gates-image.sh",
+  "why": "A row table where no row ran must not pass."
+ }
+]

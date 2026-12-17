@@ -281,7 +281,8 @@ wheel/cache measurements require their own results.
 
 A slow suite is fixed at its source
 ([`onnxruntime-single-source.md` § How G4 runs](onnxruntime-single-source.md#how-g4-runs-one-judging-pass)
-is one). The timeout is not raised, and these nightly jobs do not sample.
+is one). The timeout is not raised, and no CI run samples: the nightly run, which `main`
+needs green, proves every entry.
 
 **The current layout.** `preflight.sh` stays the one source of the slug:
 
@@ -300,17 +301,26 @@ distinct command it holds.
 ### The pull request check
 
 A pull request runs `preflight` and `submodule-cycles` as the nightly run does, plus
-`pr-mutations`: `verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"`, the
-pre-push hook's selection over the base branch ([§ The pre-push hook](#the-pre-push-hook)).
-It is the one sampled CI run, by owner decision; a [proof receipt](proof-receipts.md#never-skipped) may stand in for it, never a sample. The selection is deterministic, and the
-nightly shards still prove every entry.
+`pr-mutations`: the pre-push hook's selection over the base branch, from the same
+`mutation_scope.py`. Selection is not sampling: an entry is in scope exactly when the diff
+changes its target, a file its test command names (a suite passed to `-Only` included), or
+its recipe ([decisions.md](decisions.md)). A fragment under `mutations.d/` is the manifest, never an
+unknown path: only its changed recipes are in scope.
 
-- The checkout fetches full history. A shallow merge commit has no merge base, and the
-  diff exits 2.
+Its first step, `--print-scope`, writes `scope` to the job outputs: `full` on a core file
+(`CORE`), a failed selection, or an unknown path. A path is unknown when no entry names it,
+it is not prose (`INERT`), and it is not an unread member of `UNREAD` (workflows, test
+fixtures, Pester suites, compose files). A member is unread while no test command or suite it
+names spells its file name. Then the twelve shards run instead. The hook refuses a failed selection and names any other reason.
+
+- `shell: bash` sets pipefail: a crashed scope step is red.
+- A [proof receipt](proof-receipts.md#what-ci-accepts) skips the scope step and sets `scope=receipt`.
 - No `--delegate-webgpu`: CI has the adapter.
-- `PR verdict` (`linux/scripts/pr-verdict.sh`) runs with `if: always()` and needs every
-  pull request job. A skipped required check counts as passed, so only `success` is
-  green. Branch protection on `develop` requires it.
+- `PR verdict` (`if: always()`), which `develop` requires, needs every pull request job
+  green, except the shards: `skipped` on `selected` or `receipt`, `success` on `full`.
+
+**Does NOT cover** a suite that reads a changed file its command does not name when another
+entry names it; the nightly run catches that.
 
 `test-hub-nightly.sh` holds the wiring; `test-pr-verdict.sh` holds the script.
 
@@ -444,11 +454,7 @@ run is the proof.
 
 ### The pre-commit hook's cost budget
 
-The hook advertised ~11 s. Measured on this tree, the batch commit `06e1e24e` (43 files)
-took it **5m26s**. The mutation step was all of it: a full uncapped run of the 132 entries
-those files own measures **322 s**. A hook that slow teaches `--no-verify`.
-
-Two things were wrong, and both are fixed in the hook, not in the gate:
+A hook that takes minutes teaches `--no-verify`, so the mutation step is bounded.
 
 **Scope.** `--changed` unions three sets, one of which is *everything committed since
 `origin/main`*. Those are PUSH semantics. In a pre-commit hook they mean every commit of a
@@ -493,19 +499,6 @@ says so:
   A green hook must never imply coverage it did not pay for; that rule has cost
   this repo enough already (`## Proving a gate can go red`). `make preflight`
   and CI still run every entry.
-
-Measured against the merged 309-entry manifest on a 32-core host. The whole hook ran end
-to end against a real staged index, with the parts timed separately.
-
-| step | one-file commit (`linux/scripts/preflight.sh`) | this wave's own 77-file diff |
-| --- | --- | --- |
-| 18 fast whole-tree slugs | 6.4 s | 6.4 s |
-| `shellcheck -S error` + warning ratchet, staged only | 0.3 s (1 file) | 14.1 s (45 files) |
-| doc-duplication gate, only when `docs/*.md` moves | — | 0.2 s (8 files) |
-| mutation step | 8.7 s — all 9 matched entries, no sampling | 13.4 s — 16 of 264, sampled |
-| **hook, end to end** | **15.0 s** | **33.0 s** |
-
-Neither column is a worst case: one staged *gate* script can outcost a wide commit.
 
 **Dockerfile lint**. A hadolint finding reached `develop` because no hook tier ran
 `dockerfile-lint`. The hook hands its staged list to `lint-dockerfiles.sh --staged`, which
@@ -611,7 +604,7 @@ stops. A deletion-only push runs no check; beside an update, all run.
 `PREPUSH_MUTATION_JOBS` caps the jobs, one per CPU by default.
 
 **What a push proves.** `--push-range` selects entries whose target or test file the
-committed range changes. It also selects recipes the range adds or edits, since a new
+committed range changes, a Windows suite passed to `-Only` included. It also selects recipes the range adds or edits, since a new
 recipe on old code touches neither file. Unlike `--changed`, it ignores staged and edited
 files, which the push does not carry. A failed `git diff` exits 2 instead of reading as an
 empty push. The gate's `coverage:` line states the result: proved, selected, delegated and

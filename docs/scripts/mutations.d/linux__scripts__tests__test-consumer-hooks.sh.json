@@ -2,8 +2,8 @@
  {
   "id": "lint-gates.hook-fixture-mutation-workspace",
   "target": "linux/scripts/tests/test-consumer-hooks.sh",
-  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_workspace.py docs/scripts/mutation_manifest.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
-  "replace": "docs/scripts/mutation_push.py docs/scripts/mutation_manifest.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
+  "find": "docs/scripts/mutation_push.py docs/scripts/mutation_scope.py docs/scripts/mutation_workspace.py docs/scripts/mutation_manifest.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
+  "replace": "docs/scripts/mutation_push.py docs/scripts/mutation_scope.py docs/scripts/mutation_manifest.py docs/scripts/strict_json.py linux/scripts/verify-shell-eol.sh\n",
   "test": "bash linux/scripts/tests/test-consumer-hooks.sh",
   "why": "The real local consumer hook pair must retain every required mutation-runner companion. Removing its copied workspace module must fail clean-push and stale-recipe assertions; this does not qualify downloaded linters or public remotes."
  },

@@ -2,8 +2,8 @@
  {
   "id": "mutations.changed-by-test-path",
   "target": "docs/scripts/mutation_push.py",
-  "find": "path == entry[\"target\"] or path in str(entry[\"test\"])",
-  "replace": "path == entry[\"target\"]",
+  "find": "path == entry[\"target\"] or path in test or path in suites",
+  "replace": "path == entry[\"target\"] or path in suites",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k changed",
   "why": "a commit that only weakened a test selected no mutation"
  },
@@ -42,7 +42,7 @@
  {
   "id": "mutations.push-selects-changed-recipes",
   "target": "docs/scripts/mutation_push.py",
-  "find": "        if any(_in_manifest(path, rel) for path in files):",
+  "find": "        if any(in_manifest(path, rel) for path in files):",
   "replace": "        if False:",
   "test": "bash linux/scripts/tests/test-mutation-push.sh",
   "why": "a new recipe on old code touches no target and no test, so it would wait for CI to bite"
@@ -158,5 +158,13 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-mutation-manifest.sh",
   "why": "the push that splits the manifest diffs against a base that has only the single file"
+ },
+ {
+  "id": "mutations.touches-only-suite",
+  "target": "docs/scripts/mutation_push.py",
+  "find": " or path in suites for path in touched)",
+  "replace": " for path in touched)",
+  "test": "bash linux/scripts/tests/test-mutation-scope.sh",
+  "why": "a Windows suite reached through -Only is the test command, and its edit must select its entries"
  }
 ]

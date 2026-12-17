@@ -63,8 +63,10 @@ t_assert_eq "False" "$(_w "${WF}/linux-x64.yml" "'push' in on")" \
 t_assert_eq "['main', 'develop']" "$(_w "${WF}/linux-x64.yml" "V.value(V.value(on, 'pull_request'), 'branches')")"
 t_assert_eq "None" "$(_w "${WF}/linux-x64.yml" "job('preflight', 'if')")" \
   "preflight grades the pull request before it merges, and the nightly run too"
-t_assert_eq "github.event_name != 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('mutations', 'if')")" \
-  "the twelve shards belong to the nightly run"
+t_assert_eq "\${{ !cancelled() && (github.event_name != 'pull_request' || needs.pr-mutations.outputs.scope == 'full') }}" \
+  "$(_w "${WF}/linux-x64.yml" "job('mutations', 'if')")" \
+  "the twelve shards belong to the nightly run, and to a pull request only when its scope fails open"
+t_assert_eq "['pr-mutations']" "$(_w "${WF}/linux-x64.yml" "job('mutations', 'needs')")" "the shards read the scope pr-mutations decided"
 t_assert_eq "github.event_name != 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('integration', 'if')")" \
   "a real browser or engine suite runs nightly, never on a pull request"
 t_assert_eq "github.event_name == 'pull_request'" "$(_w "${WF}/linux-x64.yml" "job('pr-mutations', 'if')")" \
@@ -78,12 +80,21 @@ _full_history preflight
 _shard_setup integration
 
 L="${WF}/linux-x64.yml"
-t_case "pr-mutations: the pre-push hook's selection over the base branch, nothing delegated, the shards' setup"
-t_assert_eq "python3 docs/scripts/verify_mutations.py --push-range \"origin/\${BASE_REF}...HEAD\"" \
-  "$(_w "${L}" "V.value(job('pr-mutations', 'steps')[-1], 'run')")" "a range the hook already selects with, and no --delegate-webgpu: CI has the adapter"
+_range='python3 docs/scripts/verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"'
+# _last <key>: that key of pr-mutations' last step, the proof itself.
+_last() { _w "${L}" "V.value(job('pr-mutations', 'steps')[-1], '$1')"; }
+t_assert_eq "${_range}" "$(_last run)" "a range the hook already selects with, and no --delegate-webgpu: CI has the adapter"
 _base_diff_job pr-mutations
-t_assert_eq "True" "$(_w "${L}" "[{k: v for k, v in s.items() if k != 'if'} for s in plain(job('pr-mutations', 'steps'))[2:-1]] == plain(job('mutations', 'steps'))[1:-1]")" \
+t_assert_eq "True" "$(_w "${L}" "[{k: v for k, v in s.items() if k != 'if'} for s in plain(job('pr-mutations', 'steps'))[2:-1] if s.get('id') != 'scope'] == plain(job('mutations', 'steps'))[1:-1]")" \
   "without the shards' setup the baselines fail unmutated and every entry reads vacuous"
+
+# _scope_step <key>: that key of the step whose id is scope.
+_scope_step() { _w "${L}" "next(V.value(s, '$1') for s in job('pr-mutations', 'steps') if V.value(s, 'id') == 'scope')"; }
+t_assert_eq "${_range} --print-scope | tee -a \"\${GITHUB_OUTPUT}\"" "$(_scope_step run)" "the hook's range, so local and CI select alike, and the scope reaches the job's outputs"
+t_assert_eq "bash" "$(_scope_step shell)" "an explicit bash shell sets pipefail, so a crashed scope reddens the step instead of tee's exit 0"
+t_assert_eq "steps.scope.outputs.scope == 'selected' && steps.receipt.outputs.proved != 'true'" "$(_last if)" "a full scope leaves the proof to the shards"
+t_assert_eq "\${{ steps.receipt.outputs.proved == 'true' && 'receipt' || steps.scope.outputs.scope }}" "$(_w "${L}" "V.value(job('pr-mutations', 'outputs'), 'scope')")" \
+  "a proved receipt reads receipt, so the verdict tells it from a crashed scope step"
 t_assert_eq "30" "$(_w "${L}" "job('pr-mutations', 'timeout-minutes')")"
 
 t_case "preflight and pr-mutations: the base branch's receipt check, on a pull request only, guards every later step"

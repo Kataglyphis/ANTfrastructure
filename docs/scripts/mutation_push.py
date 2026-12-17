@@ -26,7 +26,7 @@ _PWSH_MARKER = re.compile(r"\bt_skip_unless\b[^\n]*\bcommand -v pwsh\b")
 NEEDS_WEBGPU = "needs a WebGPU adapter"
 NEEDS_PWSH = "needs pwsh, which this host lacks"
 _LANE_MARKER = re.compile(r"^# mutation-gate: runs on the Windows lane$", re.MULTILINE)
-_SUITES = os.path.join("windows", "scripts", "tests")
+LANE_SUITES = os.path.join("windows", "scripts", "tests")
 WINDOWS_LANE = "runs on the Windows lane"
 ON_WINDOWS = os.name == "nt"
 _RANGE = re.compile(r"[^\s.]+(?:\.[^\s.]+)*\.\.\.[^\s.]+(?:\.[^\s.]+)*")
@@ -53,8 +53,10 @@ def changed_files(root: str, base: str) -> set[str]:
 
 
 def touches(entry: Mapping[str, object], touched: Iterable[str]) -> bool:
-    """By target or by test: a commit that only weakens a test touches no target."""
-    return any(path == entry["target"] or path in str(entry["test"]) for path in touched)
+    """By target or by test, a Windows suite passed to -Only included: a commit that only weakens a test touches no target."""
+    test = str(entry["test"])
+    suites = {f"{LANE_SUITES}/{name}".replace(os.sep, "/") for name in lane_suites(test)} if "-Only" in test else set()
+    return any(path == entry["target"] or path in test or path in suites for path in touched)
 
 
 def _changed_recipes(root: str, spec: str, manifest: str, entries: Sequence[E]) -> set[str]:
@@ -66,12 +68,13 @@ def _changed_recipes(root: str, spec: str, manifest: str, entries: Sequence[E]) 
     return {str(e["id"]) for e in entries if known.get(e["id"]) != e}
 
 
-def _in_manifest(path: str, rel: str) -> bool:
+def in_manifest(path: str, rel: str) -> bool:
+    """Whether a changed path is the manifest: its file, a fragment under it, or the legacy file it replaced."""
     return path == rel or path.startswith(rel + "/") or (rel == FRAGMENTS_REL and path == LEGACY_REL)
 
 
-def select_push(entries: Sequence[E], ranges: Sequence[str], root: str, manifest: str) -> list[E]:
-    """The entries the committed <remote>...<local> ranges change; staged and edited files are not being pushed."""
+def range_changes(entries: Sequence[E], ranges: Sequence[str], root: str, manifest: str) -> tuple[set[str], set[str]]:
+    """(paths the committed <remote>...<local> ranges change, ids of recipes they add or edit)."""
     rel = os.path.relpath(manifest, root).replace(os.sep, "/")
     touched: set[str] = set()
     recipes: set[str] = set()
@@ -80,9 +83,9 @@ def select_push(entries: Sequence[E], ranges: Sequence[str], root: str, manifest
             raise ValueError(f"--push-range takes <remote>...<local>, got {spec!r}")
         files = set(_git(root, "diff", "--name-only", "-z", spec).split("\0")) - {""}
         touched |= files
-        if any(_in_manifest(path, rel) for path in files):
+        if any(in_manifest(path, rel) for path in files):
             recipes |= _changed_recipes(root, spec, rel, entries)
-    return [e for e in entries if e["id"] in recipes or touches(e, touched)]
+    return touched, recipes
 
 
 def _names_marked(test: str, root: str, marker: re.Pattern[str]) -> bool:
@@ -193,7 +196,7 @@ def lane_suites(test: str) -> list[str]:
 def on_windows_lane(test: str, root: str) -> bool:
     """Whether a suite the command names carries the lane marker."""
     for name in lane_suites(test):
-        path = os.path.join(root, _SUITES, name)
+        path = os.path.join(root, LANE_SUITES, name)
         if os.path.isfile(path):
             with open(path, encoding="utf-8", errors="replace") as fh:
                 if _LANE_MARKER.search(fh.read()):
