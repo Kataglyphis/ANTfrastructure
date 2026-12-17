@@ -1,0 +1,10 @@
+[
+ {
+  "id": "windows-lane.probe-mounts-tool-pins",
+  "target": "windows/Dockerfile.probe",
+  "find": "    --mount=type=bind,source=linux/scripts/01-core/tool-pins.env,target=C:\\bkmnt\\tool-pins.env `\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtKleidiai.Tests.ps1 -ResultFile logs/code-quality/ort-kleidiai-fetch-mutation.json",
+  "why": "the probe's ORT clone could not reach the mirror fallback"
+ }
+]

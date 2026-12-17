@@ -9,11 +9,15 @@
 # The rocm-lane WebGPU EP spike offline: plan, pins, fetch chain, Dawn patch and gates; no real build or GPU.
 
 $script:OrtBuildScript = 'windows\scripts\build\Build-OnnxFromSource.ps1'
-$script:OrtWebGpuBuildFunction = @('Get-OrtWebGpuPlan', 'Get-OrtWebGpuPin', 'Get-OrtDepsRow', 'Assert-OrtDependencyArchiveSha1', 'Get-OrtDawnDepsEntry', 'Get-OrtDawnPatchName',
+$script:OrtWebGpuBuildFunction = @('Get-OrtWebGpuPlan', 'Get-OrtWebGpuPin', 'Get-OrtDawnDepsEntry', 'Get-OrtDawnPatchName',
     'Get-OrtDawnRequiredDep', 'Get-OrtDawnDepsProbeSource', 'Invoke-OrtDawnDepsProbe', 'ConvertTo-OrtDawnDepPin', 'Save-OrtDawnDep', 'Expand-OrtZipMember',
     'Expand-OrtWebGpuDxc', 'Expand-OrtDawnArchive', 'Invoke-DawnPrebuiltDxcPatch', 'Resolve-GnuPatchExe', 'Initialize-OrtWebGpuInput',
     'Get-OrtWebGpuCmakeArgs', 'Get-OrtCacheValueFinding', 'Get-OrtWebGpuConfigureFinding', 'Install-OrtWebGpuRuntime', 'Get-OrtWebGpuWheelFinding',
     'Get-OrtDxcNoticeTitle', 'Add-OrtWheelNotice', 'Add-OrtWebGpuWheelNotice', 'Get-OrtWebGpuWheelReport', 'Get-OrtWebGpuFeatureMarker')
+# The deps.txt helpers the build shares with the LLVM assembler probe live in the module.
+$script:OrtWebGpuDefinitions = [scriptblock]::Create(
+    "$(Get-ScriptFunctionDefinition -ScriptPath $script:OrtBuildScript -FunctionName $script:OrtWebGpuBuildFunction)`n" +
+    "$(Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\modules\WindowsSourceBuild.Common.psm1' -FunctionName 'Get-OrtDepsRow', 'Assert-OrtDependencyArchiveSha1')")
 # ORT v1.31.1 cmake/deps.txt, verbatim: the row Get-OrtDawnDepsEntry grades.
 $script:OrtDawnRow = 'dawn;https://github.com/google/dawn/archive/refs/tags/v20260916.214021.zip;514e914f23a0787213c89eed879f74b5e275690d'
 # Dawn v20260916.214021 third_party/CMakeLists.txt, the block Invoke-DawnPrebuiltDxcPatch rewrites (verbatim).
@@ -51,7 +55,7 @@ function Assert-OrtWebGpuIdempotentText([string]$Path, [string]$Initial, [script
 }
 
 Describe 'Build-OnnxFromSource WebGPU: plan and pins (cpu/nvidia never enter the spike)' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:OrtBuildScript -FunctionName $script:OrtWebGpuBuildFunction)
+    . $script:OrtWebGpuDefinitions
 
     It 'only the native rocm lane with ORT_WEBGPU=1 builds the EP; 0 or empty is the plain rocm ORT' {
         $rocm = @{ HasRocm = $true; GpuType = 'rocm' }
@@ -106,7 +110,7 @@ Describe 'Build-OnnxFromSource WebGPU: plan and pins (cpu/nvidia never enter the
 }
 
 Describe 'Build-OnnxFromSource WebGPU: ORT''s patch list, Dawn DEPS and the dependency fetch' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:OrtBuildScript -FunctionName $script:OrtWebGpuBuildFunction)
+    . $script:OrtWebGpuDefinitions
 
     It 'reads ORT''s Dawn patches in PATCH_COMMAND order, and refuses a moved block' {
         $text = "set(X`n  `${Patch_EXECUTABLE} -p1 < `${PROJECT_SOURCE_DIR}/patches/dawn/b_first.patch &&`n" +
@@ -157,7 +161,7 @@ Describe 'Build-OnnxFromSource WebGPU: ORT''s patch list, Dawn DEPS and the depe
 }
 
 Describe 'Build-OnnxFromSource WebGPU: archives and the Dawn DXC patch' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:OrtBuildScript -FunctionName $script:OrtWebGpuBuildFunction)
+    . $script:OrtWebGpuDefinitions
 
     It 'DXC: the five members come out of a backslash-named zip, dxil.dll stays in it, and a missing one refuses' {
         Invoke-InTestDir { param($dir)
@@ -208,7 +212,7 @@ Describe 'Build-OnnxFromSource WebGPU: archives and the Dawn DXC patch' {
 }
 
 Describe 'Build-OnnxFromSource WebGPU: the whole input chain, offline (downloads and git faked, patch.exe and Python real)' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:OrtBuildScript -FunctionName $script:OrtWebGpuBuildFunction)
+    . $script:OrtWebGpuDefinitions
     # The two network steps, faked AFTER the lift so these definitions win: a URL -> local file map, verified like the real one.
     function Invoke-DownloadWithRetry { param($Url, $DestinationPath, $ExpectedSha256, $ExpectSignature, $Description)
         if (-not $script:OrtFakeDownload.ContainsKey($Url)) { throw "unexpected download: $Url" }
@@ -277,7 +281,7 @@ Describe 'Build-OnnxFromSource WebGPU: the whole input chain, offline (downloads
 }
 
 Describe 'Build-OnnxFromSource WebGPU: cmake args, configure/install/wheel gates, marker, wiring' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:OrtBuildScript -FunctionName $script:OrtWebGpuBuildFunction)
+    . $script:OrtWebGpuDefinitions
 
     # A DXC dir as Expand-OrtWebGpuDxc leaves it: dxcompiler.dll and the three licence texts, each holding its own name.
     function New-OrtWebGpuTestDxc([string]$Dir) {

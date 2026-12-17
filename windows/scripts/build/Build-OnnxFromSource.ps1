@@ -51,30 +51,12 @@ function Get-OrtWebGpuPin {
     return [pscustomobject]$pin
 }
 
-# One row of ORT's cmake/deps.txt (Name;URL;SHA1): exactly one, pinned by a SHA1. The callers judge the URL.
-function Get-OrtDepsRow {
-    param([Parameter(Mandatory)][AllowEmptyString()][string[]]$DepsLine, [Parameter(Mandatory)][string]$Name)
-    $rows = @($DepsLine | Where-Object { $_ -match "^$([regex]::Escape($Name));" })
-    if ($rows.Count -ne 1) { throw "ORT's cmake/deps.txt has $($rows.Count) '$Name;' rows, expected exactly one" }
-    $null, $url, $sha1 = $rows[0].Trim() -split ';'
-    if ($sha1 -notmatch '^[0-9a-f]{40}$') { throw "ORT's cmake/deps.txt pins $Name by '$sha1', not a SHA1" }
-    return [pscustomobject]@{ Url = $url; Sha1 = $sha1 }
-}
-
 # ORT's cmake/deps.txt dawn row: it must fetch exactly the pinned tag, and its SHA1 is ORT's own pin.
 function Get-OrtDawnDepsEntry {
     param([Parameter(Mandatory)][AllowEmptyString()][string[]]$DepsLine, [Parameter(Mandatory)][string]$DawnVersion)
     $entry = Get-OrtDepsRow -DepsLine $DepsLine -Name 'dawn'
     $want = "https://github.com/google/dawn/archive/refs/tags/$DawnVersion.zip"
     if ($entry.Url -ne $want) { throw "ORT's cmake/deps.txt fetches Dawn from '$($entry.Url)', not '$want': re-derive ORT_WEBGPU_WINDOWS_DAWN_* for this ORT" }
-    return $entry
-}
-
-# ORT's cmake/deps.txt kleidiai row: the tarball ORT itself pins for onnxruntime_USE_KLEIDIAI.
-function Get-OrtKleidiaiDepsEntry {
-    param([Parameter(Mandatory)][AllowEmptyString()][string[]]$DepsLine)
-    $entry = Get-OrtDepsRow -DepsLine $DepsLine -Name 'kleidiai'
-    if ($entry.Url -notmatch '^https://github\.com/ARM-software/kleidiai/archive/refs/tags/v[\d.]+\.tar\.gz$') { throw "ORT's cmake/deps.txt fetches KleidiAI from '$($entry.Url)', not an ARM-software/kleidiai release tag" }
     return $entry
 }
 
@@ -184,15 +166,6 @@ function Edit-KleidiaiMarmasmRule {
     }
 }
 
-function Assert-OrtDependencyArchiveSha1 {
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingBrokenHashAlgorithms', '', Justification = 'SHA1 is the pin ORT''s own deps.txt carries')]
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Expected,
-        [Parameter(Mandatory)][scriptblock]$FailureMessage)
-    $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA1).Hash.ToLowerInvariant()
-    if ($actual -ne $Expected) { throw (& $FailureMessage $actual $Expected) }
-    return $actual
-}
-
 # ORT's own KleidiAI tarball, rule-patched for FETCHCONTENT_SOURCE_DIR_KLEIDIAI.
 function Initialize-OrtKleidiaiSource {
     param(
@@ -200,19 +173,13 @@ function Initialize-OrtKleidiaiSource {
         [Parameter(Mandatory)][string]$WorkDir,
         [Parameter(Mandatory)][string]$Wrapper
     )
-    $entry = Get-OrtKleidiaiDepsEntry -DepsLine @(Get-Content -LiteralPath (Join-Path $OrtSourceDir 'cmake\deps.txt'))
     Reset-SourceBuildDirectory -Path $WorkDir
     $null = [System.IO.Directory]::CreateDirectory($WorkDir)
-    $archive = Join-Path $WorkDir 'kleidiai.tar.gz'
-    Invoke-DownloadWithRetry -Url $entry.Url -DestinationPath $archive -Description 'KleidiAI (ORT deps.txt)'
-    $sha1 = Assert-OrtDependencyArchiveSha1 -Path $archive -Expected $entry.Sha1 -FailureMessage {
-        param($actual, $expected)
-        "KleidiAI archive SHA1 $actual is not ORT's deps.txt pin $expected"
-    }
-    $root = Expand-SourceTarball -Archive $archive -Destination (Join-Path $WorkDir 'src')
+    $kai = Save-OrtKleidiaiArchive -OrtSourceDir $OrtSourceDir -Destination (Join-Path $WorkDir 'kleidiai.tar.gz')
+    $root = Expand-SourceTarball -Archive $kai.Archive -Destination (Join-Path $WorkDir 'src')
     $cml = Join-Path $root 'CMakeLists.txt'
     [System.IO.File]::WriteAllText($cml, (Edit-KleidiaiMarmasmRule -CMakeText ([System.IO.File]::ReadAllText($cml)) -WrapperPath $Wrapper))
-    Write-Host "KleidiAI $($entry.Url) (SHA1 $sha1) -> $root, ASM_MARMASM rule -> $Wrapper"
+    Write-Host "KleidiAI $($kai.Url) (SHA1 $($kai.Sha1)) -> $root, ASM_MARMASM rule -> $Wrapper"
     return [pscustomobject]@{ SourceDir = $root; Wrapper = $Wrapper }
 }
 
