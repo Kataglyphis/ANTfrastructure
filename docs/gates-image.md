@@ -105,5 +105,5 @@ A local amd64 build is 322 MB compressed and 1.36 GB unpacked; its slim parent i
 ## Not yet
 
 - The first publish, and its pull time on a hosted runner.
-- No lane uses it. `verify_ci_image_refs.py` accepts only the canonical tags, so the T1 jobs switch
-  after the first publish, together with a canonical key for it.
+- No lane uses it. After the first publish the T1 jobs switch with `addon: gates`
+  ([a CI lane in an add-on](addon-images.md#a-ci-lane-in-an-add-on)).

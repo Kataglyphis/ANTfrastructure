@@ -2842,9 +2842,8 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       relocated CPython and `uv` from each arch's child of the published `:latest` index, by digest, and the distro
       packages `slim-closure.py` reads from `ldd`. `build-slim-image.sh` gates it with the `slim-smoke` target (ten
       rows, `test-slim-image.sh`) and pushes the index without shrinking it; the chain runs it with
-      `CROSS_SLIM_IMAGE=1`. Left: the first build on three arches and its size; then a canonical
-      `CI_IMAGE_LINUX_SLIM_TAG` that `verify_ci_image_refs.py` and `ci-image-ref.sh` accept, and the docs and
-      pure-Python lanes switched. **Owner 2026-12-07:** no Flutter in the slim image; dartdoc sites
+      `CROSS_SLIM_IMAGE=1`. Left: the first build on three arches and its size; then the docs and
+      pure-Python lanes switched with the container actions' `addon: slim` (`docs/addon-images.md`). **Owner 2026-12-07:** no Flutter in the slim image; dartdoc sites
       (OmniAccelerANT's docs run) stay on `:latest`.
 - [ ] **CON229 — every Windows compile through a cache** [M, ★★★]. Owner requirement (2026-11-05: everything is cached). The hub's sccache build (0.19.0+965c019.pr2809) carries the #2862 fix, so ORT's `onnxruntime_providers_cuda_llm` no longer runs nvcc bare.
   Later measurement, 2026-11-15: the complete `d9f129af` CUDA repeat has 6,304

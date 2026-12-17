@@ -22,7 +22,7 @@ Builds the add-on's Dockerfile (linux/Dockerfile.<addon>, android: linux/Dockerf
 :latest index (gates: :latest-slim), pinned by digest, runs its <addon>-smoke gate, and tags :latest-<addon>-<arch>.
 
 Options:
-  --addon NAME      slim (default), gates, esp or android
+  --addon NAME      slim (default), or another add-on in linux/scripts/01-core/addon-images.txt
   --arches LIST     Comma-separated arches (default: CROSS_DEFAULT_ARCHES; amd64,arm64 for gates and esp, amd64 for android)
   --source REF      The index to derive from (default: IMAGE_REGISTRY_PREFIX:latest; :latest-slim for gates)
   --push            Push every arch, then the :latest-<addon> index
@@ -136,6 +136,14 @@ addon_check_arches() {
   done
 }
 
+# 01-core/addon-images.txt is the one list, which verify_ci_image_refs.py and the CI actions' `addon:` input read too.
+addon_check_name() {
+  local known
+  known="$(bash "${REPO_ROOT}/linux/scripts/ci-image-ref.sh" --list-addons)" || err "cannot read the add-on list"
+  grep -qxF -e "${ADDON_NAME}" <<< "${known}" \
+    || err "unknown add-on: ${ADDON_NAME} ($(tr '\n' ' ' <<< "${known}" | sed 's/ $//'))"
+}
+
 addon_parse_args() {
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -148,10 +156,7 @@ addon_parse_args() {
       *) usage >&2; err "unknown option: $1" ;;
     esac
   done
-  case "${ADDON_NAME}" in
-    slim|gates|esp|android) ;;
-    *) err "unknown add-on: ${ADDON_NAME} (slim, gates, esp or android)" ;;
-  esac
+  addon_check_name
   ADDON_SOURCE="${ADDON_SOURCE:-$(addon_default_source)}"
   ADDON_ARCHES="$(normalize_target_arches "${ADDON_ARCHES:-$(addon_default_arches)}")"
   IFS=',' read -r -a ADDON_ARCH_LIST <<< "${ADDON_ARCHES}"

@@ -28,6 +28,13 @@
 - `test-sudo-policy.sh` took 35 s alone (28 s user CPU) on the build host, so its 24 mutation baselines hit the 300 s entry timeout under the pre-push hook's parallel jobs. Each of its 928 receipt cases loaded the whole `versions.env`; the fixture now copies only the pins its sourced scripts name, and the receipts and cold cases run on shared fixture trees in parallel. Alone it now takes about 2.4 s wall. Every assertion and receipt is kept; no timeout changed.
 - Two new mutants, `lib.sudo-policy-pin-subset-kept` and `lib.sudo-policy-receipt-tree-carries-policy`, bite. All 41 `lib.sudo-policy-*` mutants were proved with `--jobs 4` in 77 s under a load average of about 100. A slow suite is fixed at its source: [`mutation-gate.md` § The mutation gate in CI, sharded](docs/mutation-gate.md#the-mutation-gate-in-ci-sharded).
 
+## 2026-12-17 — A CI lane asks for an add-on image with `addon:`
+
+- `prepare-linux-ci-host` and `run-in-linux-container` take `addon: <name>` and run `:latest-<name>`. A lane that needs the ESP toolchain no longer runs `:latest`, which has none, and needs no EXCUSED row ([add-on images](.github/actions/README.md#add-on-images)).
+- `linux/scripts/01-core/addon-images.txt` is the one list of add-ons: `build-addon-image.sh`, `ci-image-ref.sh --addon` and `verify_ci_image_refs.py` read it.
+- The `workflow-lint` gate accepts `:latest-<name>` for each listed add-on. It refuses a typo, an arch-suffixed add-on and any other tag, grades a literal `addon:` against the list, and reports a spelled-out add-on ref as a copy.
+- `test-resolve-ci-image.sh` is new, `test-ci-image-ref.sh` has the gate's add-on cases, and a mutant of each new rule bites.
+
 ## 2026-12-17 — AccelerANTgine and BeschleunigerBallett build FuzzTest from the hub's module (CON343)
 
 - AccelerANTgine #56 and BeschleunigerBallett #105 adopt `cmake/KataglyphisFuzzTest.cmake`: one ctest-registered `fuzzTestSuite` each, the consumers' own FuzzTest blocks, header overlays and force-includes gone, and `fuzz.yml` one `uses:` of the hub's reusable lane. Both pin a hub `develop` commit with the Abseil floor and FuzzTest `main` `9a8a0332`, with `branch = main` in `.gitmodules`.
