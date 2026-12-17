@@ -1,17 +1,41 @@
 [
  {
+  "id": "linux-lane.pr-verdict-scope-pairs",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "    full:success | selected:skipped | receipt:skipped) return 1 ;;",
+  "replace": "    full:* | selected:* | receipt:*) return 1 ;;",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a full scope with red or skipped shards proved nothing"
+ },
+ {
+  "id": "linux-lane.pr-verdict-receipt-skips-shards",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "    full:success | selected:skipped | receipt:skipped) return 1 ;;",
+  "replace": "    full:success | selected:skipped) return 1 ;;",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a receipt that proved the tree leaves the shards skipped; refusing that reddens every receipt-proved pull request"
+ },
+ {
+  "id": "linux-lane.pr-verdict-shards-red-exits",
+  "target": "linux/scripts/pr-verdict.sh",
+  "find": "pr_shards_red && shards_red=1\n",
+  "replace": "pr_shards_red || true\n",
+  "test": "bash linux/scripts/tests/test-pr-verdict.sh",
+  "why": "a red scope pair must fail the verdict, not only print"
+ },
+ {
   "id": "linux-lane.pr-verdict-skipped-is-red",
   "target": "linux/scripts/pr-verdict.sh",
-  "find": "'.value.result != \"success\"' || exit 1",
-  "replace": "'.value.result == \"failure\"' || exit 1",
+  "find": "'.value.result != \"success\"' mutations || exit 1",
+  "replace": "'.value.result == \"failure\"' mutations || exit 1",
   "test": "bash linux/scripts/tests/test-pr-verdict.sh",
   "why": "a skipped or cancelled job proved nothing and must not read as a pass"
  },
  {
   "id": "linux-lane.pr-verdict-red-exits",
   "target": "linux/scripts/pr-verdict.sh",
-  "find": "'.value.result != \"success\"' || exit 1\n",
-  "replace": "'.value.result != \"success\"' || true\n",
+  "find": "'.value.result != \"success\"' mutations || exit 1\n",
+  "replace": "'.value.result != \"success\"' mutations || true\n",
   "test": "bash linux/scripts/tests/test-pr-verdict.sh",
   "why": "an annotation without a failing exit leaves the required check green"
  },

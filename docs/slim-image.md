@@ -65,6 +65,6 @@ nothing: it is a subset of `:latest`, built only from the published `:latest`
 
 ## Not yet
 
-- No chain has built it, so its size is not measured yet.
+- A local amd64 build is 192 MB compressed and 808 MB unpacked; no chain has built it yet.
 - No lane uses it. `verify_ci_image_refs.py` accepts only the canonical tags, so a lane switches
   after the first publish, together with a canonical key for it.

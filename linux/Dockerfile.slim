@@ -71,4 +71,5 @@ ARG UV_VERSION=0.13.13
 LABEL kataglyphis.step=slim-smoke
 RUN --mount=type=secret,id=asset_mirror,required=false --mount=type=bind,source=linux/scripts/06-packaging/smoke-slim-image.sh,target=/tmp/smoke-slim-image.sh,ro \
     --mount=type=bind,source=linux/scripts/06-packaging/smoke-common.sh,target=/tmp/smoke-common.sh,ro \
+    --mount=type=bind,source=linux/scripts/06-packaging/smoke-rows.sh,target=/tmp/smoke-rows.sh,ro \
     PYTHON_VERSION="${PYTHON_VERSION}" UV_VERSION="${UV_VERSION}" bash /tmp/smoke-slim-image.sh /opt/python /workspace

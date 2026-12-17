@@ -30,6 +30,31 @@
 - Against the red pull request runs the plan measured, it selects 15 of the 17 failing suites; both misses were not caused by their diff. Over the last 40 merged pull requests the median selection is 37% of the suite CPU.
 - `test-test-impact.sh` and 16 `test-deps.*` and `script-tests.*` mutants prove it.
 
+## 2026-12-16 — A pull request's mutation scope fails open to the twelve shards
+
+- `docs/scripts/mutation_scope.py` is the one selection behind the pre-push hook and `pr-mutations`. An entry is in scope when the diff changes its target, a file its test command names, or its recipe. A Windows suite passed to `-Only` now counts as named, which the old substring match missed. Selection is deterministic from the diff, so CI still never samples ([the pull request check](docs/mutation-gate.md#the-pull-request-check)).
+- `pr-mutations` prints its scope first (`verify_mutations.py --push-range … --print-scope`). A core file, an unknown path or a failed selection sets `scope=full`; the `mutations` shards then run on the pull request, and `PR verdict` needs them green. On a `selected` scope it needs them skipped. The hook prints why CI goes full and still proves only the selection.
+- Unread workflows, test fixtures, Pester suites and compose files select nothing instead of failing open. Unread is proved per path on every run: no test command, nor a suite one names (`-Only` included), spells the file name. A member a recipe reads is an unknown path again. Over the plan's 40 merged pull requests, full runs fall from 24 to 21; the remaining unknown paths are Dockerfiles, `quality/` locks, `.allow` lists, `Makefile`, the docs submodule and code no recipe names.
+- A [proof receipt](docs/proof-receipts.md) sets `scope=receipt`, and `PR verdict` accepts its skipped shards. `prove-locally.sh` reads `--print-scope` and runs the whole manifest unless the scope is `selected`, so a receipt never stands in for the shards a full scope owes (`test-prove-locally.sh`).
+- A changed fragment under `docs/scripts/mutations.d/` selects only its changed recipes; it no longer reads as an unknown path that sends every recipe change to the shards (`test-mutation-manifest.sh`).
+- `test-mutation-scope.sh` drives each class over real git ranges; `test-pr-verdict.sh` and `test-hub-nightly.sh` hold the verdict and the wiring.
+
+## 2026-12-16 — `:latest-gates`, the T0 and T1 gate image
+
+- New profile `:latest-gates` (decision D11 of the test-tiering plan): `:latest-slim` plus shellcheck, actionlint, hadolint, gitleaks, the locked `quality` venv (ruff, ty, pytest, PyYAML, markdown-it-py) and cmake-format, all at the hub's pins, and no pwsh. `linux/Dockerfile.gates` builds it from the published `:latest-slim` with `build-addon-image.sh --addon gates`, for amd64 and arm64; `CROSS_GATES_IMAGE=1` builds it in the chain after slim.
+- `install-gates-tools.sh` fills it through the gates' own bootstraps. `smoke-gates-image.sh` checks every tool against its pin; `check-gates-image.sh` then runs every T1 preflight slug inside the image with no network, so a tool the image lacks turns the build red.
+- The slim and gates smokes share their row helpers in the new `smoke-rows.sh`.
+- Fix: `slim-closure.py` read dpkg-query's diversion lines for the usrmerge loader as package names, so the first slim build failed its apt install.
+- `test-gates-image.sh`, a new `test-slim-image.sh` case, eleven `packaging.gates-*` mutants and `slim.closure-diversion` prove it; five slim and esp mutants follow the moved lines. Page: [`docs/gates-image.md`](docs/gates-image.md).
+
+## 2026-12-17 — The consumer inventory knows the portfolio repository
+
+- The weekly inventory failed: its reuse scan found the owned repository `portfolio` without a declared checkout. `.github/consumers.json` lists it now.
+
+## 2026-12-17 — The esp add-on installs on the target arch
+
+- The first `:latest-esp` build past the closure fix recorded no toolchain, and `esp-smoke` failed with `asserted nothing`: `:latest` ships `ENV BUILD_MODE=cross`, which `install-esp32-toolchain.sh` reads as a cross artifact build. The install RUN now sets `BUILD_MODE=native`, as it runs on the target arch; `test-addon-image.sh` and the `lib.addon-esp-native-build-mode` mutant keep it ([ESP add-on](docs/addon-images.md#the-esp-add-on-latest-esp)).
+
 ## 2026-12-17 — The crash dump test runs on the build host only
 
 - `CrashDump.Native.Tests.ps1` builds its fixture in the local `bk-windows-toolchain` image, which a GitHub runner does not have, so the nightly Windows lane failed. On a runner it now prints why it is skipped; on any other Windows host a missing image still fails.

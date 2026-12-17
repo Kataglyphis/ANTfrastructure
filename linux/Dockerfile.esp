@@ -13,13 +13,13 @@ ARG HUB_SCRIPTS_KEY
 
 # :latest ends as the runtime user, who cannot write /opt; the install runs as root and the image ships the runtime user again.
 USER root
-# espup's Xtensa Rust, espflash, ESP-IDF and ESP-WHO, so a firmware lane downloads no toolchain (CON309).
+# espup's Xtensa Rust, espflash, ESP-IDF and ESP-WHO, so a firmware lane downloads no toolchain; BUILD_MODE: docs/addon-images.md#the-esp-add-on-latest-esp
 LABEL kataglyphis.step=esp32-toolchain
 RUN --mount=type=bind,from=esp-scripts,source=/${HUB_SCRIPTS_KEY}/files,target=/esp-scripts,ro \
     --mount=type=secret,id=asset_mirror,required=false \
     --mount=type=cache,target=/var/cache/test-runtimes,id=test-runtimes-dl,sharing=shared \
     --mount=type=tmpfs,target=/tmp/esp-work \
-    TMPDIR=/tmp/esp-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes \
+    TMPDIR=/tmp/esp-work TEST_RUNTIMES_CACHE_DIR=/var/cache/test-runtimes BUILD_MODE=native \
       bash /esp-scripts/06-packaging/install-esp32-toolchain.sh
 ENV ESP32_ENV=/opt/esp32/env.sh
 USER kataglyphis
