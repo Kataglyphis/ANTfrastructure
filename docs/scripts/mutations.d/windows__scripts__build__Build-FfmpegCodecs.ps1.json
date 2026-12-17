@@ -62,5 +62,21 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegCodecs.Tests.ps1 -ResultFile logs/test-results/ffmpeg-codecs-mutation.json",
   "why": "dav1d and x264 would be archived by MSVC's lib.exe."
+ },
+ {
+  "id": "windows-lane.x265-policy-floor",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": "    if ([version]($policy -replace '^(\\d+)$', '$1.0') -lt [version]'3.5') {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegCodecs.Tests.ps1 -ResultFile logs/test-results/ffmpeg-codecs-x265-mutation.json",
+  "why": "with CMAKE_POLICY_VERSION_MINIMUM gone, an x265 whose policy range ends below 3.5 must stop before CMake 4 refuses it mid-chain"
+ },
+ {
+  "id": "windows-lane.x265-check-called",
+  "target": "windows/scripts/build/Build-FfmpegCodecs.ps1",
+  "find": "Assert-X265CmakeCompatible (Join-Path $x265Root 'source\\CMakeLists.txt')\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.FfmpegCodecs.Tests.ps1 -ResultFile logs/test-results/ffmpeg-codecs-x265-mutation.json",
+  "why": "the check guards nothing unless the configure path runs it"
  }
 ]

@@ -81,13 +81,13 @@ Re-check them before adding anything to #3245.
 | `runtime_util_logging` made STATIC; two constrained-decoding sources | LMS:796-812 | #3245 | comment on #3245 |
 | `lib*.a` names mapped to `*.lib` in the target maps | LMS:759-831 | #3245 | comment on #3245 |
 | `SetWeightCacheFd` under `#if !_WIN32` | LMS:333-338 | #3245 | comment on #3245 |
-| tokenizers ExternalProject rewritten for Ninja and `tokenizers_c.lib` | LMS:259-287; `windows/scripts/patches/litert-lm/tokenizers_libname_patch.cmake` | #3245; the library name is a [mlc-ai/tokenizers-cpp](https://github.com/mlc-ai/tokenizers-cpp) defect | file issue on tokenizers-cpp: key the name on the Windows ABI |
+| tokenizers ExternalProject rewritten for Ninja and `tokenizers_c.lib` | LMS:259-287; `windows/scripts/patches/litert-lm/tokenizers_libname_patch.cmake` | #3245; the tokenizers-cpp rename removed in #919, LiteRT-LM's own import is still renamed | file issue on tokenizers-cpp: key the name on the Windows ABI |
 | duplicate `tflite_profiling` proto rule; Android-only `atrace_profiler.cc` | LMS:290-304 | #3245 | comment on #3245 |
 | `-isystem` for flatbuffers in the LiteRT flags | LMS:317-322 | #3245 | comment on #3245 |
 | new INTERFACE targets for constrained decoding and the preprocessor; `SUPPORT_SRC` globs | `Export-LitertLmBridge.ps1:59-204` | #3245 | comment on #3245 |
 | protobuf: upb generators skipped, host protoc used | LMS:241-251; `windows/scripts/patches/litert-lm/protobuf-upb-generators-skip.cmake` | local | keep local |
-| sentencepiece: `-fPIC` stripped, CLI tools skipped | `windows/scripts/patches/litert-lm/sentencepiece-winfix.cmake` | not filed | file issue on [google/sentencepiece](https://github.com/google/sentencepiece): `-fPIC` keyed on the compiler id |
-| sentencepiece: duplicate `ABSL_FLAG(minloglevel)` dropped | same file | not filed | file issue with the one above: an ODR clash with `absl_log_flags` |
+| sentencepiece: `-fPIC` stripped, CLI tools skipped | `windows/scripts/patches/litert-lm/sentencepiece-winfix.cmake` | `-fPIC` strip removed in #919; the CLI tool skip stays | file issue on [google/sentencepiece](https://github.com/google/sentencepiece): `-fPIC` keyed on the compiler id |
+| sentencepiece: duplicate `ABSL_FLAG(minloglevel)` dropped | same file | removed in #919 | file issue with the one above: an ODR clash with `absl_log_flags` |
 | TF `model_building.h`: forward declarations before `Buffer` | `windows/scripts/patches/litert-lm/tflite-model-building-friend.cmake` | local | keep local; clang's MSVC friend extension |
 | LiteRT `dynamic_loading.cc`: `std::filesystem::path` narrowed with `.string()` | `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` | not filed | check LiteRT `main`, then draft PR |
 | LiteRT tools set `EXCLUDE_FROM_ALL` | same file | not filed | file issue: the tools ignore `LITERT_BUILD_TOOLS` |

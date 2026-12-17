@@ -23,7 +23,7 @@ Paths are under `windows/scripts/`.
 | [docker/for-win](https://github.com/docker/for-win) | builds refuse an active RDNA4 GPU | `modules/WindowsBuildDriver.Common.psm1:788`, `host/Set-Rdna4Gpu.ps1` | fixed by the vendor: [#14977](https://github.com/docker/for-win/issues/14977) closed, fixed in AMD driver 26.11.2 | update the host driver, prove a chain, then drop the gate |
 | hcsshim | below about 25 GB free, `ExportLayer` fails instead of reporting a full disk | `modules/WindowsBuildDriver.Common.psm1:448-452` | not filed | file issue |
 | Windows Update in Server Core | `wuauserv` and `UsoSvc` disabled in every build container | `modules/WindowsSourceBuild.Common.psm1:3105-3132` | local | keep local |
-| Stevedore packaging | stale `daemon.json`, a default runtime it does not ship | [Fix 1 and 2](windows-stevedore-and-docker.md) | not filed | file issue on Stevedore |
+| Stevedore packaging | stale `daemon.json`, a default runtime it does not ship | [Fix 1 and 2](windows-stevedore-and-docker.md) | Fix 2 removed in #919; Fix 1 stays, a Docker Desktop leftover | file issue on Stevedore |
 | containerd CNI and BuildKit | the `nat` network installed as both `.conflist` and `.conf` | `host/Set-ContainerdConfig.ps1:46-70` | local; the cause is ours | set `cniConfigPath` in `buildkitd.toml` to the `.conflist`, which BuildKit reads, and drop the derived `.conf` |
 | Windows Defender | exclusions for the container stores | `host/Sync-DefenderExclusions.ps1` | local | keep local |
 

@@ -250,12 +250,12 @@ Add-LitertLmPatchAsset -SourceDir $SourceDir -scriptAssetRoot $scriptAssetRoot `
     $c.Replace($anchor, $repl)
 })
 
-# clang takes sentencepiece's `if(NOT MSVC)` branch and its -fPIC, an error on windows-msvc.
+# sentencepiece v0.2.2 keys -fPIC on WIN32 and has no error.cc, so only its CLI tools still need skipping.
 Add-LitertLmPatchAsset -SourceDir $SourceDir -scriptAssetRoot $scriptAssetRoot `
     -Target 'cmake\packages\sentencepiece\sentencepiece_patcher.cmake' -Asset 'sentencepiece-winfix.cmake' `
-    -Marker 'LiteRTLM-winfix sentencepiece-fpic' -Description 'sentencepiece_patcher.cmake: strip -fPIC + skip spm CLI tools (windows-msvc/abseil link)'
+    -Marker 'LiteRTLM-winfix sentencepiece-spm-tools' -Description 'sentencepiece_patcher.cmake: skip spm CLI tools (abseil link)'
 
-# tokenizers-cpp's configure has no -G (the VS default uses CL.exe), builds with `make`, and expects a GNU-named rust lib.
+# tokenizers-cpp's configure has no -G (the VS default uses CL.exe) and builds with `make`; LiteRT-LM's import expects a GNU-named rust lib.
 $tokenizersCmake = Join-Path $SourceDir 'cmake\packages\tokenizers\tokenizers.cmake'
 if ((Test-Path $tokenizersCmake) -and ((Get-Content -Raw $tokenizersCmake) -notmatch '<BINARY_DIR> -GNinja')) {
     $tk = [System.IO.File]::ReadAllText($tokenizersCmake)
@@ -268,12 +268,7 @@ if ((Test-Path $tokenizersCmake) -and ((Get-Content -Raw $tokenizersCmake) -notm
         # (2) explicit build/install commands (no `make`)
         $tkBuildInstall = $tkPrefixArg + "`n    BUILD_COMMAND " + '${CMAKE_COMMAND}' + " --build <BINARY_DIR>`n    INSTALL_COMMAND " + '${CMAKE_COMMAND}' + " --build <BINARY_DIR> --target install"
         $tk = $tk.Replace($tkPrefixArg, $tkBuildInstall)
-        # (3a) PATCH_COMMAND to fix the fetched tokenizers-cpp CMakeLists rust-lib name
-        $tkPatchScript = Join-Path (Split-Path $tokenizersCmake) 'tokenizers_libname_patch.cmake'
-        Copy-Item (Join-Path $scriptAssetRoot 'patches\litert-lm\tokenizers_libname_patch.cmake') $tkPatchScript -Force
-        $tkPatchCmd = 'PATCH_COMMAND ${CMAKE_COMMAND} -DTK_SRC=<SOURCE_DIR> -P ${CMAKE_CURRENT_LIST_DIR}/tokenizers_libname_patch.cmake' + "`n    " + $tkCfgAnchor
-        $tk = $tk.Replace($tkCfgAnchor, $tkPatchCmd)
-        # (3b) litert-lm's own imports of the rust lib (leaves libtokenizers_cpp.a untouched)
+        # (3) litert-lm's own imports of the rust lib (leaves libtokenizers_cpp.a untouched); tokenizers-cpp itself keys the name on WIN32
         if (-not $tk.Contains('libtokenizers_c.a')) {
             Write-Warning 'tokenizers.cmake: libtokenizers_c.a not found — upstream renamed the rust lib import; the link will fail with unresolved tokenizers_c symbols'
         }

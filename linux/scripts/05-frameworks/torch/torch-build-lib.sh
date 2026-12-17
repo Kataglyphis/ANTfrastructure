@@ -134,62 +134,39 @@ git_clone_ref() {
     git clone "$@" --branch "${ref}" --depth 1 "${url}" "${dest_dir}"
 }
 
-# A cross bdist_wheel can drop torch._C; inject the cmake-built one and repack. No-op on a healthy wheel.
-_torch_ensure_c_extension() {
-    local dist_dir="$1"
-    local wheel_path built_c_ext staging suffix triplet pyabi listing dest_name
-    local build_torch_dir
+# A wheel without its ABI-tagged torch/_C fails here: PyTorch 2.15 names it from the target SOABI itself, so nothing is injected.
+_torch_require_c_extension() {
+    local dist_dir="$1" wheel_path listing pyabi
     shopt -s nullglob
     local -a wheels=("${dist_dir}"/torch-*.whl)
     shopt -u nullglob
     [ "${#wheels[@]}" -gt 0 ] || return 0
     wheel_path="${wheels[0]}"
-
-    # Read first: `unzip -l | grep -q` dies of SIGPIPE, which pipefail reports as absent.
-    if ! listing="$(unzip -l "${wheel_path}" 2>/dev/null)"; then
-        warn "cannot list ${wheel_path} (unzip failed); skipping the torch _C extension check"
-        return 0
-    fi
-    # Already carries the top-level compiled extension? nothing to do.
-    if grep -qE ' torch/_C[^/]*\.so$' <<<"${listing}"; then
-        return 0
-    fi
-
-    # cmake links the ABI-mangled name; a literal torch/_C.so never appears. The wheel's own ABI, as the free-threaded twin's tree holds both.
-    build_torch_dir="${APP_WHEELHOUSE_BUILD_ROOT}/pytorch/torch"
     pyabi="$(basename "${wheel_path}" | sed -nE 's/.*-cp[0-9]+-cp([0-9]+t?)-.*/\1/p')"
-    [ -n "${pyabi}" ] || pyabi="314"
-    shopt -s nullglob
-    local -a built_c_exts=("${build_torch_dir}"/_C.cpython-"${pyabi}"-*.so)
-    shopt -u nullglob
-    # nullglob cannot drop a metacharacter-free word, so test the plain name.
-    [ ! -f "${build_torch_dir}/_C.so" ] || built_c_exts+=("${build_torch_dir}/_C.so")
-    if [ "${#built_c_exts[@]}" -eq 0 ]; then
-        warn "torch wheel lacks torch/_C*.so and no cmake-built ${build_torch_dir}/_C*.so exists; import torch WILL fail (missing C extension)"
-        return 0
-    fi
-    built_c_ext="${built_c_exts[0]}"
-
-    # Keep an ABI-mangled name, else synthesise one from the wheel's -cpXYZ- tag.
-    dest_name="$(basename "${built_c_ext}")"
-    if [ "${dest_name}" = "_C.so" ]; then
-        triplet="$(cross_target_triplet 2>/dev/null || echo riscv64-linux-gnu)"
-        suffix="cpython-${pyabi}-${triplet}.so"
-        dest_name="_C.${suffix}"
-    fi
-
-    staging="${APP_WHEELHOUSE_BUILD_ROOT}/torch-cext-repack"
-    rm -rf "${staging}"
-    mkdir -p "${staging}"
-    unzip -q -o "${wheel_path}" -d "${staging}"
-    cp "${built_c_ext}" "${staging}/torch/${dest_name}"
-    log "Injected missing torch/${dest_name} into $(basename "${wheel_path}") (pytorch ${PYTORCH_REF} cross bdist_wheel dropped the compiled C extension)"
-
-    rm -f "${wheel_path}"
-    if ! ( cd "${staging}" && "${BUILD_PYTHON}" -m wheel pack . -d "${dist_dir}" ); then
-        warn "wheel pack failed while repackaging the torch _C extension"
+    if [ -z "${pyabi}" ]; then
+        warn "$(basename "${wheel_path}") carries no -cpXY-cpXY- tag; cannot tell which torch/_C it needs"
         return 1
     fi
+    # Read first: `unzip -l | grep -q` dies of SIGPIPE, which pipefail reports as absent.
+    if ! listing="$(unzip -l "${wheel_path}" 2>&1)"; then
+        warn "cannot list ${wheel_path}: ${listing}"
+        return 1
+    fi
+    if grep -qE " torch/_C\.cpython-${pyabi}-[^/]*\.so$" <<<"${listing}"; then
+        return 0
+    fi
+    warn "$(basename "${wheel_path}") has no torch/_C.cpython-${pyabi}-*.so, so import torch fails: a torch before 2.15.0 drops it on a cross build"
+    return 1
+}
+
+# torch still turns BUILD_PYTHON off with only a warning when FindPython misses Development.Module, and ships no torch_python or _C.
+# shellcheck disable=SC2154  # src_dir is the caller's, through dynamic scope
+_torch_require_build_python() {
+    if grep -qx -e 'BUILD_PYTHON:BOOL=ON' "${src_dir}/build/CMakeCache.txt" 2>/dev/null; then
+        return 0
+    fi
+    warn "torch: $1 turned BUILD_PYTHON off (FindPython found no Development.Module for the target Python), so the wheel has no _C"
+    return 1
 }
 
 # Both builds' phases read component-local state through Bash dynamic scope.
@@ -240,13 +217,9 @@ _torch_build_free_threaded_wheel() {
         warn "torch: the free-threaded pass over ${src_dir} failed"
         return 1
     fi
-    # torch only warns when FindPython misses Development.Module, then ships a wheel without torch_python or _C.
-    if ! grep -qx -e 'BUILD_PYTHON:BOOL=ON' "${src_dir}/build/CMakeCache.txt" 2>/dev/null; then
-        warn "torch: the free-threaded configure turned BUILD_PYTHON off (FindPython found no Development.Module for the target 3.Xt), so the twin has no _C"
-        return 1
-    fi
+    _torch_require_build_python "the free-threaded configure" || return 1
     log "torch: the free-threaded pass took $(( $(date +%s) - t0 ))s in the warm tree"
-    _torch_ensure_c_extension "${dist_dir}" || return 1
+    _torch_require_c_extension "${dist_dir}" || return 1
     retag_directory_wheels "${dist_dir}" torch "${wheel_platform}" "${BUILD_PYTHON}"
     ft_twin_store_built "${dist_dir}" "${APP_WHEELHOUSE_FT_DIR}" || return 1
     rm -rf "${venv}" "${dist_dir}"
