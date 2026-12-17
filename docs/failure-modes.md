@@ -196,6 +196,7 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 **Linux and cross-lane**
 
 - [Interrupted test run leaves a child alive](linux-cross-failures.md#interrupted-test-run-leaves-a-child-alive)
+- [A reaping fixture's runner tree lives on under PID 1](linux-cross-failures.md#a-reaping-fixtures-runner-tree-lives-on-under-pid-1)
 - [`exec format error` on a foreign-arch build](linux-cross-failures.md#exec-format-error-on-a-foreign-arch-build)
 - [`no space left on device`](linux-cross-failures.md#no-space-left-on-device)
 - [`No space left on device` in a Windows RUN while the host has space](linux-cross-failures.md#no-space-left-on-device-in-a-windows-run-while-the-host-has-space)
@@ -203,6 +204,8 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 - [Stale downstream images](linux-cross-failures.md#stale-downstream-images)
 - [`no active session` / `grpc: the client connection is closing` mid-chain](linux-cross-failures.md#no-active-session--grpc-the-client-connection-is-closing-mid-chain)
 - [`registry_pin_ref` fails on a fresh push](linux-cross-failures.md#registry_pin_ref-fails-on-a-fresh-push)
+- [`has no linux/amd64 child`](addon-images.md#has-no-linuxamd64-child)
+- [`installer_pin_defaults: command not found` in an add-on](addon-images.md#installer_pin_defaults-command-not-found)
 - [Terminal freeze during a long build](linux-cross-failures.md#terminal-freeze-during-a-long-build)
 - [LiteRT configure: `fatal: expected flush after ref listing`](linux-cross-failures.md#litert-configure-fatal-expected-flush-after-ref-listing)
 - [`logging.sh: line NNN: action: unbound variable` instead of the real error](linux-cross-failures.md#loggingsh-line-nnn-action-unbound-variable-instead-of-the-real-error)

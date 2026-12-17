@@ -8,6 +8,9 @@ WRAPPER="${TESTS_DIR}/../build-slim-image.sh"
 DOCKERFILE_ESP="${TESTS_DIR}/../../Dockerfile.esp"
 DOCKERFILE_ANDROID="${TESTS_DIR}/../../Dockerfile.android-addon"
 DOCKERFILE_PACKAGE="${TESTS_DIR}/../../Dockerfile.package"
+# A dry run pins the source; the stub answers offline (test-registry-digest.sh covers the index path).
+FIX="${TESTS_DIR}/fixtures/registry-digest"
+export NERDCTL_BIN="${FIX}/nerdctl" STUB_VERBOSE="${FIX}/verbose-manifest.json" STUB_INDEX="${FIX}/index.json"
 
 t_case "esp plans amd64 and arm64 by default, as :latest-esp"
 t_assert_contains "$(bash "${BUILDER}" --addon esp --dry-run 2>&1)" "latest-esp for amd64,arm64"
@@ -38,7 +41,12 @@ t_assert_no_grep "${DOCKERFILE_PACKAGE}" "/opt/android"
 t_case "the slim wrapper still plans :latest-slim"
 t_assert_contains "$(bash "${WRAPPER}" --dry-run --arches arm64 2>&1)" "latest-slim for arm64"
 
+t_case "the esp install runs as root, since :latest ends as uid 1001, and the esp image ships the runtime user"
+_ESP_STAGE="$(sed -n '/ AS esp$/,/^FROM esp AS esp-smoke$/p' "${DOCKERFILE_ESP}")"
+t_assert_eq "USER root" "$(grep -E '^USER |install-esp32-toolchain.sh$' <<< "${_ESP_STAGE}" | head -1)" "USER root comes before the install RUN"
+t_assert_eq "USER kataglyphis" "$(grep '^USER ' <<< "${_ESP_STAGE}" | tail -1)" "the pushed esp target runs as the runtime user"
+
 t_case "the esp smoke runs as the runtime user, not root"
-t_assert_contains "$(cat "${DOCKERFILE_ESP}")" "USER kataglyphis"
+t_assert_contains "$(sed -n '/^FROM esp AS esp-smoke$/,$p' "${DOCKERFILE_ESP}")" "USER kataglyphis"
 
 t_summary

@@ -270,10 +270,9 @@ So a rebuild of `media` followed by a build of `android` can quietly use the old
 > Do **not** capture the pin from the local image store's `RepoDigests`. On this
 > host BuildKit pushes a converted `docker.v2+json` manifest whose digest differs
 > from the local OCI manifest, so `RepoDigests` is **not** registry-resolvable.
-> Use `nerdctl manifest inspect --verbose <tag>` → `.Descriptor.digest`
-> (this is exactly what the `registry_pin_ref` helper in
-> `linux/scripts/01-core/digest-pinning.sh` does — sourced by
-> `artifact-common.sh`).
+> Use the `registry_pin_ref` helper in `linux/scripts/01-core/digest-pinning.sh`,
+> sourced by `artifact-common.sh`. An index pins its own digest, never a child
+> ([why](addon-images.md#has-no-linuxamd64-child)).
 
 Partial runs are supported, e.g. resume from media for one arch:
 
@@ -338,9 +337,8 @@ Rules:
    `--to-stage`, `--only`.
 6. When driving manual `nerdctl` loops, pass `--pull=true` on every stage that
    consumes a `BASE_IMAGE` tag (weaker defense; digest pinning preferred).
-7. Capture pinnable digests with `nerdctl manifest inspect --verbose <tag>` →
-   `.Descriptor.digest` (the `registry_pin_ref` helper in
-   `01-core/digest-pinning.sh`). Do NOT use `RepoDigests`: BuildKit pushes a
+7. Capture pinnable digests with the `registry_pin_ref` helper in
+   `01-core/digest-pinning.sh`. Do NOT use `RepoDigests`: BuildKit pushes a
    converted `docker.v2+json` manifest whose digest differs from the local OCI
    manifest and is not registry-resolvable.
 
