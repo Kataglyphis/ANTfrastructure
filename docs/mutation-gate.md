@@ -30,9 +30,9 @@ writing atomically. JSON output escapes non-ASCII characters without changing an
 decoded recipe value. Deliberately corrupt strings used by encoding mutations must
 remain data: writing them literally makes source encoding checks reject the clean
 baseline before the mutation runs. The merger fixture checks semantic preservation,
-escaped Unicode and repeated writes; it does not prove that recipe tests bite.
-Run the mutation gate afterwards: an applicable anchor does
-not prove the test catches the mutation.
+escaped Unicode and repeated writes.
+Then run the mutation gate: an applicable anchor does
+not prove a bite.
 
 `--root` selects both the files executed and the Git checkout used by `--changed` or
 `--push-range`. Running a Hub-installed driver against another checkout must not select
@@ -76,7 +76,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10564 entries** over **1302 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10581 entries** over **1303 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`).
 
 If a baseline times out, its failure reports whether the test leader was still running or
@@ -295,7 +295,7 @@ distinct command it holds.
 A pull request runs `preflight` and `submodule-cycles` as the nightly run does, plus
 `pr-mutations`: `verify_mutations.py --push-range "origin/${BASE_REF}...HEAD"`, the
 pre-push hook's selection over the base branch ([§ The pre-push hook](#the-pre-push-hook)).
-It is the one sampled CI run, by owner decision. The selection is deterministic, and the
+It is the one sampled CI run, by owner decision; a [proof receipt](proof-receipts.md#never-skipped) may stand in for it, never a sample. The selection is deterministic, and the
 nightly shards still prove every entry.
 
 - The checkout fetches full history. A shallow merge commit has no merge base, and the
@@ -536,7 +536,7 @@ actually run, and the abort on a surviving mutation. Their recipes are
 
 
 Adding a fix without a mutation entry is allowed; adding a *gate* without one is how the
-next inert check gets in. The gate guards itself. 149 entries (`mutations.*`) neuter its
+next inert check gets in. The gate guards itself. 150 entries (`mutations.*`) neuter its
 survivor-reporting, its file restore, its baseline pass and its use of the copy. They also
 neuter the opt-in-ness of `--in-place`, the cleanup of the copy and both production call
 sites. The rest cover the exclude list, the single-match rule, `copy2`, both halves of the
