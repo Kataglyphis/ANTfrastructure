@@ -83,7 +83,7 @@ find. Each DISTINCT test command is now run once unmutated per invocation (cache
 command string) before any entry using it is applied. If that baseline fails, the entry is
 reported as `FAIL: <id> -- baseline test already fails unmutated (vacuous bite)`, the gate
 exits 1, and the file is never mutated. The cost is one extra suite run per distinct
-command, paid once per command, not once per entry. The manifest holds **10598 entries** over **1307 distinct test commands**; both digits are derived, not typed
+command, paid once per command, not once per entry. The manifest holds **10668 entries** over **1326 distinct test commands**; both digits are derived, not typed
 (`## Doc numbers are derived`).
 
 If a baseline times out, its failure reports whether the test leader was still running or

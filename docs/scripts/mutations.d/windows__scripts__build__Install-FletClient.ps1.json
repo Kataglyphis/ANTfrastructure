@@ -14,5 +14,29 @@
   "replace": "& $Python -I $TrimScript --client $ClientDir",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-stdout-mutation.json",
   "why": "the trim's stdout joins the return value the same way flutter's does"
+ },
+ {
+  "id": "linker-select.flet-rsp-toolset",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "-Value '/p:PlatformToolset=ClangCL'",
+  "replace": "-Value '/p:Configuration=Release'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "Flutter's generator keeps the MSVC toolset, so flet.exe and its plugins link with link.exe"
+ },
+ {
+  "id": "linker-select.flet-image-llvm",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "Invoke-WithProcessEnvironment -Environment (Get-ClangClToolsetEnvironment -Label 'Flet client') -ScriptBlock {",
+  "replace": "& {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "the ClangCL toolset compiles the client with VS's bundled LLVM, not the image's"
+ },
+ {
+  "id": "linker-select.flet-rich-gate",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "    Assert-LldLinkedModule -BuildDir $exe.Directory.FullName -Label 'Flet client' -Include 'flet.exe', '*_plugin.dll'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "a plugin link.exe linked ships in the client unnoticed"
  }
 ]

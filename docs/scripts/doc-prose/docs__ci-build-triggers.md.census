@@ -1,5 +1,5 @@
 # <page> | <metric> | <value>: a value may only fall. verify_doc_prose.py --write lowers the rows.
-docs/ci-build-triggers.md | avg-sentence | 13.0
-docs/ci-build-triggers.md | long-share | 1.2
-docs/ci-build-triggers.md | ids-per-k | 2.7
-docs/ci-build-triggers.md | bold-per-k | 2.7
+docs/ci-build-triggers.md | avg-sentence | 12.9
+docs/ci-build-triggers.md | long-share | 1.1
+docs/ci-build-triggers.md | ids-per-k | 2.6
+docs/ci-build-triggers.md | bold-per-k | 2.6

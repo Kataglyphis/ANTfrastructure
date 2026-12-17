@@ -1,0 +1,34 @@
+[
+ {
+  "id": "linker-select.llvm-clang-default-linker-lld",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "    '-DCLANG_DEFAULT_LINKER=lld',\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "without it every clang-cl that links on its own calls MSVC's link.exe."
+ },
+ {
+  "id": "linker-select.llvm-default-linker-gate-wired",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "Assert-ClangDefaultLinker -ClangCl $clangCl -WorkDir",
+  "replace": "$null = $clangCl -or",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "an unwired gate ships a clang-cl whose default linker nobody checked."
+ },
+ {
+  "id": "linker-select.llvm-default-linker-rich",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "    if (Test-PeRichHeader -Path $exe) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "the Rich header is the only proof of which linker ran."
+ },
+ {
+  "id": "linker-select.llvm-default-linker-exit",
+  "target": "windows/scripts/build/Build-LlvmFromSource.ps1",
+  "find": "    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) { throw",
+  "replace": "    if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LlvmFromSource.Tests.ps1 -ResultFile logs/test-results/llvm-mutation.json",
+  "why": "a clang-cl that cannot link must fail the layer, not pass an absent exe."
+ }
+]

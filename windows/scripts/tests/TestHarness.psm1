@@ -435,6 +435,20 @@ function New-TestPeFile {
             [BitConverter]::GetBytes($Machine) + [System.Text.Encoding]::ASCII.GetBytes($Tag)))
 }
 
+# A PE as far as Test-PeRichHeader reads: e_lfanew 0x80, a DOS stub with or without MSVC's marker.
+function New-TestStubPeFile {
+    param([Parameter(Mandatory)][string]$Path, [switch]$Rich, [uint16]$Machine = 0x8664)
+    $bytes = [byte[]]::new(0x100)
+    $bytes[0] = 0x4D; $bytes[1] = 0x5A
+    [BitConverter]::GetBytes([int]0x80).CopyTo($bytes, 0x3C)
+    if ($Rich) { [Text.Encoding]::ASCII.GetBytes('Rich').CopyTo($bytes, 0x70) }
+    [Text.Encoding]::ASCII.GetBytes("PE`0`0").CopyTo($bytes, 0x80)
+    [BitConverter]::GetBytes($Machine).CopyTo($bytes, 0x84)
+    $null = New-Item -ItemType Directory -Force (Split-Path $Path)
+    [IO.File]::WriteAllBytes($Path, $bytes)
+}
+Export-ModuleMember -Function New-TestStubPeFile
+
 # IMAGE_EXPORT_DIRECTORY at -Rva with its tables and names; -Forward points every function into it (a forwarder).
 function New-OrtTestExportTable {
     param([uint32]$Rva, [string[]]$Name, [switch]$Forward)
@@ -1055,6 +1069,14 @@ function Assert-TestAstOrder {
     Assert-True ($Before.Extent.StartOffset -lt $After.Extent.StartOffset) "source order: $($Before.Extent.Text) before $($After.Extent.Text)"
 }
 
+function Assert-TestTextOrder {
+    # Every -Order snippet occurs in -Text, each after the one before it.
+    param([Parameter(Mandatory)][string]$Text, [Parameter(Mandatory)][string[]]$Order)
+    $at = @($Order | ForEach-Object { $Text.IndexOf($_) })
+    Assert-False ($at -contains -1) "every step is there: $($Order -join ', ')"
+    for ($i = 1; $i -lt $at.Count; $i++) { Assert-True ($at[$i] -gt $at[$i - 1]) "$($Order[$i - 1]) before $($Order[$i])" }
+}
+
 function Test-TestAstUnconditional {
     # A statement no function body, if or loop encloses.
     param([Parameter(Mandatory)][Management.Automation.Language.Ast]$Node)
@@ -1079,7 +1101,7 @@ function Assert-TestPathState {
 }
 
 Export-ModuleMember -Function Test-TestAstUnconditional, Get-TestRepoText, Assert-TestPathState
-Export-ModuleMember -Function Get-TestAstAncestor, Assert-TestAstCommand, Assert-TestAstOrder, ConvertTo-TestScriptParseResult
+Export-ModuleMember -Function Get-TestAstAncestor, Assert-TestAstCommand, Assert-TestAstOrder, Assert-TestTextOrder, ConvertTo-TestScriptParseResult
 
 function New-TestZipFile {
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][Collections.IDictionary]$Member,

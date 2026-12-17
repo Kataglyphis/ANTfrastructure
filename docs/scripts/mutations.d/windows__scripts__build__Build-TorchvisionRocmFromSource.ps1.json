@@ -30,5 +30,21 @@
   "replace": "Write-Verbose 'compiler cache unwired'",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Torchvision.RocmCache.Tests.ps1",
   "why": "the unconditional cache setup must happen before publishing environment and building the wheel"
+ },
+ {
+  "id": "linker-select.torchvision-lld-link-shims",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "    $env:PATH = \"$(New-TorchvisionLinkerShim -WorkDir $WorkDir);$env:PATH\"\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "setuptools would link torchvision's modules with MSVC's link.exe again."
+ },
+ {
+  "id": "linker-select.torchvision-rich-gate",
+  "target": "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1",
+  "find": "    Assert-LldLinkedModule -Label 'torchvision' -BuildDir (Join-Path $visionSrc 'build')\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Torchvision.RocmCache.Tests.ps1 -ResultFile logs/test-results/torchvision-rocm-mutation.json",
+  "why": "a bypassed shim would ship an MSVC-linked module unseen."
  }
 ]

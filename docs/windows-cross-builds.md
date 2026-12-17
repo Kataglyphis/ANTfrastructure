@@ -42,7 +42,7 @@ produce, and which gates keep it honest.
 > `ASM_MARMASM` rule hands the `.S` kernels raw to armasm64, which has no C preprocessor and
 > rejects the `/arch:armv8.2` KleidiAI adds. So the script fetches ORT's own KleidiAI tarball
 > (`deps.txt`, SHA1-checked) and sets the rule, right after KleidiAI's `enable_language`, to
-> `clang-cl /P /EP /TC /U__clang__` then armasm64. ORT gets that tree as
+> [clang](windows-clang-cl.md#arm64-assembly-with-clang). ORT gets that tree as
 > `FETCHCONTENT_SOURCE_DIR_KLEIDIAI`. Proven in `:winamd64`: 178/178 objects, SME2 kernels in
 > `kleidiai.lib`. **Not available at the pinned versions, checked against their sources:**
 > - XNNPACK in LiteRT v2.3.0 (`d89ef666`) forces `XNNPACK_ENABLE_KLEIDIAI` OFF on Windows with a plain `SET`.
@@ -73,8 +73,8 @@ produce, and which gates keep it honest.
 > Anything needing `cargo-cbuild` is absent on BOTH lanes, so it is not a parity gap.
 >
 > **Barely verified — the asymmetry that outranks every number above:** until 2026-09-25 no
-> arm64 binary produced by this repo had been *executed*, anywhere. Its wheels ship **staged,
-> not installed**; the smoke gate runs only host-toolchain and static sections (1-6, 14-16, 19
+> arm64 binary produced by this repo had been *executed*, anywhere. Its wheels ship staged,
+> not installed; the smoke gate runs only host-toolchain and static sections (1-6, 14-16, 19
 > arch-filtered, 23, 25), and sections 14/15 compile **for** the target and assert the produced PE
 > machine rather than run anything. A green build proves the code compiles and links for the
 > target, and nothing more. Execution needs a `windows-11-arm` runner, and two kinds of job use
@@ -202,7 +202,7 @@ The one-time cost is a single base rebuild for the VS ARM64 component + the Vulk
 **Batch them**, and see the sequencing warning below.
 
 **An ARG does not cross a `FROM` boundary**, so every stage whose `FROM` is a `${...}` image
-reference and that RUNs a build script redeclares `ARG WINDOWS_TARGET_ARCH`; this also
+reference and that RUNs a build script redeclares `ARG WINDOWS_TARGET_ARCH`. This also
 applies to empty module-view `RUN`s. Without it the stage
 silently builds amd64 on top of an arm64 parent. The arch is never a `versions.env` key either:
 `Import-Versions.ps1` would overwrite the build-arg in inherited stages.
@@ -278,8 +278,8 @@ Optional AArch64 features belong only on dispatched kernels.
 
 The image and the bundle carry Mesa's lavapipe; what ships and why:
 [`consumer-image-contract.md` § The Windows image ships lavapipe](consumer-image-contract.md#the-windows-image-ships-lavapipe)
-(CON50). For this lane, `Test-Arm64Bundle.ps1`'s device step (18 steps, floor 18 since 2026-10-12) is the gate that
-proves the bundle's device, and `:winamd64` carries it since the 2026-10-04 republish; `:winarm64` followed the same day and its device gate passed 12/12.
+(CON50). For this lane, `Test-Arm64Bundle.ps1`'s device step (18 steps, floor 18) is the gate that
+proves the bundle's device, and `:winamd64` carries it since its republish.  `:winarm64` followed the same day and its device gate passed 12/12.
 
 `Install-LavapipeRuntime` in `WindowsContainerImage.Common.psm1` owns the image
 and host installers' pin lookup, Mesa download/extraction, loader download/extraction
@@ -332,7 +332,7 @@ With nothing runnable on the build host, verification is layered:
 This repo's own lane has no native execution gate, so `Test-Arm64Bundle.ps1` is the device half:
 every step is exit-code-checked and the run must pass `-MinPassed`, so a device that ran nothing
 cannot look green. The first device run (2026-10-03, Snapdragon X, the published `:winarm64` of
-that day) passed all eleven steps; the lavapipe step (2026-10-04, CON50) made it twelve — the bundle
+that day) passed all eleven steps. The lavapipe step made it twelve — the bundle
 executes, not just loads. The hub's own `windows-arm64.yml` runs the gate daily and on a push to
 its files: a `windows-2025` job packs the published image's `C:\runtime` with
 `Export-Arm64Bundle.ps1`, and a `windows-11-arm` job extracts and runs it. The export carries
@@ -591,7 +591,7 @@ is the same file an x64 lane uses with `target-arch: amd64`:
      arch's debug CRT and `ucrtbased.dll` before the first test, and puts them first on PATH only
      while that entry runs. A runner without them fails before any test starts.
    - **A local run grades the same line.** `Invoke-StagedTests.ps1 -AssertVerdict` throws after
-     printing it when a test failed or none passed; `Assert-StagedTestVerdict -Lines`
+     printing it when a test failed or none passed.  `Assert-StagedTestVerdict -Lines`
      (`WindowsTesting.Common`) reads it out of captured output with the same two rules and
      returns the counts. AccelerANTgine's `Start-Windows.ps1` and OxidANT's `Invoke-HostTests.ps1`
      each parsed it themselves. The run job above keeps its own reading: it has no checkout, and
@@ -666,7 +666,7 @@ them copied to `packages`. An NSIS setup is found by its first header at a 512-b
 the installers pack the install tree and would all lack it. AccelerANTgine wants that, and
 BeschleunigerBallett does not set it yet. `-Runner` takes the build's logged cmake call.
 
-`New-PortableBundle -ForbidBuildTimeFiles` refuses an install tree that ships headers, CMake or pkg-config packages or import and static libraries (`Assert-InstallTreeLayout`, with `-AllowBuildTimeFile` for an SDK's own); a bundle once carried 52 gtest and gmock files (CON299). `linux/scripts/06-packaging/check-install-tree.sh <root> [--allow <path>]` applies the same rule to a Linux package tree.
+`New-PortableBundle -ForbidBuildTimeFiles` refuses an install tree that ships headers, CMake or pkg-config packages or import and static libraries (`Assert-InstallTreeLayout`, with `-AllowBuildTimeFile` for an SDK's own). A bundle once carried 52 gtest and gmock files. `linux/scripts/06-packaging/check-install-tree.sh <root> [--allow <path>]` applies the same rule to a Linux package tree.
 
 `-PackageCheck` validates every finished MSI, ZIP and NSIS setup before it is copied. Both callbacks
 write their success output to the host log; the function returns exactly one object with
@@ -763,7 +763,7 @@ IPP is Intel's x86-only primitives library; no AArch64 build exists. OpenCV stil
 
 ### `USE_DML=ON` (ONNX Runtime, and GenAI since #118), `WITH_DIRECTML=ON` (OpenCV) — all three initially OFF on this lane
 
-**The original justification was wrong and is retracted:** the nuget *does* ship an arm64 import library. `Microsoft.AI.DirectML` 1.15.4 contains `bin/arm64-win/DirectML.lib`, a COFF import archive whose machine field is `0xAA64`. The real defect was a **case mismatch inside ONNX Runtime's own CMake**: `cmake/external/dml.cmake` declares the download's outputs with a lower-case `bin/arm64-win`, while `cmake/onnxruntime_providers_dml.cmake` composes its consumer paths as `bin/${onnxruntime_target_platform}-win` — and `onnxruntime_target_platform` is the verbatim, upper-case `ARM64`. The two spellings never meet, so the arm64 lane failed with `bin/ARM64-win/DirectML.lib ... missing and no known rule to make it`, and that was misread as "no arm64 package". A cross-scoped inline patch lower-cases the redist directory once (`string(TOLOWER … onnxruntime_dml_redist_platform)`) and routes both consumers through it. The sequencing hold has since cleared: as of #118 (2026-08-24) GenAI builds `USE_DML=ON` on both lanes and stages `D3D12Core.dll` through a target-derived filter, and OpenCV's `WITH_DIRECTML` is ON on both lanes — it feeds contrib G-API's ONNX DirectML EP, not `cv::dnn`. That EP was a stub that throws until 2026-09-23, when OpenCV started building against the chain ORT; its `opencv_gapi500.dll` now delay-imports `dxcore.dll`, a new edge for this lane's import walk that servercore:ltsc2025 resolves ([`onnxruntime-single-source.md`](onnxruntime-single-source.md#opencv-on-windows-the-shim-the-hook-and-the-gate)).
+**The original justification was wrong and is retracted:** the nuget *does* ship an arm64 import library. `Microsoft.AI.DirectML` 1.15.4 contains `bin/arm64-win/DirectML.lib`, a COFF import archive whose machine field is `0xAA64`. The real defect was a **case mismatch inside ONNX Runtime's own CMake**: `cmake/external/dml.cmake` declares the download's outputs with a lower-case `bin/arm64-win`, while `cmake/onnxruntime_providers_dml.cmake` composes its consumer paths as `bin/${onnxruntime_target_platform}-win` — and `onnxruntime_target_platform` is the verbatim, upper-case `ARM64`. The two spellings never meet, so the arm64 lane failed with `bin/ARM64-win/DirectML.lib ... missing and no known rule to make it`, and that was misread as "no arm64 package". A cross-scoped inline patch lower-cases the redist directory once (`string(TOLOWER … onnxruntime_dml_redist_platform)`) and routes both consumers through it. The sequencing hold has since cleared: as of #118 (2026-08-24) GenAI builds `USE_DML=ON` on both lanes and stages `D3D12Core.dll` through a target-derived filter, and OpenCV's `WITH_DIRECTML` is ON on both lanes — it feeds contrib G-API's ONNX DirectML EP, not `cv::dnn`. That EP was a stub that throws until 2026-09-23, when OpenCV started building against the chain ORT. Its `opencv_gapi500.dll` now delay-imports `dxcore.dll`, a new edge for this lane's import walk that servercore:ltsc2025 resolves ([`onnxruntime-single-source.md`](onnxruntime-single-source.md#opencv-on-windows-the-shim-the-hook-and-the-gate)).
 
 ### `USE_CUDA=OFF` forced by **target**, not host (GenAI, and every CUDA consumer)
 
@@ -1008,8 +1008,8 @@ lane is byte-identical.
 
 Two more facts worth keeping: PyAV is a setuptools extension, so it builds with whatever `cl`, `link`
 and `lib` come first on `PATH`. `Get-PyavCompilerEnvironment` puts shims there for clang-cl, lld-link
-and llvm-lib, with `--target=aarch64-pc-windows-msvc` on this lane, and `Assert-PyavClangLinked` fails a
-module that carries MSVC's Rich header. The `-CrossStage` staging path is the cross lane's replacement
+and llvm-lib, with `--target=aarch64-pc-windows-msvc` on this lane. A gate fails a module that
+carries MSVC's Rich header ([clang-cl everywhere](windows-clang-cl.md)). The `-CrossStage` staging path is the cross lane's replacement
 for `Install-StagedPythonWheel`/`Test-PythonImport`, which stay mandatory on amd64 (the same switch takes
 that native path there).
 
@@ -1128,7 +1128,7 @@ to **run** compiled modules. So the cross lane builds the runtimes and names the
 | IREE | **Two configures of the same tree**, upstream's documented recipe: (A) a native x64 runtime-only build into `build-host\`, installed, asserted to contain `iree-flatcc-cli.exe` + `iree-c-embed-data.exe`; (B) the target configure with `IREE_HOST_BIN_DIR=<A>/install/bin`, `IREE_BUILD_COMPILER=OFF`, python OFF, Vulkan HAL ON | `C:\runtime\iree\{bin,lib,include}` — every `.exe`/`.dll` under `bin\` PE-gated in-stage (a host tool leaking into the target install is the failure this catches) | `iree-compile.exe`, `iree.compiler` / `iree.runtime` wheels (`COMPILER-ABSENT-ON-ARM64.txt`) |
 
 The functional compile+run gate (`iree-compile` → `iree-run-module`, `abs(-5)=5`) runs only on
-amd64; on arm64 it is replaced by the static PE gate, and the execution proof stays owed to a
+amd64. On arm64 it is replaced by the static PE gate, and the execution proof stays owed to a
 native host like every other arm64 signal.
 
 Four findings from the first runs (3–6), each fixed in code and, where it is a rule, in a test:
@@ -1289,7 +1289,7 @@ Owner decision 2026-11-08 (BACKLOG CON233): the nvidia lane builds no in-tree CU
   full plugin repeat and GPU execution remain separate checks.
 - **Consumers register it.** The Python wheel registers its bundled copy at import
   (`cuda-plugin-ep=1` in `get_build_info()`); GenAI 0.19 takes a registered
-  `CUDAExecutionProvider` before its provider-bridge path; C and C++ call
+  `CUDAExecutionProvider` before its provider-bridge path. C and C++ call
   `RegisterExecutionProviderLibrary`. `GetAvailableProviders` still lists `CUDAExecutionProvider`,
   because `USE_CUDA` stays defined for the core, so it proves nothing about the plugin.
 - **TensorRT** is `onnxruntime/onnxruntime-ep-tensorrt` at `ORT_TENSORRT_EP_COMMIT`, built by
@@ -1361,7 +1361,7 @@ So on the cross lane:
   Sections 14/15 were **not** "unchanged, they just run": the final image bakes
   `VSDEVCMD_ARCH=arm64`, so a bare `clang-cl` — x64 default target — fought the ARM64 environment
   libraries, measured as the first arm64 smoke run's 90/7/13. They now compile **for the target**
-  and assert the produced PE machine instead of running the probe; ASAN is skipped (LLVM's
+  and assert the produced PE machine instead of running the probe. ASAN is skipped (LLVM's
   win-x64 package ships no aarch64-windows ASAN runtime), and the arm64 floor for section 14 is
   the measured 2.
 - `meson install` runs with `--destdir` so meson skips post-install scripts that would have to run
@@ -1370,8 +1370,8 @@ So on the cross lane:
   unconditionally (a Dockerfile cannot branch on an ARG) and the same file produces `:winarm64`, so
   without this the bundle would sit permanently `unhealthy`, retrying failing checks every five
   minutes forever. `Test-Health.ps1` reads the baked `WINDOWS_TARGET_ARCH`; since 2026-08-24 it
-  still runs its four host-tool checks on arm64 and skips **only payload execution**, reporting
-  that the payload is a cross-compiled **artifact bundle, deliberately not runnable**.
+  still runs its four host-tool checks on arm64 and skips only payload execution, reporting
+  that the payload is a cross-compiled artifact bundle, deliberately not runnable.
 
 **The amd64 smoke floors are deliberately never lowered for arm64.** Since 2026-08-24 the arm64 lane
 carries its **own floor column** — a third column in the floor table, sized for the host-toolchain

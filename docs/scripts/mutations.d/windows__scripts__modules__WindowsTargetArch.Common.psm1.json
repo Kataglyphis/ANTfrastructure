@@ -1,10 +1,50 @@
 [
  {
+  "id": "sccache.pyav-rich-gate",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
+  "find": "if ($msvc.Count) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
+  "why": "A PyAV module MSVC's linker wrote must fail the build."
+ },
+ {
+  "id": "sccache.pyav-rich-gate-empty",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
+  "find": "if ($modules.Count -eq 0) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.GstreamerSccacheShim.Tests.ps1 -ResultFile logs/test-results/gst-sccache-shim-mutation.json",
+  "why": "A build with no module proves nothing and must fail."
+ },
+ {
   "id": "lib.plugin-ep-export-gap-bridge",
   "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
   "find": "        if ($ForbidProviderBridge -and $exports -contains 'GetProvider') { \"$leaf exports GetProvider: the in-tree provider-bridge EP, not the plugin\" }\n",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtTensorRtEp.Tests.ps1 -ResultFile logs/code-quality/trt-ep-mutation.json",
   "why": "a provider-bridge CUDA EP under the plugin's DLL name would pass every export check"
+ },
+ {
+  "id": "linker-select.cpython-one-llvm-version",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
+  "find": "    if ($versions.Count -ne 1) { throw \"${Label}: $ClangCl needs one resource directory",
+  "replace": "    if ($versions.Count -lt 1) { throw \"${Label}: $ClangCl needs one resource directory",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.ClangToolchainRouting.Tests.ps1 -ResultFile logs/test-results/clang-routing-mutation.json",
+  "why": "two resource directories leave the toolset's header version a guess."
+ },
+ {
+  "id": "linker-select.image-gate-rich-marker",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
+  "find": ".GetString($bytes, 0x40, $stubEnd - 0x40).Contains('Rich')",
+  "replace": ".GetString($bytes, 0x40, $stubEnd - 0x40).Contains('RICH')",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "the reader never sees link.exe output"
+ },
+ {
+  "id": "linker-select.image-gate-pe-signature",
+  "target": "windows/scripts/modules/WindowsTargetArch.Common.psm1",
+  "find": " -or [BitConverter]::ToUInt32($Bytes, $peOff) -ne 0x00004550) {",
+  "replace": ") {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "a text file named .dll passes as a PE without a Rich header"
  }
 ]

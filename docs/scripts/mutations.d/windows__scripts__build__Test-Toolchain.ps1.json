@@ -1,0 +1,10 @@
+[
+ {
+  "id": "linker-select.vcpkg-base-rich-gate",
+  "target": "windows/scripts/build/Test-Toolchain.ps1",
+  "find": "Assert-LldLinkedModule -BuildDir 'C:\\vcpkg\\installed' -Label 'vcpkg' -Include '*.dll'\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.VcpkgClangTriplet.Tests.ps1 -ResultFile logs/test-results/vcpkg-clang-mutation.json",
+  "why": "only the Rich header proves which linker vcpkg used."
+ }
+]

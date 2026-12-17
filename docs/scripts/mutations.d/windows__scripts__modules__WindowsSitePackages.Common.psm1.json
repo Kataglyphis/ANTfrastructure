@@ -1,0 +1,10 @@
+[
+ {
+  "id": "linker-select.image-gate-record-required",
+  "target": "windows/scripts/modules/WindowsSitePackages.Common.psm1",
+  "find": "if ($RequireRecord) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
+  "why": "an own wheel without a RECORD passes as a prebuilt one"
+ }
+]

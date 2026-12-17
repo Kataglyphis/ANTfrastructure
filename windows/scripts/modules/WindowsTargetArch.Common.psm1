@@ -284,20 +284,87 @@ function Get-CoffMachine {
 #>
 function Test-PeRichHeader {
     param([Parameter(Mandatory)][string]$Path)
-    $bytes = (Read-PeLayout -Path $Path -Caller 'Test-PeRichHeader').Bytes
-    $stubEnd = [BitConverter]::ToUInt32($bytes, 0x3C)
-    return $stubEnd -gt 0x40 -and [System.Text.Encoding]::ASCII.GetString($bytes, 0x40, $stubEnd - 0x40).Contains('Rich')
+    # Only the DOS header and stub: an image-wide scan reads twenty thousand files.
+    $fs = [System.IO.File]::OpenRead($Path)
+    try {
+        $head = Read-StreamPrefix -Stream $fs -Count 0x40
+        $stubEnd = if ($head.Length -ge 0x40) { [BitConverter]::ToUInt32($head, 0x3C) } else { 0 }
+        $fs.Position = 0
+        $bytes = Read-StreamPrefix -Stream $fs -Count ([Math]::Min([int64]$stubEnd + 4, [Math]::Min($fs.Length, 0x100000)))
+        $null = Get-PeSignatureOffset -Bytes $bytes -Path $Path -Caller 'Test-PeRichHeader' -Need 4
+        return $stubEnd -gt 0x40 -and [System.Text.Encoding]::ASCII.GetString($bytes, 0x40, $stubEnd - 0x40).Contains('Rich')
+    } finally {
+        $fs.Dispose()
+    }
+}
+
+function Read-StreamPrefix {
+    param([Parameter(Mandatory)][System.IO.Stream]$Stream, [Parameter(Mandatory)][int64]$Count)
+    $buffer = [byte[]]::new([Math]::Min($Count, $Stream.Length))
+    $read = 0
+    while ($read -lt $buffer.Length) {
+        $n = $Stream.Read($buffer, $read, $buffer.Length - $read)
+        if ($n -le 0) { break }
+        $read += $n
+    }
+    if ($read -lt $buffer.Length) { [Array]::Resize([ref]$buffer, $read) }
+    return ,$buffer
+}
+
+function Get-ClangClToolsetEnvironment {
+    <# .SYNOPSIS LLVMInstallDir and LLVMToolsVersion for -ClangCl's LLVM, which MSBuild's ClangCL toolset reads from the environment. #>
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][string]$Label, [string]$ClangCl = (Get-Command clang-cl.exe -ErrorAction Stop).Source)
+    $root = Split-Path (Split-Path $ClangCl -Parent) -Parent
+    $versions = @(Get-ChildItem -LiteralPath (Join-Path $root lib clang) -Directory -ErrorAction SilentlyContinue)
+    if ($versions.Count -ne 1) { throw "${Label}: $ClangCl needs one resource directory under $root\lib\clang, found $($versions.Count)" }
+    return @{ LLVMInstallDir = $root; LLVMToolsVersion = $versions[0].Name }
+}
+
+function Assert-LldLinkedModule {
+    <#
+    .SYNOPSIS
+        Throws when -BuildDir holds no module, or one carries MSVC's Rich header, which lld-link never writes.
+    #>
+    param([Parameter(Mandatory)][string]$BuildDir, [Parameter(Mandatory)][string]$Label, [string[]]$Include = @('*.pyd'))
+    $modules = @(Get-ChildItem -LiteralPath $BuildDir -Recurse -File -Include $Include -ErrorAction SilentlyContinue)
+    if ($modules.Count -eq 0) { throw "${Label}: no $($Include -join ', ') under $BuildDir to check the linker of" }
+    $msvc = @($modules | Where-Object { Test-PeRichHeader -Path $_.FullName } | ForEach-Object Name)
+    if ($msvc.Count) { throw "${Label}: MSVC's linker built $($msvc -join ', '), not lld-link" }
+    Write-Host "${Label}: $($modules.Count) modules under $BuildDir linked by lld-link"
+}
+
+<#
+.SYNOPSIS
+    Every .exe, .dll and .pyd under -Root, as a full path, except those under a -Skip tree.
+#>
+function Get-PeFileUnder {
+    param([Parameter(Mandatory)][string[]]$Root, [string[]]$Skip = @())
+    $sep = [System.IO.Path]::DirectorySeparatorChar
+    foreach ($r in $Root) {
+        Get-ChildItem -LiteralPath $r -Recurse -File -Force -Include '*.exe', '*.dll', '*.pyd' -ErrorAction SilentlyContinue | ForEach-Object {
+            $path = $_.FullName
+            if (-not @($Skip | Where-Object { $path.StartsWith("$_$sep", [StringComparison]::OrdinalIgnoreCase) }).Count) { $path }
+        }
+    }
+}
+
+function Get-PeSignatureOffset {
+    # e_lfanew once 'PE\0\0' and -Need bytes from it are in -Bytes; throws naming $Caller otherwise.
+    param([Parameter(Mandatory)][byte[]]$Bytes, [Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Caller, [int]$Need = 4)
+    if ($Bytes.Length -lt 0x40) { throw "${Caller}: $Path is too small to be a PE file" }
+    $peOff = [BitConverter]::ToUInt32($Bytes, 0x3C)
+    if ($peOff + $Need -gt $Bytes.Length -or [BitConverter]::ToUInt32($Bytes, $peOff) -ne 0x00004550) {
+        throw "${Caller}: $Path is not a PE file"
+    }
+    return $peOff
 }
 
 function Read-PeLayout {
     # The bytes, sections and data directories every PE directory reader needs; throws on a non-PE, naming $Caller.
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Caller)
     $bytes = [System.IO.File]::ReadAllBytes($Path)
-    if ($bytes.Length -lt 0x40) { throw "${Caller}: $Path is too small to be a PE file" }
-    $peOff = [BitConverter]::ToUInt32($bytes, 0x3C)
-    if ($peOff + 24 -gt $bytes.Length -or [BitConverter]::ToUInt32($bytes, $peOff) -ne 0x00004550) {
-        throw "${Caller}: $Path is not a PE file"
-    }
+    $peOff = Get-PeSignatureOffset -Bytes $bytes -Path $Path -Caller $Caller -Need 24
     $numSections = [BitConverter]::ToUInt16($bytes, $peOff + 6)
     $optSize     = [BitConverter]::ToUInt16($bytes, $peOff + 20)
     $optOff      = $peOff + 24
@@ -740,6 +807,9 @@ Export-ModuleMember -Function @(
     'Test-BytePrefix',
     'Read-PeLayout',
     'Test-PeRichHeader',
+    'Assert-LldLinkedModule',
+    'Get-ClangClToolsetEnvironment',
+    'Get-PeFileUnder',
     'Get-PeImportNames',
     'Get-PeExportNames',
     'Get-OrtPluginEpExportGap',
