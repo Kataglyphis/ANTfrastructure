@@ -186,9 +186,9 @@ seen under GCC 16 with RVV on, and `-Wl,--allow-shlib-undefined`, which is unexp
 
 IREE requires a DCO sign-off on every commit.
 
-- 84. Removed in #919: PyTorch 2.15.0 names `torch/_C` from the target's SOABI. `torch-build-lib.sh`
+- 84. Removed in #922: PyTorch 2.15.0 names `torch/_C` from the target's SOABI. `torch-build-lib.sh`
   now fails a wheel without its tagged `_C` instead of injecting one.
-- 85. `setup.py` no longer drops `CMAKE_ARGS`, so #919 moved the host protoc there. The Python include
+- 85. `setup.py` no longer drops `CMAKE_ARGS`, so #922 moved the host protoc there. The Python include
   and library stay in the shared toolchain file, which IREE reads too. Without them torch still turns
   `BUILD_PYTHON` off with only a warning, so both torch passes fail on `BUILD_PYTHON:BOOL=OFF`.
 - 86. `iree-wheelhouse.sh` stops IREE's `setup.py` from forcing abi3 on Python 3.12 and later.

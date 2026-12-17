@@ -28,7 +28,7 @@ Pin: `OPENCV_VERSION`. Repos: <https://github.com/opencv/opencv>,
 | gapi `/DELAYLOAD` for dxcore and DirectML | `P/opencv/cmake-hooks/POST_CREATE_MODULE_LIBRARY_opencv_gapi.cmake` | local | keep local (Server Core) |
 | pkg-config on Windows for the chain FFmpeg | `P/opencv/pkgconfig-shim.cmake` | local, opt-in | file issue: OpenCV runs pkg-config only on UNIX |
 | ORT header tree staged; dnn's ORT download blocked | same script, :478-510 | local | keep local (one ORT) |
-| `BUILD_opencv_dnn_superres=OFF` | same script, :145 | removed in #919 | file issue on opencv_contrib: it still uses `ENGINE_CLASSIC` |
+| `BUILD_opencv_dnn_superres=OFF` | same script, :145 | removed in #922 | file issue on opencv_contrib: it still uses `ENGINE_CLASSIC` |
 | contrib: software popcount on `_M_ARM64` | `P/opencv_contrib/002-arm64-cudafilters-popcount.patch` | not filed; `5.x` still calls `_mm_popcnt_u64` | draft PR |
 | contrib: `_mm_setr_epi64x` only for real MSVC | `P/opencv_contrib/003-gapi-fluid-clangcl-setr-epi64x.patch` | not filed | draft PR |
 

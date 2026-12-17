@@ -122,8 +122,8 @@ The project pages' Verification tables use these verdicts.
 | 82 | LiteRT | C API copy, policy minimum, clang waiver | build scripts | unchecked | B | capture |
 | 83 | vvdec | `-Wno-error`s, `--allow-shlib-undefined` | `install-vvdec.sh` | unchecked | B | capture |
 | 14 | torchvision | build against a staged torch | `001` | — | B | feature issue, not the diff |
-| 84 | PyTorch | cross wheel drops `torch/_C` | `torch-build-lib.sh` | removed, #919 | ✔ | none |
-| 85 | PyTorch | `setup.py` drops `CMAKE_ARGS` | toolchain file | removed, #919 | ✔ | none |
+| 84 | PyTorch | cross wheel drops `torch/_C` | `torch-build-lib.sh` | removed, #922 | ✔ | none |
+| 85 | PyTorch | `setup.py` drops `CMAKE_ARGS` | toolchain file | removed, #922 | ✔ | none |
 | 86 | IREE | abi3 forced on 3.12 and up | sed | open | A | PR honouring the option |
 | 87 | IREE | libbacktrace target order | configure twice | unchecked | B | reproduce |
 | 88 | IREE | bare `python3` genrules | none on Linux | open | A | post the draft |
