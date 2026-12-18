@@ -1,0 +1,18 @@
+[
+ {
+  "id": "version-snapshot.shell-fallback-versions-only",
+  "target": "docs/scripts/shell_fallbacks.py",
+  "find": "        if not pin or not _VERSIONISH.fullmatch(literal):",
+  "replace": "        if not pin:",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "a switch such as GENAI_ALLOW_RISCV64:-false is a behavior default; rewriting it to the pin changes what a build does"
+ },
+ {
+  "id": "version-snapshot.shell-fallback-detects-drift",
+  "target": "docs/scripts/shell_fallbacks.py",
+  "find": "        if literal == want:",
+  "replace": "        if True:",
+  "test": "bash linux/scripts/tests/test-version-snapshot.sh",
+  "why": "a fallback that differs from the pin is the drift this sub-check exists to report"
+ }
+]

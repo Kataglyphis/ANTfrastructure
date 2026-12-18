@@ -315,16 +315,14 @@ Invoke-SmokeSection01
 
 function Get-SmokePinnedToolVersion {
     param(
-        [string]$Tool, [string]$VersionKey, [string]$Fallback,
-        [string]$CheckName, [string]$Failure, [scriptblock]$ReadBanner,
-        [switch]$RequirePin
+        [string]$Tool, [string]$VersionKey,
+        [string]$CheckName, [string]$Failure, [scriptblock]$ReadBanner
     )
     Assert-CommandExists $Tool
-    $pin = Get-ExpectedVersion $VersionKey $Fallback
-    if ($RequirePin) {
-        Assert-Test -Name "$VersionKey is pinned (image ENV or versions.env)" -Condition { $pin -match '^\d+\.\d+' }.GetNewClosure() `
-            -FailMessage "$VersionKey is '$pin' -- neither the image ENV nor versions.env names the pin"
-    }
+    # No literal fallback: grading against an old version would pass an image that never got the pin.
+    $pin = Get-ExpectedVersion $VersionKey ''
+    Assert-Test -Name "$VersionKey is pinned (image ENV or versions.env)" -Condition { $pin -match '^\d+\.\d+' }.GetNewClosure() `
+        -FailMessage "$VersionKey is '$pin' -- neither the image ENV nor versions.env names the pin"
     # Select-Object avoids padding a one-part version with a null component.
     $majorMinor = ($pin -split '\.' | Select-Object -First 2) -join '.'
     Assert-SmokeBannerMatch -Name ($CheckName -f $majorMinor) -ReadBanner $ReadBanner `
@@ -334,8 +332,7 @@ function Get-SmokePinnedToolVersion {
 }
 
 function Get-PythonSmokeContext {
-# No fallback version: grading against an old literal would pass an image that never got the pin.
-$version = Get-SmokePinnedToolVersion -Tool python -VersionKey PYTHON_VERSION -Fallback '' -RequirePin `
+$version = Get-SmokePinnedToolVersion -Tool python -VersionKey PYTHON_VERSION `
     -CheckName 'Python is {0}.x' -Failure 'Python version is not {0}.x' -ReadBanner { & python --version 2>&1 }
 $pyExpected = $version.Pin
 $pyMajorMinor = $version.MajorMinor
@@ -624,7 +621,7 @@ int main() { std::printf("cudnn %zu\n", (size_t)cudnnGetVersion()); return 0; }
 }
 
 function Assert-CudaSmokePrerequisites {
-    $null = Get-SmokePinnedToolVersion -Tool nvcc -VersionKey CUDA_VERSION -Fallback '13.4.2' `
+    $null = Get-SmokePinnedToolVersion -Tool nvcc -VersionKey CUDA_VERSION `
         -CheckName 'nvcc version is {0}.x' -Failure 'nvcc version is not {0}.x' -ReadBanner { & nvcc --version 2>&1 | Out-String }
 
     Assert-EnvVarSet -Name 'CUDA_ROOT'

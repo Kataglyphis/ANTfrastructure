@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sync_versions.py --check ORs nine sub-checks, so each gets its own fixture; see docs/gate-history.md#the-two-that-stay-frozen-with-better-reasons
+# sync_versions.py --check ORs ten sub-checks, so each gets its own fixture; see docs/gate-history.md#the-two-that-stay-frozen-with-better-reasons
 set -u
 # test-scope: tree
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -90,6 +90,7 @@ for _line in "Generated version snapshot is up to date." \
              "Dockerfile ARG defaults match versions.env." \
              "Windows build-script -DefaultValue pins match versions.env." \
              "ORT source pins match the pin files." \
+             "Shell version fallbacks match versions.env." \
              "Doc version literals match versions.env pins." \
              "Consumer pins match versions.env:"; do
   t_assert_contains "${_ok_out}" "${_line}" "a sub-check that prints nothing green cannot be reddened on purpose"
@@ -169,12 +170,33 @@ _red "ORT source pins differ from the pin files:" "${_PINS}" \
   's#|\(https://github.com/Kataglyphis/onnxruntime-genai.git\) \(https://github.com/Liquid4All/onnxruntime-genai.git\)$#|\2 \1#'
 _red "ORT source pins differ from the pin files:" "${_PINS}" 's#https://github.com/Kataglyphis/onnxruntime-extensions.git ##'
 
+# _repaired <path> <sed expr> [extra path]... -> a farm whose <path> took the edit and then sync_versions.py --write.
+_repaired() {
+  local rel="$1" expr="$2" root
+  shift 2
+  root="$(_farm "${rel}" "$@")"
+  sed -i -e "${expr}" "${root}/${rel}"
+  python3 "${root}/docs/scripts/sync_versions.py" --write >/dev/null 2>&1
+  printf '%s' "${root}"
+}
+
 t_case "write_source_pins — puts the tool-pins.env mirror first and keeps every fork"
-_e="$(_farm "${_PINS}")"
-sed -i -e 's#https://github.com/Kataglyphis/onnxruntime.git ##' "${_e}/${_PINS}"
-python3 "${_e}/docs/scripts/sync_versions.py" --write >/dev/null 2>&1
+_e="$(_repaired "${_PINS}" 's#https://github.com/Kataglyphis/onnxruntime.git ##')"
 t_assert_eq "$(sed -n '/^onnxruntime|/p' "${REPO}/${_PINS}")" "$(sed -n '/^onnxruntime|/p' "${_e}/${_PINS}")" \
   "--write restores the mirror in front of ROCm and Intel, not after them"
+
+t_case "check_shell_fallbacks — a \${KEY:-version} fallback drifting from versions.env"
+# GCC_VERSION's fallback sat in 28 scripts with nothing to rewrite it at a bump.
+_SHF=linux/scripts/06-packaging/validate-compilers.sh
+_red "Shell version fallbacks differ from versions.env:" "${_SHF}" '0,/GCC_VERSION:-[0-9.]*/s//GCC_VERSION:-0.0.0/'
+
+t_case "write_shell_fallbacks — repairs a version fallback and leaves a switch alone"
+_f="$(_repaired "${_SHF}" '0,/GCC_VERSION:-[0-9.]*/s//GCC_VERSION:-0.0.0/' linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh)"
+t_assert_contains "$(cat "${_f}/${_SHF}")" "GCC_VERSION:-$(sed -n 's/^GCC_VERSION=//p' "${REPO}/linux/scripts/01-core/versions.env")}" "the stale fallback takes the pin"
+t_assert_no_grep "${_f}/${_SHF}" "GCC_VERSION:-0\.0\.0" "and keeps no stale copy"
+t_assert_contains "$(cat "${_f}/linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh")" "GENAI_ALLOW_RISCV64:-false}" \
+  "a switch's fallback is a behavior default, not a pin"
+t_assert_eq "0" "$(t_rc _check "${_f}")" "the repaired farm is green"
 
 t_case "check_source_pins — a missing row fails rather than passing over nothing"
 _red "has 0 rows named onnxruntime, not one" "${_PINS}" '/^onnxruntime|/d'

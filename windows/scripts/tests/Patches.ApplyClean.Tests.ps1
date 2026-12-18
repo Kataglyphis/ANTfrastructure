@@ -8,7 +8,7 @@ Import-Module (Join-Path $PSScriptRoot 'WindowsHarness.GitFixtures.psm1') -Error
 Import-Module (Join-Path $PSScriptRoot 'WindowsOrt.SourceFixture.psm1') -ErrorAction Stop
 
 $source = 'windows/scripts/tests/Test-PatchesApplyClean.ps1'
-. (Get-ScriptFunctionDefinition -ScriptPath $source -FunctionName Get-PatchRefs, Get-PatchRepoMap, Get-PatchTargetPaths, Get-PatchCheckout, Get-OrtPatchCheckout, Get-PatchClone, Get-PatchApplyStatus, Get-StaticPatchResult, Resolve-GnuPatchExe, Test-UpstreamGone, Get-PatchDriftExitCode)
+. (Get-ScriptFunctionDefinition -ScriptPath $source -FunctionName Get-PatchRefs, Get-UnpinnedPatchRef, Get-PatchRepoMap, Get-PatchTargetPaths, Get-PatchCheckout, Get-OrtPatchCheckout, Get-PatchClone, Get-PatchApplyStatus, Get-StaticPatchResult, Resolve-GnuPatchExe, Test-UpstreamGone, Get-PatchDriftExitCode)
 
 function Invoke-OrtPatchFixtureClone {
     param($Fixture)
@@ -69,6 +69,9 @@ Describe 'Patch drift gate accounting' {
         Assert-TestAstCommand -Command $refs -Text 'Get-PatchRefs -FileVersions $fileVersions -Versions $Versions' -Unconditional
         Assert-TestAstCommand -Command $map -Text 'Get-PatchRepoMap -Refs $defaultRefs' -Unconditional
         Assert-TestAstOrder -Before $refs[0] -After $map[0]
+        $unpinned = @(Get-TestAstCommands -Ast $ast -Name Get-UnpinnedPatchRef)
+        Assert-TestAstCommand -Command $unpinned -Text 'Get-UnpinnedPatchRef -Refs $defaultRefs' -Unconditional
+        Assert-TestAstOrder -Before $unpinned[0] -After $map[0]
     }
 
     $identityExercise = {
@@ -216,6 +219,23 @@ Describe 'Verified sparse ONNX patch sources' {
         $pins = ConvertFrom-VersionsEnv -Path (Join-Path (Get-RepoRoot) 'linux/scripts/01-core/tool-pins.env')
         $map = Get-PatchRepoMap -Refs (Get-PatchRefs -FileVersions $pins)
         Assert-Match '^https://github\.com/Kataglyphis/onnxruntime\.git$' @($map.onnxruntime.FallbackUrl)[0] 'the pinned mirror is the first fallback'
+    }
+
+    It 'holds no version of its own, so a bump cannot leave a stale fallback behind' {
+        $bare = Get-PatchRefs
+        Assert-Equal 0 @($bare.Values | Where-Object { $_ }).Count 'every ref is empty until the pin files fill it'
+        $unpinned = @(Get-UnpinnedPatchRef -Refs (Get-PatchRefs -FileVersions @{ PYTORCH_VERSION = 'v1' }))
+        Assert-True ('FFMPEG' -in $unpinned) 'a ref the pin files leave empty is named'
+        Assert-False ('PYTORCH' -in $unpinned) 'a pinned ref is not'
+        Assert-False ('ONNXRUNTIME_MIRROR' -in $unpinned) 'the optional ORT mirror may stay empty'
+    }
+
+    It 'finds every ref it needs in versions.env and tool-pins.env' {
+        $core = Join-Path (Get-RepoRoot) 'linux/scripts/01-core'
+        $pins = ConvertFrom-VersionsEnv -Path (Join-Path $core 'versions.env')
+        $tools = ConvertFrom-VersionsEnv -Path (Join-Path $core 'tool-pins.env')
+        foreach ($k in $tools.Keys) { $pins[$k] = $tools[$k] }
+        Assert-Equal '' ((Get-UnpinnedPatchRef -Refs (Get-PatchRefs -FileVersions $pins)) -join ', ') 'no ref falls through to empty'
     }
 
     It 'tries every fallback in order until one serves the pinned commit' {
