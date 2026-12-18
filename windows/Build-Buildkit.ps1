@@ -79,7 +79,7 @@ param(
     [ValidatePattern('^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)?$')][string]$BuildDate = '',
     # Skips the disk and shim preflight gates; deliberate exceptions only.
     [switch]$SkipHostChecks,
-    # Bypasses only the RDNA4 gate, leaving the disk and shim gates armed.
+    # Bypasses only the RDNA4 driver-floor gate, leaving the disk and shim gates armed.
     [switch]$SkipRdna4Gate,
     # Bypasses the step-log-env gate once; the 2MiB clip stays, so restore it via Install-NewHost.ps1.
     [switch]$SkipStepLogGate,
@@ -451,7 +451,7 @@ Assert-DiskHeadroom -Drive @($repoRoot) -MinFreeGb $MinFreeGb -Force:$SkipHostCh
 Assert-ShimPatch -Force:$SkipHostChecks
 # The 2MiB step-log clip hides verdicts.
 Assert-BuildkitdStepLogEnv -Force:($SkipHostChecks -or $SkipStepLogGate)
-Assert-NoActiveRdna4Gpu -Force:($SkipHostChecks -or $SkipRdna4Gate)
+Assert-Rdna4DriverFloor -Force:($SkipHostChecks -or $SkipRdna4Gate)
 
 # Tags: pre-fork stages stay unsuffixed (a suffix would fork the most expensive layers), final tags spell their arch.
 $script:NoSuffixTags = @('windows-base', 'windows-sdk', 'windows-tensorrt-sdk', 'windows-toolchain', 'winamd64', 'winarm64',

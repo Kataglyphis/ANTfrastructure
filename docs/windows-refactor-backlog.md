@@ -453,10 +453,9 @@ this repo's former cp314 pin).
   `Status OK`) it is red on both lanes with the known signature —
   `ActivateLayer 0x20` on the COPY commit, `failed to kill process on cancel` on
   the heavy RUN — which is the documented RDNA4 host behaviour, not evidence
-  about the prune. Run it inside the build window after
-  `Set-Rdna4Gpu.ps1 -Disable` (the chain's `Assert-NoActiveRdna4Gpu` preflight
-  requires that anyway); a green heavy probe with the dGPU enabled is the only
-  thing that would justify `-SkipRdna4Gate`.
+  about the prune. That red came from the pre-26.11.2 AMD driver; re-run it on
+  Adrenalin 26.11.2 or newer with the GPU enabled, the state the chain's
+  `Assert-Rdna4DriverFloor` preflight requires.
   (3) **CLOSED.** The at-scale hit rate was measured twice on real media builds:
   the 2026-08-18 base ride (100.00 % CUDA/PTX/CUBIN, 207/816 hits) and the
   2026-08-19 opencv run (99.97 % overall; opencv stage ~13 → ~4.3 min).

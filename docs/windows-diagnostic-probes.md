@@ -51,7 +51,7 @@ Counts compiler warnings in a build log grouped by diagnostic family; `-Baseline
 known upstream floods against their pre-suppression counts with a verdict per family. Run it after a
 chain to PROVE the targeted `-Wno-` flags (OpenCV/ONNX/TVM) and IREE's
 `_SILENCE_NONFLOATING_COMPLEX_DEPRECATION_WARNING` still earn their place: 16 % of one chain log was
-upstream warnings, and buildkitd clips a RUN step at 2 MiB, then deadlocks it.
+upstream warnings, and a buildkitd without the C2 setting drops a RUN step's log past 2 MiB.
 The baseline renderer is separate from the streaming count; it still folds
 `-Wdeprecated-copy-with-user-provided-copy` into the deprecated-copy flood.
 
@@ -81,13 +81,6 @@ separate step so a fake debugger fixture checks thread binding and the no-silo r
 starting a container. Its stack capture shares the debugger transport with the silo-process
 diagnostic; the fixture checks the exact command and saved-log path. See [the LSM failure mode](failure-modes.md) for why the first service
 process wait is misleading.
-
-## `Test-Rdna4LayerLock.ps1`
-
-RDNA4 layer-lock A/B (ELEVATED): probes RUN-layer finalize with the dGPU enabled, then disabled
-(auto re-enables in a finally). Verdicts: GONE / PRESENT / INCONCLUSIVE. **Re-run after every
-Adrenalin or Windows update**: a GONE verdict is the signal to retire the toggle workflow +
-`Assert-NoActiveRdna4Gpu` gate (docker/for-win#14977 tracked upstream).
 
 ## `Test-CudaCache.ps1`
 

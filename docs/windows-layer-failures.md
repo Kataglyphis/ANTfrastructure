@@ -11,9 +11,9 @@ Part of [Failure modes](failure-modes.md): the layer-store errors.
 
 **Symptom.** Windows-container layer commit/finalize dies `hcsshim::ActivateLayer 0x20` on an **AMD Radeon host** (buildkit `failed to import/reimport snapshot`, on ANY layer writing into an existing parent dir; docker-classic legacy dies `mkdir \\?\Volume{<GUID>}\C:.` invalid dir name) — BOTH lanes, process AND Hyper-V isolation
 
-**Cause.** **RESOLVED: an ENABLED AMD RDNA4 dGPU (RX 9xxx + Adrenalin) locks freshly-written container layers** (upstream docker/for-win#14977, open; same-boot A/B-proven). Failed finalizes additionally WEDGE hcs state until a REBOOT (survives service bounces + vmcompute restart).
+**Cause.** An enabled AMD RDNA4 GPU (RX 9xxx, AI PRO R9700) on an AMD driver older than Adrenalin 26.11.2 locks freshly written container layers (docker/for-win#14977, closed as fixed in 26.11.2). Failed finalizes also WEDGE hcs state until a REBOOT (survives service bounces + vmcompute restart). On Adrenalin 26.20 with the GPU enabled, process-isolated `docker run` and BuildKit RUN steps pass.
 
-**Fix.** Probe with `Test-BuildCopy.ps1 -Heavy` (only a `-Heavy`-green verdict counts), then build inside the `Set-Rdna4Gpu.ps1 -Disable` window — `Build-Buildkit.ps1` enforces that via `Assert-NoActiveRdna4Gpu`. **After ANY red finalize, reboot before testing anything else**: a wedged host falsifies every later experiment. Full A/B history and the superseded verdict: [`windows-build-lanes.md`](windows-build-lanes.md#rdna4-dgpu-layer-lock-ab-history-and-diagnostics).
+**Fix.** Update the AMD driver to Adrenalin 26.11.2 or newer and keep the GPU enabled. `Build-Buildkit.ps1` refuses to start while an enabled RDNA4 GPU runs an older driver (`Assert-Rdna4DriverFloor`). The gate reads Adrenalin's release from `CNVersion` under `HKLM:\SOFTWARE\AMD\CN`, not the display device's 32.0.x driver package version, which is a different numbering. A missing `CNVersion`, as a driver without Adrenalin may leave, also refuses: prove the host with `Test-BuildCopy.ps1 -Heavy`, then pass `-SkipRdna4Gate`, which skips only this gate. The gate does not cover a GPU name outside its RDNA4 pattern, nor a later driver that brings the defect back. **After ANY red finalize, reboot before testing anything else**: a wedged host falsifies every later experiment. The A/B history: [`windows-build-lanes.md`](windows-build-lanes.md#rdna4-dgpu-layer-lock-ab-history-and-diagnostics).
 
 ## `ExportLayer 0x3`, spawn flakes, `ExportLayer 0x70` — disk exhaustion in costume
 
@@ -37,7 +37,7 @@ Part of [Failure modes](failure-modes.md): the layer-store errors.
 
 **Cause.** Windows Defender scanning new layer files + containerd snapshot contention
 
-**Fix.** Rule out the two other `0x20` entries first: an enabled RDNA4 GPU ([on an AMD Radeon host](#hcsshimactivatelayer-0x20-on-an-amd-radeon-host)) and `--isolation process` on a `docker build` ([on commit](#activatelayer-0x20-file-used-by-another-process-on-commit)). Then exclude the container stores from Windows Defender: `windows\scripts\host\Sync-DefenderExclusions.ps1` (elevated) applies the full set, `C:\ProgramData\containerd` and `C:\ProgramData\nerdctl` among them.
+**Fix.** Rule out the two other `0x20` entries first: an enabled RDNA4 GPU on an AMD driver older than 26.11.2 ([on an AMD Radeon host](#hcsshimactivatelayer-0x20-on-an-amd-radeon-host)) and `--isolation process` on a `docker build` ([on commit](#activatelayer-0x20-file-used-by-another-process-on-commit)). Then exclude the container stores from Windows Defender: `windows\scripts\host\Sync-DefenderExclusions.ps1` (elevated) applies the full set, `C:\ProgramData\containerd` and `C:\ProgramData\nerdctl` among them.
 
 ## A freshly committed layer cannot be bound for seconds
 

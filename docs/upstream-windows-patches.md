@@ -77,7 +77,6 @@ Upstream already has these fixes. Each goes when its pin moves past the fix:
 - onnx 1.23, through the next ORT bump: the `ScopedHandle` rewrite.
 - Slang: the binary `Invariant` edit, once a release carries `[vk::invariant]`.
 - LiteRT-LM: the Highway pin rewrite, once its WORKSPACE names Highway 1.4.0.
-- The RDNA4 GPU gate, after the host's AMD driver update.
 - MIGraphX: the zero-pad patch, with the ROCm bump ([#5537](upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp)).
 
 ## Already filed
@@ -95,7 +94,7 @@ Upstream already has these fixes. Each goes when its pin moves past the fix:
 
 ## Before filing anything
 
-opencv#29788 reported a defect upstream had fixed weeks earlier, and it cost a maintainer a
+opencv#29788 reported a defect upstream had fixed weeks earlier. It cost a maintainer a
 triage cycle. Run these three checks before every submission:
 
 ```sh
