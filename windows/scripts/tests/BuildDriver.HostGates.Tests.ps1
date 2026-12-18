@@ -104,13 +104,39 @@ Describe 'Write-ShimPatchState / Get-ShimPatchStatePath' {
     }
 }
 
+Describe 'Assert-ShimPatch (host build)' {
+
+    It 'checks a host before the fixed build, and an unknown build, and passes the fixed build and later (mutation)' {
+        Assert-True (Test-ShimPatchRequired -HostBuild ([version]'10.0.26100.6725')) 'ltsc2025 still needs the patch'
+        Assert-True (Test-ShimPatchRequired -HostBuild ([version]'10.0.26300.10252')) 'one UBR short of the fix'
+        Assert-True (Test-ShimPatchRequired -HostBuild $null) 'an unknown build fails closed'
+        Assert-True (-not (Test-ShimPatchRequired -HostBuild ([version]'10.0.26300.10253'))) 'the measured build'
+        Assert-True (-not (Test-ShimPatchRequired -HostBuild ([version]'10.0.26400.1'))) 'a later build'
+    }
+
+    It 'lets a stock shim through on a fixed build, and still refuses it before (mutation)' {
+        Invoke-ShimFilesFixture -Body { param($fixture, $gate)
+            Assert-ShimPatch @gate -HostBuild ([version]'10.0.26300.10253') -PatchedSize @(999999) -StockSize $fixture.Size
+            Assert-Throws -MessagePattern 'STOCK binary' -Body {
+                Assert-ShimPatch @gate -HostBuild ([version]'10.0.26100.6725') -PatchedSize @(999999) -StockSize $fixture.Size
+            }
+        }
+    }
+
+    It 'reads 10.0.<build>.<UBR> from the registry, and $null when it cannot (mutation)' {
+        Assert-Equal $null (Get-HostWindowsBuild -RegistryPath 'HKLM:\SOFTWARE\Kataglyphis\NoSuchKey')
+        $live = Get-HostWindowsBuild
+        Assert-Match '^10\.0\.\d+\.\d+$' "$live" 'this host reports its build'
+    }
+}
+
 Describe 'Assert-ShimPatch (hash gate)' {
 
     It 'passes when the live binary matches the recorded hash' {
         Invoke-ShimFilesFixture -Content 'patched-shim-bytes' -Body { param($fixture, $gate)
             Write-ShimPatchState @gate -Variant 'local-constant' | Out-Null
             # No -Force, no size in either table: the hash alone must satisfy it.
-            Assert-ShimPatch @gate
+            Assert-ShimPatch @gate -HostBuild '10.0.26100.6725'
         }
     }
 
@@ -118,7 +144,7 @@ Describe 'Assert-ShimPatch (hash gate)' {
         # Simulate a Stevedore update overwriting the patched shim.
         Invoke-ShimFilesFixture -Content 'patched-shim-bytes' -Recorded -Replacement 'something-else-entirely' -Body { param($fixture, $gate)
             Assert-Throws -MessagePattern 'CHANGED since the patch was deployed' -Body {
-                Assert-ShimPatch @gate
+                Assert-ShimPatch @gate -HostBuild '10.0.26100.6725'
             }
         }
     }
@@ -128,14 +154,14 @@ Describe 'Assert-ShimPatch (hash gate)' {
         Invoke-ShimFilesFixture -Content 'patched' -StockContent 'stock' -Recorded -Body { param($fixture, $gate)
             Copy-Item $fixture.Stock $fixture.Shim -Force
             Assert-Throws -MessagePattern 'REVERTED TO THE STOCK BINARY' -Body {
-                Assert-ShimPatch @gate
+                Assert-ShimPatch @gate -HostBuild '10.0.26100.6725'
             }
         }
     }
 
     It '-Force downgrades a hash mismatch to a warning' {
         Invoke-ShimFilesFixture -Content 'patched' -Recorded -Replacement 'other' -Body { param($fixture, $gate)
-            Assert-ShimPatch @gate -Force -WarningAction SilentlyContinue
+            Assert-ShimPatch @gate -HostBuild '10.0.26100.6725' -Force -WarningAction SilentlyContinue
         }
     }
 
@@ -145,7 +171,7 @@ Describe 'Assert-ShimPatch (hash gate)' {
             $other = Join-Path $fixture.Directory 'elsewhere.exe'
             Write-ShimPatchState -ShimPath $other -StatePath $fixture.StatePath | Out-Null
             # Falls back to size: declare this file's size as patched -> passes.
-            Assert-ShimPatch @gate -PatchedSize $fixture.Size -WarningAction SilentlyContinue
+            Assert-ShimPatch @gate -HostBuild '10.0.26100.6725' -PatchedSize $fixture.Size -WarningAction SilentlyContinue
         }
     }
 }
@@ -154,7 +180,7 @@ Describe 'Assert-ShimPatch (size fallback, no recorded hash)' {
 
     It 'accepts a known patched size and asks to record the hash' {
         Invoke-ShimFilesFixture -Body { param($fixture, $gate)
-            Assert-ShimPatch @gate -PatchedSize $fixture.Size -WarningAction SilentlyContinue
+            Assert-ShimPatch @gate -HostBuild '10.0.26100.6725' -PatchedSize $fixture.Size -WarningAction SilentlyContinue
         }
     }
 
@@ -162,14 +188,14 @@ Describe 'Assert-ShimPatch (size fallback, no recorded hash)' {
         Invoke-ShimFilesFixture -Body { param($fixture, $gate)
             # The patched sentinel must not match the fixture's 1-byte size, or the stock check never runs.
             Assert-Throws -MessagePattern 'STOCK binary' -Body {
-                Assert-ShimPatch @gate -PatchedSize @(999999) -StockSize $fixture.Size
+                Assert-ShimPatch @gate -HostBuild '10.0.26100.6725' -PatchedSize @(999999) -StockSize $fixture.Size
             }
         }
     }
 
     It 'warns (never throws) on an unrecognised size' {
         Invoke-ShimFilesFixture -Body { param($fixture, $gate)
-            Assert-ShimPatch @gate -PatchedSize @(999999) -StockSize @(999998) -WarningAction SilentlyContinue
+            Assert-ShimPatch @gate -HostBuild '10.0.26100.6725' -PatchedSize @(999999) -StockSize @(999998) -WarningAction SilentlyContinue
         }
     }
 
@@ -177,21 +203,21 @@ Describe 'Assert-ShimPatch (size fallback, no recorded hash)' {
         Invoke-InTestDir { param($dir)
             Assert-Throws -MessagePattern 'shim not found' -Body {
                 # -AlternateRoot @(): a build host has a real shim the fallback probe would find.
-                Assert-ShimPatch -ShimPath (Join-Path $dir 'missing.exe') -AlternateRoot @() -WarningAction SilentlyContinue
+                Assert-ShimPatch -HostBuild '10.0.26100.6725' -ShimPath (Join-Path $dir 'missing.exe') -AlternateRoot @() -WarningAction SilentlyContinue
             }
         }
     }
 
     It 'skips with a warning when no shim is installed and -Force is passed' {
         Invoke-InTestDir { param($dir)
-            Assert-ShimPatch -ShimPath (Join-Path $dir 'missing.exe') -AlternateRoot @() -Force -WarningAction SilentlyContinue
+            Assert-ShimPatch -HostBuild '10.0.26100.6725' -ShimPath (Join-Path $dir 'missing.exe') -AlternateRoot @() -Force -WarningAction SilentlyContinue
         }
     }
 
     It 'falls back to the size check when the state file is corrupt' {
         Invoke-ShimFilesFixture -Content 'x' -Body { param($fixture, $gate)
             Set-Content -Path $fixture.StatePath -Value 'not json at all {{{' -NoNewline
-            Assert-ShimPatch @gate -PatchedSize $fixture.Size -WarningAction SilentlyContinue
+            Assert-ShimPatch @gate -HostBuild '10.0.26100.6725' -PatchedSize $fixture.Size -WarningAction SilentlyContinue
         }
     }
 }

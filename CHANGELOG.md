@@ -24,6 +24,12 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — From Windows build 26300.10253 the stock runhcs shim passes the gate
+
+- On Windows 11 build 26300.10253 with the stock shim (23,279,616 bytes), the media-core stages ran as `diag-` canaries from current develop: ONNX, FFmpeg, and OpenCV 3 times with `-NoCacheStage opencv` (about 1,415 objects compiled each). All five exported and unpacked with no `ExportLayer 0x3`; OpenCV's export took 12–15 s, where the 2026-08 teardown took 117 s.
+- `Assert-ShimPatch` returns early from that build on, read as `10.0.<CurrentBuildNumber>.<UBR>` by the new `Get-HostWindowsBuild`. `Test-ShimPatchRequired` fails closed: an older or unreadable build still needs the patched shim. `Test-HostSetup.ps1` passes the stock shim and the missing teardown env var there, and `Install-NewHost.ps1` skips the shim step unless `-ShimPath` is given. `Publish-ShimPatch.ps1` and the hcsshim#2855 recipe stay for older hosts.
+- `BuildDriver.HostGates.Tests.ps1` gains three cases. Its existing shim cases now pass a pre-fix build. Three mutants are each caught: `-lt` becoming `-le`, the early return dropped, and an unknown build passing.
+
 ## 2026-12-18 — The test-impact summary names the tier that runs
 
 - `run-tests.sh` passes `RUN_TESTS_TIER` to `test_impact.py select`. A unit-only pre-push run used to print `tier all`; it now prints `tier unit` and names the suites it leaves to the nightly integration job ([selector](docs/test-tiers.md#how-the-selector-picks)).

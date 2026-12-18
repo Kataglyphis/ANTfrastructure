@@ -189,6 +189,12 @@ function Test-RecordedShimLive {
 
 function Invoke-StepShim {
     if ($SkipShim) { Write-HostMaintenanceMessage 'shim       : skipped (-SkipShim)'; return }
+    Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsBuildDriver.Common.psm1') -Force
+    $hostBuild = Get-HostWindowsBuild
+    if (-not $ShimPath -and -not (Test-ShimPatchRequired -HostBuild $hostBuild)) {
+        Write-HostMaintenanceMessage "shim       : not needed on build $hostBuild (the stock shim tears heavy layers down cleanly)"
+        return
+    }
 
     $shimExe = "$env:ProgramFiles\Stevedore\bin\containerd-shim-runhcs-v1.exe"
     $installedSize = if (Test-Path $shimExe) { (Get-Item $shimExe).Length } else { 0 }

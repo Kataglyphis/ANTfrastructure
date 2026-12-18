@@ -611,9 +611,29 @@ function Assert-ShimSizeVerdict {
         "and no deployed hash is recorded on this host. $record $advice")
 }
 
+# The first host build whose stock shim tore down OpenCV's layer cleanly, 3 of 3 with no cache (2026-12-18).
+$script:StockShimTeardownFixedBuild = [version]'10.0.26300.10253'
+
+function Get-HostWindowsBuild {
+    # 10.0.<build>.<UBR>, or $null when the registry does not say.
+    param([string]$RegistryPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion')
+    $cv = Get-ItemProperty -LiteralPath $RegistryPath -ErrorAction SilentlyContinue
+    if (-not $cv) { return $null }
+    try { return [version]('10.0.{0}.{1}' -f $cv.CurrentBuildNumber, $cv.UBR) } catch { return $null }
+}
+
+function Test-ShimPatchRequired {
+    # Fails closed: an unknown build still needs the patched shim.
+    param($HostBuild)
+    if ($null -eq $HostBuild) { return $true }
+    return ([version]$HostBuild -lt $script:StockShimTeardownFixedBuild)
+}
+
 function Assert-ShimPatch {
     # Works around microsoft/hcsshim#2855, whose patch every Stevedore update reverts: hash first, size heuristic as fallback.
+    # From $StockShimTeardownFixedBuild on, the stock shim passes: docs/windows-host-setup.md § R1.
     param(
+        $HostBuild = (Get-HostWindowsBuild),
         [string]$ShimPath = "$env:ProgramFiles\Stevedore\bin\containerd-shim-runhcs-v1.exe",
         # Sizes measured on the reference host; extend as hcsshim moves.
         [long[]]$PatchedSize = @(25332736, 25329664),
@@ -626,6 +646,10 @@ function Assert-ShimPatch {
         ),
         [switch]$Force
     )
+    if (-not (Test-ShimPatchRequired -HostBuild $HostBuild)) {
+        Write-Host "runhcs shim: not checked on build $HostBuild, whose stock shim tears heavy layers down cleanly" -ForegroundColor DarkGray
+        return
+    }
     # Defined BEFORE the not-found branch below, which quotes it in its throw.
     $advice = 'Re-install it before building: pwsh -File windows\scripts\host\Publish-ShimPatch.ps1 ' +
         '-ShimPath <your build> (and -ServiceEnvironment for an upstream-patch build, which needs ' +
@@ -906,7 +930,7 @@ Export-ModuleMember -Function Initialize-BuildDriverContext, Write-DriverRecord,
     Get-VersionTableValue, Get-MediaBranchVersionArg, Get-MediaMergeVersionArg,
     Get-WindowsVersionsEnvLine, Get-WindowsVersionsEnvCorpus, Write-WindowsVersionsEnv,
     Get-BuildVcsRef, Resolve-GitRefCommit, Resolve-TorchAppRef, Assert-SccacheEndpoint, Get-MediaMemoryBudget,
-    Assert-DiskHeadroom, Assert-ShimPatch,
+    Assert-DiskHeadroom, Assert-ShimPatch, Get-HostWindowsBuild, Test-ShimPatchRequired,
     Get-ShimPatchStatePath, Write-ShimPatchState,
     Get-StageDiskFloorGb, Assert-StageDiskHeadroom, Assert-Rdna4DriverFloor,
     Get-Rdna4HazardDevice, Get-AmdAdrenalinVersionText, ConvertTo-AdrenalinVersion, Assert-BuildkitdStepLogEnv,

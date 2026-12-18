@@ -1,5 +1,9 @@
 # Upstream submission: configurable hcsshim teardown timeouts
 
+> **Not needed from Windows build 26300.10253 (2026-12-18).** The stock shim tore OpenCV's
+> layer down cleanly 3 of 3 there, so the gate accepts it (`Test-ShimPatchRequired`).
+> The recipe below stays for older hosts.
+
 > **FILED 2026-08-06 as a DRAFT:**
 > [microsoft/hcsshim#2855](https://github.com/microsoft/hcsshim/pull/2855)
 > from `Kataglyphis/hcsshim:feature/configurable-teardown-timeout`.
