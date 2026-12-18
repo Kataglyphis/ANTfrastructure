@@ -79,6 +79,12 @@ build-script hygiene. Item 4 is ours: our "native" builds are not native, so kee
 maintainers say they do not support CMake pip builds
 ([#5062](https://github.com/google-ai-edge/LiteRT/issues/5062)).
 
+`002-tensorflow-headers-pybind11-lib.patch` adds `pybind11_lib.h` to the header list in
+`Findtensorflow_headers.cmake`. Since v2.5.0 the CMake build fetches single TensorFlow headers,
+and the list lacks the one `interpreter_wrapper_pybind11.cc` includes. The Bazel shim,
+`third_party/tensorflow_shim.bzl`, fetches it at the same hash and asks to keep both lists in sync.
+Send it.
+
 ```
 pip build script still assumes the in-tree TensorFlow layout
 

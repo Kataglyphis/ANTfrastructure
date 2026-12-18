@@ -29,6 +29,12 @@
 - `ReclaimBuildStorage`'s leftovers step now also selects `local/kataglyphis:diag-*` images that no kept container uses, so canary and probe images go without an elevated `Clear-DiskSpace.ps1`. Lookalike tags in other repositories stay. `Stevedore.Delegation.Policy.Tests.ps1` covers it with six mutants.
 - An installed host picks this up after the one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`.
 
+## 2026-12-18 — The LiteRT 2.5 wheel finds `pybind11_lib.h` and compiles through sccache
+
+- The amd64 chain failed in `[litert 3/4]`: `interpreter_wrapper_pybind11.cc` includes `tensorflow/python/lib/core/pybind11_lib.h`, which LiteRT v2.5.0's CMake no longer fetches. v2.5.0 replaced its TensorFlow download with single hashed headers in `Findtensorflow_headers.cmake` and left this one out; the Bazel shim still fetches it. `patches/litert/002-tensorflow-headers-pybind11-lib.patch` adds it at the shim's TensorFlow v2.21.0 hash ([patch 13](docs/upstream-patches-media.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override), [failure](docs/linux-cross-failures.md#litert-wheel-tensorflowpythonlibcorepybind11_libh-file-not-found)).
+- The same wheel compiled through the image's real `/usr/bin/ccache` 4.12.3: its configure got no `CCACHE_BINARY` pin, so pthreadpool and XNNPACK forced the distro ccache. `litert-wheel.sh` now passes the pin and gates the wheel's `CMakeCache.txt` with `cmake_assert_compiler_cache_pin` ([the trap](docs/build-cache-tiers.md#a-subproject-that-forces-its-own-launcher)).
+- `test-litert-wheel-build.sh` covers the pin, the gate, the patch's apply site and its entry; mutants `lib.litert-wheel-cache-pin-dropped`, `lib.litert-wheel-cache-pin-unchecked`, `lib.litert-wheel-pybind11-patch-unapplied` and `lib.litert-patch-002-entry-dropped` prove it.
+
 ## 2026-12-18 — The test-impact summary names the tier that runs
 
 - `run-tests.sh` passes `RUN_TESTS_TIER` to `test_impact.py select`. A unit-only pre-push run used to print `tier all`; it now prints `tier unit` and names the suites it leaves to the nightly integration job ([selector](docs/test-tiers.md#how-the-selector-picks)).

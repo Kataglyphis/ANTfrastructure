@@ -242,19 +242,17 @@ autostart task checks it.
 
 **Cause.** `tools/cmake/modules/eigen.cmake` declares a single `GIT_REPOSITORY` (`gitlab.com/libeigen/eigen`), so a momentary gitlab outage is a total outage
 
-**Fix.** Already handled by `linux/scripts/03-media/build/litert/android/litert-eigen-fetch.sh`, sourced by both LiteRT build scripts. It sets two knobs of upstream's `OverridableFetchContent` and pins no commit of its own (the tag stays upstream's):
+**Fix.** `03-media/build/litert/android/litert-eigen-fetch.sh`, sourced by both LiteRT build scripts, sets two knobs of upstream's `OverridableFetchContent` and keeps upstream's tag:
 
-- `GIT_REPOSITORY_AND_TAG_TO_URL_eigen=ON` turns the clone into an archive download of the *same* pinned commit — how the C-API/wheel configure paths already fetch it;
+- `GIT_REPOSITORY_AND_TAG_TO_URL_eigen=ON` turns the clone into an archive download of the *same* commit;
 - `<content>_MATCH`/`_REPLACE` rewrite that archive URL. A `;` in the replacement makes it a cmake **list**, which `ExternalProject` downloads "in turn until one succeeds".
 
 The regex yields both URLs, mirror first, and keeps the SHA256 `eigen.cmake` declares. An unmatched URL is left as it is.
 
 ### `logging.sh: line NNN: action: unbound variable` instead of the real error
 
-**Symptom.** A build stage dies and the only diagnostic in the log is
-`.../01-core/logging.sh: line 119: action: unbound variable`. The command that
-actually failed is nowhere. Hit where it stood in for a
-parallel-GCC apt-lock failure.
+**Symptom.** A stage dies and the log's only diagnostic is
+`.../01-core/logging.sh: line 119: action: unbound variable`; the failed command is nowhere.
 
 **Cause.** `_install_trap` defined `on_err` as a nested function that read its
 action (`err` or `warn`) from the installer's `local action`, through **dynamic
@@ -265,9 +263,8 @@ never printed.
 
 **Fix.** `on_err` is a top-level function. `_install_trap` bakes the action into
 the trap string with `printf -v '%q'` at install time, while `LINENO` and
-`BASH_COMMAND` stay escaped and expand when the trap fires. Regression cover:
-`linux/scripts/tests/test-logging-err-trap.sh`. Inside a `set +e` window
-`install_err_trap` now exits 1.
+`BASH_COMMAND` stay escaped and expand when the trap fires
+(`test-logging-err-trap.sh`).
 
 ### A fault-injection test passes and proves nothing (`grep` is ugrep)
 
@@ -2090,6 +2087,14 @@ build the cache did not reach. `HAILO_NESTED_CACHE=off` is the pre-carry build. 
 **Cause.** Samsung's portal answers HTTP 403 for the pinned archive, and the helper called every failure a checksum mismatch.
 
 **Fix.** `LITERT_SAMSUNG_DISPATCH=0` skips the fetch; at 1 the message names the download or the checksum ([the switch](qnn-linux.md#the-samsung-exynos-dispatch-is-off)).
+
+### LiteRT wheel: `'tensorflow/python/lib/core/pybind11_lib.h' file not found`
+
+**Symptom.** `[litert 3/4]` builds the libraries, then the wheel fails in `interpreter_wrapper_pybind11.cc`.
+
+**Cause.** v2.5.0's CMake fetches single TensorFlow headers, and its list lacks this one.
+
+**Fix.** Patch 002 adds it at the hash LiteRT's Bazel shim pins ([patch 13](upstream-patches-media.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override)).
 
 ### android GenAI: `Expected the ONNX Runtime library to be found at …/jni/arm64-v8a/libonnxruntime.so`
 

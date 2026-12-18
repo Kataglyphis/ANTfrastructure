@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.litert-patch-002-entry-dropped",
+  "target": "linux/scripts/patches/litert/002-tensorflow-headers-pybind11-lib.patch",
+  "find": "+  \"tensorflow/python/lib/core/pybind11_lib.h|tensorflow/python/lib/core/pybind11_lib.h|94762f9cbddd0ee5d2e4a985c0759d1d5db5cae5f03f054cf89fc3084022b433\"\n",
+  "replace": "+  \"tensorflow/python/lib/core/pybind11_lib.h|tensorflow/python/lib/core/pybind11_lib.h|0000000000000000000000000000000000000000000000000000000000000000\"\n",
+  "test": "bash linux/scripts/tests/test-litert-wheel-build.sh",
+  "why": "a wrong hash fails CMake's EXPECTED_HASH download of the header the wheel needs"
+ }
+]
