@@ -61,11 +61,9 @@ Phases:
 > `windows\scripts\host\Install-NewHost.ps1` does the *entire* scriptable half — CNI
 > `.conflist` authored from the live `vEthernet (nat)` subnet (magic
 > constants removed: it derives `network/prefix` + gateway at runtime), then
-> `Set-ContainerdConfig.ps1` (debug flags, teardown env var, Defender
+> `Set-ContainerdConfig.ps1` (debug flags, Defender
 > exclusions, `.conf` derive), `Set-BuildkitdGcpolicy.ps1` + the step-log
-> env var, the patched runhcs shim (built from the pinned hcsshim fork commit,
-> § R1, if no `-ShimPath` is given — Go installed via scoop as needed — then
-> deployed with `TEARDOWN_TIMEOUT=5m`), and dufs (scooped if missing, started
+> env var, and dufs (scooped if missing, started
 > serving the cache dir, ONLOGON task registered, machine
 > `SCCACHE_WEBDAV_ENDPOINT` set to the host's LAN IP; § C5 has the
 > session-independent task that replaces the ONLOGON one), the host's
@@ -606,10 +604,8 @@ containerd runs with **no `config.toml`** here — every setting lives in the
 service's `ImagePath`/`Environment` registry values, which is why it needs a
 script to be reproducible at all (buildkitd has `buildkitd.toml` +
 `Set-BuildkitdGcpolicy.ps1`; this is the missing counterpart, added
-2026-08-07). It owns four things a fresh host must have: the debug flags
-below, `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT` (the runhcs shim inherits
-the SERVICE environment — a shim built from the upstream patch keeps its 30 s
-defaults and silently reverts to the `ExportLayer 0x3` defect without it), the
+2026-08-07). It owns three things a fresh host must have: the debug flags
+below, the
 load-bearing Defender exclusions on the three `C:\ProgramData` stores, and the
 CNI `.conf`, which it derives from the `.conflist` (§ A5). Never run it while a
 build is solving.
@@ -706,8 +702,8 @@ These exclusions are load-bearing: without them the realtime scanner races
 container churn and finalize/export operations flake constantly (the
 hcs-temp sharing-violation family). They also tamed — but did NOT cure — the
 `ExportLayer 0x3` heavy-churn finalize defect (TVM-class finalizes became
-reliable with them; OpenCV-class still tripped it). The cure is the patched
-runhcs shim (§ R1), which retired the warm/materialize workaround on
+reliable with them; OpenCV-class still tripped it). The cure was a patched
+runhcs shim until Windows build 26300.10253 fixed it; it retired the warm/materialize workaround on
 2026-08-06 — [`windows-build-lanes.md`](windows-build-lanes.md#defect-solved).
 Skipping this step on a new machine makes builds flaky across the board.
 `windows\scripts\host\Sync-DefenderExclusions.ps1` (elevated) owns the full
@@ -782,17 +778,10 @@ Verify:
 
 Apply the post-install fixes in `docs/windows-stevedore-and-docker.md` § Stevedore Setup Fixes
 (Defender exclusions, daemon.json cleanup, default runtime change, verification), the canonical
-source. Two host fixes keep the BK lane's RUN steps from idling. `Install-NewHost.ps1` (admin) sets
-both, `Test-HostSetup.ps1` checks both, and a from-base chain measured both:
-
-- The patched runhcs shim ([§ R1](#r1-rebuild--deploy-the-patched-shim)). Every Stevedore update
-  reverts it, and the driver's `Assert-ShimPatch` then refuses to build. With it, a RUN reaches
-  DONE 1 to 3 s after its last output line.
-- `TcpTimedWaitDelay` = 30 s ([§ C6](#c6-tcptimedwaitdelay--30-s-required-for-a-chain-without-idle-tails)):
-  a RUN that started an sccache server reaches DONE ~30 s after its last line, not ~120 s.
-
-A RUN's tail names the missing one: ~120 s after an sccache RUN is the TIME_WAIT; ~180, ~450 and
-~2841 s are the shim. `docs/windows-stall-failures.md` § Every RUN step reports `DONE 2841.2s` decodes them.
+source. `TcpTimedWaitDelay` = 30 s ([§ C6](#c6-tcptimedwaitdelay--30-s-required-for-a-chain-without-idle-tails))
+keeps the BK lane's RUN steps from idling: `Install-NewHost.ps1` (admin) sets it and
+`Test-HostSetup.ps1` checks it. A RUN that started an sccache server then reaches DONE ~30 s after
+its last line, not ~120 s; ~180, ~450 and ~2841 s tails came from the retired patched shim. `docs/windows-stall-failures.md` § Every RUN step reports `DONE 2841.2s` decodes them.
 
 ### C6. `TcpTimedWaitDelay` = 30 s (REQUIRED for a chain without idle tails)
 
@@ -851,26 +840,16 @@ Run these before every chain launch (30 seconds; each one has cost a real run):
    → 200. A reboot kills a manually-started dufs (cost a run on 2026-08-04).
 2. **Services running?** `Get-Service stevedore, containerd, buildkitd` → all
    `Running`.
-3. **Disk headroom ≥ 40 GB free — now gated automatically.**
+3. Disk headroom ≥ 40 GB free, gated automatically.
    `Build-Buildkit.ps1` refuses to start below the floor (`Assert-DiskHeadroom`;
-   override with `-SkipHostChecks`, raise/lower with `-MinFreeGb`), and it
-   also verifies the patched runhcs shim is still
-   installed (`Assert-ShimPatch` — a Stevedore update silently restores the
-   stock binary, and the first heavy media finalize then dies with
-   `ExportLayer 0x3` hours into the run). Both were manual checks here until
+   override with `-SkipHostChecks`, raise/lower with `-MinFreeGb`). It was a
+   manual check here until
    2026-08-07; on 2026-08-06 a chain ran 2.5 h and died of a disk shortage
    disguised as a missing `ninja`.
-   The disk gate checks **every drive the build uses** — C: (the layer stores)
+   The disk gate checks every drive the build uses — C: (the layer stores)
    plus the repo checkout's drive, which on a VHDX-backed checkout has its own
    exhaustion mode that a C:-only check cannot see
    ([`windows-build-lanes.md`](windows-build-lanes.md#vhdx-backed-checkouts) § VHDX-backed checkouts).
-   The shim gate compares the live binary's **SHA256** against the hash
-   `Publish-ShimPatch.ps1` recorded when it installed the patch (state file:
-   `C:\ProgramData\kataglyphis\shim-patch.json`); a Stevedore update overwriting
-   the binary is then an unambiguous hard failure. Hosts that have not yet
-   re-run the deploy script fall back to the older file-size heuristic and get a
-   warning telling them so — **run `Publish-ShimPatch.ps1` once to record the
-   hash.** `-ReportOnly` prints the recorded hash and whether it still matches.
    `(Get-PSDrive C).Free / 1GB` — below ~25 GB free, hcsshim gets "weird"
    *before* an honest disk-full error (`ExportLayer 0x3`/`0x70`, spawn
    flakes). Reclaim levers, non-admin first: `buildctl prune --free-storage <MB>`
@@ -930,7 +909,7 @@ Run these before every chain launch (30 seconds; each one has cost a real run):
 - **Logs:** per-stage under `logs\windows-build-logs\`.
 - **Every solve is direct:** the warm/materialize two-step that once routed
   around the `ExportLayer 0x3` snapshotter defect was retired on 2026-08-06,
-  when the patched shim (§ R1) fixed the defect at its root. The
+  when a patched shim fixed the defect at its root. The
   `(warm solve, no output)` label a normal log still prints belongs to the
   smoke and publish gates, which export nothing on purpose.
 - **Transient retries are automatic:** the driver retries the known flake
@@ -1146,94 +1125,16 @@ A–C here, then § Phase R for a Stevedore reinstall), **not** to switch driver
 ## Phase R — Recovering after a Stevedore reinstall / repair [admin]
 
 > Measured 2026-08-21, on a host where Stevedore had just been reinstalled.
-> A reinstall is NOT a no-op for this repo: it silently takes out four things,
+> A reinstall is NOT a no-op for this repo: it silently takes out what is below,
 > and each of them fails LATER, in a way that does not name the reinstall.
 > Work through this before starting a chain on a freshly repaired host.
 
 | What the reinstall takes | How it fails later | Fix |
 |---|---|---|
-| The **patched runhcs shim** | `Assert-ShimPatch` refuses the BK lane at preflight (and without the gate: `hcsshim::ExportLayer 0x3` on a heavy media layer, after the compile is paid for) | Rebuild — see below. There is **no local rollback**: `.exe.orig` and every `.exe.bak-*` are stock too |
-| The **buildkitd service `Environment`** | `Assert-BuildkitdStepLogEnv` refuses the BK lane; ungated, the 2 MiB step-log clip buries build verdicts | § C2, or the registry Multi-String + `Restart-Service buildkitd` |
-| The **dufs `dufs-sccache-l2` task** *and* its `%USERPROFILE%\sccache-cache` serve directory | `Assert-SccacheEndpoint` fails the media stages at preflight, on an endpoint that never comes up | Re-create the serve directory FIRST, then § C5's `Install-DufsService.ps1 -NoPrompt`. Without the directory the script refuses to run (`serve dir not found`) and the endpoint stays dead |
-| Nothing — but note the **containerd content store** can also be left inconsistent (e.g. by killing a `docker build` mid-pull) | `failed to resolve source metadata ... blob sha256:<config> ... blob not found` at `Dockerfile.base` | R2 below — and note a plain `pull` CANNOT fix it, see the warning there |
-| — likewise the **windows snapshotter** | `failed to create scratch layer: failed to open ...\io.containerd.snapshotter.v1.windows\snapshots\<n>\blank.vhdx: The system cannot find the path specified` at the first `RUN` | R4 — this one has no surgical fix; reset the stores |
-
-### R1. Rebuild + deploy the patched shim
-
-`Publish-ShimPatch.ps1` installs a binary; it does not build one. Go is
-required (`scoop install go`):
-
-```powershell
-git clone --filter=blob:none https://github.com/Kataglyphis/hcsshim.git D:\src\hcsshim
-cd D:\src\hcsshim
-git checkout feature/configurable-teardown-timeout   # the fork branch: upstream main + PR #2855
-go build -o containerd-shim-runhcs-v1.exe .\cmd\containerd-shim-runhcs-v1
-```
-
-An existing clone after the branch was rebased: `git fetch origin`, then
-`git checkout -B feature/configurable-teardown-timeout origin/feature/configurable-teardown-timeout`.
-A plain `git pull` stops on the diverged history. `Install-NewHost.ps1` does
-not follow the branch head: it builds the pinned commit (`$forkPin`,
-`04a9bdaa` since 2026-10-14) and refuses a tree without the teardown knob.
-
-**It skips the shim only while the live binary's SHA256 equals the record's**
-(`Test-RecordedShimLive`, since 2026-10-06). Before that, the record file alone
-made it skip, and that is exactly what a Stevedore update leaves behind. On
-2026-10-06 a host whose 2026-09-21 update had put the stock shim (25 975 296 B)
-back still reported `recorded patched shim already installed - skipping`, while
-`Build-Buildkit.ps1`'s `Assert-ShimPatch` refused the same binary.
-
-~15-21 s. The 2026-10-14 build of `04a9bdaa` (upstream `main` `bd97a054`
-merged in) was **25 971 200 bytes** with Go 1.27.2 (the 2026-09-22 build of
-`5e9df53c`: 25 890 304 with Go 1.27.1; the 2026-09-01 build of `19251429`:
-25 998 336 with Go 1.27.0). Stock measured 23 279 616 until Stevedore's
-2026-09-21 update and 25 975 296 after it — the exact size drifts with the Go release and the branch
-head, which is why the gate keys on the SHA256 that `Publish-ShimPatch.ps1`
-records at install time and treats the size table only as a fallback. Then,
-elevated — **the `-ServiceEnvironment` part is NOT optional**: this build keeps
-stock 30 s defaults until the knob is set, and the value must be a Go duration
-string (`5m`, never a bare `300` — unparseable silently means stock):
-
-```powershell
-pwsh -File windows\scripts\host\Publish-ShimPatch.ps1 `
-  -ShimPath D:\src\hcsshim\containerd-shim-runhcs-v1.exe `
-  -ServiceEnvironment CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m
-```
-
-Verify with `-ReportOnly`: the gate hash must match the live binary and the
-env line must show the knob. (The pre-2026-09-01 recipe — `microsoft/hcsshim`
-@ `81e2e01` + `local-45min-deployed.patch` — is retired: under the
-lost-notification regression the fixed 45 min taxed every RUN with 2841.2 s;
-see `docs/windows-stall-failures.md` § "Every RUN step reports DONE 2841.2s".)
-
-**The other `Publish-ShimPatch.ps1` modes:**
-
-| Goal | Command |
-|---|---|
-| See what is installed and which backups exist; changes nothing | `-ReportOnly` |
-| The patched shim is already installed and only the gate bookkeeping is missing — records the hash in place, no services touched, no elevation | `-RecordCurrent` |
-| Deploy an upstream-shaped build, which needs the env var to do anything | `-ShimPath C:\src\shim.exe -ServiceEnvironment CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m` (never the retired `45m`: it taxes every RUN) |
-| Put the stock binary back — this CLEARS the gate record, because restoring stock must never teach the gate that stock is acceptable | `-Restore .orig` |
-
-**Verifying the result is behavioural, not log-based.** The shim logs its
-effective timeout at Debug level only, which does not reach containerd's log on
-a default setup — a quiet log is *not* proof the deployment worked. Run a
-filesystem-heavy container (the OpenCV canary in
-[`windows-build-lanes.md`](windows-build-lanes.md#defect-solved)) and confirm it finalizes and exports
-without `0x3`. A disposable canary snapshot is the right thing to risk; a chain
-run is not.
-
-**The timing tells a working shim apart from a broken one.** Count from a RUN's last output line to
-its `DONE`. The fork build `04a9bdaa` with the 5m knob, deployed 2026-10-14, closed every RUN without an
-sccache server 0.9 to 3.3 s after its last line in the from-base chain `bk-20261014-cpu`. Visual
-Studio's install was among them, at 199.9 s of output and `DONE 202.3s`. About 180 s means the knob
-is gone from the containerd service, about 450 s means the defect with the knob, and about 2841 s means
-the 45 min build (`failure-modes.md`, the recurrence playbook). An sccache RUN adds the host's
-TIME_WAIT on top, which is § C6, not the shim.
-
-Run it from an admin shell, and **never while a build is running** — the service
-stop kills every in-flight solve, and the binary cannot be replaced while a shim
-process holds it. The script refuses on both unless `-Force` is passed.
+| The buildkitd service `Environment` | `Assert-BuildkitdStepLogEnv` refuses the BK lane; ungated, the 2 MiB step-log clip buries build verdicts | § C2, or the registry Multi-String + `Restart-Service buildkitd` |
+| The dufs `dufs-sccache-l2` task *and* its `%USERPROFILE%\sccache-cache` serve directory | `Assert-SccacheEndpoint` fails the media stages at preflight, on an endpoint that never comes up | Re-create the serve directory FIRST, then § C5's `Install-DufsService.ps1 -NoPrompt`. Without the directory the script refuses to run (`serve dir not found`) and the endpoint stays dead |
+| Nothing — but note the containerd content store can also be left inconsistent (e.g. by killing a `docker build` mid-pull) | `failed to resolve source metadata ... blob sha256:<config> ... blob not found` at `Dockerfile.base` | R2 below — and note a plain `pull` CANNOT fix it, see the warning there |
+| — likewise the windows snapshotter | `failed to create scratch layer: failed to open ...\io.containerd.snapshotter.v1.windows\snapshots\<n>\blank.vhdx: The system cannot find the path specified` at the first `RUN` | R4 — this one has no surgical fix; reset the stores |
 
 ### R2. Re-pull the pinned base into the buildkit namespace
 

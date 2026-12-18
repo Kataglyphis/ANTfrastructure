@@ -15,11 +15,12 @@ _PUB="sha256:$(printf '8%.0s' $(seq 64))"
 
 _FNS="$(t_fn_src "${CORE}/cross-stage-build.sh" cross_no_push_android_pins)" || exit 1
 for _fn in runtime_android_pin runtime_android_pin_in_layout _runtime_package_artifact_context runtime_build_package_image \
-           _runtime_build_wrapper append_runtime_image_output; do
+           _runtime_build_wrapper append_runtime_image_output runtime_wheels_image_ref _append_wheels_image_args runtime_android_store_ref; do
   _FNS+=$'\n'"$(t_fn_src "${CORE}/runtime-build-fns.sh" "${_fn}")" || exit 1
 done
 for _fn in oci_layout_digests runtime_use_local_artifact_context runtime_artifact_context_dir runtime_artifact_context_ref \
-           runtime_pushes_wrapper_images runtime_pushes_intermediate_images; do
+           runtime_pushes_wrapper_images runtime_pushes_intermediate_images _with_throwaway_container _export_cid_wheels \
+           runtime_wheels_context_dir; do
   _FNS+=$'\n'"$(t_fn_src "${CORE}/context-management.sh" "${_fn}")" || exit 1
 done
 _FNS+=$'\n'"$(t_fn_src "${CORE}/tag-naming.sh" runtime_android_pin_varname)" || exit 1
@@ -34,7 +35,7 @@ runtime_artifact_image_ref() { printf "repo:cross-android-%s" "$1"; }
 runtime_package_tag() { printf "repo:latest-package-%s" "$1"; }
 runtime_wrapper_tag() { printf "repo:latest-%s" "$1"; }
 append_package_build_args() { local -n _p=$1; _p+=(--build-arg "ARTIFACT_IMAGE=$4"); }
-append_wrapper_build_args() { :; }
+append_wrapper_build_args() { _append_wheels_image_args "$1" "$2"; }
 append_fresh_run_args_when() { :; }
 _runtime_resolve_parent_context() { printf -v "$3" "%s" "runtime_$1"; }
 _runtime_finish_stage() { :; }
@@ -50,7 +51,9 @@ run() { env | grep -E "^(RUNTIME_ANDROID_PIN_|ARTIFACT_CONTEXT_)" | sort | sed "
 nerdctl() { printf "NERDCTL %s\n" "$*" >> "${BLOG}"; }'
 
 _W="$(mktemp -d)"
-export BLOG="${_W}/blog" PUBLISHED="repo@${_PUB}" TARGET_ARCHES="amd64,arm64" FINAL_IMAGE=x REPO_ROOT="${_W}" NERDCTL_BIN=nerdctl \
+export WORK="${_W}/ctx" NLOG="${_W}/nlog" ROOTFS
+_BIN="$(rw_nerdctl_dir)"; ROOTFS="$(rw_rootfs)"
+export BLOG="${_W}/blog" PUBLISHED="repo@${_PUB}" TARGET_ARCHES="amd64,arm64" FINAL_IMAGE=x REPO_ROOT="${_W}" NERDCTL_BIN="${_BIN}/nerdctl" LOCAL_DIGEST="${_D1}" \
   PACKAGE_DOCKERFILE_PATH=linux/Dockerfile.package
 
 _run() { bash -c "set -uo pipefail"$'\n'"${_STUBS}"$'\n'"${_FNS}"$'\n'"$1" 2>&1; }
@@ -58,7 +61,7 @@ _layout() {  # <arch> <index.json>: the layout cross_stage_context_dir writes fo
   mkdir -p "${_W}/flow/android-$1"; : > "${_W}/flow/android-$1/oci-layout"; printf '%s' "$2" > "${_W}/flow/android-$1/index.json"
 }
 _one() { printf '{"schemaVersion":2,"manifests":[{"mediaType":"x","digest":"%s","size":1}]}' "$1"; }
-_fresh() { rm -rf "${_W}/flow"; : > "${BLOG}"; }
+_fresh() { rm -rf "${_W}/flow" "${WORK}"; : > "${BLOG}"; : > "${NLOG}"; }
 _blog() { cat "${BLOG}"; }
 _STAGE='run_runtime_stage; echo "STAGE-RC=$?"'
 
@@ -74,15 +77,28 @@ _fresh; _layout amd64 "$(_one "${_D1}")"; _layout arm64 "$(_one "${_D3}")"
 _out="$(CROSS_NO_PUSH=1 CROSS_CONTEXT_WORKDIR="${_W}/flow" RUNTIME_ANDROID_PIN_amd64="repo@${_PUB}" _run "${_STAGE}")"
 t_assert_contains "$(_blog)" "LANE-ENV RUNTIME_ANDROID_PIN_amd64=repo@${_D1}" "an inherited published pin is replaced by this run's"
 
-t_case "the runtime lane: package parent, wrapper parent and the core all name this run's android"
+t_case "the runtime lane: package parent, wrapper parent, wheels and the core all name this run's android"
 _LANE='runtime_build_package_image amd64 || echo "PKG-RC=$?"
 w_tag="" w_parent="" w_args=(); _runtime_build_wrapper amd64 w_tag w_parent w_args || echo "WRAP-RC=$?"'
-_fresh; _layout amd64 "$(_one "${_D1}")"
-_out="$(ARTIFACT_CONTEXT_ROOT="${_W}/flow/android" RUNTIME_ANDROID_PIN_amd64="repo@${_D1}" IMAGE_REPO=repo CROSS_RUN_ID=r1 _run "${_LANE}")"
-t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -E 'PKG-RC|WRAP-RC' || true)" "both build"
+_lane() {  # [env...]: both builds of amd64 against this run's layout, pinned to _D1
+  _fresh; _layout amd64 "$(_one "${_D1}")"
+  (for _kv in "$@"; do export "${_kv?}"; done
+   export ARTIFACT_CONTEXT_ROOT="${_W}/flow/android" RUNTIME_ANDROID_PIN_amd64="repo@${_D1}" IMAGE_REPO=repo CROSS_RUN_ID=r1
+   _run "${_LANE}")
+}
+_out="$(_lane)"
+t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -E 'PKG-RC|WRAP-RC' || true)" "both build; nerdctl create on repo@sha256 failed 'not found'"
 t_assert_contains "$(_blog)" "runtime_artifact=oci-layout://${_W}/flow/android-amd64" "the package copies from this run's layout"
-t_assert_eq 2 "$(grep -c -x -F "org.kataglyphis.parent-digest=repo@${_D1}" "${BLOG}")" "package and wrapper record the layout's digest as their parent"
+t_assert_eq 2 "$(grep -c -x -F "org.kataglyphis.parent-digest=repo@${_D1}" "${BLOG}")" "package and wrapper record the digest-pinned ref as their parent"
+t_assert_contains "$(cat "${NLOG}")" "image inspect --mode=native --format {{.Image.Target.Digest}} repo:cross-android-amd64" "the tag's digest is read"
+t_assert_contains "$(cat "${NLOG}")" "create repo:cross-android-amd64 /bin/true" "and the tag supplies the wheelhouse"
+t_assert_eq "" "$(grep -E '^create .*@sha256:' "${NLOG}" || true)" "no nerdctl create names a digest"
+t_assert_contains "$(_blog)" "runtime_wheels=${WORK}/wheels-amd64" "the torch RUN mounts the extracted directory"
 t_assert_eq "" "$(grep -E "^REGISTRY|${_PUB}" "${BLOG}" || true)" "and nothing names the published android"
+_out="$(_lane LOCAL_DIGEST="${_D3}")"
+t_assert_contains "${_out}" "no local image holds repo@${_D1} for amd64: repo:cross-android-amd64 holds ${_D3}" "a tag moved to another android fails loudly"
+t_assert_contains "${_out}" "WRAP-RC=1" "the wrapper is not built"
+t_assert_eq "" "$(grep -E '^create |^REGISTRY' "${NLOG}" "${BLOG}" || true)" "nothing is extracted, pulled or asked of the registry"
 
 t_case "a --no-push lane without its own android identity fails loudly"
 _fresh; _layout amd64 "$(_one "${_D1}")"
@@ -122,5 +138,5 @@ t_assert_eq "repo@${_PUB}" "${_out}" "without a pin the lane still resolves the 
 _out="$(RUNTIME_ANDROID_PIN_amd64="repo@${_D3}" _run 'runtime_android_pin amd64')"
 t_assert_eq "repo@${_D3}" "${_out}" "and a threaded pin still wins"
 
-rm -rf "${_W}"
+rm -rf "${_W}" "${_BIN}" "${ROOTFS}"
 t_summary

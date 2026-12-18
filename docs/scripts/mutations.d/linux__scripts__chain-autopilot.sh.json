@@ -126,5 +126,125 @@
   "replace": "    *) ;;",
   "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
   "why": "retry must not forget a green or in-flight attempt"
+ },
+ {
+  "id": "cross-build.autopilot-pin-full-sha",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if ! [[ \"${sha}\" =~ ^[0-9a-f]{40}$ ]]; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a pin must be a full 40-hex commit; a short or symbolic one names something else"
+ },
+ {
+  "id": "cross-build.autopilot-pin-reachable-from-develop",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if ! git -C \"${AP_REPO}\" merge-base --is-ancestor \"${sha}\" \"${ref}\" 2>/dev/null; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a pin off develop is refused"
+ },
+ {
+  "id": "cross-build.autopilot-pin-worktree-at-pin",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  git -C \"${AP_REPO}\" worktree add -q --detach \"${tree}\" \"${sha}\" >",
+  "replace": "  git -C \"${AP_REPO}\" worktree add -q --detach \"${tree}\" \"${AP_REMOTE}/${AP_BRANCH}\" >",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the worktree checks out the commit it builds, not develop's tip"
+ },
+ {
+  "id": "cross-build.autopilot-pin-builds-pin-not-tip",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if [ -n \"${AP_SHA}\" ]; then printf '%s\\n' \"${AP_SHA}\"; else ap_tip; fi",
+  "replace": "  ap_tip",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a pinned loop builds the pin while develop moves on"
+ },
+ {
+  "id": "cross-build.autopilot-published-pair-skipped",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    [ ! -s \"${AP_STATE}/published/${tip}.${arch}\" ] || continue",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "an arch already published at the commit is not built again"
+ },
+ {
+  "id": "cross-build.autopilot-pin-stops-when-published",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    ap_record pin-done \"${tip}\" \"\" \"every arch of ${AP_ARCHES} is published at the pin\"\n    return 1",
+  "replace": "    ap_record pin-done \"${tip}\" \"\" \"every arch of ${AP_ARCHES} is published at the pin\"\n    return 0",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a pinned loop ends once every arch is published, never moving to a newer tip"
+ },
+ {
+  "id": "cross-build.autopilot-pin-done-waits-for-publish",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    if ap_publish_busy \"${arch}\"; then return 1; fi",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a pinned loop waits for the last publish, which tries the index"
+ },
+ {
+  "id": "cross-build.autopilot-behind-index-refused",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "merge-base --is-ancestor \"${sha}\" \"${rev}\"",
+  "replace": "merge-base --is-ancestor \"${rev}\" \"${sha}\"",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a commit older than the published index's must not move :latest backwards"
+ },
+ {
+  "id": "cross-build.autopilot-behind-index-unreadable-refused",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if [ \"${rc}\" -ne 0 ]; then\n    warn \"[autopilot] cannot read",
+  "replace": "  if false; then\n    warn \"[autopilot] cannot read",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "an unreadable index is refused, never assumed older"
+ },
+ {
+  "id": "cross-build.autopilot-behind-index-unordered-refused",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    [ \"${is}\" -ne 1 ] || continue",
+  "replace": "    [ \"${is}\" -eq 0 ] || continue",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a published commit the repo cannot order against the pin is refused"
+ },
+ {
+  "id": "cross-build.autopilot-behind-index-run-checked",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "    ap_not_behind_index \"${AP_SHA}\" || err",
+  "replace": "    true || err",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a pin behind the index is refused before hours of chains"
+ },
+ {
+  "id": "cross-build.autopilot-behind-index-green-checked",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if ! ap_not_behind_index \"${sha}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the loop checks before the publish unit, whose script the pinned commit may predate"
+ },
+ {
+  "id": "cross-build.autopilot-behind-index-publish-checked",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "  if ! ap_not_behind_index \"${AP_SHA}\"; then",
+  "replace": "  if false; then",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "the publish checks again right before the push"
+ },
+ {
+  "id": "cross-build.autopilot-index-skips-attestations",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": " if m.get(\"platform\",{}).get(\"os\")!=\"unknown\"",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "an attestation manifest has no revision label"
+ },
+ {
+  "id": "cross-build.autopilot-index-label-unreadable",
+  "target": "linux/scripts/chain-autopilot.sh",
+  "find": "org.opencontainers.image.revision)\" || return 1",
+  "replace": "org.opencontainers.image.revision)\" || true",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "a child without a readable revision makes the index unreadable"
  }
 ]

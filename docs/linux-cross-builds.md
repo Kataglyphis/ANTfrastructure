@@ -688,7 +688,7 @@ bash linux/scripts/chain-autopilot.sh retry --sha <full-sha> --arch <arch>
 
 - One chain at a time: the loop waits while a `bash` or `sh` runs `build-cross-chain.sh` as its
   script. A `shellcheck` that only names the file does not count. Each run gets
-  its own worktree under `~/.cache/kataglyphis`.
+  a worktree under `~/.cache/kataglyphis`.
 - The rotation is `--arches`. The next arch is the first that
   has not seen the tip; when every arch has, the loop polls.
 - The chain runs `--no-push --to-stage runtime`, so its gates apply: disk preflight,
@@ -708,8 +708,8 @@ bash linux/scripts/chain-autopilot.sh retry --sha <full-sha> --arch <arch>
 - A red pair stays red on its commit. After a host fix, `retry` removes its marker from
   `attempts/`, so the loop builds it again. It refuses a pair that is not red.
 
-The loop never builds a GPU variant or sets `FORCE_LOW_DISK`. While develop outpaces three
-chains, only the per-arch tags move.
+The loop never builds a GPU variant or sets `FORCE_LOW_DISK`. When develop outpaces three
+chains, pin one commit: [the pinned run](chain-autopilot-pin.md).
 
 ## The family run
 
@@ -1026,7 +1026,7 @@ while the wrapper builds.
 | `RUNTIME_WHEELS_SOURCE` | What happens |
 |---|---|
 | `auto` (default) | The same as `image`, for now. |
-| `image` | The delivery every image was built with before 2026-09-24, unchanged. The torch RUN bind-mounts `/opt/wheels` from the android image (stage `wheels-source`). A pushing run hands BuildKit the digest-pinned ref. Under `ARTIFACT_CONTEXT_ROOT` (a `--no-push` chain) `runtime_wheels_context_dir` extracts the directory from containerd with `nerdctl export \| tar`, starting from a local image that holds the pinned digest (`runtime_android_store_ref`: the pin itself, else the android tag), so it never pulls. |
+| `image` | The delivery every image was built with before 2026-09-24. The torch RUN bind-mounts `/opt/wheels` from the android image (stage `wheels-source`). A pushing run hands BuildKit the digest-pinned ref. Under `ARTIFACT_CONTEXT_ROOT` (a `--no-push` chain) `runtime_wheels_context_dir` extracts the directory from containerd with `nerdctl export \| tar`, from the android tag once its digest equals the pin (`runtime_android_store_ref`): `nerdctl create` would pull an unpushed `<repo>@sha256`. |
 | `export` | Before each arch's base and package builds, BuildKit builds only `Dockerfile.torch`'s `wheels-export` stage with `--output type=local`. That copies `/opt/wheels` and the free-threaded twins in `/opt/wheels-free-threaded` out of the same image into `<RUNTIME_CONTEXT_ROOT>/runtime-flow.wheels.*/<arch>`, and a sha256 manifest of both is written beside it. The wrapper build re-checks the manifest, then mounts the directory (`WHEELS_IMAGE=runtime_wheels`, `--build-context runtime_wheels=<dir>`). The directory is removed after the wrapper. |
 
 The wrapper's `/opt/wheels` has two deliveries; keep both. Never add a fallback between them, and

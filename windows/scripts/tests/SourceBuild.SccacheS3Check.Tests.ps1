@@ -123,8 +123,8 @@ $reuploadFunctions = @('Get-SccacheS3FailedPath', 'ConvertTo-LowerHex', 'New-Scc
 # A stand-in web: GET serves $State.Webdav by path, PUT records its call and fails for $State.FailPut.
 $webStub = @'
 function Invoke-WebRequest {
-    param($Uri, $Method, $OutFile, $Headers, $Body, $TimeoutSec)
-    $State.Calls.Add([pscustomobject]@{ Method = "$Method"; Uri = "$Uri"; Headers = $Headers; Body = $Body })
+    param($Uri, $Method, $OutFile, $Headers, $Body, $TimeoutSec, [switch]$SkipHeaderValidation)
+    $State.Calls.Add([pscustomobject]@{ Method = "$Method"; Uri = "$Uri"; Headers = $Headers; Body = $Body; SkipHeaderValidation = [bool]$SkipHeaderValidation })
     $path = "$Uri" -replace '^http://(webdav\.test:5000|192\.168\.188\.216:3900/sccache)/', ''
     if ("$Method" -eq 'Get') {
         if (-not $State.Webdav.ContainsKey($path)) { throw "404 $path" }
@@ -174,7 +174,8 @@ Describe 'the re-upload of failed S3 writes from the webdav level' {
         Invoke-CommonFunction 'Get-SccacheS3FailedPath' {
             $lines = @('ERROR opendal::services service=s3 name=sccache path=8/b/9/8b90aa written=172260: write close failed',
                 'error sending request for url (http://h:3900/sccache/8/b/9/8b90aa)', 'ERROR opendal::services service=s3 name=sccache path=8/b/9/8b90aa written=9: again',
-                'ERROR opendal::services service=webdav name= path=1/2/3/123 written=5', 'service=s3 name=sccache path=preprocessor/a/b/c/abc written=1')
+                'ERROR opendal::services service=webdav name= path=1/2/3/123 written=5', 'service=s3 name=sccache path=preprocessor/a/b/c/abc written=1',
+                'WARN  opendal::services] service=s3 name=sccache path=6/8/4/684a4751 range=0-: read failed NotFound (permanent) at read')
             Assert-Equal '8/b/9/8b90aa|preprocessor/a/b/c/abc' ((Get-MutSccacheS3FailedPath -Line $lines) -join '|')
             Assert-Equal 0 @(Get-MutSccacheS3FailedPath -Line $null).Count
         }
@@ -190,6 +191,7 @@ Describe 'the re-upload of failed S3 writes from the webdav level' {
             Assert-Equal 'http://192.168.188.216:3900/sccache/a/b/c/abc1|http://192.168.188.216:3900/sccache/d/e/f/def2' (($puts | ForEach-Object Uri) -join '|')
             Assert-Equal 'two' ([Text.Encoding]::UTF8.GetString($puts[1].Body)) 'the webdav bytes, unchanged'
             Assert-Match '^AWS4-HMAC-SHA256 Credential=GKexample/' $puts[0].Headers.Authorization
+            Assert-Equal 'True|True' (($puts | ForEach-Object SkipHeaderValidation) -join '|') 'every PUT skips the header validation that rejects the SigV4 commas'
             Assert-Equal 'http://webdav.test:5000/a/b/c/abc1' ($State.Calls[0].Uri) 'fetched from the webdav level, one slash'
             Assert-MutSccacheS3Check -Check $check 2>$null
         }

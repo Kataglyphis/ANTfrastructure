@@ -90,8 +90,8 @@ runtime_child_state() {
 RUNTIME_INDEX_ARCHES=""
 RUNTIME_REUSED_REFS=""
 
-# <image>: the published index's arches, one per line; rc 3 when nothing is published, 1 when unreadable.
-runtime_published_arches() {
+# <image>: the published index as JSON; rc 3 when nothing is published, 1 when unreadable.
+runtime_published_index() {
   local out err
   err="$(mktemp)" || return 1
   if ! out="$("${NERDCTL_BIN:-nerdctl}" manifest inspect "$1" 2>"${err}")"; then
@@ -105,6 +105,13 @@ runtime_published_arches() {
     return 1
   fi
   rm -f "${err}"
+  printf '%s\n' "${out}"
+}
+
+# <image>: the published index's arches, one per line; rc 3 when nothing is published, 1 when unreadable.
+runtime_published_arches() {
+  local out
+  out="$(runtime_published_index "$1")" || return
   printf '%s\n' "${out}" \
     | sed -n 's/.*"architecture"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | LC_ALL=C sort -u
 }
