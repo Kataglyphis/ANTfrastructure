@@ -784,14 +784,6 @@
   "why": "missing ENTRYPOINT must increment failures while missing WORKDIR and VOLUME remain informational"
  },
  {
-  "id": "lib.consumer-required-facts-first-match",
-  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
-  "find": "  printf '%s\\n' \"$1\" | sed -n \"s/^$2 $3 //p\" | head -1",
-  "replace": "  printf '%s\\n' \"$1\" | sed -n \"s/^$2 $3 //p\" | tail -1",
-  "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
-  "why": "The first matching report line wins, including an empty first fact followed by a later value."
- },
- {
   "id": "probe.venvset-contract-holds-frontend",
   "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
   "find": "_VENV_CONTRACT_EXTRAS=\"ml-ai docs frontend\"",
@@ -886,5 +878,29 @@
   "replace": "",
   "test": "bash linux/scripts/tests/test-genai-llguidance-absent.sh",
   "why": "the runtime smoke must refuse a shared llguidance in the GenAI install"
+ },
+ {
+  "id": "probe.advert-vulkan-sdk-dir-exact",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "case \" ${have} \" in *\" ${adv} \"*) printf 'OK VULKAN_SDK_DIR",
+  "replace": "case \" ${have} \" in *\" ${adv%.*}\"*) printf 'OK VULKAN_SDK_DIR",
+  "test": "bash linux/scripts/tests/test-advertised-keys.sh",
+  "why": "the loader reads major.minor.patch only, so the exact /opt/vulkan/<VULKAN_VERSION> directory is all that proves the SDK revision"
+ },
+ {
+  "id": "probe.advert-vulkan-nodir-fails",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "    NODIR)  bad=$((bad + 1)); fail \"",
+  "replace": "    NODIR)  echo \"",
+  "test": "bash linux/scripts/tests/test-advertised-keys.sh",
+  "why": "a verb the renderer only prints is a missing SDK directory that ships green"
+ },
+ {
+  "id": "probe.advert-vulkan-sdk-dirs-probed",
+  "target": "linux/scripts/06-packaging/smoke-runtime-image.sh",
+  "find": "printf 'HAVE VULKAN_SDK_DIRS %s\\n'",
+  "replace": "printf 'HAVE VULKAN_SDK_DIRZ %s\\n'",
+  "test": "bash linux/scripts/tests/test-advertised-keys.sh",
+  "why": "without the probe line every image reads NODIR, and the next fix would be to drop the check"
  }
 ]

@@ -23,6 +23,18 @@ _android_row() {
 # The SDK, NDK, build tools and platforms, as the chain's android-smoke checks them.
 bash "${_SCRIPT_DIR}/smoke-android.sh"
 
+# The /opt prefixes :latest's ARCH-PARITY table asserted before the Android stack moved here.
+_ANDROID_ADDON_PREFIXES="android android-sdk"
+
+# <root>: one row per prefix, present and not empty.
+android_prefix_rows() {
+  local root="${1:-/opt}" p
+  for p in ${_ANDROID_ADDON_PREFIXES}; do
+    _android_row "${root}/${p} is present and not empty" compgen -G "${root}/${p}/*"
+  done
+}
+
+android_prefix_rows /opt
 _android_row "the add-on carries no payload-off marker" test ! -e "${ANDROID_PAYLOAD_DIR}/.android-payload-off"
 _android_row "the emulator binary is present" test -x "${ANDROID_HOME}/emulator/emulator"
 _android_row "one x86_64 system image is present" compgen -G "${ANDROID_HOME}/system-images/android-*/google_apis/x86_64"

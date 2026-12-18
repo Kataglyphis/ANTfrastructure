@@ -53,4 +53,42 @@ t_assert_contains "$(grep -B1 'bash /esp-scripts/06-packaging/install-esp32-tool
 t_case "the esp smoke runs as the runtime user, not root"
 t_assert_contains "$(sed -n '/^FROM esp AS esp-smoke$/,$p' "${DOCKERFILE_ESP}")" "USER kataglyphis"
 
+# The consumer contract's esp32 row moved with the stack (CON342): the add-on's smoke judges it, from the files its smoke stage copies.
+PKG="${TESTS_DIR}/../06-packaging"
+ESP_SMOKE="${PKG}/smoke-esp-image.sh"
+_ESP_SMOKE_STAGE="$(sed -n '/^FROM esp AS esp-smoke$/,$p' "${DOCKERFILE_ESP}")"
+_esp_tree="$(mktemp -d)"
+trap 'rm -rf "${_esp_tree}"' EXIT
+mkdir -p "${_esp_tree}/06-packaging" "${_esp_tree}/01-core"
+cp "${PKG}/runtime-consumer-contract.sh" "${PKG}/smoke-common.sh" "${_esp_tree}/06-packaging/"
+cp "${TESTS_DIR}/../01-core/tool-pins.env" "${_esp_tree}/01-core/"
+_ESP_ROW_FN="$(sed -n '/^esp_contract_row() {$/,/^}$/p' "${ESP_SMOKE}")"
+_esp_row() {
+  env -i PATH="${PATH}" bash -c 'source "$1/06-packaging/smoke-common.sh"; source "$1/06-packaging/runtime-consumer-contract.sh"
+    _esp_ok=0; FAILURES=0; eval "$2"; esp_contract_row "$3"; echo "FAILURES=${FAILURES} OK=${_esp_ok}"' _ "${_esp_tree}" "${_ESP_ROW_FN}" "$1" 2>&1
+}
+_pin() { sed -n "s/^$1=//p" "${TESTS_DIR}/../01-core/tool-pins.env" | head -1; }
+_ESP_GOOD="ENV esp32-env /opt/esp32/env.sh
+FACT esp32-payload-off no
+FACT esp32-present yes
+FACT esp32 espup=$(_pin ESPUP_VERSION | sed 's/^v//') espflash=$(_pin ESPFLASH_VERSION | sed 's/^v//') rust=$(_pin ESP_RUST_TOOLCHAIN_VERSION) idf=$(_pin ESP_IDF_VERSION | sed 's/^v//') esp-who=$(_pin ESP_WHO_COMMIT | cut -c1-12) hello=yes"
+
+t_case "the esp smoke stage copies the contract and its pins in a checkout's layout, and runs the smoke from there"
+t_assert_contains "${_ESP_SMOKE_STAGE}" "linux/scripts/06-packaging/runtime-consumer-contract.sh /tmp/smoke/06-packaging/"
+t_assert_contains "${_ESP_SMOKE_STAGE}" "COPY linux/scripts/01-core/tool-pins.env /tmp/smoke/01-core/"
+t_assert_contains "${_ESP_SMOKE_STAGE}" "RUN bash /tmp/smoke/06-packaging/smoke-esp-image.sh"
+t_assert_contains "$(cat "${ESP_SMOKE}")" 'esp_contract_row "$(bash -c "$(_consumer_esp32_probe)" 2>/dev/null)"' "the smoke runs the contract's own probe"
+
+t_case "the add-on smoke holds the esp32 contract row at the pins"
+t_assert_contains "$(_esp_row "${_ESP_GOOD}")" "FAILURES=0 OK=1"
+
+t_case "the add-on smoke fails the row off its pin, without hello_world, or with no ESP payload (mutation)"
+t_assert_contains "$(_esp_row "${_ESP_GOOD/hello=yes/hello=no}")" "FAILURES=1 OK=0"
+t_assert_contains "$(_esp_row "${_ESP_GOOD/esp-who=/esp-who=0}")" "FAILURES=1 OK=0"
+t_assert_contains "$(_esp_row "ENV esp32-env 
+FACT esp32-payload-off yes
+FACT esp32-present no
+FACT esp32 none")" "FAIL consumer contract: SKIP esp32" "a payload-off add-on would ship no ESP stack"
+t_assert_contains "$(_esp_row "")" "FAIL consumer contract: NOFACT esp32" "a probe that printed nothing proves nothing"
+
 t_summary

@@ -6,5 +6,29 @@
   "replace": "true",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "the add-on carries the Android stack, so a payload-off marker in it would lie, and the row that refuses it would pass vacuously"
+ },
+ {
+  "id": "packaging.android-addon-prefixes-both",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "_ANDROID_ADDON_PREFIXES=\"android android-sdk\"",
+  "replace": "_ANDROID_ADDON_PREFIXES=\"android\"",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "ARCH-PARITY no longer asserts /opt/android-sdk on :latest, so the add-on's row is the only one left"
+ },
+ {
+  "id": "packaging.android-addon-prefix-not-empty",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "compgen -G \"${root}/${p}/*\"",
+  "replace": "true",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a row that runs nothing passes an add-on without its Android prefixes"
+ },
+ {
+  "id": "packaging.android-addon-prefix-rows-run",
+  "target": "linux/scripts/06-packaging/smoke-android-image.sh",
+  "find": "\nandroid_prefix_rows /opt\n",
+  "replace": "\n",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "a defined but uncalled check asserts nothing"
  }
 ]

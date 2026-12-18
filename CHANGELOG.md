@@ -68,6 +68,28 @@
   core instead of rewriting it. `test-onnx-dnnl-runtime.sh` reproduces the miss on the `build_native_cpu` layout
   under the build's `IFS`; the new and retargeted mutation recipes bite. The rules: `docs/ort-run-paths.md`.
 
+## 2026-12-18 — The runtime smoke expects the Vulkan SDK revision, and the add-ons own their stacks' checks
+
+Four expectations of the amd64 chain at 0bdd398 failed on a correct image. The owner approved
+each change for this round.
+
+- Vulkan: SDK 1.4.363.1 reads 1.4.363 from the loader. The advertised-version row compares
+  major.minor.patch against a three-part reading, and a new `VULKAN_SDK_DIR` verdict requires
+  exactly `/opt/vulkan/<VULKAN_VERSION>`.
+- ARCH-PARITY: `android` and `android-sdk` left `:latest`'s table. `smoke-android-image.sh`
+  asserts both prefixes in `:latest-android`.
+- Consumer contract: the `esp32` row skips an image without `/opt/esp32`, as the Android rows
+  do, and fails one that still sets `ESP32_ENV`. `smoke-esp-image.sh` judges the row in
+  `:latest-esp` with the checkout's pins.
+- ORT census: Playwright's Firefox ORT and `libxul.so` are a registered browser-private ORT.
+  `install-playwright-browsers.sh` hashes them from the verified zip, and the census holds
+  them to those hashes and the header to the Firefox pins. An importer that resolves to the
+  copy is `LINKED`.
+- `_rt_env_pin`, `_rt_versions_env_pin` and `_consumer_contract_fact` moved to
+  `runtime-consumer-contract.sh`, which the ESP add-on's smoke sources.
+- Regression tests cover each 0bdd398 shape, and new mutation recipes prove the remaining
+  assertions.
+
 ## 2026-12-18 — Flutter extracts its artifacts without restoring owners in the package stage
 
 - The amd64 chain went red in the package stage: Flutter, running as root, failed to extract

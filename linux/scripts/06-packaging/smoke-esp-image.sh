@@ -32,5 +32,21 @@ _esp_row "cargo +esp runs" _in_esp_env cargo +esp --version
 _esp_row "idf.py runs" _in_esp_env idf.py --version
 _esp_row "ESP-WHO tree is present" _in_esp_env sh -c 'test -d "${ESP_WHO_DIR}"'
 
+# The consumer contract's esp32 row, judged here because :latest no longer carries the stack.
+# shellcheck source=linux/scripts/06-packaging/runtime-consumer-contract.sh
+source "${_SCRIPT_DIR}/runtime-consumer-contract.sh"
+
+# <probe text>: one row; only OK holds, since a SKIP or payload-off here would mean the add-on ships no ESP stack.
+esp_contract_row() {
+  local line
+  line="$(_consumer_image_tool_verdict esp32 "$1")"
+  case "${line}" in
+    OK\ *) pass "consumer contract: ${line#OK }"; _esp_ok=$((_esp_ok + 1)) ;;
+    *) fail "consumer contract: ${line}" ;;
+  esac
+}
+
+esp_contract_row "$(bash -c "$(_consumer_esp32_probe)" 2>/dev/null)"
+
 [ "${_esp_ok}" -gt 0 ] || { printf 'esp-smoke: asserted nothing\n' >&2; exit 1; }
 smoke_summary

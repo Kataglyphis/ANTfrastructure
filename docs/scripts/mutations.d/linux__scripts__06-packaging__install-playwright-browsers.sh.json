@@ -6,5 +6,21 @@
   "replace": "  true || pwb_die",
   "test": "bash linux/scripts/tests/test-install-playwright-browsers.sh",
   "why": "a Firefox the wheel's driver does not expect fails only at launch, in a consumer's lane"
+ },
+ {
+  "id": "packaging.playwright-ort-manifest-zip-sha",
+  "target": "linux/scripts/06-packaging/install-playwright-browsers.sh",
+  "find": "  pwb_ort_manifest \"${dir}\" \"${revision}\" \"${sha}\"",
+  "replace": "  pwb_ort_manifest \"${dir}\" \"${revision}\" \"${zip}\"",
+  "test": "bash linux/scripts/tests/test-install-playwright-browsers.sh",
+  "why": "the census ties the manifest to the pins by this header; a wrong one fails every image"
+ },
+ {
+  "id": "packaging.playwright-ort-manifest-users",
+  "target": "linux/scripts/06-packaging/install-playwright-browsers.sh",
+  "find": "      *) grep -qaE -e 'OrtGetApiBase|CreateEpFactories|RegisterCustomOps' \"${f}\" || continue ;;",
+  "replace": "      *) continue ;;",
+  "test": "bash linux/scripts/tests/test-install-playwright-browsers.sh",
+  "why": "libxul.so uses the ORT ABI without carrying ORT's name, so the census reads it as UNREGISTERED unless pinned"
  }
 ]

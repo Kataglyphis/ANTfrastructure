@@ -24,6 +24,19 @@ p = pathlib.Path(playwright.__file__).parent / "driver" / "package" / "browsers.
 print(next(b["revision"] for b in json.loads(p.read_text())["browsers"] if b["name"] == sys.argv[1]))' "$1"
 }
 
+# <dir> <revision> <zip sha>: the ORT census's pins for Firefox's private ORT, from the verified zip: docs/browser-private-ort.md
+pwb_ort_manifest() {
+  local f
+  printf '# revision=%s zip=%s\n' "$2" "$3"
+  while IFS= read -r -d '' f; do
+    case "${f##*/}" in
+      libonnxruntime*) ;;
+      *) grep -qaE -e 'OrtGetApiBase|CreateEpFactories|RegisterCustomOps' "${f}" || continue ;;
+    esac
+    sha256sum "${f}"
+  done < <(find "$1" -type f -print0 | LC_ALL=C sort -z)
+}
+
 # <revision> <arch>: unpacked where the driver looks, with the marker it reads as installed.
 pwb_install_firefox() {
   local revision="$1" zip key sha tmp dir="${PLAYWRIGHT_BROWSERS_PATH}/firefox-$1"
@@ -37,6 +50,7 @@ pwb_install_firefox() {
   unzip -q "${tmp}/${zip}" -d "${dir}"
   rm -rf "${tmp}"
   [ -x "${dir}/firefox/firefox" ] || pwb_die "${zip} holds no firefox/firefox"
+  pwb_ort_manifest "${dir}" "${revision}" "${sha}" > "${PLAYWRIGHT_BROWSERS_PATH}/ort-foreign.sha256"
   : > "${dir}/INSTALLATION_COMPLETE"
   echo "OK: Firefox ${revision} in ${dir}"
 }
