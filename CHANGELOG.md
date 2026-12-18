@@ -29,6 +29,14 @@
 - `run-tests.sh` passes `RUN_TESTS_TIER` to `test_impact.py select`. A unit-only pre-push run used to print `tier all`; it now prints `tier unit` and names the suites it leaves to the nightly integration job ([selector](docs/test-tiers.md#how-the-selector-picks)).
 - `test-test-impact.sh` checks the summary's tier with and without `RUN_TESTS_TIER`, and that a unit run through `run-tests.sh` names the integration suite it leaves out; mutation `script-tests.selector-tier` proves it.
 
+## 2026-12-18 — A Ctrl-C under load no longer loses an ordered job's report or its caller's trap
+
+- `test-ordered-jobs-lifecycle.sh` failed 3 of 288 runs side by side at load 60 to 126, and 0 of 384 after the fix at load 100 to 130. Three races in `lib-ordered-jobs.sh`, all a SIGINT arriving at the wrong moment:
+  - the wait loop's `sleep` and `$(_oj_ended)` children: Bash drops a caller's SIGINT trap that lands as a foreground child exits, and a SIGINT that killed the substitution emptied the count, ended the loop and dropped the job's report;
+  - the supervisor's trapped INT and QUIT: one that interrupted its `wait` as the command exited made Bash lose the status, so a passing command reported 127.
+- The wait loops now count rc files in the shell and pause with `read -t` on a FIFO, forking nothing. The supervisor ignores INT and QUIT around its `wait` and releases its command only then; it still spawns its children under a handler, so they restore INT.
+- Regression cases: the supervisor's ignored-signal mask, and no child exit in the caller during the wait loop. Mutants `ordered-jobs.wait-ignores-interrupts` and `ordered-jobs.poll-forks-nothing`; `ordered-jobs.interrupted-wait-retries` is gone with the retry loop.
+
 ## 2026-12-17 — Four workarounds whose upstream fix is in our pins are removed; the sccache stall watchdog stays
 
 - **sccache nvcc opt-in (W-SCC-02).** `Get-SourceCmakeLauncherArgs` passes the CUDA launcher with C and C++ to every configure; `SCCACHE_CUDA_LAUNCHER`, `OPENCV_CUDA_LAUNCHER` and `GENAI_CUDA_LAUNCHER` are gone from `Dockerfile.media-builder`, with their mappings and the deadlock probe's build arg. mozilla/sccache#2811 ships in 0.18.0; the pin is 0.21.0.

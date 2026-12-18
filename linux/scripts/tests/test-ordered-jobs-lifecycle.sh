@@ -15,6 +15,8 @@ _ordered_cleanup() {
   rm -rf "$work"
 }
 trap _ordered_cleanup EXIT
+_ordered_hold() { dir="$work/$1"; mkdir -p "$dir"; mkfifo "$dir/release"; exec {release_fd}<>"$dir/release"; }
+_ordered_release() { printf 'release\n' >&"$release_fd"; status=0; wait "$1" || status=$?; exec {release_fd}>&-; }
 
 for mode in empty allocation-failure; do
   t_case "$mode leaves returning and ignored caller traps unchanged"
@@ -37,12 +39,12 @@ done
 for scenario in TERM:returning TERM:ignored INT:returning INT:ignored; do
   signal=${scenario%%:*}; policy=${scenario#*:}
   t_case "$policy $signal remains active while scheduled work and unrelated caller jobs are running"
-  dir="$work/$signal-$policy"; mkdir -p "$dir"; mkfifo "$dir/release"
-  exec {release_fd}<>"$dir/release"
+  _ordered_hold "$signal-$policy"
   cat > "$dir/runner.sh" <<'BASH'
 set -uo pipefail
 source "$1"
 dir=$2; policy=$3; signal=$4; calls=0
+trap 'printf x >> "$dir/children"' CHLD
 trap 'oj_reap; kill "$unrelated" 2>/dev/null; wait "$unrelated" 2>/dev/null' EXIT
 sleep 300 & unrelated=$!
 if [ "$policy" = ignored ]; then trap '' "$signal"
@@ -64,9 +66,7 @@ BASH
   if [ "$signal" = INT ]; then kill -INT -- "-$runner"; else kill -TERM "$runner"; fi
   if [ "$policy" = returning ]; then t_assert_ok t_wait_file "$dir/handled"; fi
   t_assert_ok kill -0 "$runner"
-  printf 'release\n' >&"$release_fd"
-  status=0; wait "$runner" || status=$?
-  exec {release_fd}>&-
+  _ordered_release "$runner"
   rm -f "$work/$signal-$policy.session"
   t_assert_eq 0 "$status"
   t_assert_contains "$(cat "$dir/out")" 'report=0'
@@ -77,24 +77,38 @@ BASH
 done
 
 for interrupted in INT QUIT; do
-  t_case "a completed worker keeps its actual status when wait is interrupted by $interrupted"
-  result="$(bash -u -s -- "$library" "$interrupted" <<'BASH'
+  t_case "$interrupted cannot interrupt the supervisor's wait, so a finished command keeps its status"
+  result="$(bash -u -s -- "$library" "$interrupted" "$work/ignored-$interrupted" <<'BASH'
 source "$1"
-signal=$2; trap ':' INT QUIT
-wait() {
-  if [ "${1:-}" = "${_OJ_COMMAND_PID:-}" ] && [ "${injected:-0}" -eq 0 ]; then
-    builtin wait "$1"; injected=1; kill -s "$signal" "$BASHPID"; return 130
-  fi
-  builtin wait "$@"
+signal=$2; mask_file=$3; trap ':' INT QUIT
+probe() {
+  local supervisor mask
+  read -r _ _ _ supervisor _ < "/proc/${BASHPID}/stat"
+  mask="$(sed -n 's/^SigIgn:[[:space:]]*//p' "/proc/${supervisor}/status")"
+  printf '%s\n' "$(( 0x${mask} & 6 ))" > "${mask_file}"
+  kill -s "${signal}" "${supervisor}"
+  exit 3
 }
 report() { printf 'report=%s\n' "$2"; }
-oj_add true
-oj_add bash -c 'exit 130'
+oj_add probe
 oj_run 1 report
 BASH
 )"
-  t_assert_eq $'report=0\nreport=130' "$result"
+  t_assert_eq report=3 "$result"
+  t_assert_eq 6 "$(cat "$work/ignored-$interrupted" 2>/dev/null)"
 done
+
+t_case 'the wait loops fork nothing, so a SIGINT landing as a foreground child exits still reaches the caller trap'
+_ordered_hold no-fork
+bash "$work/TERM-returning/runner.sh" "$library" "$dir" returning TERM > "$dir/out" 2>&1 &
+runner=$!
+t_assert_ok t_wait_file "$dir/ready"
+before="$(wc -c < "$dir/children" 2>/dev/null || echo 0)"
+sleep 1
+after="$(wc -c < "$dir/children" 2>/dev/null || echo 0)"
+_ordered_release "$runner"
+t_assert_eq "$before" "$after"
+t_assert_contains "$(cat "$dir/out")" 'report=0'
 
 t_case 'the groupless fallback does not add a timeout supervisor'
 result="$(bash -u -s -- "$library" <<'BASH'
