@@ -8,7 +8,8 @@ rw_hermetic_env
 RBF="${TESTS_DIR}/../01-core/runtime-build-fns.sh"
 CTX="${TESTS_DIR}/../01-core/context-management.sh"
 
-_FNS="$(rw_fns "${RBF}" append_wrapper_build_args runtime_wheels_image_ref _append_wheels_image_args runtime_gpu_backend_pair)" || exit 1
+_FNS="$(rw_fns "${RBF}" append_wrapper_build_args runtime_wheels_image_ref _append_wheels_image_args runtime_gpu_backend_pair \
+  runtime_android_store_ref)" || exit 1
 _FNS+=$'\n'"$(rw_fns "${CTX}" runtime_use_local_artifact_context _with_throwaway_container _export_cid_wheels runtime_wheels_context_dir)" || exit 1
 _STUBS='runtime_android_pin() { printf "%s" "${RW_TEST_ANDROID_PIN:-}"; }
 cross_build_host_infix() { printf hostarm64; }
@@ -28,10 +29,11 @@ export RW_TEST_ANDROID_PIN=''
 export WORK NLOG
 WORK="$(mktemp -d)"; NLOG="${WORK}/nerdctl.log"
 
+_D="sha256:$(printf 'd%.0s' {1..64})"
 t_case "a local artifact context hands the wheelhouse over as a directory"
-_out="$(ARTIFACT_CONTEXT_ROOT=/any _args)"
+_out="$(RW_TEST_ANDROID_PIN="repo@${_D}" LOCAL_DIGEST="${_D}" ARTIFACT_CONTEXT_ROOT=/any _args)"
 t_assert_contains "${_out}" "WHEELS_IMAGE=runtime_wheels" "the wheelhouse is addressed by its named context"
-t_assert_contains "$(cat "${NLOG}")" "create repo:cross-android-hostarm64-arm64" "the original image supplies the exported bytes"
+t_assert_contains "$(cat "${NLOG}")" "create repo:cross-android-hostarm64-arm64" "the local android tag holding the pinned digest supplies the bytes"
 t_assert_contains "${_out}" $'--build-context\nruntime_wheels='"${WORK}/wheels-arm64" \
   "and resolved from a local directory"
 t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -F 'oci-layout://')" \
@@ -46,7 +48,7 @@ t_assert_contains "$(cat "${NLOG}")" "rm -f cid42" "the helper container is remo
 t_case "a canonical digest pin supplies bytes without becoming a context name"
 _pin="docker.io/ant-local/webgpu-fixture@sha256:$(printf 'a%.0s' {1..64})"
 : > "${NLOG}"
-_out="$(RW_TEST_ANDROID_PIN="${_pin}" ARTIFACT_CONTEXT_ROOT=/any _args)"
+_out="$(RW_TEST_ANDROID_PIN="${_pin}" PINNED_PULLED=1 ARTIFACT_CONTEXT_ROOT=/any _args)"
 t_assert_contains "${_out}" "WHEELS_IMAGE=runtime_wheels" "the Dockerfile FROM selects the stable alias"
 t_assert_contains "${_out}" $'--build-context\nruntime_wheels='"${WORK}/wheels-arm64" "the alias resolves to the exported directory"
 t_assert_contains "$(cat "${NLOG}")" "create ${_pin}" "the actual immutable pin still supplies the wheelhouse"
@@ -58,7 +60,7 @@ t_assert_contains "${_out}" "WHEELS_IMAGE=repo:cross-android-hostarm64-arm64" "t
 t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -x -- '--build-context')" \
   "no local context → BuildKit resolves the tag as before"
 : > "${NLOG}"
-_out="$(EXPORT_FAIL=1 ARTIFACT_CONTEXT_ROOT=/any _args)"; _rc=$?
+_out="$(RW_TEST_ANDROID_PIN="repo@${_D}" LOCAL_DIGEST="${_D}" EXPORT_FAIL=1 ARTIFACT_CONTEXT_ROOT=/any _args)"; _rc=$?
 t_assert_eq 7 "${_rc}" "a wheelhouse that could not be copied must not build on"
 t_assert_contains "$(cat "${NLOG}")" "rm -f cid42" "and the container is removed on that path too"
 

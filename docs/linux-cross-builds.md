@@ -1026,14 +1026,23 @@ while the wrapper builds.
 | `RUNTIME_WHEELS_SOURCE` | What happens |
 |---|---|
 | `auto` (default) | The same as `image`, for now. |
-| `image` | The delivery every image was built with before 2026-09-24, unchanged. The torch RUN bind-mounts `/opt/wheels` from the android image (stage `wheels-source`). A pushing run hands BuildKit the digest-pinned ref. Under `ARTIFACT_CONTEXT_ROOT` (a `--no-push` chain) `runtime_wheels_context_dir` extracts the directory from containerd with `nerdctl export \| tar`. When the android tag is published, that ref is the registry's digest: a `--no-push` chain threads no pin, so `runtime_android_pin` falls back to the registry. The extraction then reads the PUBLISHED android (nerdctl pulls it when it is not local), and the venv gets its wheels while the package copies from this run's layout. That predates the knob, and neither mode changes it. |
+| `image` | The delivery every image was built with before 2026-09-24, unchanged. The torch RUN bind-mounts `/opt/wheels` from the android image (stage `wheels-source`). A pushing run hands BuildKit the digest-pinned ref. Under `ARTIFACT_CONTEXT_ROOT` (a `--no-push` chain) `runtime_wheels_context_dir` extracts the directory from containerd with `nerdctl export \| tar`, starting from a local image that holds the pinned digest (`runtime_android_store_ref`: the pin itself, else the android tag), so it never pulls. |
 | `export` | Before each arch's base and package builds, BuildKit builds only `Dockerfile.torch`'s `wheels-export` stage with `--output type=local`. That copies `/opt/wheels` and the free-threaded twins in `/opt/wheels-free-threaded` out of the same image into `<RUNTIME_CONTEXT_ROOT>/runtime-flow.wheels.*/<arch>`, and a sha256 manifest of both is written beside it. The wrapper build re-checks the manifest, then mounts the directory (`WHEELS_IMAGE=runtime_wheels`, `--build-context runtime_wheels=<dir>`). The directory is removed after the wrapper. |
 
 The wrapper's `/opt/wheels` has two deliveries; keep both. Never add a fallback between them, and
 keep their logic in `linux/scripts/lib-runtime-wheels.sh`, outside every image closure, so a change
-there re-keys nothing. `export` refuses a `--no-push` chain whose android tag is published (every
-one on the amd64 cross host). Never "fix" that by re-exporting the layout, since changing the ref
-it reads is the owner's call.
+there re-keys nothing.
+
+**A `--no-push` chain reads its own android, in both modes.** Before the runtime lane starts,
+`cross_no_push_android_pins` reads each arch's digest from the android layout this run
+exported (`<CROSS_CONTEXT_WORKDIR>/android-<arch>/index.json`). The layout must name one
+manifest. The function exports `RUNTIME_ANDROID_PIN_<arch>=<repo>@<digest>` over any inherited
+pin. So the package's `runtime_artifact` context, the wheel stores and both images'
+`org.kataglyphis.parent-digest` label name the same image. Under `ARTIFACT_CONTEXT_ROOT`,
+`runtime_android_pin` never falls back to the registry. An unset pin, a tag, or a digest the
+layout does not hold fails the arch before its package build. A `--no-push` run without a
+layout fails the runtime stage: a resume, or `CROSS_LOCAL_CONTEXT_HANDOFF=0`. A pushing chain is
+unchanged. It threads the pins it captured, and without one resolves the published tag.
 
 **How to pick one.**
 
@@ -1043,14 +1052,9 @@ it reads is the owner's call.
   `build-runtime-manifest.sh` or `build-runtime-artifacts.sh` for one run. Unset it,
   or set `image`, to go back. A switch costs no rebuild of its own: the only step
   it re-keys, the torch RUN, re-runs on every lane anyway.
-- **Not on a `--no-push` chain whose android tag is published**, which is every
-  default or variant `--no-push` chain on the amd64 cross host: `export` is refused
-  there (below). Use `image` for those.
 - A native host takes either one: a Jetson with `CROSS_BUILD_PLATFORM=linux/arm64`,
   the X100 with `linux/riscv64`. The export stage is one COPY and runs no target
-  code, so it behaves the same on an amd64 cross host and on a native host. The
-  refusal above applies there too, once that host has pushed its `-host<arch>`
-  android tag.
+  code, so it behaves the same on an amd64 cross host and on a native host.
 - Any other value stops the lane with exit 2, and the chain checks it before its
   first stage.
 
@@ -1063,19 +1067,8 @@ it reads is the owner's call.
   build-host platform for the export. The wrapper uses the target platform.
 - **Under `ARTIFACT_CONTEXT_ROOT`** (a `--no-push` chain) the export reads the
   android OCI layout the package build reads, but only when the layout's one manifest
-  digest equals the digest the ref has in containerd (`nerdctl image inspect
-  --mode=native`). Otherwise it stops and names both.
+  digest is the pin's digest. Otherwise it stops and names both.
   `ARTIFACT_CONTEXT_MODE=dir` is refused, because there is no digest to compare.
-- **So a `--no-push` chain whose android tag is published always stops there.** The
-  ref is then the registry's digest (see the `image` row above), and this run's
-  layout never has it. The arch fails at the runtime lane, before its base build,
-  hours after the chain started; the chain does not check this at its start. The
-  remedy is `RUNTIME_WHEELS_SOURCE=image`. Never re-export the layout from the ref
-  the error names to make the two agree: the package build copies from that layout,
-  so it would switch to the published android too. The check can pass only while the
-  android tag has never been pushed, so that the ref is this run's containerd tag: a
-  native host's `-host<arch>` tag. Reading this run's tag on the cross host instead
-  would give up "the same image as `image` mode", so it is left to the owner.
 - **A failed export build, or one without a wheel,** fails the arch before its base
   build.
 - **At wrapper time** the build fails if the directory or its manifest is missing, or
@@ -1083,7 +1076,9 @@ it reads is the owner's call.
   `export` to `image`; going back is the operator's switch.
 - **Not proven by the unit suite** (`tests/test-runtime-wheels-source.sh`, which runs
   no BuildKit): the named-context override on the build host's rootless OCI worker,
-  and that both modes mount identical bytes there. The A/B recipe in
+  and that both modes mount identical bytes there. `tests/test-no-push-android-pin.sh`
+  stubs nerdctl. It does not prove that `nerdctl save` writes the containerd target
+  digest into `index.json`; the first `--no-push` chain does. The A/B recipe in
   [`cross-build-verification.md`](cross-build-verification.md#measuring-the-torch-runs-wait-before-uv-venv)
   checks both.
 
