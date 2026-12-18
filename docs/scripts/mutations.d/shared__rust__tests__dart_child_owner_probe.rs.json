@@ -6,5 +6,13 @@
   "replace": "        Ok(_) => 0,",
   "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
   "why": "A compiled mismatched module result remains a refusal rather than success."
+ },
+ {
+  "id": "lib.native-worker.rust-exit-control-limit",
+  "target": "shared/rust/tests/dart_child_owner_probe.rs",
+  "find": "        (\"sleep 0.2; exit 42\", Some(42), None, false, Duration::from_secs(5)),",
+  "replace": "        (\"sleep 0.2; exit 42\", Some(42), None, false, Duration::from_millis(100)),",
+  "test": "bash linux/scripts/tests/test-ort-plugin-rust.sh",
+  "why": "An exit control under the timeout control's short limit times out on a loaded host."
  }
 ]

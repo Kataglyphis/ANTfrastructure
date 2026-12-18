@@ -103,5 +103,13 @@
   "replace": "  if false; then\n",
   "test": "bash linux/scripts/tests/test-run-tests.sh",
   "why": "a suite that bared or switched the checkout the run started in would pass green"
+ },
+ {
+  "id": "script-tests.selector-tier",
+  "target": "linux/scripts/tests/run-tests.sh",
+  "find": "  _sel_args=(--tier \"${TIER}\")\n",
+  "replace": "  _sel_args=()\n",
+  "test": "bash linux/scripts/tests/test-test-impact.sh",
+  "why": "a unit-only run would report tier all and never name the suites it leaves to the nightly integration job"
  }
 ]

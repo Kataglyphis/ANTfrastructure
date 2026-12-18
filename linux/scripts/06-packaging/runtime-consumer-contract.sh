@@ -296,6 +296,24 @@ _consumer_free_threaded_verdict() {
   _consumer_versioned_contract_verdict free "$@"
 }
 
+# Env wins over versions.env; EMPTY on a miss means "not asserted" (docs/gen1-riscv64-genai.md).
+_rt_env_pin() {
+  local _key="$2" _val="${!2:-}" _venv
+  if [ -z "${_val}" ]; then
+    _venv="$(cd "$(dirname "${BASH_SOURCE[0]}")/../01-core" 2>/dev/null && pwd)/$1"
+    [ -f "${_venv}" ] && _val="$(grep -E "^${_key}=" "${_venv}" | head -1 | cut -d= -f2 || true)"
+  fi
+  printf '%s' "${_val}"
+}
+
+_rt_versions_env_pin() {
+  _rt_env_pin versions.env "$1"
+}
+
+_consumer_contract_fact() {
+  printf '%s\n' "$1" | sed -n "s/^$2 $3 //p" | head -1
+}
+
 # A tool-pins.env pin, for the rows whose tools the torch stage installs from it (CON83).
 _rt_tool_pin() {
   _rt_env_pin tool-pins.env "$1"
@@ -548,17 +566,27 @@ case "${_fv}" in
          "$(_yn sh -c '[ -s "$1/main.dart.wasm" ] && [ -s "$1/index.html" ]' _ "${FLET_WEB_PATH:-/nonexistent}")" ;;
   *) printf 'FACT flet-client none\n' ;;
 esac
-# ESP-IDF's own hello_world for esp32s3, built offline with the image's toolchains (CON309).
+PROBE
+  _consumer_esp32_probe
+  printf '%s\n' 'rm -rf "${_it}"'
+}
+
+# ESP-IDF's own hello_world for esp32s3, built offline (CON309); self-contained, since smoke-esp-image.sh runs it in :latest-esp.
+_consumer_esp32_probe() {
+  cat <<'PROBE'
+_et="$(mktemp -d)"
+printf 'ENV esp32-env %s\n' "${ESP32_ENV:-}"
+printf 'FACT esp32-payload-off %s\n' "$(if [ -f /opt/esp32/.esp32-off ] || [ ! -e /opt/esp32 ]; then echo yes; else echo no; fi)"
 if [ -f /opt/esp32/env.sh ]; then
   _eh=no
-  ( . /opt/esp32/env.sh && cp -R "${IDF_PATH}/examples/get-started/hello_world" "${_it}/esp" && cd "${_it}/esp" \
+  ( . /opt/esp32/env.sh && cp -R "${IDF_PATH}/examples/get-started/hello_world" "${_et}/esp" && cd "${_et}/esp" \
       && timeout 1200 idf.py set-target esp32s3 && timeout 1200 idf.py build && [ -s build/hello_world.bin ] \
       && rustc +esp --print target-list | grep -qx xtensa-esp32s3-none-elf ) >/dev/null 2>&1 && _eh=yes
   printf 'FACT esp32-present yes\nFACT esp32 %s hello=%s\n' "$(cat /opt/esp32/VERSION 2>/dev/null)" "${_eh}"
 else
   printf 'FACT esp32-present no\nFACT esp32 none\n'
 fi
-rm -rf "${_it}"
+rm -rf "${_et}"
 PROBE
 }
 
@@ -584,6 +612,19 @@ _consumer_image_tool_want() {
   esac
 }
 
+# Android's payload-off handling for the ESP row: :latest-esp carries the stack; 0 when the row is judged on.
+_consumer_esp32_payload_verdict() {
+  local row="$1" env
+  env="$(_consumer_contract_fact "$2" ENV esp32-env)"
+  case "$(_consumer_contract_fact "$2" FACT esp32-payload-off)" in
+    no) return 0 ;;
+    yes) if [ -n "${env}" ]; then printf 'BAD %s ESP32_ENV=%s while /opt/esp32 says the image ships no ESP toolchain' "${row}" "${env}"
+         else printf 'SKIP %s the ESP stack is not in this image: :latest-esp carries it' "${row}"; fi ;;
+    *) printf 'NOFACT %s no FACT esp32-payload-off line' "${row}" ;;
+  esac
+  return 1
+}
+
 # The pinned consumer tools: docs/consumer-image-contract.md#the-pinned-consumer-tools
 _consumer_image_tool_verdict() {
   local row="$1" probe="$2" want have
@@ -591,6 +632,7 @@ _consumer_image_tool_verdict() {
     printf 'SKIP %s the Android stack is not in this image: :latest-android carries it (CON342)' "${row}"
     return 0
   fi
+  [ "${row}" != esp32 ] || _consumer_esp32_payload_verdict "${row}" "${probe}" || return 0
   want="$(_consumer_image_tool_want "${row}")"
   have="$(_consumer_contract_fact "${probe}" FACT "${row}")"
   if [ -z "${have}" ]; then

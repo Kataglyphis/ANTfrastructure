@@ -34,7 +34,7 @@ A row marked "fixed upstream" is a version bump, not a submission.
 The drafts keep the A and B grades of the Linux page. A is a defect whose fix is in the shape
 upstream wants. B is a defect where a maintainer has a design call to make first.
 
-A local change takes one of four forms; [the patch catalogue](../windows/scripts/patches/README.md)
+A local change takes one of four forms. [The patch catalogue](../windows/scripts/patches/README.md)
 says why each fix has the form it has:
 
 - a static `.patch` under `windows/scripts/patches/<component>/` or `shared/upstream/<component>/patches/`
@@ -76,10 +76,7 @@ Upstream already has these fixes. Each goes when its pin moves past the fix:
 - meson 1.13.0: both interpreter rewrites. The rewrite throws on the new layout.
 - onnx 1.23, through the next ORT bump: the `ScopedHandle` rewrite.
 - Slang: the binary `Invariant` edit, once a release carries `[vk::invariant]`.
-- CPython: the `get_platform()` half of the `sitecustomize.py` shim.
-- sccache: the C++20 module gate, the nvcc opt-in and the stall watchdog.
 - LiteRT-LM: the Highway pin rewrite, once its WORKSPACE names Highway 1.4.0.
-- The RDNA4 GPU gate, after the host's AMD driver update.
 - MIGraphX: the zero-pad patch, with the ROCm bump ([#5537](upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp)).
 
 ## Already filed
@@ -92,12 +89,12 @@ Upstream already has these fixes. Each goes when its pin moves past the fix:
 | microsoft/Windows-Containers | [#647](https://github.com/microsoft/Windows-Containers/issues/647) the LSM boot hang | open |
 | google-ai-edge/LiteRT-LM | [#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) the CMake lane is stale against Bazel | open |
 | microsoft/onnxruntime | [#29741](https://github.com/microsoft/onnxruntime/pull/29741) clang on Windows, someone else's PR that carries our DML hunks | open |
-| mozilla/sccache | [#2808](https://github.com/mozilla/sccache/issues/2808) nvcc deadlock and miscompile | closed, fixed in 0.18.0 |
+| mozilla/sccache | [#2808](https://github.com/mozilla/sccache/issues/2808) nvcc deadlock and miscompile | closed. The deadlock was a broken cache mount. The watchdog stays. |
 | opencv/opencv | [#29788](https://github.com/opencv/opencv/issues/29788) dnn ORT `char*` against `ORTCHAR_T` | closed; it was already fixed upstream |
 
 ## Before filing anything
 
-opencv#29788 reported a defect upstream had fixed weeks earlier, and it cost a maintainer a
+opencv#29788 reported a defect upstream had fixed weeks earlier. It cost a maintainer a
 triage cycle. Run these three checks before every submission:
 
 ```sh

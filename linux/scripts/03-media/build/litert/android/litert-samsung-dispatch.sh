@@ -12,21 +12,18 @@ _litert_samsung_log() { printf '[%s] %s\n' "$1" "$2" >&2; }
 litert_samsung_dispatch_cmake_args() {
     LITERT_SAMSUNG_CMAKE_ARGS=()
     case "${LITERT_SAMSUNG_DISPATCH:-}" in
-        0) _litert_samsung_dispatch_off "$1" "$2" ;;
+        0) _litert_samsung_dispatch_off "$1" ;;
         1) _litert_samsung_dispatch_on "$2" ;;
         *) _litert_samsung_log FATAL "LITERT_SAMSUNG_DISPATCH='${LITERT_SAMSUNG_DISPATCH:-}' is not 0 or 1 (not forwarded? see Dockerfile.android ARG/ENV)"
            return 1 ;;
     esac
 }
 
-# Any non-empty LITECORE_HEADERS_DIR force-enables Samsung, and an empty one fetches unhashed, so the stub needs the patch.
+# Upstream fetches LiteCore unhashed only while LITERT_ENABLE_SAMSUNG is on, so the switch alone keeps it off.
 _litert_samsung_dispatch_off() {
-    local vendors="$1/litert/vendors/CMakeLists.txt" stub="$2/_litecore-absent"
+    local vendors="$1/litert/vendors/CMakeLists.txt"
     [ -f "${vendors}" ] || { _litert_samsung_log FATAL "Samsung dispatch OFF: ${vendors} not found -- upstream layout moved"; return 1; }
-    litert_vendors_branch_off "${vendors}" KATAGLYPHIS-NO-SAMSUNG-DISPATCH 'if(LITECORE_HEADERS_DIR AND NOT LITERT_ENABLE_SAMSUNG)' \
-        "Samsung dispatch OFF: LITERT_SAMSUNG_DISPATCH=0, so the stub LITECORE_HEADERS_DIR must not force-enable it" || return 1
-    mkdir -p "${stub}"
-    LITERT_SAMSUNG_CMAKE_ARGS=("-DLITERT_ENABLE_SAMSUNG:BOOL=OFF" "-DLITECORE_HEADERS_DIR=${stub}")
+    litert_vendor_off LITERT_SAMSUNG_CMAKE_ARGS "${vendors}" LITERT_ENABLE_SAMSUNG 'if(LITERT_ENABLE_SAMSUNG AND NOT LITECORE_HEADERS_DIR)' || return 1
     _litert_samsung_log INFO "LiteRT: LITERT_SAMSUNG_DISPATCH=0 -- Samsung Exynos dispatch OFF, LiteCore not fetched (owner exception: Samsung's portal answers 403; see docs/qnn-linux.md#the-samsung-exynos-dispatch-is-off)"
 }
 

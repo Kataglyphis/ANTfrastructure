@@ -1,0 +1,18 @@
+[
+ {
+  "id": "packaging.esp-addon-contract-only-ok",
+  "target": "linux/scripts/06-packaging/smoke-esp-image.sh",
+  "find": "    OK\\ *) pass \"consumer contract:",
+  "replace": "    *) pass \"consumer contract:",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "a SKIP or BAD esp32 row in the add-on means it ships no working ESP stack, and :latest no longer judges the row"
+ },
+ {
+  "id": "packaging.esp-addon-contract-row-runs",
+  "target": "linux/scripts/06-packaging/smoke-esp-image.sh",
+  "find": "esp_contract_row \"$(bash -c \"$(_consumer_esp32_probe)\" 2>/dev/null)\"",
+  "replace": "esp_contract_row \"FACT esp32-payload-off no\"",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "the row must judge the contract's own probe, run in the add-on"
+ }
+]

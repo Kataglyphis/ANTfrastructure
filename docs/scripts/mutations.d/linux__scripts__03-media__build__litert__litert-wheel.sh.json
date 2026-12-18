@@ -1,0 +1,26 @@
+[
+ {
+  "id": "lib.litert-wheel-cache-pin-dropped",
+  "target": "linux/scripts/03-media/build/litert/litert-wheel.sh",
+  "find": "    _litert_wheel_cache_args || return $?\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-litert-wheel-build.sh",
+  "why": "without CCACHE_BINARY pinned, pthreadpool and XNNPACK force the image's real /usr/bin/ccache onto every wheel compile"
+ },
+ {
+  "id": "lib.litert-wheel-cache-pin-unchecked",
+  "target": "linux/scripts/03-media/build/litert/litert-wheel.sh",
+  "find": "    cmake_assert_compiler_cache_pin gen/tflite_pip/python3/cmake_build ",
+  "replace": "    true gen/tflite_pip/python3/cmake_build ",
+  "test": "bash linux/scripts/tests/test-litert-wheel-build.sh",
+  "why": "a subproject that replaced the launcher would ship a green wheel compiled outside sccache"
+ },
+ {
+  "id": "lib.litert-wheel-pybind11-patch-unapplied",
+  "target": "linux/scripts/03-media/build/litert/litert-wheel.sh",
+  "find": "        /opt/scripts/patches/litert/002-tensorflow-headers-pybind11-lib.patch \\\n",
+  "replace": "        /opt/scripts/patches/litert/001-env-var-overrides.patch \\\n",
+  "test": "bash linux/scripts/tests/test-litert-wheel-build.sh",
+  "why": "v2.5.0's CMake header list lacks pybind11_lib.h, so _pywrap_tensorflow_interpreter_wrapper fails to compile"
+ }
+]

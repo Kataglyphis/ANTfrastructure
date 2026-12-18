@@ -123,9 +123,9 @@ and reverses them to the canonical export; it proves no plugin compilation.
 
 **Symptom.** BK compile step freezes silently minutes in (0 % CPU, zombie ninja, no log growth) right after `[output clipped, log limit 2MiB reached]`
 
-**Cause.** **buildkitd step-log clip deadlock** (Windows buildkitd v0.32): after the 2 MiB clip the stdio pipe stops being drained; every process blocks on its next write. ONNX's warning flood hits the clip in ~3 min
+**Cause.** **Not the clip.** BuildKit drops a step's log bytes past 2 MiB and never blocks the writer (`util/progress/logs/logs.go`); a RUN that printed about 10 MiB through `buildctl` on the Windows host finished with no hang. The clip only hides everything the step prints after it, so a stall that comes later looks as if it began at the clip. No other cause was found for the first freeze; a later ONNX stall at 0 % CPU was sccache's nvcc launcher ([#2808](https://github.com/mozilla/sccache/issues/2808), fixed in 0.18.0). ONNX's warning flood reaches the clip in ~3 min
 
-**Fix.** Set service env `BUILDKIT_STEP_LOG_MAX_SIZE=-1` + `BUILDKIT_STEP_LOG_MAX_SPEED=-1` on buildkitd (registry MultiString `Environment`), `Restart-Service buildkitd -Force`. See docs/windows-build-lanes.md § Getting it going, step 4. `Build-Buildkit.ps1` refuses to start without it (`Assert-BuildkitdStepLogEnv`; `-SkipStepLogGate` for one launch), and `Install-NewHost.ps1` sets it.
+**Fix.** Lift the clip so the log shows where the step really stopped: set service env `BUILDKIT_STEP_LOG_MAX_SIZE=-1` + `BUILDKIT_STEP_LOG_MAX_SPEED=-1` on buildkitd (registry MultiString `Environment`), `Restart-Service buildkitd -Force`. See docs/windows-build-lanes.md § Getting it going, step 4. `Build-Buildkit.ps1` refuses to start without it (`Assert-BuildkitdStepLogEnv`; `-SkipStepLogGate` for one launch), and `Install-NewHost.ps1` sets it.
 
 ### `buildctl prune` returns `Total: 0B` no matter what you pass
 
@@ -191,9 +191,9 @@ and reverses them to the canonical export; it proves no plugin compilation.
 
 **Symptom.** Stevedore docker build: `runtime "com.docker.hcsshim.v1" binary not installed`
 
-**Cause.** Service default runtime uses `hcsshim-v1` shim which isn't shipped
+**Cause.** Stevedore older than 3.3.1 defaults to the `hcsshim-v1` runtime, whose shim it does not ship
 
-**Fix.** Change to `runhcs-v1`: `sc config stevedore binPath="..." --default-runtime=io.containerd.runhcs.v1"` (see docs/windows-stevedore-and-docker.md § Fix 2)
+**Fix.** Install the current Stevedore (see docs/windows-stevedore-and-docker.md § Fix 2)
 
 ### `failed to create TTRPC connection`
 
@@ -201,7 +201,7 @@ and reverses them to the canonical export; it proves no plugin compilation.
 
 **Cause.** Shim binary mismatch (runhcs copied as hcsshim)
 
-**Fix.** Remove the bad shim copy: `del "C:\Program Files\Stevedore\bin\containerd-shim-hcsshim-v1.exe"`. Apply Fix 2 instead.
+**Fix.** Remove the bad shim copy: `del "C:\Program Files\Stevedore\bin\containerd-shim-hcsshim-v1.exe"`, then install Stevedore 3.3.1 or later (Fix 2).
 
 ### Stevedore service won't start (1053 timeout)
 

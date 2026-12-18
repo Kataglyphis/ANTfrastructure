@@ -327,7 +327,7 @@ deliberately reduced image, never to "get the build green":
 | ELF architecture of shipped binaries | `validate-media-runtime.sh` — runs on EVERY scan since 2026-08-08 (a clean dependency scan used to `exit 0` before it) | `MEDIA_ELF_MISMATCH_FATAL=0` downgrades to warning |
 | litert / genai / opencv-core produce real artifacts | `verify-media-artifacts.sh` | none — these verify stage-specific files now; genai mirrors its producer's legitimate cross-build skip, which since GEN1 (2026-08-31) covers only NON-arm64/riscv64 cross targets and a riscv64 lane switched off with `GENAI_ALLOW_RISCV64` |
 | `onnxruntime_genai`'s native binding really works — version == the versions.env pin, the loaded pybind `.so` is TARGET-arch ELF (read from its own `e_machine`), and native code RUNS (`og.Tensor` numpy round-trip, the capability predicates, `og.Config` rejecting a non-model path from C++) | `smoke-runtime-image.sh` `check_genai_binding` (payload: `smoke-common.sh` `smoke_genai_py`) | none — but an absent wheel is a SKIP, not a failure (presence is the ARCH-PARITY table's assertion). The fourth tier calls `generate()` on the tiny test model `check_genai_binding` hands in as `GENAI_TINY_MODEL_PY` and asserts the exact tokens; `GENAI_MODEL_DIR` arms a real model instead |
-| Every shipped ORT and GenAI library names only absolute or `$ORIGIN` directories in its `RUNPATH` or `RPATH`, under `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages | `smoke-runtime-image.sh` `check_ort_run_paths` (`check-ort-runtime.sh`); the packaging pass `normalize-ort-run-paths.sh` (the last RUN of `Dockerfile.torch`) drops ORT's empty entries before this gate runs | none. A relative or empty entry makes ld.so search the working directory. The probe must read at least one library and print its `RUNPATH-PROBE DONE` line |
+| Every shipped ORT and GenAI library names only absolute or `$ORIGIN` directories in its `RUNPATH` or `RPATH`, under `/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*` packages | `smoke-runtime-image.sh` `check_ort_run_paths` (`check-ort-runtime.sh`); the media build and the packaging pass `normalize-ort-run-paths.sh` clear ORT's empty entries first ([how](ort-run-paths.md)) | none. A relative or empty entry makes ld.so search the working directory. The probe must read at least one library and print its `RUNPATH-PROBE DONE` line |
 | No shared `libllguidance*` in the GenAI install: GenAI links llguidance statically | `smoke-runtime-image.sh` `check_genai_llguidance_absent` (`check-ort-runtime.sh`) | none. An image without a GenAI install is a SKIP |
 | Every artifact tree in `runtime-artifacts.manifest` carries THIS image's ELF machine — `artifact-source` is the builder's image, so a tree installed on the host (rustup, Flutter) ships x86-64 into a foreign one | `smoke-runtime-image.sh` `check_manifest_tree_arch` | none. Exemptions name the TREE (`/opt/android`, `/opt/android-sdk`), never an arch, so a new host-installed tree fails by default — docs/artifact-copy-completeness.md#the-shipped-trees-must-carry-the-images-own-arch |
 | Vulkan cross-components (loader / SPIRV-Tools / glslang) — all three failing at once is an env-shaped toolchain cause | `vulkan.sh` | default is advisory (WARN); `VULKAN_CROSS_STRICT=1` is the OPT-IN promotion to fatal |
@@ -601,7 +601,7 @@ guarded was gutted.
 Every key in `_ADVERTISED_VERSION_KEYS` (`PYTHON_MAJOR_MINOR`, `GCC_VERSION`,
 `LLVM_RELEASE`, `GSTREAMER_VERSION`, `VULKAN_VERSION`, …) is compared against what
 the image *has* — the venv interpreter, `gcc -dumpfullversion`, `clang --version`,
-`gst-inspect-1.0 --version`, the resolved `/opt/vulkan/active` path. This exists
+`gst-inspect-1.0 --version`, the Vulkan loader. This exists
 because all three wrappers shipped Ubuntu's Python **3.14.4** while advertising
 `PYTHON_VERSION=3.14.7`; an env label that contradicts the interpreter is worse
 than no label, since everything downstream reasons from it. There is **no
@@ -735,6 +735,7 @@ sha whose bytes name a non-chain root is FOREIGN.
 | `ELSEWHERE` | a chain-identical copy outside the chain prefixes and `*/site-packages/onnxruntime/capi` |
 | `UNRESOLVED` | an importer's `ld.so` order lands on nothing, or on a non-reference file |
 | `UNREGISTERED` | an ORT-ABI user outside `ort_census_contract` |
+| `FOREIGN-STALE`, `LINKED` | see [a browser-private ORT](browser-private-ort.md) |
 | `STAMP` | a present consumer without a G2 stamp naming this image's chain core library |
 | `DIST` | two distributions own `onnxruntime/` |
 | `NONE` | no probe marker, an empty reference set, or no ORT found |
@@ -997,14 +998,14 @@ advertised-vs-actual gate (`_ADVERTISED_VERSION_KEYS`) nor listed in `EXCUSED`
 with a reason. A stale excuse fails too, so the table cannot rot.
 
 The smoke's HAVE side must be an *independent* measurement, never a re-read of
-the value the image advertises. `VULKAN_VERSION` used to fail this: it parsed
-the version out of `/opt/vulkan/active`, a directory named by the very ARG being
-checked, so the row could never disagree. It now reads the loader
-(`vulkaninfo`), falling back to `VK_HEADER_VERSION` in the SDK header.
+the advertised value. `VULKAN_VERSION` once parsed `/opt/vulkan/active`, a directory
+named by the ARG it checked. It now reads the loader (`vulkaninfo`), else
+`VK_HEADER_VERSION`. Both give major.minor.patch, so the row compares the SDK version's
+first three parts. Its revision (`1.4.363.1`) is proven by `VULKAN_SDK_DIR`, which
+requires exactly `/opt/vulkan/<VULKAN_VERSION>`.
 
-Both sides are normalised before comparison: a leading `v` is stripped from the
-advertised git tag, and the measured value is cut to its numeric prefix so a
-`.dev0+<sha>` trailer (as `iree-base-runtime` carries) still compares equal.
+Both sides are normalised: the advertised tag loses a leading `v`, and the measured
+value keeps its numeric prefix, so a `.dev0+<sha>` trailer (`iree-base-runtime`) compares equal.
 
 ### Distro package names (`pkg-names`)
 
@@ -1698,26 +1699,24 @@ BuildKit 0.28.1 with a containerd worker, while the host runs a rootless OCI wor
 
 **The A/B.** Run it through the chain: the runtime lane's disk watch
 (`_chain_disk_watch_start runtime` in `build-cross-chain.sh`), whose mid-lane prune is
-the suspected eviction, runs only there. Both modes read the same published android,
-and nothing is published:
+the suspected eviction, runs only there. Both modes read this run's android, and nothing
+is published:
 
 ```bash
 mkdir -p logs/build-logs
 for m in image export; do
-  CROSS_LOCAL_CONTEXT_HANDOFF=0 RUNTIME_WHEELS_SOURCE=$m \
-    bash linux/scripts/build-cross-chain.sh --only runtime --no-push \
+  RUNTIME_WHEELS_SOURCE=$m \
+    bash linux/scripts/build-cross-chain.sh --no-push \
       --target-arches amd64,arm64,riscv64 2>&1 | tee "logs/build-logs/wheels-ab-$m.log"
 done
 ```
 
 - `--no-push` hands the lane `--skip-manifest` and no `--push`, so no wrapper and no
   manifest leave the host.
-- `--only runtime` builds no android: the chain pulls the published
-  `cross-android-<arch>`, and both modes resolve its registry digest.
-- `CROSS_LOCAL_CONTEXT_HANDOFF=0` is required. With the handoff on, the lane looks for
-  an android layout this run never wrote. On the cross host `export` would also be
-  refused there, as on every `--no-push` chain whose android tag is published
-  ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
+- The whole chain runs: a `--no-push` runtime lane reads only the android layout its
+  own run exported, so `--only runtime` is refused there
+  ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)). With a frozen
+  closure every stage before runtime is a cache hit.
 
 **Mechanism check only.** `build-runtime-manifest.sh` on its own runs the same two
 paths without the disk watch. Nothing then prunes between the package build and the

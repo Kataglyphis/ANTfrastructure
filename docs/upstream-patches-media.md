@@ -56,8 +56,9 @@ OpenCV 5.1.0 retired all three:
 - 6: opencv#29362 defines `MlasHGemmSupported` in the `MLAS_GEMM_ONLY` block of its MLAS trim.
 - 20: opencv#29455 makes `hal_internal.cpp` include C++ `<complex>`, not C `<complex.h>`.
 
-`build-opencv.sh` still writes a `complex.h` shim and prepends it with `-I`, because it also protects
-the third-party C code in the same build
+The `complex.h` shim for 20 is gone too. In C it only passed through, and at 5.1.0 no module
+source includes C `<complex.h>`: LAPACK's `lapack.h` takes C++ `<complex>`. Instead,
+`build-opencv.sh` scans the module trees before a cross configure and stops on such an include
 ([failure](linux-cross-failures.md#opencv-stdcomplex-breaks-on-a-shadowed-complexh)).
 
 ## 13. LiteRT: the pip build script hardcodes what a cross build must override
@@ -77,6 +78,12 @@ TensorFlow checkout, so `TENSORFLOW_VERSION` comes out empty. Items 1 and 2 are 
 build-script hygiene. Item 4 is ours: our "native" builds are not native, so keep it local. LiteRT's
 maintainers say they do not support CMake pip builds
 ([#5062](https://github.com/google-ai-edge/LiteRT/issues/5062)).
+
+`002-tensorflow-headers-pybind11-lib.patch` adds `pybind11_lib.h` to the header list in
+`Findtensorflow_headers.cmake`. Since v2.5.0 the CMake build fetches single TensorFlow headers,
+and the list lacks the one `interpreter_wrapper_pybind11.cc` includes. The Bazel shim,
+`third_party/tensorflow_shim.bzl`, fetches it at the same hash and asks to keep both lists in sync.
+Send it.
 
 ```
 pip build script still assumes the in-tree TensorFlow layout
@@ -163,13 +170,14 @@ Hailo takes reports on its community forum; GitHub issues are off.
 
 ## 77 to 82. LiteRT
 
-- 77. `build-litert.sh` links `tensorflow/lite` to `tflite/`, because the C API's CMake still expects
-  the TensorFlow layout. Report it with entry 13.
-- 78. The Samsung vendor directory is replaced by a stub. GCC 16 cross ICEs on it, and it includes a
-  Samsung SDK header the repository does not ship. v2.5.0 adds `LITERT_ENABLE_SAMSUNG`; use it after
-  the bump, and reduce the ICE for GCC.
-- 79. The QAIRT, Samsung dispatch, NeuroPilot and LiteCore downloads carry no hash, so we branch them
-  off. The `if()` anchors our scripts match are gone in v2.5.0, so re-derive them at the bump.
+- 77. `build-litert.sh` links `tensorflow/lite` to `tflite/`. v2.5.0's C API CMake no longer needs
+  it, but the header install and the pip path still read the TensorFlow layout. Report it with entry 13.
+- 78. GCC 16 cross ICEs on the Samsung vendor code, which also includes a Samsung SDK header the
+  repository does not ship. Since v2.5.0 both lanes pass `LITERT_ENABLE_SAMSUNG=OFF` instead of
+  stubbing the directory. Reduce the ICE for GCC.
+- 79. The QAIRT, NeuroPilot and LiteCore downloads carry no hash. Since v2.5.0 each sits behind its
+  vendor switch, so we pass the switches off instead of patching the `if()` lines, after checking
+  that each switch still gates its download ([how](qnn-linux.md#no-staged-sdk-upstreams-unhashed-15-gb-download)).
 - 80. The gemma3 example fetches sentencepiece v0.2.0, which lacks `<cstdint>` under clang, so the
   examples are pruned. sentencepiece v0.2.3 has it.
 - 81. The CMake pip path names the extension `_pywrap_tensorflow_*`, while its init symbol and
@@ -186,9 +194,11 @@ seen under GCC 16 with RVV on, and `-Wl,--allow-shlib-undefined`, which is unexp
 
 IREE requires a DCO sign-off on every commit.
 
-- 84. A cross `bdist_wheel` drops `torch/_C`, so `torch-build-lib.sh` injects the `_C*.so` files.
-- 85. torch's `setup.py` drops `CMAKE_ARGS`, so the Python include and library reach CMake through a
-  toolchain file. Without them torch turns `BUILD_PYTHON` off silently.
+- 84. Removed in #922: PyTorch 2.15.0 names `torch/_C` from the target's SOABI. `torch-build-lib.sh`
+  now fails a wheel without its tagged `_C` instead of injecting one.
+- 85. `setup.py` no longer drops `CMAKE_ARGS`, so #922 moved the host protoc there. The Python include
+  and library stay in the shared toolchain file, which IREE reads too. Without them torch still turns
+  `BUILD_PYTHON` off with only a warning, so both torch passes fail on `BUILD_PYTHON:BOOL=OFF`.
 - 86. `iree-wheelhouse.sh` stops IREE's `setup.py` from forcing abi3 on Python 3.12 and later.
   Upstream could honour `IREE_ENABLE_PYTHON_STABLE_ABI`.
 - 87. IREE is configured twice, because `iree::base` links before the libbacktrace target exists.

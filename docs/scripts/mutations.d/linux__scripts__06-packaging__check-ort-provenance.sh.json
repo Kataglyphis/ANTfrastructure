@@ -50,8 +50,8 @@
  {
   "id": "ort-census.unregistered",
   "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
-  "find": "      USE) if [ \"${b}\" = \"-\" ] && [ -z \"${_ORTC_REF[${e}]:-}\" ]; then",
-  "replace": "      USE) if false; then",
+  "find": "  elif [ \"$2\" = \"-\" ] && [ -z \"${_ORTC_REF[$5]:-}\" ]; then",
+  "replace": "  elif false; then",
   "test": "bash linux/scripts/tests/test-ort-census.sh",
   "why": "an ORT user outside the contract must fail"
  },
@@ -358,5 +358,37 @@
   "replace": "  _ort_path=\"$3\"\n",
   "test": "bash linux/scripts/tests/test-elf-closure.sh",
   "why": "the walker and the launcher take a launcher path only as the census does: relative, physical, inside the bundle"
+ },
+ {
+  "id": "ort-census.foreign-hash-pin",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  [ \"$2\" = \"${_ORTC_FPIN[$1]}\" ] && return 0\n",
+  "replace": "  return 0\n",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the registration is by hash: any change to Firefox's ORT or its user must still fail"
+ },
+ {
+  "id": "ort-census.foreign-manifest-from-pins",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    [ -z \"${want}\" ] || [ \"${_ORTC_FMETA[${n}]:-}\" = \"${want}\" ] || \\\n",
+  "replace": "    true || \\\n",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the manifest's hashes are trusted only because the verified zip of the pinned revision wrote them"
+ },
+ {
+  "id": "ort-census.foreign-stale",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "    [ -n \"${_ORTC_FSEEN[${p}]:-}\" ] || printf \"FOREIGN-STALE",
+  "replace": "    true || printf \"FOREIGN-STALE",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "a pinned row nothing matches any more is a registration that outlived its file"
+ },
+ {
+  "id": "ort-census.foreign-not-linked",
+  "target": "linux/scripts/06-packaging/check-ort-provenance.sh",
+  "find": "  if [ -n \"${_ORTC_FPIN[$3]:-}\" ]; then\n    printf \"LINKED",
+  "replace": "  if false; then\n    printf \"LINKED",
+  "test": "bash linux/scripts/tests/test-ort-census.sh",
+  "why": "the browser-private copy is registered for the browser alone; a library that resolves to it gets a foreign ORT"
  }
 ]

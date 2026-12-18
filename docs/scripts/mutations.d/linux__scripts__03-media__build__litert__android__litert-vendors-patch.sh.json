@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.litert-vendor-off-moved-anchor-passes",
+  "target": "linux/scripts/03-media/build/litert/android/litert-vendors-patch.sh",
+  "find": "    if ! grep -qF -e \"${anchor}\" \"${vendors}\" 2>/dev/null; then\n",
+  "replace": "    if false; then\n",
+  "test": "bash linux/scripts/tests/test-litert-qairt-guard.sh",
+  "why": "CMake ignores a -D it does not declare, so a moved gate would leave the unhashed vendor download live with a green configure"
+ }
+]

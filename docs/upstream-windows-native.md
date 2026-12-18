@@ -28,7 +28,7 @@ Pin: `OPENCV_VERSION`. Repos: <https://github.com/opencv/opencv>,
 | gapi `/DELAYLOAD` for dxcore and DirectML | `P/opencv/cmake-hooks/POST_CREATE_MODULE_LIBRARY_opencv_gapi.cmake` | local | keep local (Server Core) |
 | pkg-config on Windows for the chain FFmpeg | `P/opencv/pkgconfig-shim.cmake` | local, opt-in | file issue: OpenCV runs pkg-config only on UNIX |
 | ORT header tree staged; dnn's ORT download blocked | same script, :478-510 | local | keep local (one ORT) |
-| `BUILD_opencv_dnn_superres=OFF` | same script, :145 | not filed | file issue on opencv_contrib: it still uses `ENGINE_CLASSIC` |
+| `BUILD_opencv_dnn_superres=OFF` | same script, :145 | removed in #922 | file issue on opencv_contrib: it still uses `ENGINE_CLASSIC` |
 | contrib: software popcount on `_M_ARM64` | `P/opencv_contrib/002-arm64-cudafilters-popcount.patch` | not filed; `5.x` still calls `_mm_popcnt_u64` | draft PR |
 | contrib: `_mm_setr_epi64x` only for real MSVC | `P/opencv_contrib/003-gapi-fluid-clangcl-setr-epi64x.patch` | not filed | draft PR |
 
@@ -109,7 +109,7 @@ every clang-cl build of the chain uses.
 | slang | WGSL depth-texture rewrites from the consumer manifest; a `@location` validator | `modules/WindowsSlang.Common.psm1:14, 458-478` | not filed | file issue for the dropped `@location` |
 | [KhronosGroup/Vulkan-ValidationLayers](https://github.com/KhronosGroup/Vulkan-ValidationLayers), `VULKAN_VERSION` | `CL=/w`, `BUILD_WERROR=OFF`, no sccache for VVL | `build/Build-VulkanValidationLayers.ps1:48-118` | local | keep local; no source edit |
 | [python/cpython](https://github.com/python/cpython), `PYTHON_VERSION` | `Directory.Build.props` forces ClangCL and the ISA floor | `build/cpython-Directory.Build.props` | local | keep local |
-| CPython | `sitecustomize.py` patches `get_platform()`; pins `EXT_SUFFIX` on cross | `modules/WindowsSourceBuild.Common.psm1:2401-2517` | fixed upstream for `get_platform()`: `PC/pyconfig.h` now gives clang the `64 bit (AMD64)` marker | confirm `sys.version` in the image, then drop that part; keep the cross part |
+| CPython | `sitecustomize.py` pins `EXT_SUFFIX` on cross | `modules/WindowsSourceBuild.Common.psm1:2393-2497` | the `get_platform()` patch is removed: at `PYTHON_VERSION`, `PC/pyconfig.h` gives clang the `64 bit (AMD64)` and `64 bit (ARM64)` markers, and `get_platform()` reads `_sysconfig`, compiled from `_M_X64` or `_M_ARM64` | keep the cross part; `Test-Container.ps1`'s smoke checks the native name |
 | CPython | import libs copied into `<src>\libs`; host CRT DLLs replaced on arm64 | same module, :760-871 | local; Microsoft ships `vcruntime140_1.dll` as ARM64EC on purpose, and CPython closed #109669 as not planned | keep local |
 | [cheshirekow/cmake_format](https://github.com/cheshirekow/cmake_format), `cmake-format==0.6.13` | lexer vendors 3.14's `re.Scanner` | `linux/scripts/lib/cmakelang-py315.py` | local | keep local; the project is unmaintained |
 

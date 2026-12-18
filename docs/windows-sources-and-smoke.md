@@ -162,9 +162,8 @@ sccache's nvcc decomposition crashed its server deterministically on the fused_m
 launchers (two chain runs died at ~4910 s, `os error 10054` on every client). The launchers all
 live in the `onnxruntime_providers_cuda_llm` OBJECT library, so the patch cleared that ONE target's
 `CUDA_COMPILER_LAUNCHER` property: bare nvcc there. History: CUDA went opt-in-bare,
-then back to launcher-ON by DEFAULT once mozilla/sccache#2811 fixed the dryrun
-quote-collapse, so the launcher is on for every normal build; opt out with
-`-BuildArg SCCACHE_CUDA_LAUNCHER=`. Hit rates per run: the `sccache-stats|` stderr block after the
+then back to launcher-ON once mozilla/sccache#2811 fixed the dryrun quote-collapse; the
+launcher is now unconditional. Hit rates per run: the `sccache-stats|` stderr block after the
 ONNX build.
 
 #### `001-cmake-clang-cl-compat.patch`

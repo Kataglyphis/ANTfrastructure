@@ -30,15 +30,6 @@ function New-FakeGpuRow {
     return [pscustomobject]@{ FriendlyName = $FriendlyName; Status = $Status }
 }
 
-function Assert-Rdna4FixtureNamesRejected {
-    param([string[]]$Name, [string]$Reason)
-    foreach ($deviceName in $Name) {
-        Assert-Throws -Body {
-            Assert-NoActiveRdna4Gpu -Devices @(New-FakeGpuRow $deviceName)
-        } -Message ("$deviceName $Reason")
-    }
-}
-
 Describe 'Assert-DiskHeadroom (multi-drive)' {
 
     It 'passes when every checked drive clears the floor' {
@@ -269,57 +260,6 @@ Describe 'Get-StageDiskFloorGb per SUB-stage (refined after a 1.5 GB false refus
         Assert-Equal 45 (Get-StageDiskFloorGb -Label 'media-litert-built')
         Assert-Equal 40 (Get-StageDiskFloorGb -Label 'media-tvm-built')
         Assert-Equal 45 (Get-StageDiskFloorGb -Label 'Dockerfile.media-merge-builder:built')
-    }
-}
-
-Describe 'Assert-NoActiveRdna4Gpu (RDNA4 layer-lock gate, 2026-08-10)' {
-
-    # Fake PnP rows: the gate judges FriendlyName + Status alone, never this host's real GPUs.
-    $rdna4On   = New-FakeGpuRow 'AMD Radeon RX 9070 XT'
-    $rdna4Off  = New-FakeGpuRow 'AMD Radeon RX 9070 XT' 'Error'
-    $igpu      = New-FakeGpuRow 'AMD Radeon(TM) Graphics'
-    $nvidia    = New-FakeGpuRow 'NVIDIA GeForce RTX 4090'
-
-    It 'refuses to start when an RDNA4 dGPU is enabled' {
-        Assert-Throws -MessagePattern 'ActivateLayer 0x20' -Body {
-            Assert-NoActiveRdna4Gpu -Devices @($rdna4On, $igpu)
-        } -Message 'an enabled RX 9070 XT must fail the preflight loudly'
-    }
-
-    It 'names the toggle recipe in the refusal' {
-        # The refusal must name the script that gets you out of it.
-        Assert-Throws -MessagePattern 'Set-Rdna4Gpu' -Body {
-            Assert-NoActiveRdna4Gpu -Devices @($rdna4On)
-        }
-    }
-
-    It 'interpolates the device name into the refusal (no literal {0})' {
-        # -f binds tighter than +, so an unparenthesized concat left a literal {0} in the message.
-        Assert-Throws -MessagePattern 'RX 9070 XT' -Body {
-            Assert-NoActiveRdna4Gpu -Devices @($rdna4On)
-        } -Message 'the refusal must name the actual device'
-    }
-
-    It 'passes when the RDNA4 dGPU is disabled (the build window)' {
-        Assert-NoActiveRdna4Gpu -Devices @($rdna4Off, $igpu)
-    }
-
-    It 'ignores hosts with no RDNA4 hardware (iGPU / NVIDIA / none)' {
-        Assert-NoActiveRdna4Gpu -Devices @($igpu, $nvidia)
-        Assert-NoActiveRdna4Gpu -Devices @()
-    }
-
-    It '-Force downgrades the refusal to a warning (SkipHostChecks path)' {
-        Assert-NoActiveRdna4Gpu -Devices @($rdna4On) -Force -WarningAction SilentlyContinue
-    }
-
-    It 'catches other RDNA4 SKUs via the pattern (RX 9060, AI PRO R9700)' {
-        Assert-Rdna4FixtureNamesRejected -Name @('AMD Radeon RX 9060 XT', 'AMD Radeon AI PRO R9700') -Reason 'must be treated as a hazard'
-    }
-
-    It 'survives Adrenalin (TM)-style renames of the FriendlyName' {
-        # Drivers have shipped both 'Radeon (TM)' spellings; a rename must not disarm the gate.
-        Assert-Rdna4FixtureNamesRejected -Name @('AMD Radeon(TM) RX 9070 XT', 'AMD Radeon (TM) RX 9070 XT') -Reason 'must still be treated as a hazard'
     }
 }
 

@@ -73,6 +73,20 @@ t_case "parity table lists both prefixes and wheels"
 t_assert_contains "$(_rt_table 'printf "%s" "${_PARITY_PREFIXES}"')" "cmake"
 t_assert_contains "$(_rt_table 'printf "%s" "${_PARITY_WHEELS}"')" "onnxruntime_genai"
 
+t_case "an amd64 :latest without the Android stack holds ARCH-PARITY"
+# The prefixes that image shipped; android and android-sdk are in :latest-android since CON342.
+_0bdd_pfx="OrchestrANT cmake ffmpeg gcc gstreamer libcamera opencv5 python scripts venv vulkan"
+_0bdd_whl="$(_rt_table 'printf "%s\n" ${_PARITY_WHEELS}')"
+_0bdd_out="$(_rt_table "FAILURES=0; _parity_presence_verdicts amd64 \"\$(printf '%s\n' ${_0bdd_pfx})\" \"${_0bdd_whl}\" 2>&1; echo FAILURES=\${FAILURES}")"
+t_assert_contains "${_0bdd_out}" "FAILURES=0" "no Android prefix is asserted on :latest"
+
+t_case "every prefix :latest stopped asserting is asserted by the Android add-on's smoke"
+_addon_pfx="$(sed -n 's/^_ANDROID_ADDON_PREFIXES="\(.*\)"$/\1/p' "${TESTS_DIR}/../06-packaging/smoke-android-image.sh")"
+t_assert_eq "android android-sdk" "${_addon_pfx}" "the add-on owns both Android prefixes"
+for _p in ${_addon_pfx}; do
+  t_assert_fails grep -qw -e "${_p}" <<< "$(_rt_table 'printf "%s" "${_PARITY_PREFIXES}"')"
+done
+
 t_case "every documented exemption names a component the table actually tracks"
 # Scoped to _parity_exempt: other <arch>:<name>) tables in the file track other things.
 _tracked="$(_rt_table 'printf "%s %s" "${_PARITY_PREFIXES}" "${_PARITY_WHEELS}"')"

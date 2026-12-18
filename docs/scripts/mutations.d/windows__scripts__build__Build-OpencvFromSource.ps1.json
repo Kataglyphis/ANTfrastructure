@@ -1,0 +1,10 @@
+[
+ {
+  "id": "windows-lane.upstream-fix-opencv-dnn-superres-on",
+  "target": "windows/scripts/build/Build-OpencvFromSource.ps1",
+  "find": "'-DBUILD_opencv_java=OFF', '-DBUILD_opencv_apps=OFF',\n",
+  "replace": "'-DBUILD_opencv_java=OFF', '-DBUILD_opencv_apps=OFF', '-DBUILD_opencv_dnn_superres=OFF',\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.UpstreamFixPins.Tests.ps1 -ResultFile logs/test-results/upstream-fix-pins-mutation.json",
+  "why": "opencv_contrib 5.1.0 builds dnn_superres; switching it off again silently drops a module the image used to lack only for a fixed defect"
+ }
+]

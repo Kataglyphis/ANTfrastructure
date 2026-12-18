@@ -201,22 +201,17 @@ target_machine() {
 # Configure OpenCV build
 
 # CMake's -isystem /usr/include shadows libstdc++'s <complex.h>: docs/linux-cross-failures.md#opencv-stdcomplex-breaks-on-a-shadowed-complexh
-_opencv_write_cxx_compat_shim() {
-  local dir="${1:?shim dir is required}"
-
-  mkdir -p "${dir}"
-  cat > "${dir}/complex.h" <<'SHIM'
-#pragma once
-/* Restores what libstdc++'s <complex.h> does: include the C header, then drop
-   its `complex` macro so std::complex still parses. Transparent in C. */
-#ifdef __cplusplus
-#include <complex>
-#include_next <complex.h>
-#undef complex
-#else
-#include_next <complex.h>
-#endif
-SHIM
+_opencv_assert_no_cxx_complex_h() {
+  local src="${1:?OpenCV source dir is required}" hits
+  local -a dirs=("${src}/modules")
+  [ -d "${src}/modules" ] || { echo "ERROR: ${src}/modules is missing; cannot scan OpenCV for <complex.h>" >&2; return 1; }
+  if [ -d "${src}/opencv_contrib/modules" ]; then dirs+=("${src}/opencv_contrib/modules"); fi
+  hits="$(grep -rlE --include='*.cpp' --include='*.cc' --include='*.hpp' --include='*.h' \
+    '^[[:space:]]*#[[:space:]]*include[[:space:]]*<complex\.h>' "${dirs[@]}" || true)"
+  if [ -n "${hits}" ]; then
+    printf 'ERROR: OpenCV module sources include C <complex.h>; std::complex breaks wherever glibc wins the lookup:\n%s\n' "${hits}" >&2
+    return 1
+  fi
 }
 
 # See docs/failure-modes.md § RV1-FREETYPE: riscv64 OpenCV freetype/harfbuzz
@@ -291,9 +286,7 @@ _opencv_target_adjustments() {
         _ota_zlib_inc="/usr/include"
         _ota_zlib_lib="/usr/lib/$(cross_target_triplet)/libz.so"
         _ota_shared_inc="-idirafter /usr/include"
-        # -I beats -isystem, so the shim wins whatever CMake appends.
-        _opencv_write_cxx_compat_shim "${OPENCV_SRC%/}-cxx-compat"
-        _ota_shared_inc="-I${OPENCV_SRC%/}-cxx-compat ${_ota_shared_inc}"
+        _opencv_assert_no_cxx_complex_h "${OPENCV_SRC%/}" || die "OpenCV ${OPENCV_VERSION} brought back a C++ <complex.h> include"
         # Pass 2 also sees the distro's older libav*-dev headers; -I puts our FFmpeg's ahead of them.
         if [ -d "${FFMPEG_PREFIX:-/opt/ffmpeg}/include/libavutil" ]; then
             _ota_shared_inc="-I${FFMPEG_PREFIX:-/opt/ffmpeg}/include ${_ota_shared_inc}"

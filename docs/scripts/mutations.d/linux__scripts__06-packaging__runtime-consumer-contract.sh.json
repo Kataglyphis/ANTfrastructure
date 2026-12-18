@@ -446,5 +446,29 @@
   "replace": "        auditwheel|rust-codegen|slangc|googletest|",
   "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
   "why": "a row the dispatcher does not route is a silently dropped consumer promise"
+ },
+ {
+  "id": "probe.contract-esp32-payload-off-env-bad",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "    yes) if [ -n \"${env}\" ]; then printf 'BAD %s ESP32_ENV=%s",
+  "replace": "    yes) if false; then printf 'BAD %s ESP32_ENV=%s",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "an image that advertises ESP32_ENV but ships no /opt/esp32 sends a firmware lane to a missing toolchain"
+ },
+ {
+  "id": "probe.contract-esp32-payload-off-judged",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  [ \"${row}\" != esp32 ] || _consumer_esp32_payload_verdict \"${row}\" \"${probe}\" || return 0\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-runtime-image-gates.sh",
+  "why": "without it :latest reads the absent ESP stack as BAD, the failure the add-on split produced"
+ },
+ {
+  "id": "lib.consumer-required-facts-first-match",
+  "target": "linux/scripts/06-packaging/runtime-consumer-contract.sh",
+  "find": "  printf '%s\\n' \"$1\" | sed -n \"s/^$2 $3 //p\" | head -1",
+  "replace": "  printf '%s\\n' \"$1\" | sed -n \"s/^$2 $3 //p\" | tail -1",
+  "test": "bash linux/scripts/tests/test-consumer-required-facts.sh",
+  "why": "The first matching report line wins, including an empty first fact followed by a later value."
  }
 ]

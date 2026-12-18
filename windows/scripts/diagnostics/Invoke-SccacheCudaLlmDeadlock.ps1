@@ -34,11 +34,9 @@ if ($busy.Count -gt 0 -and -not $Force) {
 # Preconditions
 $df = Join-Path $repoRoot 'windows\Dockerfile.media-builder'
 $dfText = Get-Content $df -Raw
-if ($dfText -notmatch 'ARG\s+SCCACHE_REPRO_CUDA_LLM' -or $dfText -notmatch 'ARG\s+SCCACHE_CUDA_LAUNCHER') {
-    throw ("$df does not declare ARG/ENV for SCCACHE_REPRO_CUDA_LLM and SCCACHE_CUDA_LAUNCHER " +
-           "(both live in the media-core-built-onnx stage since 2026-08-17; unset ARGs are inert). " +
-           'Without the declarations buildctl silently discards the --opt build-args and this repro ' +
-           'compiles bare nvcc — a false all-clear.')
+if ($dfText -notmatch 'ARG\s+SCCACHE_REPRO_CUDA_LLM') {
+    throw ("$df does not declare ARG SCCACHE_REPRO_CUDA_LLM in the media-core-built-onnx stage. " +
+           'Without the declaration buildctl silently discards the --opt build-arg, a false all-clear.')
 }
 
 # Runs WebDAV-only: a wedge is sccache-internal, a clean run means the old deadlock was write-failure collateral.
@@ -51,10 +49,10 @@ $log = Join-Path $OutDir "repro-$stamp.log"
 Write-Host "`nBuilding media-core WITHOUT patch 006. Log: $log" -ForegroundColor Cyan
 Push-Location $repoRoot
 try {
-    # Both args, invoked directly: without the launcher, or through pwsh -File, the compiles run bare and pass falsely.
+    # Invoked directly: through pwsh -File the compiles run bare and pass falsely.
     & 'windows\Build-Buildkit.ps1' `
         -Gpu -Stages media -MediaBranches media-core -NoCacheStage onnx `
-        -BuildArg 'SCCACHE_REPRO_CUDA_LLM=1', 'SCCACHE_CUDA_LAUNCHER=1' *>&1 | Tee-Object -FilePath $log
+        -BuildArg 'SCCACHE_REPRO_CUDA_LLM=1' *>&1 | Tee-Object -FilePath $log
     $code = $LASTEXITCODE
 } finally { Pop-Location }
 

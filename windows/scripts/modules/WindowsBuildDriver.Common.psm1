@@ -747,8 +747,11 @@ function Assert-BuildkitdStepLogEnv {
     throw "REFUSING to start: $msg Pass -SkipHostChecks to override."
 }
 
-# The one RDNA4 hazard pattern (RX 9xxx, AI PRO R9700) for gate, toggle and A/B; extend as SKUs appear.
+# The one RDNA4 hazard pattern (RX 9xxx, AI PRO R9700); extend as SKUs appear.
 $script:Rdna4HazardPattern = 'Radeon\s*(\(TM\)\s*)?(AI\s+PRO\s+)?(RX\s+|R)?9\d{3}'
+# The first Adrenalin release that fixes docker/for-win#14977.
+$script:Rdna4MinAdrenalinVersion = [version]'26.11.2'
+$script:AmdCnRegistryPath = 'HKLM:\SOFTWARE\AMD\CN'
 
 function Get-Rdna4HazardDevice {
     # $Devices and -Pattern are test seams; -ActiveOnly keeps the enabled ones.
@@ -766,50 +769,47 @@ function Get-Rdna4HazardDevice {
     return $hazards
 }
 
-function Set-Rdna4DeviceState {
-    # Elevated callers only; the post-state is verified because a swallowed failure strands the host on the iGPU.
-    param(
-        [Parameter(Mandatory)][object]$Device,
-        [Parameter(Mandatory)][ValidateSet('Enabled', 'Disabled')][string]$State
-    )
-    if ($State -eq 'Disabled') {
-        Disable-PnpDevice -InstanceId $Device.InstanceId -Confirm:$false -ErrorAction SilentlyContinue
-    } else {
-        Enable-PnpDevice -InstanceId $Device.InstanceId -Confirm:$false -ErrorAction SilentlyContinue
-    }
-    Start-Sleep -Seconds 2
-    $post = Get-PnpDevice -InstanceId $Device.InstanceId -ErrorAction SilentlyContinue
-    $status = if ($post) { [string]$post.Status } else { 'unknown' }
-    $ok = if ($State -eq 'Enabled') { $status -eq 'OK' } else { ($post -and $status -ne 'OK') }
-    return [pscustomobject]@{ Ok = [bool]$ok; Status = $status }
+function Get-AmdAdrenalinVersionText {
+    # Adrenalin's own release (26.x) lives in CNVersion; the display device's 32.0.x driver package version is a different scheme.
+    param([string]$RegistryPath = $script:AmdCnRegistryPath)
+    $item = Get-ItemProperty -Path $RegistryPath -Name CNVersion -ErrorAction SilentlyContinue
+    if ($null -eq $item -or -not ($item.PSObject.Properties.Name -contains 'CNVersion')) { return '' }
+    return [string]$item.CNVersion
 }
 
-function Assert-NoActiveRdna4Gpu {
-    # Works around docker/for-win#14977: see docs/failure-modes.md § `hcsshim::ActivateLayer 0x20` on an AMD Radeon host
+function ConvertTo-AdrenalinVersion {
+    # $null when the text is no Adrenalin release, so the floor refuses instead of comparing a driver package version.
+    param([AllowEmptyString()][string]$Text)
+    if ($Text -notmatch '^\s*(\d+)\.(\d+)(?:\.(\d+))?') { return $null }
+    $major = [int]$Matches[1]
+    # Adrenalin majors are two-digit years; 30 and up is the 31.0.x/32.0.x driver package scheme.
+    if ($major -lt 20 -or $major -ge 30) { return $null }
+    $patch = if ($Matches[3]) { [int]$Matches[3] } else { 0 }
+    return [version]::new($major, [int]$Matches[2], $patch)
+}
+
+function Assert-Rdna4DriverFloor {
+    # See docs/windows-layer-failures.md § `hcsshim::ActivateLayer 0x20` on an AMD Radeon host
     param(
         # Injectable for tests. Default: live display-class PnP devices.
         [object[]]$Devices = $null,
         # Test-only override of the hazard pattern.
         [string]$HazardPattern = '',
+        # Test seam for the CNVersion text; unbound reads the registry.
+        [AllowEmptyString()][string]$AdrenalinVersionText,
         [switch]$Force
     )
-    $hazards = @(Get-Rdna4HazardDevice -Devices $Devices -Pattern $HazardPattern)
-    if ($hazards.Count -eq 0) { return }
-
-    $active = @(Get-Rdna4HazardDevice -Devices $hazards -Pattern $HazardPattern -ActiveOnly)
-    if ($active.Count -eq 0) {
-        # -f binds tighter than +, so the concat stays parenthesized.
-        Write-Host (("RDNA4 gate: {0} present but DISABLED - RUN-layer finalize is safe; re-enable after the " +
-            "build with windows\scripts\host\Set-Rdna4Gpu.ps1 (elevated).") -f $hazards[0].FriendlyName) -ForegroundColor Cyan
-        return
-    }
-    $msg = (("'{0}' is ENABLED. On this host family an active RDNA4 dGPU makes EVERY process-isolated RUN-layer " +
-        "finalize fail with hcsshim::ActivateLayer 0x20 (docker/for-win#14977; A/B-proven here 2026-08-10) - the " +
-        "chain would die on its first RUN commit. Disable it for the build window (display falls back to the " +
-        "iGPU): elevated pwsh -File windows\scripts\host\Set-Rdna4Gpu.ps1 -Disable, build, then re-enable with " +
-        "the same script (default action). Verify first with Test-BuildCopy.ps1 -Heavy.") -f $active[0].FriendlyName)
+    $active = @(Get-Rdna4HazardDevice -Devices $Devices -Pattern $HazardPattern -ActiveOnly)
+    if ($active.Count -eq 0) { return }
+    $text = if ($PSBoundParameters.ContainsKey('AdrenalinVersionText')) { $AdrenalinVersionText } else { Get-AmdAdrenalinVersionText }
+    $version = ConvertTo-AdrenalinVersion -Text $text
+    if ($null -ne $version -and $version -ge $script:Rdna4MinAdrenalinVersion) { return }
+    $found = if ($null -ne $version) { "Adrenalin $version" } elseif ($text) { "CNVersion '$text', which is no Adrenalin release" } else { 'no CNVersion' }
+    $msg = (("'{0}' is enabled and the AMD driver is older than Adrenalin {1} ({2} under {3}). Older drivers make every " +
+        "process-isolated RUN-layer finalize fail with hcsshim::ActivateLayer 0x20 (docker/for-win#14977). Update the " +
+        "AMD driver to Adrenalin {1} or newer.") -f $active[0].FriendlyName, $script:Rdna4MinAdrenalinVersion, $found, $script:AmdCnRegistryPath)
     if ($Force) { Write-Warning "$msg Continuing because the host-check override was passed."; return }
-    throw "REFUSING to start: $msg Pass -SkipHostChecks to override."
+    throw "REFUSING to start: $msg Pass -SkipRdna4Gate to override."
 }
 
 function Get-MediaMemoryBudget {
@@ -908,6 +908,6 @@ Export-ModuleMember -Function Initialize-BuildDriverContext, Write-DriverRecord,
     Get-BuildVcsRef, Resolve-GitRefCommit, Resolve-TorchAppRef, Assert-SccacheEndpoint, Get-MediaMemoryBudget,
     Assert-DiskHeadroom, Assert-ShimPatch,
     Get-ShimPatchStatePath, Write-ShimPatchState,
-    Get-StageDiskFloorGb, Assert-StageDiskHeadroom, Assert-NoActiveRdna4Gpu,
-    Get-Rdna4HazardDevice, Set-Rdna4DeviceState, Assert-BuildkitdStepLogEnv,
+    Get-StageDiskFloorGb, Assert-StageDiskHeadroom, Assert-Rdna4DriverFloor,
+    Get-Rdna4HazardDevice, Get-AmdAdrenalinVersionText, ConvertTo-AdrenalinVersion, Assert-BuildkitdStepLogEnv,
     Get-ByteRangeSplit, Save-ParallelRangeDownload, Publish-PreseedFile

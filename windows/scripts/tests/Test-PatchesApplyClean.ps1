@@ -54,7 +54,7 @@ function Get-PatchRefs {
         LLVM        = 'llvmorg-23.1.0'
         HAILORT     = 'v5.4.0'
         MIGRAPHX    = '95672916ed289d4be9d230a9be732e1bbad97e8c'
-        LITERT      = 'v2.3.0'
+        LITERT      = 'v2.5.0'
         LIBVPX      = '5ad3f2a5a9e0e39ac991dea9a8ec4681bad6010f'
         PYTORCH     = 'v2.14.1'
     }

@@ -19,7 +19,22 @@ ort_census_contract() {
     'genai|libonnxruntime-genai.so*,onnxruntime_genai*.so|/usr/local/lib/onnxruntime-genai/ort-provenance/genai.json' \
     'amdgpu-ep|libmigraphx-ep.so|/usr/local/lib/onnxruntime-ep-amdgpu/ort-provenance/amdgpu-ep.json' \
     'tensorrt-ep|libonnxruntime_ep_tensorrt.so|/usr/local/lib/onnxruntime-ep-tensorrt/ort-provenance/tensorrt-ep.json' \
-    'openvino-ep|libonnxruntime_providers_openvino_plugin.so|/usr/local/lib/onnxruntime-ep-openvino/ort-provenance/openvino-ep.json'
+    'openvino-ep|libonnxruntime_providers_openvino_plugin.so|/usr/local/lib/onnxruntime-ep-openvino/ort-provenance/openvino-ep.json' \
+    'playwright-firefox||foreign:/opt/ms-playwright/ort-foreign.sha256'
+}
+
+# A foreign: entry's manifest header must be what its pins say: docs/browser-private-ort.md
+_ORT_CENSUS_PINS="${_ORT_CENSUS_PINS:-${_ORT_CENSUS_HERE}/../01-core/tool-pins.env}"
+ort_census_foreign_want() {  # <name> <arch> : the manifest header its pins imply, empty where they imply none
+  local key
+  case "$1:$2" in
+    playwright-firefox:amd64) key=X64 ;;
+    playwright-firefox:arm64) key=ARM64 ;;
+    *) return 0 ;;
+  esac
+  [ -f "${_ORT_CENSUS_PINS}" ] || return 0
+  printf 'revision=%s zip=%s\n' "$(sed -n 's/^PLAYWRIGHT_FIREFOX_REVISION=//p' "${_ORT_CENSUS_PINS}")" \
+    "$(sed -n "s/^PLAYWRIGHT_FIREFOX_LINUX_${key}_SHA256=//p" "${_ORT_CENSUS_PINS}")"
 }
 
 # The chain ORT of a Linux image, onnxruntime-ep-qnn included (the chain's build of Qualcomm's ORT fork, a root, not a consumer): docs/onnxruntime-single-source.md#a-plugin-ep-built-from-an-ort-fork-is-a-chain-root
@@ -58,7 +73,7 @@ _ort_under() {  # <path> <prefix>... : 0 when path is a prefix or sits below one
 }
 
 _ort_census_load() {  # <probe>: the tables every verdict consults
-  declare -gA _ORTC_REF=() _ORTC_CORE=() _ORTC_ENTRY=()
+  declare -gA _ORTC_REF=() _ORTC_CORE=() _ORTC_ENTRY=() _ORTC_FPIN=() _ORTC_FNAME=() _ORTC_FMETA=() _ORTC_FSEEN=()
   _ORTC_CHAIN=()
   _ORTC_ALLOW=()
   _ORTC_DONE=0
@@ -75,6 +90,8 @@ _ort_census_load() {  # <probe>: the tables every verdict consults
       BIN) _ORTC_NBIN=$((_ORTC_NBIN + 1)) ;;
       USE) if [ -z "${_ORTC_REF[${e}]:-}" ]; then _ORTC_ENTRY["${b}"]=1; fi ;;
       NOMANIFEST) _ORTC_NOMANIFEST="${_ORTC_NOMANIFEST} ${a}" ;;
+      FPIN) _ORTC_FPIN["${c}"]="${b}"; _ORTC_FNAME["${c}"]="${a}" ;;
+      FMETA) _ORTC_FMETA["${a}"]="${b}" ;;
       PROBE_DONE) _ORTC_DONE=1 ;;
     esac
   done <<< "$1"
@@ -109,7 +126,34 @@ _ort_roots_chain() {  # <roots|-> : 0 when there is no fingerprint or one root s
   return 1
 }
 
+# A registered browser-private ORT, or its user, holds only at the bytes its manifest pins.
+_ort_foreign_verdict() {  # <path> <sha>
+  _ORTC_FSEEN["$1"]=1
+  [ "$2" = "${_ORTC_FPIN[$1]}" ] && return 0
+  printf "FOREIGN\t%s\t%s's browser-private ORT changed: sha %s, its manifest pins %s from the verified download\n" \
+    "$1" "${_ORTC_FNAME[$1]}" "$2" "${_ORTC_FPIN[$1]}"
+}
+
+_ort_foreign_rows() {  # <arch> : a pinned path the scan never met, and a manifest the pins did not write
+  local p n want
+  local -A names=()
+  for p in "${!_ORTC_FPIN[@]}"; do
+    names["${_ORTC_FNAME[${p}]}"]=1
+    [ -n "${_ORTC_FSEEN[${p}]:-}" ] || printf "FOREIGN-STALE\t%s\tpinned as %s's browser-private ORT, but the scan found no ORT binary or user there\n" "${p}" "${_ORTC_FNAME[${p}]}"
+  done
+  for n in "${!names[@]}"; do
+    want="$(ort_census_foreign_want "${n}" "$1")"
+    [ -z "${want}" ] || [ "${_ORTC_FMETA[${n}]:-}" = "${want}" ] || \
+      printf "FOREIGN\t%s\tits manifest was written for '%s', but the pins say '%s'\n" "${n}" "${_ORTC_FMETA[${n}]:-}" "${want}"
+  done
+  return 0
+}
+
 _ort_bin_verdict() {  # <sha> <path> <roots> [name|fp|def]
+  if [ -n "${_ORTC_FPIN[$2]:-}" ]; then
+    _ort_foreign_verdict "$2" "$1"
+    return 0
+  fi
   if [ -z "${_ORTC_REF[$1]:-}" ]; then
     _ort_bytes_verdict "$2" "$3" "${4:-}"
     return 0
@@ -139,7 +183,9 @@ _ort_ref_verdict() {  # <label> <roots|-|?> : the reference itself must carry a 
 }
 
 _ort_res_verdict() {  # <importer> <soname> <hit|-> <sha|->
-  if [ "$3" = "-" ]; then
+  if [ -n "${_ORTC_FPIN[$3]:-}" ]; then
+    printf "LINKED\t%s\t%s resolves to %s's browser-private ORT %s, which nothing may link against\n" "$1" "$2" "${_ORTC_FNAME[$3]}" "$3"
+  elif [ "$3" = "-" ]; then
     printf 'UNRESOLVED\t%s\tno %s on its ld.so search path\n' "$1" "$2"
   elif [ -z "${_ORTC_REF[$4]:-}" ]; then
     printf 'UNRESOLVED\t%s\t%s resolves to %s, which is not the chain ORT\n' "$1" "$2" "$3"
@@ -165,7 +211,16 @@ _ort_stamp_verdict() {  # <entry> <path> <consumer|MISSING> <shas,|->
   printf "STAMP\t%s\tmissing, or not naming this image's chain core lib\n" "$2"
 }
 
-_ort_census_findings() {  # <probe> <stamps armed 0|1>
+_ort_use_verdict() {  # <user> <entry|-> <abi> <needed> <sha>
+  if [ -n "${_ORTC_FPIN[$1]:-}" ]; then
+    _ort_foreign_verdict "$1" "$5"
+  elif [ "$2" = "-" ] && [ -z "${_ORTC_REF[$5]:-}" ]; then
+    printf 'UNREGISTERED\t%s\tuses the ORT ABI (%s) but no ort_census_contract entry covers it\n' "$1" "$3,$4"
+  fi
+  return 0
+}
+
+_ort_census_findings() {  # <probe> <stamps armed 0|1> <arch>
   local kind a b c d e
   _ort_census_load "$1"
   [ "${_ORTC_DONE}" = 1 ] || printf 'NONE\t-\tthe probe did not complete (no PROBE_DONE)\n'
@@ -176,15 +231,13 @@ _ort_census_findings() {  # <probe> <stamps armed 0|1>
       REF) _ort_ref_verdict "${b}" "${c}" ;;
       BIN) _ort_bin_verdict "${a}" "${b}" "${c}" "${d}" ;;
       UNREAD) printf 'UNPROVEN\t%s\tunreadable: %s\n' "${a}" "${b}" ;;
-      USE) if [ "${b}" = "-" ] && [ -z "${_ORTC_REF[${e}]:-}" ]; then
-             printf 'UNREGISTERED\t%s\tuses the ORT ABI (%s) but no ort_census_contract entry covers it\n' "${a}" "${c},${d}"
-           fi ;;
+      USE) _ort_use_verdict "${a}" "${b}" "${c}" "${d}" "${e}" ;;
       RES) _ort_res_verdict "${a}" "${b}" "${c}" "${d}" ;;
       DIST) _ort_dist_verdict "${a}" "${b}" ;;
       STAMP) if [ "$2" = 1 ]; then _ort_stamp_verdict "${a}" "${b}" "${c}" "${d}"; fi ;;
     esac
   done <<< "$1"
-  return 0
+  _ort_foreign_rows "$3"
 }
 
 # '<arch>:<path>:<reason>' waives every finding on that path; an entry that waives nothing fails.
@@ -216,7 +269,7 @@ _ort_census_exempt() {  # <findings> <arch> <exemption>...
 ort_census_verdicts() {
   local probe="${1//$'\r'/}" armed="${2:-0}" arch="${3:-}"
   if [ "$#" -ge 3 ]; then shift 3; else shift "$#"; fi
-  _ort_census_exempt "$(_ort_census_findings "${probe}" "${armed}")" "${arch}" "$@"
+  _ort_census_exempt "$(_ort_census_findings "${probe}" "${armed}" "${arch}")" "${arch}" "$@"
 }
 
 # Host form of a directory for the python probe (Git Bash hands it a Windows path).

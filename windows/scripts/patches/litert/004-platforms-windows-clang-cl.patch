@@ -1,0 +1,18 @@
+diff --git a/platforms/BUILD b/platforms/BUILD
+index 48392df..aca1518 100644
+--- a/platforms/BUILD
++++ b/platforms/BUILD
+@@ -96,3 +96,13 @@ platform(
+         "@platforms//os:windows",
+     ],
+ )
++
++# Bazel's clang-cl toolchain on Windows x86_64: the target, exec and host platform of a clang-cl build.
++platform(
++    name = "x64_windows-clang-cl",
++    constraint_values = [
++        "@platforms//cpu:x86_64",
++        "@platforms//os:windows",
++        "@bazel_tools//tools/cpp:clang-cl",
++    ],
++)

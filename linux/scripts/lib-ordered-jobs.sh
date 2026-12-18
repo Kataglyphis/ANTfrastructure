@@ -148,8 +148,6 @@ _oj_spawn_command() {
   OJ_LAUNCHING=0
   _oj_dispatch_signal
   printf '%s\n' "${_OJ_COMMAND_PID}" > "${OJ_DIR}/${index}.pgid"
-  [ ! -e "${OJ_DIR}/cancelled" ] || exit 143
-  : > "${OJ_DIR}/${index}.go"
 }
 
 _oj_start_watchdog() {
@@ -184,18 +182,16 @@ _oj_start() {
   _OJ_COMMAND_PID=""; _OJ_WATCH_PID=""; _OJ_COMPLETED=0; OJ_REAPING=0
   trap '_oj_worker_exit $?' EXIT
   trap '_oj_signal 143' TERM
-  trap '_OJ_WAIT_INTERRUPTED=1' QUIT
+  trap ':' QUIT
   _oj_child_int_trap ':'
-  [ -z "${OJ_INT_POLICY}" ] || trap '_OJ_WAIT_INTERRUPTED=1' INT
   trap '_oj_signal 124' USR1
   _oj_spawn_command "${index}"
   if [ "${OJ_GROUPS}" -ne 0 ] && [ -n "${OJ_TIMEOUT:-}" ]; then _oj_start_watchdog "${index}"; fi
-  while :; do
-    _OJ_WAIT_INTERRUPTED=0
-    rc=0; wait "${_OJ_COMMAND_PID}" || rc=$?
-    [ "${_OJ_WAIT_INTERRUPTED}" -eq 0 ] || continue
-    kill -0 "${_OJ_COMMAND_PID}" 2>/dev/null || break
-  done
+  # Children start under a handler so they can restore INT; a trap interrupting this wait as the command exits loses its status.
+  trap '' INT QUIT
+  [ ! -e "${OJ_DIR}/cancelled" ] || exit 143
+  : > "${OJ_DIR}/${index}.go"
+  wait "${_OJ_COMMAND_PID}" || rc=$?
   _OJ_COMPLETED=1
   exit "${rc}"
 }
@@ -263,25 +259,32 @@ oj_reap() {
 
 # <report-fn>: hands <i> <rc> <log> to it for every ended command whose predecessors are all reported.
 _oj_flush() {
+  local _oj_rc
   while [ "${OJ_NEXT}" -lt "${#OJ_CMDS[@]}" ] && [ -f "${OJ_DIR}/${OJ_NEXT}.rc" ]; do
     _oj_join "${OJ_NEXT}" || true
-    "$1" "${OJ_NEXT}" "$(cat "${OJ_DIR}/${OJ_NEXT}.rc")" "${OJ_DIR}/${OJ_NEXT}.out"
+    read -r _oj_rc < "${OJ_DIR}/${OJ_NEXT}.rc"
+    "$1" "${OJ_NEXT}" "${_oj_rc}" "${OJ_DIR}/${OJ_NEXT}.out"
     OJ_NEXT=$((OJ_NEXT + 1))
   done
 }
 
-_oj_ended() {
-  local f n=0
-  for f in "${OJ_DIR}"/*.rc; do [ -e "${f}" ] && n=$((n + 1)); done
-  printf '%s' "${n}"
+# The wait loops fork nothing: Bash drops a caller's SIGINT trap when the signal lands as a foreground child exits.
+_oj_count_ended() {
+  local f
+  _OJ_ENDED=0
+  for f in "${OJ_DIR}"/*.rc; do [ ! -e "${f}" ] || _OJ_ENDED=$((_OJ_ENDED + 1)); done
+}
+
+_oj_pause() {
+  if [ -p "${OJ_DIR}/tick" ]; then read -r -t 0.2 _ <> "${OJ_DIR}/tick" || :; else sleep 0.2; fi
 }
 # A stopped supervisor never writes its rc; past the timeout and grace with no progress, its job fails.
 _oj_stall_guard() {
-  local index ended
+  local index
   if [ -z "${OJ_TIMEOUT:-}" ] || [ "${OJ_GROUPS}" -eq 0 ]; then return 0; fi
-  ended="$(_oj_ended)"
-  if [ "${ended}" != "${_OJ_SEEN_ENDED}" ]; then
-    _OJ_SEEN_ENDED="${ended}"
+  _oj_count_ended
+  if [ "${_OJ_ENDED}" != "${_OJ_SEEN_ENDED}" ]; then
+    _OJ_SEEN_ENDED="${_OJ_ENDED}"
     _OJ_SEEN_AT="${SECONDS}"
     return 0
   fi
@@ -296,6 +299,16 @@ _oj_stall_guard() {
   done
 }
 
+# <launched> <limit> <report-fn>: reports ended commands until fewer than <limit> of those launched still run.
+_oj_wait_below() {
+  while _oj_count_ended; [ $(($1 - _OJ_ENDED)) -ge "$2" ]; do
+    _oj_collect_worker_failures
+    _oj_stall_guard
+    _oj_pause
+    _oj_flush "$3"
+  done
+}
+
 # <jobs> <report-fn> [first] [last]: every recorded command; first and last are index lists run alone, before and after the rest.
 oj_run() {
   local jobs="$1" report="$2" first=" ${3:-} " last=" ${4:-} " i launched=0 old_term old_int active_term active_int
@@ -303,6 +316,7 @@ oj_run() {
   OJ_SIGNAL=0; OJ_LAUNCHING=0; OJ_WORKERS=(); _OJ_SEEN_ENDED=""
   [ "${#OJ_CMDS[@]}" -gt 0 ] || return 0
   OJ_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ordered-jobs.XXXXXX")" || return 1
+  [ "${OJ_GROUPS}" -eq 0 ] || mkfifo "${OJ_DIR}/tick" || return 1
   OJ_PARENT_SIGNALS=1
   _oj_signal_policy "${old_term}" 143; OJ_TERM_POLICY="${_OJ_CAPTURED_POLICY}"
   _oj_signal_policy "${old_int}" 130; OJ_INT_POLICY="${_OJ_CAPTURED_POLICY}"
@@ -315,21 +329,11 @@ oj_run() {
   for i in "${!OJ_CMDS[@]}"; do
     case "${first}${last}" in *" ${i} "*) continue ;; esac
     # Counted by rc files, never by wait: a caller's own background jobs are children of this shell too.
-    while [ $((launched - $(_oj_ended))) -ge "${jobs}" ]; do
-      _oj_collect_worker_failures
-      _oj_stall_guard
-      sleep 0.2
-      _oj_flush "${report}"
-    done
+    _oj_wait_below "${launched}" "${jobs}" "${report}"
     _oj_launch "${i}"
     launched=$((launched + 1))
   done
-  while [ "$(_oj_ended)" -lt "${launched}" ]; do
-    _oj_collect_worker_failures
-    _oj_stall_guard
-    sleep 0.2
-    _oj_flush "${report}"
-  done
+  _oj_wait_below "${launched}" 1 "${report}"
   for i in "${!OJ_CMDS[@]}"; do
     case "${last}" in *" ${i} "*) _oj_launch "${i}"; _oj_join "${i}" ;; esac
   done

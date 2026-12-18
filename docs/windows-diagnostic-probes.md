@@ -51,7 +51,7 @@ Counts compiler warnings in a build log grouped by diagnostic family; `-Baseline
 known upstream floods against their pre-suppression counts with a verdict per family. Run it after a
 chain to PROVE the targeted `-Wno-` flags (OpenCV/ONNX/TVM) and IREE's
 `_SILENCE_NONFLOATING_COMPLEX_DEPRECATION_WARNING` still earn their place: 16 % of one chain log was
-upstream warnings, and buildkitd clips a RUN step at 2 MiB, then deadlocks it.
+upstream warnings, and a buildkitd without the C2 setting drops a RUN step's log past 2 MiB.
 The baseline renderer is separate from the streaming count; it still folds
 `-Wdeprecated-copy-with-user-provided-copy` into the deprecated-copy flood.
 
@@ -82,13 +82,6 @@ starting a container. Its stack capture shares the debugger transport with the s
 diagnostic; the fixture checks the exact command and saved-log path. See [the LSM failure mode](failure-modes.md) for why the first service
 process wait is misleading.
 
-## `Test-Rdna4LayerLock.ps1`
-
-RDNA4 layer-lock A/B (ELEVATED): probes RUN-layer finalize with the dGPU enabled, then disabled
-(auto re-enables in a finally). Verdicts: GONE / PRESENT / INCONCLUSIVE. **Re-run after every
-Adrenalin or Windows update**: a GONE verdict is the signal to retire the toggle workflow +
-`Assert-NoActiveRdna4Gpu` gate (docker/for-win#14977 tracked upstream).
-
 ## `Test-CudaCache.ps1`
 
 CUDA-cache probe (non-admin, ~2 min, safe beside a live build): a tiny buildctl solve FROM the local
@@ -105,8 +98,8 @@ mozilla/sccache#2808 by setting `SCCACHE_REPRO_CUDA_LLM=1`, which made `Build-On
 skip patch 006 so the sccache CUDA launcher stayed on for `onnxruntime_providers_cuda_llm`. Patch 006
 and that knob were retired: the fused_moe family goes through the launcher on every
 build, and the ARG stays declared in `Dockerfile.media-builder` only so old commands do not silently
-no-op; nothing reads it. #2808 is closed, fixed in the sccache 0.18.0 release this lane pins
-([`upstream-windows-patches.md`](upstream-windows-patches.md)). A run today is an ordinary `-Gpu`
+no-op; nothing reads it. #2808 is closed: its deadlock was a broken cache mount, not an sccache
+defect, so `Start-SccacheStallGuard` stays ([`upstream-windows-host.md`](upstream-windows-host.md#mozillasccache)). A run today is an ordinary `-Gpu`
 media-core rebuild. It still refuses to start while another `buildctl` is running.
 
 ## `Test-GeniexNpuDriver.ps1`

@@ -15,14 +15,14 @@ _df="$(cat "${ROOT}/linux/Dockerfile.android")"
 _work="$(mktemp -d)"
 trap 'rm -rf "${_work}"' EXIT
 
-# A LiteRT tree whose vendors file carries upstream's force-enable anchor.
+# A LiteRT tree whose vendors file gates the LiteCore download on the switch, as v2.5.0 does.
 _mk_tree() {
   local root="${_work}/$1"
   mkdir -p "${root}/litert/vendors" "${root}/build"
   cat > "${root}/litert/vendors/CMakeLists.txt" <<'CM'
-option(LITERT_ENABLE_SAMSUNG "Enable Samsung NPU build" ON)
-if(LITECORE_HEADERS_DIR AND NOT LITERT_ENABLE_SAMSUNG)
-  set(LITERT_ENABLE_SAMSUNG ON CACHE BOOL "" FORCE)
+option(LITERT_ENABLE_SAMSUNG "Enable Samsung NPU build" ${LITERT_ENABLE_ALL_VENDORS})
+if(LITERT_ENABLE_SAMSUNG AND NOT LITECORE_HEADERS_DIR)
+  file(DOWNLOAD "${LITECORE_HEADERS_URL}" "${_litecore_archive}")
 endif()
 CM
   printf '%s' "${root}"
@@ -86,23 +86,19 @@ _t0="$(_mk_tree off)"
 _out0="$(_run 0 "${_t0}" 'return 0')"
 t_assert_contains "${_out0}" "RC=0"
 t_assert_ok test ! -e "${_t0}/fetched"
-t_assert_contains "${_out0}" "-DLITERT_ENABLE_SAMSUNG:BOOL=OFF" "the dispatch is off"
-t_assert_contains "${_out0}" "-DLITECORE_HEADERS_DIR=${_t0}/build/_litecore-absent" "a stub dir keeps upstream's unhashed download off"
-t_assert_ok test -d "${_t0}/build/_litecore-absent"
+t_assert_eq "ARGS=-DLITERT_ENABLE_SAMSUNG:BOOL=OFF" "$(printf '%s\n' "${_out0}" | grep -e '^ARGS=')" "the switch alone turns the dispatch off"
+t_assert_eq "" "$(printf '%s\n' "${_out0}" | grep -e 'LITECORE_HEADERS_DIR')" "no stub header dir, which upstream would read as headers"
 t_assert_grep "${_t0}/err" 'INFO.*LITERT_SAMSUNG_DISPATCH=0 -- Samsung Exynos dispatch OFF'
 
-t_case "switch 0: the stub cannot force-enable Samsung, because the force-enable is patched out once"
-t_assert_no_grep "${_t0}/litert/vendors/CMakeLists.txt" 'if\(LITECORE_HEADERS_DIR AND NOT LITERT_ENABLE_SAMSUNG\)'
-t_assert_grep "${_t0}/litert/vendors/CMakeLists.txt" 'KATAGLYPHIS-NO-SAMSUNG-DISPATCH'
-_before="$(cat "${_t0}/litert/vendors/CMakeLists.txt")"
-_run 0 "${_t0}" 'return 0' >/dev/null
-t_assert_eq "${_before}" "$(cat "${_t0}/litert/vendors/CMakeLists.txt")" "a second run patches nothing"
+t_case "switch 0: upstream's file is left as it was, since its download already obeys the switch"
+t_assert_no_grep "${_t0}/litert/vendors/CMakeLists.txt" 'KATAGLYPHIS-'
+t_assert_grep "${_t0}/litert/vendors/CMakeLists.txt" 'if\(LITERT_ENABLE_SAMSUNG AND NOT LITECORE_HEADERS_DIR\)'
 
-t_case "switch 0: a moved anchor fails loudly instead of letting the stub force-enable Samsung"
+t_case "switch 0: a moved gate fails loudly, since CMake would ignore the switch and fetch LiteCore"
 _tm="$(_mk_tree moved)"
-printf 'option(LITERT_ENABLE_SAMSUNG "x" ON)\n' > "${_tm}/litert/vendors/CMakeLists.txt"
+printf 'option(LITERT_ENABLE_SAMSUNG "x" ON)\nif(NOT LITECORE_HEADERS_DIR)\nendif()\n' > "${_tm}/litert/vendors/CMakeLists.txt"
 t_assert_contains "$(_run 0 "${_tm}" 'return 0')" "RC=1"
-t_assert_grep "${_tm}/err" 'upstream changed'
+t_assert_grep "${_tm}/err" 'LITERT_ENABLE_SAMSUNG.*upstream changed'
 
 t_case "switch 1 with a failing download: non-zero, and the message says download, not checksum"
 _t1="$(_mk_tree dlfail)"

@@ -82,10 +82,10 @@
  {
   "id": "wheels-source.nopush-published-ref",
   "target": "linux/scripts/lib-runtime-wheels.sh",
-  "find": "  ref=\"$(runtime_wheels_image_ref \"${arch}\")\"\n  if is_dry_run; then",
-  "replace": "  ref=\"$(runtime_wheels_image_ref \"${arch}\")\"\n  ! runtime_use_local_artifact_context || ref=\"$(cross_android_tag \"${arch}\")\"\n  if is_dry_run; then",
+  "find": "  ref=\"$(runtime_wheels_image_ref \"${arch}\")\" || return 1\n  if is_dry_run; then",
+  "replace": "  ref=\"$(runtime_wheels_image_ref \"${arch}\")\" || return 1\n  ! runtime_use_local_artifact_context || ref=\"$(cross_android_tag \"${arch}\")\"\n  if is_dry_run; then",
   "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
-  "why": "on a --no-push chain whose android tag is published the export must refuse, not quietly read another android than image mode; switching its ref is an owner decision"
+  "why": "on a --no-push chain the export must read the android digest the lane pins, never whatever the android tag names"
  },
  {
   "id": "wheels-source.ft-sealed",

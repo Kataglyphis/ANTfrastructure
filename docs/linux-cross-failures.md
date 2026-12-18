@@ -107,7 +107,7 @@ SIGKILL of the suite still skips the trap.
 
 **Symptom.** Without the pin: the arm64 cross LLVM build fails at `lib/liblldb.so`, and the install step then reports `file INSTALL cannot find` for `libLLVMTableGen.a`. With the pin: `no target libxml2 at /usr/lib/aarch64-linux-gnu/libxml2.so`, when the arm64 `libxml2-dev` install failed.
 
-**Cause.** The arm64 `libxml2-dev` install failed, so no arm64 `libxml2.so` existed. `FindLibXml2` then fell back to the build host's x86-64 copy, and the link line named it. The apt cause has its own entry below.
+**Cause.** The arm64 `libxml2-dev` install failed, so no arm64 `libxml2.so` existed. `FindLibXml2` then fell back to the build host's x86-64 copy, and the link line named it.
 
 **Fix.** `_llvm_cross_libxml2_cmake_args` in `linux/scripts/02-toolchain/llvm-cross.sh` pins `LIBXML2_LIBRARY` and `LIBXML2_INCLUDE_DIR` to the target triplet's copy. CMake keeps a pre-set `LIBXML2_LIBRARY` and skips its search. A missing target copy stops the build.
 
@@ -117,15 +117,15 @@ SIGKILL of the suite still skips the trap.
 
 **Cause.** The arm64 `resolute-security` index publishes `libgcc-s1` `16-20260322-1ubuntu1.1`. The amd64 index does not, and the host keeps `16-20260322-1ubuntu1`. `Multi-Arch: same` requires equal versions, so apt cannot install the arm64 copy next to the amd64 one.
 
-**Fix.** `cross_pin_foreign_libgcc` in `linux/scripts/01-core/cross-apt.sh` pins each installed foreign `libgcc-s1`, and the target's, with its `gcc-N-base`, to the newer of the host's installed and candidate `libgcc-s1`. It runs before each target install, and `install_host_packages` runs it before each host install in a cross build. A pin whose version the foreign index lacks stops the stage with that message. A clean container with `apt-get -s` resolves the arm64 set that way, and `libc6` needs no pin.
+**Fix.** `cross_pin_foreign_libgcc` in `linux/scripts/01-core/cross-apt.sh` pins each installed foreign `libgcc-s1`, and the target's, with its `gcc-N-base`, to the newer of the host's installed and candidate `libgcc-s1`. It runs before each target install, and `install_host_packages` runs it before each host install in a cross build. A pin whose version the foreign index lacks stops the stage with that message.
 
 ### `Breaks: libgcc-s1 (!= …)` in the riscv64 media stage
 
-**Symptom.** The riscv64 media stage stops in the onnxruntime `--step cpu` step with `E: Unable to satisfy dependencies`. The solver reports `libgcc-s1:riscv64 : Breaks: libgcc-s1 (!= 16-20260322-1ubuntu1) but 16-20260322-1ubuntu1.1 is to be installed`. The TVM and host-package steps earlier in the stage print the same conflict.
+**Symptom.** The riscv64 media stage stops in the onnxruntime `--step cpu` step with `E: Unable to satisfy dependencies`. The solver reports `libgcc-s1:riscv64 : Breaks: libgcc-s1 (!= 16-20260322-1ubuntu1) but 16-20260322-1ubuntu1.1 is to be installed`.
 
 **Cause.** The media stage's apt update gave the amd64 host `libgcc-s1` `16-20260322-1ubuntu1.1`. The riscv64 copy, installed earlier, stays at `16-20260322-1ubuntu1`, because the riscv64 `resolute-security` index has no `libgcc-s1` yet. `Multi-Arch: same` forbids the pair, so no host install that needs 1.1 can run.
 
-**Fix.** `cross_pin_foreign_libgcc` takes the newest host version that every foreign index offers. While one lags, it moves the host's packages of the gcc source down to the newest version every index has and holds them there with `/etc/apt/preferences.d/000-cross-gcc-multiarch.pref` (`Package: src:gcc-16`) and says so on stderr. So no host install moves gcc past the foreign copies. Once every index offers the candidate, the next pin follows it and removes the file. The image then ships the held version until that run. The riscv64 build of `1ubuntu1.1` failed on Launchpad, and that update only touches libstdc++'s pb_ds headers. Check the index with `curl -s http://ports.ubuntu.com/ubuntu-ports/dists/resolute-security/main/binary-riscv64/Packages.gz | gunzip | grep -A8 '^Package: libgcc-s1$'`. The pin reads the index of every installed arch. A target switch prunes the sources of the arch before it, so the pin first restores them with `cross_ensure_installed_foreign_arch_sources` and runs `apt-get update`. CPython cross staging has the same trap one layer later: the restored file outlives the wiped lists, so `_python_cross_target_apt_index` checks for the arch's index, not the file. A stage that resets apt must keep the hold file too: Dockerfile.media's reset deletes every other preference, but not `000-cross-gcc-multiarch.pref`.
+**Fix.** `cross_pin_foreign_libgcc` takes the newest host version that every foreign index offers. While one lags, it moves the host's packages of the gcc source down to the newest version every index has and holds them there with `/etc/apt/preferences.d/000-cross-gcc-multiarch.pref` (`Package: src:gcc-16`) and says so on stderr. So no host install moves gcc past the foreign copies. Once every index offers the candidate, the next pin follows it and removes the file. Check the index with `curl -s http://ports.ubuntu.com/ubuntu-ports/dists/resolute-security/main/binary-riscv64/Packages.gz | gunzip | grep -A8 '^Package: libgcc-s1$'`. The pin reads the index of every installed arch. A target switch prunes the sources of the arch before it, so the pin first restores them with `cross_ensure_installed_foreign_arch_sources` and runs `apt-get update`. CPython cross staging has the same trap one layer later: the restored file outlives the wiped lists, so `_python_cross_target_apt_index` checks for the arch's index, not the file. A stage that resets apt must keep the hold file too: Dockerfile.media's reset deletes every other preference, but not `000-cross-gcc-multiarch.pref`.
 
 ### `exec format error` on a foreign-arch build
 
@@ -134,6 +134,14 @@ SIGKILL of the suite still skips the trap.
 **Cause.** QEMU/binfmt not registered after host reboot
 
 **Fix.** `linux/scripts/setup-rootless-binfmt.sh` — NOT the tonistiigi container: that installs into the wrong namespace under rootless nerdctl (see *Host prerequisite: QEMU/binfmt* in `docs/linux-cross-builds.md`)
+
+### Flutter cannot extract the Gradle wrapper in the package stage
+
+**Symptom.** `install-flet-client.sh` stops with `tar: gradle/wrapper: Cannot change ownership to uid 397546` and `Flutter could not download and/or extract ... gradle-wrapper.tgz`.
+
+**Cause.** Flutter runs as root, so GNU tar restores the archive's owner ids, which rootless BuildKit cannot map.
+
+**Fix.** `fc_flutter` runs Flutter with `TAR_OPTIONS=--no-same-owner`; `test-flet-client.sh` checks every call.
 
 ### `no space left on device`
 
@@ -234,19 +242,17 @@ autostart task checks it.
 
 **Cause.** `tools/cmake/modules/eigen.cmake` declares a single `GIT_REPOSITORY` (`gitlab.com/libeigen/eigen`), so a momentary gitlab outage is a total outage
 
-**Fix.** Already handled by `linux/scripts/03-media/build/litert/android/litert-eigen-fetch.sh`, sourced by both LiteRT build scripts. It sets two knobs of upstream's `OverridableFetchContent` and pins no commit of its own (the tag stays upstream's):
+**Fix.** `03-media/build/litert/android/litert-eigen-fetch.sh`, sourced by both LiteRT build scripts, sets two knobs of upstream's `OverridableFetchContent` and keeps upstream's tag:
 
-- `GIT_REPOSITORY_AND_TAG_TO_URL_eigen=ON` turns the clone into an archive download of the *same* pinned commit — how the C-API/wheel configure paths already fetch it;
+- `GIT_REPOSITORY_AND_TAG_TO_URL_eigen=ON` turns the clone into an archive download of the *same* commit;
 - `<content>_MATCH`/`_REPLACE` rewrite that archive URL. A `;` in the replacement makes it a cmake **list**, which `ExternalProject` downloads "in turn until one succeeds".
 
-The second URL is TensorFlow's byte-identical mirror (`tf_mirror_urls()` in `third_party/eigen3/workspace.bzl`). If the regex stops matching, the URL is left as it is.
+The regex yields both URLs, mirror first, and keeps the SHA256 `eigen.cmake` declares. An unmatched URL is left as it is.
 
 ### `logging.sh: line NNN: action: unbound variable` instead of the real error
 
-**Symptom.** A build stage dies and the only diagnostic in the log is
-`.../01-core/logging.sh: line 119: action: unbound variable`. The command that
-actually failed is nowhere. Hit where it stood in for a
-parallel-GCC apt-lock failure.
+**Symptom.** A stage dies and the log's only diagnostic is
+`.../01-core/logging.sh: line 119: action: unbound variable`; the failed command is nowhere.
 
 **Cause.** `_install_trap` defined `on_err` as a nested function that read its
 action (`err` or `warn`) from the installer's `local action`, through **dynamic
@@ -257,9 +263,8 @@ never printed.
 
 **Fix.** `on_err` is a top-level function. `_install_trap` bakes the action into
 the trap string with `printf -v '%q'` at install time, while `LINENO` and
-`BASH_COMMAND` stay escaped and expand when the trap fires. Regression cover:
-`linux/scripts/tests/test-logging-err-trap.sh`. Inside a `set +e` window
-`install_err_trap` now exits 1.
+`BASH_COMMAND` stay escaped and expand when the trap fires
+(`test-logging-err-trap.sh`).
 
 ### A fault-injection test passes and proves nothing (`grep` is ugrep)
 
@@ -789,25 +794,28 @@ Reproduced in three lines — `#include <complex>`, `#include <complex.h>`, then
 one `std::complex<float>` — and it fails on every target compiler once the flag
 is present, so this is not architecture-specific in nature.
 
-**The fix.** `build-opencv.sh` writes a two-branch `complex.h` shim next to the
-source tree and prepends it with `-I`. GCC searches every `-I` before every
-`-isystem`, so the shim wins regardless of what CMake appends — the same
-precedence trick the file already uses to pin our FFmpeg prefix. The shim
-restores libstdc++'s behaviour in C++ and is a transparent pass-through in C,
-which matters because the same flag string is handed to both `CMAKE_C_FLAGS` and
-`CMAKE_CXX_FLAGS` (OpenCV compiles C third-party code such as openjp2 that
-legitimately wants the `complex` macro).
+**The fix.** OpenCV 5.1.0 removed the include (opencv#29455, entry 20 on
+[upstreamable-patches.md](upstreamable-patches.md)), so the `-I` shim that once
+restored libstdc++'s `#undef` is gone. The shadowed lookup itself is not: nothing
+in `hal_internal.cpp` reaches `<complex.h>` any more, and LAPACK's `lapack.h`
+takes C++ `<complex>` unless `HAVE_LAPACK_CONFIG_H` is set.
 
-**Why it surfaced only now.** It is not a regression. The previous run never
+**The guard.** Before a cross configure, `_opencv_assert_no_cxx_complex_h` in
+`build-opencv.sh` scans `modules/` and `opencv_contrib/modules/` for an
+`#include <complex.h>` in a `.cpp`, `.cc`, `.hpp` or `.h` file and stops the
+build on one. `test-opencv-riscv64-seams.sh` proves it. It does not see an
+include in `3rdparty/` (C code, which wants the macro), an include reached
+through a system header such as a `lapacke_config.h` built with
+`HAVE_LAPACK_CONFIG_H`, or a native build.
+
+**Why it surfaced only then.** It was not a regression. The run before never
 compiled this file: libcamera failed earlier on an unrelated link error, and
-BuildKit builds those stages in parallel, so the whole lane died first. Fixing
-libcamera let the build get far enough to reach a defect that was always there.
+BuildKit builds those stages in parallel, so the whole lane died first.
 
 **Still open:** *which* CMake package contributes `-isystem /usr/include` on
 riscv64 and not on the other lanes. `ZLIB_INCLUDE_DIR=/usr/include` is passed on
 every cross arch and all three resolve zlib identically, so that alone does not
-explain it. The shim makes the build immune either way; the injector is worth
-finding so the flag can be removed at the source.
+explain it. Finding the injector would remove the flag at the source.
 
 ### A smoke that never passed and always excused itself
 
@@ -1710,15 +1718,23 @@ neither compiler reuse nor image/GPU acceptance.
 
 **Symptom.** One of:
 - `RUNTIME_WHEELS_SOURCE=<x>: expected auto, image or export` (exit 2, at chain or lane start);
-- `the android layout <dir> holds <digest>, but <ref> is <digest> in containerd` (or `is not present in containerd`);
+- `the android layout <dir> holds <digest>, but the lane names <ref>`;
 - `needs ARTIFACT_CONTEXT_MODE=oci to prove the layout is <ref>`;
 - `no wheel in <dir>/opt/wheels, exported from <ref>`;
 - `the wheelhouse staged for <arch> at <dir> is missing or changed since its export`;
 - from BuildKit, `target stage "wheels-export" could not be found`.
 
-**Cause.** Export mode refuses anything that would change where the wheels come from, or mount bytes it did not seal. In order: a typo; a `--no-push` artifact layout that is not the image image mode would mount, which is every `--no-push` chain whose android tag is published (every default or variant one on the amd64 cross host): such a chain threads no pin, so the lane names the registry's digest (`<ref>` is `<repo>@sha256:...`) while the layout holds this run's android; a directory artifact with no digest to compare; an android image without a wheelhouse; a staged directory changed or removed between the export and the wrapper; a `--wrapper-dockerfile` without the export stage.
+**Cause.** Export mode refuses anything that would change where the wheels come from, or mount bytes it did not seal. In order: a typo; a `--no-push` artifact layout that names several manifests, or not the pinned one; a directory artifact with no digest to compare; an android image without a wheelhouse; a staged directory changed or removed between the export and the wrapper; a `--wrapper-dockerfile` without the export stage.
 
-**Fix.** `RUNTIME_WHEELS_SOURCE=image` is the older delivery and needs none of these. Nothing falls back on its own. For a digest mismatch, use it too: rebuilding android in the same run is exactly the published-tag case above. Never re-export the layout from the ref the error names, because the package build copies from that layout and would switch to the published android too ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
+**Fix.** `RUNTIME_WHEELS_SOURCE=image` is the older delivery and needs none of these. Nothing falls back on its own. Never re-export the layout from the ref the error names, because the package build copies from that layout ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
+
+### A `--no-push` runtime lane refuses its android pin
+
+**Symptom.** `--no-push without this run's android layout`, `the android layout <dir> names <digests>, not one`, `RUNTIME_ANDROID_PIN_<arch> is <pin>`, `but the android layout <dir> holds <digest>`, or `no local image holds <pin>`.
+
+**Cause.** That lane reads only this run's android ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)), and its layout is missing (a resume, `CROSS_LOCAL_CONTEXT_HANDOFF=0`), ambiguous or not the pin's, or containerd lost the image.
+
+**Fix.** Rebuild android in the same `--no-push` run.
 
 ### A GPU venv ships two onnxruntime distributions
 
@@ -2071,6 +2087,14 @@ build the cache did not reach. `HAILO_NESTED_CACHE=off` is the pre-carry build. 
 **Cause.** Samsung's portal answers HTTP 403 for the pinned archive, and the helper called every failure a checksum mismatch.
 
 **Fix.** `LITERT_SAMSUNG_DISPATCH=0` skips the fetch; at 1 the message names the download or the checksum ([the switch](qnn-linux.md#the-samsung-exynos-dispatch-is-off)).
+
+### LiteRT wheel: `'tensorflow/python/lib/core/pybind11_lib.h' file not found`
+
+**Symptom.** `[litert 3/4]` builds the libraries, then the wheel fails in `interpreter_wrapper_pybind11.cc`.
+
+**Cause.** v2.5.0's CMake fetches single TensorFlow headers, and its list lacks this one.
+
+**Fix.** Patch 002 adds it at the hash LiteRT's Bazel shim pins ([patch 13](upstream-patches-media.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override)).
 
 ### android GenAI: `Expected the ONNX Runtime library to be found at …/jni/arm64-v8a/libonnxruntime.so`
 

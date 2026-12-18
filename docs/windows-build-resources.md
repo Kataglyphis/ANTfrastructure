@@ -478,7 +478,7 @@ RUNs mount it, so no other media RUN rebuilds when it changes. Each site:
 | dav1d, x264 (meson) | the clang-cl shim as the C and C++ compiler, as GStreamer does |
 | PyAV and its twin (setuptools) | `cl`, `link` and `lib` shims first on the path, with setuptools told to take its tools from it: sccache and clang-cl, lld-link, llvm-lib. On arm64 the target is a clang-cl argument, so sccache keys the two arches apart |
 | apache-tvm-ffi and its twin (scikit-build-core) | the Ninja generator, as a Visual Studio one ignores a launcher, and the compiler launchers |
-| GenAI's CUDA files | `GENAI_CUDA_LAUNCHER`, mapped inside that RUN only, as OpenCV's is |
+| GenAI's CUDA files | the CUDA compiler launcher `Invoke-CmakeConfigure` passes every configure |
 | llguidance (cargo) | sccache as the rustc wrapper; the crates are cached, its own cdylib is not |
 | gst-plugins-rs (cargo) | sccache as the rustc wrapper, with the real clang-cl in CC and CXX; the two cdylibs are not cached |
 | arm64 Vulkan validation layers | the dependencies' RUN now starts, reports and drains its own server |
@@ -755,16 +755,15 @@ Historical fixes and the canary bar before changing the pin:
   a miss on a per-run nonce in code, then a hit only a backend write can serve) plus an ONNX canary through the fused_moe
   launchers before cuda_llm is re-wrapped.
 
-**The CUDA launcher (`CMAKE_CUDA_COMPILER_LAUNCHER`) is ON BY DEFAULT since
-2026-08-18** (`SCCACHE_CUDA_LAUNCHER="1"` in the media-core-built-onnx stage),
-after a decision history worth keeping:
+**The CUDA launcher (`CMAKE_CUDA_COMPILER_LAUNCHER`) is unconditional**, after a decision
+history worth keeping:
 
 - The upstream fixes and the canary bar are listed above. The bar passed on 2026-08-18: link green
   cold (153 CUDA device writes) and on the hit run at 100.00% (207/816 hits). ONNX's CUDA portion
   fell from ~60 to ~33 min warm.
-- The #2808 deadlock was #99 collateral, gone under a healthy backend.
-- Opt out per run with `-BuildArg SCCACHE_CUDA_LAUNCHER=`; **never flip the
-  default off silently.**
+- The #2808 deadlock was #99 collateral, gone under a healthy backend. No sccache release fixed
+  it, so the stall watchdog stays ([the row](upstream-windows-host.md#mozillasccache)).
+- **Never take the launcher off silently.**
 - **ORT's PTX-only targets keep the launcher too, since 2026-11-06 (CON229).** Before, from
   2026-09-26, they went bare: sccache 0.18.0 aborts an nvcc compile whose output for one arch is
   PTX only (`Missing "cubin" file output`, mozilla/sccache#2862). The first chain with `120` died
