@@ -2094,7 +2094,7 @@ build the cache did not reach. `HAILO_NESTED_CACHE=off` is the pre-carry build. 
 
 **Cause.** v2.5.0's CMake fetches single TensorFlow headers, and its list lacks this one.
 
-**Fix.** Patch 002 adds it at the hash LiteRT's Bazel shim pins ([patch 13](upstream-patches-media.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override)).
+**Fix.** Patch 002 adds it at the hash LiteRT's Bazel shim pins ([entry 126](upstream-patches-ml.md#126-litert-the-cmake-header-list-lacks-pybind11_libh)).
 
 ### android GenAI: `Expected the ONNX Runtime library to be found at …/jni/arm64-v8a/libonnxruntime.so`
 
