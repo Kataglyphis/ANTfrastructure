@@ -24,6 +24,11 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — The GHCR cleanup runs every third day and deletes stale candidate tags
+
+- `ghcr-cleanup.yml` runs on days 1, 4, … 31 instead of Sundays, and first runs the new `ghcr-prune-candidates.sh`. That deletes versions older than 30 days that carry only `candidate-*` tags and that no tracked file names outside `CHANGELOG.md` and its archives, through `ghcr-candidate-tags.py --unreferenced-tags-file` and `ghcr-delete-tags.sh`. A dry run on 2026-12-18 selected 11 versions (13 tags) and kept the five plugin-proof receipts and two tags `BACKLOG.md` names.
+- Tests: `ghcr_candidate_tags_tests.py` (`UnreferencedTests`) and `ghcr_cleanup_workflow_tests.py` (cadence, step order, confirm and token).
+
 ## 2026-12-18 — The Windows S3 re-upload recovers a failed sccache write
 
 - One transient S3 write failure stopped a Windows chain in media-merge on 2026-12-18. `Get-SccacheS3FailedPath` took every `service=s3` log line, read misses included, and named 4,403 objects instead of 1. It now takes only lines with `written=`, as the Linux lane's `write … failed` filter does.

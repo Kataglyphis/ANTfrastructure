@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List old candidate-* tags for owner approval; deletes nothing. See docs/linux-host-setup.md § B8. ghcr registry hygiene."""
+"""List old candidate-* tags, and those no live file names for the scheduled cleanup; deletes nothing. See docs/linux-host-setup.md § B8. ghcr registry hygiene."""
 
 import argparse
 import json
@@ -39,6 +39,13 @@ def named_in(row: dict[str, Any], root: Path) -> list[str]:
     return sorted(found)
 
 
+def unreferenced_tags(rows: list[dict[str, Any]]) -> list[str]:
+    """Tags of listed versions that only the changelog history still names: the scheduled cleanup deletes these."""
+    def history(path: str) -> bool:
+        return path == 'CHANGELOG.md' or path.startswith('docs/changelog-archive-')
+    return [tag for row in rows if all(history(path) for path in row['named_in']) for tag in row['tags']]
+
+
 def load_versions(args: argparse.Namespace) -> list[dict[str, Any]]:
     if args.versions_file:
         return json.loads(Path(args.versions_file).read_text(encoding='utf-8'))
@@ -55,12 +62,15 @@ def main() -> int:
     parser.add_argument('--min-age-days', type=int, default=30)
     parser.add_argument('--versions-file', help='a saved versions listing instead of the live API')
     parser.add_argument('--now', help='ISO timestamp for the cutoff; defaults to the current time')
+    parser.add_argument('--unreferenced-tags-file', help='write the tags no live file names, one per line, for ghcr-delete-tags.sh --from-file')
     args = parser.parse_args()
     now = datetime.fromisoformat(args.now) if args.now else datetime.now(UTC)
     rows = select(load_versions(args), now, args.min_age_days)
     for row in rows:
         row['named_in'] = named_in(row, ROOT)
     tags = [tag for row in rows for tag in row['tags']]
+    if args.unreferenced_tags_file:
+        Path(args.unreferenced_tags_file).write_text(''.join(f'{tag}\n' for tag in unreferenced_tags(rows)), encoding='utf-8')
     print(json.dumps({'package': args.package, 'min_age_days': args.min_age_days, 'cutoff': str(now - timedelta(
         days=args.min_age_days)), 'versions': rows, 'delete_command': (
         'bash linux/host-config/ghcr-delete-tags.sh ' + ' '.join(tags)) if tags else None}, indent=2))
