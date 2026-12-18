@@ -150,6 +150,10 @@ Test-HostCniConfiguration -CniConfDir $CniConfDir
 
 # --- Phase C: shim, gcpolicy, service config ---------------------------------
 
+Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsBuildDriver.Common.psm1') -Force
+$hostBuild = Get-HostWindowsBuild
+$shimPatchRequired = Test-ShimPatchRequired -HostBuild $hostBuild
+
 function Test-HostShimPatch {
 param([string]$StevedoreBin, [string]$ModuleRoot, [long[]]$PatchedShimSize, [long[]]$StockShimSize)
 # SHA256 against Publish-ShimPatch.ps1's record, like Assert-ShimPatch; size is only a loudly-flagged fallback.
@@ -160,10 +164,8 @@ if (-not (Test-Path $shim)) {
 } else {
     $size = (Get-Item $shim).Length
     $shimState = $null
-    Import-Module (Join-Path $ModuleRoot 'modules\WindowsBuildDriver.Common.psm1') -Force
-    $hostBuild = Get-HostWindowsBuild
-    if (-not (Test-ShimPatchRequired -HostBuild $hostBuild)) {
-        Write-Check PASS ('runhcs shim: the stock shim is fine on build {0} ({1:N0} bytes live)' -f $hostBuild, $size)
+    if (-not $script:shimPatchRequired) {
+        Write-Check PASS ('runhcs shim: the stock shim is fine on build {0} ({1:N0} bytes live)' -f $script:hostBuild, $size)
         return
     }
     try {
@@ -203,10 +205,8 @@ Test-HostShimPatch -StevedoreBin $StevedoreBin -ModuleRoot $scriptAssetRoot -Pat
 function Test-HostServiceConfiguration {
 $cProps = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\containerd' -ErrorAction SilentlyContinue
 $cEnv = if ($cProps -and $cProps.PSObject.Properties.Name -contains 'Environment') { @($cProps.Environment) } else { @() }
-Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsBuildDriver.Common.psm1') -Force
-$hostBuild = Get-HostWindowsBuild
-if (-not (Test-ShimPatchRequired -HostBuild $hostBuild)) {
-    Write-Check PASS "shim teardown env var not needed on build $hostBuild (the stock shim ignores it)"
+if (-not $script:shimPatchRequired) {
+    Write-Check PASS "shim teardown env var not needed on build $script:hostBuild (the stock shim ignores it)"
 } elseif ($cEnv -and ($cEnv -join ';') -match 'CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=') {
     Write-Check PASS 'containerd service carries the shim teardown env var'
 } else {

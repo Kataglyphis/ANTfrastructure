@@ -630,8 +630,7 @@ function Test-ShimPatchRequired {
 }
 
 function Assert-ShimPatch {
-    # Works around microsoft/hcsshim#2855, whose patch every Stevedore update reverts: hash first, size heuristic as fallback.
-    # From $StockShimTeardownFixedBuild on, the stock shim passes: docs/windows-host-setup.md § R1.
+    # Works around microsoft/hcsshim#2855 before $StockShimTeardownFixedBuild; hash first, size heuristic as fallback.
     param(
         $HostBuild = (Get-HostWindowsBuild),
         [string]$ShimPath = "$env:ProgramFiles\Stevedore\bin\containerd-shim-runhcs-v1.exe",
