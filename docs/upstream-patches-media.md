@@ -163,13 +163,14 @@ Hailo takes reports on its community forum; GitHub issues are off.
 
 ## 77 to 82. LiteRT
 
-- 77. `build-litert.sh` links `tensorflow/lite` to `tflite/`, because the C API's CMake still expects
-  the TensorFlow layout. Report it with entry 13.
-- 78. The Samsung vendor directory is replaced by a stub. GCC 16 cross ICEs on it, and it includes a
-  Samsung SDK header the repository does not ship. v2.5.0 adds `LITERT_ENABLE_SAMSUNG`; use it after
-  the bump, and reduce the ICE for GCC.
-- 79. The QAIRT, Samsung dispatch, NeuroPilot and LiteCore downloads carry no hash, so we branch them
-  off. The `if()` anchors our scripts match are gone in v2.5.0, so re-derive them at the bump.
+- 77. `build-litert.sh` links `tensorflow/lite` to `tflite/`. v2.5.0's C API CMake no longer needs
+  it, but the header install and the pip path still read the TensorFlow layout. Report it with entry 13.
+- 78. GCC 16 cross ICEs on the Samsung vendor code, which also includes a Samsung SDK header the
+  repository does not ship. Since v2.5.0 both lanes pass `LITERT_ENABLE_SAMSUNG=OFF` instead of
+  stubbing the directory. Reduce the ICE for GCC.
+- 79. The QAIRT, NeuroPilot and LiteCore downloads carry no hash. Since v2.5.0 each sits behind its
+  vendor switch, so we pass the switches off instead of patching the `if()` lines, after checking
+  that each switch still gates its download ([how](qnn-linux.md#no-staged-sdk-upstreams-unhashed-15-gb-download)).
 - 80. The gemma3 example fetches sentencepiece v0.2.0, which lacks `<cstdint>` under clang, so the
   examples are pruned. sentencepiece v0.2.3 has it.
 - 81. The CMake pip path names the extension `_pywrap_tensorflow_*`, while its init symbol and

@@ -286,5 +286,13 @@
   "replace": "    _art_root=\"${CROSS_CONTEXT_WORKDIR}/android-artifacts\"\n",
   "test": "bash linux/scripts/tests/test-cross-oci-handoff.sh",
   "why": "the runtime lane reads android's one handoff layout; a second copy cost a whole android image of disk"
+ },
+ {
+  "id": "wheels-source.no-push-stage-fails",
+  "target": "linux/scripts/build-cross-chain.sh",
+  "find": "  cross_no_push_android_pins || { _chain_status_emit runtime failed; return 1; }",
+  "replace": "  cross_no_push_android_pins || true",
+  "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
+  "why": "the runtime stage must fail, and say so, when the android pins cannot be threaded"
  }
 ]

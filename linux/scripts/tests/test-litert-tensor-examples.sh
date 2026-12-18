@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# LiteRT v2.3.0's tensor examples break the Linux and Android CMake builds (sentencepiece v0.2.0 lacks <cstdint>); both lanes prune them.
+# LiteRT's tensor examples (still at v2.5.0) break the Linux and Android CMake builds (sentencepiece v0.2.0 lacks <cstdint>); both lanes prune them.
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"

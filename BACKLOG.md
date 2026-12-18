@@ -2400,16 +2400,16 @@ interrupt active builds, replace CON231/CON233, or change publication approvals 
       `libonnxruntime.so.1.31.1` and `libonnxruntime_providers_dnnl.so`, in `/usr/local/lib/onnxruntime-cpu/lib` and
       the venv's `onnxruntime/capi`. Their `$ORIGIN:<oneDNN build dir>:` ends in an empty entry, and no fix reaches
       them. `:latest-rocm` (built 2026-11-27) fails seven, adding `libmigraphx-ep.so`.
-      **Left:** (1) the packaging pass is in source 2026-12-09, one pass as the owner decided, not one per build step:
-      `normalize-ort-run-paths.sh`, the last RUN of `Dockerfile.torch`'s final stage, over the gate's roots
-      (`/usr/local/lib/onnxruntime-*` and the venv's `onnxruntime*`). It drops empty entries from ORT's libraries
-      only, keeps RPATH or RUNPATH, and is idempotent. Local proof on copies of amd64 `:latest`: the gate fails 2
-      (the GenAI copies) instead of 6, and the two DNNL copies stop loading `libdnnl.so.3` from the working directory.
-      Two owner decisions before the chain: the pass rewrites the chain core `libonnxruntime.so.1.31.1`, so the four
-      consumer stamps that name its sha (opencv, gstreamer, ffmpeg, genai) fail the G1 census (SHIPPED-TRUTH E); and
-      `libdnnl.so.3` is absent from the image, so the DNNL EP stays `not found` in `ldd` with or without this pass.
-      (2) Prove on the next chain's `:latest` on all three arches and on `:latest-nvidia`, which was not probed. The
-      local arm64 and riscv64 tags of 2026-12-05 include the fix, but they cannot run here (no binfmt).
+      The packaging pass `normalize-ort-run-paths.sh` (2026-12-09) rewrote the core after its proof: on 0bdd398's
+      amd64 chain (2026-12-18) one dropped byte failed the WebGPU receipt and five `ort-provenance` stamps. The
+      2026-12-16 oneDNN `$ORIGIN` rewrite never fired, because `lib/common.sh` sets `IFS` to newline and tab and the
+      rewrite split readelf's row with `read`. Owner decision of 2026-12-18 ("fix at build time"): the media build's
+      install tail now leaves the core and its siblings final, and the pass refuses a dirty library beside a chain
+      core instead of rewriting it (fix branch `fix/ort-runpath-at-build-time`).
+      **Left:** (1) prove on the next chain's `:latest` on all three arches and on `:latest-nvidia`: the pass rewrites
+      only plugins (amd64: the OpenVINO plugin's `/opt/openvino/runtime/lib/intel64:`), and the WebGPU receipt and
+      stamps hold. (2) Drop the OpenVINO plugin's empty entry at its build in `38-build-openvino-plugin-ep.sh`, so the
+      pass has nothing left to change.
 
 ## Open — Linux arm64 and riscv64
 

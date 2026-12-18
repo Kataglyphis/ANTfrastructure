@@ -51,8 +51,6 @@ function Get-LitertWheelBazelArg {
         # upstream's own Windows flags (ci/build_pip_package_with_bazel_windows.ps1), protobuf_allow_msvc inert under clang-cl
         '--copt=-DLITERT_DISABLE_OPENCL_SUPPORT=1', '--copt=/clang:-march=x86-64-v3',
         '--define=protobuf_allow_msvc=true', '--copt=/Iexternal\com_google_protobuf\src', '--host_copt=/Iexternal\com_google_protobuf\src',
-        # snappy takes _bzhi_u32 whenever _MSC_VER is set, and clang-cl wants the feature; the x86-64-v3 floor above implies BMI2 (P12).
-        '--per_file_copt=external/snappy/.*@-mbmi2', '--host_per_file_copt=external/snappy/.*@-mbmi2',
         # LiteRT's .bazelrc asks for PDBs; lld-link honours the last /DEBUG, and disk is the binding constraint.
         '--linkopt=/DEBUG:NONE', '--host_linkopt=/DEBUG:NONE',
         "--python_path=$py", "--action_env=PYTHON_BIN_PATH=$py",
@@ -151,13 +149,11 @@ function Edit-ExternalText {
 function Invoke-LitertExternalRewrite {
     <#
     .SYNOPSIS
-        upstream's post-fetch source fixes (ci/build_pip_package_with_bazel_windows.ps1), each throw-on-miss; returns the HH_ALIGNAS move count.
+        upstream's post-fetch protobuf fixes (ci/build_pip_package_with_bazel_windows.ps1), each throw-on-miss.
     .DESCRIPTION
-        MSVC's STL is clang-cl's too, so the incomplete-type and alignment fixes still apply; the -Wno-sign-compare strip does not.
+        MSVC's STL is clang-cl's too, so the incomplete-type fixes still apply; the -Wno-sign-compare strip does not.
     #>
     param([Parameter(Mandatory)][string]$External, [Parameter(Mandatory)][string]$InsertFieldFile)
-    Edit-ExternalText "$External\com_google_absl\absl\base\options.h" '#define ABSL_OPTION_USE_STD_SOURCE_LOCATION 2' '#define ABSL_OPTION_USE_STD_SOURCE_LOCATION 0' `
-        -Applied '#define ABSL_OPTION_USE_STD_SOURCE_LOCATION 0'
     $pb = "$External\com_google_protobuf\src\google\protobuf"
     $helpers = '#include "google/protobuf/compiler/java/helpers.h"'
     Edit-ExternalText "$pb\compiler\java\context.h" $helpers "$helpers`n#include `"google/protobuf/compiler/java/field_common.h`"" -Applied 'java/field_common.h"'
@@ -184,11 +180,6 @@ function Invoke-LitertExternalRewrite {
         '  cli.RegisterGenerator("--rust_out", "--rust_opt", &rust_generator,', '                        "Generate Rust sources.");') {
         Edit-ExternalText "$pb\compiler\main.cc" $line ''
     }
-    $gcc = "#if HH_GCC_VERSION && HH_GCC_VERSION < 408`n#define HH_ALIGNAS(multiple) __attribute__((aligned(multiple)))`n#else`n#define HH_ALIGNAS(multiple) alignas(multiple)  // C++11`n#endif"
-    Edit-ExternalText "$External\highwayhash\highwayhash\compiler_specific.h" $gcc "#if HH_MSC_VERSION`n#define HH_ALIGNAS(multiple) __declspec(align(multiple))`n#elif$($gcc.Substring(3))" `
-        -Applied '__declspec(align(multiple))'
-    # clang-cl defines _MSC_VER, so __declspec(align) must lead the declaration, never trail it.
-    return (Move-HighwayHashAlignas -Directory "$External\highwayhash\highwayhash")
 }
 
 function Get-LitertGetMessageSource {
@@ -208,26 +199,6 @@ function Get-LitertGetMessageSource {
             '    return nullptr;'
             '  }'
             '') -join "`n") + "`n"
-}
-
-function Move-HighwayHashAlignas {
-    # `T x HH_ALIGNAS(n);` becomes `HH_ALIGNAS(n) T x;` on plain declaration lines; returns how many lines moved.
-    param([Parameter(Mandatory)][string]$Directory)
-    $moved = 0
-    foreach ($file in @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Include *.h, *.cc)) {
-        $lines = [IO.File]::ReadAllLines($file.FullName)
-        $changed = $false
-        for ($i = 0; $i -lt $lines.Count; $i++) {
-            $line = $lines[$i]
-            if ($line -notmatch 'HH_ALIGNAS\(' -or $line -match '^\s*(HH_ALIGNAS\(|//|#|private:|public:|protected:)') { continue }
-            $brace = $line.IndexOf([char]0x7B)
-            if ($brace -ge 0 -and $brace -lt $line.IndexOf('HH_ALIGNAS(')) { continue }
-            $new = $line -replace '^(\s*)([^;]*?)\s+HH_ALIGNAS\((\d+)\)\s*([^;]*;\s*)$', '$1HH_ALIGNAS($3) $2$4'
-            if ($new -ne $line) { $lines[$i] = $new; $changed = $true; $moved++ }
-        }
-        if ($changed) { [IO.File]::WriteAllLines($file.FullName, $lines) }
-    }
-    return $moved
 }
 
 function Assert-LitertWheelContract {
@@ -373,7 +344,8 @@ if (-not (Test-Path -LiteralPath $lock -PathType Leaf)) { throw "no hash-pinned 
 Copy-Item -LiteralPath $lock -Destination (Join-Path $WorkRoot 'req\requirements_lock.txt')
 
 Write-Host '=== [3/7] bazel env and options ==='
-$toolchain = Get-BazelClangClArg -Platform '@org_tensorflow//tensorflow/tools/toolchains/win:x64_windows-clang-cl' `
+# Since v2.5.0 @org_tensorflow is a shim without TensorFlow's toolchains, so 004-platforms-windows-clang-cl.patch declares the platform.
+$toolchain = Get-BazelClangClArg -Platform '//platforms:x64_windows-clang-cl' `
     -VcRoot 'C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC' -BashPath 'C:\Program Files\Git\usr\bin\bash.exe'
 $restoreEnv = Set-BazelProcessEnv -Values ([ordered]@{
         BAZEL_LLVM = $toolchain.Env.BAZEL_LLVM; BAZEL_VC = $toolchain.Env.BAZEL_VC; BAZEL_VC_FULL_VERSION = $toolchain.Env.BAZEL_VC_FULL_VERSION
@@ -394,8 +366,8 @@ try {
     $external = Join-Path $WorkRoot 'o\external'
     $pinnedPip = [regex]::Match([IO.File]::ReadAllText((Join-Path $external 'rules_python\python\private\pypi\deps.bzl')), 'pip-([\d.]+)-py3-none-any\.whl').Groups[1].Value
     Write-Host "  @pypi__pip: CPython's ensurepip pip in place of rules_python's pip $pinnedPip"
-    $moved = Invoke-LitertExternalRewrite -External $external -InsertFieldFile (Join-Path $patchDir 'untyped_message_insert_field.cc')
-    Write-Host "  rewrites applied; highwayhash HH_ALIGNAS moved on $moved line(s)"
+    Invoke-LitertExternalRewrite -External $external -InsertFieldFile (Join-Path $patchDir 'untyped_message_insert_field.cc')
+    Write-Host '  protobuf rewrites applied'
 
     Write-Host "=== [5/7] bazel build $target ==="
     $buildOnly = @(if ($KeepGoing) { '--keep_going' })

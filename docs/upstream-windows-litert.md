@@ -23,30 +23,31 @@ Pins: `LITERT_VERSION` with `LITERT_WINDOWS_SOURCE_COMMIT`. Repo:
 
 | Change | Local file | Status | Next step |
 | --- | --- | --- | --- |
-| tflite proto `CMakeLists.txt` files become empty INTERFACE projects | LS:73-89 | local | keep local |
-| a SHARED `tensorflowlite_c` target is added | LS:92-128 | not filed | file issue: `TFL_STATIC_LIBRARY_BUILD` blanks `TFL_CAPI_EXPORT` before `TFL_COMPILE_LIBRARY` is checked |
-| XNNPACK aarch64 `.S` kernels get an `.arch` line; per-TU `-march` flags | LS:22-44, 196-213, arm64 cross only | not filed | file issue on [google/XNNPACK](https://github.com/google/XNNPACK): it adds the features only for GNU frontends |
-| OpenVINO plugins dropped from the Windows wheel | `windows/scripts/patches/litert/001-wheel-windows-drop-openvino.patch` | local | keep local: their SDK is an unhashed nightly |
+| tflite proto `CMakeLists.txt` files become empty INTERFACE projects | LS:88-104 | local | keep local |
+| a SHARED `tensorflowlite_c` target is added, with every `core/c` source upstream's `tflite/c` target lists (v2.5.0 adds `c_api_create.cc`); `Assert-LitertCapiSourceParity` fails on a new one | LS:46-59, 106-144 | not filed | file issue: `TFL_STATIC_LIBRARY_BUILD` blanks `TFL_CAPI_EXPORT` before `TFL_COMPILE_LIBRARY` is checked |
+| XNNPACK aarch64 `.S` kernels get an `.arch` line; per-TU `-march` flags | LS:22-44, 211-233, arm64 cross only | not filed | file issue on [google/XNNPACK](https://github.com/google/XNNPACK): it adds the features only for GNU frontends |
 | `backports.strenum` marked `python_version<"3.11"` | `.../002-setup-strenum-marker.patch` | not filed | draft PR |
 | `rules_ml_toolchain` gets a patch that drops `base_url = ""` | `.../003-rules-ml-toolchain-base-urls.patch` | not filed | file issue on [google-ml-infra/rules_ml_toolchain](https://github.com/google-ml-infra/rules_ml_toolchain): rules_python 2.2.0 refuses the argument |
+| a `x64_windows-clang-cl` platform in `platforms/BUILD`, since v2.5.0's `@org_tensorflow` is a shim without TensorFlow's toolchains | `.../004-platforms-windows-clang-cl.patch` | local | keep local: upstream builds Windows with MSVC |
 | a Python 3.15 requirements lock | `windows/scripts/patches/litert/requirements_lock_3_15.txt` | local | keep local until upstream ships a 3.15 lock |
-| `@litert_prebuilts` and `@pypi__pip` overridden; OpenVINO fetch suppressed; hermetic Python from the image | LW:66-137 | local | keep local (hash pinning) |
+| `@litert_prebuilts` and `@pypi__pip` overridden; OpenVINO fetch suppressed; hermetic Python from the image | LW:37-135 | local | keep local (hash pinning) |
 | `include\tflite` copied to `include\tensorflow\lite` | `Build-GstreamerFromSource.ps1:1556-1572` | consumer side | see [the GStreamer row](upstream-windows-media.md#gstreamergstreamer) |
 
 ## Trees the LiteRT wheel fetches
 
-LW:151-231 rewrites these after the fetch; each anchor miss throws. The rewrites follow upstream
+LW:149-202 rewrites these after the fetch; each anchor miss throws. The rewrites follow upstream
 LiteRT's own `ci/build_pip_package_with_bazel_windows.ps1`, so ask LiteRT first whether the fixes
 belong in its `third_party` patches.
 
 | Upstream | Change | Status | Next step |
 | --- | --- | --- | --- |
-| [abseil/abseil-cpp](https://github.com/abseil/abseil-cpp) | `ABSL_OPTION_USE_STD_SOURCE_LOCATION` 2 to 0 | local, mirrors LiteRT's script | keep local |
 | [protocolbuffers/protobuf](https://github.com/protocolbuffers/protobuf) | java `context.h` includes `field_common.h` | not filed | file issue with LiteRT's pinned protobuf |
 | protobuf | `UntypedMessage` holds `unique_ptr`; a `GetMessage` accessor; `InsertField` rewritten (`windows/scripts/patches/litert/untyped_message_insert_field.cc`) | not filed | re-check on protobuf `main`, then file issue: an incomplete type in a `std::variant` |
 | protobuf | objectivec and rust generators dropped from protoc | local | keep local |
-| [google/highwayhash](https://github.com/google/highwayhash) | `HH_ALIGNAS` as `__declspec(align)` and moved before each declaration | local | keep local; `master` still uses `alignas` after the type |
-| [google/snappy](https://github.com/google/snappy) | `--per_file_copt=external/snappy/.*@-mbmi2` | local | keep local |
+
+Dropped at v2.5.0, which fixes them upstream: the OpenVINO plugins left the Windows wheel's package
+data, LiteRT's own `third_party/absl/source_location.patch` sets `ABSL_OPTION_USE_STD_SOURCE_LOCATION`
+to 0, and highwayhash and snappy are no longer fetched, so their rewrites would throw on a missing file.
 
 ## google-ai-edge/LiteRT-LM, Bazel lane
 

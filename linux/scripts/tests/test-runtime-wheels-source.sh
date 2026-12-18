@@ -15,36 +15,27 @@ STV="${SCRIPTS}/06-packaging/setup-torch-venv.sh"
 
 # The real wrapper path: argument assembly, the chain, and the context helpers it calls.
 _FNS="$(runtime_test_timer_sources "${SCRIPTS}" append_wrapper_build_args runtime_wheels_image_ref _append_wheels_image_args \
+  runtime_android_pin runtime_android_pin_in_layout runtime_android_store_ref \
   runtime_gpu_backend_pair _runtime_timed runtime_build_chain _runtime_build_wrapper runtime_build_wrapper_image _runtime_wrapper_then_ship _runtime_ship_image _runtime_ship_rootfs \
   _runtime_push_wrapper_tag _runtime_smoke_start _runtime_smoke_wait)" || exit 1
 # These cases pin the steps' order; test-runtime-smoke-overlap.sh owns the overlapped smoke.
 export RUNTIME_SMOKE_OVERLAP=0
 _FNS+=$'\n'"$(rw_fns "${CTX}" runtime_pushes_wrapper_images runtime_pushes_intermediate_images \
   runtime_use_local_artifact_context runtime_artifact_context_dir runtime_artifact_context_ref \
-  _with_throwaway_container _export_cid_wheels runtime_wheels_context_dir)" || exit 1
-_FNS+=$'\n'"$(rw_fns "${SCRIPTS}/01-core/tag-naming.sh" runtime_artifact_platform)" || exit 1
+  _with_throwaway_container _export_cid_wheels runtime_wheels_context_dir oci_layout_digests)" || exit 1
+_FNS+=$'\n'"$(rw_fns "${SCRIPTS}/01-core/tag-naming.sh" runtime_artifact_platform runtime_android_pin_varname)" || exit 1
 _FNS+=$'\n'"$(rw_fns "${SCRIPTS}/01-core/build-helpers.sh" append_fresh_run_args append_fresh_run_args_when)" || exit 1
 
 # Recorders below the wrapper build; EXPORT_WHEELS=0 exports an empty /opt/wheels, EXPORT_RC fails the export.
-_STUBS='log() { printf "%s\n" "$*"; }
-warn() { printf "%s\n" "$*" >&2; }
-is_dry_run() { [ "${DRY_RUN:-0}" = 1 ]; }
-_bool_truthy() { case "${1:-0}" in 1|true|yes|on) return 0 ;; esac; return 1; }
-trap_push() { printf "TRAP %s\n" "$1" >> "${BLOG}"; }
-runtime_android_pin() { printf "%s" "${PIN:-}"; }
+_STUBS="${RW_LANE_STUBS}"$'\n''trap_push() { printf "TRAP %s\n" "$1" >> "${BLOG}"; }
 cross_build_host_infix() { printf "%s" "${INFIX:-}"; }
 cross_build_platform() { printf "%s" "${CROSS_BUILD_PLATFORM-linux/amd64}"; }
 cross_variant() { :; }
-cross_android_tag() { printf "repo:cross-android%s-%s" "${INFIX:-}" "$1"; }
 runtime_artifact_image_ref() { printf "repo:cross-android-other-%s" "$1"; }
 runtime_wrapper_tag() { printf "repo:latest-%s" "$1"; }
-append_common_build_args() { :; }
 cross_build_mem_divisor() { printf "%s" "${DIV:-1}"; }
-append_runtime_accelerator_build_args() { :; }
 _runtime_resolve_parent_context() { printf -v "$3" "%s" "repo:latest-package-$2"; }
 append_runtime_image_output() { local -n _o=$1; _o+=(-t "$2"); }
-runtime_assert_provenance_stamped() { :; }
-runtime_remove_stage_context() { :; }
 runtime_stage_context_dir() { printf "%s/%s-%s" "${WORK}" "$1" "$2"; }
 runtime_push_tag() { printf "PUSH %s\n" "$1" >> "${BLOG}"; }
 runtime_build_base_image() { printf "STEP base\n" >> "${BLOG}"; }
@@ -86,9 +77,10 @@ export RUNTIME_CONTEXT_ROOT="${WORK}/ctxroot" CROSS_BUILD_DATE=D0 CROSS_VCS_REF=
 
 _fresh() { rm -rf "${WORK}"; mkdir -p "${WORK}"; : > "${BLOG}"; : > "${NLOG}"; }
 
-# One runtime-lane process: the stubs, the real 01-core functions, the real lib, then $1.
+# One runtime-lane process: the stubs, the real 01-core functions, the real lib, then $1; PIN is the pin the chain threads.
 _run() {
-  PATH="${_BIN}:${PATH}" bash -c "set -uo pipefail"$'\n'"${_STUBS}"$'\n'"${_FNS}"$'\n'"source $(printf '%q' "${LIB}")"$'\n'"$1" 2>&1
+  RUNTIME_ANDROID_PIN_arm64="${PIN:-}" PATH="${_BIN}:${PATH}" \
+    bash -c "set -uo pipefail"$'\n'"${_STUBS}"$'\n'"${_FNS}"$'\n'"source $(printf '%q' "${LIB}")"$'\n'"$1" 2>&1
 }
 _LANE='runtime_wheels_setup || { echo "SETUP-RC=$?"; exit 0; }
 runtime_wheels_arch_chain arm64 || echo "CHAIN-RC=$?"
@@ -98,7 +90,7 @@ echo "ROOT=${RUNTIME_WHEELS_EXPORT_ROOT}"
 _nth() {  # <kind> — that build's argv, one per line
   awk -v k="BUILD-BEGIN $1" '$0 == k {on=1; next} /^BUILD-END$/ {on=0} on {print}' "${BLOG}"
 }
-_events() { grep -E '^(BUILD-BEGIN|STEP|WRAPPER-SAW|PUSH|TRAP)' "${BLOG}" | tr '\n' ',' || true; }
+_events() { grep -E '^(BUILD-BEGIN|STEP|WRAPPER-SAW|PUSH|TRAP|REGISTRY)' "${BLOG}" | tr '\n' ',' || true; }
 _wheels_tail() { _nth wrapper | awk 'p {print} $0 == "VCS_REF=R0" {p=1}' | tr '\n' ' '; }
 _head() { _nth wrapper | awk '$0 == "VCS_REF=R0" {exit} {print}'; }
 _steps() { printf '%s\n' "$1" | sed -n 's/^\[runtime-timing\] arch=arm64 step=\([a-z-]*\) secs=[0-9]* rc=0$/\1/p' | tr '\n' ' '; }
@@ -136,12 +128,21 @@ t_assert_eq 1 "$(sed -n '/^ARG BUILD_MEM_DIVISOR=1$/,/bash \/opt\/scripts\/03-me
 _fresh
 RUNTIME_WHEELS_SOURCE=image _run "${_LANE}" >/dev/null
 t_assert_eq ". " "$(_wheels_tail)" "no pin, infix or variant: no WHEELS_IMAGE, Dockerfile.torch's default"
-_fresh
-RUNTIME_WHEELS_SOURCE=image ARTIFACT_CONTEXT_ROOT="${WORK}/aa" _run "${_LANE}" >/dev/null
-t_assert_eq ". " "$(_wheels_tail)" "the same under ARTIFACT_CONTEXT_ROOT (the empty-pin case the old code fell through)"
-t_assert_eq "" "$(cat "${NLOG}")" "and no containerd extraction"
-_fresh
-RUNTIME_WHEELS_SOURCE=image ARTIFACT_CONTEXT_ROOT="${WORK}/aa" INFIX=-hostarm64 _run "${_LANE}" >/dev/null
+_D1="sha256:$(printf '1%.0s' $(seq 64))"
+_D2="sha256:$(printf '2%.0s' $(seq 64))"
+_layout() { mkdir -p "${WORK}/aa-arm64"; : > "${WORK}/aa-arm64/oci-layout"; printf '%s' "$1" > "${WORK}/aa-arm64/index.json"; }
+_ONE='{"schemaVersion":2,"manifests":[{"mediaType":"x","digest":"'"${_D1}"'","size":1}]}'
+for _v in image export; do
+  _fresh; _layout "${_ONE}"
+  _out="$(RUNTIME_WHEELS_SOURCE="${_v}" ARTIFACT_CONTEXT_ROOT="${WORK}/aa" PUBLISHED="repo@${_D2}" IMAGE_REPO=repo _run "${_LANE}")"
+  t_assert_contains "${_out}" "RUNTIME_ANDROID_PIN_arm64 is unset: under ARTIFACT_CONTEXT_ROOT the runtime lane needs the digest" \
+    "${_v}: no pin under ARTIFACT_CONTEXT_ROOT is an error, never Dockerfile.torch's default"
+  t_assert_contains "${_out}" "CHAIN-RC=1" "${_v}: and the arch fails"
+  t_assert_eq "" "$(grep -E '^REGISTRY|^BUILD-BEGIN wrapper' "${BLOG}" || true)" "${_v}: no registry lookup and no wrapper build"
+  t_assert_eq "" "$(grep -E '^create ' "${NLOG}" || true)" "${_v}: and no containerd extraction"
+done
+_fresh; _layout "${_ONE}"
+RUNTIME_WHEELS_SOURCE=image ARTIFACT_CONTEXT_ROOT="${WORK}/aa" INFIX=-hostarm64 PIN="repo@${_D1}" LOCAL_DIGEST="${_D1}" _run "${_LANE}" >/dev/null
 t_assert_eq "--build-arg WHEELS_IMAGE=runtime_wheels --build-context runtime_wheels=${WORK}/wheels-arm64 . " \
   "$(_wheels_tail)" "a no-push native host keeps its containerd extraction"
 t_assert_contains "$(cat "${NLOG}")" "create repo:cross-android-hostarm64-arm64 /bin/true" "extraction keeps the actual native Android reference"
@@ -171,47 +172,48 @@ _fresh
 RUNTIME_WHEELS_SOURCE='export' _run "${_LANE}" >/dev/null
 t_assert_eq "" "$(_nth export | grep -F 'WHEELS_IMAGE=' || true)" "no pin, infix or variant: the export reads Dockerfile.torch's default, as image mode does"
 
-t_case "export under ARTIFACT_CONTEXT_ROOT: the android layout, only when its digest is the image's"
-_D1="sha256:$(printf '1%.0s' $(seq 64))"
-_D2="sha256:$(printf '2%.0s' $(seq 64))"
-_layout() { mkdir -p "${WORK}/aa-arm64"; : > "${WORK}/aa-arm64/oci-layout"; printf '%s' "$1" > "${WORK}/aa-arm64/index.json"; }
-_fresh; _layout '{"schemaVersion":2,"manifests":[{"mediaType":"x","digest":"'"${_D1}"'","size":1}]}'
-_out="$(RUNTIME_WHEELS_SOURCE='export' ARTIFACT_CONTEXT_ROOT="${WORK}/aa" INFIX=-hostarm64 LOCAL_DIGEST="${_D1}" _run "${_LANE}")"
+t_case "export under ARTIFACT_CONTEXT_ROOT: the android layout, only when it holds the pinned digest"
+_fresh; _layout "${_ONE}"
+_out="$(RUNTIME_WHEELS_SOURCE='export' ARTIFACT_CONTEXT_ROOT="${WORK}/aa" INFIX=-hostarm64 PIN="repo@${_D1}" PUBLISHED="repo@${_D2}" IMAGE_REPO=repo _run "${_LANE}")"
+t_assert_eq "" "$(grep '^REGISTRY' "${BLOG}" || true)" "the registry's android is never asked for"
 t_assert_contains "$(_nth export | tr '\n' ' ')" "--build-arg WHEELS_IMAGE=runtime_artifact --build-context runtime_artifact=oci-layout://${WORK}/aa-arm64 . " \
   "the export takes the layout the package build reads"
 t_assert_contains "$(_nth export | tr '\n' ' ')" "--platform linux/amd64 --target wheels-export" "the local cross export reads the Android host platform"
 t_assert_contains "$(_nth wrapper | tr '\n' ' ')" "--platform linux/arm64" "the wrapper still builds the target platform"
-t_assert_contains "$(cat "${NLOG}")" "image inspect --mode=native" "after reading the containerd image's digest"
 t_assert_eq "" "$(grep -E '^(create|export) ' "${NLOG}" || true)" "and never streams the rootfs through nerdctl export"
 t_assert_contains "$(_events)" "WRAPPER-SAW-WHEELS" "the wrapper still gets the staged directory"
-_fresh; _layout '{"schemaVersion":2,"manifests":[{"mediaType":"x","digest":"'"${_D1}"'","size":1}]}'
-_out="$(RUNTIME_WHEELS_SOURCE='export' ARTIFACT_CONTEXT_ROOT="${WORK}/aa" INFIX=-hostarm64 LOCAL_DIGEST="${_D2}" _run "${_LANE}")"
-t_assert_contains "${_out}" "holds ${_D1}, but repo:cross-android-hostarm64-arm64 is ${_D2} in containerd" "a different image is refused, naming both"
+_fresh; _layout "${_ONE}"
+_out="$(RUNTIME_WHEELS_SOURCE='export' ARTIFACT_CONTEXT_ROOT="${WORK}/aa" INFIX=-hostarm64 PIN="repo@${_D2}" _run "${_LANE}")"
+t_assert_contains "${_out}" "RUNTIME_ANDROID_PIN_arm64=repo@${_D2}, but the android layout ${WORK}/aa-arm64 holds ${_D1}" "a pin the layout does not hold is refused, naming both"
 t_assert_contains "${_out}" "CHAIN-RC=1" "and the arch fails"
 t_assert_eq "TRAP runtime_wheels_cleanup," "$(_events)" "before any build"
 _fresh; _layout '{"manifests":[{"digest":"'"${_D1}"'"},{"digest":"'"${_D2}"'"}]}'
-_out="$(RUNTIME_WHEELS_SOURCE='export' ARTIFACT_CONTEXT_ROOT="${WORK}/aa" INFIX=-hostarm64 LOCAL_DIGEST="${_D1}" _run "${_LANE}")"
+_out="$(RUNTIME_WHEELS_SOURCE='export' ARTIFACT_CONTEXT_ROOT="${WORK}/aa" INFIX=-hostarm64 PIN="repo@${_D1}" _run "${_LANE}")"
 t_assert_contains "${_out}" "holds no single manifest" "a layout naming two manifests proves nothing"
 _fresh; _layout '{}'
-_out="$(RUNTIME_WHEELS_SOURCE='export' ARTIFACT_CONTEXT_ROOT="${WORK}/aa" ARTIFACT_CONTEXT_MODE=dir INFIX=-hostarm64 _run "${_LANE}")"
+_out="$(RUNTIME_WHEELS_SOURCE='export' ARTIFACT_CONTEXT_ROOT="${WORK}/aa" ARTIFACT_CONTEXT_MODE=dir INFIX=-hostarm64 PIN="repo@${_D1}" _run "${_LANE}")"
 t_assert_contains "${_out}" "needs ARTIFACT_CONTEXT_MODE=oci" "a rootfs-directory artifact cannot be proved and is refused"
 
-t_case "--no-push with the android tag published (the cross host's case): export refuses"
-# Without a threaded pin runtime_android_pin names the published digest, not this run's local _D1.
-_R="repo@sha256:$(printf 'a%.0s' $(seq 64))"
+t_case "--no-push with the android tag published (0bdd398): both deliveries read this run's android, never the registry's"
+# The chain threads the layout's digest; the registry would answer with another one, which the lane never asks for.
 for _pulled in "" 1; do
-  _fresh; _layout '{"schemaVersion":2,"manifests":[{"mediaType":"x","digest":"'"${_D1}"'","size":1}]}'
-  _out="$(RUNTIME_WHEELS_SOURCE='export' ARTIFACT_CONTEXT_ROOT="${WORK}/aa" PIN="${_R}" LOCAL_DIGEST="${_D1}" PINNED_PULLED="${_pulled}" _run "${_LANE}")"
-  _want="not present"; [ -z "${_pulled}" ] || _want="${_R##*@}"
-  t_assert_contains "${_out}" "holds ${_D1}, but ${_R} is ${_want} in containerd" "registry copy pulled='${_pulled}': the layout is never the digest the lane names"
-  t_assert_contains "${_out}" "CHAIN-RC=1" "and the arch fails"
-  t_assert_eq "TRAP runtime_wheels_cleanup," "$(_events)" "before its base build"
+  _fresh; _layout "${_ONE}"
+  RUNTIME_WHEELS_SOURCE=image ARTIFACT_CONTEXT_ROOT="${WORK}/aa" PIN="repo@${_D1}" PUBLISHED="repo@${_D2}" IMAGE_REPO=repo \
+    LOCAL_DIGEST="${_D1}" PINNED_PULLED="${_pulled}" _run "${_LANE}" >/dev/null
+  t_assert_eq "--build-arg WHEELS_IMAGE=runtime_wheels --build-context runtime_wheels=${WORK}/wheels-arm64 . " "$(_wheels_tail)" \
+    "image mode, pin named locally='${_pulled}': the torch RUN mounts this run's wheelhouse"
+  _src="repo:cross-android-arm64"; [ -z "${_pulled}" ] || _src="repo@${_D1}"
+  t_assert_contains "$(cat "${NLOG}")" "create ${_src} /bin/true" "extracted from a local name holding ${_D1}"
+  t_assert_eq "" "$(grep -E "^create repo@${_D2}|^REGISTRY" "${NLOG}" "${BLOG}" || true)" "never from the published digest, and the registry is never asked"
 done
-_fresh; _layout '{"schemaVersion":2,"manifests":[{"mediaType":"x","digest":"'"${_D1}"'","size":1}]}'
-RUNTIME_WHEELS_SOURCE=image ARTIFACT_CONTEXT_ROOT="${WORK}/aa" PIN="${_R}" LOCAL_DIGEST="${_D1}" _run "${_LANE}" >/dev/null
-t_assert_eq "--build-arg WHEELS_IMAGE=runtime_wheels --build-context runtime_wheels=${WORK}/wheels-arm64 . " "$(_wheels_tail)" \
-  "image mode there mounts the PUBLISHED android's wheelhouse (predates the knob, unchanged)"
-t_assert_contains "$(cat "${NLOG}")" "create ${_R} /bin/true" "extracted from a container of the registry's digest"
+_fresh; _layout "${_ONE}"
+_out="$(RUNTIME_WHEELS_SOURCE=image ARTIFACT_CONTEXT_ROOT="${WORK}/aa" PIN="repo@${_D1}" LOCAL_DIGEST="${_D2}" _run "${_LANE}")"
+t_assert_contains "${_out}" "no local image holds repo@${_D1} for arm64" "a store without this run's android fails rather than pulling"
+t_assert_eq "" "$(grep -E '^create ' "${NLOG}" || true)" "and nothing is extracted"
+_fresh
+RUNTIME_WHEELS_SOURCE=image PUBLISHED="repo@${_D2}" IMAGE_REPO=repo _run "${_LANE}" >/dev/null
+t_assert_eq "--build-arg WHEELS_IMAGE=repo@${_D2} . " "$(_wheels_tail)" "a pushing run without a pin still resolves the published digest, unchanged"
+t_assert_contains "$(cat "${BLOG}")" "REGISTRY repo:cross-android-arm64" "through the registry"
 
 t_case "a failed or empty export stops the arch before any image is built"
 _fresh
