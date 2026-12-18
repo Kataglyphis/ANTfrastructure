@@ -24,6 +24,11 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — The Windows S3 re-upload recovers a failed sccache write
+
+- One transient S3 write failure stopped a Windows chain in media-merge on 2026-12-18. `Get-SccacheS3FailedPath` took every `service=s3` log line, read misses included, and named 4,403 objects instead of 1. It now takes only lines with `written=`, as the Linux lane's `write … failed` filter does.
+- Every re-upload failed before it left the host: `Invoke-WebRequest` rejects the SigV4 `Authorization` value for its commas. The PUT now passes `-SkipHeaderValidation`. `SourceBuild.SccacheS3Check.Tests.ps1` covers both, with two mutants.
+
 ## 2026-12-18 — One generated, gated register for every local upstream change
 
 - The upstream inventories become 292 records in `docs/patches/*.json` (174 workaround, 71 required, 40 policy, 7 optimisation; 118 wont-file, 97 not-filed, 35 fixed-upstream, 32 filed, 8 draft-ready, 2 withdrawn). `docs/scripts/patch_register.py --write` renders the register tables between `generated:patch-register.*` markers on the Linux and Windows project pages ([schema](docs/patch-register.md)).
