@@ -509,8 +509,9 @@ Its actions are cached on the host's dufs
 
 - **Compiler.** Bazel 7's built-in clang-cl toolchain from `C:\llvm-patched`
   (`Get-BazelClangClArg`): `BAZEL_LLVM`, `--compiler=clang-cl`,
-  `--extra_toolchains=@local_config_cc//:cc-toolchain-x64_windows-clang-cl`, and TF's
-  `x64_windows-clang-cl` platform as target, host and execution platform. After the build,
+  `--extra_toolchains=@local_config_cc//:cc-toolchain-x64_windows-clang-cl`, and an
+  `x64_windows-clang-cl` platform as target, host and execution platform. `@org_tensorflow` is a
+  shim since v2.5.0, so patch `004` declares that platform as TF did. After the build,
   `Assert-BazelActionCompiler` reads an aquery and throws on any action that is not `clang-cl`,
   `lld-link` or `llvm-lib`. No shipped PE may carry MSVC's Rich header. `--linkopt=/DEBUG:NONE`
   drops the PDBs LiteRT's `.bazelrc` asks for; lld-link honours the last `/DEBUG` (probe P4).
@@ -529,16 +530,13 @@ Its actions are cached on the host's dufs
   repo holding only `libLiteRtWebGpuAccelerator.dll`. That DLL is a prebuilt binary from the
   pinned PyPI wheel (`LITERT_WINDOWS_ACCELERATOR_WHEEL_*`, a cp314 wheel: an open exception to the 3.15 pin), checked against
   `LITERT_WINDOWS_WEBGPU_ACCELERATOR_SHA256`. `OPENVINO_NATIVE_DIR` names an empty directory, so
-  the unhashed OpenVINO nightly is never downloaded (744 MB, probe P5b). Patch `001` drops the two
-  OpenVINO plugins, which the wheel cannot ship. Every other external comes from upstream's
+  the unhashed OpenVINO nightly is never downloaded (744 MB, probe P5b). Every other external comes from upstream's
   WORKSPACE with its sha256 (probe P6: 175 repos fetched, none unhashed).
 - **Source fixes.** Upstream's post-fetch rewrites for MSVC's STL, which clang-cl shares, run
-  throw-on-miss in `Invoke-LitertExternalRewrite`: absl's `std::source_location` off, protobuf's
-  java `field_common.h`, `UntypedMessage` held by `unique_ptr`, the protoc objc/rust generators
-  dropped, and highwayhash's alignment as a leading `__declspec(align)`. Patch `002` puts
-  `backports.strenum` behind `python_version<"3.11"`, where it is imported. snappy takes
-  `_bzhi_u32` whenever `_MSC_VER` is set, and clang-cl wants the target feature, so snappy alone
-  gets `-mbmi2`; the AVX2 floor already implies BMI2.
+  throw-on-miss in `Invoke-LitertExternalRewrite`: protobuf's java `field_common.h`,
+  `UntypedMessage` held by `unique_ptr`, and the protoc objc/rust generators dropped. Patch `002`
+  puts `backports.strenum` behind `python_version<"3.11"`, where it is imported. The absl, highwayhash and
+  snappy fixes are upstream's since v2.5.0.
 - **Measured (probe P12, 32 CPUs):** the production driver on the 3.15 toolchain image.
   The bazel build took 272 s from 5619 actions, all 4522 compile, link and archive actions on LLVM
   tools. The whole RUN took 530 s, and the work tree reached 6.0 GB before the cleanup removed it.

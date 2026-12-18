@@ -49,6 +49,7 @@ A new add-on is a line in `addon-images.txt`, with its Dockerfile and its `<name
 - `:latest` ends as the runtime user, who cannot write `/opt`, so the install RUN switches to root and the stage switches back.
 - `:latest` sets `BUILD_MODE=cross`, which the installer reads as a cross artifact build and skips, so the install RUN sets `BUILD_MODE=native`: it runs on the target arch.
 - `esp-smoke` runs `smoke-esp-image.sh` as the runtime user (uid 1001, `kataglyphis`), not root, because a firmware lane runs its tools as that user.
+- `:latest` no longer judges the consumer contract's `esp32` row, so `esp-smoke` does: `esp_contract_row` runs the contract's own probe in the add-on and passes only on `OK`. The stage copies `runtime-consumer-contract.sh` and `tool-pins.env` in a checkout's layout, so the row reads the checkout's pins.
 
 ## The Android add-on (`:latest-android`)
 
@@ -57,6 +58,7 @@ A new add-on is a line in `addon-images.txt`, with its Dockerfile and its `<name
 - The payload comes from the chain's `cross-android-amd64` artifact, pinned by digest, because `:latest` no longer carries `/opt/android`. The chain must have pushed that artifact before the add-on builds.
 - The installers are the ones `:latest` ran before, unchanged. The add-on's ENVs name the same trees the chain's Android stage advertises ([consumer-image-contract.md](consumer-image-contract.md#the-android-sdk-roots-are-advertised)).
 - `android-smoke` runs `smoke-android-image.sh` as uid 1001: the chain's `smoke-android.sh` checks, the emulator and system image, flet's Python per ABI, and the four prebuilt trees.
+- It asserts `/opt/android` and `/opt/android-sdk` present and not empty (`_ANDROID_ADDON_PREFIXES`). `:latest`'s ARCH-PARITY table asserted them until the stack moved here.
 - `:latest` keeps the JDK (`JAVA_HOME`). Gradle and `flutter doctor` need `java` on every lane, so the JDK is not part of the add-on.
 
 ### Migration: the lanes that read the Android stack from `:latest`
@@ -99,7 +101,7 @@ It does not cover:
 
 ## Not yet
 
-- The chain proof of `:latest-esp`: the next chain's `OK esp32` on amd64 and arm64 (CON309).
+- The build proof of `:latest-esp`: the next add-on build's `esp-smoke` printing the `esp32` contract row as held on amd64 and arm64 (CON309).
 - The chain proof of `:latest-android` and of `:latest` without `/opt/android` (CON342): the next chain run with `CROSS_ANDROID_IMAGE=1` publishes the add-on. The chain's gates no longer read the Android stack from `:latest`: `smoke-runtime-image.sh` and `runtime-consumer-contract.sh` skip its rows, and `smoke-android-image.sh` judges the ABI and the flet prerequisites in the add-on.
 
 ## `has no linux/amd64 child`

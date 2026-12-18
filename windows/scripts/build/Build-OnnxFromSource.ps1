@@ -1076,8 +1076,6 @@ function Invoke-OrtRegexPatchWithFallback {
     }
 }
 
-# CUDA stays bare unless SCCACHE_CUDA_LAUNCHER=1, and Blackwell takes it back from the PTX-only targets; see docs/windows-build-resources.md.
-
 # GPU detection; ONNX_FORCE_CPU=1 is a dev knob that skips the hour of CUDA kernels.
 $gpuEnv = Get-GpuEnvironment -ForceCpuEnvVar 'ONNX_FORCE_CPU'
 $cudaUsable = Test-CudaTargetUsable -GpuEnvironment $gpuEnv -CrossTarget $onnxCross

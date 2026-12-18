@@ -2,8 +2,8 @@
  {
   "id": "packaging.esp-addon-smoke-runtime-user",
   "target": "linux/Dockerfile.esp",
-  "find": "USER kataglyphis\nRUN bash /tmp/smoke/smoke-esp-image.sh",
-  "replace": "USER root\nRUN bash /tmp/smoke/smoke-esp-image.sh",
+  "find": "USER kataglyphis\nRUN bash /tmp/smoke/06-packaging/smoke-esp-image.sh",
+  "replace": "USER root\nRUN bash /tmp/smoke/06-packaging/smoke-esp-image.sh",
   "test": "bash linux/scripts/tests/test-addon-image.sh",
   "why": "A firmware lane runs its tools as the runtime user, so the smoke must prove that uid 1001 can run them."
  },
@@ -22,5 +22,13 @@
   "replace": " \\\n",
   "test": "bash linux/scripts/tests/test-addon-image.sh",
   "why": ":latest ships ENV BUILD_MODE=cross, which makes the esp installer skip every toolchain"
+ },
+ {
+  "id": "packaging.esp-addon-smoke-pins",
+  "target": "linux/Dockerfile.esp",
+  "find": "COPY linux/scripts/01-core/tool-pins.env /tmp/smoke/01-core/\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-addon-image.sh",
+  "why": "without the pins beside the contract the esp32 want is empty, so the row can never hold"
  }
 ]

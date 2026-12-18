@@ -191,8 +191,7 @@ on:
           to container-local
           directories and back: sccache cannot write to a mounted directory
           (docs/build-cache-tiers.md); WindowsBuild.Common's Restore-CiCompilerCache
-          and Save-CiCompilerCache do both, -RequireModuleSafeSccache for a clang-cl
-          C++20 module build (mozilla/sccache#2876). This job cannot delete the entries older runs
+          and Save-CiCompilerCache do both. This job cannot delete the entries older runs
           saved (it grants contents: read only), so the caller runs compiler-cache-prune
           from a later job with actions: write.
         required: false

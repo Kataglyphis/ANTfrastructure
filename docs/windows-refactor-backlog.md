@@ -322,11 +322,9 @@ this repo's former cp314 pin).
 - **NEVER trim CUDA_ARCHITECTURES as a speed lever** (the current set is
   `75;86;87;89;120`, owner decisions 2026-09-23 and 2026-11-07 — 80/A100 retired, 120/Blackwell and 75/Turing
   added; in ALL builds, incl. dev iterations; pinned by Pins.CanonicalValues).
-- **CUDA compiles go THROUGH sccache** — `SCCACHE_CUDA_LAUNCHER` is DEFAULT ON
-  since 2026-08-18 (`Dockerfile.media-builder`'s `ARG SCCACHE_CUDA_LAUNCHER="1"`;
-  the OpenCV stage via its own `ARG OPENCV_CUDA_LAUNCHER="1"`). **Do not flip it off silently** — the onnx stage
-  then re-pays ~25 min of CUDA compiles per rebuild. Opt out per run with
-  `-BuildArg SCCACHE_CUDA_LAUNCHER=`.
+- **CUDA compiles go THROUGH sccache** — `Get-SourceCmakeLauncherArgs` passes the CUDA
+  launcher with C and C++, with no switch. **Do not take it off silently** — the onnx stage
+  then re-pays ~25 min of CUDA compiles per rebuild.
   CORRECTED 2026-08-31: this directive read "CUDA compiles stay BARE nvcc" and had
   been wrong since 2026-08-18. The 2026-08-10 miscompile it rested on was
   root-caused to sccache's dryrun quote-collapse and fixed upstream
@@ -390,9 +388,8 @@ this repo's former cp314 pin).
      write-error-policy=l0). Core findings (nvcc deadlock + miscompile) stand;
      a two-sentence correction protects the report's credibility. Also note
      CUDA was launcher-off by default only between 2026-08-10 and 2026-08-18
-     and has been launcher-ON since (post-#2811); the repro is explicit either
-     way — `Invoke-SccacheCudaLlmDeadlock.ps1:108` passes
-     SCCACHE_CUDA_LAUNCHER=1 itself.
+     and has been launcher-ON since (post-#2811); the launcher is now
+     unconditional, so the repro needs no switch for it.
   3. **Restore `disk,webdav`** once WCOW cache mounts stop losing inherited
      writes — owner intent; two-step re-verification recipe in the archive
      (#99): probe twice (ON-mount row must be clean on the SECOND, inheriting
@@ -456,10 +453,9 @@ this repo's former cp314 pin).
   `Status OK`) it is red on both lanes with the known signature —
   `ActivateLayer 0x20` on the COPY commit, `failed to kill process on cancel` on
   the heavy RUN — which is the documented RDNA4 host behaviour, not evidence
-  about the prune. Run it inside the build window after
-  `Set-Rdna4Gpu.ps1 -Disable` (the chain's `Assert-NoActiveRdna4Gpu` preflight
-  requires that anyway); a green heavy probe with the dGPU enabled is the only
-  thing that would justify `-SkipRdna4Gate`.
+  about the prune. That red came from the pre-26.11.2 AMD driver; re-run it on
+  Adrenalin 26.11.2 or newer with the GPU enabled, the state the chain's
+  `Assert-Rdna4DriverFloor` preflight requires.
   (3) **CLOSED.** The at-scale hit rate was measured twice on real media builds:
   the 2026-08-18 base ride (100.00 % CUDA/PTX/CUBIN, 207/816 hits) and the
   2026-08-19 opencv run (99.97 % overall; opencv stage ~13 → ~4.3 min).

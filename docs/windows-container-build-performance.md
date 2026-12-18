@@ -279,8 +279,7 @@ dangerous one:
   units with their BMI and hashes every BMI an importer imports, so an interface
   edit misses exactly its importers. Ballett's warm clean-tree rebuild fell from
   409.7 s to 187.1 s. Both images ship mozilla's 0.20.1, which carries it
-  (mozilla/sccache#2809),
-  and `-RequireModuleSafeSccache` keeps an older sccache out of a module build
+  (mozilla/sccache#2809), so no version gate guards a module build
   ([`build-cache-tiers.md`](build-cache-tiers.md)). With an older one, empty
   `SCCACHE_DIR` after an interface change, or configure through
   `Invoke-CmakeConfigureAndBuild -DisableSccache`.

@@ -141,22 +141,21 @@ It is easy to believe the include root works, because upstream *does* contain a
 probe that tries `<dir>` and then `<dir>/QNN`:
 
 ```cmake
-if(NOT QAIRT_HEADERS_DIR)          # :61
+if(LITERT_ENABLE_QUALCOMM AND NOT QAIRT_HEADERS_DIR)
   ...
-  foreach(_cand IN LISTS _qnn_candidates)          # :86
+  foreach(_cand IN LISTS _qnn_candidates)
     if(_cand AND EXISTS "${_cand}/QnnCommon.h")
       set(QAIRT_HEADERS_DIR "${_cand}")
     elseif(_cand AND EXISTS "${_cand}/QNN/QnnCommon.h")
-      set(QAIRT_HEADERS_DIR "${_cand}/QNN")        # :91
+      set(QAIRT_HEADERS_DIR "${_cand}/QNN")
     endif()
   endforeach()
-endif()                                            # :96
+endif()
 ```
 
-**That probe is inside `if(NOT QAIRT_HEADERS_DIR)`.** It only ever runs on the
-path where upstream downloads the SDK itself. When we set the variable from the
-outside — the whole point of staging our own SDK — the block is skipped and the
-value is consumed verbatim at `:268`. There is no `/QNN` fallback.
+**That probe only runs when `QAIRT_HEADERS_DIR` is empty**, on the path where upstream downloads
+the SDK itself. When we set the variable from the outside, the whole point of staging our own SDK,
+the block is skipped and the value is consumed verbatim. There is no `/QNN` fallback.
 
 Symptom when it is wrong, ~7 minutes into the LiteRT build:
 
@@ -182,33 +181,33 @@ a QDSP6 object anywhere else (`tree-arch.hexagon-skels-are-dsp-payload`,
 
 ## No staged SDK: upstream's unhashed 1.5 GB download
 
-When `QAIRT_HEADERS_DIR` is empty, upstream `file(DOWNLOAD)`s QAIRT
-2.50.0.260828 (LiteRT v2.3.0's `litert/vendors/CMakeLists.txt`) from softwarecenter.qualcomm.com — **no `EXPECTED_HASH`, no
-`STATUS` check**, and *not* gated on `LITERT_ENABLE_QUALCOMM`, so it fires even
-on builds that want no NPU.
+LiteRT's `litert/vendors/CMakeLists.txt` downloads three vendor SDKs with **no `EXPECTED_HASH`**:
+QAIRT from softwarecenter.qualcomm.com (about 1.5 GB), MediaTek's NeuroPilot from AWS S3 and
+Samsung's LiteCore. Since v2.5.0 each download sits behind its own switch,
+`LITERT_ENABLE_QUALCOMM`, `LITERT_ENABLE_MEDIATEK` and `LITERT_ENABLE_SAMSUNG`, and
+`LITERT_ENABLE_ALL_VENDORS` turns all three on by default. The whole `vendors/` directory is
+added only with `LITERT_ENABLE_NPU=ON`, which the Linux lane passes only with a staged QAIRT and
+which the android lane leaves at upstream's ON.
 
-It cannot be dodged with a stub path: any non-empty `QAIRT_HEADERS_DIR`
-force-enables Qualcomm (`:331-334`) with headers we do not have. So
-`_litert_disable_qairt_header_download` patches the guard itself to `if(FALSE)`.
-The patch is idempotent and fails loudly if the anchor moves.
+`litert_vendor_fetch_args` (`03-media/build/litert/android/litert-qairt-guard.sh`) passes
+`LITERT_ENABLE_MEDIATEK=OFF` always and `LITERT_ENABLE_QUALCOMM=OFF` unless a QAIRT SDK is
+staged. CMake ignores a `-D` it does not declare, so `litert_vendor_off`
+(`litert-vendors-patch.sh`) first checks that the switch still guards the download, by the
+`if(LITERT_ENABLE_<VENDOR> AND NOT <DIR>)` line, and a moved line fails the stage. The vendors file
+itself is no longer patched. Up to v2.3.0 the QAIRT download was gated on `QAIRT_HEADERS_DIR` alone,
+so the guard rewrote that line to `if(FALSE)`, and a stub header dir kept NeuroPilot off.
 
-MediaTek's NeuroPilot fetch (AWS S3) *is* dodged with a stub header dir: it gates
-on the header existing, so a stub is safe. A stub `LITECORE_HEADERS_DIR` skips
-Samsung's fetch too, but it force-enables Samsung the way QAIRT's does; see
-[the Samsung section](#the-samsung-exynos-dispatch-is-off).
+Other vendors stay at upstream's default. Google Tensor builds against the header LiteRT ships,
+and the Arm Vulkan ML dispatch fetches its Vulkan-Headers with a SHA256. OpenVINO and Broadcom
+build only when their SDK is found locally.
 
-The guard lives in `03-media/build/litert/android/litert-qairt-guard.sh` and is
-sourced by **both** lanes. It has to be: the android lane clones its own tree, so
-the cross lane's patched copy cannot cover it — which is exactly how it went
-unnoticed until 2026-09-03 (backlog YA). It sits under `android/` because
-`Dockerfile.android` COPYs only that directory, the same constraint that put
-`litert-eigen-fetch.sh` there.
+The guard is sourced by **both** lanes. It has to be: the android lane clones its own tree, so
+the cross lane's arguments cannot cover it, which is how it went unnoticed until backlog YA. It
+sits under `android/` because `Dockerfile.android` COPYs only that directory, the same constraint
+that put `litert-eigen-fetch.sh` there.
 
-The android lane can never have a staged SDK anyway: the only zip this repo takes
-is the **Linux** `aarch64-oe-linux-gcc11.2` build, the wrong ABI for android. So
-its `QAIRT_HEADERS_DIR` is always empty and the download always fired — the
-android build even carries a retry loop written around that download truncating
-mid-transfer, which was the symptom without the cause.
+The android lane can never have a staged SDK anyway: the only zip this repo takes is the **Linux**
+`aarch64-oe-linux-gcc11.2` build, the wrong ABI for android. So its Qualcomm switch is always off.
 
 ## The Samsung Exynos dispatch is off
 
@@ -220,21 +219,21 @@ a temporary exception: `LITERT_SAMSUNG_DISPATCH=0` in `versions.env`. The
 re-enable item is in `BACKLOG.md`. `Dockerfile.android` and the `:latest-android`
 add-on's `Dockerfile.android-addon` both forward the switch as an ARG and an ENV.
 
-At 0, `03-media/build/litert/android/litert-samsung-dispatch.sh` fetches nothing.
-It passes `LITERT_ENABLE_SAMSUNG=OFF` and a stub `LITECORE_HEADERS_DIR`, and the
-stage logs an INFO line that the dispatch is off. The stub keeps upstream's
-unhashed download from firing. Upstream force-enables Samsung for any header dir,
-so the helper patches that check to `if(FALSE)`, as the QAIRT guard does, and a
-moved anchor fails the stage. After configure, the stage fails if the build graph
-still holds `libLiteRtDispatch_Samsung.so`.
+At 0, `03-media/build/litert/android/litert-samsung-dispatch.sh` fetches nothing and
+passes `LITERT_ENABLE_SAMSUNG=OFF`, after `litert_vendor_off` checks that the switch still gates
+upstream's unhashed LiteCore download. Since v2.5.0 that one switch is enough: no stub header dir,
+and no patch of upstream's force-enable, which v2.5.0 removed. The stage logs an INFO line that the
+dispatch is off. After configure, the stage fails if the build graph still holds
+`libLiteRtDispatch_Samsung.so`.
 
 The image never shipped that library: upstream gives it no install rule. So no
 smoke or parity row names it, and the configure check is where the switch shows.
-The cross lane is unaffected; it replaces the Samsung vendor tree.
+The cross lane passes `LITERT_ENABLE_SAMSUNG=OFF` too, whatever the switch says: GCC 16 ICEs on
+the vendor code there, and no image ships its SDK header.
 
-At 1, the stage behaves as before the switch. It fetches the archive through
-`download_verified_file`, and any failure stops it. The message says whether the
-download or the checksum failed.
+At 1, the stage fetches the archive through `download_verified_file` and passes
+`LITERT_ENABLE_SAMSUNG=ON` with the extracted headers; any failure stops it. The message says
+whether the download or the checksum failed.
 
 To turn the dispatch back on:
 
@@ -256,7 +255,7 @@ IREE have no Qualcomm path at all.
 | framework | real switch | state |
 |---|---|---|
 | onnxruntime | `onnxruntime_USE_QNN` | real, validated |
-| LiteRT | `LITERT_ENABLE_QUALCOMM`, auto-forced by `QAIRT_HEADERS_DIR` | real, validated |
+| LiteRT | `LITERT_ENABLE_QUALCOMM` with `LITERT_ENABLE_NPU`, and `QAIRT_HEADERS_DIR` for the headers | real, validated |
 | TVM | — | no Qualcomm path; flag removed |
 | IREE | — | no Qualcomm path; flag removed |
 

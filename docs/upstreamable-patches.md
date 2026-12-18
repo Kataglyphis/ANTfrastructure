@@ -100,7 +100,7 @@ The project pages' Verification tables use these verdicts.
 | 62 | FFmpeg | riscv64 RVV needs `-z notext` | `build-ffmpeg.sh` | unchecked | B | capture, report |
 | 63 | FFmpeg | bare `require` for ORT and TensorFlow | `ffmpeg-dnn-backends.sh` | open | B | optional patch |
 | 64 | libvpl | `CXX_LIB` never set | `build-libvpl.sh` | #197 open | A | add a repro or PR |
-| 20 | OpenCV | `<complex.h>` in `hal_internal.cpp` | shim | fixed in 5.1.0 | ✔ | keep the shim for C code |
+| 20 | OpenCV | `<complex.h>` in `hal_internal.cpp` | removed | fixed in 5.1.0 | ✔ | none |
 | 65 | OpenCV | dnn downloads ORT despite `OFF` | `opencv-ort.sh` | #31339 merged, not in 5.1.0 | ✔ | drop after 5.2.0 |
 | 66 | OpenCV | DML header enables DML on Linux | `opencv-ort.sh` | open | A | PR gating on WIN32 |
 | 67 | OpenCV | vendored libpng RVV probe fails | external libpng | unchecked | B | capture, file |
@@ -115,15 +115,15 @@ The project pages' Verification tables use these verdicts.
 | 76 | Arm NN, ACL | `-Wno-array-bounds`, `Werror=0` | build scripts | unchecked | B | capture |
 | 13 | LiteRT | pip script assumes in-tree TensorFlow | `001` | open | B | file the issue |
 | 77 | LiteRT | C API expects `tensorflow/lite` | symlink | open | B | fold into 13 |
-| 78 | LiteRT | Samsung vendor code | stubbed | gated in v2.5.0 | ✔ | use the switch after v2.5.0 |
-| 79 | LiteRT | vendor SDK downloads have no hash | branched off | open | B | issue; re-derive at v2.5.0 |
+| 78 | LiteRT | Samsung vendor code | switched off | gated in v2.5.0 | ✔ | reduce the GCC ICE |
+| 79 | LiteRT | vendor SDK downloads have no hash | switched off | open | B | file the issue |
 | 80 | LiteRT | sentencepiece v0.2.0 lacks `<cstdint>` | examples pruned | open | A | PR bumping sentencepiece |
 | 81 | LiteRT | pywrap module named after TensorFlow | wheel rename | open | B | low-odds issue |
 | 82 | LiteRT | C API copy, policy minimum, clang waiver | build scripts | unchecked | B | capture |
 | 83 | vvdec | `-Wno-error`s, `--allow-shlib-undefined` | `install-vvdec.sh` | unchecked | B | capture |
 | 14 | torchvision | build against a staged torch | `001` | — | B | feature issue, not the diff |
-| 84 | PyTorch | cross wheel drops `torch/_C` | `torch-build-lib.sh` | unchecked | B | reproduce, file |
-| 85 | PyTorch | `setup.py` drops `CMAKE_ARGS` | toolchain file | unchecked | B | low issue |
+| 84 | PyTorch | cross wheel drops `torch/_C` | `torch-build-lib.sh` | removed, #922 | ✔ | none |
+| 85 | PyTorch | `setup.py` drops `CMAKE_ARGS` | toolchain file | removed, #922 | ✔ | none |
 | 86 | IREE | abi3 forced on 3.12 and up | sed | open | A | PR honouring the option |
 | 87 | IREE | libbacktrace target order | configure twice | unchecked | B | reproduce |
 | 88 | IREE | bare `python3` genrules | none on Linux | open | A | post the draft |
@@ -157,7 +157,7 @@ The project pages' Verification tables use these verdicts.
 | 112 | MIGraphX | explicit zero pad before MaxPool | `001` | #5537 merged, not in rocm-10.2 | ✔ | drop after the ROCm bump |
 | 113 | MIGraphX | discovery ignores the pinned Python | `002` | — | C | keep |
 
-Entries 2, 6, 23, 24 and 25 are retired with their patches; the detail pages keep their history.
+Entries 2, 6, 20, 23, 24 and 25 are retired with their patches. The detail pages keep their history.
 
 ## What to send first
 

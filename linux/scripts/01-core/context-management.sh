@@ -234,6 +234,11 @@ runtime_wheels_context_dir() {
   printf '%s' "${dir}"
 }
 
+# Every manifest digest an OCI layout's index.json names, one per line; nothing for none.
+oci_layout_digests() {
+  grep -Eo '"digest": *"sha256:[0-9a-f]{64}"' "$1/index.json" 2>/dev/null | grep -Eo 'sha256:[0-9a-f]{64}' || true
+}
+
 runtime_use_local_artifact_context() {
   if [ -n "${ARTIFACT_CONTEXT_ROOT:-}" ]; then return 0; fi
   return 1

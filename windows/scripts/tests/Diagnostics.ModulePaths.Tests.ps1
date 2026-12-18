@@ -39,7 +39,7 @@ Describe 'Diagnostic scripts resolve their repo root and modules' {
 
     It 'points every computed repo root at the repository and every computed module import at a file (mutation)' {
         $cases = @(Get-DiagnosticPathCase)
-        foreach ($name in 'Test-CudaCache.ps1', 'Test-Rdna4LayerLock.ps1') {
+        foreach ($name in 'Test-CudaCache.ps1', 'Invoke-DiagnosticProbe.ps1') {
             Assert-True (@($cases | Where-Object { $_.File -eq $name -and $_.Kind -eq 'repoRoot' }).Count -eq 1) "$name computes its repo root in a checked form"
         }
         Assert-True (@($cases | Where-Object Kind -eq 'module').Count -ge 10) 'the scan reaches the module imports, not none'

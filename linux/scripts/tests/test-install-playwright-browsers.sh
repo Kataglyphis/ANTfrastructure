@@ -11,6 +11,9 @@ trap 'rm -rf "${_work}"' EXIT
 mkdir -p "${_work}/zip/firefox"
 printf '#!/bin/sh\n' > "${_work}/zip/firefox/firefox"
 chmod +x "${_work}/zip/firefox/firefox"
+printf 'ort core' > "${_work}/zip/firefox/libonnxruntime.so"
+printf 'xul OrtGetApiBase' > "${_work}/zip/firefox/libxul.so"
+printf 'no ort here' > "${_work}/zip/firefox/libmozgtk.so"
 (cd "${_work}/zip" && zip -qr "${_work}/firefox.zip" firefox)
 
 # <arch> <revision the fake wheel names>: main() with the zip served from disk and apt skipped.
@@ -34,6 +37,16 @@ for _a in amd64 arm64; do
   t_assert_ok test -x "${_work}/msp/firefox-1572/firefox/firefox"
   t_assert_ok test -f "${_work}/msp/firefox-1572/INSTALLATION_COMPLETE"
 done
+
+t_case "the ORT census's manifest pins Firefox's private ORT and its user, from the verified zip (mutation)"
+_m="${_work}/msp/ort-foreign.sha256"
+_main amd64 1572 >/dev/null
+t_assert_eq "# revision=1572 zip=a" "$(head -1 "${_m}")" "the header names the pinned revision and the verified zip's sha"
+_ff="${_work}/msp/firefox-1572/firefox"
+t_assert_contains "$(cat "${_m}")" "$(sha256sum "${_ff}/libonnxruntime.so")" "the ORT by its name"
+t_assert_contains "$(cat "${_m}")" "$(sha256sum "${_ff}/libxul.so")" "its user by the ORT ABI it names"
+t_assert_eq 3 "$(wc -l < "${_m}" | tr -d ' ')" "nothing else: a Firefox file without the ABI is no ORT user"
+t_assert_eq "# revision=1572 zip=b" "$(_main arm64 1572 >/dev/null; head -1 "${_m}")" "arm64 names its own zip"
 
 t_case "a wheel that wants another Firefox revision stops the build before any download (mutation)"
 _out="$(_main amd64 1573)"

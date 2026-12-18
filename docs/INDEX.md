@@ -39,6 +39,7 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Wiring a new project to the hub: submodule, resolver, actions, hooks, submodule upkeep | [`adopting-in-a-new-project.md`](adopting-in-a-new-project.md) |
 | An error message: symptom, cause, fix | [`failure-modes.md`](failure-modes.md) |
 | Linux and cross-lane failures | [`linux-cross-failures.md`](linux-cross-failures.md) |
+| Runtime smoke failures after the add-on split, a Vulkan SDK or a Firefox bump | [`runtime-smoke-addon-failures.md`](runtime-smoke-addon-failures.md) |
 | Windows failures: networking, buildkitd, Stevedore | [`windows-failures.md`](windows-failures.md) |
 | Windows failures: the hcsshim layer store | [`windows-layer-failures.md`](windows-layer-failures.md) |
 | Windows failures: stalled steps, unreadable files | [`windows-stall-failures.md`](windows-stall-failures.md) |
@@ -55,6 +56,8 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | Consumer acceptance and replay before a tag moves | [`image-acceptance.md`](image-acceptance.md) |
 | GPU package receipts: files, CI identity, promotion limits | [`gpu-artifact-receipts.md`](gpu-artifact-receipts.md) |
 | ONNX Runtime's one source, the chain, and its guards | [`onnxruntime-single-source.md`](onnxruntime-single-source.md) |
+| ORT run paths: final at build time, the packaging pass | [`ort-run-paths.md`](ort-run-paths.md) |
+| Playwright's Firefox ORT, registered in the census by hash | [`browser-private-ort.md`](browser-private-ort.md) |
 | Bundled software's licences and their obligations; adding a dependency | [`third-party-licenses.md`](third-party-licenses.md) |
 | FFmpeg, x264, x265, dav1d and libvpl licence texts and sources | [`licence-staging.md`](licence-staging.md) |
 | GPL and LGPL parts in the Windows installers | [`gpl-windows-installers.md`](gpl-windows-installers.md) |

@@ -144,7 +144,7 @@ function Invoke-IreeHipDylibNamePatch {
     }
 }
 
-# The rocm target's default ocml/ockl download points at a deleted repository; the pinned TheRock tree ships both.
+# IREE's own fetch is another ROCm release's ocml/ockl, hashed outside versions.env; the pinned TheRock tree ships our ROCm's.
 function Get-IreeRocmDeviceBitcodeArg {
     param([Parameter(Mandatory)][string]$CMakeListsPath, [Parameter(Mandatory)][string]$BitcodeDir)
     if ([System.IO.File]::ReadAllText($CMakeListsPath) -notmatch 'set\(IREE_TARGET_BACKEND_ROCM_DEVICE_BC_PATH\s') {

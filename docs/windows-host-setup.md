@@ -84,8 +84,9 @@ Phases:
 > understand, run the script to execute.
 
 > **⚠️ FIRST CHECK on any Windows host doing container builds.**
-> A layer finalize failing as `hcsshim::ActivateLayer 0x20` is an AMD RDNA4
-> dGPU. It is not a disk or OS fault. The probe and the fix:
+> On an AMD host, a finalize failing with `hcsshim::ActivateLayer 0x20` means an
+> RDNA4 GPU on a driver older than Adrenalin 26.11.2, not a disk or OS fault.
+> Update the driver. The fix:
 > [`windows-layer-failures.md`](windows-layer-failures.md#hcsshimactivatelayer-0x20-on-an-amd-radeon-host).
 > The Linux cross lane and every repo gate are unaffected.
 
@@ -148,9 +149,7 @@ Verify: `Get-Service stevedore, containerd, buildkitd` → all `Running`.
   `--host` flags. Remove/rename it:
   [`windows-stevedore-and-docker.md`](windows-stevedore-and-docker.md) § Stevedore Setup Fixes, Fix 1.
 - **`docker build` fails `runtime "com.docker.hcsshim.v1" binary not installed`**
-  → apply Fix 2 (re-register with `--default-runtime=io.containerd.runhcs.v1`).
-  Note: current Stevedore releases may not need this — the reference host runs
-  WITHOUT the flag; apply it only when the symptom appears.
+  → Stevedore is older than 3.3.1. Install the current release (Fix 2).
 
 Verify: `& "$env:ProgramFiles\Stevedore\bin\docker.exe" info` succeeds.
 
@@ -637,12 +636,11 @@ host state):
 
 ### C2. Disable buildkitd's per-step log limit (REQUIRED for compile stages)
 
-Without this, heavy steps deadlock silently at the 2 MiB clip
+Without this, BuildKit drops a step's log past 2 MiB and heavy steps lose
+verdicts. The clip never hangs a step
 ([`windows-build-lanes.md`](windows-build-lanes.md) § Getting it going, step 4).
-Since 2026-08-10 this is ENFORCED: `Build-Buildkit.ps1`'s
-`Assert-BuildkitdStepLogEnv` preflight refuses to launch while the value is
-missing (a Stevedore repair once wiped it silently); `-SkipStepLogGate` is
-the documented one-launch escape when no admin is at hand:
+`Build-Buildkit.ps1`'s `Assert-BuildkitdStepLogEnv` refuses to launch while the
+value is missing; `-SkipStepLogGate` skips it for one launch:
 
 ```pwsh
 Set-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Services\buildkitd `

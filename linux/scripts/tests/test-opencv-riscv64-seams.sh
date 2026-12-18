@@ -53,6 +53,22 @@ _ota="$(t_fn_src "${SUBJECT}" _opencv_target_adjustments)" || exit 1
 t_assert_contains "${_ota}" "_ota_riscv64_freetype _ota_cmake_opts"
 t_assert_contains "${_ota}" "_ota_riscv64_png _ota_cmake_opts"
 
+t_case "complex.h: a module source that includes C <complex.h> stops the cross configure; the 5.1.0 tree passes"
+# The shadowed-header shim is gone because opencv#29455 removed the include; this is what notices it coming back.
+_cx="$(t_fn_src "${SUBJECT}" _opencv_assert_no_cxx_complex_h)" || exit 1
+_cx_run() { bash -c "set -u; ${_cx}"$'\n''_opencv_assert_no_cxx_complex_h "$1"; printf "RC=%s\n" "$?"' _ "$1" 2>&1; }
+_cxd="$(t_mktemp -d)"
+mkdir -p "${_cxd}/modules/core/src" "${_cxd}/opencv_contrib/modules/x/src" "${_cxd}/3rdparty/openjpeg"
+printf '#include <complex>\n' > "${_cxd}/modules/core/src/hal_internal.cpp"
+printf '#include <complex.h>\n' > "${_cxd}/3rdparty/openjpeg/c.c"
+t_assert_contains "$(_cx_run "${_cxd}")" "RC=0" "C <complex.h> outside the module tree is C code and passes"
+printf '  #  include <complex.h>\n' > "${_cxd}/opencv_contrib/modules/x/src/x.cpp"
+_out="$(_cx_run "${_cxd}")"
+t_assert_contains "${_out}" "RC=1" "a contrib module counts too"
+t_assert_contains "${_out}" "opencv_contrib/modules/x/src/x.cpp" "the error names the file"
+t_assert_contains "$(_cx_run "${_cxd}/nosuch")" "RC=1" "a missing modules tree is a failure, not a clean scan"
+t_assert_contains "${_ota}" '_opencv_assert_no_cxx_complex_h "${OPENCV_SRC%/}" || die' "the cross configure runs it, fatally"
+
 t_case "deps: riscv64 names libtiff6 beside libtiff-dev, which apt 3's solver refuses alone after a security update"
 DEPS="${TESTS_DIR}/../03-media/build/opencv/install-deps.sh"
 _deps_run() { bash -c '

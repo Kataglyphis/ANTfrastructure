@@ -44,20 +44,6 @@ _rt_run_shell_probe() {
   _rt_run -e "${variable}=${program}" bash -lc "${command}"
 }
 
-# Env wins over versions.env; EMPTY on a miss means "not asserted" (docs/gen1-riscv64-genai.md).
-_rt_env_pin() {
-  local _key="$2" _val="${!2:-}" _venv
-  if [ -z "${_val}" ]; then
-    _venv="$(cd "$(dirname "${BASH_SOURCE[0]}")/../01-core" 2>/dev/null && pwd)/$1"
-    [ -f "${_venv}" ] && _val="$(grep -E "^${_key}=" "${_venv}" | head -1 | cut -d= -f2 || true)"
-  fi
-  printf '%s' "${_val}"
-}
-
-_rt_versions_env_pin() {
-  _rt_env_pin versions.env "$1"
-}
-
 # check_torchless_sentinel sets 0 when the torch-less sentinel is present; later gates read it.
 _SMOKE_TORCH_EXPECTED=1
 
@@ -594,10 +580,6 @@ PROBE
 }
 
 # EMPTY on a miss, which every caller turns into NOFACT, never a pass.
-_consumer_contract_fact() {
-  printf '%s\n' "$1" | sed -n "s/^$2 $3 //p" | head -1
-}
-
 source "${_SCRIPT_DIR}/runtime-consumer-contract.sh"
 
 # <row> <probe> <pin>; a rendered page proves V8 and the renderer, not only that the binary exists.
@@ -1005,7 +987,7 @@ du -sh /opt 2>/dev/null | sed "s/^/    /"' || echo "  (size probe unavailable)"
 }
 
 # Arch-parity table conformance, not a cross-arch diff. See docs/cross-build-verification.md#in-image-smoke-tests-need-a-built-image-not-part-of-preflight
-_PARITY_PREFIXES="OrchestrANT android android-sdk cmake ffmpeg gcc gstreamer libcamera opencv5 python scripts venv vulkan"
+_PARITY_PREFIXES="OrchestrANT cmake ffmpeg gcc gstreamer libcamera opencv5 python scripts venv vulkan"
 # Wheel names in dist-info form ('-' and '.' normalised to '_').
 _PARITY_WHEELS="torch torchvision ai_edge_litert iree_base_compiler iree_base_runtime onnxruntime_genai"
 
@@ -1207,6 +1189,7 @@ printf 'HAVE LITERT_VERSION %s\n'   "$(_pyver ai-edge-litert)"
 printf 'HAVE LLVM_RELEASE %s\n'       "$(clang --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
 printf 'HAVE GSTREAMER_VERSION %s\n'  "$(gst-inspect-1.0 --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
 printf 'HAVE VULKAN_VERSION %s\n'     "$(_have_vulkan)"
+printf 'HAVE VULKAN_SDK_DIRS %s\n'    "$(for d in /opt/vulkan/[0-9]*/; do [ -d "$d" ] && basename "$d"; done | tr '\n' ' ')"
 printf 'HAVE WASM_PACK_VERSION %s\n' "$(wasm-pack --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
 printf 'HAVE FLUTTER_RUST_BRIDGE_VERSION %s\n' "$(flutter_rust_bridge_codegen --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
 PROBE
@@ -1345,10 +1328,15 @@ _advert_verdicts() {
     elif [ -z "${have}" ]; then
       printf 'UNREAD %s %s\n' "${key}" "${adv}"
     elif [ "${adv}" = "${have}" ] || \
-         { [ "${key}" = VULKAN_VERSION ] && [ "${adv#"${have}"}" = ".0" ]; }; then
+         { [ "${key}" = VULKAN_VERSION ] && [ "$(printf '%s' "${adv}" | cut -d. -f1-3)" = "${have}" ]; }; then
       printf 'OK %s %s\n' "${key}" "${adv}"
     else
       printf 'BAD %s %s %s\n' "${key}" "${adv}" "${have}"
+    fi
+    if [ "${key}" = VULKAN_VERSION ] && [ -n "${adv}" ]; then
+      # The loader reads major.minor.patch only, so the SDK's own directory proves the revision.
+      have="$(printf '%s\n' "${probe}" | sed -n 's/^HAVE VULKAN_SDK_DIRS //p' | head -1)"
+      case " ${have} " in *" ${adv} "*) printf 'OK VULKAN_SDK_DIR /opt/vulkan/%s\n' "${adv}" ;; *) printf 'NODIR VULKAN_SDK_DIR %s %s\n' "${adv}" "${have:-none}" ;; esac
     fi
   done
 }
@@ -1528,6 +1516,7 @@ _advertised_verdict_line() {
     OK)     echo "  OK   ${key}=${rest} matches the image" ;;
     BAD)    fail "the ${target_arch} image ADVERTISES ${key}=${rest%% *} but actually has ${rest##* } -- everything downstream reads the env, so the label must be corrected (or the component rebuilt)" ;;
     UNSET)  bad=$((bad + 1)); fail "the ${target_arch} image sets NO ${key}, so its row could only ever SKIP -- advertise it as ENV in Dockerfile.package, or excuse it in verify_advertised_keys.py and drop the row from _ADVERTISED_VERSION_KEYS" ;;
+    NODIR)  bad=$((bad + 1)); fail "the ${target_arch} image advertises VULKAN_VERSION=${rest%% *} but ships no /opt/vulkan/${rest%% *} (SDK directories: ${rest#* }) -- the loader reads major.minor.patch only, so this directory is what proves the SDK revision" ;;
     UNREAD) bad=$((bad + 1)); fail "the ${target_arch} image advertises ${key}=${rest} but the in-image probe could NOT read the actual value -- that is the shape the builder's rustc shipped in for months; fix the probe or the component, never the verdict" ;;
     *)      _smoke_unknown_verdict bad advertised-version "${verb}" "${key}" "${target_arch}" \
               " -- a verb no arm handles is a silently dropped row" ;;

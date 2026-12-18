@@ -281,7 +281,7 @@ _twin_args() (
   for _f in _wheelhouse_resolve_target_python append_common_cross_cmake_args _torch_cmake_args; do
     eval "$(t_fn_src "${_wh}" "${_f}" 2>/dev/null)"
   done
-  for _f in _wheelhouse_start_twin torch_append_compiler_cache_args _torch_build_free_threaded_wheel; do
+  for _f in _wheelhouse_start_twin torch_append_compiler_cache_args _torch_require_build_python _torch_build_free_threaded_wheel; do
     eval "$(t_fn_src "${_twl}" "${_f}" 2>/dev/null)"
   done
   eval "$(t_fn_src "${SCRIPTS}/01-core/common.sh" shell_quote_args)"
@@ -293,7 +293,7 @@ _twin_args() (
   cross_target_python_library() { echo /gil/lib/libpython3.14.so; }
   ft_twin_start() { return 0; }; ft_target_env() { :; }
   _torch_run_setup_py() { printf '%s\n' "${cmake_args_string}"; [ -n "${TWIN_CACHE:-}" ] || return 1; mkdir -p "${src_dir}/build"; printf '%s\n' "${TWIN_CACHE}" > "${src_dir}/build/CMakeCache.txt"; }
-  warn() { printf 'WARN %s\n' "$*"; }; _torch_ensure_c_extension() { :; }; retag_directory_wheels() { :; }; ft_twin_store_built() { echo STORED; }
+  warn() { printf 'WARN %s\n' "$*"; }; _torch_require_c_extension() { :; }; retag_directory_wheels() { :; }; ft_twin_store_built() { echo STORED; }
   BUILD_PYTHON=/gil/bin/python3; APP_WHEELHOUSE_BUILD_ROOT="${_work}/awh"; src_dir="${_work}/awh/pytorch"; wheel_platform=linux_riscv64; APP_WHEELHOUSE_FT_DIR="${_work}/awh-ft"
   FT_TARGET_INCLUDE=/ft/include/python3.14t; FT_TARGET_LIBRARY="${TWIN_LIBRARY-/ft/lib/libpython3.14t.so}"
   # The GIL pass's string, as build_torch_wheel leaves it in the twin's dynamic scope.

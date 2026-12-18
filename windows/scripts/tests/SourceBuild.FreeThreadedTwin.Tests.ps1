@@ -209,19 +209,13 @@ Describe 'Free-threaded build interpreters' {
         }
     }
 
-    It 'Invoke-CmakeConfigure leaves CUDA bare unless the remote sccache launcher is opted in' {
+    It 'Invoke-CmakeConfigure wraps C, C++ and CUDA in the remote sccache, with no opt-in' {
         Invoke-CmakeRecorderCase -Vars @{ WINDOWS_TARGET_ARCH = 'amd64'; SCCACHE_WEBDAV_ENDPOINT = 'https://cache.example';
             SCCACHE_CUDA_LAUNCHER = $null; SCCACHE_MAX_JOBS = '2' } -Body { param($d, $bin)
             New-Item -ItemType File -Path (Join-Path $bin 'sccache.exe') | Out-Null
             Assert-True (Invoke-CmakeConfigure -SourceDir $d -BuildDir "$d\b" -InstallPrefix "$d\p")
             $line = Get-Content -LiteralPath "$d\cmake.log" -Raw
-            Assert-Match 'CMAKE_C_COMPILER_LAUNCHER:FILEPATH=' $line
-            Assert-Match 'CMAKE_CXX_COMPILER_LAUNCHER:FILEPATH=' $line
-            Assert-False $line.Contains('CMAKE_CUDA_COMPILER_LAUNCHER') 'CUDA launcher stays opt-in'
-            Remove-Item -LiteralPath "$d\cmake.log"
-            $env:SCCACHE_CUDA_LAUNCHER = '1'
-            Assert-True (Invoke-CmakeConfigure -SourceDir $d -BuildDir "$d\b" -InstallPrefix "$d\p")
-            Assert-Match 'CMAKE_CUDA_COMPILER_LAUNCHER:FILEPATH=' (Get-Content -LiteralPath "$d\cmake.log" -Raw)
+            foreach ($lang in 'C', 'CXX', 'CUDA') { Assert-Match "CMAKE_$($lang)_COMPILER_LAUNCHER:FILEPATH=" $line $lang }
         }
     }
 

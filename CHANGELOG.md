@@ -31,6 +31,117 @@
 - Updated: the #647 rows in `docs/upstream-windows-host.md` (status and the verification verdict, now `fixed`) and `docs/upstream-windows-patches.md`, the header of the filed draft `docs/upstream/windows-containers-lsm-session-event-hang.md`, its line in `docs/upstream/README.md`, and the `Find-LsmEventHolder.ps1` section of `docs/windows-diagnostic-probes.md`.
 - Not changed: the teardown workaround. The patched `containerd-shim-runhcs-v1` (hcsshim#2855), `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m` and the `Assert-ShimPatch` gate stay. The lost exit notification predates the boot hang and hit filesystem-heavy containers. Trivial `--rm` containers now tear down in about 2 s, but heavy stages are not retested with the stock shim. The LSM diagnostics stay for a regression; nothing local was ever shipped against the boot hang.
 
+## 2026-12-18 — The LiteRT 2.5 wheel finds `pybind11_lib.h` and compiles through sccache
+
+- The amd64 chain failed in `[litert 3/4]`: `interpreter_wrapper_pybind11.cc` includes `tensorflow/python/lib/core/pybind11_lib.h`, which LiteRT v2.5.0's CMake no longer fetches. v2.5.0 replaced its TensorFlow download with single hashed headers in `Findtensorflow_headers.cmake` and left this one out; the Bazel shim still fetches it. `patches/litert/002-tensorflow-headers-pybind11-lib.patch` adds it at the shim's TensorFlow v2.21.0 hash ([patch 13](docs/upstream-patches-media.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override), [failure](docs/linux-cross-failures.md#litert-wheel-tensorflowpythonlibcorepybind11_libh-file-not-found)).
+- The same wheel compiled through the image's real `/usr/bin/ccache` 4.12.3: its configure got no `CCACHE_BINARY` pin, so pthreadpool and XNNPACK forced the distro ccache. `litert-wheel.sh` now passes the pin and gates the wheel's `CMakeCache.txt` with `cmake_assert_compiler_cache_pin` ([the trap](docs/build-cache-tiers.md#a-subproject-that-forces-its-own-launcher)).
+- `test-litert-wheel-build.sh` covers the pin, the gate, the patch's apply site and its entry; mutants `lib.litert-wheel-cache-pin-dropped`, `lib.litert-wheel-cache-pin-unchecked`, `lib.litert-wheel-pybind11-patch-unapplied` and `lib.litert-patch-002-entry-dropped` prove it.
+
+## 2026-12-18 — The test-impact summary names the tier that runs
+
+- `run-tests.sh` passes `RUN_TESTS_TIER` to `test_impact.py select`. A unit-only pre-push run used to print `tier all`; it now prints `tier unit` and names the suites it leaves to the nightly integration job ([selector](docs/test-tiers.md#how-the-selector-picks)).
+- `test-test-impact.sh` checks the summary's tier with and without `RUN_TESTS_TIER`, and that a unit run through `run-tests.sh` names the integration suite it leaves out; mutation `script-tests.selector-tier` proves it.
+
+## 2026-12-18 — A Ctrl-C under load no longer loses an ordered job's report or its caller's trap
+
+- `test-ordered-jobs-lifecycle.sh` failed 3 of 288 runs side by side at load 60 to 126, and 0 of 384 after the fix at load 100 to 130. Three races in `lib-ordered-jobs.sh`, all a SIGINT arriving at the wrong moment:
+  - the wait loop's `sleep` and `$(_oj_ended)` children: Bash drops a caller's SIGINT trap that lands as a foreground child exits, and a SIGINT that killed the substitution emptied the count, ended the loop and dropped the job's report;
+  - the supervisor's trapped INT and QUIT: one that interrupted its `wait` as the command exited made Bash lose the status, so a passing command reported 127.
+- The wait loops now count rc files in the shell and pause with `read -t` on a FIFO, forking nothing. The supervisor ignores INT and QUIT around its `wait` and releases its command only then; it still spawns its children under a handler, so they restore INT.
+- Regression cases: the supervisor's ignored-signal mask, and no child exit in the caller during the wait loop. Mutants `ordered-jobs.wait-ignores-interrupts` and `ordered-jobs.poll-forks-nothing`; `ordered-jobs.interrupted-wait-retries` is gone with the retry loop.
+
+## 2026-12-17 — Four workarounds whose upstream fix is in our pins are removed; the sccache stall watchdog stays
+
+- **sccache nvcc opt-in (W-SCC-02).** `Get-SourceCmakeLauncherArgs` passes the CUDA launcher with C and C++ to every configure; `SCCACHE_CUDA_LAUNCHER`, `OPENCV_CUDA_LAUNCHER` and `GENAI_CUDA_LAUNCHER` are gone from `Dockerfile.media-builder`, with their mappings and the deadlock probe's build arg. mozilla/sccache#2811 ships in 0.18.0; the pin is 0.21.0.
+- **sccache C++20 module gate (W-SCC-03).** `Test-SccacheModuleSafe` and the cache refusal in `Restore-CiCompilerCache` are gone. mozilla/sccache#2876 (merge `1bd7432`) is an ancestor of `v0.19.0` and `v0.21.0`, checked with `gh api .../compare`. `-RequireModuleSafeSccache` stays as an obsolete switch that warns, because OmniAccelerANT's `Build-Windows.ps1` passes it.
+- **OpenCV `complex.h` shim (L20).** At the 5.1.0 tag, no file under `modules/` in opencv or opencv_contrib includes `<complex.h>`; 5.0.0's `hal_internal.cpp` did at line 50. `build-opencv.sh` now scans both module trees before a cross configure and dies on such an include.
+- **CPython `get_platform()` patch (W-PY-02).** At v3.15.2, `PC/pyconfig.h` gives clang the `64 bit (AMD64)` and `64 bit (ARM64)` markers, and `sysconfig.get_platform()` returns `_sysconfig.get_platform()`, compiled from `_M_X64` or `_M_ARM64`. The shim keeps its DLL directories and the cross `EXT_SUFFIX` pin; `Test-Container.ps1`'s platform assertion now checks the native name.
+- **Kept: the stall watchdog (W-SCC-04).** #2808 was closed as a broken BuildKit cache mount, not fixed in sccache, and 0.21.0's stall fix (#3047) is rustc's jobserver tokens. Nothing upstream shows the cause gone.
+- Guards: `Build.CiCompilerCache.Tests.ps1` fails below sccache 0.19.0; `SourceBuild.CompileCacheRouting.Tests.ps1` refuses a CUDA launcher switch; the new `SourceBuild.PythonPlatformShim.Tests.ps1` refuses a `get_platform()` patch; `test-opencv-riscv64-seams.sh` covers the `<complex.h>` scan. Six new mutation recipes; the Dockerfile recipes lose the removed lines. Not covered: a consumer runner with its own older sccache, and an include of `<complex.h>` reached through a system header.
+
+## 2026-12-17 — Windows builds keep the RDNA4 GPU enabled; the log clip never deadlocked
+
+- AMD driver 26.11.2 fixed docker/for-win#14977, and the issue is closed. On a Windows 11 build 26300 host with Adrenalin 26.20.29.02 (driver package 32.0.32029.2010) and an enabled RX 9070 XT, `docker run --rm --isolation process` on the `:winamd64` image passed 3 of 3, and a BuildKit RUN step through `buildctl` passed 3 of 3, with no `ActivateLayer 0x20`.
+- `Assert-NoActiveRdna4Gpu` is replaced by `Assert-Rdna4DriverFloor` (W-HOST-07): an enabled RDNA4 GPU now fails the preflight only when Adrenalin's release, read from `CNVersion` under `HKLM:\SOFTWARE\AMD\CN`, is older than 26.11.2, missing, or a 32.0.x driver package version in its place. `-SkipRdna4Gate` keeps its name and meaning. `Set-Rdna4Gpu.ps1`, `Test-Rdna4LayerLock.ps1`, `Set-Rdna4DeviceState` and their tests and mutation recipes are deleted; no family repository names them. hcsshim#2553 (W-HOST-06) is closed by the same driver.
+- New suite `BuildDriver.Rdna4DriverFloor.Tests.ps1`, 12 tests; four new mutation recipes (the comparison, the floor value, the package-scheme guard and the `CNVersion` read) and the reworked in-suite case are all caught.
+- W-BK-01: `windows-failures.md`, `windows-host-setup.md`, `windows-diagnostic-probes.md` and `windows-build-lanes.md` no longer say the 2 MiB step-log clip deadlocks a step. BuildKit's `util/progress/logs/logs.go` drops the bytes past the clip, and a RUN that printed 200,000 lines (about 10 MiB) through `buildctl` on the Windows host finished in 178 s. `BUILDKIT_STEP_LOG_MAX_SIZE=-1` and `Assert-BuildkitdStepLogEnv` stay, so a heavy step's verdicts and stats still reach the log.
+
+## 2026-12-17 — Workarounds whose fix is already in our pins are gone
+
+- Each removal was re-read at our pinned tag first. Windows: OpenCV builds `dnn_superres` again (opencv_contrib 5.1.0 has #4166); x265 configures without `CMAKE_POLICY_VERSION_MINIMUM` (4.2 declares `2.8.8...3.10`), and `Assert-X265CmakeCompatible` stops a pin that falls below CMake 4's 3.5 floor; the dormant LiteRT-LM CMake lane drops the tokenizers-cpp library rename and sentencepiece's `-fPIC` strip and `error.cc` edit (v0.20.1 fetches tokenizers-cpp c586c52 and sentencepiece v0.2.2). Stevedore's Fix 2 is retired: 3.3.1 ships the right default runtime.
+- Linux: the riscv64 torch cross wheel no longer gets an injected `torch/_C`; PyTorch 2.15.0 tags it, and `_torch_require_c_extension` fails a wheel without `_C.cpython-<abi>-*.so`. The host protoc moved from the toolchain file to `CMAKE_ARGS`. The GIL pass now fails on `BUILD_PYTHON:BOOL=OFF`, as the twin did.
+- Kept: FFmpeg's replacement `makedef`, because n9.1's own runs MSVC's `lib.exe` and `dumpbin.exe` on win32 and writes an empty export list unchecked. IREE's local ROCm bitcode path, because IREE's fetch is ROCm 10.1's bitcode against our 10.2, hashed outside `versions.env`. The toolchain file's target Python, which IREE's FindPython reads too. Stevedore's Fix 1, a Docker Desktop leftover.
+- Guards: pin floors in `SourceBuild.UpstreamFixPins.Tests.ps1`, `SourceBuild.FfmpegCodecs.Tests.ps1` and `test-torch-wheelhouse.sh`, each with a mutation recipe. Not covered: no Windows chain or riscv64 torch build ran, so the removals are proved against upstream source and unit fixtures only.
+
+## 2026-12-18 — A `--no-push` chain's runtime lane reads only this run's android
+
+- The amd64 chain at 0bdd398 shipped stale `onnxruntime_dnnl` wheels and IREE 3.13.0 while
+  3.14.0 was pinned: the run threaded no android pin, so the torch RUN mounted `/opt/wheels` from
+  the published `cross-android-amd64` while the package copied this run's layout, and both images
+  recorded the published digest as their parent. Owner decision: use this run's android.
+- `cross_no_push_android_pins` exports each arch's `RUNTIME_ANDROID_PIN_<arch>` from the android
+  layout this run exported. Under `ARTIFACT_CONTEXT_ROOT`, `runtime_android_pin` never falls back
+  to the registry and refuses a pin the layout does not hold; the wheel extraction starts from a
+  local image holding that digest. A pushing chain is unchanged.
+- New suite `test-no-push-android-pin.sh` replays the 0bdd398 case; `test-runtime-wheels-source.sh`
+  and `test-runtime-wheels-context.sh` run the real pin function. Eight new mutation recipes;
+  `wheels-source.nopush-published-ref` now guards the pinned export ref.
+
+## 2026-12-18 — The ORT core leaves the media build with its final run path (CON307)
+
+- The amd64 chain on 0bdd398 went red in the runtime smoke. The packaging pass dropped the trailing empty entry
+  of the core's `$ORIGIN:<build dir>/dnnl/install/lib:` run path, one byte, after the WebGPU receipt and the
+  genai, openvino-ep, opencv, gstreamer and ffmpeg `ort-provenance` stamps had hashed it.
+- Root cause: the 2026-12-16 oneDNN `$ORIGIN` rewrite split readelf's row with `read`, but the ORT build's
+  `lib/common.sh` sets `IFS` to newline and tab. The value came out empty, the rewrite skipped every library
+  without a word, and its fixture test sourced the helper alone under the default `IFS`.
+- By owner decision ("fix at build time"), `finalize_onnx_native_output` now sets every run path in the output's
+  `lib/` before strip, proof and stamps: oneDNN's build dir becomes `$ORIGIN`, and empty and repeated entries go.
+  The repacked DNNL wheel's `capi/` gets the same step. `assert_onnx_final_run_paths` fails the build on an empty
+  entry or a build-tree path that is left.
+- `normalize-ort-run-paths.sh` stays as the safety net for the plugins and refuses a dirty library beside a chain
+  core instead of rewriting it. `test-onnx-dnnl-runtime.sh` reproduces the miss on the `build_native_cpu` layout
+  under the build's `IFS`; the new and retargeted mutation recipes bite. The rules: `docs/ort-run-paths.md`.
+
+## 2026-12-18 — The runtime smoke expects the Vulkan SDK revision, and the add-ons own their stacks' checks
+
+Four expectations of the amd64 chain at 0bdd398 failed on a correct image. The owner approved
+each change for this round.
+
+- Vulkan: SDK 1.4.363.1 reads 1.4.363 from the loader. The advertised-version row compares
+  major.minor.patch against a three-part reading, and a new `VULKAN_SDK_DIR` verdict requires
+  exactly `/opt/vulkan/<VULKAN_VERSION>`.
+- ARCH-PARITY: `android` and `android-sdk` left `:latest`'s table. `smoke-android-image.sh`
+  asserts both prefixes in `:latest-android`.
+- Consumer contract: the `esp32` row skips an image without `/opt/esp32`, as the Android rows
+  do, and fails one that still sets `ESP32_ENV`. `smoke-esp-image.sh` judges the row in
+  `:latest-esp` with the checkout's pins.
+- ORT census: Playwright's Firefox ORT and `libxul.so` are a registered browser-private ORT.
+  `install-playwright-browsers.sh` hashes them from the verified zip, and the census holds
+  them to those hashes and the header to the Firefox pins. An importer that resolves to the
+  copy is `LINKED`.
+- `_rt_env_pin`, `_rt_versions_env_pin` and `_consumer_contract_fact` moved to
+  `runtime-consumer-contract.sh`, which the ESP add-on's smoke sources.
+- Regression tests cover each 0bdd398 shape, and new mutation recipes prove the remaining
+  assertions.
+
+## 2026-12-18 — Flutter extracts its artifacts without restoring owners in the package stage
+
+- The amd64 chain went red in the package stage: Flutter, running as root, failed to extract
+  the Gradle wrapper because tar could not restore an owner id that rootless BuildKit does not
+  map. `fc_flutter` now runs Flutter with `TAR_OPTIONS=--no-same-owner`.
+- `test-flet-client.sh` checks that every Flutter call carries it; a new mutation recipe
+  proves the check.
+
+## 2026-12-17 — The package build selects riscv64's engine store through a stage
+
+- The amd64 chain went red in the runtime lane: the Dockerfile frontend refused
+  `COPY --from=${FLUTTER_ENGINE_FROM}` ("variable expansion is not supported for --from"),
+  because the ARG was stage-scoped. `FLUTTER_ENGINE_FROM` is now a global ARG, and
+  `FROM ${FLUTTER_ENGINE_FROM} AS flutter-engine-src` names the selected store for the COPY.
+- `test-flet-client.sh` fails if the ARG leaves the global scope or any Linux Dockerfile
+  expands a variable in `--from`; two new mutation recipes prove it.
+
 ## 2026-12-17 — uv.lock is the only copy of its pins: the committed uv exports are gone
 
 - `linux/scripts/cmake-format.requirements.txt` and `linux/scripts/lib/dartdoc-guides.requirements.txt` are deleted. The hosted Renovate App bumps a `uv.lock` but cannot regenerate an export, so every lock bump turned `verify-uv-exports.sh` red. A reader now makes the hashed file where it reads it with `linux/scripts/01-core/uv-lock-export.sh <project> <output>` (`uv export --frozen`, overrides cleared, every pin hashed).
@@ -44,6 +155,16 @@
 - Facts the pass proved wrong are corrected: BuildKit's 2 MiB log clip drops bytes and never blocks (W-BK-01); cargokit's `build_pod.sh` was a lint finding, not a build break (4d); the arm64 `vcruntime140_1.dll` is ARM64EC by Microsoft's intent, and CPython closed #109669 as not planned; the LSM boot hang is already filed as Windows-Containers#647; the libstdc++ `-nostdinc++` patch is already on `gcc-patches@`, so the step is a reply; TVM's FindLLVM moved to apache/tvm-tirx with the defect intact; entries 90 to 94 belong to NVIDIA/DeepStream; ORT's empty `RUNPATH` (99) and missing CMake package (103) are ours; entry 26 belongs in sccache's nvcc argument table; cerbero's pkg-config fallback works, so that report is withdrawn (19).
 - The pages now say how each upstream takes contributions where it matters: Hailo only on its forum, onnxruntime-ep-amdgpu as issues with the patch (pull requests are for collaborators), IREE with a DCO sign-off, and LiteRT's maintainers do not support CMake pip builds.
 - Not changed: no build script or patch; nothing was filed upstream. `windows-failures.md`, `windows-host-setup.md` and `windows-diagnostic-probes.md` still describe an observed log-clip deadlock, which the pass's code reading contradicts; that needs a re-test, not an edit.
+
+## 2026-12-17 — LiteRT v2.5.0 on both lanes, with its vendor switches in place of our patches
+
+- `LITERT_VERSION` moves from v2.3.0 to v2.5.0, with the Windows source commit, the cp314 wheel URL and its two sha256 pins. Every vendor edit was re-derived against the v2.5.0 tree.
+- The vendor SDK downloads (QAIRT, NeuroPilot, LiteCore) now sit behind upstream's `LITERT_ENABLE_<VENDOR>` switches. Both lanes pass them off instead of rewriting `if()` lines or staging stub header dirs, and `litert_vendor_off` fails the stage when a switch no longer gates its download. Android now also keeps NeuroPilot's unhashed S3 fetch off.
+- `LITERT_SAMSUNG_DISPATCH=0` passes `LITERT_ENABLE_SAMSUNG=OFF` and patches nothing; the cross lane passes the same switch in place of the stubbed Samsung directory.
+- The Linux lane builds `vendors/` only with a staged QAIRT, so amd64 and riscv64 no longer build the Google Tensor and Arm dispatch libraries; nothing shipped or gated them.
+- The Eigen mirror regex takes v2.5.0's hashed TensorFlow-mirror URL as well as GitLab's.
+- Windows: patch `004` declares the `x64_windows-clang-cl` platform, since `@org_tensorflow` is now a shim. Patch `001` (OpenVINO) and the absl, highwayhash and snappy rewrites are dropped as fixed upstream or no longer fetched. The injected `tensorflowlite_c` adds `c_api_create.cc`, and `Assert-LitertCapiSourceParity` fails on a C API source upstream adds later.
+- LiteRT-LM stays at 0.20.1: its Bazel lane pins its own LiteRT commit and never reads `LITERT_VERSION`.
 
 ## 2026-12-17 — The consumer upstream inventory is tracked, and MIGraphX's zero-pad fix is merged
 

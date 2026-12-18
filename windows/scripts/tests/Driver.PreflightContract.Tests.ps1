@@ -11,7 +11,7 @@ Describe 'driver preflight contract (Build-Buildkit.ps1)' {
     $requiredPreflights = @(
         'Assert-SccacheEndpoint',
         'Assert-DiskHeadroom',
-        'Assert-NoActiveRdna4Gpu',
+        'Assert-Rdna4DriverFloor',
         'Assert-StageDiskHeadroom',
         # containerd/buildkitd infrastructure — BK lane only, and now the only lane.
         'Assert-ShimPatch',
@@ -34,7 +34,7 @@ Describe 'driver preflight contract (Build-Buildkit.ps1)' {
 
     It 'offers the gate-specific RDNA4 override (backlog #18)' {
         Assert-True ($bk -match '\$SkipRdna4Gate') 'the driver must accept -SkipRdna4Gate'
-        Assert-True ($bk -match 'SkipHostChecks -or \$SkipRdna4Gate') 'the RDNA4 gate must honor either override'
+        Assert-True ($bk -match 'SkipHostChecks -or \$SkipRdna4Gate') 'the RDNA4 driver-floor gate must honor either override'
     }
 
     It 'catches a NEW Assert-* preflight that was never added to the contract' {

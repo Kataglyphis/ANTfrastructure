@@ -522,6 +522,22 @@ def emit_reference(census: Census, args: argparse.Namespace) -> None:
             emit("CORE", file_sha(host(args.ref_root, hit)), hit)
 
 
+def foreign_manifest(root: str, name: str, manifest: str) -> None:
+    """FMETA/FPIN lines from a foreign-ORT manifest: '# <meta>' and sha256sum rows; none when it is absent."""
+    try:
+        with open(host(root, manifest), encoding="utf-8") as fh:
+            for ln in (ln.strip() for ln in fh):
+                if ln.startswith("#"):
+                    emit("FMETA", name, ln.lstrip("# "))
+                elif ln:
+                    sha, path = ln.split(None, 1)
+                    emit("FPIN", name, sha.lower(), path.strip())
+    except FileNotFoundError:
+        return
+    except (OSError, ValueError) as exc:
+        emit("UNREAD", manifest, f"foreign manifest: {exc}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default="/")
@@ -552,6 +568,9 @@ def main() -> None:
     for site in dict.fromkeys(census.sites):
         emit("DIST", site, ",".join(dist_owners(census.root, site)))
     for name, _globs, path in census.contract:
+        if path.startswith("foreign:"):
+            foreign_manifest(census.root, name, path[len("foreign:"):])
+            continue
         fields = stamp_fields(census.root, path)
         emit("STAMP", name, path, *(fields[0], ",".join(fields[1])) if fields else ("MISSING", None))
     emit("SCAN", census.files, census.skipped)

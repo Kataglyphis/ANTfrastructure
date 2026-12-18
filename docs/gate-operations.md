@@ -61,16 +61,16 @@ CPU and conflict cases; a poisoned-image environment replay guards that isolatio
 `probe-rust-child-under-dart.sh NEW_OUTPUT` compiles a Rust FFI fixture with the canonical
 native supervisor and runs it in a real Dart VM with an active child. Default mode requires
 all64 worker statuses, observed external supervisor reaping and correct raw failure, signal,
-timeout and exec-error controls. It retains compiler/VM versions, JSON results and C compiler
-cache statistics through `lib/isolated-helper-compile.sh` and `capture-sccache-command.sh`.
-The same builder compiles the canonical HIP executable and fake runtime with ASan; nine
-native-worker checks require normal teardown, including exit86 and an exact17-byte LSan
-negative control. These checks execute while the bounded Dart child is live. The wrapper also
-requires the real report: `--teardown-negative-control` uses a compiled early-exit86 fixture
-which passes raw status checks but fails without sanitizer teardown. Its report-gate mutation
-is caught against a green baseline. The local engine default seccomp profile passes this
-actual probe; generic isolated-preflight security settings stay unchanged. Earlier opted-out
-container proofs retain their own scope. The C supervisor is not sanitizer-instrumented.
+timeout and exec-error controls. Only the timeout control has a 100 ms limit; the exit and
+signal controls sleep 200 ms under 5 s. It retains compiler/VM versions, JSON results and C
+compiler cache statistics through `lib/isolated-helper-compile.sh` and
+`capture-sccache-command.sh`. The same builder compiles the canonical HIP executable and fake
+runtime with ASan; nine native-worker checks require normal teardown, including exit86 and an
+exact17-byte LSan negative control. The wrapper also requires the real report:
+`--teardown-negative-control` uses a compiled early-exit86 fixture which passes raw status
+checks but fails without sanitizer teardown. The local engine default seccomp profile passes
+this actual probe; generic isolated-preflight security settings stay unchanged.
+The C supervisor is not sanitizer-instrumented.
 The measured cache covers local C/C++ objects, not Rust or S3.
 
 Both Linux source-CI jobs use `.github/actions/native-worker-test-tools`, which caches the
@@ -341,19 +341,20 @@ stderr and exit-status receipts. The fixture tests do not build wheels or images
 
 The scheduler tracks supervising workers before releasing their commands. Its
 cancellation marker also covers launches in progress; cleanup joins only recorded
-workers and stops their watchdogs and command groups. Nested runners receive a
-chance to run their own exit cleanup before forced termination. A lost supervisor
-or failed cleanup must reach the job report as an error. Caller-owned background
-jobs and returning or ignored signal handlers retain their existing policies.
-When a returning INT or QUIT interrupts the command wait, the supervisor waits
-again even if the child has just exited, so the report records its actual status.
+workers and stops their watchdogs and command groups. Nested runners may run
+their exit cleanup before being killed. A lost supervisor
+or failed cleanup must reach the job report as an error. Caller background
+jobs and signal handlers keep their policies.
+A supervisor ignores INT and QUIT while waiting and releases its command only
+then: Bash loses the status of a child that exits while a trap interrupts that wait.
+The scheduler's wait loops fork nothing, since Bash drops a caller's SIGINT trap
+that lands as a foreground child exits.
 Supervisor and watchdog diagnostics append to the job log, so a lingering child
-cannot retain the caller's stdout or stderr pipe after the job report finishes.
-Commands append too, preserving diagnostics written before the command starts.
+cannot hold the caller's output pipe.
+Commands append too, keeping earlier diagnostics.
 Cleanup from a signal or EXIT trap checks the process group until it disappears
-without calling Bash `wait` again. A second `wait` can reenter the one that the
-watchdog interrupted, leaving the supervisor and its command alive after the
-timeout marker. `test-run-tests-reaping.sh` caps its own joins below the mutation
+without calling Bash `wait` again. A second `wait` can reenter the one the
+watchdog interrupted, leaving the supervisor and its command alive past the timeout. `test-run-tests-reaping.sh` caps its own joins below the mutation
 baseline timeout and names the case reached when a regression stalls.
 An ignored INT is also retained by the supervisor, watchdog and scheduled command
 when a signal reaches their process groups; otherwise an interrupted wait can report 130

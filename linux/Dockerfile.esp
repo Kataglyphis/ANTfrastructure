@@ -33,7 +33,9 @@ LABEL org.opencontainers.image.title="kataglyphis_beschleuniger esp" \
 # The gate build-addon-image.sh runs before it tags or pushes the esp target.
 FROM esp AS esp-smoke
 # COPY, not a bind: this stage is the gate's and is never pushed, so the smoke scripts may sit in its layers.
-COPY --chmod=755 linux/scripts/06-packaging/smoke-esp-image.sh linux/scripts/06-packaging/smoke-common.sh /tmp/smoke/
+COPY --chmod=755 linux/scripts/06-packaging/smoke-esp-image.sh linux/scripts/06-packaging/smoke-common.sh linux/scripts/06-packaging/runtime-consumer-contract.sh /tmp/smoke/06-packaging/
+# The consumer contract's esp32 row reads its pins from ../01-core, as in a checkout.
+COPY linux/scripts/01-core/tool-pins.env /tmp/smoke/01-core/
 LABEL kataglyphis.step=esp-smoke
 USER kataglyphis
-RUN bash /tmp/smoke/smoke-esp-image.sh
+RUN bash /tmp/smoke/06-packaging/smoke-esp-image.sh

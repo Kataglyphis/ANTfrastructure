@@ -59,29 +59,31 @@ Describe 'Consumer module operation policies' {
                 Assert-False ([Convert]::ToHexString($actual).StartsWith('EFBBBF')) 'manifest encoding must omit BOM'
                 Assert-Equal ($text + [Environment]::NewLine) ([Text.Encoding]::UTF8.GetString($actual)) 'manifest encoding preserves Unicode and newline policy'
             } } }
-@{ Name = 'reuses ActiveOnly on the already materialized hazards, with a disabled-device fault control'; Arguments = @{
+@{ Name = 'judges only enabled hazards against the driver floor, with an enabled-device fault control'; Arguments = @{
         Find = '-Pattern $HazardPattern -ActiveOnly'; Replace = '-Pattern $HazardPattern'; Expected = 'REFUSING to start'
         ModuleArgumentsFactory = {
                 param($dir)
                 @{ ScriptPath = 'windows/scripts/modules/WindowsBuildDriver.Common.psm1'
-                    FunctionName = @('Get-Rdna4HazardDevice', 'Assert-NoActiveRdna4Gpu')
+                    FunctionName = @('Get-Rdna4HazardDevice', 'ConvertTo-AdrenalinVersion', 'Assert-Rdna4DriverFloor')
                     FixtureState = [pscustomobject]@{ Directory = $dir; Probes = 0; Devices = @() }
                     Prelude = @'
+$script:Rdna4MinAdrenalinVersion = [version]'26.11.2'
+$script:AmdCnRegistryPath = 'fixture registry'
 function Get-PnpDevice { $State.Probes++; return $State.Devices }
 '@ }
             }; Body = {
                 param($state)
                 $state.Devices = @([pscustomobject]@{ FriendlyName = 'fixture hazard disabled'; Status = 'Error' })
-                Assert-MutNoActiveRdna4Gpu -HazardPattern 'fixture hazard'
-                Assert-Equal 1 $state.Probes 'refusal checks must not enumerate live devices twice'
-                $state.Devices += [pscustomobject]@{ FriendlyName = 'fixture hazard active'; Status = 'ok' }
-                Assert-Throws { Assert-MutNoActiveRdna4Gpu -HazardPattern 'fixture hazard' } -MessagePattern "REFUSING to start: 'fixture hazard active' is ENABLED"
-                Assert-Equal 2 $state.Probes
-                $warnings = @(Assert-MutNoActiveRdna4Gpu -HazardPattern 'fixture hazard' -Force 3>&1)
+                Assert-MutRdna4DriverFloor -HazardPattern 'fixture hazard' -AdrenalinVersionText '25.8.1'
+                Assert-Equal 1 $state.Probes 'one gate call enumerates the live devices once'
+                $state.Devices += [pscustomobject]@{ FriendlyName = 'fixture hazard active'; Status = 'OK' }
+                Assert-Throws { Assert-MutRdna4DriverFloor -HazardPattern 'fixture hazard' -AdrenalinVersionText '25.8.1' } -MessagePattern "REFUSING to start: 'fixture hazard active' is enabled"
+                Assert-MutRdna4DriverFloor -HazardPattern 'fixture hazard' -AdrenalinVersionText '26.11.2'
+                $warnings = @(Assert-MutRdna4DriverFloor -HazardPattern 'fixture hazard' -AdrenalinVersionText '' -Force 3>&1)
                 Assert-Equal 1 $warnings.Count 'explicit override remains advisory'
-                Assert-Match 'fixture hazard active' $warnings[0]
+                Assert-Match 'no CNVersion' $warnings[0]
                 $prior = $state.Probes
-                Assert-MutNoActiveRdna4Gpu -Devices @() -HazardPattern 'fixture hazard'
+                Assert-MutRdna4DriverFloor -Devices @() -HazardPattern 'fixture hazard' -AdrenalinVersionText ''
                 Assert-Equal $prior $state.Probes 'an explicitly empty snapshot must not become a live probe'
             }
     } }

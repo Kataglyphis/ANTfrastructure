@@ -65,6 +65,29 @@ t_assert_contains "$(_v IREE_VERSION v3.11.0 3.11.0.dev0+e4a3b04)" "OK IREE_VERS
 t_case "the Vulkan SDK's 4th component is tolerated against the loader's 3"
 t_assert_contains "$(_v VULKAN_VERSION 1.4.357.0 1.4.357)" "OK VULKAN_VERSION"
 
+# SDK 1.4.363.1, whose loader and header read 1.4.363.
+_vk() { _advert_verdicts "ADV VULKAN_VERSION $1
+HAVE VULKAN_VERSION $2
+HAVE VULKAN_SDK_DIRS $3" | grep -e "^[A-Z]* VULKAN_"; }
+
+t_case "an SDK revision past .0 compares by major.minor.patch, and its directory proves the 4th part"
+t_assert_contains "$(_vk 1.4.363.1 1.4.363 '1.4.363.1 ')" "OK VULKAN_VERSION 1.4.363.1"
+t_assert_contains "$(_vk 1.4.363.1 1.4.363 '1.4.363.1 ')" "OK VULKAN_SDK_DIR /opt/vulkan/1.4.363.1"
+
+t_case "a Vulkan version check stays as strict as before"
+t_assert_contains "$(_vk 1.4.364.1 1.4.363 '1.4.364.1 ')" "BAD VULKAN_VERSION"
+t_assert_contains "$(_vk 1.4.363.1 1.4.363.2 '1.4.363.1 ')" "BAD VULKAN_VERSION"
+t_assert_contains "$(_vk 1.4.363.1 1.4 '1.4.363.1 ')" "BAD VULKAN_VERSION"
+
+t_case "the SDK directory must be exactly the advertised revision"
+t_assert_contains "$(_vk 1.4.363.1 1.4.363 '1.4.363.0 ')" "NODIR VULKAN_SDK_DIR 1.4.363.1 1.4.363.0"
+t_assert_contains "$(_vk 1.4.363.1 1.4.363 '1.4.363.10 ')" "NODIR VULKAN_SDK_DIR"
+t_assert_contains "$(_vk 1.4.363.1 1.4.363 '')" "NODIR VULKAN_SDK_DIR 1.4.363.1 none"
+
+t_case "the renderer fails a missing SDK directory instead of dropping the row"
+t_assert_contains "$(sed -n '/^_advertised_verdict_line()/,/^}/p' "${SMOKE}")" "NODIR)  bad=\$((bad + 1)); fail"
+t_assert_contains "$(sed -n '/^_probe_actual_versions()/,/^PROBE$/p' "${SMOKE}")" "printf 'HAVE VULKAN_SDK_DIRS %s\\n'"
+
 t_case "a stale runtime version is reported BAD, not tolerated"
 t_assert_contains "$(_v ONNXRUNTIME_VERSION v1.29.0 1.28.0)" "BAD ONNXRUNTIME_VERSION"
 t_assert_contains "$(_v OPENCV_VERSION 5.0.0 4.13.0)" "BAD OPENCV_VERSION"

@@ -321,6 +321,29 @@ t_assert_contains "$(_abi_gate "ABI arm64-v8a")" \
 t_case "the add-on refuses a payload-off marker: the Android stack is in that image, so a marker would lie"
 t_assert_contains "$(cat "${ADDON_SMOKE}")" 'test ! -e "${ANDROID_PAYLOAD_DIR}/.android-payload-off"' "the add-on's smoke refuses a marker"
 
+# android_prefix_rows over a fixture root: the prefixes ARCH-PARITY asserted on :latest before CON342.
+_prefix_rows() {
+  bash -c '
+    '"${_STUBS}"'
+    _android_ok=0
+    '"$(grep -E '^_ANDROID_ADDON_PREFIXES=' "${ADDON_SMOKE}")"'
+    '"$(t_runtime_function "${ADDON_SMOKE}" _android_row)"'
+    '"$(t_runtime_function "${ADDON_SMOKE}" android_prefix_rows)"'
+    android_prefix_rows "$1"
+    echo "FAILURES=${FAILURES} OK=${_android_ok}"' _ "$1" 2>&1
+}
+_pr="$(mktemp -d)"
+mkdir -p "${_pr}/android/python" "${_pr}/android-sdk/platform-tools"
+
+t_case "the add-on asserts /opt/android and /opt/android-sdk, which :latest's parity table no longer does"
+t_assert_contains "$(_prefix_rows "${_pr}")" "FAILURES=0 OK=2" "both prefixes present and filled"
+rmdir "${_pr}/android-sdk/platform-tools"
+t_assert_contains "$(_prefix_rows "${_pr}")" "FAIL ${_pr}/android-sdk is present and not empty" "an empty SDK prefix fails"
+rm -rf "${_pr}/android"
+t_assert_contains "$(_prefix_rows "${_pr}")" "FAILURES=2" "a missing payload prefix fails too"
+rm -rf "${_pr}"
+t_assert_contains "$(cat "${ADDON_SMOKE}")" $'\nandroid_prefix_rows /opt\n' "the smoke runs the rows on the image's /opt"
+
 t_case "no tree is arch-exempt (CON342), and the add-on's ABI gate judges /opt/android against the advertised ABI"
 t_assert_contains "$(grep -E '^_RT_TREE_ARCH_EXEMPT=' "${SMOKE}")" '_RT_TREE_ARCH_EXEMPT=""' \
   "the Android trees left :latest; a tree named here would narrow the tree-arch gate"

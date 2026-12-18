@@ -240,12 +240,10 @@ and `buildkitd` services. Everything below is one-time, admin unless noted.
    buildkit state dir) — layer extraction races the scanner otherwise.
 4. **REQUIRED for the compile stages: disable the per-step log limit.**
    buildkitd clips each RUN step's log at 2 MiB (`[output clipped, log limit
-   2MiB reached]`) — and on Windows buildkitd v0.32 this is not cosmetic: after
-   the clip the container's stdio pipe stops being drained, every process
-   blocks on its next write, and the step **deadlocks silently** (reproduced
-   twice on 2026-08-03: media-core froze ~3 min in, right at the clip, with two
-   zombie ninja processes at 0 % CPU). ONNX's warning flood alone exceeds 2 MiB
-   in minutes, so heavy stages cannot survive the default. One-time (admin; do
+   2MiB reached]`) and drops every later byte. The clip never blocks the step
+   ([why a freeze looked like one](windows-failures.md#a-bk-compile-step-freezes-silently-after-output-clipped-log-limit-2mib-reached)),
+   but ONNX's warning flood alone exceeds 2 MiB in minutes, so a heavy stage's
+   verdicts and cache stats would never reach the log. One-time (admin; do
    it while no build is running — the restart kills in-flight solves, though
    buildkitd's layer cache survives):
 
@@ -297,21 +295,13 @@ $env:SCCACHE_WEBDAV_ENDPOINT = 'http://<host>:5000'
 .\windows\Build-Buildkit.ps1 -Gpu -FinalTar out\bk-winamd64-nvidia.tar  # + docker-loadable export
 ```
 
-> **AMD RDNA4-GPU host (RX 9xxx)?** An ENABLED RDNA4 dGPU makes every
-> process-isolated RUN-layer finalize fail with `hcsshim::ActivateLayer 0x20`
-> (docker/for-win#14977; A/B-proven 2026-08-10 — see
-> `docs/windows-host-setup.md` and § RDNA4 dGPU layer-lock (A/B history and
-> diagnostics) below). The
-> preflight gate `Assert-NoActiveRdna4Gpu` refuses to start while it is
-> enabled. Build window: elevated
-> `pwsh -File windows\scripts\host\Set-Rdna4Gpu.ps1 -Disable` → build (display
-> falls back to the iGPU) → re-enable with the same script (default action).
-> Two extra facts that save hours: failed finalizes WEDGE hcs state until a
-> reboot (don't A/B anything on a wedged host), and the severity moved with
-> Windows updates (post-KB5101684 even tiny RUN layers trip — expect patch
-> days to change behavior). After every Adrenalin/Windows update, re-check in
-> ~2 min with `windows\scripts\diagnostics\Test-Rdna4LayerLock.ps1` (elevated) —
-> its GONE verdict is the signal the workaround can be retired.
+> AMD RDNA4-GPU host (RX 9xxx)? Run AMD driver Adrenalin 26.11.2 or newer
+> and keep the GPU enabled. Older drivers make every process-isolated RUN-layer
+> finalize fail with `hcsshim::ActivateLayer 0x20` (docker/for-win#14977), and
+> the preflight gate `Assert-Rdna4DriverFloor` refuses to start on them
+> ([the gate](windows-layer-failures.md#hcsshimactivatelayer-0x20-on-an-amd-radeon-host)).
+> Failed finalizes WEDGE hcs state until a reboot, so don't A/B anything on a
+> wedged host.
 
 ### Resume from completed media branches
 
@@ -1292,13 +1282,17 @@ one `built` target.
 
 ### RDNA4 dGPU layer-lock (A/B history and diagnostics)
 
+AMD driver 26.11.2 fixed the defect upstream (docker/for-win#14977);
+on a newer driver the RDNA4 GPU stays enabled during builds, the disable
+workflow and its toggle scripts are gone, and `Assert-Rdna4DriverFloor` only
+refuses an older driver ([the gate](windows-layer-failures.md#hcsshimactivatelayer-0x20-on-an-amd-radeon-host)).
+What follows records how the cause was found.
+
 **Diagnostic / partial-alternative on hosts where build-`COPY` is broken.**
-Measured 2026-08-09 — root cause RESOLVED 2026-08-10: the ENABLED AMD RDNA4
-dGPU locks fresh container layers (full A/B history + falsification list at
-the end of this subsection — since 2026-08-24 THIS doc owns that story and
-`failure-modes.md`'s AMD Radeon entry links here; build with the dGPU disabled
-via `Set-Rdna4Gpu.ps1` — the earlier "Adrenaline reinstall fixes it,
-GPU-disable does not" verdict is SUPERSEDED):
+The cause: the ENABLED AMD RDNA4 dGPU on a pre-26.11.2 driver locks fresh
+container layers (full A/B history + falsification list at the end of this
+subsection; the earlier "Adrenaline reinstall fixes it, GPU-disable does not"
+verdict is SUPERSEDED):
 on a host where *every* `docker build`/`buildctl build` `COPY` commits fail
 (`hcsshim::ActivateLayer 0x20` on buildkit, `mkdir \\?\Volume{<GUID>}\C:.` on the
 docker legacy builder — while `FROM`+`RUN` layers commit fine), the **`CommitLayer`
@@ -1366,7 +1360,7 @@ story now):**
   only a `-Heavy`-green `Test-BuildCopy.ps1` verdict counts.
 - **RESOLVED 2026-08-10 by same-boot A/B: the holder is the ENABLED RDNA4 dGPU
   itself (RX 9070 XT + Adrenalin), upstream docker/for-win#14977 (RDNA3.5/4,
-  open).** Disable the dGPU → tiny AND heavy RUN-layer finalize green, first
+  then open).** Disable the dGPU → tiny AND heavy RUN-layer finalize green, first
   try; enable → red. Severity tracks the WINDOWS PATCH LEVEL: pre-KB5101684
   only heavyweight RUN layers tripped (light probes green — exactly why the
   host looked probe-healthy while the chain died); post-KB5101684 even
@@ -1386,13 +1380,11 @@ story now):**
   a wedged host falsifies every experiment.
 - **Order of operations on any weird host:** (1)
   `windows\scripts\diagnostics\Test-BuildCopy.ps1 -Heavy` (the committed
-  probe; only `-Heavy`-green counts), (2) RDNA4 dGPU present? elevated
-  `Set-Rdna4Gpu.ps1 -Disable` → re-probe `-Heavy` → build → re-enable
-  (display falls back to the iGPU; DirectML-on-host is unavailable during the
-  window; `Build-Buildkit.ps1`'s `Assert-NoActiveRdna4Gpu` preflight enforces
-  this — `-SkipHostChecks` overrides, and a verified-healthy host can bypass
-  just this gate via `-SkipRdna4Gate`), (3) after ANY red finalize: REBOOT
-  before further A/Bs.
+  probe; only `-Heavy`-green counts), (2) RDNA4 dGPU present? update the AMD
+  driver to Adrenalin 26.11.2 or newer and re-probe `-Heavy` with the GPU
+  enabled (`Build-Buildkit.ps1`'s `Assert-Rdna4DriverFloor` refuses an older
+  driver; `-SkipHostChecks` or `-SkipRdna4Gate` overrides), (3) after ANY red
+  finalize: REBOOT before further A/Bs.
 - The docker-classic legacy builder's `COPY` defect on that host is presumably
   the same interaction (untested with the GPU off). And note the probe itself
   had two pwsh bugs masking all of this until 2026-08-10 (the ArgQuoting traps
@@ -1592,7 +1584,7 @@ All stages use **Ninja+clang-cl+lld-link** (not MSBuild/VS generator). The Windo
 | Inspect / run the `bk-*` images | `nerdctl --namespace buildkit` (containerd pipe is admin-only upstream — no `--group` option exists; never attempt pipe-ACL hacks) | **admin** |
 | Publish / inspect via docker | Stevedore's `docker.exe` (`-FinalTar` bridges the containerd→docker store gap; registry push directly from the BK lane is available via `Build-Buildkit.ps1 -PushRef <ref>`, needs a prior `docker login`) | non-admin |
 
-**Isolation policy: there is no policy left to configure** — the BK lane is process-isolated by construction (full CPUs everywhere), and `build.ps1`'s `-Isolation auto`, its ~10s commit probe call and the cached verdict in `out\windows-build-logs\isolation-probe-cache.json` were deleted with that driver on 2026-08-31. `windows/scripts/diagnostics/Test-ProcessIsolationCommit.ps1` is a hand-run diagnostic now (§ Re-testing process isolation on new versions), and its one durable lesson survives the driver: a probe log line `BUILD FAILED (exit 1) but NOT with the known signature -- investigate` means the verdict is worthless — the probe itself broke, not the host — which in 2026-08 silently cost the full CPU count for a day (the ProbeShell incident). **sccache is required by default for the media stages** (fail-fast when `-SccacheEndpoint`/`SCCACHE_WEBDAV_ENDPOINT` is missing or unreachable; `-NoSccache` overrides). The gate is media-only (`Assert-SccacheEndpoint`'s `$compileStages = @('media')` in `WindowsBuildDriver.Common.psm1`) — the toolchain stage is not gated: its CPython build has no sccache wiring, and its default `patched-llvm` compile uses the endpoint when one is set (#164) but compiles LLVM cold without it. **AMD RDNA4-GPU hosts (RX 9xxx): the BK preflight also runs `Assert-NoActiveRdna4Gpu`** — an ENABLED RDNA4 dGPU makes every process-isolated RUN-layer finalize fail (`ActivateLayer 0x20`, docker/for-win#14977; A/B-proven 2026-08-10), so the chain builds with the dGPU disabled (`Set-Rdna4Gpu.ps1 -Disable` → build → re-enable; display falls back to the iGPU; the toggle resolves ALL RDNA4 hazard SKUs by default and takes `-NoPrompt` for automation). A verified-healthy host (green `Test-BuildCopy.ps1 -Heavy` with the dGPU enabled, e.g. after a driver fix) can bypass just this gate via `-SkipRdna4Gate` — unlike `-SkipHostChecks` it leaves the disk/shim gates armed. **The BK preflight also runs `Assert-BuildkitdStepLogEnv`**: it refuses to launch while the buildkitd service env lacks `BUILDKIT_STEP_LOG_MAX_SIZE=-1` (a Stevedore repair once wiped it and the 2 MiB step-log clip buried verdicts for a day — never swallow logs); fix elevated between runs via `Install-NewHost.ps1` or the registry Multi-String + `Restart-Service buildkitd`; `-SkipStepLogGate` bypasses ONLY this gate for one launch when no admin is at hand (the 2 MiB clip then stays active — restore ASAP). Details + the wedge-cascade warning: [`windows-layer-failures.md`](windows-layer-failures.md#hcsshimactivatelayer-0x20-on-an-amd-radeon-host) § "`hcsshim::ActivateLayer 0x20` on an AMD Radeon host".
+**Isolation policy: there is no policy left to configure** — the BK lane is process-isolated by construction (full CPUs everywhere), and `build.ps1`'s `-Isolation auto`, its ~10s commit probe call and the cached verdict in `out\windows-build-logs\isolation-probe-cache.json` were deleted with that driver on 2026-08-31. `windows/scripts/diagnostics/Test-ProcessIsolationCommit.ps1` is a hand-run diagnostic now (§ Re-testing process isolation on new versions), and its one durable lesson survives the driver: a probe log line `BUILD FAILED (exit 1) but NOT with the known signature -- investigate` means the verdict is worthless — the probe itself broke, not the host — which in 2026-08 silently cost the full CPU count for a day (the ProbeShell incident). **sccache is required by default for the media stages** (fail-fast when `-SccacheEndpoint`/`SCCACHE_WEBDAV_ENDPOINT` is missing or unreachable; `-NoSccache` overrides). The gate is media-only (`Assert-SccacheEndpoint`'s `$compileStages = @('media')` in `WindowsBuildDriver.Common.psm1`) — the toolchain stage is not gated: its CPython build has no sccache wiring, and its default `patched-llvm` compile uses the endpoint when one is set (#164) but compiles LLVM cold without it. On AMD RDNA4-GPU hosts (RX 9xxx) the BK preflight also runs `Assert-Rdna4DriverFloor`: it refuses an enabled RDNA4 GPU on an AMD driver older than Adrenalin 26.11.2, the release that fixed docker/for-win#14977; on a newer driver the GPU stays enabled. `-SkipRdna4Gate` bypasses just this gate — unlike `-SkipHostChecks` it leaves the disk/shim gates armed. **The BK preflight also runs `Assert-BuildkitdStepLogEnv`**: it refuses to launch while the buildkitd service env lacks `BUILDKIT_STEP_LOG_MAX_SIZE=-1` (a Stevedore repair once wiped it and the 2 MiB step-log clip buried verdicts for a day — never swallow logs); fix elevated between runs via `Install-NewHost.ps1` or the registry Multi-String + `Restart-Service buildkitd`; `-SkipStepLogGate` bypasses ONLY this gate for one launch when no admin is at hand (the 2 MiB clip then stays active — restore ASAP). Details + the wedge-cascade warning: [`windows-layer-failures.md`](windows-layer-failures.md#hcsshimactivatelayer-0x20-on-an-amd-radeon-host) § "`hcsshim::ActivateLayer 0x20` on an AMD Radeon host".
 
 **Per-stage disk floors are CALIBRATED, not guessed (`Get-StageDiskFloorGb` in `WindowsBuildDriver.Common.psm1`).** Each floor is observed consumption plus runway to stay clear of the ~25 GB band where hcsshim stops failing honestly — revisit them with numbers, not intuition. Two measurements (2026-08-07) back the table:
 

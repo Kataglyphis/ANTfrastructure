@@ -35,7 +35,7 @@ case "${TIER}" in unit | integration | all) ;; *) echo "run-tests: RUN_TESTS_TIE
 # RUN_TESTS_RANGE: space-separated git ranges; only test_impact.py's suites run, and a selector that fails runs every suite.
 declare -A PICKED=()
 if [ -n "${RUN_TESTS_RANGE:-}" ]; then
-  _sel_args=()
+  _sel_args=(--tier "${TIER}")
   read -r -a _ranges <<< "${RUN_TESTS_RANGE}"
   for _r in "${_ranges[@]}"; do _sel_args+=(--range "${_r}"); done
   # shellcheck disable=SC2086 # PREFLIGHT_PYTHON may be a command line
