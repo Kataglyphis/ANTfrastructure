@@ -80,7 +80,7 @@ jobs:
   # Never skipped: a skipped required check counts as passed.
   verdict:
     name: Nightly verdict
-    needs: [changed, linux-x64, docs, windows-x64]
+    needs: [changed, linux-x64, docs, windows-x64, upstream-staleness]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5

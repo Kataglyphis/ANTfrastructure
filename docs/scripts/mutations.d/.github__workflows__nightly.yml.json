@@ -26,8 +26,8 @@
  {
   "id": "release.hub-nightly-verdict-needs-every-lane",
   "target": ".github/workflows/nightly.yml",
-  "find": "    needs: [changed, linux-x64, docs, windows-x64]\n",
-  "replace": "    needs: [changed, linux-x64, docs]\n",
+  "find": "    needs: [changed, linux-x64, docs, windows-x64, upstream-staleness]\n",
+  "replace": "    needs: [changed, linux-x64, docs, upstream-staleness]\n",
   "test": "bash linux/scripts/tests/test-hub-nightly.sh",
   "why": "a lane the verdict does not need can fail while the verdict is green"
  },
