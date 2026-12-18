@@ -56,8 +56,9 @@ OpenCV 5.1.0 retired all three:
 - 6: opencv#29362 defines `MlasHGemmSupported` in the `MLAS_GEMM_ONLY` block of its MLAS trim.
 - 20: opencv#29455 makes `hal_internal.cpp` include C++ `<complex>`, not C `<complex.h>`.
 
-`build-opencv.sh` still writes a `complex.h` shim and prepends it with `-I`, because it also protects
-the third-party C code in the same build
+The `complex.h` shim for 20 is gone too. In C it only passed through, and at 5.1.0 no module
+source includes C `<complex.h>`: LAPACK's `lapack.h` takes C++ `<complex>`. Instead,
+`build-opencv.sh` scans the module trees before a cross configure and stops on such an include
 ([failure](linux-cross-failures.md#opencv-stdcomplex-breaks-on-a-shadowed-complexh)).
 
 ## 13. LiteRT: the pip build script hardcodes what a cross build must override

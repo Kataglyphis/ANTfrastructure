@@ -3,16 +3,11 @@
 # SPDX-License-Identifier: MIT
 # Pins and scripts only; not covered: whether the upstream fixes build on a Windows host, which only a Windows chain run shows.
 
-function script:Get-PinVersion([string]$Key) {
-    $pins = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
-    Assert-True ($pins -match "(?m)^$Key=v?(\d+\.\d+\.\d+)\r?$") "$Key is a plain release"
-    return [version]$Matches[1]
-}
 function script:Read-RepoText([string]$Path) { Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) $Path) }
 
 Describe 'OpenCV builds dnn_superres again' {
     It 'pins an opencv_contrib whose dnn_superres no longer uses ENGINE_CLASSIC (opencv_contrib#4166, 5.1.0) (mutation)' {
-        $pin = Get-PinVersion 'OPENCV_VERSION'
+        $pin = Get-TestVersionPin 'OPENCV_VERSION'
         Assert-True ($pin -ge [version]'5.1.0') "OPENCV_VERSION=$pin predates opencv_contrib#4166: dnn_superres fails to build on ENGINE_CLASSIC"
         Assert-False ((Read-RepoText 'windows\scripts\build\Build-OpencvFromSource.ps1') -match 'BUILD_opencv_dnn_superres=OFF') 'the module stays on; restore the pin instead'
     }
@@ -20,7 +15,7 @@ Describe 'OpenCV builds dnn_superres again' {
 
 Describe 'The dormant LiteRT-LM CMake lane carries no sentencepiece or tokenizers-cpp fix its pins already hold' {
     It 'pins LiteRT-LM 0.20.1 or later, which fetches sentencepiece v0.2.2 and tokenizers-cpp c586c52 (mutation)' {
-        $pin = Get-PinVersion 'LITERT_LM_VERSION'
+        $pin = Get-TestVersionPin 'LITERT_LM_VERSION'
         Assert-True ($pin -ge [version]'0.20.1') "LITERT_LM_VERSION=$pin predates sentencepiece v0.2.2: -fPIC and minloglevel need their edits back"
     }
 

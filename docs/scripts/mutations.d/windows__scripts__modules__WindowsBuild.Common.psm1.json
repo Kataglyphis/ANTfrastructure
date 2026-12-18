@@ -1,0 +1,10 @@
+[
+ {
+  "id": "sccache.obsolete-module-switch-warns",
+  "target": "windows/scripts/modules/WindowsBuild.Common.psm1",
+  "find": "    if ($RequireModuleSafeSccache) { Write-Warning ",
+  "replace": "    if ($false) { Write-Warning ",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.CiCompilerCache.Tests.ps1 -ResultFile logs/test-results/ci-compiler-cache-mutation.json",
+  "why": "a caller still passing the obsolete switch must be told to drop it, in the stream its -WarningVariable reads"
+ }
+]

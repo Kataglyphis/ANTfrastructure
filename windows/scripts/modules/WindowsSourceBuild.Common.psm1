@@ -377,16 +377,8 @@ function Get-SourceCmakeLauncherArgs {
     }
     $sccacheCmd = Get-SourceBuildSccache -RemoteConfigured $remoteCacheConfigured
     if (-not $sccacheCmd) { return @() }
-    $cmakeArgs = @("-DCMAKE_C_COMPILER_LAUNCHER:FILEPATH=$($sccacheCmd.Source)",
-        "-DCMAKE_CXX_COMPILER_LAUNCHER:FILEPATH=$($sccacheCmd.Source)")
-    # The CUDA launcher stays opt-in (mozilla/sccache#2811); C/CXX are unconditional.
-    if ($env:SCCACHE_CUDA_LAUNCHER -eq '1') {
-        $cmakeArgs += "-DCMAKE_CUDA_COMPILER_LAUNCHER:FILEPATH=$($sccacheCmd.Source)"
-        Write-Host "sccache enabled at: $($sccacheCmd.Source) (remote backend, max $env:SCCACHE_MAX_JOBS jobs; C/CXX launchers + CUDA OPT-IN ACTIVE - three-canary bar applies)"
-    } else {
-        Write-Host "sccache enabled at: $($sccacheCmd.Source) (remote backend, max $env:SCCACHE_MAX_JOBS jobs; C/CXX launchers; CUDA stays bare - miscompile verdict 2026-08-10)"
-    }
-    return $cmakeArgs
+    Write-Host "sccache enabled at: $($sccacheCmd.Source) (remote backend, max $env:SCCACHE_MAX_JOBS jobs; C/CXX/CUDA launchers)"
+    return @('C', 'CXX', 'CUDA' | ForEach-Object { "-DCMAKE_$($_)_COMPILER_LAUNCHER:FILEPATH=$($sccacheCmd.Source)" })
 }
 
 function Get-SourceCmakeTargetArgs {
@@ -2399,23 +2391,20 @@ function Get-LlvmSourceTarball {
 }
 
 function Initialize-PythonPlatformTag {
-    # Clang-built CPython misreports win32; the tag follows the host (pip resolves with it), EXT_SUFFIX the target.
+    # The host interpreter's own sysconfig names its platform; on a cross lane EXT_SUFFIX follows the target.
     param(
         [string]$CpythonDir = '',
-        [string]$Arch = '',
-        # The staged OpenCV tree is the target's on a cross lane; -Arch only steers the platform tag.
+        # The staged OpenCV tree is the target's on a cross lane.
         [string]$StagedOpenCvArch = ''
     )
-    if ([string]::IsNullOrWhiteSpace($Arch)) { $Arch = Get-WindowsHostArch }
     if ([string]::IsNullOrWhiteSpace($StagedOpenCvArch)) { $StagedOpenCvArch = Get-WindowsTargetArch }
     if ([string]::IsNullOrWhiteSpace($CpythonDir)) { $CpythonDir = Join-Path $env:TEMP_DIR 'cpython' }
-    $platformName = Get-PythonPlatformName -Arch $Arch
     $openCvArchDir = Get-OpenCvArchDir -Arch $StagedOpenCvArch
     $crossExtTag = if (Test-WindowsCrossTarget) { Get-PythonWheelTag } else { '' }
     $sitePackages = Join-Path $CpythonDir 'Lib\site-packages'
     $shim = Write-PythonDllDirectoryShim -SitePackages $sitePackages -OpenCvArchDir $openCvArchDir `
-        -PlatformName $platformName -CrossExtTag $crossExtTag -WrittenBy 'Initialize-PythonPlatformTag (HOST build interpreter)'
-    Write-Host "Wrote python platform-tag ($platformName) + dll-directory shim: $shim"
+        -CrossExtTag $crossExtTag -WrittenBy 'Initialize-PythonPlatformTag (HOST build interpreter)'
+    Write-Host "Wrote python EXT_SUFFIX ($(if ($crossExtTag) { $crossExtTag } else { 'native' })) + dll-directory shim: $shim"
     return $shim
 }
 
@@ -2429,8 +2418,6 @@ function Initialize-PythonPlatformTag {
     Directory that receives sitecustomize.py (created if missing).
 .PARAMETER OpenCvArchDir
     The opencv5\<arch>\vc18\bin directory the bundle staged.
-.PARAMETER PlatformName
-    When set, patches sysconfig.get_platform() from 'win32' to this value (host interpreter only).
 .PARAMETER CrossExtTag
     When set, pins sysconfig EXT_SUFFIX to this wheel tag (host interpreter on a cross lane only).
 #>
@@ -2453,7 +2440,6 @@ function Write-PythonDllDirectoryShim {
     param(
         [Parameter(Mandatory)][string]$SitePackages,
         [Parameter(Mandatory)][string]$OpenCvArchDir,
-        [string]$PlatformName = '',
         [string]$CrossExtTag = '',
         [string]$WrittenBy = 'WindowsSourceBuild.Common.psm1'
     )
@@ -2462,24 +2448,17 @@ function Write-PythonDllDirectoryShim {
     $homes = @(Get-PythonDllHome -OpenCvArchDir $OpenCvArchDir | ForEach-Object { "        r'$_'," }) -join [Environment]::NewLine
     Set-Content -Path $shim -Encoding ASCII -Value @"
 # Written by $WrittenBy.
-# 1) HOST build interpreter only (empty name = nothing happens): clang-built
-#    CPython lacks the "64 bit (AMD64)" marker in sys.version, so
-#    sysconfig.get_platform() misreports win32 -> pip resolves 32-bit wheels and
-#    locally-built wheels get mis-tagged.
-# 2) Python 3.8+ ignores PATH when resolving extension-module dependencies;
+# 1) Python 3.8+ ignores PATH when resolving extension-module dependencies;
 #    register this bundle's native DLL homes (CUDA 13 keeps its runtime libs in
 #    bin\x64, cuDNN 9 likewise) so cv2/onnxruntime/av/tvm pyds import cleanly.
 import os
 import sys
 import sysconfig
-_platform_name = '$PlatformName'
-if _platform_name and sysconfig.get_platform() == 'win32' and sys.maxsize > 2**32:
-    sysconfig.get_platform = lambda: _platform_name
-# 3) HOST cross build only (empty tag = nothing happens): extension modules
+# 2) HOST cross build only (empty tag = nothing happens): extension modules
 #    BUILT by this interpreter are for the TARGET interpreter, and setuptools /
 #    OpenCV / pybind11 take the .pyd filename tag from this interpreter's
 #    EXT_SUFFIX. Pin it to the target so the module is named for the machine
-#    that will import it. get_platform() above stays HOST on purpose: pip
+#    that will import it. get_platform() stays HOST on purpose: pip
 #    resolves downloads with it. Importing this interpreter's OWN extensions is
 #    unaffected (the import system reads the C-level suffix list, not
 #    sysconfig). sysconfig.get_config_vars() returns the live cache, so
@@ -2589,7 +2568,6 @@ function Initialize-ToolchainPythonEnvironment {
     )
     Enter-VsDevCmdEnvironment -Arch $Arch -HostArch $HostArch
     Copy-CpythonPyConfigHeader
-    # -Arch is not forwarded: the platform-tag shim configures the host interpreter.
     Initialize-PythonPlatformTag | Out-Null
     return Get-SourceBuildPython
 }

@@ -462,5 +462,21 @@
   "replace": "    $sha1 = $entry.Sha1; $null = {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.OrtKleidiai.Tests.ps1 -ResultFile logs/code-quality/ort-kleidiai-fetch-mutation.json",
   "why": "a KleidiAI tarball that is not ORT's pinned one would be built and probed unchecked"
+ },
+ {
+  "id": "sccache.cuda-launcher-unconditional",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "    return @('C', 'CXX', 'CUDA' | ForEach-Object",
+  "replace": "    if ($env:SCCACHE_CUDA_LAUNCHER -ne '1') { return @('C', 'CXX' | ForEach-Object { \"-DCMAKE_$($_)_COMPILER_LAUNCHER:FILEPATH=$($sccacheCmd.Source)\" }) }\n    return @('C', 'CXX', 'CUDA' | ForEach-Object",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.CompileCacheRouting.Tests.ps1 -ResultFile logs/test-results/compile-cache-routing-mutation.json",
+  "why": "sccache 0.18.0 fixed the nvcc quote collapse (#2811), so nvcc is wrapped like C and C++, with no opt-in to forget"
+ },
+ {
+  "id": "python.get-platform-shim-stays-gone",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "import sysconfig\n# 2) HOST cross build only",
+  "replace": "import sysconfig\nsysconfig.get_platform = lambda: 'win-amd64'\n# 2) HOST cross build only",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.PythonPlatformShim.Tests.ps1 -ResultFile logs/test-results/python-platform-shim-mutation.json",
+  "why": "a patched get_platform() hides a CPython that misnames its platform from the smoke, which now checks the native name"
  }
 ]

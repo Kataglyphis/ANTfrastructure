@@ -100,7 +100,7 @@ The project pages' Verification tables use these verdicts.
 | 62 | FFmpeg | riscv64 RVV needs `-z notext` | `build-ffmpeg.sh` | unchecked | B | capture, report |
 | 63 | FFmpeg | bare `require` for ORT and TensorFlow | `ffmpeg-dnn-backends.sh` | open | B | optional patch |
 | 64 | libvpl | `CXX_LIB` never set | `build-libvpl.sh` | #197 open | A | add a repro or PR |
-| 20 | OpenCV | `<complex.h>` in `hal_internal.cpp` | shim | fixed in 5.1.0 | ✔ | keep the shim for C code |
+| 20 | OpenCV | `<complex.h>` in `hal_internal.cpp` | removed | fixed in 5.1.0 | ✔ | none |
 | 65 | OpenCV | dnn downloads ORT despite `OFF` | `opencv-ort.sh` | #31339 merged, not in 5.1.0 | ✔ | drop after 5.2.0 |
 | 66 | OpenCV | DML header enables DML on Linux | `opencv-ort.sh` | open | A | PR gating on WIN32 |
 | 67 | OpenCV | vendored libpng RVV probe fails | external libpng | unchecked | B | capture, file |
@@ -157,7 +157,7 @@ The project pages' Verification tables use these verdicts.
 | 112 | MIGraphX | explicit zero pad before MaxPool | `001` | #5537 merged, not in rocm-10.2 | ✔ | drop after the ROCm bump |
 | 113 | MIGraphX | discovery ignores the pinned Python | `002` | — | C | keep |
 
-Entries 2, 6, 23, 24 and 25 are retired with their patches; the detail pages keep their history.
+Entries 2, 6, 20, 23, 24 and 25 are retired with their patches. The detail pages keep their history.
 
 ## What to send first
 

@@ -1961,10 +1961,9 @@ caller grants. A caller that sets `compiler-cache-key` therefore runs
 `compiler-cache-prune` from a later job that grants `actions: write` (OxidANT's
 `windows-x64.yml`).
 
-A clang-cl C++20 module build passes `-RequireModuleSafeSccache`: sccache 0.18.0 and older
-serve stale objects for module importers (mozilla/sccache#2876), so `Test-SccacheModuleSafe`
-lets the cache in only on the hub's build (`0.18.0+<rev>.<patches>`) or 0.19.0 on, and the run
-otherwise neither uses nor fills it.
+sccache 0.18.0 and older serve stale clang-cl module importers (mozilla/sccache#2876). The pin
+carries the fix, so `Build.CiCompilerCache.Tests.ps1` holds it at 0.19.0 or later instead of a
+gate; `-RequireModuleSafeSccache` only warns. A runner's own older sccache is not covered.
 
 **A cap below the working set is worse than no cache.** BeschleunigerBallett's release and
 profile caches filled their first caps (489/500 MB, 981/1000 MB): sccache evicted entries during

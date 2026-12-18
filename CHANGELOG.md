@@ -24,6 +24,15 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-17 — Four workarounds whose upstream fix is in our pins are removed; the sccache stall watchdog stays
+
+- **sccache nvcc opt-in (W-SCC-02).** `Get-SourceCmakeLauncherArgs` passes the CUDA launcher with C and C++ to every configure; `SCCACHE_CUDA_LAUNCHER`, `OPENCV_CUDA_LAUNCHER` and `GENAI_CUDA_LAUNCHER` are gone from `Dockerfile.media-builder`, with their mappings and the deadlock probe's build arg. mozilla/sccache#2811 ships in 0.18.0; the pin is 0.21.0.
+- **sccache C++20 module gate (W-SCC-03).** `Test-SccacheModuleSafe` and the cache refusal in `Restore-CiCompilerCache` are gone. mozilla/sccache#2876 (merge `1bd7432`) is an ancestor of `v0.19.0` and `v0.21.0`, checked with `gh api .../compare`. `-RequireModuleSafeSccache` stays as an obsolete switch that warns, because OmniAccelerANT's `Build-Windows.ps1` passes it.
+- **OpenCV `complex.h` shim (L20).** At the 5.1.0 tag, no file under `modules/` in opencv or opencv_contrib includes `<complex.h>`; 5.0.0's `hal_internal.cpp` did at line 50. `build-opencv.sh` now scans both module trees before a cross configure and dies on such an include.
+- **CPython `get_platform()` patch (W-PY-02).** At v3.15.2, `PC/pyconfig.h` gives clang the `64 bit (AMD64)` and `64 bit (ARM64)` markers, and `sysconfig.get_platform()` returns `_sysconfig.get_platform()`, compiled from `_M_X64` or `_M_ARM64`. The shim keeps its DLL directories and the cross `EXT_SUFFIX` pin; `Test-Container.ps1`'s platform assertion now checks the native name.
+- **Kept: the stall watchdog (W-SCC-04).** #2808 was closed as a broken BuildKit cache mount, not fixed in sccache, and 0.21.0's stall fix (#3047) is rustc's jobserver tokens. Nothing upstream shows the cause gone.
+- Guards: `Build.CiCompilerCache.Tests.ps1` fails below sccache 0.19.0; `SourceBuild.CompileCacheRouting.Tests.ps1` refuses a CUDA launcher switch; the new `SourceBuild.PythonPlatformShim.Tests.ps1` refuses a `get_platform()` patch; `test-opencv-riscv64-seams.sh` covers the `<complex.h>` scan. Six new mutation recipes; the Dockerfile recipes lose the removed lines. Not covered: a consumer runner with its own older sccache, and an include of `<complex.h>` reached through a system header.
+
 ## 2026-12-17 — Windows builds keep the RDNA4 GPU enabled; the log clip never deadlocked
 
 - AMD driver 26.11.2 fixed docker/for-win#14977, and the issue is closed. On a Windows 11 build 26300 host with Adrenalin 26.20.29.02 (driver package 32.0.32029.2010) and an enabled RX 9070 XT, `docker run --rm --isolation process` on the `:winamd64` image passed 3 of 3, and a BuildKit RUN step through `buildctl` passed 3 of 3, with no `ActivateLayer 0x20`.

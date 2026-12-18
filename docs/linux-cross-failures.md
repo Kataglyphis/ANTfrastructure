@@ -797,25 +797,28 @@ Reproduced in three lines — `#include <complex>`, `#include <complex.h>`, then
 one `std::complex<float>` — and it fails on every target compiler once the flag
 is present, so this is not architecture-specific in nature.
 
-**The fix.** `build-opencv.sh` writes a two-branch `complex.h` shim next to the
-source tree and prepends it with `-I`. GCC searches every `-I` before every
-`-isystem`, so the shim wins regardless of what CMake appends — the same
-precedence trick the file already uses to pin our FFmpeg prefix. The shim
-restores libstdc++'s behaviour in C++ and is a transparent pass-through in C,
-which matters because the same flag string is handed to both `CMAKE_C_FLAGS` and
-`CMAKE_CXX_FLAGS` (OpenCV compiles C third-party code such as openjp2 that
-legitimately wants the `complex` macro).
+**The fix.** OpenCV 5.1.0 removed the include (opencv#29455, entry 20 on
+[upstreamable-patches.md](upstreamable-patches.md)), so the `-I` shim that once
+restored libstdc++'s `#undef` is gone. The shadowed lookup itself is not: nothing
+in `hal_internal.cpp` reaches `<complex.h>` any more, and LAPACK's `lapack.h`
+takes C++ `<complex>` unless `HAVE_LAPACK_CONFIG_H` is set.
 
-**Why it surfaced only now.** It is not a regression. The previous run never
+**The guard.** Before a cross configure, `_opencv_assert_no_cxx_complex_h` in
+`build-opencv.sh` scans `modules/` and `opencv_contrib/modules/` for an
+`#include <complex.h>` in a `.cpp`, `.cc`, `.hpp` or `.h` file and stops the
+build on one. `test-opencv-riscv64-seams.sh` proves it. It does not see an
+include in `3rdparty/` (C code, which wants the macro), an include reached
+through a system header such as a `lapacke_config.h` built with
+`HAVE_LAPACK_CONFIG_H`, or a native build.
+
+**Why it surfaced only then.** It was not a regression. The run before never
 compiled this file: libcamera failed earlier on an unrelated link error, and
-BuildKit builds those stages in parallel, so the whole lane died first. Fixing
-libcamera let the build get far enough to reach a defect that was always there.
+BuildKit builds those stages in parallel, so the whole lane died first.
 
 **Still open:** *which* CMake package contributes `-isystem /usr/include` on
 riscv64 and not on the other lanes. `ZLIB_INCLUDE_DIR=/usr/include` is passed on
 every cross arch and all three resolve zlib identically, so that alone does not
-explain it. The shim makes the build immune either way; the injector is worth
-finding so the flag can be removed at the source.
+explain it. Finding the injector would remove the flag at the source.
 
 ### A smoke that never passed and always excused itself
 

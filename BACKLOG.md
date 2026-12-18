@@ -2899,7 +2899,7 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
 
       Not sccache, but cached: LiteRT-LM and the LiteRT wheel use Bazel's own remote cache (WebDAV only, no S3 level).
       In source 2026-12-07, proven by `SourceBuild.CompileCacheRouting.Tests.ps1` and its mutations, not yet by a chain:
-      GenAI's `.cu` files (`GENAI_CUDA_LAUNCHER`), llguidance's cargo (`RUSTC_WRAPPER`; its own cdylib stays uncached),
+      GenAI's `.cu` files (the CUDA launcher every configure gets), llguidance's cargo (`RUSTC_WRAPPER`; its own cdylib stays uncached),
       dav1d and x264 (the meson shim), PyAV and its twin (a `cl.exe` shim under `DISTUTILS_USE_SDK`), apache-tvm-ffi and
       its twin (Ninja plus the launchers), and the arm64 Vulkan validation layers' session, counters and drain. HailoRT
       and the OpenCV GStreamer plugin already start, report and drain in source. The next Windows chain must show each
