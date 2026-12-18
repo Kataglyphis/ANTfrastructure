@@ -96,7 +96,8 @@ RVV kernel faults on its first scale load. The patch gives the shared path PrePa
 
 ## 99 to 103. ONNX Runtime build workarounds
 
-- 99. `06-packaging/normalize-ort-run-paths.sh` strips empty `RUNPATH` entries from the ORT libraries.
+- 99. `06-packaging/normalize-ort-run-paths.sh` strips empty `RUNPATH` entries from the ORT plugins; the core's
+  go at build time ([final run path](ort-run-paths.md#the-core-leaves-the-build-with-its-final-run-path)).
   The official wheel has none, so the cause is ours: find the entry in our linker flags.
 - 100. `linux/scripts/patches/onnxruntime/002-cuda-dynamic-sparse-attention-cstdint.patch` includes
   `<cstdint>` in `contrib_ops/cuda/bert/dynamic_sparse_attention_impl.h`, which names `uint32_t`. GCC

@@ -1,0 +1,18 @@
+[
+ {
+  "id": "qairt.no-sdk-qualcomm-left-on",
+  "target": "linux/scripts/03-media/build/litert/android/litert-qairt-guard.sh",
+  "find": "    if [ \"${keep_qualcomm}\" != 1 ]; then\n",
+  "replace": "    if [ \"${keep_qualcomm}\" = 1 ]; then\n",
+  "test": "bash linux/scripts/tests/test-litert-qairt-guard.sh",
+  "why": "with no staged SDK, v2.5.0's default-on Qualcomm downloads QAIRT unhashed"
+ },
+ {
+  "id": "qairt.mediatek-left-on",
+  "target": "linux/scripts/03-media/build/litert/android/litert-qairt-guard.sh",
+  "find": "    litert_vendor_off \"${out}\" \"${vendors}\" LITERT_ENABLE_MEDIATEK",
+  "replace": "    : litert_vendor_off \"${out}\" \"${vendors}\" LITERT_ENABLE_MEDIATEK",
+  "test": "bash linux/scripts/tests/test-litert-qairt-guard.sh",
+  "why": "v2.5.0's default-on MediaTek fetches NeuroPilot from S3 unhashed"
+ }
+]

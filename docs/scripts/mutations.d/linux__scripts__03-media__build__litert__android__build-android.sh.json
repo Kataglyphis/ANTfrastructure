@@ -2,9 +2,17 @@
  {
   "id": "qairt.android-guard-unreachable",
   "target": "linux/scripts/03-media/build/litert/android/build-android.sh",
-  "find": "_litert_disable_qairt_header_download \"${PWD}\"",
+  "find": "litert_vendor_fetch_args vendor_fetch_args \"${PWD}\" 0 || exit 1",
   "replace": ": # guard call removed",
   "test": "bash linux/scripts/tests/test-litert-qairt-guard.sh",
-  "why": "the android lane clones its own tree, so the cross lane's patch cannot cover it -- YA"
+  "why": "the android lane clones its own tree, so the cross lane's switches cannot cover it -- YA"
+ },
+ {
+  "id": "qairt.android-switches-dropped",
+  "target": "linux/scripts/03-media/build/litert/android/build-android.sh",
+  "find": "    \"${vendor_fetch_args[@]}\" \\\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-litert-qairt-guard.sh",
+  "why": "the switches would be computed but never reach cmake, so v2.5.0's default-on Qualcomm and MediaTek fetch unhashed SDKs"
  }
 ]

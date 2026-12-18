@@ -38,6 +38,22 @@
   and `test-runtime-wheels-context.sh` run the real pin function. Eight new mutation recipes;
   `wheels-source.nopush-published-ref` now guards the pinned export ref.
 
+## 2026-12-18 — The ORT core leaves the media build with its final run path (CON307)
+
+- The amd64 chain on 0bdd398 went red in the runtime smoke. The packaging pass dropped the trailing empty entry
+  of the core's `$ORIGIN:<build dir>/dnnl/install/lib:` run path, one byte, after the WebGPU receipt and the
+  genai, openvino-ep, opencv, gstreamer and ffmpeg `ort-provenance` stamps had hashed it.
+- Root cause: the 2026-12-16 oneDNN `$ORIGIN` rewrite split readelf's row with `read`, but the ORT build's
+  `lib/common.sh` sets `IFS` to newline and tab. The value came out empty, the rewrite skipped every library
+  without a word, and its fixture test sourced the helper alone under the default `IFS`.
+- By owner decision ("fix at build time"), `finalize_onnx_native_output` now sets every run path in the output's
+  `lib/` before strip, proof and stamps: oneDNN's build dir becomes `$ORIGIN`, and empty and repeated entries go.
+  The repacked DNNL wheel's `capi/` gets the same step. `assert_onnx_final_run_paths` fails the build on an empty
+  entry or a build-tree path that is left.
+- `normalize-ort-run-paths.sh` stays as the safety net for the plugins and refuses a dirty library beside a chain
+  core instead of rewriting it. `test-onnx-dnnl-runtime.sh` reproduces the miss on the `build_native_cpu` layout
+  under the build's `IFS`; the new and retargeted mutation recipes bite. The rules: `docs/ort-run-paths.md`.
+
 ## 2026-12-18 — Flutter extracts its artifacts without restoring owners in the package stage
 
 - The amd64 chain went red in the package stage: Flutter, running as root, failed to extract
@@ -68,6 +84,16 @@
 - Facts the pass proved wrong are corrected: BuildKit's 2 MiB log clip drops bytes and never blocks (W-BK-01); cargokit's `build_pod.sh` was a lint finding, not a build break (4d); the arm64 `vcruntime140_1.dll` is ARM64EC by Microsoft's intent, and CPython closed #109669 as not planned; the LSM boot hang is already filed as Windows-Containers#647; the libstdc++ `-nostdinc++` patch is already on `gcc-patches@`, so the step is a reply; TVM's FindLLVM moved to apache/tvm-tirx with the defect intact; entries 90 to 94 belong to NVIDIA/DeepStream; ORT's empty `RUNPATH` (99) and missing CMake package (103) are ours; entry 26 belongs in sccache's nvcc argument table; cerbero's pkg-config fallback works, so that report is withdrawn (19).
 - The pages now say how each upstream takes contributions where it matters: Hailo only on its forum, onnxruntime-ep-amdgpu as issues with the patch (pull requests are for collaborators), IREE with a DCO sign-off, and LiteRT's maintainers do not support CMake pip builds.
 - Not changed: no build script or patch; nothing was filed upstream. `windows-failures.md`, `windows-host-setup.md` and `windows-diagnostic-probes.md` still describe an observed log-clip deadlock, which the pass's code reading contradicts; that needs a re-test, not an edit.
+
+## 2026-12-17 — LiteRT v2.5.0 on both lanes, with its vendor switches in place of our patches
+
+- `LITERT_VERSION` moves from v2.3.0 to v2.5.0, with the Windows source commit, the cp314 wheel URL and its two sha256 pins. Every vendor edit was re-derived against the v2.5.0 tree.
+- The vendor SDK downloads (QAIRT, NeuroPilot, LiteCore) now sit behind upstream's `LITERT_ENABLE_<VENDOR>` switches. Both lanes pass them off instead of rewriting `if()` lines or staging stub header dirs, and `litert_vendor_off` fails the stage when a switch no longer gates its download. Android now also keeps NeuroPilot's unhashed S3 fetch off.
+- `LITERT_SAMSUNG_DISPATCH=0` passes `LITERT_ENABLE_SAMSUNG=OFF` and patches nothing; the cross lane passes the same switch in place of the stubbed Samsung directory.
+- The Linux lane builds `vendors/` only with a staged QAIRT, so amd64 and riscv64 no longer build the Google Tensor and Arm dispatch libraries; nothing shipped or gated them.
+- The Eigen mirror regex takes v2.5.0's hashed TensorFlow-mirror URL as well as GitLab's.
+- Windows: patch `004` declares the `x64_windows-clang-cl` platform, since `@org_tensorflow` is now a shim. Patch `001` (OpenVINO) and the absl, highwayhash and snappy rewrites are dropped as fixed upstream or no longer fetched. The injected `tensorflowlite_c` adds `c_api_create.cc`, and `Assert-LitertCapiSourceParity` fails on a C API source upstream adds later.
+- LiteRT-LM stays at 0.20.1: its Bazel lane pins its own LiteRT commit and never reads `LITERT_VERSION`.
 
 ## 2026-12-17 — The consumer upstream inventory is tracked, and MIGraphX's zero-pad fix is merged
 
