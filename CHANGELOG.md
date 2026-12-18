@@ -29,6 +29,19 @@
 - One transient S3 write failure stopped a Windows chain in media-merge on 2026-12-18. `Get-SccacheS3FailedPath` took every `service=s3` log line, read misses included, and named 4,403 objects instead of 1. It now takes only lines with `written=`, as the Linux lane's `write … failed` filter does.
 - Every re-upload failed before it left the host: `Invoke-WebRequest` rejects the SigV4 `Authorization` value for its commas. The PUT now passes `-SkipHeaderValidation`. `SourceBuild.SccacheS3Check.Tests.ps1` covers both, with two mutants.
 
+## 2026-12-18 — The chain autopilot builds one pinned commit while develop moves on
+
+- `chain-autopilot.sh run --sha <full-sha> [--arches …]` builds that commit for each arch instead of develop's tip, skips an arch already attempted or published there, lets the last publish try the index through every gate, and ends once every arch is published. The pin must be 40 hex and reachable from `origin/develop` ([pinned run](docs/chain-autopilot-pin.md)).
+- New guard: neither the pinned run, the hand-off to a publish unit nor the publish pushes a commit older than one the published `:latest` ships, read from its children's revision labels. An unreadable index or an unorderable revision is refused. The manifest lane had no such check.
+- 12 new `test-chain-autopilot.sh` cases against a real throwaway git remote and stubbed builds and registry, and 16 mutants (`cross-build.autopilot-pin-*`, `-behind-index-*`, `-index-*`, `-published-pair-skipped`, `handoff.reuse-published-index-absent`).
+- `lib-runtime-reuse.sh`'s `runtime_published_index` now owns the registry read, 404 included, that `runtime_published_arches` and the autopilot share.
+
+## 2026-12-18 — A `--no-push` wrapper extracts its wheels through the android tag
+
+- The a16ee54 amd64 `--no-push` chain failed its wrapper build after 3 s with `failed to resolve image: <repo>@sha256:49e10d00…: not found`, after its package build had copied the same digest from the layout. `runtime_android_store_ref` tried the pin first; `nerdctl image inspect` finds a `<repo>@sha256` by digest, so it passed, and `nerdctl create` in `runtime_wheels_context_dir` then tried to pull the unpushed ref.
+- `runtime_android_store_ref` now names only the android tag, after checking that its digest equals the pin, and fails naming both digests otherwise. The pin stays in the parent-digest label ([failure](docs/linux-cross-failures.md#a-no-push-wrapper-build-resolves-its-android-pin-in-the-registry)).
+- The fake nerdctl of the runtime-wheels suites now behaves like containerd: inspect matches by digest, create refuses `<repo>@sha256`. `test-no-push-android-pin.sh` runs the real extraction under the lane; mutants `wheels-source.no-push-store-ref-digest` and `wheels-source.no-push-store-ref-local-name`. Proved against the chain's local `cross-android-amd64`: create on the pin fails as in the log, the tag path exports 11 wheels and 7 free-threaded twins.
+
 ## 2026-12-18 — The delegated reclaim retires unused `diag-*` images
 
 - `ReclaimBuildStorage`'s leftovers step now also selects `local/kataglyphis:diag-*` images that no kept container uses, so canary and probe images go without an elevated `Clear-DiskSpace.ps1`. Lookalike tags in other repositories stay. `Stevedore.Delegation.Policy.Tests.ps1` covers it with six mutants.
