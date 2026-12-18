@@ -26,6 +26,31 @@ Describe 'Delegated Stevedore retention' {
         Assert-Equal 1 $plan.Images.Count 'an empty step image must not protect or select an image'
     }
 
+    It 'retires unused diag- images as leftovers and keeps lookalikes and images a kept container runs' {
+        $diagRetirement = {
+            # Selected, selected, held by a kept container, then four lookalikes: another prefix, registry, repo, and a bare stem.
+            $tags = 'docker.io/local/kataglyphis:diag-canary-onnx', 'local/kataglyphis:diag-probe-build-copy', 'local/kataglyphis:diag-held',
+                'local/kataglyphis:bk-windows-diag-x', 'ghcr.io/kataglyphis/kataglyphis_beschleuniger:diag-x', 'local/other:diag-x', 'local/kataglyphis:diag-'
+            $snapshot = New-DelegationFixtureEmptySnapshot 170GB
+            $snapshot.Images = @(for ($i = 0; $i -lt $tags.Count; $i++) { New-DelegationFixtureImage $tags[$i] ([string]'abcdef1'[$i]) })
+            $snapshot.Containers = @([pscustomobject]@{ Id = 'kept'; Image = 'sha256:' + ('c' * 64); Status = 'exited'; Running = $false; Disposable = $false; Kind = '' })
+            $leftovers = Get-MutDelegatedRetirementPlan $snapshot -Step leftovers
+            Assert-Equal 'docker.io/local/kataglyphis:diag-canary-onnx|local/kataglyphis:diag-probe-build-copy' (($leftovers.Images | ForEach-Object Tag) -join '|') 'only unused diag- tags of the local repo retire'
+            Assert-Equal 0 (Get-MutDelegatedRetirementPlan $snapshot -Step intermediates).Images.Count 'diag- images are leftovers, not media branches'
+            Assert-Equal 0 (Get-MutDelegatedRetirementPlan $snapshot -Step cache).Images.Count 'the cache step removes no image'
+            Assert-Equal 2 (Get-MutDelegatedRetirementPlan $snapshot).Images.Count 'the whole plan carries the diag- images'
+        }
+        $policy = 'windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1'
+        Invoke-TestFunctionMutations -Body $diagRetirement -FunctionName 'Get-DelegatedRetirementPlan' -ScriptPath $policy -IncludeControl -Case @(
+            @{ Find = "'leftovers' { `$diagImages }"; Replace = "'leftovers' { @() }"; Expected = 'only unused diag- tags' }
+            @{ Find = "'intermediates' { `$branchImages }"; Replace = "'intermediates' { @(`$branchImages) + @(`$diagImages) }"; Expected = 'not media branches' }
+            @{ Find = '-and $_.Config -cnotin $inUse -and $_.Manifest -cnotin $inUse'; Replace = ''; Expected = 'only unused diag- tags' }
+            @{ Find = ':diag-[a-z0-9][a-z0-9._-]*$'; Replace = ':diag-'; Expected = 'only unused diag- tags' }
+            @{ Find = "'^(?:docker.io/)?local/kataglyphis:diag-"; Replace = "'diag-"; Expected = 'only unused diag- tags' }
+            @{ Find = "'' { @(`$branchImages) + @(`$diagImages) }"; Replace = "'' { `$branchImages }"; Expected = 'carries the diag- images' }
+        )
+    }
+
     It 'pairs a branch tag carrying both a lane and an arch only with its own merged image' {
         $exercise = {
             $snapshot = New-DelegationFixtureSnapshot
@@ -101,7 +126,7 @@ Describe 'Delegated Stevedore retention' {
             $snapshot.UnusedPrivateRegularBytes = 0
             Assert-Match 'No unused private regular cache' (Get-MutDelegatedStepSkipReason $plans.cache $snapshot)
             $empty = New-DelegationFixtureEmptySnapshot 50GB
-            Assert-Match 'No stopped build-step' (Get-MutDelegatedStepSkipReason (Get-DelegatedStepPlan -Step leftovers -Snapshot $empty) $empty)
+            Assert-Match 'No diag- image, no stopped build-step' (Get-MutDelegatedStepSkipReason (Get-DelegatedStepPlan -Step leftovers -Snapshot $empty) $empty)
             Assert-Match 'No media-branch image' (Get-MutDelegatedStepSkipReason (Get-DelegatedStepPlan -Step intermediates -Snapshot $empty) $empty)
             $huskOnly = New-DelegationFixtureEmptySnapshot 170GB -Husks (New-HostHuskRecord 'C:\ProgramData\Docker.bak-20200101-000000')
             $huskPlan = Get-DelegatedStepPlan -Step leftovers -Snapshot $huskOnly
@@ -109,14 +134,18 @@ Describe 'Delegated Stevedore retention' {
                 $huskOnly.FreeBytes = $free
                 Assert-Equal '' (Get-MutDelegatedStepSkipReason $huskPlan $huskOnly) 'an eligible husk alone is a leftover'
             }
+            $diagOnly = New-DelegationFixtureEmptySnapshot 170GB
+            $diagOnly.Images = @(New-DelegationFixtureImage 'local/kataglyphis:diag-canary-onnx' 'd')
+            Assert-Equal '' (Get-MutDelegatedStepSkipReason (Get-DelegatedStepPlan -Step leftovers -Snapshot $diagOnly) $diagOnly) 'a diag- image alone is a leftover'
         }
         $cases = @(
             New-DelegationFixtureMutation "if (`$Plan.Step -ceq 'intermediates' -and `$Snapshot.FreeBytes -ge `$TargetBytes)" 'if ($false)' 'target already met'
             New-DelegationFixtureMutation "`$Plan.Step -ceq 'intermediates' -and `$Snapshot.FreeBytes" '$Snapshot.FreeBytes' 'idle cache goes even above the target'
             New-DelegationFixtureMutation 'if ($Plan.RegularCache -and $Snapshot.UnusedPrivateRegularBytes -le 0)' 'if ($false)' 'No unused private regular cache'
             New-DelegationFixtureMutation "if (`$Plan.Step -ceq 'intermediates' -and -not `$Plan.Images.Count)" 'if ($false)' 'No media-branch image'
-            New-DelegationFixtureMutation 'if ($Plan.Containers.Count -or $Plan.Husks.Count) { return '''' }' '' 'leftovers go even above the target'
+            New-DelegationFixtureMutation 'if ($Plan.Images.Count -or $Plan.Containers.Count -or $Plan.Husks.Count) { return '''' }' '' 'leftovers go even above the target'
             New-DelegationFixtureMutation '$Plan.Containers.Count -or $Plan.Husks.Count' '$Plan.Containers.Count' 'an eligible husk alone is a leftover'
+            New-DelegationFixtureMutation '$Plan.Images.Count -or $Plan.Containers.Count' '$Plan.Containers.Count' 'a diag- image alone is a leftover'
         )
         Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1' -FunctionName 'Get-DelegatedStepSkipReason', 'Get-DelegatedFreeTargetGB' `
             -Case $cases -IncludeControl -Body $exercise
