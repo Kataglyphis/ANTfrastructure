@@ -61,16 +61,16 @@ CPU and conflict cases; a poisoned-image environment replay guards that isolatio
 `probe-rust-child-under-dart.sh NEW_OUTPUT` compiles a Rust FFI fixture with the canonical
 native supervisor and runs it in a real Dart VM with an active child. Default mode requires
 all64 worker statuses, observed external supervisor reaping and correct raw failure, signal,
-timeout and exec-error controls. It retains compiler/VM versions, JSON results and C compiler
-cache statistics through `lib/isolated-helper-compile.sh` and `capture-sccache-command.sh`.
-The same builder compiles the canonical HIP executable and fake runtime with ASan; nine
-native-worker checks require normal teardown, including exit86 and an exact17-byte LSan
-negative control. These checks execute while the bounded Dart child is live. The wrapper also
-requires the real report: `--teardown-negative-control` uses a compiled early-exit86 fixture
-which passes raw status checks but fails without sanitizer teardown. Its report-gate mutation
-is caught against a green baseline. The local engine default seccomp profile passes this
-actual probe; generic isolated-preflight security settings stay unchanged. Earlier opted-out
-container proofs retain their own scope. The C supervisor is not sanitizer-instrumented.
+timeout and exec-error controls. Only the timeout control has a 100 ms limit; the exit and
+signal controls sleep 200 ms under 5 s. It retains compiler/VM versions, JSON results and C
+compiler cache statistics through `lib/isolated-helper-compile.sh` and
+`capture-sccache-command.sh`. The same builder compiles the canonical HIP executable and fake
+runtime with ASan; nine native-worker checks require normal teardown, including exit86 and an
+exact17-byte LSan negative control. The wrapper also requires the real report:
+`--teardown-negative-control` uses a compiled early-exit86 fixture which passes raw status
+checks but fails without sanitizer teardown. The local engine default seccomp profile passes
+this actual probe; generic isolated-preflight security settings stay unchanged.
+The C supervisor is not sanitizer-instrumented.
 The measured cache covers local C/C++ objects, not Rust or S3.
 
 Both Linux source-CI jobs use `.github/actions/native-worker-test-tools`, which caches the

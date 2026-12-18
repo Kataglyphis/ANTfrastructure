@@ -38,8 +38,8 @@ aarch64 and a riscv64 Canadian cross.
 ```
 
 Rebase onto GCC trunk first and confirm `src/c++23/Makefile.am` still lacks the flag. Change
-`Makefile.am` and regenerate `Makefile.in`; do not send our `sed` on the generated file. Send it to
-`gcc-patches@`, citing both bugs.
+`Makefile.am` and regenerate `Makefile.in`; do not send our `sed` on the generated file. The same
+patch is already on `gcc-patches@` with no replies: reply there with our numbers, not a second patch.
 
 ## 21. slang: riscv64 pointer size and byte order (fixed upstream)
 
@@ -100,7 +100,8 @@ when the user has not, and without `FORCE`.
   `/lib/libvulkan.so` when the variable is unset. `find_package(Vulkan)` is the fix.
 - 42. A plain slang install does not copy the `.slang` modules, so we build
   `copy-gfx-slang-modules` too. slang#15161 fixed a related regression; re-check after the bump.
-- 43. `./vulkansdk` runs `apt-get install` without `-y`; we write an apt `assume-yes` file.
+- 43. `./vulkansdk` runs `apt-get install` without `-y`; we write an apt `assume-yes` file. The
+  prompt is intended, so the cause is ours: pass `--skip-deps` instead.
 
 ## 44. slang: `Invariant` on `Position`
 
@@ -114,7 +115,7 @@ release does not carry it yet. Drop the pass when consumers can use the attribut
 runs the target's `llvm-config` in a cross build when `LLVM_LIBS` is empty, so we link the imported
 `LLVM` target. An installed LLVM package maps `all` to nothing, so we pick the static targets. The
 version script keeps `llvm::` symbols local, because inline LLVM members escaped `--exclude-libs` and
-crashed under Torch-ROCm. TVM's `main` deleted FindLLVM, so these matter only on the 0.27 line.
+crashed under Torch-ROCm. FindLLVM moved to apache/tvm-tirx with the defect intact, so a fix goes there.
 `tvm-llvm-compat.sh` (46) prefers GCC's `cxxabi.h`; it probably never fires with our LLVM.
 
 ## 47 to 51. Small host tools
@@ -131,3 +132,28 @@ crashed under Torch-ROCm. TVM's `main` deleted FindLLVM, so these matter only on
   cherry-pick request is in [Linux upstream drafts](../linux/upstream/README.md).
 - 51. `linux/Dockerfile.toolchain` installs a `sudo` wrapper that strips `--preserve-env*`, which
   sudo-rs mishandled. sudo-rs#1299 is open. Re-test before filing; the image runs as root anyway.
+
+## Verification
+
+The verification pass checked each row below against upstream's current code. [The verdicts](upstreamable-patches.md#verification-verdicts) are defined on the Linux page.
+
+| Row | Verdict | Why | Evidence |
+| --- | --- | --- | --- |
+| [1](#1-libstdc--nostdinc-for-srcc23) | filed | Trunk and 16.2 still lack the flag, but the same patch is already on `gcc-patches@` with no replies. Reply there with our numbers (`std.cc` 1 byte to 113108 bytes); send no second patch. | [gcc-patches post](https://inbox.sourceware.org/gcc-patches/20260619094949.412620-1-erik@riscstar.com/), `Makefile.am:137` |
+| [28](#28-llvm-lldbs-symbolfilectf-uses-zlib-without-linking-it) | send | The plugin includes `zlib.h` and calls `inflate` but does not link `ZLIB::ZLIB`. One line in `LINK_LIBS`; no issue or PR exists. | [`CMakeLists.txt:1`](https://github.com/llvm/llvm-project/blob/b79aefbb04/lldb/source/Plugins/SymbolFile/CTF/CMakeLists.txt#L1), [`SymbolFileCTF.cpp:41`](https://github.com/llvm/llvm-project/blob/b79aefbb04/lldb/source/Plugins/SymbolFile/CTF/SymbolFileCTF.cpp#L41) |
+| [29](#29-llvm-aarch64-instruction-selection-aborts-on-256-bit-vectors) | unclear | No matching LLVM or Mesa issue, and we have only a sporadic abort. Capture the llvmpipe IR (`GALLIVM_DEBUG=dumpbc`) at width 256 and reproduce with `llc` on LLVM `main`. | [LLVM issue search](https://github.com/llvm/llvm-project/issues?q=%22Do+not+know+how+to+split+this+operator%27s+operand%22+aarch64) |
+| [32](#30-to-36-sccache) | send | sccache `main` does not know emcc, and the probe still inherits `SCCACHE_START_SERVER`. No issue or PR; the maintainer merges. Send two PRs: probe environment, then emcc detection. | [`compiler.rs:1934`](https://github.com/mozilla/sccache/blob/14f2903/src/compiler/compiler.rs#L1934), [`cmdline.rs:204`](https://github.com/mozilla/sccache/blob/14f2903/src/cmdline.rs#L204) |
+| [33](#30-to-36-sccache) | send | The S3 store still has no retry layer and only counts failed background writes. A write-only retry is general; the dead-server part is already #3095. | [`s3.rs:14`](https://github.com/mozilla/sccache/blob/14f2903/src/cache/s3.rs#L14), [sccache#3067](https://github.com/mozilla/sccache/pull/3067), [sccache#3095](https://github.com/mozilla/sccache/issues/3095) |
+| [34](#30-to-36-sccache) | skip | A nested sccache through `EM_COMPILER_WRAPPER` is our configuration, fixed by one launcher line. At most a sentence in the emcc PR (32). | [`sccache-launcher.sh:60`](../linux/scripts/01-core/sccache-launcher.sh), [`build-cache-tiers.md:2144`](../docs/build-cache-tiers.md) |
+| [37](#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher) | send | Both projects still `FORCE` the ccache they find over the user's launcher. An `if(NOT CMAKE_<LANG>_COMPILER_LAUNCHER)` guard is small and general; no issue or PR exists. | [XNNPACK `CMakeLists.txt:25`](https://github.com/google/XNNPACK/blob/5dbaecf736/CMakeLists.txt#L25-L31), [pthreadpool `CMakeLists.txt:15`](https://github.com/google/pthreadpool/blob/3008616a63/CMakeLists.txt#L15-L21) |
+| [38](#38-to-43-vulkan-sdk-components) | unclear | Without the GCC 16 warnings per SDK component neither owner nor defect is known. The SDK sets no `-Werror` itself; capture a log without the shims first. | [`vulkan.sh:278`](../linux/scripts/02-toolchain/vulkan.sh) |
+| [39](#38-to-43-vulkan-sdk-components) | fixed | SPIRV-Tools silences the `timer.h` warning by pragma since PR #6807, in v2026.4 and SDK 1.4.363.0. Drop `SPIRV_WERROR=OFF` at the next bump, after a `-Werror` run. | [SPIRV-Tools#6807](https://github.com/KhronosGroup/SPIRV-Tools/pull/6807) |
+| [40](#38-to-43-vulkan-sdk-components) | send | The Dawn URL block stops riscv64 with `FATAL_ERROR` although WGPU is off. A guard on the WGPU option is small and saves us two cache overrides. | [`CMakeLists.txt:277`](https://github.com/shader-slang/slang-rhi/blob/d29c45d3f4b9/CMakeLists.txt#L277) |
+| [41](#38-to-43-vulkan-sdk-components) | send | With `VULKAN_LOADER_INSTALL_DIR` empty, Linux links `/lib/libvulkan.so` silently. A `find_package(Vulkan)` fallback is small, and the maintainer takes build PRs. | [`CMakeLists.txt:90`](https://github.com/SaschaWillems/VulkanCapsViewer/blob/0f95d9518f82/CMakeLists.txt#L90) |
+| [42](#38-to-43-vulkan-sdk-components) | fixed | slang installs the `.slang` modules from the source tree since PR #15206, in v2026.24.1 but not in SDK 1.4.370.0. Drop our target with the next SDK. | [slang#15206](https://github.com/shader-slang/slang/pull/15206) |
+| [43](#38-to-43-vulkan-sdk-components) | skip | The cause is ours: the prompt is intended for an interactive installer, which has `--skip-deps`. Pass `--skip-deps` instead of the global apt `assume-yes` file. | `vulkansdk` lines 582 and 755 in SDK 1.4.370.0 |
+| [45](#45-and-46-tvm) | send | FindLLVM moved to apache/tvm-tirx, where a cross build still runs the target's `llvm-config` and `llvm::` symbols stay exported. Write the fix against tvm-tirx. | [tvm-tirx `FindLLVM.cmake:118`](https://github.com/apache/tvm-tirx/blob/31c158a/cmake/utils/FindLLVM.cmake#L118-L122) |
+| [47](#47-to-51-small-host-tools) | skip | cmake_format has had no commit for years, and a PR with this exact Python 3.15 fix (#356) was closed unmerged. | [cmake_format#356](https://github.com/cheshirekow/cmake_format/pull/356), [`__init__.py:135`](https://github.com/cheshirekow/cmake_format/blob/eff5df1f41/cmakelang/lex/__init__.py#L135) |
+| [48](#47-to-51-small-host-tools) | fixed | dartdoc follows `prefers-color-scheme` on first load since PR #4360, on `main` as 10.1.0-wip, not in 10.0.0. Our patch goes with dartdoc 10.1.0. | [dartdoc#4360](https://github.com/dart-lang/dartdoc/pull/4360), [`_head.html:34`](https://github.com/dart-lang/dartdoc/blob/0843fa5ada/lib/templates/_head.html#L34) |
+| [49](#47-to-51-small-host-tools) | send | The engine's `BUILD.gn` still hard-codes `compiler_prefix = "ccache "`. A gn argument for the launcher is small, and Flutter merged a similar outside ccache change (#180737). | [flutter `BUILD.gn:27`](https://github.com/flutter/flutter/blob/9200f83ae2/engine/src/build/toolchain/linux/BUILD.gn#L27-L29), [flutter#180737](https://github.com/flutter/flutter/pull/180737) |
+| [51](#47-to-51-small-host-tools) | filed | Issue #1299 is open with long discussion and deliberately not done. At most a +1; the wrapper does not matter for an image that runs as root. | [sudo-rs#1299](https://github.com/trifectatechfoundation/sudo-rs/issues/1299) |

@@ -156,21 +156,13 @@ for the record.
 | recipe pins | `e07abf20ce8f95850c280132e1f61ad400fc1f4011b7fac698a503de6aab6733` |
 | Codeberg serves | `35d404e6e8c2ebd12fb4000da6fadd75c99e37eed2126a04721828c11c0377ec` |
 
-## 19. cerbero: the pkg-config fallback mirror is gone
+## 19. cerbero: the pkg-config redirect, a withdrawn report
 
 `build-android-from-source.sh` rewrites the pkg-config source URLs in every recipe that has them, to
-`distfiles.macports.org`. The freedesktop primary answers. What is broken is cerbero's own fallback,
-`gstreamer.freedesktop.org/src/mirror/pkg-config-0.29.2.tar.gz`, which returns 404. Report that, and
-keep our redirect of the primary local: it is an availability choice.
-
-```
-pkg-config: the src/mirror fallback copy is missing
-
-Recipes fall back to
-    https://gstreamer.freedesktop.org/src/mirror/pkg-config-0.29.2.tar.gz
-which returns 404. The freedesktop primary is up, so this only bites during a
-freedesktop outage -- which is the one moment the fallback exists for.
-```
+`distfiles.macports.org`. The freedesktop primary answers. The redirect stays local as an
+availability choice. Nothing is broken upstream: our 404 came from the flat
+`src/mirror/pkg-config-0.29.2.tar.gz`, but cerbero falls back to `src/mirror/pkg-config/`, which
+answers, so there is nothing to report.
 
 ## 52 to 54. GStreamer build workarounds
 
@@ -182,8 +174,8 @@ freedesktop outage -- which is the one moment the fallback exists for.
   Graphene GIR before `meson compile` on riscv64. It looks like a missing dependency edge, but the
   reason is not written down. Reproduce it before filing anything.
 - 54. `setup-gstreamer.sh` pins meson 1.11.2 on riscv64 (`MESON-GI`), because meson 1.12 cannot
-  resolve gobject-introspection's `subproject('glib')` in the cross build. Reduce it, then file on
-  meson or gobject-introspection.
+  resolve gobject-introspection's `subproject('glib')` in the cross build. meson PR #16297, in
+  1.13.0rc3, repairs such build-machine subprojects; re-test the cross build without the pin.
 
 ## 55 and 56. gst-plugins-rs dependencies
 
@@ -202,3 +194,20 @@ freedesktop outage -- which is the one moment the fallback exists for.
   Send an MR moving the recipe there, as upstream did for soundtouch.
 - 58. zbar's host sits behind an intermittent bot check, and we fetch from the Wayback Machine. The
   freedesktop mirror has no zbar; ask for a copy there.
+
+## Verification
+
+The verification pass checked each row below against upstream's current code. [The verdicts](upstreamable-patches.md#verification-verdicts) are defined on the Linux page.
+
+| Row | Verdict | Why | Evidence |
+| --- | --- | --- | --- |
+| [5](#5-gstreamer-the-lame-probe-checks-the-header-and-ignores-the-library) | send | `have_lame` still checks only the header and ignores `lame_dep`. An obviously right one-liner; no open MR covers it. | [`meson.build:27`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-plugins-good/ext/lame/meson.build#L27) |
+| [22](#22-gst-devtools-the-ssim-validate-plugin-fails-init-outside-gst-validate) | send | `gst_validate_ssim_init` still returns FALSE outside gst-validate, while the application path returns TRUE. A one-liner with no competing MR. | [`gstvalidatessim.c:755`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-devtools/validate/plugins/ssim/gstvalidatessim.c#L755) |
+| [17](#17-cerbero-glib-does-not-declare-its-libiconv-dependency-on-android) | send | `glib.recipe` still declares libiconv on Android only below API 28, while fontconfig, libass and zbar always pull it. The race remains and no MR addresses it. | [`glib.recipe:146`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/glib.recipe#L146) |
+| [19](#19-cerbero-the-pkg-config-redirect-a-withdrawn-report) | skip | The cause is ours: cerbero's fallback is the namespaced `src/mirror/pkg-config/` path, which answers 200. Our 404 came from the flat path cerbero never uses; drop the drafted issue and keep the primary redirect local. | [`source.py:109`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/cerbero/build/source.py#L109), [`config.py:45`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/cerbero/config.py#L45), [mirror copy](https://gstreamer.freedesktop.org/src/mirror/pkg-config/pkg-config-0.29.2.tar.gz) |
+| [52](#52-to-54-gstreamer-build-workarounds) | send | The tflite plugin uses only `cc.find_library`, never `dependency()`. Trying `dependency()` first is small and general; send it in one MR with the Windows path probe. | [`meson.build:41`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-plugins-bad/ext/tflite/meson.build#L41) |
+| [53](#52-to-54-gstreamer-build-workarounds) | unclear | Why `gmodule-visibility.h` and the Graphene GIR must be built first is not recorded. A riscv64 log without the prebuild shows whose dependency edge is missing. | [`build-gstreamer-monorepo.sh:20`](../linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh) |
+| [54](#52-to-54-gstreamer-build-workarounds) | unclear | The cause is ours to test: meson PR #16297, in 1.13.0rc3, repairs failed build-machine subprojects such as glib. Run the riscv64 cross build with 1.13.0rc3 and without the 1.11.2 pin. | [meson#16297](https://github.com/mesonbuild/meson/pull/16297), [meson#16294](https://github.com/mesonbuild/meson/issues/16294) |
+| [55](#55-and-56-gst-plugins-rs-dependencies) | send | gst-plugins-rs still locks csound 0.1.8 and csound-sys 0.1.2, while csound 0.3.0 with a bindgen csound-sys 0.2.0 is on crates.io. A bump MR, with the API changes, ends our `sed`. | [`Cargo.lock:2564`](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs/-/blob/b294363/Cargo.lock#L2564) |
+| [57](#57-and-58-cerbero-source-hosts) | send | soft-switch.org redirects to probellum.com and answers 403, and the fdo mirror copy has the same sha256. Pointing the URL at the mirror is the same one-liner as the merged soundtouch MR !2308. | [`spandsp.recipe:10`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/spandsp.recipe#L10), [cerbero!2308](https://gitlab.freedesktop.org/gstreamer/cerbero/-/merge_requests/2308) |
+| [58](#57-and-58-cerbero-source-hosts) | skip | The fdo mirror copy of zbar exists with the right sha256, and cerbero falls back to it. The primary URL also answers cerbero's user agent now. | [mirror copy](https://gstreamer.freedesktop.org/src/mirror/zbar/zbar-0.23.93.tar.gz), [`zbar.recipe:11`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/zbar.recipe#L11) |

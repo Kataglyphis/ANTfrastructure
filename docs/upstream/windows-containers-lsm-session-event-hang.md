@@ -3,11 +3,13 @@ Copyright (c) 2025 Kataglyphis
 SPDX-License-Identifier: MIT
 -->
 
-# Upstream issue draft — file at microsoft/Windows-Containers
+# Upstream issue draft — filed at microsoft/Windows-Containers
 
-Ready-to-file text for the container **boot** hang.
+The text for the container **boot** hang. It is already filed by us as
+[Windows-Containers#647](https://github.com/microsoft/Windows-Containers/issues/647): add new
+evidence there, and do not file this draft again.
 
-File as a NEW issue. Do **not** frame it as re-opening
+Do **not** frame it as re-opening
 [#547](https://github.com/microsoft/Windows-Containers/issues/547) — its own
 reporter closed it on 2024-12-20 because it stopped reproducing for him, and he
 had narrowed it to the IIS image. The live neighbour is

@@ -1109,7 +1109,7 @@ process writes them. Measured on 6002 synthetic 23 KB pages and 32 cores: 2.20 s
 | `DARTDOC_BUILD_TITLE_SUFFIX` | appended to each guide page's `<title>` | — |
 | `DARTDOC_BUILD_REPO_URL` | GitHub URL a link to a repository file that is no guide points into | the checkout's `origin` |
 | `DARTDOC_BUILD_VENV_DIR` | the renderer's venv, on a workstation without the image only | `${TMPDIR:-/tmp}/kataglyphis-dartdoc-venv` |
-| `DARTDOC_BUILD_REQUIREMENTS` | the file that pins `markdown-it-py==X.Y.Z` | `lib/dartdoc-guides.requirements.txt` |
+| `DARTDOC_BUILD_REQUIREMENTS` | the file that pins `markdown-it-py==X.Y.Z` | an export of `quality/dartdoc/uv.lock` |
 | `DARTDOC_BUILD_PYTHON` | interpreter for the renderer | `python3`, when it imports the pinned parser |
 | `DARTDOC_GUIDES_JOBS` | processes that add the guide nav and footer to the pages; `1` rewrites them in turn | one per CPU |
 
@@ -1144,7 +1144,7 @@ recording executables; it does not substitute for that real documentation build.
 
 1. `DARTDOC_BUILD_PYTHON`, when the caller sets it;
 2. `python3`, when it imports `markdown_it` at exactly the version
-   `dartdoc-guides.requirements.txt` pins. In the image that is
+   `quality/dartdoc/uv.lock` pins. In the image that is
    `/opt/venv/bin/python3` (see [The parser in the image](#the-parser-in-the-image));
 3. otherwise, with `CI=true` or inside the image (`/opt/venv` exists), it fails:
    `python3 (...) lacks markdown-it-py 4.2.0; CI and the image never download it`;
@@ -1154,10 +1154,9 @@ recording executables; it does not substitute for that real documentation build.
    OmniAccelerANT's `getting-started.md` § *Build API docs*
    runs `generate-docs.sh` on a host, which is the one caller of this path.
 
-The default requirements file is a generated compatibility export for existing
-consumers; `renovate-local.sh --apply` refreshes it with the uv lock in one
-transaction. A copied `dartdoc-build.sh` must carry `quality/dartdoc/` and the
-shared `python_uv.sh` companions. Suite: `tests/test-dartdoc-python.sh` checks
+`_dartdoc_build_locked_pin` reads the pin from a throwaway `uv-lock-export.sh`
+export of `quality/dartdoc/uv.lock`, which needs `uv`. A copied `dartdoc-build.sh`
+must carry `quality/dartdoc/`, `uv-lock-export.sh` and `python_uv.sh`. Suite: `tests/test-dartdoc-python.sh` checks
 the image policy, workstation selection, override and install failure; it does
 not download from a package index.
 
@@ -1166,10 +1165,10 @@ not download from a package index.
 The image holds the parser at the renderer's pin, not at whatever version
 myst-parser pulls in with OrchestrANT's `docs` extra:
 
-1. `Dockerfile.torch` copies `dartdoc-guides.requirements.txt` to
-   `/opt/scripts/packaging/` before the torch venv `RUN`.
-2. `setup-torch-venv.sh install_dartdoc_guide_parser` installs that file into
-   `/opt/venv` with `uv pip install --require-hashes`. It runs after the app's
+1. `Dockerfile.torch` copies `quality/dartdoc/` and `uv-lock-export.sh` into the
+   image before the torch venv `RUN`.
+2. `setup-torch-venv.sh install_dartdoc_guide_parser` exports that lock and
+   installs it into `/opt/venv` with `uv pip install --require-hashes`. It runs after the app's
    extras are installed, which would replace an earlier install, and before the
    venv is byte-compiled. A pure cross artifact has no venv and skips it.
    `uv pip install` only warns when the pin breaks a package that requires
@@ -1177,10 +1176,10 @@ myst-parser pulls in with OrchestrANT's `docs` extra:
    `/opt/venv`. So `dartdoc_guide_parser_requirers_met` then fails the `RUN` when
    `uv pip check` names markdown-it-py or mdurl, or cannot run at all.
 3. The runtime smoke's `DARTDOC-PARSER` row (`check-python-runtime.sh`) reads the
-   pin with `_dartdoc_build_parser_pin` from the hub's own file. It fails unless
+   pin with `_dartdoc_build_locked_pin` from the hub's own lock. It fails unless
    `/opt/venv/bin/python3` prints exactly that `markdown_it` version.
 
-A bump of the requirements file therefore re-keys the torch venv layer, and the
+A bump of the lock therefore re-keys the torch venv layer, and the
 next image's smoke checks the new pin. `tests/test-dartdoc-python.sh` checks the
 install command, its place in `setup-torch-venv.sh` `main` and the `COPY`. It
 feeds the requirer check recorded and real `uv pip check` reports, and the smoke

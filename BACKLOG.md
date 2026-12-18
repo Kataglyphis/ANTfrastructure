@@ -475,13 +475,13 @@ image's Ubuntu 26.04.1; wheel sizes are the indexes' file sizes. All were read t
 
 - [ ] **CON101 — the dartdoc guide renderer's parser comes from the image** [S, ★★]. Since
       2026-10-19 `dartdoc_build_prepare_python_env` (`linux/scripts/lib/dartdoc-build.sh`) uses
-      `python3` when it imports `markdown-it-py` at the version `dartdoc-guides.requirements.txt`
+      `python3` when it imports `markdown-it-py` at the version `quality/dartdoc/uv.lock`
       pins, and fails in CI or inside the image rather than download it; only a workstation
       without the image still builds a uv venv
       ([`shared-script-libraries.md`](docs/shared-script-libraries.md#the-renderers-python)).
       `:latest` has markdown-it-py 4.2.0 in `/opt/venv`, but only as myst-parser's dependency from
       OrchestrANT's `docs` extra, so no pin holds it at the renderer's version (read 2026-10-19).
-      1. Pin it in the image from that one requirements file, and assert the version in the smoke.
+      1. Pin it in the image from that one lock, and assert the version in the smoke.
          In source 2026-11-28: `setup-torch-venv.sh install_dartdoc_guide_parser` installs it into
          `/opt/venv` with `--require-hashes` after the app's extras, fails the `RUN` when that
          breaks a requirer such as myst-parser, and the runtime smoke's `DARTDOC-PARSER` row

@@ -58,15 +58,14 @@ A wrong result with no error comes first, then a fix that is already in upstream
 
 1. ONNX Runtime: the DirectML MatMul with a 1-D right input reads one row for all rows
    ([ORT](upstream-windows-onnxruntime.md#microsoftonnxruntime)).
-2. onnxruntime-ep-amdgpu: the two lifetime patches, a missing virtual destructor and an
-   unguarded kernel registry ([ORT](upstream-windows-onnxruntime.md#plugin-execution-providers)).
+2. onnxruntime-ep-amdgpu: the two lifetime patches, as issues with the patches attached ([ORT](upstream-windows-onnxruntime.md#plugin-execution-providers)).
 3. The ready drafts: ORT `softmax.cc` and `tunable.h`, OpenCV `FindONNX` and the NEON probes,
    the GStreamer SSE and mediafoundation gates, and the two IREE fixes
    ([drafts](../windows/upstream/README.md)).
 4. ONNX Runtime: the pybind free-threaded define and the CUDA plugin force-include test.
-5. HailoRT: the four clang-cl and ARM64 patches, as one issue.
-6. The issue drafts for the Windows container host: the lost shutdown notification and the LSM
-   boot hang ([host](upstream-windows-host.md)).
+5. HailoRT: the four clang-cl and ARM64 patches, as one post on Hailo's forum.
+6. The issue draft for the Windows container host's lost shutdown notification
+   ([host](upstream-windows-host.md)).
 
 ## Drop on the next bump
 
@@ -88,6 +87,7 @@ Upstream already has these fixes. Each goes when its pin moves past the fix:
 | llvm/llvm-project | [#219275](https://github.com/llvm/llvm-project/pull/219275) the async-EH nop after `EH_LABEL` | merged to `main`; not on `release/23.x`, so `llvm/001` stays |
 | llvm/llvm-project | [#219276](https://github.com/llvm/llvm-project/pull/219276) SEH pseudos as zero-size | open |
 | microsoft/hcsshim | [#2855](https://github.com/microsoft/hcsshim/pull/2855) configurable teardown timeouts | open, unreviewed |
+| microsoft/Windows-Containers | [#647](https://github.com/microsoft/Windows-Containers/issues/647) the LSM boot hang | open |
 | google-ai-edge/LiteRT-LM | [#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) the CMake lane is stale against Bazel | open |
 | microsoft/onnxruntime | [#29741](https://github.com/microsoft/onnxruntime/pull/29741) clang on Windows, someone else's PR that carries our DML hunks | open |
 | mozilla/sccache | [#2808](https://github.com/mozilla/sccache/issues/2808) nvcc deadlock and miscompile | closed. The deadlock was a broken cache mount. The watchdog stays. |

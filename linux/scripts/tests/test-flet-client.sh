@@ -119,6 +119,7 @@ printf '{"frameworkVersion": "3.50.2"}\n' > "${_W}/flutter/bin/cache/flutter.ver
 cat > "${_W}/flutter/bin/flutter" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${FAKE_FLUTTER_LOG}"
+printf 'TAR_OPTIONS=%s\n' "${TAR_OPTIONS:-unset}" >> "${FAKE_FLUTTER_LOG}.tar"
 if [ -n "${FLUTTER_STORAGE_BASE_URL:-}" ]; then
   printf 'storage=%s engine=%s\n' "${FLUTTER_STORAGE_BASE_URL:-unset}" "${FLUTTER_PREBUILT_ENGINE_VERSION:-unset}" >> "${FAKE_FLUTTER_LOG}"
   if python3 -I -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=5).read()' \
@@ -143,7 +144,7 @@ chmod +x "${_W}/x86.elf"
 _fc_run() {
   local _arch="$1"
   shift
-  rm -rf "${_W:?}/out" "${_W}/flutter.log"
+  rm -rf "${_W:?}/out" "${_W}/flutter.log" "${_W}/flutter.log.tar"
   env -i PATH="${_W}/fakebin:/usr/bin:/bin" HOME="${_W}" FAKE_CURL_ROOT="${_FIX}" FAKE_CURL_KEY=basename \
     FAKE_FLUTTER_LOG="${_W}/flutter.log" FAKE_FLET_ELF="${_W}/x86.elf" FAKE_NO_WASM="${FAKE_NO_WASM:-}" FC_ARCH="${_arch}" RUNTIME_UID="$(id -u)" \
     VERSIONS_ENV="${_W}/fc.env" FLUTTER_ROOT="${_W}/flutter" FLET_CLIENT_DIR="${_W}/out" "$@" bash "${FC}" 2>&1
@@ -166,6 +167,7 @@ t_assert_ok cmp -s "${LOCK}" "${_W}/out/pubspec.lock"
 t_assert_eq "--suppress-analytics pub get --enforce-lockfile
 --suppress-analytics build linux --release
 --suppress-analytics build web --wasm --release" "$(cat "${_W}/flutter.log")" "pub may not re-resolve past the lock (mutation)"
+t_assert_eq "3 TAR_OPTIONS=--no-same-owner" "$(sort "${_W}/flutter.log.tar" | uniq -c | sed 's/^ *//')" "every flutter call extracts without restoring owners, which rootless BuildKit cannot map (mutation)"
 
 t_case "the licence record names the archive's LICENSE and the build's NOTICES.Z, and refuses either missing"
 _LR="${_W}/licrec"
@@ -259,8 +261,11 @@ done
 t_assert_eq 1 "$(grep -c 'id=flet-client-pub-${TARGETARCH}' "${PKGF}")" "pub's downloads stay in a cache mount, out of the layer"
 # riscv64's engine store comes from its flutter stage (CON70); its SDK is in artifact-source, built on flutter.
 t_assert_contains "${_PKG}" 'COPY --link --chown=${RUNTIME_UID}:${RUNTIME_UID} --from=artifact-source /opt/flutter /opt/flutter'
-t_assert_contains "${_PKG}" 'COPY --link --from=${FLUTTER_ENGINE_FROM} /opt/flutter-engine /opt/flutter-engine'
-t_assert_contains "${_PKG}" 'ARG FLUTTER_ENGINE_FROM=flutter-engine-none'
+t_assert_contains "${_PKG}" 'FROM ${FLUTTER_ENGINE_FROM} AS flutter-engine-src'
+t_assert_contains "${_PKG}" 'COPY --link --from=flutter-engine-src /opt/flutter-engine /opt/flutter-engine'
+# BuildKit refuses a variable in COPY --from, so the selector ARG must be global (before the first FROM).
+t_assert_eq 1 "$(sed -n '1,/^FROM /p' "${PKGF}" | grep -c '^ARG FLUTTER_ENGINE_FROM=flutter-engine-none$')" "FLUTTER_ENGINE_FROM is a global ARG"
+t_assert_eq 0 "$(cat "${SCRIPTS}"/../Dockerfile* | grep -cE -e '--from=\$' || true)" "no Linux Dockerfile expands a variable in --from"
 t_assert_contains "${_PKG}" 'FROM artifact-source AS flutter-engine-none'
 
 t_summary

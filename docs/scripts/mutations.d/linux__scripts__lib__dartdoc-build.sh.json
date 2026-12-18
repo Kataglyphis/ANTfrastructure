@@ -98,7 +98,7 @@
  {
   "id": "lib.dartdoc-python-host-venv",
   "target": "linux/scripts/lib/dartdoc-build.sh",
-  "find": "    _dartdoc_build_host_venv \"${requirements}\" || return 1\n",
+  "find": "    _dartdoc_build_host_venv \"${DARTDOC_BUILD_REQUIREMENTS:-}\" || return 1\n",
   "replace": "    err \"no parser\"\n",
   "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
   "why": "A workstation without the pinned parser must provision the isolated host environment."
@@ -174,5 +174,21 @@
   "replace": "  api_dir=\"$(_dartdoc_build_require_api_dir)\"\n  info \"Making the browser's",
   "test": "bash linux/scripts/tests/test-dartdoc-theme.sh",
   "why": "a missing tree must fail without errexit"
+ },
+ {
+  "id": "lib.dartdoc-python-pin-from-lock",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "    pin=\"$(_dartdoc_build_locked_pin)\" || pin=\"\"\n",
+  "replace": "    pin=\"$(sed -n 's/^dependencies = \\[\"markdown-it-py==\\(.*\\)\"\\]$/\\1/p' \"${_DARTDOC_BUILD_LIB_DIR}/../../../quality/dartdoc/pyproject.toml\")\"\n",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "a pin read past the lock still renders when the lock cannot export, so a broken lock would go unnoticed until the image install"
+ },
+ {
+  "id": "lib.dartdoc-python-locked-pin-export",
+  "target": "linux/scripts/lib/dartdoc-build.sh",
+  "find": "  [ \"${rc}\" -ne 0 ] || pin=\"$(_dartdoc_build_parser_pin \"${req}\")\"\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-dartdoc-python.sh",
+  "why": "without reading the export every default build fails for want of a pin"
  }
 ]

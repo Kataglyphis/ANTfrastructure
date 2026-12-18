@@ -33,6 +33,37 @@
 - **Kept: the stall watchdog (W-SCC-04).** #2808 was closed as a broken BuildKit cache mount, not fixed in sccache, and 0.21.0's stall fix (#3047) is rustc's jobserver tokens. Nothing upstream shows the cause gone.
 - Guards: `Build.CiCompilerCache.Tests.ps1` fails below sccache 0.19.0; `SourceBuild.CompileCacheRouting.Tests.ps1` refuses a CUDA launcher switch; the new `SourceBuild.PythonPlatformShim.Tests.ps1` refuses a `get_platform()` patch; `test-opencv-riscv64-seams.sh` covers the `<complex.h>` scan. Six new mutation recipes; the Dockerfile recipes lose the removed lines. Not covered: a consumer runner with its own older sccache, and an include of `<complex.h>` reached through a system header.
 
+## 2026-12-18 — Flutter extracts its artifacts without restoring owners in the package stage
+
+- The amd64 chain went red in the package stage: Flutter, running as root, failed to extract
+  the Gradle wrapper because tar could not restore an owner id that rootless BuildKit does not
+  map. `fc_flutter` now runs Flutter with `TAR_OPTIONS=--no-same-owner`.
+- `test-flet-client.sh` checks that every Flutter call carries it; a new mutation recipe
+  proves the check.
+
+## 2026-12-17 — The package build selects riscv64's engine store through a stage
+
+- The amd64 chain went red in the runtime lane: the Dockerfile frontend refused
+  `COPY --from=${FLUTTER_ENGINE_FROM}` ("variable expansion is not supported for --from"),
+  because the ARG was stage-scoped. `FLUTTER_ENGINE_FROM` is now a global ARG, and
+  `FROM ${FLUTTER_ENGINE_FROM} AS flutter-engine-src` names the selected store for the COPY.
+- `test-flet-client.sh` fails if the ARG leaves the global scope or any Linux Dockerfile
+  expands a variable in `--from`; two new mutation recipes prove it.
+
+## 2026-12-17 — uv.lock is the only copy of its pins: the committed uv exports are gone
+
+- `linux/scripts/cmake-format.requirements.txt` and `linux/scripts/lib/dartdoc-guides.requirements.txt` are deleted. The hosted Renovate App bumps a `uv.lock` but cannot regenerate an export, so every lock bump turned `verify-uv-exports.sh` red. A reader now makes the hashed file where it reads it with `linux/scripts/01-core/uv-lock-export.sh <project> <output>` (`uv export --frozen`, overrides cleared, every pin hashed).
+- Readers moved: `Dockerfile.torch` copies `quality/dartdoc/` and the helper, and `setup-torch-venv.sh` installs a temporary export with `--require-hashes`. `dartdoc-build.sh` and the runtime smoke read the parser pin from such an export. The four `linux-x64.yml` installs export into `RUNNER_TEMP`, and setup-uv installs the `versions.env` uv. `uv_pip_install_locked_project` exports through the same helper (`--locked --python <venv>`), so one function runs `uv export`, and an export's own exit code reaches the caller. cmake-format already installed from `quality/cmake-format` on both platforms; no consumer read either file by path.
+- Retired with the exports: `.github/renovate-uv-exports.json`, `renovate-uv-exports.sh`, `renovate_uv_exports.py`, the planner's `uv-exports` mode, the `--apply` regeneration step and its suite, and the `pip_requirements` exclusion in `.github/renovate.json`.
+- `verify-uv-exports.sh` keeps its gate name. It now runs `uv_lock_single_source.py check`, which fails on a committed export of any tracked lock, a live file that names a retired export, or a reader of a path that is gone. Then it exports each lock a reader names with `--locked`. `tests/test-uv-lock-single-source.sh` covers the helper and the guard. The torch image takes effect at its next rebuild.
+
+## 2026-12-17 — The upstream inventories carry the verification pass's verdicts
+
+- Today's verification pass re-checked 175 rows of the Linux, Windows and consumer upstream inventories against upstream's current code: 80 send, 13 filed, 29 unclear, 20 fixed, 33 skip. Each owning page now ends with a Verification table (verdict, a one-line reason, the evidence link), and `docs/upstreamable-patches.md` defines the five verdicts once.
+- Facts the pass proved wrong are corrected: BuildKit's 2 MiB log clip drops bytes and never blocks (W-BK-01); cargokit's `build_pod.sh` was a lint finding, not a build break (4d); the arm64 `vcruntime140_1.dll` is ARM64EC by Microsoft's intent, and CPython closed #109669 as not planned; the LSM boot hang is already filed as Windows-Containers#647; the libstdc++ `-nostdinc++` patch is already on `gcc-patches@`, so the step is a reply; TVM's FindLLVM moved to apache/tvm-tirx with the defect intact; entries 90 to 94 belong to NVIDIA/DeepStream; ORT's empty `RUNPATH` (99) and missing CMake package (103) are ours; entry 26 belongs in sccache's nvcc argument table; cerbero's pkg-config fallback works, so that report is withdrawn (19).
+- The pages now say how each upstream takes contributions where it matters: Hailo only on its forum, onnxruntime-ep-amdgpu as issues with the patch (pull requests are for collaborators), IREE with a DCO sign-off, and LiteRT's maintainers do not support CMake pip builds.
+- Not changed: no build script or patch; nothing was filed upstream. `windows-failures.md`, `windows-host-setup.md` and `windows-diagnostic-probes.md` still describe an observed log-clip deadlock, which the pass's code reading contradicts; that needs a re-test, not an edit.
+
 ## 2026-12-17 — The consumer upstream inventory is tracked, and MIGraphX's zero-pad fix is merged
 
 - `docs/upstream-consumer-patches.md` takes the consumer audit out of the ignored `logs/`: one table of the 21 local changes the consumer repositories make to non-family upstream code (tract, burn, llguidance, cargokit, ONNX Runtime, opencv-python, mlflow, corrosion, nlohmann/json, Abseil, fmt, esp-who, GenieX), graded like the Linux page, with the send-first order and one detail section each. `docs/INDEX.md` lists it beside the chain registers.

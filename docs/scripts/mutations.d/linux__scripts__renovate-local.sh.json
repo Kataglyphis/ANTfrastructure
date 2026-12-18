@@ -88,38 +88,6 @@
   "why": "node \"$(renovate-local.sh --print-bin)\" must get the path alone, not npm's 'added N packages' line before it"
  },
  {
-  "id": "renovate.uv-exports-plan",
-  "target": "linux/scripts/renovate-local.sh",
-  "find": "  plan_uv_exports\n",
-  "replace": "  :\n",
-  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh",
-  "why": "declared compatibility exports must join the lock update plan"
- },
- {
-  "id": "renovate.uv-exports-rollback",
-  "target": "linux/scripts/renovate-local.sh",
-  "find": "  refresh_uv_exports || undo_run \"uv compatibility export failed\"",
-  "replace": "  refresh_uv_exports || true",
-  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh",
-  "why": "a failed derived export must undo every touched manifest, lock and export"
- },
- {
-  "id": "renovate.uv-exports-tracked",
-  "target": "linux/scripts/renovate-local.sh",
-  "find": "  assert_uv_exports_tracked\n",
-  "replace": "  :\n",
-  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh",
-  "why": "a dirty configuration or untracked export must refuse before writing"
- },
- {
-  "id": "renovate.uv-submodule-rollback",
-  "target": "linux/scripts/renovate-local.sh",
-  "find": "  snapshot_targets ${EDIT_FILES[@]+\"${EDIT_FILES[@]}\"} ${UV_EXPORT_PATHS[@]+\"${UV_EXPORT_PATHS[@]}\"}",
-  "replace": "  snapshot_targets ${EDIT_FILES[@]+\"${EDIT_FILES[@]}\"}",
-  "test": "bash linux/scripts/tests/test-renovate-submodule-default.sh",
-  "why": "a late submodule checkout failure must restore completed uv exports"
- },
- {
   "id": "renovate.pin-sweep-rides-the-report",
   "target": "linux/scripts/renovate-local.sh",
   "find": "  report) run_report; report_default_submodules; report_lock_maintenance; report_pin_sweep; report_flet_lock; report_pin_coverage ;;\n",

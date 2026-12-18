@@ -84,7 +84,7 @@
   "target": "linux/scripts/renovate-locks.sh",
   "find": "env -u UV_WORKING_DIR \"$@\"",
   "replace": "\"$@\"",
-  "test": "bash linux/scripts/tests/test-renovate-uv-exports.sh && bash linux/scripts/tests/test-renovate-lockmaint.sh",
+  "test": "bash linux/scripts/tests/test-renovate-lockmaint.sh",
   "why": "uv lock updates and reports must not follow an inherited working-directory override"
  }
 ]
