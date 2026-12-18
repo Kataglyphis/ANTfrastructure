@@ -24,6 +24,13 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — The chain autopilot builds one pinned commit while develop moves on
+
+- `chain-autopilot.sh run --sha <full-sha> [--arches …]` builds that commit for each arch instead of develop's tip, skips an arch already attempted or published there, lets the last publish try the index through every gate, and ends once every arch is published. The pin must be 40 hex and reachable from `origin/develop` ([pinned run](docs/chain-autopilot-pin.md)).
+- New guard: neither the pinned run, the hand-off to a publish unit nor the publish pushes a commit older than one the published `:latest` ships, read from its children's revision labels. An unreadable index or an unorderable revision is refused. The manifest lane had no such check.
+- 12 new `test-chain-autopilot.sh` cases against a real throwaway git remote and stubbed builds and registry, and 16 mutants (`cross-build.autopilot-pin-*`, `-behind-index-*`, `-index-*`, `-published-pair-skipped`, `handoff.reuse-published-index-absent`).
+- `lib-runtime-reuse.sh`'s `runtime_published_index` now owns the registry read, 404 included, that `runtime_published_arches` and the autopilot share.
+
 ## 2026-12-18 — One generated, gated register for every local upstream change
 
 - The upstream inventories become 292 records in `docs/patches/*.json` (174 workaround, 71 required, 40 policy, 7 optimisation; 118 wont-file, 97 not-filed, 35 fixed-upstream, 32 filed, 8 draft-ready, 2 withdrawn). `docs/scripts/patch_register.py --write` renders the register tables between `generated:patch-register.*` markers on the Linux and Windows project pages ([schema](docs/patch-register.md)).

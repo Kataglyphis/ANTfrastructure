@@ -688,7 +688,7 @@ bash linux/scripts/chain-autopilot.sh retry --sha <full-sha> --arch <arch>
 
 - One chain at a time: the loop waits while a `bash` or `sh` runs `build-cross-chain.sh` as its
   script. A `shellcheck` that only names the file does not count. Each run gets
-  its own worktree under `~/.cache/kataglyphis`.
+  a worktree under `~/.cache/kataglyphis`.
 - The rotation is `--arches`. The next arch is the first that
   has not seen the tip; when every arch has, the loop polls.
 - The chain runs `--no-push --to-stage runtime`, so its gates apply: disk preflight,
@@ -708,8 +708,8 @@ bash linux/scripts/chain-autopilot.sh retry --sha <full-sha> --arch <arch>
 - A red pair stays red on its commit. After a host fix, `retry` removes its marker from
   `attempts/`, so the loop builds it again. It refuses a pair that is not red.
 
-The loop never builds a GPU variant or sets `FORCE_LOW_DISK`. While develop outpaces three
-chains, only the per-arch tags move.
+The loop never builds a GPU variant or sets `FORCE_LOW_DISK`. When develop outpaces three
+chains, pin one commit: [the pinned run](chain-autopilot-pin.md).
 
 ## The family run
 

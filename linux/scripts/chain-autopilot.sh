@@ -6,6 +6,8 @@ AP_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AP_REPO="$(cd "${AP_SCRIPTS}/../.." && pwd)"
 # shellcheck source=linux/scripts/01-core/artifact-common.sh
 source "${AP_SCRIPTS}/01-core/artifact-common.sh"
+# shellcheck source=linux/scripts/lib-runtime-reuse.sh
+source "${AP_SCRIPTS}/lib-runtime-reuse.sh"
 
 AP_ARCHES="amd64,arm64,riscv64"
 AP_STATE="${AP_REPO}/logs/autopilot"
@@ -26,6 +28,8 @@ Usage: chain-autopilot.sh COMMAND [options]
 Commands:
   run        Loop: build develop's tip for the next arch, publish a green one
              beside the next chain, wait when every arch has seen the tip.
+             With --sha, build that develop commit instead of the tip; stop once
+             every arch of --arches is published at it.
   stop       Ask the loop to end after its current step (--now also stops the chain).
   status     Print the last event and the recent history.
   publish    Internal: push one green wrapper, then try the index (the loop starts it).
@@ -33,6 +37,7 @@ Commands:
 
 Options:
   --arches LIST      Rotation order (default amd64,arm64,riscv64)
+  --sha SHA          With run: pin the loop to this full commit of develop
   --state-dir DIR    State, history and archived logs (default logs/autopilot)
   --work-root DIR    Where each run's worktree goes (default ~/.cache/kataglyphis)
   --poll SECS        Wait between tip checks when nothing is new (default 300)
@@ -88,6 +93,83 @@ ap_record() {
 
 ap_tip() { git -C "${AP_REPO}" ls-remote "${AP_REMOTE}" "refs/heads/${AP_BRANCH}" | cut -f1; }
 
+# The commit this loop builds: the pin of run --sha, else develop's tip.
+ap_target() {
+  if [ -n "${AP_SHA}" ]; then printf '%s\n' "${AP_SHA}"; else ap_tip; fi
+}
+
+# <sha>: 0 when it is a full commit reachable from develop; a short or foreign sha would build something else.
+ap_validate_pin() {
+  local sha="$1" ref="refs/remotes/${AP_REMOTE}/${AP_BRANCH}"
+  if ! [[ "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+    warn "[autopilot] --sha ${sha}: expected a full 40-hex commit"; return 1
+  fi
+  git -C "${AP_REPO}" fetch -q "${AP_REMOTE}" "+refs/heads/${AP_BRANCH}:${ref}" \
+    || { warn "[autopilot] cannot fetch ${AP_REMOTE}/${AP_BRANCH}"; return 1; }
+  if ! git -C "${AP_REPO}" merge-base --is-ancestor "${sha}" "${ref}" 2>/dev/null; then
+    warn "[autopilot] --sha ${sha} is not a commit reachable from ${AP_REMOTE}/${AP_BRANCH}"; return 1
+  fi
+  return 0
+}
+
+# One revision per child of the published index; rc 3 when none is published, 1 when unreadable.
+ap_published_revisions() {
+  local image out digest rev
+  image="$(cross_final_image_tag)"
+  out="$(runtime_published_index "${image}")" || return
+  out="$(printf '%s' "${out}" | python3 -c 'import json,sys; print("\n".join(m["digest"] for m in json.load(sys.stdin)["manifests"] if m.get("platform",{}).get("os")!="unknown"))')" \
+    && [ -n "${out}" ] || return 1
+  while IFS= read -r digest; do
+    rev="$(python3 "${AP_SCRIPTS}/01-core/registry-config-label.py" "${image%:*}@${digest}" org.opencontainers.image.revision)" || return 1
+    printf '%s\n' "${rev}"
+  done <<< "${out}"
+}
+
+# <sha>: 0 unless the published index already ships a newer develop commit; an unreadable index is refused, never assumed older.
+ap_not_behind_index() {
+  local sha="$1" revs rev rc=0 is=0
+  revs="$(ap_published_revisions)" || rc=$?
+  [ "${rc}" -ne 3 ] || return 0
+  if [ "${rc}" -ne 0 ]; then
+    warn "[autopilot] cannot read the commit of the published $(cross_final_image_tag); refusing rather than risk moving it backwards"
+    return 1
+  fi
+  while IFS= read -r rev; do
+    [ -n "${rev}" ] && [ "${rev}" != "${sha}" ] || continue
+    git -C "${AP_REPO}" cat-file -e "${rev}^{commit}" 2>/dev/null || git -C "${AP_REPO}" fetch -q "${AP_REMOTE}" "${rev}" 2>/dev/null || true
+    is=0; git -C "${AP_REPO}" merge-base --is-ancestor "${sha}" "${rev}" 2>/dev/null || is=$?
+    [ "${is}" -ne 1 ] || continue
+    if [ "${is}" -eq 0 ]; then
+      warn "[autopilot] ${sha:0:12} is older than ${rev:0:12}, which the published $(cross_final_image_tag) ships"
+    else
+      warn "[autopilot] cannot order ${sha:0:12} against the published commit ${rev:0:12}; refusing"
+    fi
+    return 1
+  done <<< "${revs}"
+  return 0
+}
+
+# <sha>: 0 when every arch of --arches is published at the pin and no publish still runs; its index was tried by the last one.
+ap_pin_done() {
+  local arch
+  ap_index_ready "$1" || return 1
+  for arch in $(arch_list_to_words "${AP_ARCHES}"); do
+    if ap_publish_busy "${arch}"; then return 1; fi
+  done
+  return 0
+}
+
+# <sha>: one line per arch of --arches, what a pinned loop does with it.
+ap_pin_plan() {
+  local arch state
+  for arch in $(arch_list_to_words "${AP_ARCHES}"); do
+    if [ -s "${AP_STATE}/published/${1}.${arch}" ]; then state="skip: published"
+    elif [ -e "${AP_STATE}/attempts/${1}.${arch}" ]; then state="skip: $(head -n 1 "${AP_STATE}/attempts/${1}.${arch}")"
+    else state="build: $(ap_chain_cmd "${1}" "${arch}")"; fi
+    log "[autopilot] [DRY RUN] pin ${1:0:12} ${arch} ${state}"
+  done
+}
+
 ap_publish_unit() { printf 'autopilot-publish-%s' "$1"; }
 
 ap_publish_busy() { systemctl --user is-active --quiet "$(ap_publish_unit "$1")"; }
@@ -127,6 +209,7 @@ ap_next_arch() {
   for (( i = 0; i < n; i++ )); do
     arch="${arches[$(( (start + i) % n ))]}"
     [ ! -e "${AP_STATE}/attempts/${tip}.${arch}" ] || continue
+    [ ! -s "${AP_STATE}/published/${tip}.${arch}" ] || continue
     # The next chain rebuilds this arch's wrapper tag, which the publish is still reading.
     if ap_publish_busy "${arch}"; then continue; fi
     printf '%s %s\n' "${arch}" "$(( (start + i + 1) % n ))"
@@ -184,6 +267,12 @@ ap_on_green() {
   fi
   printf 'green %s\n' "${digest}" > "${AP_STATE}/attempts/${sha}.${arch}"
   ap_record green "${sha}" "${arch}" "${digest}"
+  # The publish runs the built commit's script, which may predate this guard.
+  if ! ap_not_behind_index "${sha}"; then
+    ap_record publish-refused "${sha}" "${arch}" "behind the published $(cross_final_image_tag)"
+    printf '%s\n' "${tree}" >> "${AP_STATE}/reap"
+    return 0
+  fi
   bash "${AP_SCRIPTS}/run-user-unit.sh" --unit "$(ap_publish_unit "${arch}")" --max 6h --dir "${tree}" -- \
     bash "${tree}/linux/scripts/chain-autopilot.sh" publish --sha "${sha}" --arch "${arch}" \
     --digest "${digest}" --worktree "${tree}" --state-dir "${AP_STATE}" --arches "${AP_ARCHES}" \
@@ -243,8 +332,12 @@ ap_iteration() {
     log "[autopilot] a chain is running; waiting ${AP_POLL}s"
     ap_wait "${AP_POLL}"; return
   fi
-  tip="$(ap_tip)" || true
+  tip="$(ap_target)" || true
   [ -n "${tip}" ] || { warn "[autopilot] cannot read ${AP_REMOTE}/${AP_BRANCH}; waiting ${AP_POLL}s"; ap_wait "${AP_POLL}"; return; }
+  if [ -n "${AP_SHA}" ] && ap_pin_done "${tip}"; then
+    ap_record pin-done "${tip}" "" "every arch of ${AP_ARCHES} is published at the pin"
+    return 1
+  fi
   if ! pick="$(ap_next_arch "${tip}")"; then
     log "[autopilot] every arch has seen ${tip:0:12} or is publishing; waiting ${AP_POLL}s"
     ap_wait "${AP_POLL}"; return
@@ -270,12 +363,17 @@ ap_init_state() {
 }
 
 ap_cmd_run() {
+  if [ -n "${AP_SHA}" ]; then
+    ap_validate_pin "${AP_SHA}" || err "[autopilot] refusing --sha ${AP_SHA}"
+    ap_not_behind_index "${AP_SHA}" || err "[autopilot] refusing --sha ${AP_SHA}: it would move $(cross_final_image_tag) backwards"
+  fi
   ap_init_state
+  if [ -n "${AP_SHA}" ] && [ "${AP_DRY}" = 1 ]; then ap_pin_plan "${AP_SHA}"; return 0; fi
   if [ "${AP_DRY}" = 0 ]; then
     exec 9> "${AP_STATE}/lock"
     flock -n 9 || err "[autopilot] another autopilot holds ${AP_STATE}/lock"
     rm -f "${AP_STATE}/stop"
-    ap_record loop-start "" "" "arches=${AP_ARCHES}"
+    ap_record loop-start "${AP_SHA}" "" "arches=${AP_ARCHES}${AP_SHA:+ pin}"
   fi
   while ap_iteration; do
     [ "${AP_ONCE}" = 0 ] && [ "${AP_DRY}" = 0 ] || break
@@ -350,6 +448,10 @@ ap_cmd_publish() {
   now="$(_runtime_local_digest "${tag}")"
   if [ "${now}" != "${AP_DIGEST}" ]; then
     ap_record publish-refused "${AP_SHA}" "${AP_ARCH}" "${tag} is ${now:-gone}, the chain gated ${AP_DIGEST}"
+    return 1
+  fi
+  if ! ap_not_behind_index "${AP_SHA}"; then
+    ap_record publish-refused "${AP_SHA}" "${AP_ARCH}" "behind the published $(cross_final_image_tag)"
     return 1
   fi
   if ! ap_image_env_gate "${tag}" "${AP_ARCH}"; then
