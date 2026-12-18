@@ -9,6 +9,7 @@ uses, and the smoke gate that proves no MSVC linker output ships. The cross lane
 Everything this repository compiles for Windows uses clang-cl, links with lld-link and archives with
 llvm-lib, on both lanes. MSVC stays in the image for its headers, libraries and SDK, not as a tool.
 Two MSVC tools remain, by owner decision: [§ The two MSVC tools left](#the-two-msvc-tools-left).
+What else needs Visual Studio: [§ What still needs Visual Studio](#what-still-needs-visual-studio).
 A build system that is not told otherwise picks MSVC's tool, so each one is told:
 
 | Build | MSVC default it had | What names the LLVM tool | Test |
@@ -95,3 +96,25 @@ moves.
 
 Neither tool links anything. The Rich-header gate fails any module they feed that MSVC's linker
 wrote, on the nvidia image too.
+
+## What still needs Visual Studio
+
+The owner wants builds to need Visual Studio as little as possible: CMake and Ninja, no MSBuild.
+Every CMake build already uses Ninja, and meson, cargo and Bazel call clang-cl themselves. Visual
+Studio stays for the parts below, by owner decision (2026-12-18).
+
+| What | Where | Why it stays |
+|---|---|---|
+| MSBuild: CPython | `Build-TargetCpython.ps1`, `cpython-Directory.Build.props` | `PCbuild\build.bat` is CPython's only supported Windows build. A CMake port such as `python-cmake-buildsystem` is a fork to maintain. |
+| MSBuild: the Flet client | `Install-FletClient.ps1` | `flutter build windows` always uses CMake's Visual Studio generator. Changing that means forking the Flutter tool. |
+| MSBuild smoke check | `Test-Container.ps1` section 16 | It guards the two builds above, so it goes when they do. |
+| `cl.exe` for nvcc | `Get-NvccHostCompilerPath` | NVIDIA's rule: [§ The two MSVC tools left](#the-two-msvc-tools-left). |
+| VsDevCmd's `INCLUDE` and `LIB` | `entrypoint.cmd`, `Enter-VsDevCmdEnvironment` | clang-cl has no C++ library of its own. It compiles against MSVC's STL and CRT and the Windows SDK, and VsDevCmd finds them. |
+
+Two steps were weighed and left for later:
+
+- **No VsDevCmd.** Set `INCLUDE` and `LIB` straight from the STL and SDK paths. The Build Tools
+  stay installed, but no build runs Visual Studio's shell scripts.
+- **No Visual Studio install.** `xwin` fetches the STL, CRT and SDK on its own. Three things block
+  it: nvcc needs `cl.exe`, CPython and Flutter need MSBuild, and the images are published on GHCR,
+  so the right to ship those Microsoft packages in them is unclear.
