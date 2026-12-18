@@ -330,9 +330,17 @@
  {
   "id": "wheels-source.no-push-store-ref-digest",
   "target": "linux/scripts/01-core/runtime-build-fns.sh",
-  "find": "        | grep -qxF \"${pin##*@}\"; then",
-  "replace": "        | grep -q .; then",
-  "test": "bash linux/scripts/tests/test-runtime-wheels-source.sh",
-  "why": "the wheel extraction must start from a local image holding the pinned digest, not any local android"
+  "find": "  if [ -n \"${have}\" ] && [ \"${pin}\" = \"${pin%@*}@${have}\" ]; then",
+  "replace": "  if [ -n \"${tag}\" ]; then",
+  "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
+  "why": "the wheel extraction must start from a local tag holding the pinned digest, not whatever android the tag names"
+ },
+ {
+  "id": "wheels-source.no-push-store-ref-local-name",
+  "target": "linux/scripts/01-core/runtime-build-fns.sh",
+  "find": "    printf '%s' \"${tag}\"\n    return 0\n  fi\n  printf '[ERROR] no local image holds",
+  "replace": "    printf '%s' \"${pin}\"\n    return 0\n  fi\n  printf '[ERROR] no local image holds",
+  "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
+  "why": "nerdctl create cannot resolve a never-pushed <repo>@sha256 and pulls it; the extraction names the tag"
  }
 ]

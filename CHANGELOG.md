@@ -24,6 +24,12 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — A `--no-push` wrapper extracts its wheels through the android tag
+
+- The a16ee54 amd64 `--no-push` chain failed its wrapper build after 3 s with `failed to resolve image: <repo>@sha256:49e10d00…: not found`, after its package build had copied the same digest from the layout. `runtime_android_store_ref` tried the pin first; `nerdctl image inspect` finds a `<repo>@sha256` by digest, so it passed, and `nerdctl create` in `runtime_wheels_context_dir` then tried to pull the unpushed ref.
+- `runtime_android_store_ref` now names only the android tag, after checking that its digest equals the pin, and fails naming both digests otherwise. The pin stays in the parent-digest label ([failure](docs/linux-cross-failures.md#a-no-push-wrapper-build-resolves-its-android-pin-in-the-registry)).
+- The fake nerdctl of the runtime-wheels suites now behaves like containerd: inspect matches by digest, create refuses `<repo>@sha256`. `test-no-push-android-pin.sh` runs the real extraction under the lane; mutants `wheels-source.no-push-store-ref-digest` and `wheels-source.no-push-store-ref-local-name`. Proved against the chain's local `cross-android-amd64`: create on the pin fails as in the log, the tag path exports 11 wheels and 7 free-threaded twins.
+
 ## 2026-12-18 — The delegated reclaim retires unused `diag-*` images
 
 - `ReclaimBuildStorage`'s leftovers step now also selects `local/kataglyphis:diag-*` images that no kept container uses, so canary and probe images go without an elevated `Clear-DiskSpace.ps1`. Lookalike tags in other repositories stay. `Stevedore.Delegation.Policy.Tests.ps1` covers it with six mutants.
