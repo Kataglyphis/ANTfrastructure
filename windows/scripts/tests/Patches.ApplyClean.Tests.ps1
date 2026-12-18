@@ -93,7 +93,13 @@ Describe 'Patch drift gate accounting' {
                     -RepoMap @{ mapped = @{ Url = 'unused'; Ref = 'v1' } } -Clones @{} -WorkDir $root -PatchExe 'unused'
                 Assert-Equal 'SKIP (no +++ b/ headers)' $created.Status
             } },
-        @{ Name = 'checks a patch against the repo that claims it, not its directory'; Files = @{ 'consumer/port.patch' = "--- /dev/null`n+++ b/new-file`n" }; Exercise = {
+        @{ Name = 'leaves a patch another gate checks to that gate, without a clone'; Files = @{ 'pub/pkg-1.0.0.patch' = "--- a/file`n+++ b/file`n" }; Exercise = {
+                param($root)
+                $map = @{ pub = @{ CheckedBy = 'the lock test' } }
+                $skipped = Get-StaticPatchResult -Patch (Get-Item -LiteralPath (Join-Path $root 'pub/pkg-1.0.0.patch')) -RepoMap $map -Clones @{} -WorkDir $root -PatchExe 'unused'
+                Assert-Equal 'SKIP (checked by the lock test)' $skipped.Status
+            } },
+        @{ Name = 'checks a patch against the repo that claims it, not its directory';Files = @{ 'consumer/port.patch' = "--- /dev/null`n+++ b/new-file`n" }; Exercise = {
                 param($root)
                 $map = @{ consumer = @{ Url = 'unused'; Ref = 'c1' }; port = @{ Url = 'unused'; Ref = 'p1'; Patches = @('port.patch') } }
                 $claimed = Get-StaticPatchResult -Patch (Get-Item -LiteralPath (Join-Path $root 'consumer/port.patch')) -RepoMap $map -Clones @{} -WorkDir $root -PatchExe 'unused'
