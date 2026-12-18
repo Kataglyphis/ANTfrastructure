@@ -125,8 +125,7 @@ this repo's former cp314 pin).
     to 3.3 s. That is about 90 s less per sccache RUN, 12 to 21 min per chain at the counts above.
   The servers that the launchers alone started (hailo, merge 2/9) need the same end step. In the same function, webdav `NotFound (permanent)`
   404s are cache misses rather than failures, and the `-Last 60` dump contradicts its
-  "Failures in full" comment. Before `upstream/hcsshim-teardown-timeout/ISSUE.md` is filed,
-  re-measure its "legitimate 117 s teardown": that OpenCV specimen ran sccache as well.
+  "Failures in full" comment.
   Rides the next full chain, since `WindowsSourceBuild.Common` is mounted into every media
   layer.
 - **#182 — GStreamer's meson build bypasses sccache on both arches, and its setup fetches
@@ -395,11 +394,6 @@ this repo's former cp314 pin).
      (#99): probe twice (ON-mount row must be clean on the SECOND, inheriting
      run), then one media build with the chain re-enabled and genai at 0 write
      errors.
-- **hcsshim follow-ups still unfiled** (package README status header,
-  re-checked 2026-08-21): the ISSUE.md issue and the
-  Windows-Containers#547 comment for microsoft/hcsshim#2855 (the draft
-  PR itself IS filed; the package's submission recipe is now marked
-  HISTORICAL so nobody files a duplicate).
 - **Post the upstream issues** — POSTED 2026-08-13:
   mozilla/sccache → https://github.com/mozilla/sccache/issues/2808 (nvcc
   deadlock + miscompile), google-ai-edge/LiteRT-LM →

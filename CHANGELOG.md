@@ -31,6 +31,13 @@
 - 12 new `test-chain-autopilot.sh` cases against a real throwaway git remote and stubbed builds and registry, and 16 mutants (`cross-build.autopilot-pin-*`, `-behind-index-*`, `-index-*`, `-published-pair-skipped`, `handoff.reuse-published-index-absent`).
 - `lib-runtime-reuse.sh`'s `runtime_published_index` now owns the registry read, 404 included, that `runtime_published_arches` and the autopilot share.
 
+## 2026-12-18 — The patched runhcs shim is retired: Windows build 26300.10253 fixed the teardown
+
+- On Windows 11 build 26300.10253 with the stock shim (23,279,616 bytes), the media-core stages ran as `diag-` canaries from current develop: ONNX, FFmpeg, and OpenCV 3 times with `-NoCacheStage opencv` (about 1,415 objects compiled each). All five exported and unpacked with no `ExportLayer 0x3`; OpenCV's export took 12–15 s, where the 2026-08 teardown took 117 s.
+- Removed: `Assert-ShimPatch` and its state-file helpers, `Publish-ShimPatch.ps1`, `Install-NewHost.ps1`'s shim step (`-ShimPath`, `-SkipShim`, the pinned hcsshim fork build), `Test-HostSetup.ps1`'s shim checks, `windows/upstream/hcsshim-teardown-timeout/`, and the suites `NewHost.ShimFork` and `NewHost.ShimRecord`. Only hosts on that build or later are supported; there is no fallback.
+- `Set-ContainerdConfig.ps1` drops `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT` from the containerd service, and `Test-HostSetup.ps1` warns while it is still set. `Host.MaintenancePhases.Tests.ps1` proves the drop.
+- microsoft/hcsshim#2855 stays open upstream; whether to comment or close it is the owner's call.
+
 ## 2026-12-18 — One generated, gated register for every local upstream change
 
 - The upstream inventories become 292 records in `docs/patches/*.json` (174 workaround, 71 required, 40 policy, 7 optimisation; 118 wont-file, 97 not-filed, 35 fixed-upstream, 32 filed, 8 draft-ready, 2 withdrawn). `docs/scripts/patch_register.py --write` renders the register tables between `generated:patch-register.*` markers on the Linux and Windows project pages ([schema](docs/patch-register.md)).

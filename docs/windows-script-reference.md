@@ -12,7 +12,7 @@ Scan the list, then read the entry. Grouped by where the script lives; every ent
 linkable, and a refusal condition or a trap gets its own paragraph, not a table cell.
 
 - **Chain components — `windows/scripts/build/`**: [`Build-OnnxFromSource.ps1`](#build-onnxfromsourceps1) · [`Build-OnnxGenaiFromSource.ps1`](#build-onnxgenaifromsourceps1) · [`Build-OpencvFromSource.ps1`](#build-opencvfromsourceps1) · [`Build-OpencvGstreamerPlugin.ps1`](#build-opencvgstreamerpluginps1) · [`Build-LitertFromSource.ps1`](#build-litertfromsourceps1) · [`Build-LitertLmBazel.ps1`](#build-litertlmbazelps1) · [`Build-LitertLmFromSource.ps1`](#build-litertlmfromsourceps1) · [`Copy-CudaRuntime.ps1`](#copy-cudaruntimeps1) · [`Build-TvmFromSource.ps1`](#build-tvmfromsourceps1) · [`Build-FfmpegFromSource.ps1`](#build-ffmpegfromsourceps1) · [`Build-GstreamerFromSource.ps1`](#build-gstreamerfromsourceps1) · [`Import-Versions.ps1`](#import-versionsps1) · [`Complete-Container.ps1`](#complete-containerps1) · [`Test-Toolchain.ps1`](#test-toolchainps1) · [`Test-Health.ps1`](#test-healthps1) · [`Test-Container.ps1`](#test-containerps1) · [`Set-TensorrtTree.ps1`](#set-tensorrttreeps1) · [`Copy-TensorrtRuntime.ps1`](#copy-tensorrtruntimeps1)
-- **Host setup and maintenance — `windows/scripts/host/`**: [`Install-Vs.ps1`](#install-vsps1) · [`Install-ScoopTools.ps1`](#install-scooptoolsps1) · [`Install-Vcpkg.ps1`](#install-vcpkgps1) · [`Install-RustToolchain.ps1`](#install-rusttoolchainps1) · [`Install-Cuda.ps1`](#install-cudaps1) · [`Install-Tensorrt.ps1`](#install-tensorrtps1) · [`Publish-ShimPatch.ps1`](#publish-shimpatchps1) · [`Install-NewHost.ps1`](#install-newhostps1) · [`Get-HostDockerState.ps1`](#get-hostdockerstateps1) · [`Reset-ContainerStores.ps1`](#reset-containerstoresps1) · [`Sync-DefenderExclusions.ps1`](#sync-defenderexclusionsps1) · [`Repair-WindowsComponentstore.ps1`](#repair-windowscomponentstoreps1) · [`Test-HostSetup.ps1`](#test-hostsetupps1) · [`Set-ContainerdConfig.ps1`](#set-containerdconfigps1) · [`Optimize-HostVhdx.ps1`](#optimize-hostvhdxps1) · [`Initialize-Pwsh.ps1`](#initialize-pwshps1) · [`Update-HostVhdx.ps1`](#update-hostvhdxps1) · [`Clear-DiskSpace.ps1`](#clear-diskspaceps1) · [`Free-BuildDiskSpace.ps1`](#free-builddiskspaceps1)
+- **Host setup and maintenance — `windows/scripts/host/`**: [`Install-Vs.ps1`](#install-vsps1) · [`Install-ScoopTools.ps1`](#install-scooptoolsps1) · [`Install-Vcpkg.ps1`](#install-vcpkgps1) · [`Install-RustToolchain.ps1`](#install-rusttoolchainps1) · [`Install-Cuda.ps1`](#install-cudaps1) · [`Install-Tensorrt.ps1`](#install-tensorrtps1) · [`Install-NewHost.ps1`](#install-newhostps1) · [`Get-HostDockerState.ps1`](#get-hostdockerstateps1) · [`Reset-ContainerStores.ps1`](#reset-containerstoresps1) · [`Sync-DefenderExclusions.ps1`](#sync-defenderexclusionsps1) · [`Repair-WindowsComponentstore.ps1`](#repair-windowscomponentstoreps1) · [`Test-HostSetup.ps1`](#test-hostsetupps1) · [`Set-ContainerdConfig.ps1`](#set-containerdconfigps1) · [`Optimize-HostVhdx.ps1`](#optimize-hostvhdxps1) · [`Initialize-Pwsh.ps1`](#initialize-pwshps1) · [`Update-HostVhdx.ps1`](#update-hostvhdxps1) · [`Clear-DiskSpace.ps1`](#clear-diskspaceps1) · [`Free-BuildDiskSpace.ps1`](#free-builddiskspaceps1)
 - **Diagnostics and probes — `windows/scripts/diagnostics/`**: their own page, [Windows diagnostic probes](windows-diagnostic-probes.md)
 - **Reusable modules — `windows/scripts/modules/`**: [`WindowsSourceBuild.Common.psm1`](#windowssourcebuildcommonpsm1) · [`WindowsSmokeTest.Common.psm1`](#windowssmoketestcommonpsm1) · [`WindowsGstPlugins.Common.psm1`](#windowsgstpluginscommonpsm1)
 - **Drivers and entry points**: [`Dockerfile.smoke-gate`](#dockerfilesmoke-gate) · [`Dockerfile.publish-gate`](#dockerfilepublish-gate) · [`patches/litert-lm/patch-assert.cmake`](#patcheslitert-lmpatch-assertcmake) · [`Test-SccacheWrite.ps1` + `Invoke-SccacheWriteProbe.ps1` + `Dockerfile.sccache-write-probe`](#test-sccachewriteps1--invoke-sccachewriteprobeps1--dockerfilesccache-write-probe) · [`Test-OpencvVideoBackends.ps1` + `Invoke-OpencvVideoProbe.ps1` + `Dockerfile.opencv-video-probe`](#test-opencvvideobackendsps1--invoke-opencvvideoprobeps1--dockerfileopencv-video-probe)
@@ -242,22 +242,6 @@ signature. The archive is checked against the arch's pin, `TENSORRT_ZIP_SHA256` 
 twin. Without a staged archive, a failed
 download is fatal; another CUDA line is not tried.
 
-#### `Publish-ShimPatch.ps1`
-
-HOST maintenance (admin, never while a build solves): installs a locally built
-`containerd-shim-runhcs-v1.exe` over Stevedore's, keeping `.orig` (stock, written once) plus a
-timestamped backup per deployment, and optionally merges env vars into the containerd service
-(`-ServiceEnvironment`), since the shim inherits them.
-
-- `-ReportOnly` lists installed binary, backups and env without touching anything;
-  `-Restore .orig` / `-Restore .45min` puts a backup back.
-- Refuses while `buildctl` or a shim process is alive (the binary is locked).
-- Needed because every Stevedore/containerd update silently reverts the patched shim
-  (§ The Windows lane as AGENTS.md carried it, [`windows-build-lanes.md`](windows-build-lanes.md)
-  § BuildKit/containerd lane and `windows/upstream/`).
-- NB: a quiet log is NOT proof it took effect (the shim logs its effective timeout at Debug, which
-  does not reach containerd's log). Verify behaviourally with the OpenCV canary.
-
 #### `Install-NewHost.ps1`
 
 HOST bring-up (admin, run `-ReportOnly` first, never while a build solves): the ONE elevated run that
@@ -266,16 +250,12 @@ orchestrates the canonical per-concern scripts rather than duplicating them, in 
 
 1. Authors the CNI `.conflist` from the LIVE `vEthernet (nat)` subnet (network/prefix+GW derived at
    runtime; no magic subnet literals anywhere).
-2. `Set-ContainerdConfig.ps1` (derives the `.conf`, debug flags, teardown env, Defender).
+2. `Set-ContainerdConfig.ps1` (derives the `.conf`, debug flags, Defender; drops the retired shim teardown env).
 3. `Set-BuildkitdGcpolicy.ps1` + the `BUILDKIT_STEP_LOG_*` step-log env.
-4. The patched runhcs shim (§ The Windows lane as AGENTS.md carried it). Without `-ShimPath` it
-   BUILDS the env-configurable shim from the owner's fork at a pinned commit (installing Go via
-   scoop), then runs `Publish-ShimPatch.ps1` with the teardown env on the containerd service; the
-   45min/100min fixed-constant builds are history.
-5. dufs: scoops it if missing, starts it, registers the ONLOGON task, sets machine
+4. dufs: scoops it if missing, starts it, registers the ONLOGON task, sets machine
    `SCCACHE_WEBDAV_ENDPOINT` to the host's LAN IP.
-6. The host's `TcpTimedWaitDelay` at 30 s (#179, live after a reboot; `-SkipTcpTimeWait` leaves it).
-7. The delegated build-storage maintenance, through `Install-StevedoreMaintenance.ps1 -Apply -Replace`
+5. The host's `TcpTimedWaitDelay` at 30 s (#179, live after a reboot; `-SkipTcpTimeWait` leaves it).
+6. The delegated build-storage maintenance, through `Install-StevedoreMaintenance.ps1 -Apply -Replace`
    for the current user (`-ReportOnly` previews it, `-SkipMaintenance` leaves it). It runs after the
    buildkitd restart, in a child `pwsh`, and a refused setup fails the run.
 
@@ -323,9 +303,7 @@ after any host change. Non-admin. Checks:
 - services, `buildctl` reaching buildkitd unelevated, nerdctl presence;
 - **BOTH CNI forms** (`.conf` for buildkitd: missing is a FAIL; `.conflist` for nerdctl: missing is
   a WARN), content agreement between them, and subnet-vs-adapter drift;
-- the patched runhcs shim **by SHA256** against the hash `Publish-ShimPatch.ps1` recorded at
-  install (size only as a fallback, reported as a WARN so "still guessing" is visible);
-- containerd teardown env var + debug flags, worker snapshotter + gcpolicy;
+- containerd debug flags (a leftover shim teardown env var is a WARN), worker snapshotter + gcpolicy;
 - disk headroom **on C: AND the repo/build-context drive**, sccache reachability.
 
 Exit 1 on any FAIL; each failure prints its fix. Defender exclusions are reported UNKNOWN (not
