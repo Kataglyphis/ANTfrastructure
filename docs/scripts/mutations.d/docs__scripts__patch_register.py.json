@@ -1,0 +1,194 @@
+[
+ {
+  "id": "patch-register.coverage-unchecked",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    findings += [f\"{f}: a local change with no record in {DATA_DIR}/\" for f in change_files(root) if f not in covered]\n",
+  "replace": "    findings += [f\"{f}: a local change with no record in {DATA_DIR}/\" for f in change_files(root) if False]\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a patch file with no record is the gap the register exists to close"
+ },
+ {
+  "id": "patch-register.shared-tree-skipped",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    dirs = [root / d for d in PATCH_TREES] + sorted(root.glob(SHARED_GLOB))\n",
+  "replace": "    dirs = [root / d for d in PATCH_TREES]\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "the sccache, llguidance and MIGraphX patches live under shared/upstream, outside the lane trees"
+ },
+ {
+  "id": "patch-register.ep-tree-skipped",
+  "target": "docs/scripts/patch_register.py",
+  "find": ", \"linux/scripts/03-media/build/onnxruntime/build/patches\")",
+  "replace": ")",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "the AMD GPU EP's build patches sit beside its build scripts, not under linux/scripts/patches"
+ },
+ {
+  "id": "patch-register.tool-files-counted",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    return sorted(found - NOT_CHANGES)\n",
+  "replace": "    return sorted(found)\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "the catalogue README and generate-patches.sh are tools, not changes; requiring records for them invites fake rows"
+ },
+ {
+  "id": "patch-register.path-existence-unchecked",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    if not m or not (root / m.group(\"file\")).is_file():\n",
+  "replace": "    if not m:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a record naming a deleted file is the stale-register failure the audit found"
+ },
+ {
+  "id": "patch-register.line-range-unchecked",
+  "target": "docs/scripts/patch_register.py",
+  "find": "        if int(m.group(\"first\")) > last or last > lines:\n",
+  "replace": "        if int(m.group(\"first\")) > last:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a line anchor past the end of the script points at code that moved"
+ },
+ {
+  "id": "patch-register.symbol-unchecked",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    if m.group(\"symbol\") and m.group(\"symbol\") not in target.read_text(encoding=\"utf-8\", errors=\"replace\"):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "an inline anchor whose symbol left the script describes an edit that no longer exists"
+ },
+ {
+  "id": "patch-register.blank-field-passes",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    out = [f\"{rid}: field '{f}' is missing or empty\" for f in FIELDS if _empty(rec.get(f))]\n",
+  "replace": "    out = [f\"{rid}: field '{f}' is missing or empty\" for f in FIELDS if rec.get(f) is None]\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a blank importance or an empty evidence list is the incomplete row the audit counted"
+ },
+ {
+  "id": "patch-register.unknown-field-passes",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    out += [f\"{rid}: unknown field '{f}'\" for f in rec if f not in FIELDS]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a misspelt field name would leave the real field empty without a finding"
+ },
+ {
+  "id": "patch-register.vocabulary-unchecked",
+  "target": "docs/scripts/patch_register.py",
+  "find": "        if rec.get(field) and rec[field] not in allowed:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a lane or class outside the vocabulary cannot be counted or filtered"
+ },
+ {
+  "id": "patch-register.state-unchecked",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    if status.get(\"state\") not in STATES:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a verdict word such as unclear is not a status; folding them is the point"
+ },
+ {
+  "id": "patch-register.filed-without-ref",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    if status.get(\"state\") == \"filed\" and not refs:\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a filed record without its ref cannot be checked upstream by the nightly job"
+ },
+ {
+  "id": "patch-register.ref-shape-unchecked",
+  "target": "docs/scripts/patch_register.py",
+  "find": "        if not isinstance(ref, dict) or not REF.match(str(ref.get(\"ref\", \"\"))):\n",
+  "replace": "        if not isinstance(ref, dict):\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a ref the staleness job cannot parse is silently never checked"
+ },
+ {
+  "id": "patch-register.upstream-state-unchecked",
+  "target": "docs/scripts/patch_register.py",
+  "find": "        elif ref.get(\"upstream\") not in UPSTREAM_STATES:\n",
+  "replace": "        elif False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "the stored upstream state is what the staleness job compares"
+ },
+ {
+  "id": "patch-register.retired-pin-unchecked",
+  "target": "docs/scripts/patch_register.py",
+  "find": "        if key not in pins:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a retirement keyed on a pin that does not exist never fires at a bump"
+ },
+ {
+  "id": "patch-register.evidence-anchor-unchecked",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    if anchor and page.endswith(\".md\") and anchor not in page_anchors(root / page):\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "an evidence link to a gone heading leaves the row without its proof"
+ },
+ {
+  "id": "patch-register.evidence-file-unchecked",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    if not (root / page).is_file():\n",
+  "replace": "    if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "an evidence link to a deleted page leaves the row without its proof"
+ },
+ {
+  "id": "patch-register.stale-table-passes",
+  "target": "docs/scripts/patch_register.py",
+  "find": "        if text != (root / page).read_text(encoding=\"utf-8\"):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a hand-edited or out-of-date table contradicts the records, the failure the register replaces"
+ },
+ {
+  "id": "patch-register.group-without-block",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    findings += [f\"group '{g}': no generated:patch-register.{g} block in docs/\" for g in sorted(groups - set(blocks), key=str)]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a record whose group renders nowhere is invisible on every page"
+ },
+ {
+  "id": "patch-register.block-without-records",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    findings += [f\"group '{g}': a block in {p[0]} that no record fills\" for g, p in blocks.items() if g not in groups]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a block whose records were deleted keeps its last table forever"
+ },
+ {
+  "id": "patch-register.group-rendered-twice",
+  "target": "docs/scripts/patch_register.py",
+  "find": "    findings += [f\"group '{g}': blocks in {', '.join(p)}; a group renders once\" for g, p in blocks.items() if len(p) > 1]\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "two copies of one table are the duplicate inventories this register replaces"
+ },
+ {
+  "id": "patch-register.duplicate-id-passes",
+  "target": "docs/scripts/patch_register.py",
+  "find": "        if rid in seen:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "two records with one id make every link to that id ambiguous"
+ },
+ {
+  "id": "patch-register.page-filter-ignored",
+  "target": "docs/scripts/patch_register.py",
+  "find": "        if args.page and page not in args.page:\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "--page lets one editor regenerate a page without rewriting pages others are editing"
+ },
+ {
+  "id": "patch-register.not-a-list-passes",
+  "target": "docs/scripts/patch_register.py",
+  "find": "        if not isinstance(data, list):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a register file that is one object instead of a list would be read as its keys"
+ }
+]

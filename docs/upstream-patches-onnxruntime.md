@@ -11,6 +11,39 @@ inventory](upstreamable-patches.md) exists, with the text to send where one is r
 `apply_ort_cpu_source_patches` and `apply_ort_gpu_source_patches` in
 `03-media/build/onnxruntime/build/lib/common.sh` apply the ONNX Runtime patches.
 
+## Register
+
+The rows come from `docs/patches/linux-onnxruntime.json`; [the register page](patch-register.md) defines the
+columns. Records 26, 104, 105, 111 and 112 are shared with the Windows lane.
+
+<!-- generated:patch-register.linux-onnxruntime:start -->
+<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
+
+| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [3](#3-onnxruntime-genai-riscv64-is-not-a-known-target-platform) | microsoft/onnxruntime-genai | riscv64 arm in cmake/target_platform.cmake | `linux/scripts/patches/onnxruntime-genai/001-riscv64-target-platform.patch` | required | configure stops at Unsupported architecture on riscv64 | not-filed; main and v0.20.0 still lack it | ONNXRUNTIME_GENAI_VERSION at the first release with a riscv64 arm | draft PR |
+| [7](#7-onnxruntime-android-gradle-plugin-742-is-too-old-for-current-tooling) | microsoft/onnxruntime | Android Gradle Plugin 7.4.2 to 8.3.1, buildConfig opt-in | `linux/scripts/patches/onnxruntime/001-android-gradle-agp8-compat.patch` | required | the Android AAR build fails with current Gradle and JDK | not-filed; main still pins 7.4.2 | ONNXRUNTIME_VERSION at the first release on AGP 8 | issue with the patch; AGP version is theirs |
+| [26](#26-onnxruntime-joined-cuda-standard-options-for-sccache) | microsoft/onnxruntime | CUDA plugin `SHELL:--std c++20` joined to `-std=c++20` | `linux/scripts/patches/onnxruntime/003-cuda-standard-sccache.patch`, `windows/scripts/build/Build-OnnxFromSource.ps1::ConvertTo-OrtCudaStandardText` | optimisation | nothing breaks; every CUDA compile misses the cache | not-filed; the defect is sccache's parser | SCCACHE_SOURCE_REV once sccache's nvcc table knows --std | file the --std entry in sccache's nvcc argument table |
+| [27](#27-onnxruntime-matmulnbits-marks-unfolded-4-bit-scales-as-packed) | microsoft/onnxruntime | MatMulNBits shared prepack takes PrePack's scale-fold guard | `linux/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch` | required | riscv64 4-bit CompInt8 nodes fault on a null scale | not-filed; open in v1.32.0 | ONNXRUNTIME_VERSION at the first release with the guard | draft PR; #34516 covers only x64 |
+| [99](#99-to-103-onnx-runtime-build-workarounds) | microsoft/onnxruntime | empty RUNPATH entries stripped from the plugins | `linux/scripts/06-packaging/normalize-ort-run-paths.sh` | policy | ld.so searches the working directory for the plugins' libraries | wont-file; the official wheel has only $ORIGIN | n/a: the cause is our linker flags, not upstream | find the empty entry in our flags |
+| [100](#99-to-103-onnx-runtime-build-workarounds) | microsoft/onnxruntime | `<cstdint>` in dynamic_sparse_attention_impl.h | `linux/scripts/patches/onnxruntime/002-cuda-dynamic-sparse-attention-cstdint.patch` | required | nvcc fails under GCC 16 on uint32_t | not-filed; open in v1.32.0 | ONNXRUNTIME_VERSION at the first release with the include | one-line PR |
+| [101](#99-to-103-onnx-runtime-build-workarounds) | microsoft/cpp_client_telemetry | telemetry off: the 1DS SDK's sqlite fails GCC 16 -Werror | `linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh::--no_telemetry`, `linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh::--no_telemetry`, `linux/scripts/03-media/build/onnxruntime/android/build-android.sh::--no_telemetry` | workaround | the build fails in the vendored sqlite | not-filed; warning never captured | n/a: telemetry stays off by policy | capture the GCC 16 warning, then report |
+| [102](#99-to-103-onnx-runtime-build-workarounds) | google/dawn | `-Wno-error=invalid-constexpr` for Dawn under GCC 16 | `linux/scripts/03-media/build/onnxruntime/build/lib/common.sh::-Wno-error=invalid-constexpr` | workaround | the WebGPU build fails on a constexpr diagnostic | not-filed; diagnostic never captured | n/a: no defect named yet | capture the diagnostic, then file with Dawn |
+| [103](#99-to-103-onnx-runtime-build-workarounds) | microsoft/onnxruntime | onnxruntimeConfig.cmake written for the plugin builds | `linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh::onnxruntimeConfig.cmake` | policy | the plugin EPs' find_package(onnxruntime) fails | wont-file; ORT installs it through install(EXPORT) | n/a: upstream installs one; our staging drops it | fix our staging of the prefix |
+| [104](#104-to-107-amds-migraphx-plugin-ep) | onnxruntime/onnxruntime-ep-amdgpu | NodeComputeInfo base with a virtual destructor | `linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch`, `windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1::001-node-compute-info-lifetime.patch` | required | deleting through OrtNodeComputeInfo is undefined behaviour at cleanup | not-filed; PRs are for collaborators only | ORT_AMDGPU_EP_COMMIT at the first commit with a virtual destructor | issue with the patch attached |
+| [105](#104-to-107-amds-migraphx-plugin-ep) | onnxruntime/onnxruntime-ep-amdgpu | owning Ort::KernelRegistry under a mutex | `linux/scripts/03-media/build/onnxruntime/build/patches/002-kernel-registry-lifetime.patch`, `windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1::002-kernel-registry-lifetime.patch` | required | the kernel registry leaks and its creation races | not-filed | ORT_AMDGPU_EP_COMMIT at the first commit owning its registry | issue with the patch, together with 104 |
+| [106](#104-to-107-amds-migraphx-plugin-ep) | onnxruntime/onnxruntime-ep-amdgpu | `-D__HIP_PLATFORM_AMD__=1` in CXXFLAGS | `linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh::-D__HIP_PLATFORM_AMD__=1` | workaround | HIP headers may miss the platform define | wont-file; upstream's scripts set it too | n/a: upstream's own scripts set the same flag | drop it after a build without it passes |
+| [107](#104-to-107-amds-migraphx-plugin-ep) | onnxruntime/onnxruntime-ep-amdgpu | FetchContent deps pinned and seeded by hash | `linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh::mgxep_seed_all`, `linux/scripts/03-media/build/onnxruntime/build/plugin-ep-seeds.txt` | policy | unhashed downloads enter the build | not-filed; eleven entries, no URL_HASH | n/a: our seeds stay under the hash rule | issue asking for URL_HASH |
+| [108](#108-and-109-qualcomms-qnn-plugin-ep) | onnxruntime/onnxruntime-qnn | build.py run with python -S | `linux/scripts/03-media/build/onnxruntime/build/36-build-qnn-plugin-ep.sh::-S "${QNNEP_SRC}/tools/ci_build/build.py"` | workaround | build.py fails importing a missing helper when torch is importable | not-filed | ORT_QNN_EP_VERSION at the first release without the import | one-line PR |
+| [109](#108-and-109-qualcomms-qnn-plugin-ep) | onnxruntime/onnxruntime-qnn | ort_core repointed to a local archive, SHA1 to SHA256 | `linux/scripts/03-media/build/onnxruntime/build/36-build-qnn-plugin-ep.sh::URL_HASH SHA256` | policy | the fork fetches ORT core unverified by our SHA256 rule | wont-file; SHA1 is the convention of the whole deps.txt | n/a: the one-ORT rule never retires | keep; move the anchor at the v2.9.0 bump |
+| [110](#110-and-111-genai-and-llguidance) | microsoft/onnxruntime-genai | GenAI kept on the gil twin, no patch | `linux/scripts/03-media/free-threaded-twins.txt::onnxruntime-genai\|gil` | policy | a free-threaded GenAI could race in a C API that is not thread safe | wont-file; a feature issue saves nothing yet | ONNXRUNTIME_GENAI_VERSION at the first release declaring free-threading | none until upstream starts the work |
+| [111](#110-and-111-genai-and-llguidance) | guidance-ai/llguidance | Cargo.lock bumps anyhow and crossbeam-epoch past two RustSec advisories | `shared/upstream/llguidance/patches/0001-cargo-lock-security-bumps.patch`, `linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock.sh::0001-cargo-lock-security-bumps.patch`, `windows/scripts/build/Build-OnnxGenaiFromSource.ps1::0001-cargo-lock` | required | the shipped GenAI links crates with known advisories | not-filed; main still locks the old versions | ONNXRUNTIME_GENAI_VERSION once its deps.txt names a fixed llguidance | lock PR, then ask GenAI to re-pin |
+| [112](#112-and-113-migraphx) | ROCm/AMDMIGraphX | explicit zero pads kept before MaxPool | `linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch`, `shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch` | required | MaxPool after an explicit zero pad gives wrong results | fixed-upstream; [ROCm/AMDMIGraphX#5537](https://github.com/ROCm/AMDMIGraphX/issues/5537) merged; merged after the rocm-10.2 tag | ROCM_VERSION at the first release after rocm-10.2 with #5537 | drop at the ROCm bump; until then give the Windows copy the Linux test hunks |
+| [113](#112-and-113-migraphx) | ROCm/AMDMIGraphX | PythonModules.cmake takes the pinned Python and pybind11 | `linux/scripts/patches/migraphx/002-select-pinned-python.patch` | policy | MIGraphX's scan may pick another Python than the pin | wont-file | n/a: pin policy, never retires | keep |
+| [140](#140-onnxruntime-web-buildts-bundles-for-absent-wasm-variants) | microsoft/onnxruntime | onnxruntime-web build.ts drops the bundles of WASM variants we did not build | `linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh::patch_web_build_targets` | workaround | the web bundle build fails on a missing asyncify or JSPI WASM | wont-file; upstream builds every variant | n/a: needed while those WASM variants are skipped | keep; an upstream skip option would be a feature request |
+
+<!-- generated:patch-register.linux-onnxruntime:end -->
+
 ## 3. onnxruntime-genai: riscv64 is not a known target platform
 
 `linux/scripts/patches/onnxruntime-genai/001-riscv64-target-platform.patch`, applied by
@@ -34,6 +67,9 @@ Built and smoke-tested on riscv64.
 Be ready to say what ran on riscv64. The evidence is the GEN1 lane under qemu-user; real silicon is
 unproven ([GEN1](gen1-riscv64-genai.md)).
 
+Checked upstream: `cmake/target_platform.cmake` still knows only arm64, x64 and powerpc on `main` and v0.20.0.
+Nothing is filed. Evidence: [onnxruntime-genai `target_platform.cmake:54`](https://github.com/microsoft/onnxruntime-genai/blob/271a99b/cmake/target_platform.cmake#L54-L64).
+
 ## 7. onnxruntime: Android Gradle Plugin 7.4.2 is too old for current tooling
 
 `linux/scripts/patches/onnxruntime/001-android-gradle-agp8-compat.patch`, applied by
@@ -54,6 +90,10 @@ AGP 8 needs now that BuildConfig generation is opt-in.
 Pick whichever 8.x you want to standardise on -- the buildConfig opt-in is
 required either way.
 ```
+
+Checked upstream: `main` still pins AGP 7.4.2 in both Gradle files without the `buildConfig` opt-in, and
+nothing is filed. Evidence: [`build-android.gradle:76`](https://github.com/microsoft/onnxruntime/blob/034f51a/java/build-android.gradle#L76),
+[`build.gradle:10`](https://github.com/microsoft/onnxruntime/blob/034f51a/java/src/test/android/build.gradle#L10).
 
 ## 23. onnxruntime-genai: ORT 1.31's model-package table (fixed upstream)
 
@@ -81,6 +121,10 @@ uncached `multiple input files`; patched, its CUDA subcompilations hit the cache
 ([measured limits](build-cache-tiers.md#nvcc--hipcc)). The right upstream is sccache's nvcc argument
 table, which has no `--std` entry: one entry there fixes every project.
 
+Checked upstream: ORT still writes `SHELL:--std c++20`, and sccache's nvcc table still lacks `--std`. Evidence:
+[`onnxruntime_providers_cuda_plugin.cmake:217`](https://github.com/microsoft/onnxruntime/blob/034f51a/cmake/onnxruntime_providers_cuda_plugin.cmake#L217),
+[`nvcc.rs:1409`](https://github.com/mozilla/sccache/blob/14f2903/src/compiler/nvcc.rs#L1409).
+
 ## 27. onnxruntime: MatMulNBits marks unfolded 4-bit scales as packed
 
 `linux/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch`, applied through
@@ -93,6 +137,9 @@ In `matmul_nbits.cc`, `PrePack` folds 4-bit scales into packed B on a non-x86 ta
 RVV kernel faults on its first scale load. The patch gives the shared path PrePack's guard,
 `!MLAS_TARGET_AMD64_IX86`. x86 and ARM64 compile to the same code, and LoongArch has the same bug.
 `test-onnx-mlas-scale-guard.sh` checks that all three scale folds share one guard.
+
+Checked upstream: the shared path still checks scale folding only under `MLAS_TARGET_ARM64`; #34516 covers only
+x64. Evidence: [`matmul_nbits.cc:1192`](https://github.com/microsoft/onnxruntime/blob/034f51a/onnxruntime/contrib_ops/cpu/quantization/matmul_nbits.cc#L1192).
 
 ## 99 to 103. ONNX Runtime build workarounds
 
@@ -113,6 +160,18 @@ RVV kernel faults on its first scale load. The patch gives the shared path PrePa
   `onnxruntimeConfig.cmake` for the plugin's `find_package`. ORT installs one, so the cause is our
   staging of the prefix.
 
+Checked upstream:
+
+- 99. The official 1.32.0 wheel has only `$ORIGIN` in `RUNPATH` (`readelf -d`), so the empty entry is ours.
+- 100. The header still names `uint32_t` without `<cstdint>`, and ORT merges such GCC fixes
+  ([`dynamic_sparse_attention_impl.h:6`](https://github.com/microsoft/onnxruntime/blob/034f51a/onnxruntime/contrib_ops/cuda/bert/dynamic_sparse_attention_impl.h#L6),
+  [onnxruntime#34637](https://github.com/microsoft/onnxruntime/pull/34637)).
+- 101. The sqlite warning was never captured: without the file, the warning and who sets `-Werror` there is
+  nothing to report ([`deps.txt:65`](https://github.com/microsoft/cpp_client_telemetry/blob/034f51a/cmake/deps.txt#L65)).
+- 102. Without the captured diagnostic no Dawn defect can be named, and Dawn supports GCC only secondarily.
+- 103. ORT installs `onnxruntimeConfig.cmake` through `install(EXPORT)`
+  ([`CMakeLists.txt:2075`](https://github.com/microsoft/onnxruntime/blob/034f51a/cmake/CMakeLists.txt#L2075)).
+
 ## 104 to 107. AMD's MIGraphX plugin EP
 
 `onnxruntime/onnxruntime-ep-amdgpu`, built by `35-build-migraphx-plugin-ep.sh` on Linux and by the
@@ -129,6 +188,17 @@ issue with the patch attached:
   platform define. Verify before filing.
 - 107. The plugin's `FetchContent_Declare` entries carry no `URL_HASH`. We pin and seed every one.
 
+Checked upstream: `NodeComputeInfo` is still deleted through a base without a virtual destructor
+([`mgx_ep.h:665`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/src/migraphx/mgx_ep.h#L665),
+[`mgx_ep.cc:1832`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/src/migraphx/mgx_ep.cc#L1832)).
+The factory still caches a raw, never-freed registry
+([`mgx_factory.h:78`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/src/migraphx/mgx_factory.h#L78)).
+[Issue #172](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/issues/172) asks how outsiders contribute.
+Upstream's own scripts set the HIP define too
+([`build_migraphx_ep_standalone.sh:84`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/scripts/build_migraphx_ep_standalone.sh#L84)),
+so 106 has nothing to report. All eleven `FetchContent_Declare` entries still lack `URL_HASH`
+([`CMakeLists.txt:24`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/src/CMakeLists.txt#L24)).
+
 ## 108 and 109. Qualcomm's QNN plugin EP
 
 `36-build-qnn-plugin-ep.sh` builds `onnxruntime/onnxruntime-qnn`, an ORT fork that builds only the
@@ -141,6 +211,11 @@ plugin:
   `main` moved the block to `cmake/external/onnxruntime_ort_core.cmake`, so our anchor will fail at
   the bump.
 
+Checked upstream: the helper import is still there
+([`__init__.py:19`](https://github.com/onnxruntime/onnxruntime-qnn/blob/48b5fee/tools/python/util/__init__.py#L19-L21)),
+and upstream takes outside PRs. SHA1 pins are the convention of the whole `deps.txt`
+([`deps.txt:1`](https://github.com/onnxruntime/onnxruntime-qnn/blob/48b5fee/cmake/deps.txt#L1)), so 109 is not worth filing.
+
 ## 110 and 111. GenAI and llguidance
 
 - 110. GenAI's `PYBIND11_MODULE` does not declare free-threading support, and the binding relies on
@@ -152,6 +227,12 @@ plugin:
   `security-pins.txt` enforce them on both lanes. Send the lock bump to llguidance, then ask GenAI to
   re-pin it.
 
+Checked upstream: real free-threading needs thread-safety work in GenAI's C API that has not begun
+([`python.cpp:590`](https://github.com/microsoft/onnxruntime-genai/blob/271a99b/src/python/python.cpp#L590)), so 110
+files nothing. llguidance's `Cargo.lock` still locks anyhow 1.0.98 and crossbeam-epoch 0.9.18
+([`Cargo.lock`](https://github.com/guidance-ai/llguidance/blob/4109929/Cargo.lock),
+[RUSTSEC-2026-0190](https://github.com/rustsec/advisory-db/blob/main/crates/anyhow/RUSTSEC-2026-0190.md)).
+
 ## 112 and 113. MIGraphX
 
 - 112. `linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch` keeps explicit zero pads
@@ -162,26 +243,9 @@ plugin:
 - 113. `002-select-pinned-python.patch` replaces MIGraphX's version scan in `PythonModules.cmake` with
   the pinned Python and pybind11. That is our pin policy.
 
-## Verification
+## 140. onnxruntime-web: build.ts bundles for absent WASM variants
 
-The verification pass checked each row below against upstream's current code. [The verdicts](upstreamable-patches.md#verification-verdicts) are defined on the Linux page.
-
-| Row | Verdict | Why | Evidence |
-| --- | --- | --- | --- |
-| [3](#3-onnxruntime-genai-riscv64-is-not-a-known-target-platform) | send | `cmake/target_platform.cmake` still knows only arm64, x64 and powerpc on `main` and v0.20.0. A two-line fix after the powerpc pattern; nothing is filed. | [onnxruntime-genai `target_platform.cmake:54`](https://github.com/microsoft/onnxruntime-genai/blob/271a99b/cmake/target_platform.cmake#L54-L64) |
-| [7](#7-onnxruntime-android-gradle-plugin-742-is-too-old-for-current-tooling) | send | `main` still pins AGP 7.4.2 in both Gradle files without the `buildConfig` opt-in, and nothing is filed. An issue with the small patch saves the patch at every bump. | [`build-android.gradle:76`](https://github.com/microsoft/onnxruntime/blob/034f51a/java/build-android.gradle#L76), [`build.gradle:10`](https://github.com/microsoft/onnxruntime/blob/034f51a/java/src/test/android/build.gradle#L10) |
-| [26](#26-onnxruntime-joined-cuda-standard-options-for-sccache) | send | ORT still writes `SHELL:--std c++20`, and sccache's nvcc argument table has no `--std` entry. The right upstream is that table, which fixes every project, not ORT. | [`onnxruntime_providers_cuda_plugin.cmake:217`](https://github.com/microsoft/onnxruntime/blob/034f51a/cmake/onnxruntime_providers_cuda_plugin.cmake#L217), [`nvcc.rs:1409`](https://github.com/mozilla/sccache/blob/14f2903/src/compiler/nvcc.rs#L1409) |
-| [27](#27-onnxruntime-matmulnbits-marks-unfolded-4-bit-scales-as-packed) | send | `UseSharedPrePackedBuffers` checks scale folding only under `MLAS_TARGET_ARM64`, so riscv64 and LoongArch crash with a null `QuantBScale`. A two-line fix; #34516 covers only x64. | [`matmul_nbits.cc:1192`](https://github.com/microsoft/onnxruntime/blob/034f51a/onnxruntime/contrib_ops/cpu/quantization/matmul_nbits.cc#L1192) |
-| [99](#99-to-103-onnx-runtime-build-workarounds) | skip | The cause is ours: the official 1.32.0 wheel has only `$ORIGIN` in `RUNPATH`, with no empty entry. Find the empty entry in our linker flags. | `readelf -d` on the official 1.32.0 wheel: `RUNPATH` is `$ORIGIN` |
-| [100](#99-to-103-onnx-runtime-build-workarounds) | send | The header still names `uint32_t` without `<cstdint>`, and ORT merges such GCC fixes regularly (#34637). A one-line PR. | [`dynamic_sparse_attention_impl.h:6`](https://github.com/microsoft/onnxruntime/blob/034f51a/onnxruntime/contrib_ops/cuda/bert/dynamic_sparse_attention_impl.h#L6), [onnxruntime#34637](https://github.com/microsoft/onnxruntime/pull/34637) |
-| [101](#99-to-103-onnx-runtime-build-workarounds) | unclear | The GCC 16 warning in the 1DS SDK's vendored sqlite was never captured. Without the file, the warning and who sets `-Werror`, there is nothing to report. | [`deps.txt:65`](https://github.com/microsoft/cpp_client_telemetry/blob/034f51a/cmake/deps.txt#L65), [`onnxruntime_external_deps.cmake:1220`](https://github.com/microsoft/cpp_client_telemetry/blob/034f51a/cmake/external/onnxruntime_external_deps.cmake#L1220) |
-| [102](#99-to-103-onnx-runtime-build-workarounds) | unclear | Without the captured `-Winvalid-constexpr` diagnostic no Dawn defect can be named, and Dawn supports GCC only secondarily. | [`common.sh`](../linux/scripts/03-media/build/onnxruntime/build/lib/common.sh) |
-| [103](#99-to-103-onnx-runtime-build-workarounds) | skip | The cause is ours: ORT installs `onnxruntimeConfig.cmake` through `install(EXPORT)` in v1.32.0 and earlier releases. Fix our staging of the prefix, not upstream. | [`CMakeLists.txt:2075`](https://github.com/microsoft/onnxruntime/blob/034f51a/cmake/CMakeLists.txt#L2075) |
-| [104](#104-to-107-amds-migraphx-plugin-ep) | send | `NodeComputeInfo` still derives from `OrtNodeComputeInfo` without a virtual destructor and is deleted through the base: undefined behaviour. The repo takes PRs from collaborators only, so file an issue with the patch attached. | [onnxruntime-ep-amdgpu `mgx_ep.h:665`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/src/migraphx/mgx_ep.h#L665), [`mgx_ep.cc:1832`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/src/migraphx/mgx_ep.cc#L1832), [onnxruntime-ep-amdgpu#172](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/issues/172) |
-| [105](#104-to-107-amds-migraphx-plugin-ep) | send | The factory still caches a raw, never-freed `OrtKernelRegistry*` created without a lock; the DirectX EP in the same repo already owns its registry. File with 104 as an issue with the patch attached. | [`mgx_factory.h:78`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/src/migraphx/mgx_factory.h#L78), [`mgx_factory.cc:433`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/src/migraphx/mgx_factory.cc#L433) |
-| [106](#104-to-107-amds-migraphx-plugin-ep) | skip | Upstream's own build scripts set the same `-D__HIP_PLATFORM_AMD__=1`, and `hip::host` provides it when the platform is detected. Nothing to report without a failing build that lacks the flag. | [`build_migraphx_ep_standalone.sh:84`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/scripts/build_migraphx_ep_standalone.sh#L84), [`build_migraphx_ep_from_packages.sh:137`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/scripts/build_migraphx_ep_from_packages.sh#L137), [`CMakeLists.txt:77`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/src/shared/CMakeLists.txt#L77) |
-| [107](#104-to-107-amds-migraphx-plugin-ep) | send | All eleven `FetchContent_Declare` entries still have a URL but no `URL_HASH`. An issue asking for SHA256 hashes is general; the repo takes PRs from collaborators only. Our seeds stay either way. | [`CMakeLists.txt:24`](https://github.com/onnxruntime/onnxruntime-ep-amdgpu/blob/b2782b9/src/CMakeLists.txt#L24) |
-| [108](#108-and-109-qualcomms-qnn-plugin-ep) | send | `tools/python/util/__init__.py` imports `pytorch_export_helpers`, which the repo lacks, whenever torch imports. A one-line PR; upstream takes outside PRs and nothing is filed. | [onnxruntime-qnn `__init__.py:19`](https://github.com/onnxruntime/onnxruntime-qnn/blob/48b5fee/tools/python/util/__init__.py#L19-L21) |
-| [109](#108-and-109-qualcomms-qnn-plugin-ep) | skip | SHA1 pins are the convention of ORT's whole `deps.txt`; changing only `ort_core` would be inconsistent. Our `sed` anchor moves to `onnxruntime_ort_core.cmake` at v2.9.0 anyway. | [`onnxruntime_ort_core.cmake:52`](https://github.com/onnxruntime/onnxruntime-qnn/blob/48b5fee/cmake/external/onnxruntime_ort_core.cmake#L52), [`deps.txt:1`](https://github.com/onnxruntime/onnxruntime-qnn/blob/48b5fee/cmake/deps.txt#L1) |
-| [110](#110-and-111-genai-and-llguidance) | skip | We carry no patch, only a `gil` entry, and real free-threading needs thread-safety work in the C API that upstream has not begun. A feature issue saves us nothing yet. | [`python.cpp:590`](https://github.com/microsoft/onnxruntime-genai/blob/271a99b/src/python/python.cpp#L590) |
-| [111](#110-and-111-genai-and-llguidance) | send | `Cargo.lock` still locks anyhow 1.0.98 and crossbeam-epoch 0.9.18 despite RUSTSEC-2026-0190 and -0204. A lock-only bump; upstream merges outside dependency bumps, then GenAI re-pins. | [`Cargo.lock`](https://github.com/guidance-ai/llguidance/blob/4109929/Cargo.lock), [RUSTSEC-2026-0190](https://github.com/rustsec/advisory-db/blob/main/crates/anyhow/RUSTSEC-2026-0190.md) |
+`patch_web_build_targets` in `03-media/build/onnxruntime/build/50-build-js.sh` cuts the `ort.webgpu` and
+`ort.jspi` sections out of `js/web/script/build.ts` when the WASM build staged no asyncify or JSPI variant.
+Upstream's script bundles every variant and fails on a missing one. The edit follows our WASM build, not an
+upstream defect, so nothing is filed. A marker miss only warns, and the web build then fails on its own.

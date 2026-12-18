@@ -54,6 +54,29 @@ jobs:
       contents: read
     uses: ./.github/workflows/windows-x64.yml
 
+  # Every night, moved or not: upstream changes without us. Reads upstream only; writes one hub issue.
+  upstream-staleness:
+    name: Patch register vs upstream
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the pinned Python
+        id: python
+        run: echo "version=$(sed -n 's/^PYTHON_VERSION=\([0-9]*\.[0-9]*\)\..*/\1/p' linux/scripts/01-core/versions.env)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ steps.python.outputs.version }}
+      - name: Compare the register's refs and update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 docs/scripts/upstream_staleness.py --repo "${{ github.repository }}"
+
   # Never skipped: a skipped required check counts as passed.
   verdict:
     name: Nightly verdict

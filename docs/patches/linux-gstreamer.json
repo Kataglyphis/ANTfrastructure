@@ -1,0 +1,422 @@
+[
+ {
+  "id": "5",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "the lame probe requires the library",
+  "paths": [
+   "linux/scripts/patches/gstreamer/002-lame-probe-tighten.patch"
+  ],
+  "class": "required",
+  "importance": "a sysroot with `lame.h` but no `libmp3lame` fails at link",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main still has it"
+  },
+  "retired_by": "GSTREAMER_VERSION at the first release with the fix",
+  "next": "draft MR",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#5-gstreamer-the-lame-probe-checks-the-header-and-ignores-the-library"
+  ]
+ },
+ {
+  "id": "8",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "cargo wrapper prepends `RUSTFLAGS`",
+  "paths": [
+   "linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch"
+  ],
+  "class": "workaround",
+  "importance": "nothing: upstream merges `RUSTFLAGS`; ours doubles each flag",
+  "status": {
+   "state": "withdrawn",
+   "refs": [],
+   "note": "still applied"
+  },
+  "retired_by": "n/a: withdrawn; goes with 9",
+  "next": "delete with 9",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#8-gst-plugins-rs-the-cargo-wrapper-clobbers-rustflags-withdrawn"
+  ]
+ },
+ {
+  "id": "9",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "`CARGO_BUILD_TARGET` forwarded to cargo",
+  "paths": [
+   "linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch",
+   "linux/scripts/patches/gstreamer/004-meson-build-cargo-build-target.patch"
+  ],
+  "class": "workaround",
+  "importance": "the cross target misses cargo while `cross-meson.sh` hides it",
+  "status": {
+   "state": "withdrawn",
+   "refs": [],
+   "note": "still applied"
+  },
+  "retired_by": "n/a: withdrawn; leaves when `cross-meson.sh` passes the target",
+  "next": "put `--target` in the meson `rust` list, delete 003 and 004",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#9-gst-plugins-rs-cargo_build_target-never-reaches-cargo-withdrawn"
+  ]
+ },
+ {
+  "id": "10",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "OpenCV 5 header includes",
+  "paths": [
+   "linux/scripts/patches/gstreamer/005a-opencv5-segmentation-geometry-include.patch",
+   "linux/scripts/patches/gstreamer/005b-opencv5-cameracalibrate-objdetect-include.patch"
+  ],
+  "class": "required",
+  "importance": "`ext/opencv` fails to compile against OpenCV 5",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "gitlab:gstreamer/gstreamer!12338",
+     "upstream": "merged"
+    }
+   ],
+   "note": "not in 1.29.2"
+  },
+  "retired_by": "GSTREAMER_VERSION 1.29.3 or later",
+  "next": "drop after the bump",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#10-gstreamer-opencv-5-moved-symbols-into-new-headers-fixed-upstream"
+  ]
+ },
+ {
+  "id": "11",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "OpenCV 5 cascade elements removed",
+  "paths": [
+   "linux/scripts/patches/gstreamer/005c-opencv5-remove-cascade-elements.patch"
+  ],
+  "class": "workaround",
+  "importance": "`ext/opencv` fails to compile against OpenCV 5",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "gitlab:gstreamer/gstreamer!12338",
+     "upstream": "merged"
+    }
+   ],
+   "note": "upstream keeps the elements"
+  },
+  "retired_by": "GSTREAMER_VERSION 1.29.3 or later",
+  "next": "drop after the bump; three elements return",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#11-gstreamer-opencv-5-dropped-the-cascade-classifier-elements-fixed-upstream"
+  ]
+ },
+ {
+  "id": "12",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "gst-libav defines codec IDs FFmpeg 8 removed",
+  "paths": [
+   "linux/scripts/patches/gstreamer/006-libav-removed-codec-fallbacks.patch"
+  ],
+  "class": "required",
+  "importance": "gst-libav fails to compile against FFmpeg 8",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "gitlab:gstreamer/gstreamer!12217",
+     "upstream": "merged"
+    }
+   ],
+   "note": "in 1.28.6, not in 1.29.2"
+  },
+  "retired_by": "GSTREAMER_VERSION 1.29.3 or later",
+  "next": "drop after the bump",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#12-gst-libav-codec-ids-removed-from-ffmpeg-8-fixed-upstream"
+  ]
+ },
+ {
+  "id": "22",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "SSIM validate plugin init returns TRUE outside gst-validate",
+  "paths": [
+   "linux/scripts/patches/gstreamer/007-validate-ssim-register-outside-validate.patch"
+  ],
+  "class": "required",
+  "importance": "every plain GStreamer process blacklists the plugin",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main still has it"
+  },
+  "retired_by": "GSTREAMER_VERSION at the first release with the fix",
+  "next": "draft MR",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#22-gst-devtools-the-ssim-validate-plugin-fails-init-outside-gst-validate"
+  ]
+ },
+ {
+  "id": "52",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "TFLite linked into the cross compiler's library dirs",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::_gst_tflite_symlink_for_meson"
+  ],
+  "class": "workaround",
+  "importance": "the tflite plugin is not built in a cross build",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "GSTREAMER_VERSION once the probe tries `dependency()`",
+  "next": "one MR with the Windows path probe",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#52-to-54-gstreamer-build-workarounds"
+  ]
+ },
+ {
+  "id": "53",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gstreamer",
+  "change": "riscv64 builds GIR targets first",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::prebuild_gstreamer_riscv_targets"
+  ],
+  "class": "workaround",
+  "importance": "the riscv64 build misses generated headers",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "cause unproven"
+  },
+  "retired_by": "n/a: no defect captured",
+  "next": "capture a riscv64 log without the prebuild",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#52-to-54-gstreamer-build-workarounds"
+  ]
+ },
+ {
+  "id": "54",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "mesonbuild/meson",
+  "change": "meson 1.11.2 pinned on riscv64",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI"
+  ],
+  "class": "workaround",
+  "importance": "the riscv64 GI cross build cannot resolve glib",
+  "status": {
+   "state": "not-filed",
+   "refs": [
+    {
+     "ref": "mesonbuild/meson#16297",
+     "upstream": "merged"
+    }
+   ],
+   "note": "#16297 may fix it; untested"
+  },
+  "retired_by": "n/a: unproven whether meson 1.13 fixes it",
+  "next": "re-test with meson 1.13 and no pin",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#52-to-54-gstreamer-build-workarounds"
+  ]
+ },
+ {
+  "id": "55",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/gst-plugins-rs",
+  "change": "csound-sys `[0i8; 64usize]` made untyped",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::0i8; 64usize"
+  ],
+  "class": "workaround",
+  "importance": "csound-sys fails where `char` is unsigned",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "gst-plugins-rs locks csound-sys 0.1.2"
+  },
+  "retired_by": "GSTREAMER_VERSION once gst-plugins-rs locks csound-sys 0.2.0",
+  "next": "MR bumping csound",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#55-and-56-gst-plugins-rs-dependencies"
+  ]
+ },
+ {
+  "id": "56",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "rust-skia/rust-skia",
+  "change": "skia plugin off on riscv64",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::csound skia"
+  ],
+  "class": "workaround",
+  "importance": "no skia plugin on riscv64",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "unchecked"
+  },
+  "retired_by": "n/a: nothing patched",
+  "next": "optional issue",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#55-and-56-gst-plugins-rs-dependencies"
+  ]
+ },
+ {
+  "id": "15",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/cerbero",
+  "change": "`m4` build-tool dependency dropped",
+  "paths": [
+   "linux/scripts/patches/cerbero/001-drop-m4-dependency.patch"
+  ],
+  "class": "optimisation",
+  "importance": "nothing breaks; cerbero builds its own `m4`",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#15-cerbero-dropping-the-m4-build-tool-dependency-local-only"
+  ]
+ },
+ {
+  "id": "17",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/cerbero",
+  "change": "glib declares libiconv on Android at every API level",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::override_glib_libiconv_dep"
+  ],
+  "class": "workaround",
+  "importance": "Android glib may fail on `undefined symbol: libiconv_open`",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main still has it"
+  },
+  "retired_by": "GSTREAMER_VERSION once `glib.recipe` declares the dependency",
+  "next": "draft MR",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#17-cerbero-glib-does-not-declare-its-libiconv-dependency-on-android"
+  ]
+ },
+ {
+  "id": "18",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/cerbero",
+  "change": "soundtouch checksum re-pinned",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::override_soundtouch_codeberg_checksum"
+  ],
+  "class": "workaround",
+  "importance": "the Android build fails the soundtouch checksum",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "gitlab:gstreamer/cerbero#587",
+     "upstream": "closed"
+    }
+   ],
+   "note": "not in 1.29.2"
+  },
+  "retired_by": "GSTREAMER_VERSION past 1.29.2",
+  "next": "delete after the bump",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#18-cerbero-the-soundtouch-tarball-checksum-is-stale-fixed-upstream"
+  ]
+ },
+ {
+  "id": "19",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/cerbero",
+  "change": "pkg-config sources redirected to macports",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::PKGCFG-MIRROR"
+  ],
+  "class": "policy",
+  "importance": "nothing breaks; an availability choice",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "our 404 came from a path cerbero never uses"
+  },
+  "retired_by": "n/a: local availability choice",
+  "next": "drop the drafted issue",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#19-cerbero-the-pkg-config-redirect-a-withdrawn-report"
+  ]
+ },
+ {
+  "id": "57",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/cerbero",
+  "change": "spandsp fetched from the fdo mirror",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::SPANDSP-MIRROR"
+  ],
+  "class": "workaround",
+  "importance": "spandsp's host answers 403",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "GSTREAMER_VERSION once the recipe names the mirror",
+  "next": "MR moving the URL to the mirror",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#57-and-58-cerbero-source-hosts"
+  ]
+ },
+ {
+  "id": "58",
+  "group": "linux-gstreamer",
+  "lane": "linux",
+  "repo": "gstreamer/cerbero",
+  "change": "zbar fetched from the Wayback Machine",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::ZBAR-MIRROR"
+  ],
+  "class": "workaround",
+  "importance": "an intermittent bot check failed the zbar fetch",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "the mirror copy exists and the host answers again"
+  },
+  "retired_by": "n/a: nothing broken upstream",
+  "next": "test without the redirect, then drop it",
+  "evidence": [
+   "docs/upstream-patches-gstreamer.md#57-and-58-cerbero-source-hosts"
+  ]
+ }
+]
