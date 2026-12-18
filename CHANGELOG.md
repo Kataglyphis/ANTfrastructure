@@ -31,10 +31,24 @@
 - `Set-ContainerdConfig.ps1` drops `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT` from the containerd service, and `Test-HostSetup.ps1` warns while it is still set. `Host.MaintenancePhases.Tests.ps1` proves the drop.
 - microsoft/hcsshim#2855 stays open upstream; whether to comment or close it is the owner's call.
 
+## 2026-12-18 — The LiteRT 2.5 wheel finds `pybind11_lib.h` and compiles through sccache
+
+- The amd64 chain failed in `[litert 3/4]`: `interpreter_wrapper_pybind11.cc` includes `tensorflow/python/lib/core/pybind11_lib.h`, which LiteRT v2.5.0's CMake no longer fetches. v2.5.0 replaced its TensorFlow download with single hashed headers in `Findtensorflow_headers.cmake` and left this one out; the Bazel shim still fetches it. `patches/litert/002-tensorflow-headers-pybind11-lib.patch` adds it at the shim's TensorFlow v2.21.0 hash ([patch 13](docs/upstream-patches-media.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override), [failure](docs/linux-cross-failures.md#litert-wheel-tensorflowpythonlibcorepybind11_libh-file-not-found)).
+- The same wheel compiled through the image's real `/usr/bin/ccache` 4.12.3: its configure got no `CCACHE_BINARY` pin, so pthreadpool and XNNPACK forced the distro ccache. `litert-wheel.sh` now passes the pin and gates the wheel's `CMakeCache.txt` with `cmake_assert_compiler_cache_pin` ([the trap](docs/build-cache-tiers.md#a-subproject-that-forces-its-own-launcher)).
+- `test-litert-wheel-build.sh` covers the pin, the gate, the patch's apply site and its entry; mutants `lib.litert-wheel-cache-pin-dropped`, `lib.litert-wheel-cache-pin-unchecked`, `lib.litert-wheel-pybind11-patch-unapplied` and `lib.litert-patch-002-entry-dropped` prove it.
+
 ## 2026-12-18 — The test-impact summary names the tier that runs
 
 - `run-tests.sh` passes `RUN_TESTS_TIER` to `test_impact.py select`. A unit-only pre-push run used to print `tier all`; it now prints `tier unit` and names the suites it leaves to the nightly integration job ([selector](docs/test-tiers.md#how-the-selector-picks)).
 - `test-test-impact.sh` checks the summary's tier with and without `RUN_TESTS_TIER`, and that a unit run through `run-tests.sh` names the integration suite it leaves out; mutation `script-tests.selector-tier` proves it.
+
+## 2026-12-18 — A Ctrl-C under load no longer loses an ordered job's report or its caller's trap
+
+- `test-ordered-jobs-lifecycle.sh` failed 3 of 288 runs side by side at load 60 to 126, and 0 of 384 after the fix at load 100 to 130. Three races in `lib-ordered-jobs.sh`, all a SIGINT arriving at the wrong moment:
+  - the wait loop's `sleep` and `$(_oj_ended)` children: Bash drops a caller's SIGINT trap that lands as a foreground child exits, and a SIGINT that killed the substitution emptied the count, ended the loop and dropped the job's report;
+  - the supervisor's trapped INT and QUIT: one that interrupted its `wait` as the command exited made Bash lose the status, so a passing command reported 127.
+- The wait loops now count rc files in the shell and pause with `read -t` on a FIFO, forking nothing. The supervisor ignores INT and QUIT around its `wait` and releases its command only then; it still spawns its children under a handler, so they restore INT.
+- Regression cases: the supervisor's ignored-signal mask, and no child exit in the caller during the wait loop. Mutants `ordered-jobs.wait-ignores-interrupts` and `ordered-jobs.poll-forks-nothing`; `ordered-jobs.interrupted-wait-retries` is gone with the retry loop.
 
 ## 2026-12-17 — Four workarounds whose upstream fix is in our pins are removed; the sccache stall watchdog stays
 

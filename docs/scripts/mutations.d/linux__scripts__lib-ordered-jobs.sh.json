@@ -26,8 +26,8 @@
  {
   "id": "ordered-jobs.cap-holds",
   "target": "linux/scripts/lib-ordered-jobs.sh",
-  "find": "    while [ $((launched - $(_oj_ended))) -ge \"${jobs}\" ]; do",
-  "replace": "    while false; do",
+  "find": "    _oj_wait_below \"${launched}\" \"${jobs}\" \"${report}\"",
+  "replace": "    :",
   "test": "bash linux/scripts/tests/test-run-tests.sh",
   "why": "a job count of 1 is the serial path a debugging session or a small host asks for"
  },
@@ -58,8 +58,8 @@
  {
   "id": "ordered-jobs.waits-for-all",
   "target": "linux/scripts/lib-ordered-jobs.sh",
-  "find": "  while [ \"$(_oj_ended)\" -lt \"${launched}\" ]; do",
-  "replace": "  while false; do",
+  "find": "  _oj_wait_below \"${launched}\" 1 \"${report}\"",
+  "replace": "  :",
   "test": "bash linux/scripts/tests/test-run-tests.sh",
   "why": "the runner returns only when every command has ended and been reported"
  },
@@ -111,8 +111,8 @@
  {
   "id": "ordered-jobs.supervisor-ignores-group-interrupt",
   "target": "linux/scripts/lib-ordered-jobs.sh",
-  "find": "  _oj_child_int_trap ':'\n  [ -z \"${OJ_INT_POLICY}\" ] || trap '_OJ_WAIT_INTERRUPTED=1' INT\n  trap '_oj_signal 124' USR1",
-  "replace": "  trap '_oj_signal 130' INT\n  trap '_oj_signal 124' USR1",
+  "find": "  trap '' INT QUIT\n  [ ! -e",
+  "replace": "  trap '_oj_signal 130' INT; trap '' QUIT\n  [ ! -e",
   "test": "bash linux/scripts/tests/test-ordered-jobs-lifecycle.sh",
   "timeout": 90,
   "why": "Owned scheduler lifecycle must preserve signal policy and fail closed after supervisor or cleanup failures."
@@ -150,11 +150,20 @@
   "why": "a wait inside the watchdog's trapped cleanup can reenter Bash's interrupted wait and hang the supervisor after timeout"
  },
  {
-  "id": "ordered-jobs.interrupted-wait-retries",
+  "id": "ordered-jobs.wait-ignores-interrupts",
   "target": "linux/scripts/lib-ordered-jobs.sh",
-  "find": "    [ \"${_OJ_WAIT_INTERRUPTED}\" -eq 0 ] || continue",
-  "replace": "    :",
+  "find": "  trap '' INT QUIT\n  [ ! -e",
+  "replace": "  trap ':' INT QUIT\n  [ ! -e",
   "test": "bash linux/scripts/tests/test-ordered-jobs-lifecycle.sh",
-  "why": "A signal-interrupted wait must not replace a just-finished command's real exit status."
+  "why": "a returning INT or QUIT that interrupts the supervisor wait as its command exits makes Bash lose the status, and a passing command reports 127"
+ },
+ {
+  "id": "ordered-jobs.poll-forks-nothing",
+  "target": "linux/scripts/lib-ordered-jobs.sh",
+  "find": "  if [ -p \"${OJ_DIR}/tick\" ]; then read -r -t 0.2 _ <> \"${OJ_DIR}/tick\" || :; else sleep 0.2; fi",
+  "replace": "  sleep 0.2",
+  "test": "bash linux/scripts/tests/test-ordered-jobs-lifecycle.sh",
+  "timeout": 90,
+  "why": "Bash drops the caller's SIGINT trap when the signal lands as a foreground child of the wait loop exits, so a Ctrl-C under load did nothing"
  }
 ]
