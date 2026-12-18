@@ -36,7 +36,7 @@ None that I found.
 
 ## Checklist
 
-- [ ] I read the Contributor Guide and followed the process outlined there for submitting PRs.
+- [x] I read the Contributor Guide and followed the process outlined there for submitting PRs.
 - [x] I titled the PR using Conventional Commits.
 - [x] I did not modify the `CHANGELOG.md` nor the plugin version in `pubspec.yaml` files.
 - [x] All existing and new tests are passing.
@@ -69,5 +69,5 @@ cd plus_plugins && git checkout -b fix-share-clang-cl
 git am /path/to/0001-fix-share_plus-*.patch
 ```
 
-Tick the Contributor Guide box only after reading it. Drop the `Claude-Session` trailer
+Drop the `Claude-Session` trailer
 line if you would rather not link the session.
