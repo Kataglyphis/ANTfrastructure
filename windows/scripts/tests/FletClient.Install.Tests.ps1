@@ -14,7 +14,7 @@ BeforeAll {
     # In BeforeAll, not at file scope: Pester 6 discovery does not carry file-scope functions into the It blocks.
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Install-FletClient.ps1' -FunctionName @(
             'Get-FletHostArchitecture', 'Get-FletClientTarget', 'Get-FletBuildInputs', 'Get-FlutterFrameworkVersion',
-            'Invoke-FletFlutter', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletClientSource', 'Build-FletClient', 'Publish-FletClient'))
+            'Invoke-FletFlutter', 'Invoke-FletPluginPatch', 'Get-FletClangClTargets', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletClientSource', 'Build-FletClient', 'Publish-FletClient'))
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Save-PinnedTarball.ps1' -FunctionName 'Save-PinnedTarball')
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1') -Force
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsTargetArch.Common.psm1') -Force
@@ -52,7 +52,7 @@ BeforeAll {
     # Build-FletClient for amd64 on an X64 host, against the shared lock.
     function script:Invoke-FletAmd64Build([string]$ClientDir, [string]$Flutter, [string]$Python, [string]$TrimScript) {
         Build-FletClient -ClientDir $ClientDir -Flutter $Flutter -Python $Python -TrimScript $TrimScript -Lock $script:lock `
-            -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' })
+            -Target ([pscustomobject]@{ Arch = 'amd64'; PeMachine = [uint16]0x8664; HostArchitecture = 'X64' }) -PatchDir $script:noPatches -PubCache $script:noPatches
     }
 
     function script:New-ScratchDir([string]$Name) {
@@ -79,6 +79,9 @@ BeforeAll {
     $script:sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $script:archive).Hash
     $script:lock = Join-Path $script:work 'flet-client.pubspec.lock'
     Set-Content -LiteralPath $script:lock -Value 'lock fixture'
+    # No patch to apply: the plugin patches have their own Describe.
+    $script:noPatches = Join-Path $script:work 'no-patches'
+    New-Item -ItemType Directory -Path $script:noPatches -Force | Out-Null
 }
 
 AfterAll {
@@ -218,8 +221,55 @@ Describe 'Build-FletClient over fakes' {
             Write-FakeFlutterOutput -ClientDir $ClientDir -Arguments $Arguments -Machine 0x8664
         }
         $arm = [pscustomobject]@{ Arch = 'arm64'; PeMachine = [uint16]0xAA64; HostArchitecture = 'Arm64' }
-        Get-ErrorText { Build-FletClient -ClientDir $client -Flutter 'flutter.bat' -Python 'python3' -TrimScript 'trim-arm.py' -Lock $script:lock -Target $arm } |
+        Get-ErrorText { Build-FletClient -ClientDir $client -Flutter 'flutter.bat' -Python 'python3' -TrimScript 'trim-arm.py' -Lock $script:lock -Target $arm -PatchDir $script:noPatches -PubCache $script:noPatches } |
             Should -Match 'is PE machine 0x8664, not 0xAA64'
+    }
+}
+
+Describe 'Invoke-FletPluginPatch: clang-cl fixes for the plugins the lock pins' {
+    BeforeAll {
+        $script:pluginLock = Join-Path $script:work 'plugin.pubspec.lock'
+        Set-Content -LiteralPath $script:pluginLock -Value @('packages:', '  demo_plugin:', '    dependency: transitive', '    description:',
+            '      name: demo_plugin', '    source: hosted', '    version: "1.2.3"', '  other_plugin:', '    version: "9.9.9"')
+        # A pub cache holding demo_plugin 1.2.3, and a patch dir holding one patch named -PatchName.
+        function script:New-PluginFixture([string]$Name, [string]$PatchName) {
+            $root = New-ScratchDir $Name
+            Write-TestFileTree -Root (Join-Path $root 'cache\hosted\pub.dev\demo_plugin-1.2.3') -Files @{ 'windows/demo.cpp' = "result->Success(list);`n" }
+            $patches = Join-Path $root 'patches'
+            $diff = (@('--- a/windows/demo.cpp', '+++ b/windows/demo.cpp', '@@ -1 +1 @@', '-result->Success(list);',
+                    '+result->Success(flutter::EncodableValue(list));') -join "`n") + "`n"
+            Write-TestFileTree -Root $patches -Files @{ $PatchName = $diff }
+            return [pscustomobject]@{ Cache = Join-Path $root 'cache'; Patches = $patches
+                Source = Join-Path $root 'cache\hosted\pub.dev\demo_plugin-1.2.3\windows\demo.cpp' }
+        }
+    }
+
+    # Only the patch named for the version the lock pins reaches the pub cache copy; every other one is refused untouched.
+    It '<Patch>: <Outcome> (mutation)' -ForEach @(
+        @{ Patch = 'demo_plugin-1.2.3.patch'; Outcome = 'applied'; Why = ''; Source = 'result->Success(flutter::EncodableValue(list));' }
+        @{ Patch = 'demo_plugin-1.2.2.patch'; Outcome = 'refused'; Why = 'the lock pins demo_plugin 1\.2\.3; regenerate the patch'; Source = 'result->Success(list);' }
+        @{ Patch = 'fix.patch'; Outcome = 'refused'; Why = 'name it <package>-<version>\.patch'; Source = 'result->Success(list);' }
+        @{ Patch = 'gone_plugin-1.0.0.patch'; Outcome = 'refused'; Why = 'the lock pins no gone_plugin'; Source = 'result->Success(list);' }
+    ) {
+        $fx = New-PluginFixture "plugin-$($Patch -replace '\W', '-')" $Patch
+        $err = Get-ErrorText { Invoke-FletPluginPatch -PatchDir $fx.Patches -Lock $script:pluginLock -PubCache $fx.Cache 6>$null }
+        if ($Why) { $err | Should -Match $Why } else { $err | Should -BeNullOrEmpty }
+        (Get-Content -Raw -LiteralPath $fx.Source).Trim() | Should -Be $Source
+    }
+
+    It 'ships one patch per plugin version the shared lock pins' {
+        $lock = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'linux/scripts/06-packaging/flet-client.pubspec.lock'))
+        $shipped = @(Get-ChildItem -LiteralPath (Join-Path (Get-RepoRoot) 'windows/scripts/patches/flet-plugins') -Filter '*.patch' |
+                ForEach-Object BaseName | Sort-Object)
+        ($shipped -join ' ') | Should -Be 'battery_plus-7.1.1 connectivity_plus-7.3.1 share_plus-13.3.1'
+        foreach ($name in $shipped) {
+            $package, $version = $name -split '-', 2
+            $lock | Should -Match "(?m)^  ${package}:\r?\n(?:    .*\r?\n)*?    version: `"$([regex]::Escape($version))`"" -Because $name
+        }
+    }
+
+    It 'appends -Wno-error after the project''s own options, where it outranks the template''s /WX (mutation)' {
+        ((Get-FletClangClTargets) -join "`n") | Should -Match '<AdditionalOptions>%\(AdditionalOptions\) -Wno-error</AdditionalOptions>'
     }
 }
 
@@ -279,6 +329,7 @@ Describe 'windows/Dockerfile: the final RUN builds the amd64 client into the pat
             'source=windows/scripts/modules/WindowsScripts.Shared.psm1,target=C:\temp\flet\scripts\modules\WindowsScripts.Shared.psm1',
             'source=windows/scripts/modules/WindowsTargetArch.Common.psm1,target=C:\temp\flet\scripts\modules\WindowsTargetArch.Common.psm1',
             'source=windows/scripts/build/Save-PinnedTarball.ps1,target=C:\temp\flet\scripts\build\Save-PinnedTarball.ps1',
+            'source=windows/scripts/patches/flet-plugins,target=C:\temp\flet\scripts\patches\flet-plugins',
             'source=linux/scripts/06-packaging/flet-client-trim.py,target=C:\temp\flet\flet-client-trim.py',
             'source=linux/scripts/06-packaging/flet-client.pubspec.lock,target=C:\temp\flet\flet-client.pubspec.lock'
         )

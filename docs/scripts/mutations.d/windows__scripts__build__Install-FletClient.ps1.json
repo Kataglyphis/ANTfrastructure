@@ -38,5 +38,29 @@
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
   "why": "a plugin link.exe linked ships in the client unnoticed"
+ },
+ {
+  "id": "linker-select.flet-plugin-version-bound",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "if ($Matches.pinned -ne $version) { throw",
+  "replace": "if ($false) { throw",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "a lock bump would apply a patch written for another plugin release"
+ },
+ {
+  "id": "linker-select.flet-plugin-patch-applied",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "& git -C $packageDir apply --ignore-whitespace $patch.FullName | Out-Host",
+  "replace": "$null = $patch.FullName",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "the plugins compile unpatched, and clang-cl rejects their MSVC-only C++"
+ },
+ {
+  "id": "linker-select.flet-wno-error-last",
+  "target": "windows/scripts/build/Install-FletClient.ps1",
+  "find": "<AdditionalOptions>%(AdditionalOptions) -Wno-error</AdditionalOptions>",
+  "replace": "<AdditionalOptions>-Wno-error %(AdditionalOptions)</AdditionalOptions>",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
+  "why": "before the project's options, the template's /WX turns the warnings back into errors"
  }
 ]

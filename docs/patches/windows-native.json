@@ -1130,5 +1130,80 @@
   "evidence": [
    "docs/upstream-windows-native.md#wn50"
   ]
+ },
+ {
+  "id": "WN51",
+  "group": "windows-tools",
+  "lane": "windows",
+  "repo": "fluttercommunity/plus_plugins",
+  "change": "battery_plus: the status event wraps its string in an explicit `EncodableValue`",
+  "paths": [
+   "windows/scripts/patches/flet-plugins/battery_plus-7.1.1.patch"
+  ],
+  "class": "required",
+  "importance": "clang-cl rejects the implicit conversion through `EncodableValue`'s explicit constructor, which MSVC accepts",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {"ref": "fluttercommunity/plus_plugins#4056", "upstream": "open"}
+   ],
+   "note": "PR #4056 in review since 2026-12-18; its red checks fail on main too"
+  },
+  "retired_by": "n/a: flet-client.pubspec.lock pins the plugin, and a moved pin fails Invoke-FletPluginPatch",
+  "next": "wait for a maintainer review",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn51",
+   "windows/upstream/battery-plus-clangcl-status-event/PR.md"
+  ]
+ },
+ {
+  "id": "WN52",
+  "group": "windows-tools",
+  "lane": "windows",
+  "repo": "fluttercommunity/plus_plugins",
+  "change": "connectivity_plus: `Success` takes an explicit `EncodableValue`, and the sink `Error` drops its `nullptr` details",
+  "paths": [
+   "windows/scripts/patches/flet-plugins/connectivity_plus-7.3.1.patch"
+  ],
+  "class": "required",
+  "importance": "clang-cl finds no `Success` or `Error` overload for the implicit conversions MSVC accepts",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {"ref": "fluttercommunity/plus_plugins#4057", "upstream": "open"}
+   ],
+   "note": "PR #4057 in review since 2026-12-18; its red checks fail on main too"
+  },
+  "retired_by": "n/a: flet-client.pubspec.lock pins the plugin, and a moved pin fails Invoke-FletPluginPatch",
+  "next": "wait for a maintainer review",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn51",
+   "windows/upstream/connectivity-plus-clangcl-encodable-value/PR.md"
+  ]
+ },
+ {
+  "id": "WN53",
+  "group": "windows-tools",
+  "lane": "windows",
+  "repo": "fluttercommunity/plus_plugins",
+  "change": "share_plus: `vector.h` qualifies its WinRT collection interfaces instead of reaching them through the dependent base",
+  "paths": [
+   "windows/scripts/patches/flet-plugins/share_plus-13.3.1.patch"
+  ],
+  "class": "required",
+  "importance": "clang-cl does not look up a dependent base's injected name unqualified",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {"ref": "fluttercommunity/plus_plugins#4058", "upstream": "open"}
+   ],
+   "note": "PR #4058 in review since 2026-12-18; its red checks fail on main too"
+  },
+  "retired_by": "n/a: flet-client.pubspec.lock pins the plugin, and a moved pin fails Invoke-FletPluginPatch",
+  "next": "wait for a maintainer review",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn51",
+   "windows/upstream/share-plus-clangcl-winrt-names/PR.md"
+  ]
  }
 ]

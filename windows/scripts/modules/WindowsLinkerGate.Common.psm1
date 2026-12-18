@@ -73,7 +73,8 @@ function Get-RichHeaderFinding {
         if (Test-PrebuiltEntry -File $file -Entries $entries -IsOwn $isOwn) { continue }
         $findings.Add($(if ($isOwn) { "${file}: part of a wheel the chain built, and MSVC's link.exe linked it" } else { "${file}: MSVC's link.exe linked it, and no prebuilt entry names its origin" }))
     }
-    return , $findings.ToArray()
+    # Unrolled, so the smoke gate's @() of a clean image counts 0; a wrapped empty array would count as one finding.
+    return $findings.ToArray()
 }
 
 Export-ModuleMember -Function Get-OwnWheelFile, Get-RichHeaderFinding
