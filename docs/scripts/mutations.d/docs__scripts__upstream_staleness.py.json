@@ -1,6 +1,6 @@
 [
  {
-  "id": "upstream-staleness.merged-read-as-closed",
+  "id": "patch-register.staleness-merged-read-as-closed",
   "target": "docs/scripts/upstream_staleness.py",
   "find": "    if pull.get(\"merged_at\") or pull.get(\"merged\"):\n",
   "replace": "    if False:\n",
@@ -8,7 +8,7 @@
   "why": "a merged fix is what retires a record; read as closed it looks like a rejection"
  },
  {
-  "id": "upstream-staleness.draft-read-as-open",
+  "id": "patch-register.staleness-draft-read-as-open",
   "target": "docs/scripts/upstream_staleness.py",
   "find": "    if pull[\"state\"] == \"open\" and pull.get(\"draft\"):\n",
   "replace": "    if False:\n",
@@ -16,7 +16,7 @@
   "why": "a pull request moved back to draft is no longer about to land"
  },
  {
-  "id": "upstream-staleness.pull-request-unread",
+  "id": "patch-register.staleness-pull-request-unread",
   "target": "docs/scripts/upstream_staleness.py",
   "find": "    if \"pull_request\" not in issue:\n",
   "replace": "    if True:\n",
@@ -24,7 +24,7 @@
   "why": "the issues endpoint calls a merged pull request closed; only the pulls endpoint knows it merged"
  },
  {
-  "id": "upstream-staleness.missing-ref-raises",
+  "id": "patch-register.staleness-missing-ref-raises",
   "target": "docs/scripts/upstream_staleness.py",
   "find": "        if \"404\" in str(exc) or \"Not Found\" in str(exc):\n",
   "replace": "        if False:\n",
@@ -32,7 +32,7 @@
   "why": "a ref upstream deleted or never had is drift in the record, not a failed lookup"
  },
  {
-  "id": "upstream-staleness.drift-uncompared",
+  "id": "patch-register.staleness-drift-uncompared",
   "target": "docs/scripts/upstream_staleness.py",
   "find": "            if cache[ref[\"ref\"]] != ref[\"upstream\"]:\n",
   "replace": "            if False:\n",
@@ -40,7 +40,7 @@
   "why": "the comparison is the job"
  },
  {
-  "id": "upstream-staleness.lookups-uncached",
+  "id": "patch-register.staleness-lookups-uncached",
   "target": "docs/scripts/upstream_staleness.py",
   "find": "                if ref[\"ref\"] not in cache:\n",
   "replace": "                if True:\n",
@@ -48,7 +48,7 @@
   "why": "one ref cited by several records costs one API call, not one per record"
  },
  {
-  "id": "upstream-staleness.failed-lookup-passes",
+  "id": "patch-register.staleness-failed-lookup-passes",
   "target": "docs/scripts/upstream_staleness.py",
   "find": "    return 1 if failed else 0\n",
   "replace": "    return 0\n",
@@ -56,7 +56,7 @@
   "why": "a broken token must not read as nothing drifted"
  },
  {
-  "id": "upstream-staleness.issue-duplicated",
+  "id": "patch-register.staleness-issue-duplicated",
   "target": "docs/scripts/upstream_staleness.py",
   "find": "    if stale and number:\n",
   "replace": "    if False:\n",
@@ -64,7 +64,7 @@
   "why": "one tracking issue is updated; a new one each night buries it"
  },
  {
-  "id": "upstream-staleness.issue-never-closed",
+  "id": "patch-register.staleness-issue-never-closed",
   "target": "docs/scripts/upstream_staleness.py",
   "find": "    if number:\n        gh(\"issue\", \"close\"",
   "replace": "    if False:\n        gh(\"issue\", \"close\"",
@@ -72,7 +72,7 @@
   "why": "an issue listing drift that is gone misleads the next reader"
  },
  {
-  "id": "upstream-staleness.dry-run-writes",
+  "id": "patch-register.staleness-dry-run-writes",
   "target": "docs/scripts/upstream_staleness.py",
   "find": "    if args.dry_run:\n",
   "replace": "    if False:\n",
@@ -80,7 +80,7 @@
   "why": "--dry-run is how a person checks the report without touching the hub's issues"
  },
  {
-  "id": "upstream-staleness.title-match-loose",
+  "id": "patch-register.staleness-title-match-loose",
   "target": "docs/scripts/upstream_staleness.py",
   "find": "    return next((str(r[\"number\"]) for r in rows if r[\"title\"] == TITLE), None)\n",
   "replace": "    return next((str(r[\"number\"]) for r in rows), None)\n",

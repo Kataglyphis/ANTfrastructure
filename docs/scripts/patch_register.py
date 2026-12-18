@@ -17,37 +17,24 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from deps_table import read_dependency_versions
-from strict_json import loads as strict_loads
+from patch_records import DATA_DIR, REF, load_records
+from upstream_staleness import UPSTREAM_STATES
 from verify_doc_links import HEADING, HTML_ANCHOR, slug, strip_fenced
 
 FIELDS = ("id", "group", "lane", "repo", "change", "paths", "class", "importance", "status", "retired_by", "next", "evidence")
 LANES = ("linux", "windows", "shared")
 CLASSES = ("required", "optimisation", "workaround", "policy")
 STATES = ("filed", "draft-ready", "fixed-upstream", "not-filed", "wont-file", "withdrawn")
-UPSTREAM_STATES = ("open", "draft", "merged", "closed")
 # Each tree holds upstream changes only; the two tool files beside them are not changes.
 PATCH_TREES = ("linux/scripts/patches", "windows/scripts/patches", "linux/scripts/03-media/build/onnxruntime/build/patches")
 SHARED_GLOB = "shared/upstream/*/patches"
 NOT_CHANGES = {"linux/scripts/patches/generate-patches.sh", "windows/scripts/patches/README.md"}
-DATA_DIR = "docs/patches"
 PINS = "linux/scripts/01-core/versions.env"
 NA = "n/a: "
-REF = re.compile(r"^(?:(?P<gh>[\w.-]+/[\w.-]+)#(?P<num>\d+)|gitlab:(?P<gl>[\w./-]+)(?P<kind>[!#])(?P<glnum>\d+)|url:(?P<url>https?://\S+))$")
 PATH = re.compile(r"^(?P<file>[^:]+?)(?::(?P<first>\d+)(?:-(?P<last>\d+))?|::(?P<symbol>.+))?$")
 BLOCK = re.compile(r"<!-- generated:patch-register\.(?P<group>[a-z0-9-]+):start -->\n.*?<!-- generated:patch-register\.(?P=group):end -->",
                    re.DOTALL)
 COLUMNS = ("ID", "Upstream", "Change", "Where", "Class", "Breaks without it", "Status", "Retired by", "Next")
-
-
-def load_records(root: Path) -> list[dict]:
-    """Every record of every docs/patches/*.json, in file order."""
-    records: list[dict] = []
-    for path in sorted((root / DATA_DIR).glob("*.json")):
-        data = strict_loads(path.read_text(encoding="utf-8"))
-        if not isinstance(data, list):
-            raise TypeError(f"{path.relative_to(root)}: a register file is a JSON list of records")
-        records.extend(data)
-    return records
 
 
 def change_files(root: Path) -> list[str]:

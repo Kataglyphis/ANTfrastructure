@@ -101,7 +101,10 @@ history.
 - a group has no block, a block has no records, a group renders twice, or two records share an id;
 - a generated table differs from what the records render.
 
-Tests: `linux/scripts/tests/test-patch-register.sh`, with {derived:family:patch-register} mutants (`patch-register.*`).
+The gate reads records through `patch_records.py` and takes the `upstream` vocabulary from the
+staleness job, so the gate registry counts both files as the gate's own. Tests:
+`linux/scripts/tests/test-patch-register.sh`, with {derived:family:patch-register} mutants
+(`patch-register.*`). The staleness job's are `patch-register.staleness-*`, run by its own suite.
 
 What it does not cover:
 
@@ -131,8 +134,8 @@ python3 docs/scripts/upstream_staleness.py --dry-run
 broken token never reads as "nothing drifted". Refs outside GitHub are counted, not checked: GitLab,
 the FFmpeg forge, mailing lists and forums. A person checks those at the bump.
 
-Tests: `linux/scripts/tests/test-upstream-staleness.sh` runs it against a fake `gh`, with
-{derived:family:upstream-staleness} mutants (`upstream-staleness.*`).
+Tests: `linux/scripts/tests/test-upstream-staleness.sh` runs it against a fake `gh`; its mutants
+are the gate's `patch-register.staleness-*` ([the gate](#the-gate-patch-register)).
 
 ## Before filing anything
 

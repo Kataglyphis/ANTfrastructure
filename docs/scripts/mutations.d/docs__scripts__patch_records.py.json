@@ -1,0 +1,10 @@
+[
+ {
+  "id": "patch-register.not-a-list-passes",
+  "target": "docs/scripts/patch_records.py",
+  "find": "        if not isinstance(data, list):\n",
+  "replace": "        if False:\n",
+  "test": "bash linux/scripts/tests/test-patch-register.sh",
+  "why": "a register file that is one object instead of a list would be read as its keys"
+ }
+]

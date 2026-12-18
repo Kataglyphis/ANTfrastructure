@@ -16,11 +16,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from patch_register import REF, load_records
+from patch_records import REF, load_records
 
 HUB = "Kataglyphis/ANTfrastructure"
 TITLE = "Patch register: upstream states drifted"
 MARK = "<!-- upstream-staleness -->"
+# The states live_state can read; a record stores one, so the gate refuses any other.
+UPSTREAM_STATES = ("open", "draft", "merged", "closed")
 
 
 class GhError(RuntimeError):
