@@ -26,8 +26,9 @@
 
 ## 2026-12-18 — The Windows final stage builds and passes its smoke gate
 
-- The Flet client failed under the ClangCL toolset: `window_manager`, `battery_plus` and `connectivity_plus` hold C++ that only `cl` accepts. `cl` compiles it again, and `/p:LinkToolExe=lld-link.exe` keeps every PE free of the Rich header.
+- The Flet client failed under the ClangCL toolset: `battery_plus`, `connectivity_plus` and `share_plus` hold C++ that only MSVC accepts. Three patches in `windows/scripts/patches/flet-plugins/` (WN51 to WN53) fix it, each bound to the plugin version the lock pins. `-Wno-error` after the projects' own options keeps the template's `/WX` off clang-cl's extra warnings on upstream code.
 - Smoke section 26 failed every clean image: `Get-RichHeaderFinding` returned a wrapped empty array, which `@()` counted as one finding. The test helper now collects findings as the gate does.
+- Section 14's floor counted the default-toolchain pair, which section 15 asserts: 14 is 3 again and 15 is 4.
 
 ## 2026-12-18 — The delegated reclaim retires unused `diag-*` images
 

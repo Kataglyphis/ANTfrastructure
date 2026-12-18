@@ -1,0 +1,38 @@
+diff --git a/windows/vector.h b/windows/vector.h
+index 105e42c..0b6c32e 100644
+--- a/windows/vector.h
++++ b/windows/vector.h
+@@ -281,13 +281,13 @@ template <typename T,
+ class Vector : public Microsoft::WRL::RuntimeClass<
+                    ABI::Windows::Foundation::Collections::IVector<T>,
+                    ABI::Windows::Foundation::Collections::IIterable<T>> {
+-  InspectableClass(IVector<T>::z_get_rc_name_impl(), BaseTrust);
++  InspectableClass(ABI::Windows::Foundation::Collections::IVector<T>::z_get_rc_name_impl(), BaseTrust);
+ 
+ public:
+   // T_abi is often the same as T, but if T is a runtime class, T_abi will be
+   // the corresponding interface.
+   typedef typename ABI::Windows::Foundation::Internal::GetAbiType<
+-      typename RuntimeClass::IVector::T_complex>::type T_abi;
++      typename ABI::Windows::Foundation::Collections::IVector<T>::T_complex>::type T_abi;
+ 
+   // Specialize our traits class to use the ABI version of the type.
+   typedef Traits<T_abi> Traits;
+@@ -483,7 +483,7 @@ template <typename T, typename TVector>
+ class VectorView : public Microsoft::WRL::RuntimeClass<
+                        ABI::Windows::Foundation::Collections::IVectorView<T>,
+                        ABI::Windows::Foundation::Collections::IIterable<T>> {
+-  InspectableClass(IVectorView<T>::z_get_rc_name_impl(), BaseTrust);
++  InspectableClass(ABI::Windows::Foundation::Collections::IVectorView<T>::z_get_rc_name_impl(), BaseTrust);
+ 
+   // Fields.
+   Microsoft::WRL::ComPtr<TVector> mVector;
+@@ -520,7 +520,7 @@ template <typename T, typename TVector>
+ class VectorIterator
+     : public Microsoft::WRL::RuntimeClass<
+           ABI::Windows::Foundation::Collections::IIterator<T>> {
+-  InspectableClass(IIterator<T>::z_get_rc_name_impl(), BaseTrust);
++  InspectableClass(ABI::Windows::Foundation::Collections::IIterator<T>::z_get_rc_name_impl(), BaseTrust);
+ 
+   // Fields.
+   Microsoft::WRL::ComPtr<TVector> mVector;
