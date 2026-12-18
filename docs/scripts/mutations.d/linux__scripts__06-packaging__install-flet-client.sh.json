@@ -38,5 +38,13 @@
   "replace": "    fc_build \"${work}\" \"${arch}\"\n",
   "test": "bash linux/scripts/tests/test-flet-client.sh",
   "why": "a riscv64 client built outside the loopback mirror asks for an engine the image does not serve"
+ },
+ {
+  "id": "flet-build.client-tar-no-same-owner",
+  "target": "linux/scripts/06-packaging/install-flet-client.sh",
+  "find": "TAR_OPTIONS=\"--no-same-owner${TAR_OPTIONS:+ ${TAR_OPTIONS}}\" \"${FLUTTER_ROOT}/bin/flutter\"",
+  "replace": "\"${FLUTTER_ROOT}/bin/flutter\"",
+  "test": "bash linux/scripts/tests/test-flet-client.sh",
+  "why": "flutter, as root, would restore the gradle-wrapper tarball's owner ids, which rootless BuildKit cannot map, and fail the package stage"
  }
 ]
