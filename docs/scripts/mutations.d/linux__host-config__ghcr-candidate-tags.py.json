@@ -1,10 +1,26 @@
 [
- {
-  "id": "lib.ghcr-candidate-tags-only-candidates",
-  "target": "linux/host-config/ghcr-candidate-tags.py",
-  "why": "a candidate that was promoted carries a public tag too, and deleting its candidate tag must never be proposed as freeing it",
-  "find": "if tags and all(tag.startswith(PREFIX) for tag in tags) and created < cutoff:",
-  "test": "python3 linux/scripts/tests/ghcr_candidate_tags_tests.py SelectTests.test_only_old_versions_carrying_nothing_but_candidate_tags_are_listed",
-  "replace": "if tags and any(tag.startswith(PREFIX) for tag in tags) and created < cutoff:"
- }
+  {
+    "id": "lib.ghcr-candidate-tags-only-candidates",
+    "target": "linux/host-config/ghcr-candidate-tags.py",
+    "why": "a candidate that was promoted carries a public tag too, and deleting its candidate tag must never be proposed as freeing it",
+    "find": "if tags and all(tag.startswith(PREFIX) for tag in tags) and created < cutoff:",
+    "test": "python3 linux/scripts/tests/ghcr_candidate_tags_tests.py SelectTests.test_only_old_versions_carrying_nothing_but_candidate_tags_are_listed",
+    "replace": "if tags and any(tag.startswith(PREFIX) for tag in tags) and created < cutoff:"
+  },
+  {
+    "id": "lib.ghcr-candidate-tags-history-only",
+    "target": "linux/host-config/ghcr-candidate-tags.py",
+    "why": "a receipt or doc that still names a candidate must keep it from the scheduled delete; only the changelog history may be ignored",
+    "find": "return [tag for row in rows if all(history(path) for path in row['named_in']) for tag in row['tags']]",
+    "replace": "return [tag for row in rows for tag in row['tags']]",
+    "test": "python3 linux/scripts/tests/ghcr_candidate_tags_tests.py UnreferencedTests"
+  },
+  {
+    "id": "lib.ghcr-candidate-tags-history-prefix",
+    "target": "linux/host-config/ghcr-candidate-tags.py",
+    "why": "matching CHANGELOG.md anywhere would let a nested doc of that name hide a live reference",
+    "find": "return path == 'CHANGELOG.md' or path.startswith('docs/changelog-archive-')",
+    "replace": "return path.endswith('CHANGELOG.md') or path.startswith('docs/changelog-archive-')",
+    "test": "python3 linux/scripts/tests/ghcr_candidate_tags_tests.py UnreferencedTests"
+  }
 ]

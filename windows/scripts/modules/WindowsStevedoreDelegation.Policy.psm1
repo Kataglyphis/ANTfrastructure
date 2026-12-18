@@ -9,16 +9,22 @@ function Get-DelegatedRetirementPlan {
         ($_.Disposable -or $_.Kind -ceq 'buildkit-step') -and -not $_.Running -and $_.Status -cin @('created', 'exited', 'stopped', 'dead')
     })
     $protectedContainers = @($Snapshot.Containers | Where-Object { $_.Id -cnotin @($containers | ForEach-Object Id) })
-    $images = @(foreach ($image in $Snapshot.Images) {
+    $inUse = @($protectedContainers | ForEach-Object Image)
+    $branchImages = @(foreach ($image in $Snapshot.Images) {
         $pattern = '^(?:docker.io/)?local/kataglyphis:bk-windows-(?:media-core(?:-(?:onnx|ffmpeg|opencv|hailo))?|media-litert|media-tvm)(?<lane>-(?:nvidia|rocm))?(?<arch>-arm64)?$'
         if ($image.Tag -cnotmatch $pattern) { continue }
         $merge = 'local/kataglyphis:bk-windows-media' + $Matches['lane'] + $Matches['arch']
         if (-not @($Snapshot.Images | Where-Object { ($_.Tag -creplace '^docker.io/', '') -ceq $merge }).Count) { continue }
-        if ($image.Config -cin @($protectedContainers | ForEach-Object Image) -or $image.Manifest -cin @($protectedContainers | ForEach-Object Image)) { continue }
+        if ($image.Config -cin $inUse -or $image.Manifest -cin $inUse) { continue }
         $image
     })
+    # diag- tags name throwaway canaries and probes (Test-BuildCopy.ps1, the -CanaryTag runs): nothing builds on them.
+    $diagImages = @($Snapshot.Images | Where-Object {
+        $_.Tag -cmatch '^(?:docker.io/)?local/kataglyphis:diag-[a-z0-9][a-z0-9._-]*$' -and $_.Config -cnotin $inUse -and $_.Manifest -cnotin $inUse
+    })
+    $images = switch ($Step) { '' { @($branchImages) + @($diagImages) } 'leftovers' { $diagImages } 'intermediates' { $branchImages } default { @() } }
+    $images = @($images)
     $husks = @($Snapshot.Husks | Where-Object { $_.Store -and $_.Eligible })
-    if ($Step -and $Step -cne 'intermediates') { $images = @() }
     if ($Step -and $Step -cne 'leftovers') { $containers = @(); $husks = @() }
     [pscustomobject]@{
         Step = $Step; Images = $images; Containers = $containers; Husks = $husks; RegularCache = $Step -ceq 'cache'
@@ -48,8 +54,8 @@ function Get-DelegatedFreeTargetGB {
 function Get-DelegatedStepSkipReason {
     param([Parameter(Mandatory)]$Plan, [Parameter(Mandatory)]$Snapshot, [long]$TargetBytes = (Get-DelegatedFreeTargetGB) * 1GB)
     if ($Plan.Step -ceq 'leftovers') {
-        if ($Plan.Containers.Count -or $Plan.Husks.Count) { return '' }
-        return 'No stopped build-step container and no eligible store husk.'
+        if ($Plan.Images.Count -or $Plan.Containers.Count -or $Plan.Husks.Count) { return '' }
+        return 'No diag- image, no stopped build-step container and no eligible store husk.'
     }
     # Owner policy: idle cache always goes; only media branches, hours to rebuild, wait for the target.
     if ($Plan.Step -ceq 'intermediates' -and $Snapshot.FreeBytes -ge $TargetBytes) { return 'Capacity target already met.' }

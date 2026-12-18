@@ -108,83 +108,12 @@ postconditions, without building OpenCV or proving compiler behavior.
 
 Every inline substitution in a build script carries a
 `# Inline patch (kept inline, NOT a .patch file):` block comment with its canonical-form rationale.
-The `.patch` inventory:
-
-| Component | Patch | Upstream target | Purpose |
-|---|---|---|---|
-| FFmpeg | `001-allow-msys-builds.patch` | `configure` | Replace `die` with `echo` for MSYS2 build env |
-| GStreamer | `001-ges-commit-rename.patch` | `subprojects/gst-editing-services/ges/ges-validate.c` | `#define _commit ges__commit` to dodge `-FIio.h` macro collision |
-| ONNX Runtime | `001-softmax-clangcl-keywords.patch` | `core/providers/cuda/math/softmax.cc` | Change the one real ISO-646 `or` → `\|\|` on the dispatch `if` (clang-cl in MS-compat mode treats `or` as an identifier); comments left as upstream |
-| ONNX Runtime | `008-cuda-plugin-clangcl-force-include.patch` | `cmake/onnxruntime_providers_cuda_plugin.cmake` | Key the CUDA plugin's force-includes on the MSVC frontend variant, so clang-cl gets `/FI` ([windows-cross-builds.md](windows-cross-builds.md#the-cuda-and-tensorrt-plugin-eps)) |
-| ONNX Runtime | `003-dml-clangcl-compat.patch` | DirectML EP (5 files under `core/providers/dml/`) | [details](#003-dml-clangcl-compatpatch) |
-| ONNX Runtime | `004-tunable-severity-macro-collision.patch` | `core/framework/tunable.h` | [details](#004-tunable-severity-macro-collisionpatch) |
-| ONNX Runtime | `005-xqa-host-stub-sccache.patch` | `contrib_ops/cuda/bert/xqa/xqa_impl_gen.cuh` | [details](#005-xqa-host-stub-sccachepatch) |
-| ONNX Runtime | ~~`006-cuda-llm-bare-nvcc.patch`~~ RETIRED 2026-08-18 | `cmake/onnxruntime_providers_cuda.cmake` | [details](#006-cuda-llm-bare-nvccpatch-retired-2026-08-18) |
-| OpenCV | `001-cmake-clang-cl-compat.patch` | `CMakeLists.txt` + `cmake/FindONNX.cmake` + `cmake/OpenCVDetectCUDA{Language,Utils}.cmake` | [details](#001-cmake-clang-cl-compatpatch) |
-| OpenCV | `cmake-hooks/POST_CREATE_MODULE_LIBRARY_opencv_gapi.cmake` (a hook, not a patch) | `opencv_gapi` link options | Delay-load dxcore/d3d12/dxgi/DirectML for the now-compiled G-API DirectML EP (§ Source Patch Policy, item 8) |
-| OpenCV (contrib) | `002-arm64-cudafilters-popcount.patch` | `modules/cudafilters/src/cuda/wavelet_matrix_2d.cuh` | Software popcount under `_M_ARM64`: `_mm_popcnt_u64` is x86-only and nvcc's device front-end rejects `__builtin_popcountll` (#176) |
-| LLVM | `001-aarch64-ehlabel-size.patch`, `002-aarch64-seh-pseudo-size.patch` | `llvm/lib/Target/AArch64/AArch64InstrInfo.cpp` | The AArch64 instruction-size fixes of the patched toolchain (llvm#219275, llvm#219276), applied by `Build-LlvmFromSource.ps1` |
-| HailoRT | `001-quantization-msvc-guard.patch` | `hailort/libhailort/include/hailo/quantization.hpp` | The x86 rounding intrinsics only under MSVC on x86/x64, never under clang-cl or on ARM64 |
-| HailoRT | `002-ioctl-nullptr-template-specialization.patch` | `hailort/libhailort/src/vdma/driver/os/windows/driver_os_specific.cpp` | The missing `template<>` on the two `nullptr_t` specialisations |
-| HailoRT | `003-windows-lockedfile-dtor.patch` | `hailort/common/os/windows/filesystem.cpp` | Define `LockedFile::~LockedFile`, which the Windows stub declares and never defines (undefined symbol at link) |
-| HailoRT | `004-cmake-target-arch-macro.patch` | `hailort/CMakeLists.txt` | `_ARM64_=1` on an ARM64 target instead of the pointer-size `_AMD64_=1` |
-
-### Per-patch notes
-
-Why each longer patch still exists. Retire a patch whose reason has expired; never carry it.
-
-#### `003-dml-clangcl-compat.patch`
-
-clang-cl + `USE_DML=ON`: out-of-line `AbstractOperatorDesc` members past `OperatorField`
-(incomplete-type), drop the `.##Z` token-paste, widen `Dispatch<uint32_t>` → `size_t`.
-
-#### `004-tunable-severity-macro-collision.patch`
-
-ORT 1.28.0 + CUDA 13.3: `wingdi.h`'s `#define ERROR 0` (reached despite `-DNOGDI` when a header
-includes wingdi directly, as `triton_kernel.h`'s chain does) pre-expands through the `LOGS_DEFAULT`
-forwarding macro into the nonexistent `Severity::k0` (nvcc: `enum ... has no member "k0"` at the
-`LOGS_DEFAULT(ERROR)` line, first TU `triton_kernel.cu`). Fix: guarded `#undef ERROR` +
-`#undef VERBOSE` after the includes. Diagnosis trap: the error line points at whatever
-`LOGS_DEFAULT(...)` use sits there; read the LINE, not the macro argument you expect.
-
-#### `005-xqa-host-stub-sccache.patch`
-
-ORT 1.28.0 XQA (paged-attention) kernels: the host-pass include guard keys on the cmake define
-`HAS_SM80_OR_LATER`, and sccache's nvcc decomposition (`CMAKE_CUDA_COMPILER_LAUNCHER`) can drop
-target `-D` defines in the host sub-step → `x_?.cudafe1.stub.c` `C2039/C2065` (`smemSize`/
-`kernelType`/`cacheVTileSeqLen` missing from `H*::grp*_*`; the synthetic `x_?.cu` TU name is the
-sccache fingerprint). We pin sm80+ archs, so the patch makes the host stub unconditional. NOT
-upstreamable as-is (pre-sm80-only builds would regress).
-
-#### ~~`006-cuda-llm-bare-nvcc.patch`~~ RETIRED 2026-08-18
-
-sccache's nvcc decomposition crashed its server deterministically on the fused_moe_gemm generated
-launchers (two chain runs died at ~4910 s, `os error 10054` on every client). The launchers all
-live in the `onnxruntime_providers_cuda_llm` OBJECT library, so the patch cleared that ONE target's
-`CUDA_COMPILER_LAUNCHER` property: bare nvcc there. History: CUDA went opt-in-bare,
-then back to launcher-ON once mozilla/sccache#2811 fixed the dryrun quote-collapse; the
-launcher is now unconditional. Hit rates per run: the `sccache-stats|` stderr block after the
-ONNX build.
-
-#### `001-cmake-clang-cl-compat.patch`
-
-CMP0146/CMP0148 OLD→NEW + clang-cl/CUDA detection compat, regenerated against each `OPENCV_VERSION`
-(5.1.0 brought the `CMP0218` block back into the first hunk's context). The patch applies with NO
-fallback, so drift throws an hour into media-core: run `Test-PatchesApplyClean.ps1` after every pin bump.
-
-OpenCV 5.1.0 retired four former neighbours here. Upstream builds bundled MLAS on Windows only for
-MSVC on arm64 (opencv#29343, opencv#30332), so clang-cl never compiles it and `002-mlas-clangcl-force-include`,
-`003-mlas-windows-skip`, the inline `<cstring>` prepend loop and the `mlasi.h` NEON-alias guard went;
-`004-dnn-ort-profiling-wchar` is upstream as `toOrtPath()` (opencv#29309), and the contrib cudev
-LLP64 traits as opencv_contrib#4144. A Windows arm64 MSVC build would compile MLAS again; the lane uses clang-cl.
-
-`ffmpeg/makedef` is not a patch: it is a whole-file replacement script staged over FFmpeg's
-`makedef` (a byte swap, not a diff), so the table omits it.
+Every static patch and inline edit has a record in [the patch register](patch-register.md).
 
 **After bumping any upstream version**, audit the `.patch` files before letting the orchestrator
 loose: `windows/scripts/tests/Test-PatchesApplyClean.ps1` clones each pinned upstream and runs the
 exact `git apply --check` the build uses (`windows/scripts/patches/README.md`). A patch that no
-longer applies: regenerate it with `git diff` against the new tag and update the inventory above.
+longer applies: regenerate it with `git diff` against the new tag and update its record ([register](patch-register.md)).
 
 The Windows container build uses [Stevedore](https://github.com/slonopotamus/stevedore) (a Docker
 distribution for Windows Containers) and is split into staged images:
@@ -278,18 +207,8 @@ mid-chain failure recovery, and the RDNA4 A/B history. Four things an agent gets
   topic; do not restate them.
 - **`nerdctl` needs an ADMIN shell**: containerd's pipe is Administrator-only upstream, with no
   `--group` equivalent. No pipe-ACL hacks; do not re-litigate it.
-- **Every Stevedore/containerd update reverts the patched runhcs shim.** Put
-  `windows/scripts/host/Publish-ShimPatch.ps1 -ReportOnly` in your post-update routine.
-  - The deployed shim is the **`upstream-env` variant built from the owner's
-    fork** (`Kataglyphis/hcsshim@feature/configurable-teardown-timeout`). It is patched in effect
-    only while the **containerd** service `Environment` carries
-    `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m`, a **Go duration string**; a bare number
-    silently means stock 30 s.
-  - So an update reverts TWO things: the binary AND (via reinstall) possibly that env value. Check
-    both, restore both with `Publish-ShimPatch.ps1 -ShimPath <fork build> -ServiceEnvironment
-    CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m`. A changed env value needs a containerd restart
-    (the shim inherits containerd's environment at spawn).
-  - **It can also wipe the buildkitd service `Environment`** (the `BUILDKIT_STEP_LOG_MAX_SIZE=-1` /
+- **A Stevedore/containerd update can reset host configuration.**
+  - **It can wipe the buildkitd service `Environment`** (the `BUILDKIT_STEP_LOG_MAX_SIZE=-1` /
     `BUILDKIT_STEP_LOG_MAX_SPEED=-1` keys that prevent the 2 MiB step-log clip). Check with
     `(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\buildkitd' -Name Environment).Environment`
     after any update; if empty, re-apply via `Install-NewHost.ps1` or the registry

@@ -1702,17 +1702,17 @@ neither compiler reuse nor image/GPU acceptance.
 
 **Symptom.** In `Dockerfile.torch`'s `wheels-source` stage: `cross-android-...: not found`; with an OCI context added, `unable to get info about digest ... content sha256:...: not found`; extracting with `nerdctl cp`, `cannot use cp with stopped containers in rootless mode`.
 
-**Cause.** The android tag exists only in containerd's store, which BuildKit's OCI worker cannot see. nerdctl maps every `oci-layout://` context onto one store id (`parent-image-key`), so a second one beside `runtime_package` makes one of them unresolvable. Rootless nerdctl refuses `cp` from a stopped container.
+**Cause.** The android tag exists only in containerd's store, which BuildKit's OCI worker cannot see. nerdctl maps every `oci-layout://` context onto one store id, so a second one makes one unresolvable. Rootless nerdctl refuses `cp` from a stopped container.
 
-**Fix.** `runtime_wheels_context_dir` extracts `/opt/wheels` with `nerdctl export | tar` into a directory context. The context keeps the stage name `runtime_wheels`; a digest-pinned image reference as its key reaches the registry resolver and fails with `<repo>@sha256:...: not found`. Never pass two `oci-layout://` contexts to one nerdctl build. Now `RUNTIME_WHEELS_SOURCE=export` is the other way: its own export build reads the android OCI layout (the only `oci-layout://` context of that build), after proving it is the same image ([both deliveries](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
+**Fix.** `runtime_wheels_context_dir` extracts `/opt/wheels` with `nerdctl export | tar` into a directory context named `runtime_wheels`; a digest-pinned reference as its key reaches the registry and fails `not found`. Never pass two `oci-layout://` contexts to one nerdctl build. `RUNTIME_WHEELS_SOURCE=export` instead reads the android layout in its own build, after proving it is the same image ([both deliveries](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
 
 ### The torch RUN idles for minutes before `uv venv`
 
 **Symptom.** The wrapper's torch RUN (the one that mounts `wheels-source`) writes nothing for minutes. The first `/opt/venv` file is dated 161 / 565 / 661 s (amd64 / arm64 / riscv64) after the `COPY setup-torch-venv.sh` layer, where the lane the day before was 96 / 1 / 2 s with the same scripts.
 
-**Cause.** Likely, not proven: to bind-mount `/opt/wheels` (about 0.1 GB), BuildKit must hold and checksum the whole android snapshot (about 12.7 GB in 96 layers). When a prune or GC evicted that snapshot after the package build, the wrapper pulls and extracts it again first. A lock on the `sharing=locked` apt cache mounts would look the same from inside the RUN.
+**Cause.** Likely, not proven: to bind-mount `/opt/wheels`, BuildKit must hold the whole android snapshot (about 12.7 GB). When a prune evicted it after the package build, the wrapper pulls it again. A lock on a `sharing=locked` apt cache mount would look the same.
 
-**Fix.** `RUNTIME_WHEELS_SOURCE=export` stages the wheelhouse before the package build, so the wrapper no longer depends on the snapshot. To tell the causes apart, compare the `wheels-source` vertex's `extracting` lines with the RUN vertex's start: [the recipe](cross-build-verification.md#measuring-the-torch-runs-wait-before-uv-venv).
+**Fix.** `RUNTIME_WHEELS_SOURCE=export` stages the wheelhouse before the package build, so the wrapper needs no snapshot. To tell the causes apart: [the recipe](cross-build-verification.md#measuring-the-torch-runs-wait-before-uv-venv).
 
 ### `RUNTIME_WHEELS_SOURCE=export` stops a runtime lane
 
@@ -1724,9 +1724,9 @@ neither compiler reuse nor image/GPU acceptance.
 - `the wheelhouse staged for <arch> at <dir> is missing or changed since its export`;
 - from BuildKit, `target stage "wheels-export" could not be found`.
 
-**Cause.** Export mode refuses anything that would change where the wheels come from, or mount bytes it did not seal. In order: a typo; a `--no-push` artifact layout that names several manifests, or not the pinned one; a directory artifact with no digest to compare; an android image without a wheelhouse; a staged directory changed or removed between the export and the wrapper; a `--wrapper-dockerfile` without the export stage.
+**Cause.** Export mode refuses anything that would change where the wheels come from, or mount bytes it did not seal. In order: a typo; a `--no-push` layout naming several manifests or not the pinned one; a directory artifact with no digest; an android image without a wheelhouse; a staged directory changed after the export; a `--wrapper-dockerfile` without the export stage.
 
-**Fix.** `RUNTIME_WHEELS_SOURCE=image` is the older delivery and needs none of these. Nothing falls back on its own. Never re-export the layout from the ref the error names, because the package build copies from that layout ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
+**Fix.** `RUNTIME_WHEELS_SOURCE=image` needs none of these; nothing falls back on its own. Never re-export the layout from the ref the error names: the package copies from that layout ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
 
 ### A `--no-push` runtime lane refuses its android pin
 
@@ -1735,6 +1735,14 @@ neither compiler reuse nor image/GPU acceptance.
 **Cause.** That lane reads only this run's android ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)), and its layout is missing (a resume, `CROSS_LOCAL_CONTEXT_HANDOFF=0`), ambiguous or not the pin's, or containerd lost the image.
 
 **Fix.** Rebuild android in the same `--no-push` run.
+
+### A no-push wrapper build resolves its android pin in the registry
+
+**Symptom.** A `--no-push` wrapper build fails in seconds, after its package build read the same digest: `failed to resolve image: <repo>@sha256:<digest>: not found`.
+
+**Cause.** `nerdctl image inspect` finds `<repo>@sha256` by digest; `nerdctl create` resolves only a stored name and pulls the rest. An unpushed android has only its tag.
+
+**Fix.** `runtime_android_store_ref` names the tag once its digest equals the pin, else fails.
 
 ### A GPU venv ships two onnxruntime distributions
 
@@ -2094,7 +2102,7 @@ build the cache did not reach. `HAILO_NESTED_CACHE=off` is the pre-carry build. 
 
 **Cause.** v2.5.0's CMake fetches single TensorFlow headers, and its list lacks this one.
 
-**Fix.** Patch 002 adds it at the hash LiteRT's Bazel shim pins ([patch 13](upstream-patches-media.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override)).
+**Fix.** Patch 002 adds it at the hash LiteRT's Bazel shim pins ([entry 126](upstream-patches-ml.md#126-litert-the-cmake-header-list-lacks-pybind11_libh)).
 
 ### android GenAI: `Expected the ONNX Runtime library to be found at …/jni/arm64-v8a/libonnxruntime.so`
 

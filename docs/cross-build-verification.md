@@ -401,10 +401,9 @@ itself — and its dev-surface check must be a WARN, not a fail-loud exit (a
 script that runs twice must not carry a build-breaking assert; the pkg-config
 `verify_consumer_dev_surface` gate is the authority).
 
-`preflight.sh` keeps its check list in the `KNOWN_SLUGS` array
-(`preflight.sh:8-35`, 54 slugs), also the vocabulary
-`PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=` accept. **That array decides
-membership and run order**; the table groups slugs by kind.
+`preflight.sh`'s `KNOWN_SLUGS` array (`preflight.sh:8-35`, 55 slugs) is
+the vocabulary of `PREFLIGHT_ONLY=` and `PREFLIGHT_SKIP=`. **It decides
+membership and run order**; the table groups by kind.
 
 | Slug | Script | Catches |
 |------|--------|---------|
@@ -425,6 +424,7 @@ membership and run order**; the table groups slugs by kind.
 | `doc-dupes` | `docs/scripts/verify_doc_dupes.py` | a passage copied into a second page; deliberate overlap is budgeted in `docs/scripts/doc-dupes.allow`, which itself fails when an entry goes stale |
 | `doc-moves` | `verify_doc_moves.py` | a stub that expired or broke ([rule](writing-docs.md#moving-or-deleting-a-page)) |
 | `doc-prose` | `verify_doc_prose.py` | a page whose prose rates grew past its `docs/scripts/doc-prose/` row or fell without lowering it, a new page over the fixed limits, an `AGENTS.md` over its word count; `run-lint-gates.sh` runs it over every consumer, report-only until seeded |
+| `patch-register` | `patch_register.py` | [register gaps](patch-register.md#the-gate-patch-register) |
 | `sbom` | `docs/scripts/generate_sbom.py --check` | the committed curated SBOM drifting from `deps.json` + `versions.env` |
 | `env-knobs` | `lint-env-knobs.sh` | a consumed `${VAR:-}` knob with no owner; advisory unless `KNOB_GATE=1` — stale allow rows always fail |
 | `mirror-consistency` | `01-core/verify-ubuntu-mirror-consistency.sh` | class 8 — a Dockerfile missing the canonical Ubuntu mirror ARGs |

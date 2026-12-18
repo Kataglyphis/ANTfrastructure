@@ -29,7 +29,7 @@ Part of [Failure modes](failure-modes.md): the layer-store errors.
 
 **Cause.** **ROOT CAUSE FOUND & FIXED: the runhcs shim's hardcoded `tearDownTimeout = 30s`** (`cmd/containerd-shim-runhcs-v1/task_hcs.go`) terminates the heavy-churn silo teardown mid-hive-flush (real duration: **117 s measured** for OpenCV), permanently poisoning the scratch vhdx. Calm exits (ONNX ninja, cpython, LiteRT, torch) finish teardown under 30 s and never tripped it.
 
-**Fix.** Solved at the root by a patched runhcs shim, already deployed. **The part to remember is the maintenance:** every Stevedore/containerd update overwrites it, so `Publish-ShimPatch.ps1 -ReportOnly` belongs in your post-update routine — `Assert-ShimPatch` gates the BK lane on it by SHA256 — and one OpenCV canary should follow any update. `0x3` is deliberately excluded from the driver's transient-retry pattern: it must fail loudly. Root cause, constants and the rollback path: [`windows-build-lanes.md`](windows-build-lanes.md#defect-solved).
+**Fix.** Gone on Windows build 26300.10253: the stock runhcs shim exports ONNX, FFmpeg and three `--no-cache` OpenCV canaries cleanly, so the patched shim that solved it from 2026-08-06 is retired. `0x3` is deliberately excluded from the driver's transient-retry pattern: it must fail loudly. Root cause and the rollback path: [`windows-build-lanes.md`](windows-build-lanes.md#defect-solved).
 
 ## `hcsshim::ActivateLayer failed (0x20)` during build
 

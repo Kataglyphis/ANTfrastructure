@@ -1,0 +1,566 @@
+[
+ {
+  "id": "13",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "pip script takes path, version and flag overrides",
+  "paths": [
+   "linux/scripts/patches/litert/001-env-var-overrides.patch",
+   "linux/scripts/03-media/build/litert/litert-wheel.sh::001-env-var-overrides.patch"
+  ],
+  "class": "required",
+  "importance": "a cross wheel build reads an empty TENSORFLOW_VERSION and ignores our flags",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "CMake pip builds are unsupported upstream"
+  },
+  "retired_by": "LITERT_VERSION once the pip script stops assuming a TensorFlow checkout",
+  "next": "file the issue, with 81",
+  "evidence": [
+   "docs/upstream-patches-ml.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override"
+  ]
+ },
+ {
+  "id": "126",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "pybind11_lib.h added to the CMake header list",
+  "paths": [
+   "linux/scripts/patches/litert/002-tensorflow-headers-pybind11-lib.patch",
+   "linux/scripts/03-media/build/litert/litert-wheel.sh::002-tensorflow-headers-pybind11-lib.patch"
+  ],
+  "class": "required",
+  "importance": "the CMake wheel fails to compile interpreter_wrapper_pybind11.cc",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#13371",
+     "upstream": "open"
+    }
+   ],
+   "note": "our PR"
+  },
+  "retired_by": "LITERT_VERSION at the first release with LiteRT PR 13371",
+  "next": "follow #13371",
+  "evidence": [
+   "docs/upstream-patches-ml.md#126-litert-the-cmake-header-list-lacks-pybind11_libh"
+  ]
+ },
+ {
+  "id": "14",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "pytorch/vision",
+  "change": "setup.py can point at a staged torch",
+  "paths": [
+   "linux/scripts/patches/torchvision/001-torch-staging-paths.patch",
+   "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh::TORCHVISION_TORCH_STAGING"
+  ],
+  "class": "workaround",
+  "importance": "torchvision builds against the importable host torch, not the target one",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "the mechanism is not upstreamable"
+  },
+  "retired_by": "n/a: local cross-build mechanism",
+  "next": "keep local; at most a feature request",
+  "evidence": [
+   "docs/upstream-patches-ml.md#14-torchvision-setuppy-cannot-be-pointed-at-a-staged-torch"
+  ]
+ },
+ {
+  "id": "65",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "opencv/opencv",
+  "change": "HAVE_ONNXRUNTIME preset to skip dnn's ORT download",
+  "paths": [
+   "linux/scripts/03-media/build/opencv/opencv-ort.sh::-DHAVE_ONNXRUNTIME=1"
+  ],
+  "class": "workaround",
+  "importance": "dnn downloads a second ONNX Runtime despite DOWNLOAD_ONNXRUNTIME=OFF",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "opencv/opencv#31339",
+     "upstream": "merged"
+    }
+   ],
+   "note": "not in 5.1.0"
+  },
+  "retired_by": "OPENCV_VERSION 5.2.0 or later",
+  "next": "drop after 5.2.0, with its critical-fixes pair",
+  "evidence": [
+   "docs/upstream-patches-ml.md#65-to-71-opencv"
+  ]
+ },
+ {
+  "id": "66",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "opencv/opencv",
+  "change": "DirectML headers removed from the ORT tree OpenCV sees",
+  "paths": [
+   "linux/scripts/03-media/build/opencv/opencv-ort.sh::core/providers/dml"
+  ],
+  "class": "workaround",
+  "importance": "G-API includes a Windows-only DML header and fails on Linux",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "4.x and 5.x still have it"
+  },
+  "retired_by": "OPENCV_VERSION at a release gating DML on WIN32",
+  "next": "PR gating HAVE_ONNX_DML on WIN32",
+  "evidence": [
+   "docs/upstream-patches-ml.md#65-to-71-opencv"
+  ]
+ },
+ {
+  "id": "67",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "opencv/opencv",
+  "change": "riscv64 uses an external libpng",
+  "paths": [
+   "linux/scripts/03-media/build/opencv/build-opencv.sh::vendored libpng fails its RVV probe"
+  ],
+  "class": "workaround",
+  "importance": "the riscv64 configure stops at the vendored libpng's RVV check",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "OpenCV or libpng unproven"
+  },
+  "retired_by": "n/a: the cause is unproven",
+  "next": "capture the configure log; try -DPNG_RISCV_RVV=off",
+  "evidence": [
+   "docs/upstream-patches-ml.md#65-to-71-opencv"
+  ]
+ },
+ {
+  "id": "68",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "opencv/opencv",
+  "change": "link with --allow-multiple-definition",
+  "paths": [
+   "linux/scripts/03-media/build/opencv/build-opencv.sh::--allow-multiple-definition"
+  ],
+  "class": "workaround",
+  "importance": "the link fails on duplicate vendored symbols",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "symbols not recorded"
+  },
+  "retired_by": "n/a: the cause is unproven",
+  "next": "record the symbols from a linker log",
+  "evidence": [
+   "docs/upstream-patches-ml.md#65-to-71-opencv"
+  ]
+ },
+ {
+  "id": "69",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "harfbuzz/harfbuzz",
+  "change": "harfbuzz.pc Requires.private moved to Requires",
+  "paths": [
+   "linux/scripts/03-media/build/opencv/install-deps.sh::Requires, not Requires.private"
+  ],
+  "class": "policy",
+  "importance": "our static link without --static misses libfreetype",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "upstream's file is right"
+  },
+  "retired_by": "n/a: our static-link layout, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-patches-ml.md#65-to-71-opencv"
+  ]
+ },
+ {
+  "id": "70",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "opencv/opencv",
+  "change": "add_android_project stubbed for the Android build",
+  "paths": [
+   "linux/scripts/03-media/build/opencv/android/build-android.sh::add_android_project"
+  ],
+  "class": "workaround",
+  "importance": "the Android configure fails on the undefined add_android_project",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "OPENCV_VERSION at a release guarding samples/android",
+  "next": "pass -DBUILD_ANDROID_EXAMPLES=OFF; send the guard",
+  "evidence": [
+   "docs/upstream-patches-ml.md#65-to-71-opencv"
+  ]
+ },
+ {
+  "id": "71",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "opencv/opencv",
+  "change": "RVV HAL off for the Android riscv64 build",
+  "paths": [
+   "linux/scripts/03-media/build/opencv/android/build-android.sh::-DWITH_HAL_RVV=OFF"
+  ],
+  "class": "workaround",
+  "importance": "the NDK clang rejects RVV lambda captures in the HAL",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "OpenCV or clang unproven"
+  },
+  "retired_by": "n/a: the cause is unproven",
+  "next": "reduce it to tell OpenCV from clang",
+  "evidence": [
+   "docs/upstream-patches-ml.md#65-to-71-opencv"
+  ]
+ },
+ {
+  "id": "72",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "hailo-ai/hailort",
+  "change": "pyhailort's forced LTO turned off",
+  "paths": [
+   "linux/scripts/03-media/build/hailo/hailo-build-lib.sh::hailo_pyhailort_ipo"
+  ],
+  "class": "workaround",
+  "importance": "lld links GCC LTO objects into an empty module",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "forum only; GitHub issues are off"
+  },
+  "retired_by": "HAILORT_VERSION at a release that checks IPO support",
+  "next": "forum post suggesting check_ipo_supported",
+  "evidence": [
+   "docs/upstream-patches-ml.md#72-to-74-hailort-and-tappas"
+  ]
+ },
+ {
+  "id": "73",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "hailo-ai/hailort",
+  "change": "requires-python widened past <3.14",
+  "paths": [
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::requires-python"
+  ],
+  "class": "workaround",
+  "importance": "pip refuses the wheel on the image's Python",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "url:https://community.hailo.ai/t/support-for-ubuntu-26-lts-resolute-python-3-14/19851",
+     "upstream": "open"
+    }
+   ],
+   "note": "someone else's forum thread"
+  },
+  "retired_by": "HAILORT_VERSION at a release allowing Python 3.15",
+  "next": "add our finding to the forum thread",
+  "evidence": [
+   "docs/upstream-patches-ml.md#72-to-74-hailort-and-tappas"
+  ]
+ },
+ {
+  "id": "74",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "hailo-ai/hailort",
+  "change": "externals staged, launcher through env -i, pybind11_DIR, TAPPAS libdir",
+  "paths": [
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::pybind11_DIR",
+   "linux/scripts/03-media/build/hailo/hailo-build-lib.sh::_HAILO_CLEAN_ENV_CHANNEL",
+   "linux/scripts/03-media/build/hailo/build-hailort.sh::build_tappas"
+  ],
+  "class": "workaround",
+  "importance": "a stub module builds and the nested build loses the compiler cache",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "optional forum posts"
+  },
+  "retired_by": "n/a: local offline and cache layout",
+  "next": "optional forum posts",
+  "evidence": [
+   "docs/upstream-patches-ml.md#72-to-74-hailort-and-tappas"
+  ]
+ },
+ {
+  "id": "75",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ARM-software/armnn",
+  "change": "source_group name quoted",
+  "paths": [
+   "linux/scripts/patches/armnn/001-quote-source-group-name.patch",
+   "linux/scripts/03-media/build/armnn/build-armnn.sh::001-quote-source-group-name.patch"
+  ],
+  "class": "required",
+  "importance": "CMake 4.5 rejects the empty source_group name at configure",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main and v26.12 still have it"
+  },
+  "retired_by": "ARMNN_VERSION at a release quoting the name",
+  "next": "send on Gerrit",
+  "evidence": [
+   "docs/upstream-patches-ml.md#75-and-76-arm-nn-and-compute-library"
+  ]
+ },
+ {
+  "id": "76",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "ARM-software/armnn",
+  "change": "-Wno-array-bounds for Arm NN, Werror=0 for the Compute Library",
+  "paths": [
+   "linux/scripts/03-media/build/armnn/build-armnn.sh::-Wno-array-bounds",
+   "linux/scripts/03-media/build/armnn/build-arm-compute-library.sh::Werror=0"
+  ],
+  "class": "workaround",
+  "importance": "GCC 16 array-bounds errors stop both builds",
+  "status": {
+   "state": "not-filed",
+   "refs": [
+    {
+     "ref": "ARM-software/armnn#824",
+     "upstream": "closed"
+    }
+   ],
+   "note": "#824 went away with a GCC update"
+  },
+  "retired_by": "n/a: may already be gone with our GCC",
+  "next": "build without both waivers",
+  "evidence": [
+   "docs/upstream-patches-ml.md#75-and-76-arm-nn-and-compute-library"
+  ]
+ },
+ {
+  "id": "77",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "tensorflow/lite linked to tflite/ for the C API build",
+  "paths": [
+   "linux/scripts/03-media/build/litert/build-litert.sh::_tflite_c_prepare_symlink"
+  ],
+  "class": "workaround",
+  "importance": "nothing since v2.4.0: the C API build reads tflite/ itself",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "url:https://github.com/google-ai-edge/LiteRT/commit/9128db947a",
+     "upstream": "merged"
+    }
+   ],
+   "note": "since v2.4.0"
+  },
+  "retired_by": "LITERT_VERSION v2.4.0 or later, already pinned",
+  "next": "drop the symlink",
+  "evidence": [
+   "docs/upstream-patches-ml.md#77-to-82-litert"
+  ]
+ },
+ {
+  "id": "78",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "Samsung vendor code switched off",
+  "paths": [
+   "linux/scripts/03-media/build/litert/build-litert.sh::LITERT_ENABLE_SAMSUNG"
+  ],
+  "class": "workaround",
+  "importance": "cross GCC 16 ICEs on the Samsung vendor code",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [],
+   "note": "v2.5.0 gates it; the GCC ICE is unreported"
+  },
+  "retired_by": "n/a: upstream's own switch; the GCC ICE has no fix yet",
+  "next": "reduce the ICE for GCC",
+  "evidence": [
+   "docs/upstream-patches-ml.md#77-to-82-litert"
+  ]
+ },
+ {
+  "id": "79",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "unhashed vendor SDK downloads switched off",
+  "paths": [
+   "linux/scripts/03-media/build/litert/build-litert.sh::litert_vendor_fetch_args"
+  ],
+  "class": "policy",
+  "importance": "the build would fetch vendor SDKs without a hash",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "LITERT_VERSION at a release hashing the vendor downloads",
+  "next": "file the issue",
+  "evidence": [
+   "docs/upstream-patches-ml.md#77-to-82-litert"
+  ]
+ },
+ {
+  "id": "80",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "tensor examples pruned",
+  "paths": [
+   "linux/scripts/03-media/build/litert/android/litert-tensor-examples.sh::litert_prune_tensor_examples"
+  ],
+  "class": "workaround",
+  "importance": "the gemma3 example fails under clang on sentencepiece v0.2.0",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "LITERT_VERSION at a release fetching sentencepiece v0.2.1 or later",
+  "next": "PR bumping sentencepiece",
+  "evidence": [
+   "docs/upstream-patches-ml.md#77-to-82-litert"
+  ]
+ },
+ {
+  "id": "81",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "pywrap extension renamed inside the wheel",
+  "paths": [
+   "linux/scripts/03-media/build/litert/litert-wheel.sh::_litert_fix_pywrap_ext_name"
+  ],
+  "class": "workaround",
+  "importance": "the extension cannot be imported under its init symbol",
+  "status": {
+   "state": "not-filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#4757",
+     "upstream": "closed"
+    }
+   ],
+   "note": "an earlier rename PR closed unmerged"
+  },
+  "retired_by": "LITERT_VERSION at a release naming the target _pywrap_litert",
+  "next": "send with 13",
+  "evidence": [
+   "docs/upstream-patches-ml.md#77-to-82-litert"
+  ]
+ },
+ {
+  "id": "82",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "C API library copy, policy minimum, c2y waiver",
+  "paths": [
+   "linux/scripts/03-media/build/litert/build-litert.sh::libtensorflowlite_c*.so*",
+   "linux/scripts/03-media/build/litert/build-litert.sh::CMAKE_POLICY_VERSION_MINIMUM",
+   "linux/scripts/03-media/build/litert/build-litert.sh::-Wno-c2y-extensions"
+  ],
+  "class": "workaround",
+  "importance": "the bundled dependencies fail CMake 4 and clang",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "no culprit assigned"
+  },
+  "retired_by": "n/a: the cause is unproven",
+  "next": "build v2.5.0 without the three and log it",
+  "evidence": [
+   "docs/upstream-patches-ml.md#77-to-82-litert"
+  ]
+ },
+ {
+  "id": "86",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "iree-org/iree",
+  "change": "setup.py's forced abi3 defeated",
+  "paths": [
+   "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::_iree_patch_setup_py_abi3"
+  ],
+  "class": "workaround",
+  "importance": "the free-threaded wheel is tagged abi3 and will not load",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main still has it"
+  },
+  "retired_by": "IREE_VERSION at a release honouring IREE_ENABLE_PYTHON_STABLE_ABI",
+  "next": "PR with a DCO sign-off",
+  "evidence": [
+   "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
+  ]
+ },
+ {
+  "id": "87",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "iree-org/iree",
+  "change": "configured twice for libbacktrace",
+  "paths": [
+   "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::libbacktrace"
+  ],
+  "class": "workaround",
+  "importance": "the first configure links an empty libbacktrace target",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main still has it"
+  },
+  "retired_by": "IREE_VERSION at a release adding libbacktrace first",
+  "next": "PR moving one line, DCO-signed",
+  "evidence": [
+   "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
+  ]
+ },
+ {
+  "id": "89",
+  "group": "linux-ml",
+  "lane": "linux",
+  "repo": "Kitware/CMake",
+  "change": "SKBUILD_SOABI passed to the cross IREE build",
+  "paths": [
+   "linux/scripts/05-frameworks/torch/iree-wheelhouse.sh::SKBUILD_SOABI"
+  ],
+  "class": "workaround",
+  "importance": "nanobind keeps the GIL suffix for the free-threaded build",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "the cause is ours"
+  },
+  "retired_by": "n/a: our fix is -DPython_SOABI",
+  "next": "pass -DPython_SOABI instead",
+  "evidence": [
+   "docs/upstream-patches-ml.md#86-to-89-iree-and-cmake"
+  ]
+ }
+]

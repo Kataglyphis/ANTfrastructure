@@ -785,7 +785,7 @@ it for the chain would cost, and gain nothing:
   `bk-*` tags resolve from the containerd store instead of attempting a registry
   pull) and is not exposed by `nerdctl build`;
 - the driver's transient-retry engine, per-stage logs and preflight gates
-  (`Assert-DiskHeadroom`, `Assert-ShimPatch`) are keyed to `buildctl`.
+  (`Assert-DiskHeadroom`, `Assert-BuildkitdStepLogEnv`) are keyed to `buildctl`.
 
 So: **`buildctl` builds the chain, nerdctl inspects and runs its results.**
 
@@ -795,10 +795,8 @@ So: **`buildctl` builds the chain, nerdctl inspects and runs its results.**
   entrypoint ARGUMENTS. On `bk-winamd64` that exits `255` immediately. Use no
   command, or `--entrypoint`.
 - **A killed `nerdctl run` leaves a zombie**, and `nerdctl rm -f` on it can then
-  BLOCK for up to 45 minutes — the patched shim waits for teardown instead of
-  force-terminating (correct for builds, painful interactively). The 45 minutes
-  was that shim's fixed constant; the 5-minute knob in effect since 2026-09-01
-  shortens the wait. Recovery:
+  BLOCK for minutes — the shim waits for teardown instead of
+  force-terminating (correct for builds, painful interactively). Recovery:
   `Get-Process containerd-shim-runhcs-v1,CExecSvc | Stop-Process -Force`, then
   `rm -f` again. Safe only when the container did no real filesystem work.
 - **Exit code `3221225786`** (`0xC000013A`) means the container was Ctrl+C'd,
@@ -944,90 +942,18 @@ steps; the remaining work is the Dockerfile surgery):
   GenAI tail — five solves.
 <a id="defect-solved"></a>
 
-- **🎯 DEFECT SOLVED (2026-08-06, patched runhcs shim).** ROOT CAUSE: the
-  entire ExportLayer-0x3 family was hcsshim's hardcoded
-  `const tearDownTimeout = 30 * time.Second` in
-  `cmd/containerd-shim-runhcs-v1/task_hcs.go` (`close()`: shutdown wait +
-  terminate wait; plus the 30 s "waiting for task to be closed" in
-  `DeleteExec`). Heavy-churn WCOW silo teardown needs MINUTES — measured
-  **117 s** for the OpenCV specimen (HcsShutDownComputeSystem 01:16:08 →
-  notification 01:18:05) — so the stock shim terminated mid-hive-flush and
-  left the scratch vhdx permanently unexportable. FIX DEPLOYED: shim built
-  from hcsshim@main (81e2e01) with the constants raised to 45 min/100 min
-  (zero cost on the happy path — the timer only matters when it would have
-  killed the build), installed to `C:\Program Files\Stevedore\bin\
-  containerd-shim-runhcs-v1.exe` (original preserved as `.exe.orig`;
-  replacement needs admin + no running shim processes; containerd itself
-  needs NO restart — the shim spawns per container). PROOF: first-ever
-  direct OpenCV finalize+export on this host (`bk-canary-shim-opencv`,
-  28.6 s export, no 0x3), confirmed per the 3× OPENCV canary rule
-  (`bk-canary-shim-opencv{,2,3}` all clean, --no-cache).
-  **SUPERSEDED IN PART 2026-09-01:** the reference host now runs the
-  **`upstream-env` build from the owner's fork**
-  (`Kataglyphis/hcsshim@feature/configurable-teardown-timeout` = current
-  hcsshim main + the #2855 patch; since 2026-10-14 the head `04a9bdaa`,
-  sha256 `8C9ECBA3…`, 25 971 200 B — before that `5e9df53c`, `7A4BF6A3…`, and
-  `19251429`, `9ABF1C5F…`) with
-  `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m` on the containerd service.
-  Reason: under the 2026-08-31 lost-notification regression the fixed 45 min
-  made EVERY RUN cost 2841.2 s; with the 5 min knob the same RUN measures
-  441.3 s, and 5 min still covers the legitimate 117 s worst case 2.5×.
-  (That 117 s specimen ran sccache, and every sccache RUN idles ~120 s before DONE;
-  re-measure it before citing it, `windows-refactor-backlog.md` #179.)
-  Two corrections to the paragraph above that only bit once the env variant
-  went live: the values are **Go duration strings** (`5m`, never a bare `300` —
-  unparseable silently means stock 30 s), and while a pure binary swap needs no
-  containerd restart, **changing the service `Environment` does** (the shim
-  inherits containerd's environment at spawn). The 45 min local-constant
-  binary survives as `.bak-20260901-112003`. The lane is
-  DE-WARMED since 2026-08-06: direct solves everywhere, warm/materialize
-  retired (payload scripts kept in tree as the rollback path, 2cb182e^).
-  **That recipe is partially stale (noted 2026-08-31, not repaired):** the
-  retired targets mount the pre-#134 module set with no
-  `WindowsTvm.Common.psm1`, and `Build-TvmFromSource.ps1` now throws without
-  the `tvmmods` mount — fix that before anyone needs the rollback.
-  **MAINTENANCE:** any Stevedore/containerd update overwrites the patched
-  shim — `Build-Buildkit.ps1`'s `Assert-ShimPatch` preflight catches it before
-  the build starts. Since 2026-08-07 the check is a **SHA256 comparison**
-  against the hash `Publish-ShimPatch.ps1` recorded when it installed the
-  binary (`C:\ProgramData\kataglyphis\shim-patch.json`), which is exact and
-  cannot rot as hcsshim moves; the older size table (patched 25 332 736 for the
-  env-var build, 25 329 664 for the fixed-constant build, vs stock 23 279 616)
-  survives only as the fallback for a host that has not run the deploy script
-  since. **Run `Publish-ShimPatch.ps1` once to record the hash** — until then
-  the gate warns that it is still guessing (`-RecordCurrent` records an
-  already-installed patched binary without a redeploy). `-ReportOnly` shows the recorded
-  hash, whether the live binary still matches, the backups and the service
-  environment; the same script re-installs. Rebuild recipe: scoop go + a clone
-  of the fork branch above (no patch to apply) + `go build
-  .\cmd\containerd-shim-runhcs-v1`, as in
-  [`windows-host-setup.md`](windows-host-setup.md) § R1; `Install-NewHost.ps1`
-  builds it unattended at the pinned commit. **Upstream submission is FILED as a DRAFT
-  PR: [microsoft/hcsshim#2855](https://github.com/microsoft/hcsshim/pull/2855)**,
-  materials in-tree at `windows/upstream/hcsshim-teardown-timeout/` (issue
-  text, PR description, `git format-patch`). It makes all four fixed 30 s
-  limits in the binary configurable — the two in `task_hcs.go` plus the
-  crash-recovery wait in `delete.go` — with **defaults unchanged at 30 s**.
-
-  **ENV VAR NAMES — get these exactly right:**
-
-  ```text
-  CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT    e.g. 5m (45m taxed every RUN, 2026-09-01)
-  CONTAINERD_SHIM_RUNHCS_V1_TASK_CLOSE_TIMEOUT  optional; defaults to 2x teardown + 30s
-  ```
-
-  They follow the shim's existing house convention (`..._WAIT_DEBUGGER`). An
-  earlier draft of this document named them `HCSSHIM_TASK_*` — those were
-  INVENTED and never existed in any build. Setting a wrong name is silent:
-  the shim falls back to 30 s and the defect returns with no error anywhere.
-  Set them on the containerd SERVICE (the shim inherits its environment);
-  `Publish-ShimPatch.ps1 -ServiceEnvironment` merges them in. Note the
-  upstream patch is NOT the same as a fixed-constant build: with the defaults
-  it behaves exactly like stock, so a shim built from it and no env var set
-  is a shim with the bug. Verify BEHAVIOURALLY with an OpenCV canary — the
-  shim logs its effective timeout at Debug level, which does not reach
-  containerd's log, so a quiet log proves nothing. Getting the PR merged is
-  what retires the shim rebuild and its gate after every Stevedore update.
+- **🎯 DEFECT SOLVED (2026-08-06, patched runhcs shim; retired 2026-12-18).** ROOT CAUSE: the
+  entire ExportLayer-0x3 family was hcsshim's hardcoded 30 s
+  teardown timeout in the runhcs shim. Heavy-churn WCOW silo teardown
+  took 117 s for the OpenCV specimen, so the stock shim terminated
+  mid-hive-flush and left the scratch vhdx unexportable. Until then the host
+  ran a patched shim, later built from the owner's fork of
+  [microsoft/hcsshim#2855](https://github.com/microsoft/hcsshim/pull/2855) with
+  a 5 min teardown env var, behind a preflight gate.
+  On Windows build 26300.10253 the stock shim no longer hits it: ONNX,
+  FFmpeg and three no-cache OpenCV canaries exported cleanly, OpenCV in
+  12–15 s. The patched shim, its gate, its install script and the recipe
+  are gone, and the containerd service drops the env var.
   The historical bullets below are preserved for diagnosis value.
 - **DEFECT PARTIALLY TAMED, NOT GONE (2026-08-05, de-warming attempted and
   ROLLED BACK same evening).** Sequence of record: (1) with the Defender
@@ -1056,10 +982,11 @@ steps; the remaining work is the Dockerfile surgery):
   build-arg:SCCACHE_WEBDAV_ENDPOINT=<endpoint>` (plus the standard --local/
   --opt image-resolve-mode=local flags). Clean export = that class is safe;
   `ExportLayer 0x3` at "exporting layers" = defect present, keep
-  warm/materialize. **Stale as a command (noted 2026-09-25):**
-  `media-core-warm-opencv` is gone, OpenCV now builds FROM
-  `MEDIA_CORE_FFMPEG_IMAGE` (#94), and `MEMORY_LIMIT_GB` is no longer a
-  build-arg (#51) — aim a canary at the live `media-core-built-opencv` target.
+  warm/materialize. That command is stale; the live one is
+  `Build-Buildkit.ps1 -Stages media -MediaBranches media-core -NoCacheStage
+  opencv -CanaryTarget media-core-built-opencv -CanaryTag
+  docker.io/local/kataglyphis:diag-shim-canary-opencv`, three times. It needs
+  a built FFmpeg stage image.
   Historical writeup below preserved for diagnosis value.
 - **IN-CONTAINER MITIGATIONS EXHAUSTED (2026-08-05 late night, two more
   OpenCV canaries).** The shim injects `WaitToKillServiceTimeout=2147483647`
@@ -1622,10 +1549,7 @@ from its parent image.
 - **The BK lane cannot bootstrap `base` from an EMPTY/damaged containerd content
   store** (`--opt image-resolve-mode=local` forbids fetching the public pinned
   base; repair is an admin re-seed pull) → `docs/windows-host-setup.md` § Phase R.
-- **After a Stevedore REINSTALL the patched shim has NO local rollback** — the
-  `.exe.orig` and every `.exe.bak-*` are stock too, so it must be REBUILT and
-  re-deployed → `docs/windows-host-setup.md` § Phase R.
-- **A reinstall also wipes the buildkitd service `Environment` and the dufs
+- **A Stevedore reinstall wipes the buildkitd service `Environment` and the dufs
   `dufs-sccache-l2` task plus its serve directory** — re-create the serve
   directory BEFORE running `Install-DufsService.ps1` →
   `docs/windows-host-setup.md` § Phase R. **A plain Stevedore/containerd
@@ -1634,7 +1558,7 @@ from its parent image.
   `Assert-BuildkitdStepLogEnv` caught it on the next launch). Check the
   registry after any update, not only after reinstalls.
 
-**BuildKit/containerd lane (PREFERRED, `windows/Build-Buildkit.ps1`):** the driver builds the same Dockerfiles via buildctl, selecting the heavy targets (toolchain-builder `patched-llvm` by default — plain `built` is the `-StockLlvm` opt-out — media-builder `media-<branch>-built`, merge-builder `built`) that run the heavy compile scripts as plain LAYERS — no run+commit, real per-stage caching; heavy-lane RUN steps bind-mount their script closures (per-file) instead of COPY. **MAINTENANCE: every Stevedore/containerd update overwrites the patched runhcs shim** — `Assert-ShimPatch` fails the BK lane's preflight on it, comparing the live binary's SHA256 against the hash `Publish-ShimPatch.ps1` recorded at install time (`C:\ProgramData\kataglyphis\shim-patch.json`; the size table is only the fallback for hosts that never re-ran the deploy script). Check with `Publish-ShimPatch.ps1 -ReportOnly`, re-deploy, and re-run one OPENCV canary after any update. Rollback path if it ever 0x3s again: warm/materialize from git history (`2cb182e^`) — but treat it as a SHAPE to re-derive, not a patch: four independent breakages, and the derivation rule lives in § Restoring the warm/materialize rollback (#149). The Defender exclusions stay — they cure the hcs-temp FLAKE family (they were never the 0x3 root cause). Lane history, the shim root cause and all measurements: `docs/windows-build-lanes.md` § BuildKit/containerd lane. **Getting it going (one-time setup + launch): see `docs/windows-build-lanes.md` § BuildKit/containerd lane.** Requirements: buildkitd service (docker-users group) + `C:\Program Files\containerd\cni\conf\0-containerd-nat.conf` (without it RUN steps have no network) — and the conf's `ipam.subnet` MUST match the live `vEthernet (nat)` adapter: dockerd restarts recreate the nat HNS network on a new subnet and silently orphan the conf. `Build-Buildkit.ps1` fail-fasts on that drift with the exact fix. Gotchas: results live in the CONTAINERD store as `docker.io/local/kataglyphis:bk-*` (fully-qualified on purpose — buildkit normalizes FROM refs to docker.io/ and stage handoff needs `--opt image-resolve-mode=local` to match); they are INVISIBLE to docker (separate windowsfilter store) — export with `-FinalTar`, or push straight from the lane with `-PushRef` (needs a prior `docker login`).
+**BuildKit/containerd lane (PREFERRED, `windows/Build-Buildkit.ps1`):** the driver builds the same Dockerfiles via buildctl, selecting the heavy targets (toolchain-builder `patched-llvm` by default — plain `built` is the `-StockLlvm` opt-out — media-builder `media-<branch>-built`, merge-builder `built`) that run the heavy compile scripts as plain LAYERS — no run+commit, real per-stage caching; heavy-lane RUN steps bind-mount their script closures (per-file) instead of COPY. The stock runhcs shim exports heavy layers cleanly on build 26300.10253 (§ defect solved). Rollback path if it ever 0x3s again: warm/materialize from git history (`2cb182e^`) — but treat it as a SHAPE to re-derive, not a patch: four independent breakages, and the derivation rule lives in § Restoring the warm/materialize rollback (#149). The Defender exclusions stay — they cure the hcs-temp FLAKE family (they were never the 0x3 root cause). Lane history, the shim root cause and all measurements: `docs/windows-build-lanes.md` § BuildKit/containerd lane. **Getting it going (one-time setup + launch): see `docs/windows-build-lanes.md` § BuildKit/containerd lane.** Requirements: buildkitd service (docker-users group) + `C:\Program Files\containerd\cni\conf\0-containerd-nat.conf` (without it RUN steps have no network) — and the conf's `ipam.subnet` MUST match the live `vEthernet (nat)` adapter: dockerd restarts recreate the nat HNS network on a new subnet and silently orphan the conf. `Build-Buildkit.ps1` fail-fasts on that drift with the exact fix. Gotchas: results live in the CONTAINERD store as `docker.io/local/kataglyphis:bk-*` (fully-qualified on purpose — buildkit normalizes FROM refs to docker.io/ and stage handoff needs `--opt image-resolve-mode=local` to match); they are INVISIBLE to docker (separate windowsfilter store) — export with `-FinalTar`, or push straight from the lane with `-PushRef` (needs a prior `docker login`).
 
 **HISTORICAL — the docker-classic HYPERV fallback state.** The paragraph below describes the deleted lane; it is kept because the memory arithmetic in it still governs BK compiles:
 

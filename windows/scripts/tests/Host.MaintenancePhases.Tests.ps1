@@ -4,34 +4,33 @@
 
 Describe 'Host maintenance phase decisions' {
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/host/Set-ContainerdConfig.ps1' -FunctionName 'Get-ContainerdDesiredConfiguration', 'Set-ContainerdServiceValues', 'Sync-ContainerdCni')
-    . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/host/Publish-ShimPatch.ps1' -FunctionName 'Resolve-ShimDeploymentSource')
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/host/Test-HostSetup.ps1' -FunctionName 'Get-HostCniSubnet')
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/host/Update-HostVhdx.ps1' -FunctionName 'Write-HostVhdxHostFree')
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/host/Install-ScoopTools.ps1' -FunctionName 'Install-GitExecutable')
 
     function New-ContainerdDesiredCase {
-        param([string]$ImagePath, [string[]]$Environment, [string]$Timeout)
+        param([string]$ImagePath, [string[]]$Environment)
         $current = [pscustomobject]@{ ImagePath = $ImagePath; Environment = $Environment }
         $desired = Get-ContainerdDesiredConfiguration -Current $current -CurrentEnvironment $Environment `
-            -Name containerd -Level debug -LogPath 'C:\containerd.log' -Timeout $Timeout
+            -Name containerd -Level debug -LogPath 'C:\containerd.log'
         return [pscustomobject]@{ Current = $current; Desired = $desired }
     }
 
-    It 'keeps unrelated containerd variables while replacing the shim timeout' {
+    It 'keeps unrelated containerd variables and drops the retired shim timeout (mutation)' {
         $case = New-ContainerdDesiredCase -ImagePath '"C:\Program Files\containerd\containerd.exe" --run-service' `
-            -Environment @('KEEP=1', 'CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=30s') -Timeout 5m
+            -Environment @('KEEP=1', 'CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m')
         $desired = $case.Desired
         Assert-Equal '"C:\Program Files\containerd\containerd.exe" --run-service --service-name containerd --log-level debug --log-file C:\containerd.log' $desired.ImagePath
-        Assert-Equal 'KEEP=1|CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m' ($desired.Environment -join '|')
+        Assert-Equal 'KEEP=1' ($desired.Environment -join '|')
         Assert-True $desired.ImagePathDrift
         Assert-True $desired.EnvironmentDrift
     }
 
-    It 'removes the timeout registry value when the desired environment is empty' {
+    It 'removes the Environment registry value when the timeout was its only entry' {
         $script:hostChanges = [System.Collections.Generic.List[string]]::new()
         function Write-HostMaintenanceMessage { }
         $case = New-ContainerdDesiredCase -ImagePath '"C:\containerd.exe"' `
-            -Environment @('CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=30s') -Timeout ''
+            -Environment @('CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m')
         $desired = $case.Desired
         Assert-Equal 0 $desired.Environment.Count
         Invoke-WithTestFunction -Name Set-ItemProperty -Definition { param($Path, $Name, $Value, $Type) $script:hostChanges.Add('set') } -Body {
@@ -60,17 +59,6 @@ Describe 'Host maintenance phase decisions' {
             Sync-ContainerdCni -ModuleRoot $moduleRoot -ConfDir $dir -Report:$false -IsAdmin:$true -Approve $approve
             Assert-Equal 1 $script:cniApprovals 'the write requests approval'
             Assert-Match '172.20.0.0/16' (Get-Content -LiteralPath $conf -Raw)
-        } finally { Remove-TestDir $dir }
-    }
-
-    It 'uses a restore backup and rejects a missing shim source' {
-        $dir = New-TestDir -Prefix 'host-shim-source-'
-        try {
-            $shim = Join-Path $dir 'shim.exe'
-            Set-Content -LiteralPath "$shim.orig" -Value 'backup'
-            Assert-Equal "$shim.orig" (Resolve-ShimDeploymentSource -InstallPath $shim -Restore '.orig' -ShimPath '')
-            Assert-Throws { Resolve-ShimDeploymentSource -InstallPath $shim -Restore '.bak' -ShimPath '' } -MessagePattern 'no such backup'
-            Assert-Throws { Resolve-ShimDeploymentSource -InstallPath $shim -Restore '' -ShimPath '' } -MessagePattern 'Nothing to do'
         } finally { Remove-TestDir $dir }
     }
 
