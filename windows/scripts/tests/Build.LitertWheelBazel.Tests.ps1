@@ -60,7 +60,7 @@ Describe 'Build-LitertWheelBazel: the hash-pinned lock' {
 }
 
 Describe 'Build-LitertWheelBazel: upstream''s source rewrites are throw-on-miss' {
-    . (Get-ScriptFunctionDefinition -ScriptPath $script:WheelScript -FunctionName 'Edit-ExternalText', 'Move-HighwayHashAlignas',
+    . (Get-ScriptFunctionDefinition -ScriptPath $script:WheelScript -FunctionName 'Edit-ExternalText',
         'Invoke-LitertExternalRewrite', 'Get-LitertGetMessageSource')
 
     It 'rewrites one hit, accepts an already applied file and throws on none or two (mutation)' {
@@ -77,28 +77,16 @@ Describe 'Build-LitertWheelBazel: upstream''s source rewrites are throw-on-miss'
         }
     }
 
-    It 'moves a trailing HH_ALIGNAS in front of the declaration and leaves macros, comments and leading ones alone' {
-        Invoke-InTestDir { param($d)
-            $f = Join-Path $d 'state.h'
-            [IO.File]::WriteAllLines($f, @('  uint64_t v0[4] HH_ALIGNAS(32);', '#define X HH_ALIGNAS(16)', '  // T y HH_ALIGNAS(8);', '  HH_ALIGNAS(64) T z;'))
-            Assert-Equal 1 (Move-HighwayHashAlignas -Directory $d) 'one line moved'
-            Assert-Equal '  HH_ALIGNAS(32) uint64_t v0[4];' ([IO.File]::ReadAllLines($f)[0]) 'prefix form'
-            Assert-Equal '#define X HH_ALIGNAS(16)' ([IO.File]::ReadAllLines($f)[1]) 'macro untouched'
-        }
-    }
-
     It 'applies every rewrite to a tree holding upstream''s anchors, and stops on a missing one' {
         Invoke-InTestDir { param($d)
             $pb = Join-Path $d 'com_google_protobuf\src\google\protobuf'
             $files = [ordered]@{
-                'com_google_absl\absl\base\options.h' = "#define ABSL_OPTION_USE_STD_SOURCE_LOCATION 2`n"
                 'com_google_protobuf\src\google\protobuf\compiler\java\context.h' = "#include `"google/protobuf/compiler/java/helpers.h`"`n"
                 'com_google_protobuf\src\google\protobuf\compiler\java\BUILD.bazel' = "        `"helpers.h`",`n"
                 'com_google_protobuf\src\google\protobuf\json\internal\untyped_message.h' = "a, UntypedMessage, b`nstd::vector<UntypedMessage>>;`n  const ResolverPool::Message& desc() const { return *desc_; }`n"
                 'com_google_protobuf\src\google\protobuf\json\internal\untyped_message.cc' = "InsertField(*field, std::move(group))`nInsertField(field, std::move(*inner))`ntemplate <typename T>`nabsl::Status UntypedMessage::InsertField(const F& f, T&& value) {`n  old;`n}`n"
                 'com_google_protobuf\src\google\protobuf\json\internal\unparser_traits.h' = "return &msg.Get<Msg>(f->proto().number())[idx];`n"
                 'com_google_protobuf\src\google\protobuf\compiler\BUILD.bazel' = "        `"//src/google/protobuf/compiler/objectivec`",`n        `"//src/google/protobuf/compiler/rust`",`n"
-                'highwayhash\highwayhash\compiler_specific.h' = "#if HH_GCC_VERSION && HH_GCC_VERSION < 408`n#define HH_ALIGNAS(multiple) __attribute__((aligned(multiple)))`n#else`n#define HH_ALIGNAS(multiple) alignas(multiple)  // C++11`n#endif`n"
             }
             $main = @('#include "google/protobuf/compiler/objectivec/generator.h"', '#include "google/protobuf/compiler/rust/generator.h"',
                 '  objectivec::ObjectiveCGenerator objc_generator;', '  cli.RegisterGenerator("--objc_out", "--objc_opt", &objc_generator,',
@@ -108,11 +96,9 @@ Describe 'Build-LitertWheelBazel: upstream''s source rewrites are throw-on-miss'
             Write-TestFileTree -Root $d -Files $files
             $insert = Join-Path $script:PatchDir 'untyped_message_insert_field.cc'
             Invoke-LitertExternalRewrite -External $d -InsertFieldFile $insert | Out-Null
-            Assert-Match 'SOURCE_LOCATION 0' ([IO.File]::ReadAllText((Join-Path $d 'com_google_absl\absl\base\options.h'))) 'absl'
             Assert-Match 'using stored_type' ([IO.File]::ReadAllText("$pb\json\internal\untyped_message.cc")) 'InsertField replaced'
             Assert-Match 'GetMessage\(int32_t field_number' ([IO.File]::ReadAllText("$pb\json\internal\untyped_message.h")) 'accessor inserted'
             Assert-False ([IO.File]::ReadAllText("$pb\compiler\main.cc").Contains('objc_generator')) 'objc generator gone'
-            Assert-Match '__declspec\(align\(multiple\)\)' ([IO.File]::ReadAllText((Join-Path $d 'highwayhash\highwayhash\compiler_specific.h'))) 'HH_MSC_VERSION branch'
             [IO.File]::WriteAllText("$pb\json\internal\unparser_traits.h", "moved upstream`n")
             [IO.File]::WriteAllText("$pb\json\internal\untyped_message.h", "a, UntypedMessage, b`n")
             Assert-Throws { Invoke-LitertExternalRewrite -External $d -InsertFieldFile $insert } -MessagePattern 'found 0 times|rewrite anchor'

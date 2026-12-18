@@ -33,7 +33,8 @@ apt_update_retry apt-get update && apt-get install -y --no-install-recommends \
 android_clone_shallow "https://github.com/google-ai-edge/LiteRT.git" "${LITERT_VERSION}" litert-android
 
 # cwd is the clone root after android_clone_shallow.
-_litert_disable_qairt_header_download "${PWD}"
+vendor_fetch_args=()
+litert_vendor_fetch_args vendor_fetch_args "${PWD}" 0 || exit 1
 litert_prune_tensor_examples "${PWD}"
 litert_tree="${PWD}"
 
@@ -76,6 +77,7 @@ configure_litert_android() {
     -DRUY_BUILD_TESTING=OFF \
     -DLITERT_HOST_C_COMPILER="${HOST_CC}" \
     -DLITERT_HOST_CXX_COMPILER="${HOST_CXX}" \
+    "${vendor_fetch_args[@]}" \
     "${LITERT_SAMSUNG_CMAKE_ARGS[@]}" \
     -DCMAKE_INSTALL_PREFIX="${INSTALL_DIR}" \
     ..

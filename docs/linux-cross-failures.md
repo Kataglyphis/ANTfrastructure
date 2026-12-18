@@ -247,7 +247,7 @@ autostart task checks it.
 - `GIT_REPOSITORY_AND_TAG_TO_URL_eigen=ON` turns the clone into an archive download of the *same* pinned commit — how the C-API/wheel configure paths already fetch it;
 - `<content>_MATCH`/`_REPLACE` rewrite that archive URL. A `;` in the replacement makes it a cmake **list**, which `ExternalProject` downloads "in turn until one succeeds".
 
-The second URL is TensorFlow's byte-identical mirror (`tf_mirror_urls()` in `third_party/eigen3/workspace.bzl`). If the regex stops matching, the URL is left as it is.
+The regex yields both URLs, mirror first, and keeps the SHA256 `eigen.cmake` declares. An unmatched URL is left as it is.
 
 ### `logging.sh: line NNN: action: unbound variable` instead of the real error
 

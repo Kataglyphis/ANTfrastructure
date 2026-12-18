@@ -45,6 +45,21 @@ function Add-LitertArmAsmFeatures {
 
 <#
 .SYNOPSIS
+Throws unless the injected tensorflowlite_c compiles every core/c source upstream's own C API target lists.
+.DESCRIPTION
+The DLL exports only its own objects, so a source upstream splits out (v2.5.0's c_api_create.cc) would leave its symbols unexported.
+#>
+function Assert-LitertCapiSourceParity {
+    param([Parameter(Mandatory)][string]$UpstreamCmake, [Parameter(Mandatory)][string]$Snippet)
+    if (-not (Test-Path -LiteralPath $UpstreamCmake -PathType Leaf)) { throw "LiteRT C API: $UpstreamCmake is missing -- re-derive the injected tensorflowlite_c" }
+    $want = @([regex]::Matches([IO.File]::ReadAllText($UpstreamCmake), '\$\{TFLITE_SOURCE_DIR\}/core/c/[\w.]+\.cc') | ForEach-Object Value | Sort-Object -Unique)
+    if ($want.Count -eq 0) { throw "LiteRT C API: $UpstreamCmake lists no core/c source -- re-derive the injected tensorflowlite_c" }
+    $missing = @($want | Where-Object { -not $Snippet.Contains($_) })
+    if ($missing.Count) { throw "LiteRT C API: the injected tensorflowlite_c lacks $($missing -join ', '), which $UpstreamCmake compiles" }
+}
+
+<#
+.SYNOPSIS
 Clones the Eigen commit tflite's eigen.cmake pins and returns the FetchContent override that points CMake at it.
 #>
 function Get-LitertEigenSourceArg {
@@ -60,7 +75,7 @@ function Get-LitertEigenSourceArg {
 }
 
 # Export-LitertLmBridge.ps1 carries the same default: a LiteRT bump updates both.
-$LiteRtVersion = Get-SourceBuildVersion -Value $LiteRtVersion -EnvironmentVariables @('LITERT_VERSION') -DefaultValue 'v2.3.0'
+$LiteRtVersion = Get-SourceBuildVersion -Value $LiteRtVersion -EnvironmentVariables @('LITERT_VERSION') -DefaultValue 'v2.5.0'
 $litertInstallDir = Join-Path $InstallDir 'lib\litert'
 
 Write-Host "=== LiteRT source build ($LiteRtVersion, Ninja+clang-cl) ==="
@@ -88,7 +103,7 @@ add_library($targetName INTERFACE)
     return $false
 })
 
-# gst's tflite plugin needs tensorflowlite_c; upstream's tflite/c project re-adds the whole tree, so inject the target.
+# gst's tflite plugin needs tensorflowlite_c; upstream's tflite/c project re-adds the whole tree, so inject the target with tflite/c/CMakeLists.txt's sources.
 $mainCmake = Join-Path $tfliteSrc 'CMakeLists.txt'
 $capiSnippet = @'
 
@@ -96,6 +111,7 @@ $capiSnippet = @'
 if(NOT TARGET tensorflowlite_c)
   add_library(tensorflowlite_c SHARED
     ${TFLITE_SOURCE_DIR}/core/c/c_api.cc
+    ${TFLITE_SOURCE_DIR}/core/c/c_api_create.cc
     ${TFLITE_SOURCE_DIR}/core/c/c_api_experimental.cc
     ${TFLITE_SOURCE_DIR}/core/c/common.cc
     ${TFLITE_SOURCE_DIR}/core/c/operator.cc
@@ -124,6 +140,7 @@ if(NOT TARGET tensorflowlite_c)
   )
 endif()
 '@
+Assert-LitertCapiSourceParity -UpstreamCmake (Join-Path $tfliteSrc 'c\CMakeLists.txt') -Snippet $capiSnippet
 Add-Content -Path $mainCmake -Value $capiSnippet -Encoding ASCII
 Write-Host "Injected tensorflowlite_c (TFLite C API) target into $mainCmake"
 
