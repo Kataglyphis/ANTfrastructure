@@ -49,6 +49,11 @@ _litert_wheel_prepare_env() {
         /opt/scripts/patches/litert/001-env-var-overrides.patch \
         "${pip_pkg_dir}" \
         "LiteRT build_pip_package_with_cmake.sh env var overrides"
+    # Upstream's CMake header list lost pybind11_lib.h, which its Bazel shim still fetches; see docs/upstream-patches-media.md § 13.
+    bash /opt/scripts/core/apply-patch.sh \
+        /opt/scripts/patches/litert/002-tensorflow-headers-pybind11-lib.patch \
+        "${LITERT_SRC}" \
+        "LiteRT Findtensorflow_headers.cmake pybind11_lib.h entry"
     _fixed="${pip_pkg_dir}/build_pip_package_with_cmake.sh"
   # Explicit: the trailing assignment would otherwise BE the exit status.
   return 0
@@ -61,6 +66,13 @@ _litert_wheel_native_args() {
     if [ "${#native_compiler_args[@]}" -gt 0 ]; then
         extra_cmake_flags+=" ${native_compiler_args[*]}"
     fi
+}
+
+# pthreadpool and XNNPACK FORCE whatever ccache they find; see docs/build-cache-tiers.md#a-subproject-that-forces-its-own-launcher
+_litert_wheel_cache_args() {
+    local wheel_cache_args=()
+    append_litert_cache_linker_args wheel_cache_args || return $?
+    [ "${#wheel_cache_args[@]}" -eq 0 ] || extra_cmake_flags+=" ${wheel_cache_args[*]}"
 }
 
 _litert_wheel_cross_paths() {
@@ -148,6 +160,8 @@ _litert_wheel_run() {
 
     info pip wheel success! Last 50 lines of log:
     tail -n 50 pip_build.log
+    cmake_assert_compiler_cache_pin gen/tflite_pip/python3/cmake_build "${CMAKE_COMPILER_CACHE_PIN:-}" \
+        || err "the LiteRT wheel does not compile through the compiler cache it was given"
 
     find "gen/tflite_pip" -name "*.whl" -type f -exec cp -v {} "${LITERT_PREFIX}/wheels/" \; 2>/dev/null || warn No wheels found after build script
     _litert_fix_pywrap_ext_name
@@ -195,6 +209,7 @@ _litert_build_wheel() {
 
     _litert_wheel_prepare_env || return 0
     _litert_wheel_native_args
+    _litert_wheel_cache_args || return $?
     if cross_build_is_active; then
         _litert_wheel_cross_args
     else
