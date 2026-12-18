@@ -24,6 +24,13 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — The chain autopilot builds one pinned commit while develop moves on
+
+- `chain-autopilot.sh run --sha <full-sha> [--arches …]` builds that commit for each arch instead of develop's tip, skips an arch already attempted or published there, lets the last publish try the index through every gate, and ends once every arch is published. The pin must be 40 hex and reachable from `origin/develop` ([pinned run](docs/chain-autopilot-pin.md)).
+- New guard: neither the pinned run, the hand-off to a publish unit nor the publish pushes a commit older than one the published `:latest` ships, read from its children's revision labels. An unreadable index or an unorderable revision is refused. The manifest lane had no such check.
+- 12 new `test-chain-autopilot.sh` cases against a real throwaway git remote and stubbed builds and registry, and 16 mutants (`cross-build.autopilot-pin-*`, `-behind-index-*`, `-index-*`, `-published-pair-skipped`, `handoff.reuse-published-index-absent`).
+- `lib-runtime-reuse.sh`'s `runtime_published_index` now owns the registry read, 404 included, that `runtime_published_arches` and the autopilot share.
+
 ## 2026-12-18 — A `--no-push` wrapper extracts its wheels through the android tag
 
 - The a16ee54 amd64 `--no-push` chain failed its wrapper build after 3 s with `failed to resolve image: <repo>@sha256:49e10d00…: not found`, after its package build had copied the same digest from the layout. `runtime_android_store_ref` tried the pin first; `nerdctl image inspect` finds a `<repo>@sha256` by digest, so it passed, and `nerdctl create` in `runtime_wheels_context_dir` then tried to pull the unpushed ref.

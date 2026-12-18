@@ -62,5 +62,13 @@
   "replace": "  :",
   "test": "bash linux/scripts/tests/test-runtime-reuse.sh",
   "why": "a wrapper without its key can never be reused"
+ },
+ {
+  "id": "handoff.reuse-published-index-absent",
+  "target": "linux/scripts/lib-runtime-reuse.sh",
+  "find": "      return 3\n    fi\n    tail -1",
+  "replace": "      return 1\n    fi\n    tail -1",
+  "test": "bash linux/scripts/tests/test-chain-autopilot.sh",
+  "why": "no published index means nothing to move backwards"
  }
 ]
