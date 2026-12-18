@@ -24,6 +24,13 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-17 — Workarounds whose fix is already in our pins are gone
+
+- Each removal was re-read at our pinned tag first. Windows: OpenCV builds `dnn_superres` again (opencv_contrib 5.1.0 has #4166); x265 configures without `CMAKE_POLICY_VERSION_MINIMUM` (4.2 declares `2.8.8...3.10`), and `Assert-X265CmakeCompatible` stops a pin that falls below CMake 4's 3.5 floor; the dormant LiteRT-LM CMake lane drops the tokenizers-cpp library rename and sentencepiece's `-fPIC` strip and `error.cc` edit (v0.20.1 fetches tokenizers-cpp c586c52 and sentencepiece v0.2.2). Stevedore's Fix 2 is retired: 3.3.1 ships the right default runtime.
+- Linux: the riscv64 torch cross wheel no longer gets an injected `torch/_C`; PyTorch 2.15.0 tags it, and `_torch_require_c_extension` fails a wheel without `_C.cpython-<abi>-*.so`. The host protoc moved from the toolchain file to `CMAKE_ARGS`. The GIL pass now fails on `BUILD_PYTHON:BOOL=OFF`, as the twin did.
+- Kept: FFmpeg's replacement `makedef`, because n9.1's own runs MSVC's `lib.exe` and `dumpbin.exe` on win32 and writes an empty export list unchecked. IREE's local ROCm bitcode path, because IREE's fetch is ROCm 10.1's bitcode against our 10.2, hashed outside `versions.env`. The toolchain file's target Python, which IREE's FindPython reads too. Stevedore's Fix 1, a Docker Desktop leftover.
+- Guards: pin floors in `SourceBuild.UpstreamFixPins.Tests.ps1`, `SourceBuild.FfmpegCodecs.Tests.ps1` and `test-torch-wheelhouse.sh`, each with a mutation recipe. Not covered: no Windows chain or riscv64 torch build ran, so the removals are proved against upstream source and unit fixtures only.
+
 ## 2026-12-18 — A `--no-push` chain's runtime lane reads only this run's android
 
 - The amd64 chain at 0bdd398 shipped stale `onnxruntime_dnnl` wheels and IREE 3.13.0 while

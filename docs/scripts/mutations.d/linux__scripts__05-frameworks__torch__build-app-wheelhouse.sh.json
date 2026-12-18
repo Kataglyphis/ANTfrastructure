@@ -26,10 +26,10 @@
  {
   "id": "wheels.torch-vision-repair-order",
   "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
-  "find": "    _torch_ensure_c_extension \"${dist_dir}\" || return 1\n    _wheelhouse_collect_component torch PyTorch built_wheels",
+  "find": "    _torch_require_c_extension \"${dist_dir}\" || return 1\n    _wheelhouse_collect_component torch PyTorch built_wheels",
   "replace": "    :\n    _wheelhouse_collect_component torch PyTorch built_wheels",
   "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
-  "why": "Torch C-extension repair must precede retagging and collection."
+  "why": "The torch C-extension check must precede retagging and collection."
  },
  {
   "id": "wheels.torch-vision-retag-failure",
@@ -86,5 +86,21 @@
   "replace": "    wheel_platform_tag_with_fallback required",
   "test": "bash linux/scripts/tests/test-wheel-tag-resolution.sh",
   "why": "Torch preserves its best-effort fallback when the target resolver is absent."
+ },
+ {
+  "id": "wheels.torch-gil-build-python-check",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    _torch_require_build_python \"the riscv64 cross configure\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "upstream torch still turns BUILD_PYTHON off with only a warning, so the GIL pass checks its cache"
+ },
+ {
+  "id": "wheels.torch-protoc-cmake-args",
+  "target": "linux/scripts/05-frameworks/torch/build-app-wheelhouse.sh",
+  "find": "    [ -z \"${CROSS_HOST_PROTOC:-}\" ] || _tca_ref+=(\"-DCAFFE2_CUSTOM_PROTOC_EXECUTABLE=${CROSS_HOST_PROTOC}\")\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "the toolchain file no longer carries the host protoc, so CMAKE_ARGS is its only route"
  }
 ]

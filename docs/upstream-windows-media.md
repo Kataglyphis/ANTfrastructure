@@ -90,7 +90,7 @@ Pin: `FFMPEG_VERSION`. Repo: <https://github.com/FFmpeg/FFmpeg>; patches go to t
 | [nv-codec-headers](https://git.videolan.org/?p=ffmpeg/nv-codec-headers.git) | cloned by tag, no hash | F:373-385 | local | keep local; pin the commit, as the pin rule asks |
 | [meson-ports/x264](https://gitlab.freedesktop.org/gstreamer/meson-ports/x264), `X264_MESON_COMMIT` | built from GStreamer's meson fork | C:162-166 | local | keep local |
 | dav1d, x264 | static CRT; `.a` renamed to `.lib` | C:100-170 | local | keep local |
-| [x265](https://bitbucket.org/multicoreware/x265_git) | `CMAKE_POLICY_VERSION_MINIMUM=3.5`, `CL=/w` | C:181-189 | not filed | file issue: the CMake 4 minimum |
+| [x265](https://bitbucket.org/multicoreware/x265_git) | `CMAKE_POLICY_VERSION_MINIMUM=3.5`, `CL=/w` | C:181-189 | policy minimum removed in #922; `CL=/w` stays | file issue: the CMake 4 minimum |
 | x265 | `x265.pc` gains `-ladvapi32` | C:191 | not filed | file issue: `threadpool.cpp` calls `RegOpenKeyExA` |
 | [intel/libvpl](https://github.com/intel/libvpl) | `CMP0091=NEW`; `.pc` prefix and system libs | C:196-204 | not filed | file issue: `cmake_policy` runs before `project()` |
 

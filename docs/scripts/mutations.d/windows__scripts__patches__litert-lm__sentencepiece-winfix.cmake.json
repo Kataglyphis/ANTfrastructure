@@ -1,0 +1,18 @@
+[
+ {
+  "id": "windows-lane.upstream-fix-sentencepiece-no-error-cc",
+  "target": "windows/scripts/patches/litert-lm/sentencepiece-winfix.cmake",
+  "find": "message(STATUS \"[LiteRTLM] Patched sentencepiece src/CMakeLists.txt: skipped spm CLI tools\")\n",
+  "replace": "message(STATUS \"[LiteRTLM] Patched sentencepiece src/CMakeLists.txt: skipped spm CLI tools\")\nfile(READ \"${SENTENCE_SRC_DIR}/src/error.cc\" _sp_err)\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.UpstreamFixPins.Tests.ps1 -ResultFile logs/test-results/upstream-fix-pins-mutation.json",
+  "why": "sentencepiece v0.2.2 has no src/error.cc, so a required edit there fails the configure"
+ },
+ {
+  "id": "windows-lane.upstream-fix-sentencepiece-no-fpic",
+  "target": "windows/scripts/patches/litert-lm/sentencepiece-winfix.cmake",
+  "find": "file(READ \"${SENTENCE_SRC_DIR}/src/CMakeLists.txt\" _sp_src)\n",
+  "replace": "file(READ \"${SENTENCE_SRC_DIR}/src/CMakeLists.txt\" _sp_src)\npatch_replace_required(_sp_src \"-O3 -Wall -fPIC\" \"-O3 -Wall\" \"strip -fPIC\")\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.UpstreamFixPins.Tests.ps1 -ResultFile logs/test-results/upstream-fix-pins-mutation.json",
+  "why": "v0.2.2 sets -fPIC only under if(NOT WIN32); the -O0 anchor is gone, so the old strip fails the configure"
+ }
+]
