@@ -24,6 +24,13 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-17 — The ~141 s LSM boot hang is gone with the host update; Windows-Containers#647 is closed
+
+- The build host now runs Windows 11 26H2, build 26300.10253. On it `docker run --rm --isolation=process mcr.microsoft.com/windows/servercore@sha256:eeaa17ae… cmd /c echo hi`, the exact image from #647, takes 2.0 / 1.8 / 1.9 s, down from about 141 s. Inside it LSM is `RUNNING`, no event 7022 is logged and all 121 services settle. The current `servercore:ltsc2025` (`sha256:ff9b3cd9…`, 10.0.26100.34034) takes 1.5 to 1.8 s. The image is unchanged, so the host update fixed it; which KB between 26200.9278 and 26300.10253 did is unknown. A BuildKit `RUN` step through `buildctl` printed its output 7.6 s into the step, not after the ~141 s floor.
+- #647 is closed with that evidence. The closing comment also corrects the issue's image `lsm.dll` version: 10.0.26100.6725 (image build 26100.33296), not 26100.9278, which was the host's revision.
+- Updated: the #647 rows in `docs/upstream-windows-host.md` (status and the verification verdict, now `fixed`) and `docs/upstream-windows-patches.md`, the header of the filed draft `docs/upstream/windows-containers-lsm-session-event-hang.md`, its line in `docs/upstream/README.md`, and the `Find-LsmEventHolder.ps1` section of `docs/windows-diagnostic-probes.md`.
+- Not changed: the teardown workaround. The patched `containerd-shim-runhcs-v1` (hcsshim#2855), `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m` and the `Assert-ShimPatch` gate stay. The lost exit notification predates the boot hang and hit filesystem-heavy containers. Trivial `--rm` containers now tear down in about 2 s, but heavy stages are not retested with the stock shim. The LSM diagnostics stay for a regression; nothing local was ever shipped against the boot hang.
+
 ## 2026-12-17 — The BuildKit driver runs a teardown canary, and -NoCacheStage works on cache-mount stages
 
 - `Build-Buildkit.ps1 -CanaryTarget <target> -CanaryTag <diag- tag>` solves only that target, from the existing stage images, to a `diag-` tag. Every other solve is skipped, so no stage tag is replaced; publish gates still run. `Assert-BkCanaryArgs` refuses a target without a tag, a tag without a target, and a tag outside `docker.io/local/kataglyphis:diag-*`. This is the live form of the OpenCV teardown canary in `docs/windows-build-lanes.md`, whose old command named a target that no longer exists.
