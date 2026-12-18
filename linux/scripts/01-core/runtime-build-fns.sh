@@ -52,18 +52,20 @@ runtime_android_pin_in_layout() {
   fi
 }
 
-# <arch> <pin>: a containerd name holding <pin>'s digest, so the wheel extraction never pulls another image.
+# <arch> <pin>: the android tag, once it holds <pin>'s digest, so the wheel extraction never pulls another image.
 runtime_android_store_ref() {
-  local arch="$1" pin="$2" ref
-  for ref in "${pin}" "$(cross_android_tag "${arch}" 2>/dev/null || true)"; do
-    [ -n "${ref}" ] || continue
-    if "${NERDCTL_BIN:-nerdctl}" image inspect --mode=native --format '{{.Image.Target.Digest}}' "${ref}" 2>/dev/null \
-        | grep -qxF "${pin##*@}"; then
-      printf '%s' "${ref}"
-      return 0
-    fi
-  done
-  printf '[ERROR] no local image holds %s for %s; the wheels must come from the android image the package reads\n' "${pin}" "${arch}" >&2
+  local arch="$1" pin="$2" tag have=""
+  # inspect finds <repo>@sha256 by digest, but create resolves only a stored name. docs/linux-cross-failures.md#a-no-push-wrapper-build-resolves-its-android-pin-in-the-registry
+  tag="$(cross_android_tag "${arch}" 2>/dev/null || true)"
+  if [ -n "${tag}" ]; then
+    have="$("${NERDCTL_BIN:-nerdctl}" image inspect --mode=native --format '{{.Image.Target.Digest}}' "${tag}" 2>/dev/null || true)"
+  fi
+  if [ -n "${have}" ] && [ "${pin}" = "${pin%@*}@${have}" ]; then
+    printf '%s' "${tag}"
+    return 0
+  fi
+  printf '[ERROR] no local image holds %s for %s: %s holds %s; the wheels must come from the android image the package reads\n' \
+    "${pin}" "${arch}" "${tag:-no android tag}" "${have:-nothing}" >&2
   return 1
 }
 
