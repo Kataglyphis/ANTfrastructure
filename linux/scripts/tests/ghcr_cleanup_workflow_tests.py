@@ -2,6 +2,7 @@
 """The scheduled GHCR cleanup's cadence, packages and guards; the registry and the PAT stay outside this suite."""
 
 import importlib
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -19,9 +20,7 @@ def all_steps() -> list[Any]:
 
 
 def prune_steps() -> list[Any]:
-    steps: list[Any] = []
-    V._steps(V.load_yaml(ROOT / '.github/workflows/ghcr-cleanup.yml'), steps)
-    return [V.value(step, 'env') for step in steps if 'ghcr-prune-package.sh' in str(V.value(step, 'run') or '')]
+    return [V.value(step, 'env') for step in all_steps() if 'ghcr-prune-package.sh' in str(V.value(step, 'run') or '')]
 
 
 class PruneTests(unittest.TestCase):
@@ -40,9 +39,8 @@ class PruneTests(unittest.TestCase):
         self.assertEqual(V.value(stages, 'MIN_TAGS'), '3')
 
     def test_it_runs_every_third_day(self) -> None:
-        workflow = V.load_yaml(ROOT / '.github/workflows/ghcr-cleanup.yml')
-        on = V.value(workflow, 'on') or V.value(workflow, True)
-        self.assertEqual([V.value(entry, 'cron') for entry in V.value(on, 'schedule')], ['0 3 */3 * *'])
+        text = (ROOT / '.github/workflows/ghcr-cleanup.yml').read_text(encoding='utf-8')
+        self.assertEqual(re.findall(r'^\s*- cron: "([^"]+)"', text, re.MULTILINE), ['0 3 */3 * *'])
 
 
 class CandidateTests(unittest.TestCase):
