@@ -1143,12 +1143,14 @@
   "class": "required",
   "importance": "clang-cl rejects the implicit conversion through `EncodableValue`'s explicit constructor, which MSVC accepts",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "main still has it; the PR waits for the owner"
+   "state": "filed",
+   "refs": [
+    {"ref": "fluttercommunity/plus_plugins#4056", "upstream": "open"}
+   ],
+   "note": "draft PR #4056, 2026-12-18"
   },
   "retired_by": "n/a: flet-client.pubspec.lock pins the plugin, and a moved pin fails Invoke-FletPluginPatch",
-  "next": "file when the owner says so",
+  "next": "mark ready for review once its checks pass",
   "evidence": [
    "docs/upstream-windows-native.md#wn51",
    "windows/upstream/battery-plus-clangcl-status-event/PR.md"
@@ -1166,12 +1168,14 @@
   "class": "required",
   "importance": "clang-cl finds no `Success` or `Error` overload for the implicit conversions MSVC accepts",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "main still has it; the PR waits for the owner"
+   "state": "filed",
+   "refs": [
+    {"ref": "fluttercommunity/plus_plugins#4057", "upstream": "open"}
+   ],
+   "note": "draft PR #4057, 2026-12-18"
   },
   "retired_by": "n/a: flet-client.pubspec.lock pins the plugin, and a moved pin fails Invoke-FletPluginPatch",
-  "next": "file when the owner says so",
+  "next": "mark ready for review once its checks pass",
   "evidence": [
    "docs/upstream-windows-native.md#wn51",
    "windows/upstream/connectivity-plus-clangcl-encodable-value/PR.md"
@@ -1189,12 +1193,14 @@
   "class": "required",
   "importance": "clang-cl does not look up a dependent base's injected name unqualified",
   "status": {
-   "state": "draft-ready",
-   "refs": [],
-   "note": "main still has it; the PR waits for the owner"
+   "state": "filed",
+   "refs": [
+    {"ref": "fluttercommunity/plus_plugins#4058", "upstream": "open"}
+   ],
+   "note": "draft PR #4058, 2026-12-18"
   },
   "retired_by": "n/a: flet-client.pubspec.lock pins the plugin, and a moved pin fails Invoke-FletPluginPatch",
-  "next": "file when the owner says so",
+  "next": "mark ready for review once its checks pass",
   "evidence": [
    "docs/upstream-windows-native.md#wn51",
    "windows/upstream/share-plus-clangcl-winrt-names/PR.md"
