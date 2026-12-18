@@ -6,7 +6,8 @@ rw_hermetic_env() {
   unset ONNX_PACKAGE PYTORCH_EXTRA ENABLE_NVIDIA ENABLE_AMD TORCH_APP_MODE BUILD_TYPE \
     RUNTIME_WHEELS_SOURCE RUNTIME_WHEELS_EXPORT_ROOT RUNTIME_NO_CACHE WRAPPER_DOCKERFILE_PATH \
     PUSH_IMAGES PUSH_INTERMEDIATE_IMAGES ARTIFACT_CONTEXT_ROOT ARTIFACT_CONTEXT_MODE NERDCTL_BIN \
-    DRY_RUN PIN INFIX LOCAL_DIGEST PINNED_PULLED EXPORT_FAIL EXPORT_RC EXPORT_WHEELS PACKAGE_HOOK
+    DRY_RUN PIN INFIX LOCAL_DIGEST PINNED_PULLED EXPORT_FAIL EXPORT_RC EXPORT_WHEELS PACKAGE_HOOK \
+    PUBLISHED IMAGE_REPO IMAGE_REGISTRY_PREFIX
 }
 
 # <file> <function>... -> their sources, one after another. Returns 1 when one is gone.
@@ -52,3 +53,16 @@ rw_rootfs() {
 # The optional-arg helper append_wrapper_build_args calls, as a stub definition.
 # shellcheck disable=SC2034  # read by the suites that source this file
 RW_OPTIONAL_ARG_STUB='append_optional_build_arg() { local -n _o=$1; [ -n "$3" ] && _o+=(--build-arg "$2=$3"); return 0; }'
+
+# Logging, the registry recorder and the no-op build helpers both runtime-lane suites stub alike.
+# shellcheck disable=SC2034  # read by the suites that source this file
+RW_LANE_STUBS='log() { printf "%s\n" "$*"; }
+warn() { printf "%s\n" "$*" >&2; }
+is_dry_run() { [ "${DRY_RUN:-0}" = 1 ]; }
+_bool_truthy() { case "${1:-0}" in 1|true|yes|on) return 0 ;; esac; return 1; }
+registry_pin_ref() { printf "REGISTRY %s\n" "$2" >> "${BLOG}"; printf "%s" "${PUBLISHED:-}"; }
+cross_android_tag() { printf "repo:cross-android%s-%s" "${INFIX:-}" "$1"; }
+append_common_build_args() { :; }
+append_runtime_accelerator_build_args() { :; }
+runtime_assert_provenance_stamped() { :; }
+runtime_remove_stage_context() { :; }'

@@ -246,5 +246,29 @@
   "replace": "    :\n",
   "test": "bash linux/scripts/tests/test-cross-handoff-lifetime.sh",
   "why": "cross_stage_run refuses a no-push build whose layout cannot fit before it starts"
+ },
+ {
+  "id": "wheels-source.no-push-export-layout-digest",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    export \"${var}=${repo%:*}@${digests}\"",
+  "replace": "    :",
+  "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
+  "why": "a --no-push chain must thread this run's android digest into the runtime lane"
+ },
+ {
+  "id": "wheels-source.no-push-one-manifest",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "    if [ -z \"${digests}\" ] || [ \"${digests}\" != \"${digests%%$'\\n'*}\" ]; then",
+  "replace": "    if [ -z \"${digests}\" ]; then",
+  "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
+  "why": "a layout naming two manifests names no one android"
+ },
+ {
+  "id": "wheels-source.no-push-no-root-refused",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "  if [ -z \"${ARTIFACT_CONTEXT_ROOT:-}\" ]; then\n    warn \"[stage runtime] --no-push without",
+  "replace": "  if false; then\n    warn \"[stage runtime] --no-push without",
+  "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
+  "why": "a --no-push runtime lane without this run's layout must fail before it starts"
  }
 ]

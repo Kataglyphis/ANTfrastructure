@@ -24,6 +24,20 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — A `--no-push` chain's runtime lane reads only this run's android
+
+- The amd64 chain at 0bdd398 shipped stale `onnxruntime_dnnl` wheels and IREE 3.13.0 while
+  3.14.0 was pinned: the run threaded no android pin, so the torch RUN mounted `/opt/wheels` from
+  the published `cross-android-amd64` while the package copied this run's layout, and both images
+  recorded the published digest as their parent. Owner decision: use this run's android.
+- `cross_no_push_android_pins` exports each arch's `RUNTIME_ANDROID_PIN_<arch>` from the android
+  layout this run exported. Under `ARTIFACT_CONTEXT_ROOT`, `runtime_android_pin` never falls back
+  to the registry and refuses a pin the layout does not hold; the wheel extraction starts from a
+  local image holding that digest. A pushing chain is unchanged.
+- New suite `test-no-push-android-pin.sh` replays the 0bdd398 case; `test-runtime-wheels-source.sh`
+  and `test-runtime-wheels-context.sh` run the real pin function. Eight new mutation recipes;
+  `wheels-source.nopush-published-ref` now guards the pinned export ref.
+
 ## 2026-12-18 — The ORT core leaves the media build with its final run path (CON307)
 
 - The amd64 chain on 0bdd398 went red in the runtime smoke. The packaging pass dropped the trailing empty entry

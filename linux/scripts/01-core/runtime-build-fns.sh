@@ -9,6 +9,12 @@ runtime_android_pin() {
   local arch="$1" var pin
   var="$(runtime_android_pin_varname "${arch}")"
   pin="${!var:-}"
+  # A local android layout is this run's: the published image never stands in. docs/linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries
+  if runtime_use_local_artifact_context; then
+    runtime_android_pin_in_layout "${arch}" "${pin}" || return 1
+    printf '%s' "${pin}"
+    return 0
+  fi
   if [ -n "${pin}" ]; then
     printf '%s' "${pin}"
     return 0
@@ -22,6 +28,43 @@ runtime_android_pin() {
     [ -z "${_rap_tag}" ] || pin="$(registry_pin_ref "${NERDCTL_BIN:-nerdctl}" "${_rap_tag}" 2>/dev/null || true)"
   fi
   printf '%s' "${pin}"
+}
+
+# <arch> <pin>: rc 1 unless <pin> is a digest that the android layout the package reads holds.
+runtime_android_pin_in_layout() {
+  local arch="$1" pin="$2" var dir digests
+  var="$(runtime_android_pin_varname "${arch}")"
+  case "${pin}" in
+    *@sha256:*) ;;
+    *)
+      printf '[ERROR] %s is %s: under ARTIFACT_CONTEXT_ROOT the runtime lane needs the digest of the android image this run built\n' \
+        "${var}" "${pin:-unset}" >&2
+      return 1
+      ;;
+  esac
+  [ "${ARTIFACT_CONTEXT_MODE:-oci}" = oci ] || return 0
+  dir="$(runtime_artifact_context_dir "${arch}")" || return 1
+  digests="$(oci_layout_digests "${dir}")"
+  if ! printf '%s\n' "${digests}" | grep -qxF "${pin##*@}"; then
+    printf '[ERROR] %s=%s, but the android layout %s holds %s; the package and the wheels would come from different images\n' \
+      "${var}" "${pin}" "${dir}" "${digests:-no manifest}" >&2
+    return 1
+  fi
+}
+
+# <arch> <pin>: a containerd name holding <pin>'s digest, so the wheel extraction never pulls another image.
+runtime_android_store_ref() {
+  local arch="$1" pin="$2" ref
+  for ref in "${pin}" "$(cross_android_tag "${arch}" 2>/dev/null || true)"; do
+    [ -n "${ref}" ] || continue
+    if "${NERDCTL_BIN:-nerdctl}" image inspect --mode=native --format '{{.Image.Target.Digest}}' "${ref}" 2>/dev/null \
+        | grep -qxF "${pin##*@}"; then
+      printf '%s' "${ref}"
+      return 0
+    fi
+  done
+  printf '[ERROR] no local image holds %s for %s; the wheels must come from the android image the package reads\n' "${pin}" "${arch}" >&2
+  return 1
 }
 
 # Exporter spec carrying the ancestry annotations; degrades to type=image,name=<tag>, so it can always replace -t.
@@ -203,7 +246,7 @@ append_wrapper_build_args() {
 runtime_wheels_image_ref() {
   local arch="$1" _wheels_image
   # The digest-pinned android ref, the same pin the manifest provenance records.
-  _wheels_image="$(runtime_android_pin "${arch}")"
+  _wheels_image="$(runtime_android_pin "${arch}")" || return 1
   # With a host infix or a variant, the default names another chain's android; name ours so a miss fails loudly.
   if [ -z "${_wheels_image}" ] && { [ -n "$(cross_build_host_infix)" ] || [ -n "$(cross_variant 2>/dev/null)" ]; }; then
     _wheels_image="$(cross_android_tag "${arch}" 2>/dev/null || true)"
@@ -214,12 +257,13 @@ runtime_wheels_image_ref() {
 # RUNTIME_WHEELS_SOURCE=image: the torch RUN bind-mounts /opt/wheels out of the android image.
 _append_wheels_image_args() {
   local -n _awia_out=$1
-  local arch="$2" _wheels_image _wheels_ctx
-  _wheels_image="$(runtime_wheels_image_ref "${arch}")"
+  local arch="$2" _wheels_image _wheels_store _wheels_ctx
+  _wheels_image="$(runtime_wheels_image_ref "${arch}")" || return 1
   [ -n "${_wheels_image}" ] || return 0
   # A stage name remains a named context when a digest-pinned image reference would reach the registry resolver.
   if runtime_use_local_artifact_context; then
-    _wheels_ctx="$(runtime_wheels_context_dir "${arch}" "${_wheels_image}")" || return 1
+    _wheels_store="$(runtime_android_store_ref "${arch}" "${_wheels_image}")" || return 1
+    _wheels_ctx="$(runtime_wheels_context_dir "${arch}" "${_wheels_store}")" || return 1
     _awia_out+=(--build-arg WHEELS_IMAGE=runtime_wheels --build-context "runtime_wheels=${_wheels_ctx}")
   else
     _awia_out+=(--build-arg "WHEELS_IMAGE=${_wheels_image}")
@@ -301,7 +345,7 @@ runtime_build_package_image() {
 
   # Prefer the immutable android digest; without a threaded pin the mutable tag is used.
   local _android_pin
-  _android_pin="$(runtime_android_pin "${arch}")"
+  _android_pin="$(runtime_android_pin "${arch}")" || return 1
 
   _runtime_package_artifact_context "${arch}" "${_android_pin}" artifact_image build_args
 
@@ -358,7 +402,7 @@ _runtime_run_package_smoke() {
   append_runtime_accelerator_build_args build_args "${arch}"
 
   local _android_pin
-  _android_pin="$(runtime_android_pin "${arch}")"
+  _android_pin="$(runtime_android_pin "${arch}")" || return 1
 
   local artifact_image
   _runtime_package_artifact_context "${arch}" "${_android_pin}" artifact_image build_args
@@ -413,8 +457,9 @@ _runtime_build_wrapper() {
   local _wrap_push=0
   runtime_pushes_wrapper_images && _wrap_push=1
   local -a _wrap_out=()
-  append_runtime_image_output _wrap_out "${_wrapper_tag_out}" "${_wrap_push}" \
-    "$(runtime_android_pin "${arch}")" android
+  local _wrap_android
+  _wrap_android="$(runtime_android_pin "${arch}")" || return 1
+  append_runtime_image_output _wrap_out "${_wrapper_tag_out}" "${_wrap_push}" "${_wrap_android}" android
   ! declare -F runtime_build_key_label_args >/dev/null || runtime_build_key_label_args _wrap_out "${arch}"
   # RUNTIME_NO_CACHE=1 applies here too, so a fresh run is fresh end to end.
   local -a _wrap_fresh=()
