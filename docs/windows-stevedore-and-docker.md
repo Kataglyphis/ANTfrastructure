@@ -250,7 +250,7 @@ installation does not change them.
 
 ## Stevedore Setup Fixes
 
-After installing Stevedore, apply these post-install fixes. They are the canonical source. Fixes 1 and 2 are for their symptom only (which symptom: [`windows-host-setup.md`](windows-host-setup.md) § A4); Fix 3 is for every host.
+After installing Stevedore, apply these post-install fixes. They are the canonical source. Fix 1 is for its symptom only (which symptom: [`windows-host-setup.md`](windows-host-setup.md) § A4); Fix 3 is for every host.
 
 ### Fix 1: Remove stale Docker Desktop daemon.json
 
@@ -260,20 +260,12 @@ If Docker Desktop was previously installed, its daemon config at `C:\ProgramData
 if (Test-Path "C:\ProgramData\docker\config\daemon.json") { Remove-Item "C:\ProgramData\docker\config\daemon.json" }
 ```
 
-### Fix 2: Change default runtime from hcsshim to runhcs
+### Fix 2: Retired, upgrade Stevedore instead
 
-Stevedore's service defaults to the `com.docker.hcsshim.v1` runtime, but only the `io.containerd.runhcs.v1` shim binary (`containerd-shim-runhcs-v1.exe`) ships with Stevedore. Apply this only when `docker build` fails with `runtime "com.docker.hcsshim.v1" binary not installed`: the reference host runs without the flag. Update the service binary path:
-
-```pwsh
-sc config stevedore binPath="\"C:\Program Files\Stevedore\dockerd.exe\" --run-service --service-name stevedore --group docker-users --host npipe:////./pipe/dockerDesktopWindowsEngine --host npipe:////./pipe/docker_engine --containerd=npipe:////./pipe/containerd-containerd --default-runtime=io.containerd.runhcs.v1"
-```
-
-Then restart:
-
-```pwsh
-net stop stevedore /y
-net start stevedore
-```
+Stevedore 3.2.x defaulted to the `com.docker.hcsshim.v1` runtime, whose shim it does not ship, and
+3.3.1 fixed that ([stevedore#92](https://github.com/slonopotamus/stevedore/issues/92)). A host on an
+older release that fails with `runtime "com.docker.hcsshim.v1" binary not installed` installs the
+current Stevedore; nothing re-registers the service with `--default-runtime` any more.
 
 ### Fix 3: Windows Defender exclusions for containerd data
 

@@ -106,6 +106,21 @@ function Get-CodecMesonCompiler($Sccache, [string]$ShimDir) {
     return New-SccacheCompilerShim -Sccache $Sccache.Source -Compiler (Get-Command clang-cl.exe -ErrorAction Stop).Source -OutDir $ShimDir
 }
 
+# CMake 4 refuses a policy set OLD and a policy version below 3.5; x265 4.2 passes both, so a pin that fails them must not configure.
+function Assert-X265CmakeCompatible([string]$CMakeLists) {
+    $lines = @(Get-Content -LiteralPath $CMakeLists)
+    $old = @($lines -match '^\s*cmake_policy\s*\(\s*SET\s+CMP\d+\s+OLD\s*\)')
+    if ($old.Count -gt 0) { throw "x265 $CMakeLists sets a policy OLD, which CMake 4 refuses: $(($old | ForEach-Object Trim) -join '; ')" }
+    $minimum = '^\s*cmake_minimum_required\s*\(\s*VERSION\s+(\d+(?:\.\d+)*)(?:\.\.\.(\d+(?:\.\d+)*))?'
+    $req = @($lines -match $minimum)
+    if ($req.Count -eq 0) { throw "x265 $CMakeLists has no cmake_minimum_required(VERSION ...)" }
+    [void]($req[0] -match $minimum)
+    $policy = if ($Matches[2]) { $Matches[2] } else { $Matches[1] }
+    if ([version]($policy -replace '^(\d+)$', '$1.0') -lt [version]'3.5') {
+        throw "x265 $CMakeLists asks for policy version $policy, below CMake 4's 3.5 floor; x265 4.2 declares 2.8.8...3.10"
+    }
+}
+
 # One CMake project into the prefix: Ninja, the LLVM archiver, then install.
 function Invoke-CodecCmake([string]$SourceDir, [string]$BuildDir, [string[]]$Options) {
     Invoke-CmakeConfigure -SourceDir $SourceDir -BuildDir $BuildDir -InstallPrefix $Prefix -Generator 'Ninja' -ExtraArgs (@($Options) + @(Get-LlvmArchiverCmakeArg)) | Out-Host
@@ -174,10 +189,7 @@ Copy-CodecStaticLib -From 'libx264.a' -PcName 'x264.pc'
 # ── x265: HEVC encode (CMake; x86 asm through nasm) ───────────────────────────
 $x265Url = "https://bitbucket.org/multicoreware/x265_git/downloads/x265_$x265Version.tar.gz"
 $x265Root = Get-CodecTarball -Name "x265 $x265Version" -Sha256 $x265Sha256 -Url $x265Url
-# CMake 4 refuses a policy set OLD. 4.1 set CMP0025/CMP0054 OLD and was patched here; 4.2 dropped both lines.
-$x265Cml = Join-Path $x265Root 'source\CMakeLists.txt'
-$x265Old = @(Select-String -LiteralPath $x265Cml -Pattern 'cmake_policy\s*\(\s*SET\s+CMP\d+\s+OLD\s*\)' | ForEach-Object { $_.Line.Trim() })
-if ($x265Old.Count -gt 0) { throw "x265 $x265Version CMakeLists.txt sets a policy OLD, which CMake 4 refuses: $($x265Old -join '; ')" }
+Assert-X265CmakeCompatible (Join-Path $x265Root 'source\CMakeLists.txt')
 # The static CRT, like dav1d/x264 above and FFmpeg itself: x265's own switch rewrites /MD to /MT.
 $x265Build = Join-Path $WorkDir 'x265-build'
 # x265's -Wall is clang-cl's -Weverything (27,423 -Wunsafe-buffer-usage lines); CL, not _CL_, which lands after CMake's `--` (hub #183).
@@ -185,7 +197,7 @@ $callerCl = $env:CL
 $env:CL = '/w'
 try {
     Invoke-CodecCmake -SourceDir (Join-Path $x265Root 'source') -BuildDir $x265Build `
-        -Options '-DENABLE_SHARED=OFF', '-DENABLE_CLI=OFF', '-DENABLE_ASSEMBLY=ON', '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', '-DSTATIC_LINK_CRT=ON'
+        -Options '-DENABLE_SHARED=OFF', '-DENABLE_CLI=OFF', '-DENABLE_ASSEMBLY=ON', '-DSTATIC_LINK_CRT=ON'
 } finally { if ($null -eq $callerCl) { Remove-Item Env:CL -ErrorAction SilentlyContinue } else { $env:CL = $callerCl } }
 Copy-CodecStaticLib -From 'x265-static.lib' -PcName 'x265.pc'
 # 4.2's threadpool.cpp reads the CPU frequency from the registry (RegOpenKeyExA), and x265.pc does not say so.

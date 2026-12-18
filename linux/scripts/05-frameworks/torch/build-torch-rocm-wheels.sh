@@ -125,7 +125,7 @@ build_torch() {
     rm -rf "${dist_dir}" && mkdir -p "${dist_dir}"
     _torch_run_setup_py || err "the ${flavor} torch build failed"
     [ "${flavor}" != openblas ] || _torch_assert_openblas_omp || err "the CPU torch did not configure on the OpenMP OpenBLAS with oneDNN"
-    _torch_ensure_c_extension "${dist_dir}" || return 1
+    _torch_require_c_extension "${dist_dir}" || return 1
     shopt -s nullglob
     built=("${dist_dir}"/torch-*-"${wheel_platform}".whl)
     shopt -u nullglob

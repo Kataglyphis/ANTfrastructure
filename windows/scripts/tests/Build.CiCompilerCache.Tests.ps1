@@ -21,9 +21,8 @@ function script:New-CiCacheFixture([string]$Dir) {
 
 Describe 'The pinned Windows sccache' {
     It 'carries the fixes the removed workarounds waited for: nvcc quoting (#2811, 0.18.0) and clang-cl module keys (#2876, 0.19.0)' {
-        $pins = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
-        Assert-True ($pins -match '(?m)^SCCACHE_WINDOWS_VERSION=(\d+\.\d+\.\d+)\r?$') 'SCCACHE_WINDOWS_VERSION is a plain release'
-        Assert-True ([version]$Matches[1] -ge [version]'0.19.0') "SCCACHE_WINDOWS_VERSION=$($Matches[1]) predates #2876: stale module importers would reach the CI cache"
+        $pin = Get-TestVersionPin 'SCCACHE_WINDOWS_VERSION'
+        Assert-True ($pin -ge [version]'0.19.0') "SCCACHE_WINDOWS_VERSION=$pin predates #2876: stale module importers would reach the CI cache"
         Assert-Null (Get-Command Test-SccacheModuleSafe -ErrorAction SilentlyContinue) 'the gate is gone; restore the floor instead'
     }
 }

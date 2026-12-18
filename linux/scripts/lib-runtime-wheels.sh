@@ -65,7 +65,7 @@ runtime_wheels_discard() {
 runtime_wheels_export() {
   local arch="$1" ref dir pull="--pull=true" platform="linux/$1"
   local -a args=()
-  ref="$(runtime_wheels_image_ref "${arch}")"
+  ref="$(runtime_wheels_image_ref "${arch}")" || return 1
   if is_dry_run; then
     log "[DRY RUN] would export /opt/wheels of ${ref:-the Dockerfile.torch default} for ${arch}"
     return 0
@@ -99,7 +99,7 @@ runtime_wheels_export() {
   _runtime_wheels_seal "${arch}" "${ref}"
 }
 
-# <nameref> <arch> <ref>; under ARTIFACT_CONTEXT_ROOT a containerd-only ref arrives as the android layout.
+# <nameref> <arch> <ref>; under ARTIFACT_CONTEXT_ROOT the android layout is read only when it holds <ref>'s digest.
 _runtime_wheels_source_args() {
   local -n _rwsa_out=$1
   local arch="$2" ref="$3" ctx have want
@@ -114,10 +114,11 @@ _runtime_wheels_source_args() {
   fi
   ctx="$(runtime_artifact_context_ref "${arch}" oci)" || return 1
   have="$(_runtime_wheels_layout_digest "${ctx#oci-layout://}")"
-  want="$(_runtime_wheels_local_digest "${ref}")"
+  want=""
+  case "${ref}" in *@sha256:*) want="${ref##*@}" ;; esac
   if [ -z "${have}" ] || [ "${have}" != "${want}" ]; then
-    printf '[ERROR] RUNTIME_WHEELS_SOURCE=export: the android layout %s holds %s, but %s is %s in containerd; exporting it would change where the wheels come from. Use RUNTIME_WHEELS_SOURCE=image.\n' \
-      "${ctx#oci-layout://}" "${have:-no single manifest}" "${ref}" "${want:-not present}" >&2
+    printf '[ERROR] RUNTIME_WHEELS_SOURCE=export: the android layout %s holds %s, but the lane names %s; exporting it would change where the wheels come from.\n' \
+      "${ctx#oci-layout://}" "${have:-no single manifest}" "${ref}" >&2
     return 1
   fi
   _rwsa_out+=(--build-arg "WHEELS_IMAGE=runtime_artifact" --build-context "runtime_artifact=${ctx}")
@@ -126,14 +127,9 @@ _runtime_wheels_source_args() {
 # The one manifest digest an OCI layout's index.json names; empty for none or several.
 _runtime_wheels_layout_digest() {
   local d
-  d="$(grep -Eo '"digest": *"sha256:[0-9a-f]{64}"' "$1/index.json" 2>/dev/null | grep -Eo 'sha256:[0-9a-f]{64}' || true)"
+  d="$(oci_layout_digests "$1")"
   [ "$(printf '%s\n' "${d}" | grep -c 'sha256:' || true)" = 1 ] || return 0
   printf '%s' "${d}"
-}
-
-_runtime_wheels_local_digest() {
-  "${NERDCTL_BIN:-nerdctl}" image inspect --mode=native --format '{{.Image.Target.Digest}}' "$1" 2>/dev/null \
-    | sort -u || true
 }
 
 # <arch> <ref>; the manifest sits beside the context, not in it, for the wrapper build to re-check.

@@ -148,9 +148,7 @@ Verify: `Get-Service stevedore, containerd, buildkitd` → all `Running`.
   `--host` flags. Remove/rename it:
   [`windows-stevedore-and-docker.md`](windows-stevedore-and-docker.md) § Stevedore Setup Fixes, Fix 1.
 - **`docker build` fails `runtime "com.docker.hcsshim.v1" binary not installed`**
-  → apply Fix 2 (re-register with `--default-runtime=io.containerd.runhcs.v1`).
-  Note: current Stevedore releases may not need this — the reference host runs
-  WITHOUT the flag; apply it only when the symptom appears.
+  → Stevedore is older than 3.3.1. Install the current release (Fix 2).
 
 Verify: `& "$env:ProgramFiles\Stevedore\bin\docker.exe" info` succeeds.
 

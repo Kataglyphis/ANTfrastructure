@@ -141,8 +141,6 @@ function Get-OpencvBaseCmakeArgs {
         '-DBUILD_CLAPACK=ON', '-DBUILD_IPP_IW=ON',
         # cv2 is ON wherever the target CPython import lib exists; see the PYTHON3_* block below.
         "-DBUILD_opencv_python3=$(if ($ocvCross -and -not (Get-TargetBuildPython).Available) { 'OFF' } else { 'ON' })", '-DBUILD_opencv_java=OFF', '-DBUILD_opencv_apps=OFF',
-        # opencv_contrib dnn_superres references ENGINE_CLASSIC removed in OpenCV 5.x DNN
-        '-DBUILD_opencv_dnn_superres=OFF',
         '-DWITH_TBB=ON', '-DWITH_IPP=ON', '-DWITH_OPENCL=ON', '-DWITH_OPENEXR=ON',
         # WITH_OPENGL=ON makes opencv_core hard-import OPENGL32.dll, which Server Core lacks (0xC0000135).
         '-DWITH_OPENGL=OFF', '-DWITH_DIRECTX=ON', '-DWITH_DIRECTML=ON',

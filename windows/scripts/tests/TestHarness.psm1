@@ -1181,3 +1181,12 @@ function Get-TestMediaPinContext {
     }
 }
 Export-ModuleMember -Function Get-TestMediaPinContext
+
+function Get-TestVersionPin {
+    <# .SYNOPSIS The release a versions.env key pins, as [version]; a key that is not a plain release fails the test. #>
+    param([Parameter(Mandatory)][string]$Key)
+    $pins = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
+    Assert-True ($pins -match "(?m)^$Key=v?(\d+(?:\.\d+){1,3})\r?$") "$Key is a plain release"
+    return [version]$Matches[1]
+}
+Export-ModuleMember -Function Get-TestVersionPin
