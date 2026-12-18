@@ -94,5 +94,37 @@
   "replace": "'Dockerfile\\.base$'         { return 40 }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildDriver.HostGates.Tests.ps1 -ResultFile logs/test-results/host-gates-base-floor-mutation.json",
   "why": "a cold Dockerfile.base drains about 115 GB, and the 40 GB default let it start and fail its export"
+ },
+ {
+  "id": "windows-lane.rdna4-floor-compare",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "if ($null -ne $version -and $version -ge $script:Rdna4MinAdrenalinVersion) { return }",
+  "replace": "if ($null -ne $version) { return }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildDriver.Rdna4DriverFloor.Tests.ps1 -ResultFile logs/test-results/rdna4-floor-compare-mutation.json",
+  "why": "a gate that accepts any readable driver lets a pre-26.11.2 host fail every RUN-layer finalize hours into a chain"
+ },
+ {
+  "id": "windows-lane.rdna4-floor-value",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "$script:Rdna4MinAdrenalinVersion = [version]'26.11.2'",
+  "replace": "$script:Rdna4MinAdrenalinVersion = [version]'26.1.0'",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildDriver.Rdna4DriverFloor.Tests.ps1 -ResultFile logs/test-results/rdna4-floor-value-mutation.json",
+  "why": "a floor below the fixed release passes the 26.x drivers that still carry docker/for-win#14977"
+ },
+ {
+  "id": "windows-lane.rdna4-floor-package-scheme",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "if ($major -lt 20 -or $major -ge 30) { return $null }",
+  "replace": "if ($major -lt 20) { return $null }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildDriver.Rdna4DriverFloor.Tests.ps1 -ResultFile logs/test-results/rdna4-floor-scheme-mutation.json",
+  "why": "a 32.0.x driver package version read as an Adrenalin release clears the 26.x floor on any driver"
+ },
+ {
+  "id": "windows-lane.rdna4-floor-cnversion",
+  "target": "windows/scripts/modules/WindowsBuildDriver.Common.psm1",
+  "find": "$item = Get-ItemProperty -Path $RegistryPath -Name CNVersion -ErrorAction SilentlyContinue",
+  "replace": "$item = Get-ItemProperty -Path $RegistryPath -Name DriverVersion -ErrorAction SilentlyContinue",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only BuildDriver.Rdna4DriverFloor.Tests.ps1 -ResultFile logs/test-results/rdna4-floor-cnversion-mutation.json",
+  "why": "the floor is an Adrenalin release, so reading any other value compares the wrong version scheme"
  }
 ]
