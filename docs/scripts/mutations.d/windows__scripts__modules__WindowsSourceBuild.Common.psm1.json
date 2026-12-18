@@ -418,8 +418,8 @@
  {
   "id": "sccache.s3-reupload-bytes",
   "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
-  "find": "-Method Put -Headers $request.Headers -Body $body",
-  "replace": "-Method Put -Headers $request.Headers -Body ([byte[]]@())",
+  "find": "-SkipHeaderValidation -Body $body -TimeoutSec",
+  "replace": "-SkipHeaderValidation -Body ([byte[]]@()) -TimeoutSec",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/test-results/sccache-s3-check-mutation.json",
   "why": "an empty object under the key is a poisoned cache entry."
  },
@@ -478,5 +478,21 @@
   "replace": "import sysconfig\nsysconfig.get_platform = lambda: 'win-amd64'\n# 2) HOST cross build only",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.PythonPlatformShim.Tests.ps1 -ResultFile logs/test-results/python-platform-shim-mutation.json",
   "why": "a patched get_platform() hides a CPython that misnames its platform from the smoke, which now checks the native name"
+ },
+ {
+  "id": "sccache.win-s3-reupload-writes-only",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": "path=([A-Za-z0-9_./-]+) written=\\d') }",
+  "replace": "path=([A-Za-z0-9_./-]+)') }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "a read that missed logs the same service=s3 path, and one transient write failure then asked for 4,403 re-uploads"
+ },
+ {
+  "id": "sccache.win-s3-reupload-skip-header-validation",
+  "target": "windows/scripts/modules/WindowsSourceBuild.Common.psm1",
+  "find": " -SkipHeaderValidation -Body $body",
+  "replace": " -Body $body",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only SourceBuild.SccacheS3Check.Tests.ps1 -ResultFile logs/code-quality/sccache-s3-check-mutation.json",
+  "why": "Invoke-WebRequest rejects the SigV4 Authorization value for its commas, so every re-upload failed before it left the host"
  }
 ]
