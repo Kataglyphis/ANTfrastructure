@@ -1,0 +1,986 @@
+[
+ {
+  "id": "WM1",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "onnxinference converts the model path to UTF-16",
+  "paths": [
+   "windows/scripts/patches/gstreamer/003-onnxinference-wide-model-path.patch"
+  ],
+  "class": "required",
+  "importance": "every onnxinference session fails to load its model",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [],
+   "note": "main rewrote the element; no release yet"
+  },
+  "retired_by": "GSTREAMER_VERSION at the first release after 1.29.2",
+  "next": "drop after the bump",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM2",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "dtls: an empty BIO read signals retry",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::Invoke-GstDtlsPatch"
+  ],
+  "class": "required",
+  "importance": "every DTLS handshake fails with OpenSSL 4",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [],
+   "note": "on main; no release yet"
+  },
+  "retired_by": "GSTREAMER_VERSION at the first release after 1.29.2",
+  "next": "drop after the bump",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM3",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "mediafoundation detects `winapi_app` only with `msvc`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::Invoke-GstMediaFoundationPatch"
+  ],
+  "class": "required",
+  "importance": "clang-cl demands a GstWinRt that is never built",
+  "status": {
+   "state": "draft-ready",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "file the draft MR",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm3"
+  ]
+ },
+ {
+  "id": "WM4",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "base: `have_sse`, `have_sse2` gated on `cpu_family`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::have_sse"
+  ],
+  "class": "required",
+  "importance": "arm64 compiles x86 resampler code",
+  "status": {
+   "state": "draft-ready",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "file the draft MR",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm4"
+  ]
+ },
+ {
+  "id": "WM5",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "vulkan: library dir from `host_machine`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::Vulkan lib dir follows host_machine"
+  ],
+  "class": "required",
+  "importance": "arm64 links the x64 `vulkan-1.lib`",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [],
+   "note": "main uses meson's vulkan dependency"
+  },
+  "retired_by": "GSTREAMER_VERSION at the first release after 1.29.2",
+  "next": "drop after the bump; the draft is moot",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM6",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "gst-libav: `V308`, `V408`, `V410` exclusions dropped",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::V308/V408/V410"
+  ],
+  "class": "required",
+  "importance": "gst-libav names codec IDs FFmpeg removed",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "gitlab:gstreamer/gstreamer!12217",
+     "upstream": "merged"
+    }
+   ]
+  },
+  "retired_by": "GSTREAMER_VERSION 1.29.3 or later",
+  "next": "drop after 1.29.3",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer",
+   "docs/upstream-patches-gstreamer.md#12-gst-libav-codec-ids-removed-from-ffmpeg-8-fixed-upstream"
+  ]
+ },
+ {
+  "id": "WM7",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "ext/opencv: OpenCV 5 header moves",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::ConvertTo-GstOpenCv5Text"
+  ],
+  "class": "required",
+  "importance": "ext/opencv does not compile against OpenCV 5",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "gitlab:gstreamer/gstreamer!12338",
+     "upstream": "merged"
+    }
+   ]
+  },
+  "retired_by": "GSTREAMER_VERSION 1.29.3 or later",
+  "next": "drop after 1.29.3",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer",
+   "docs/upstream-patches-gstreamer.md#10-gstreamer-opencv-5-moved-symbols-into-new-headers-fixed-upstream"
+  ]
+ },
+ {
+  "id": "WM8",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "ext/opencv: `ftello`, `fseeko` become `_ftelli64`, `_fseeki64`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::_ftelli64"
+  ],
+  "class": "workaround",
+  "importance": "the CRT has no POSIX seek names",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM9",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "ext/opencv `meson.build` drops `-lopencv_tracking`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-lopencv_tracking"
+  ],
+  "class": "workaround",
+  "importance": "the link asks for an unversioned lib that does not exist",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM10",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "tflite headers copied to `tensorflow\\lite`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::tfAliasRoot"
+  ],
+  "class": "workaround",
+  "importance": "the tflite plugin probes the pre-rename path",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "one MR with Linux entry 52",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm10"
+  ]
+ },
+ {
+  "id": "WM11",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "GES `_commit` renamed",
+  "paths": [
+   "windows/scripts/patches/gstreamer/001-ges-commit-rename.patch"
+  ],
+  "class": "workaround",
+  "importance": "dormant: CRT `_commit` collides under `-FIio.h`",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM12",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "tree-wide `cpp_std=c++11` becomes `c++17`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::Invoke-GstCppStandardPatch"
+  ],
+  "class": "workaround",
+  "importance": "VS 18's STL fails in C++11 mode",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM13",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "`-FIio.h`, POSIX-to-CRT defines, a stub `unistd.h`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::Initialize-GstCompatibilityHeaders",
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Disatty=_isatty"
+  ],
+  "class": "workaround",
+  "importance": "flex and bison output calls POSIX names",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM14",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "`-Wno-incompatible-pointer-types` and two siblings",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Wno-incompatible-pointer-types"
+  ],
+  "class": "workaround",
+  "importance": "clang errors that MSVC lets through",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "review at each bump; it hid WM1",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM15",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "`-fcommon`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-fcommon"
+  ],
+  "class": "workaround",
+  "importance": "libffi's type exports break",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer",
+   "docs/windows-build-matrix.md#libffis-type-exports"
+  ]
+ },
+ {
+  "id": "WM16",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "extra GUID import libs, compiler-rt builtins",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::guidLibs",
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::Get-GstCompilerRtLinkPath"
+  ],
+  "class": "workaround",
+  "importance": "lld-link misses libs `link.exe` pulls",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM17",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "llvm/llvm-project",
+  "change": "`wasapi`, `cairo` and five more plugins disabled",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-bad:wasapi=disabled",
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgst-plugins-good:cairo=disabled"
+  ],
+  "class": "workaround",
+  "importance": "each fails under clang-cl; cairo crashes clang",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "re-test on LLVM 23, reduce, file",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm17"
+  ]
+ },
+ {
+  "id": "WM18",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "wraps pre-extracted; the FFmpeg wrap disabled",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::[wrap-git]",
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::FFmpeg.wrap",
+   "windows/scripts/modules/WindowsMeson.Common.psm1::Invoke-GstWrapProvisioning"
+  ],
+  "class": "policy",
+  "importance": "git clone fails in containers; gst-libav would take FFmpeg 7.1.1",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM19",
+  "group": "windows-gstreamer",
+  "lane": "windows",
+  "repo": "gstreamer/gstreamer",
+  "change": "TLS verification off for wrap fetches",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::GIT_SSL_NO_VERIFY",
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::PYTHONHTTPSVERIFY"
+  ],
+  "class": "workaround",
+  "importance": "wrap fetches fail on the missing CA store",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "close the backlog security gap",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergstreamer"
+  ]
+ },
+ {
+  "id": "WM20",
+  "group": "windows-meson-ports",
+  "lane": "windows",
+  "repo": "gstreamer/meson-ports/libvpx",
+  "change": "clang-cl takes the per-file `-mssse3`-style flags",
+  "paths": [
+   "windows/scripts/patches/gstreamer/002-libvpx-clangcl-simd-flags.patch"
+  ],
+  "class": "required",
+  "importance": "libvpx fails with `requires target feature`",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "LIBVPX_MESON_COMMIT at a port commit with the fix",
+  "next": "draft MR to the port",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm20"
+  ]
+ },
+ {
+  "id": "WM21",
+  "group": "windows-meson-ports",
+  "lane": "windows",
+  "repo": "gstreamer/meson-ports/libvpx",
+  "change": "`vpx.wrap` becomes a hash-pinned `wrap-file`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::Install-GstVpxWrap"
+  ],
+  "class": "policy",
+  "importance": "nothing breaks; the fetch is unpinned",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#meson-subprojects-and-ports"
+  ]
+ },
+ {
+  "id": "WM22",
+  "group": "windows-meson-ports",
+  "lane": "windows",
+  "repo": "gstreamer/meson-ports/libvpx",
+  "change": "`default_library=static`, `cpp_std=c++17`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dvpx:default_library=static",
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dvpx:cpp_std=c++17"
+  ],
+  "class": "workaround",
+  "importance": "the port refuses `shared` on Windows",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep; drop `cpp_std` at meson 1.16",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm22"
+  ]
+ },
+ {
+  "id": "WM23",
+  "group": "windows-meson-ports",
+  "lane": "windows",
+  "repo": "gstreamer/meson-ports/libffi",
+  "change": "the port tarball replaces the bundled wrap",
+  "paths": [
+   "windows/scripts/modules/WindowsMeson.Common.psm1::Get-GstLibffiArchiveUrl"
+  ],
+  "class": "policy",
+  "importance": "libffi's wrap-git cannot clone in a container",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "add a sha256 to the pin",
+  "evidence": [
+   "docs/upstream-windows-media.md#meson-subprojects-and-ports"
+  ]
+ },
+ {
+  "id": "WM24",
+  "group": "windows-meson-ports",
+  "lane": "windows",
+  "repo": "pulseaudio/webrtc-audio-processing",
+  "change": "`.m256_f32[` union access becomes a subscript",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::m256_f32"
+  ],
+  "class": "required",
+  "importance": "MSVC-only syntax fails under clang-cl",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "send `&& !defined(__clang__)`",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm24"
+  ]
+ },
+ {
+  "id": "WM25",
+  "group": "windows-meson-ports",
+  "lane": "windows",
+  "repo": "ebassi/graphene",
+  "change": "`-Werror=undef` stripped",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::'-Werror=undef'"
+  ],
+  "class": "workaround",
+  "importance": "a bare `#if __GNUC__` fails under clang-cl",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "send a `defined()` guard",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm25"
+  ]
+ },
+ {
+  "id": "WM26",
+  "group": "windows-meson-ports",
+  "lane": "windows",
+  "repo": "ebassi/graphene",
+  "change": "`graphene:sse2=false`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dgraphene:sse2=false"
+  ],
+  "class": "workaround",
+  "importance": "unproven: SSE intrinsics on aarch64",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "read the configure log first",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm26"
+  ]
+ },
+ {
+  "id": "WM27",
+  "group": "windows-meson-ports",
+  "lane": "windows",
+  "repo": "xiph/opus",
+  "change": "`opus:intrinsics=disabled`",
+  "paths": [
+   "windows/scripts/build/Build-GstreamerFromSource.ps1::-Dopus:intrinsics=disabled"
+  ],
+  "class": "workaround",
+  "importance": "aarch64 RTCD needs MSVC's `__emit`",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#meson-subprojects-and-ports"
+  ]
+ },
+ {
+  "id": "WM28",
+  "group": "windows-gst-plugins-rs",
+  "lane": "windows",
+  "repo": "gstreamer/gst-plugins-rs",
+  "change": "`rtpvp8depay2` waits for and requests a keyframe",
+  "paths": [
+   "windows/scripts/patches/gst-plugins-rs/001-vp8depay-keyframe-first.patch",
+   "windows/scripts/modules/WindowsGstPlugins.Common.psm1::Invoke-GstRustPatchFolder"
+  ],
+  "class": "required",
+  "importance": "a late-joining consumer decodes nothing",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "GSTREAMER_VERSION at a release with the fix",
+  "next": "MR for the panic only",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm28"
+  ]
+ },
+ {
+  "id": "WM29",
+  "group": "windows-gst-plugins-rs",
+  "lane": "windows",
+  "repo": "gstreamer/gst-plugins-rs",
+  "change": "`RtpBaseDepay2` returns a failed downstream push",
+  "paths": [
+   "windows/scripts/patches/gst-plugins-rs/002-basedepay-return-push-error.patch"
+  ],
+  "class": "required",
+  "importance": "the VP8 loopback never sees EOS",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "GSTREAMER_VERSION at a release with the fix",
+  "next": "draft MR with its test",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm29"
+  ]
+ },
+ {
+  "id": "WM30",
+  "group": "windows-gst-plugins-rs",
+  "lane": "windows",
+  "repo": "gstreamer/gst-plugins-rs",
+  "change": "the signaller queues a message before `stop()`",
+  "paths": [
+   "windows/scripts/patches/gst-plugins-rs/003-signaller-queue-before-stop.patch"
+  ],
+  "class": "required",
+  "importance": "the consumer exits 1: receiver is gone",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "gitlab:gstreamer/gst-plugins-rs!3174",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "GSTREAMER_VERSION at the release with !3174",
+  "next": "offer our test on !3174",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm30"
+  ]
+ },
+ {
+  "id": "WM31",
+  "group": "windows-gst-plugins-rs",
+  "lane": "windows",
+  "repo": "gstreamer/gst-plugins-rs",
+  "change": "locked GitLab git sources go to the GitHub mirror",
+  "paths": [
+   "windows/scripts/modules/WindowsGstPlugins.Common.psm1::Get-GstRustSourceMirrorConfig"
+  ],
+  "class": "policy",
+  "importance": "cargo cannot clone GitLab sources in a container",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#gstreamergst-plugins-rs"
+  ]
+ },
+ {
+  "id": "WM32",
+  "group": "windows-meson",
+  "lane": "windows",
+  "repo": "mesonbuild/meson",
+  "change": "a failed build-machine subproject keeps its machine",
+  "paths": [
+   "windows/scripts/modules/WindowsMeson.Common.psm1::Invoke-MesonBuildSubprojectPatch"
+  ],
+  "class": "required",
+  "importance": "a native subproject failure is filed under the host",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [],
+   "note": "in 1.13.0rc3"
+  },
+  "retired_by": "PY_MESON_VERSION 1.13.0 or later",
+  "next": "drop at 1.13.0; it throws there",
+  "evidence": [
+   "docs/upstream-windows-media.md#mesonbuildmeson"
+  ]
+ },
+ {
+  "id": "WM33",
+  "group": "windows-meson",
+  "lane": "windows",
+  "repo": "mesonbuild/meson",
+  "change": "`configure_file` of a build-only subproject gets its prefix",
+  "paths": [
+   "windows/scripts/modules/WindowsMeson.Common.psm1::Invoke-MesonBuildSubprojectPatch"
+  ],
+  "class": "required",
+  "importance": "two machines write one output path",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [],
+   "note": "in 1.13.0rc3"
+  },
+  "retired_by": "PY_MESON_VERSION 1.13.0 or later",
+  "next": "drop with WM32",
+  "evidence": [
+   "docs/upstream-windows-media.md#mesonbuildmeson"
+  ]
+ },
+ {
+  "id": "WM34",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "`configure`: the MSYS `die` becomes a notice",
+  "paths": [
+   "windows/scripts/patches/ffmpeg/001-allow-msys-builds.patch"
+  ],
+  "class": "workaround",
+  "importance": "configure refuses an MSYS build",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local: upstream means it",
+  "evidence": [
+   "docs/upstream-windows-media.md#ffmpegffmpeg-and-its-codecs"
+  ]
+ },
+ {
+  "id": "WM35",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "`compat/windows/makedef` replaced",
+  "paths": [
+   "windows/scripts/patches/ffmpeg/makedef",
+   "windows/scripts/build/Build-FfmpegFromSource.ps1::patches\\ffmpeg\\makedef"
+  ],
+  "class": "required",
+  "importance": "a DLL exports nothing, links fail later",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "url:https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/23591",
+     "upstream": "merged"
+    }
+   ]
+  },
+  "retired_by": "FFMPEG_VERSION n9.1, pinned: test without it",
+  "next": "drop ours after a test build",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm35"
+  ]
+ },
+ {
+  "id": "WM36",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "`-showIncludes`, `-options:strict` stripped from makefiles",
+  "paths": [
+   "windows/scripts/build/Build-FfmpegFromSource.ps1::Remove-MakefileShowIncludes"
+  ],
+  "class": "workaround",
+  "importance": "sccache objects land in an NTFS stream",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm36"
+  ]
+ },
+ {
+  "id": "WM37",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "`EXTRALIBS-lib*` import libs forced",
+  "paths": [
+   "windows/scripts/build/Build-FfmpegFromSource.ps1::Update-FfmpegGeneratedMakefiles"
+  ],
+  "class": "workaround",
+  "importance": "unproven: inter-library links",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream defect shown",
+  "next": "capture the link error without it",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm37"
+  ]
+ },
+ {
+  "id": "WM38",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "`VERSION` and `lib*.version` written by hand",
+  "paths": [
+   "windows/scripts/build/Build-FfmpegFromSource.ps1::Set-FfmpegVersionFiles"
+  ],
+  "class": "workaround",
+  "importance": "Git Bash's awk writes them empty",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#ffmpegffmpeg-and-its-codecs"
+  ]
+ },
+ {
+  "id": "WM39",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "MSYS `.pc` prefixes rewritten; import libs regenerated",
+  "paths": [
+   "windows/scripts/build/Build-FfmpegFromSource.ps1::Set-FfmpegPackageConfigPaths",
+   "windows/scripts/build/Build-FfmpegFromSource.ps1::Install-FfmpegImportLibs"
+  ],
+  "class": "workaround",
+  "importance": "consumers read MSYS paths",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#ffmpegffmpeg-and-its-codecs"
+  ]
+ },
+ {
+  "id": "WM40",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "FFmpeg/nv-codec-headers",
+  "change": "cloned by tag, no hash",
+  "paths": [
+   "windows/scripts/build/Build-FfmpegFromSource.ps1::nv-codec-headers clone"
+  ],
+  "class": "policy",
+  "importance": "nothing breaks; the fetch is unhashed",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "pin the commit",
+  "evidence": [
+   "docs/upstream-windows-media.md#ffmpegffmpeg-and-its-codecs"
+  ]
+ },
+ {
+  "id": "WM41",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "gstreamer/meson-ports/x264",
+  "change": "x264 built from GStreamer's meson fork",
+  "paths": [
+   "windows/scripts/build/Build-FfmpegCodecs.ps1::X264_MESON_COMMIT"
+  ],
+  "class": "policy",
+  "importance": "nothing breaks; one x264 for both",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#ffmpegffmpeg-and-its-codecs"
+  ]
+ },
+ {
+  "id": "WM42",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "codecs on the static CRT; `.a` renamed `.lib`",
+  "paths": [
+   "windows/scripts/build/Build-FfmpegCodecs.ps1::Copy-CodecStaticLib"
+  ],
+  "class": "policy",
+  "importance": "FFmpeg's msvc link cannot find `lib*.a`",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#ffmpegffmpeg-and-its-codecs"
+  ]
+ },
+ {
+  "id": "WM43",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "multicoreware/x265_git",
+  "change": "`CL=/w` silences x265's `-Wall`",
+  "paths": [
+   "windows/scripts/build/Build-FfmpegCodecs.ps1::$env:CL = '/w'"
+  ],
+  "class": "optimisation",
+  "importance": "nothing breaks; tens of thousands of warnings",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm43"
+  ]
+ },
+ {
+  "id": "WM44",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "multicoreware/x265_git",
+  "change": "`x265.pc` gains `-ladvapi32`",
+  "paths": [
+   "windows/scripts/build/Build-FfmpegCodecs.ps1::Add-CodecPcSystemLib -Pc (Join-Path $libDir 'pkgconfig\\x265.pc') -Name 'advapi32'"
+  ],
+  "class": "workaround",
+  "importance": "FFmpeg's link test misses `RegOpenKeyExA`",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm44"
+  ]
+ },
+ {
+  "id": "WM45",
+  "group": "windows-ffmpeg",
+  "lane": "windows",
+  "repo": "intel/libvpl",
+  "change": "`CMP0091=NEW`; `.pc` prefix and system libs",
+  "paths": [
+   "windows/scripts/build/Build-FfmpegCodecs.ps1::CMAKE_POLICY_DEFAULT_CMP0091=NEW",
+   "windows/scripts/build/Build-FfmpegCodecs.ps1::Set-CodecPcPrefix"
+  ],
+  "class": "workaround",
+  "importance": "libvpl's `/MT` option never applies",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "PR: move the policy after `project()`",
+  "evidence": [
+   "docs/upstream-windows-media.md#wm45"
+  ]
+ }
+]

@@ -1748,16 +1748,16 @@ in the environment loses to it, and so does one passed as `-DCMAKE_<LANG>_COMPIL
 **Fix:** `append_cmake_compiler_cache_pin` (`01-core/cmake-cache-linker.sh`) passes the
 resolver's launcher as both launchers and as `CCACHE_BINARY`. With the variable set,
 `find_program` does not search, and the FORCE writes our launcher. `append_cmake_cache_linker_args`
-always pins, even when the launcher is already in the environment. ONNX Runtime's
-`append_onnx_ccache_build_args` pins through `--cmake_extra_defines`, and the riscv64 torch
-wheel pins through `CMAKE_ARGS`.
+always pins, even with the launcher in the environment. ONNX Runtime's
+`append_onnx_ccache_build_args` pins through `--cmake_extra_defines`, the riscv64 torch
+wheel through `CMAKE_ARGS` and the LiteRT wheel through `EXTRA_CMAKE_FLAGS`.
 
 **The gate:** `cmake_assert_compiler_cache_pin <build-dir> <launcher>` reads `CMakeCache.txt` after
 the configure and fails the build when either launcher differs. ONNX Runtime's
-`run_onnx_native_build`, both LiteRT configures and every foreign-arch Vulkan component call it.
+`run_onnx_native_build`, both LiteRT configures, the LiteRT wheel and every foreign-arch Vulkan component call it.
 `tests/test-cmake-compiler-cache-pin.sh` configures pthreadpool's own lines with a stub ccache on
-`PATH`: without `CCACHE_BINARY` the gate fails, with it the gate passes. The suite does not
-compile, so it does not prove that sccache serves the objects; the drain's totals do.
+`PATH`: without `CCACHE_BINARY` the gate fails, with it the gate passes. The suite compiles
+nothing; only the drain's totals prove sccache serves the objects.
 
 `cmake_assert_configured_entries <build-dir> <first|bool> <name=value>...` is the
 shared reader behind that pin and the WebGPU mode gate. Current callers supply

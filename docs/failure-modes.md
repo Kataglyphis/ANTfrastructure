@@ -209,6 +209,7 @@ Moved to [Other failures: GPU, toolchain, CI and cache](other-failures.md#tensor
 - [`installer_pin_defaults: command not found` in an add-on](addon-images.md#installer_pin_defaults-command-not-found)
 - [Terminal freeze during a long build](linux-cross-failures.md#terminal-freeze-during-a-long-build)
 - [LiteRT configure: `fatal: expected flush after ref listing`](linux-cross-failures.md#litert-configure-fatal-expected-flush-after-ref-listing)
+- [LiteRT wheel: `'tensorflow/python/lib/core/pybind11_lib.h' file not found`](linux-cross-failures.md#litert-wheel-tensorflowpythonlibcorepybind11_libh-file-not-found)
 - [`logging.sh: line NNN: action: unbound variable` instead of the real error](linux-cross-failures.md#loggingsh-line-nnn-action-unbound-variable-instead-of-the-real-error)
 - [A fault-injection test passes and proves nothing (`grep` is ugrep)](linux-cross-failures.md#a-fault-injection-test-passes-and-proves-nothing-grep-is-ugrep)
 - [Shared harness mutations fail with `xdg-open` on batch fixtures](linux-cross-failures.md#shared-harness-mutations-fail-with-xdg-open-on-batch-fixtures)
