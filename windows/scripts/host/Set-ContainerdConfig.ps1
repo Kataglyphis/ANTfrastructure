@@ -8,8 +8,6 @@ param(
     [string]$ServiceName = 'containerd',
     [string]$LogLevel = 'debug',
     [string]$LogFile = 'C:\ProgramData\containerd\containerd-debug.log',
-    # The shim teardown timeout (a Go duration; empty removes it); TASK_CLOSE_TIMEOUT stays unset so upstream derives it.
-    [string]$TeardownTimeout = '5m',
     [string[]]$ExclusionPath = @(
         'C:\ProgramData\containerd',
         'C:\ProgramData\buildkitd',
@@ -92,11 +90,11 @@ function Write-ContainerdExclusionReport {
 }
 
 function Get-ContainerdDesiredConfiguration {
-    param($Current, [string[]]$CurrentEnvironment, [string]$Name, [string]$Level, [string]$LogPath, [string]$Timeout)
+    param($Current, [string[]]$CurrentEnvironment, [string]$Name, [string]$Level, [string]$LogPath)
     $exe = if ($Current.ImagePath -match '^\s*"([^"]+)"') { $Matches[1] } else { ($Current.ImagePath -split '\s+')[0] }
     $desiredImagePath = '"{0}" --run-service --service-name {1} --log-level {2} --log-file {3}' -f $exe, $Name, $Level, $LogPath
+    # The stock shim ignores the patched shim's teardown knob, so a host that still carries it drops it.
     $desiredEnv = @($CurrentEnvironment | Where-Object { $_ -notmatch '^CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=' })
-    if ($Timeout) { $desiredEnv += "CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=$Timeout" }
     return [pscustomobject]@{
         ImagePath = $desiredImagePath
         Environment = $desiredEnv
@@ -163,7 +161,7 @@ if (-not $SkipDefenderExclusions) {
 }
 
 # Desired ImagePath: the binary + its flags, with log settings normalised.
-$desired = Get-ContainerdDesiredConfiguration -Current $current -CurrentEnvironment $currentEnv -Name $ServiceName -Level $LogLevel -LogPath $LogFile -Timeout $TeardownTimeout
+$desired = Get-ContainerdDesiredConfiguration -Current $current -CurrentEnvironment $currentEnv -Name $ServiceName -Level $LogLevel -LogPath $LogFile
 $imagePathDrift = $desired.ImagePathDrift
 $envDrift = $desired.EnvironmentDrift
 Write-ContainerdDriftReport -Desired $desired
