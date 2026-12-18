@@ -81,6 +81,10 @@ param(
     [switch]$SkipHostChecks,
     # Bypasses only the RDNA4 driver-floor gate, leaving the disk and shim gates armed.
     [switch]$SkipRdna4Gate,
+    # A teardown canary solves only this target, from the existing stage images, and skips every other solve.
+    [string]$CanaryTarget = '',
+    # The canary's output; a diag- tag, so no stage tag is replaced.
+    [string]$CanaryTag = '',
     # Bypasses the step-log-env gate once; the 2MiB clip stays, so restore it via Install-NewHost.ps1.
     [switch]$SkipStepLogGate,
     # Disables the detached per-run resource CSV sampler.
@@ -457,6 +461,24 @@ $script:NoSuffixTags = @('windows-base', 'windows-sdk', 'windows-tensorrt-sdk', 
     'winamd64-nvidia', 'winarm64-nvidia', 'winamd64-rocm')
 # A variant owns the sdk slot, so every tag from sdk on gets '-<variant>' and never overwrites the default's.
 $script:BkVariantInfix = if ($Variant) { "-$Variant" } else { '' }
+# A canary names its target and a diag- tag together, or neither; a stage tag as output would replace a real stage.
+function Assert-BkCanaryArgs {
+    param([string]$CanaryTarget, [string]$CanaryTag)
+    if (-not $CanaryTarget -and -not $CanaryTag) { return }
+    if (-not $CanaryTarget -or -not $CanaryTag) { throw '-CanaryTarget and -CanaryTag go together' }
+    if ($CanaryTag -notlike 'docker.io/local/kataglyphis:diag-*') {
+        throw "-CanaryTag '$CanaryTag' must be a docker.io/local/kataglyphis:diag-* tag, so the canary replaces no stage image"
+    }
+}
+
+# The tag a solve exports to: the stage's own, the canary's for the canary target, $null to skip it under a canary; gates always run.
+function Resolve-BkCanaryTag {
+    param([string]$Target, [string]$Tag, [string]$CanaryTarget, [string]$CanaryTag, [switch]$Gate)
+    if (-not $CanaryTarget -or $Gate) { return $Tag }
+    if ($Target -ne $CanaryTarget) { return $null }
+    return $CanaryTag
+}
+
 function Get-BkTag([string]$Name) {
     $infix = $script:BkVariantInfix
     $variant = if ($infix -and $Name -ne 'windows-base' -and -not $Name.EndsWith($infix)) { $infix } else { '' }
@@ -466,6 +488,7 @@ function Get-BkTag([string]$Name) {
 
 # winarm64 is a windows/amd64 image with an aarch64 payload: never publish it as --platform windows/arm64.
 $script:FinalTagName = (Get-WindowsTargetTagSuffix -Arch $TargetArch) + $script:BkVariantInfix
+Assert-BkCanaryArgs -CanaryTarget $CanaryTarget -CanaryTag $CanaryTag
 
 # Checked at the end of the run, so a -NoCacheStage typo fails loudly instead of building from cache.
 $script:NoCacheStageMatched = @{}
@@ -500,7 +523,8 @@ function Get-BkFreshRunArguments {
     if ($text -notmatch '(?m)^\s*ARG\s+FRESH_RUN_ID\s*$') {
         throw "[bk] $Dockerfile has cache mounts but no ARG FRESH_RUN_ID, so -NoCache cannot re-run it without emptying them"
     }
-    if (-not $script:BkFreshRunId) { $script:BkFreshRunId = [guid]::NewGuid().ToString('N') }
+    # Read through Get-Variable: under StrictMode a never-set script variable throws instead of reading as empty.
+    if (-not (Get-Variable -Name BkFreshRunId -Scope Script -ValueOnly -ErrorAction SilentlyContinue)) { $script:BkFreshRunId = [guid]::NewGuid().ToString('N') }
     return @('--opt', "build-arg:FRESH_RUN_ID=$script:BkFreshRunId")
 }
 
@@ -603,6 +627,9 @@ function Invoke-BkStage {
     )
     if (-not $NoOutput -and -not $Tag -and -not $OutputSpec) { throw 'Invoke-BkStage: need -Tag, -OutputSpec or -NoOutput' }
     if (-not $Label) { $Label = [IO.Path]::GetFileName($Dockerfile) + $(if ($Target) { ":$Target" } else { '' }) }
+    $canaryOut = Resolve-BkCanaryTag -Target $Target -Tag $Tag -CanaryTarget $CanaryTarget -CanaryTag $CanaryTag -Gate:$NoParentGate
+    if ($null -eq $canaryOut) { Write-Host "[bk:$Label] skipped: canary solves only $CanaryTarget" -ForegroundColor DarkGray; return }
+    $Tag = $canaryOut
     # Grade an unbuilt parent's ENV now, in seconds, not at the final gate.
     $parent = "$($BuildArgs['BASE_IMAGE'])"
     if (Test-BkParentNeedsGate -Parent $parent -NoParentGate:$NoParentGate) {
