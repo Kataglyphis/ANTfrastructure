@@ -67,8 +67,8 @@ exit or any text on stderr refuses the whole snapshot.
 `ReclaimBuildStorage` works through three steps, cheapest first. Each step plans from the newest
 snapshot.
 
-1. Leftovers, whenever present. These are stopped BuildKit build-step containers, stopped
-   containers labelled disposable, and eligible store husks. Nothing needs them.
+1. Leftovers, whenever present. These are stopped build-step containers, stopped containers
+   labelled disposable and eligible store husks. Unused `diag-*` images too.
 2. Cache, whenever idle cache is left. It prunes every unused private regular record. The call is
    `Clear-DiskSpace.ps1 -StevedoreOnly -RegularCache -AllUnusedCache`. A prune with
    `--free-storage` stops early; one left 445 GB of idle cache. With no idle cache left the step

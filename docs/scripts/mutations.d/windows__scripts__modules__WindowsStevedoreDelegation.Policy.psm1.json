@@ -18,7 +18,7 @@
  {
   "id": "windows-lane.delegation-reference",
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
-  "find": "if ($image.Config -cin @($protectedContainers | ForEach-Object Image) -or $image.Manifest -cin @($protectedContainers | ForEach-Object Image)) { continue }",
+  "find": "if ($image.Config -cin $inUse -or $image.Manifest -cin $inUse) { continue }",
   "replace": "if ($false) { continue }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
   "why": "Retained containers protect their referenced image"
@@ -58,7 +58,7 @@
  {
   "id": "windows-lane.delegation-leftovers-always",
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
-  "find": "if ($Plan.Containers.Count -or $Plan.Husks.Count) { return '' }",
+  "find": "if ($Plan.Images.Count -or $Plan.Containers.Count -or $Plan.Husks.Count) { return '' }",
   "replace": "",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
   "why": "leftovers are removed even when the drive is above the target"
@@ -138,8 +138,8 @@
  {
   "id": "windows-lane.delegation-step-narrows-images",
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
-  "find": "if ($Step -and $Step -cne 'intermediates') { $images = @() }",
-  "replace": "if ($false) { $images = @() }",
+  "find": "'intermediates' { $branchImages } default { @() }",
+  "replace": "'intermediates' { $branchImages } default { $branchImages }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
   "why": "only the intermediates step may remove a media-branch image"
  },

@@ -30,6 +30,11 @@
 - `runtime_android_store_ref` now names only the android tag, after checking that its digest equals the pin, and fails naming both digests otherwise. The pin stays in the parent-digest label ([failure](docs/linux-cross-failures.md#a-no-push-wrapper-build-resolves-its-android-pin-in-the-registry)).
 - The fake nerdctl of the runtime-wheels suites now behaves like containerd: inspect matches by digest, create refuses `<repo>@sha256`. `test-no-push-android-pin.sh` runs the real extraction under the lane; mutants `wheels-source.no-push-store-ref-digest` and `wheels-source.no-push-store-ref-local-name`. Proved against the chain's local `cross-android-amd64`: create on the pin fails as in the log, the tag path exports 11 wheels and 7 free-threaded twins.
 
+## 2026-12-18 — The delegated reclaim retires unused `diag-*` images
+
+- `ReclaimBuildStorage`'s leftovers step now also selects `local/kataglyphis:diag-*` images that no kept container uses, so canary and probe images go without an elevated `Clear-DiskSpace.ps1`. Lookalike tags in other repositories stay. `Stevedore.Delegation.Policy.Tests.ps1` covers it with six mutants.
+- An installed host picks this up after the one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`.
+
 ## 2026-12-18 — The patched runhcs shim is retired: Windows build 26300.10253 fixed the teardown
 
 - On Windows 11 build 26300.10253 with the stock shim (23,279,616 bytes), the media-core stages ran as `diag-` canaries from current develop: ONNX, FFmpeg, and OpenCV 3 times with `-NoCacheStage opencv` (about 1,415 objects compiled each). All five exported and unpacked with no `ExportLayer 0x3`; OpenCV's export took 12–15 s, where the 2026-08 teardown took 117 s.
