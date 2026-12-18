@@ -1,0 +1,418 @@
+[
+ {
+  "id": "4",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "libcamera/libcamera",
+  "change": "apps_lib declares its libtiff dependency",
+  "paths": [
+   "linux/scripts/patches/libcamera/001-apps-add-libtiff-dependency.patch",
+   "linux/scripts/03-media/build/libcamera/build-libcamera.sh::001-apps-add-libtiff-dependency.patch"
+  ],
+  "class": "required",
+  "importance": "a static apps_lib consumer fails to link on TIFF symbols",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "master still lacks it"
+  },
+  "retired_by": "LIBCAMERA_VERSION at the first release listing libtiff in apps_lib",
+  "next": "send the patch to the libcamera list",
+  "evidence": [
+   "docs/upstream-patches-media.md#4-libcamera-apps_lib-uses-libtiff-but-does-not-depend-on-it"
+  ]
+ },
+ {
+  "id": "16",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "libyuv/libyuv",
+  "change": "libyuv's RVV rows build with GCC, not only clang",
+  "paths": [
+   "linux/scripts/patches/libyuv/001-rvv-build-with-gcc.patch",
+   "linux/scripts/03-media/build/libcamera/build-libcamera.sh::patch_libyuv_rvv_sources"
+  ],
+  "class": "required",
+  "importance": "a GCC riscv64 build references RVV rows that compiled to nothing",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [],
+   "note": "libcamera's libyuv.wrap still pins the old revision"
+  },
+  "retired_by": "LIBCAMERA_VERSION once its libyuv.wrap passes the fix",
+  "next": "ask libcamera to bump the wrap",
+  "evidence": [
+   "docs/upstream-patches-media.md#16-libyuv-the-rvv-rows-are-clang-gated-fixed-upstream"
+  ]
+ },
+ {
+  "id": "59",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "libcamera/libcamera",
+  "change": "native GCC 16 build waives array-bounds errors",
+  "paths": [
+   "linux/scripts/03-media/build/libcamera/build-libcamera.sh::-Wno-error=array-bounds"
+  ],
+  "class": "workaround",
+  "importance": "the native build fails on a likely false array-bounds warning",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "owner unproven: libcamera or GCC"
+  },
+  "retired_by": "n/a: no owner until the diagnostic is captured",
+  "next": "capture the diagnostic; report to GCC if it reproduces",
+  "evidence": [
+   "docs/upstream-patches-media.md#59-and-60-libcamera-warning-waivers"
+  ]
+ },
+ {
+  "id": "60",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "libcamera/libcamera",
+  "change": "cross build turns werror off",
+  "paths": [
+   "linux/scripts/03-media/build/libcamera/build-libcamera.sh::-Dwerror=false"
+  ],
+  "class": "workaround",
+  "importance": "the cross build fails on warnings nobody has captured",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "warnings not captured"
+  },
+  "retired_by": "n/a: no owner until the warnings are captured",
+  "next": "log the cross build without the waiver",
+  "evidence": [
+   "docs/upstream-patches-media.md#59-and-60-libcamera-warning-waivers"
+  ]
+ },
+ {
+  "id": "61",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "configure gets -U__USE_TIME_BITS64",
+  "paths": [
+   "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh::-U__USE_TIME_BITS64"
+  ],
+  "class": "workaround",
+  "importance": "likely nothing: glibc sets the macro again",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "likely dead code"
+  },
+  "retired_by": "n/a: our own dead flag; delete once proven",
+  "next": "prove it dead, then delete it",
+  "evidence": [
+   "docs/upstream-patches-media.md#61-to-63-ffmpeg"
+  ]
+ },
+ {
+  "id": "62",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "riscv64 links with -z notext",
+  "paths": [
+   "linux/scripts/03-media/build/ffmpeg/build-ffmpeg.sh::-Wl,-z,notext"
+  ],
+  "class": "workaround",
+  "importance": "riscv64 shared libraries fail to link on text relocations",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "no text relocation visible upstream"
+  },
+  "retired_by": "n/a: the cause is unproven",
+  "next": "capture the link error without -z,notext",
+  "evidence": [
+   "docs/upstream-patches-media.md#61-to-63-ffmpeg"
+  ]
+ },
+ {
+  "id": "63",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "FFmpeg/FFmpeg",
+  "change": "ORT and TensorFlow paths passed through --extra-*",
+  "paths": [
+   "linux/scripts/03-media/build/ffmpeg/ffmpeg-dnn-backends.sh::ffmpeg_probe_libonnxruntime"
+  ],
+  "class": "workaround",
+  "importance": "configure's bare require misses the chain's ONNX Runtime and TensorFlow",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "url:https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/26495",
+     "upstream": "open"
+    }
+   ],
+   "note": "someone else's PR, ORT part only"
+  },
+  "retired_by": "FFMPEG_VERSION at the first release with PR 26495",
+  "next": "test or comment on PR 26495",
+  "evidence": [
+   "docs/upstream-patches-media.md#61-to-63-ffmpeg"
+  ]
+ },
+ {
+  "id": "64",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "intel/libvpl",
+  "change": "CXX_LIB set to -lstdc++ for vpl.pc",
+  "paths": [
+   "linux/scripts/03-media/build/ffmpeg/build-libvpl.sh::-DCXX_LIB=-lstdc++"
+  ],
+  "class": "workaround",
+  "importance": "a static link through vpl.pc misses -lstdc++",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "intel/libvpl#197",
+     "upstream": "open"
+    }
+   ],
+   "note": "no PR yet"
+  },
+  "retired_by": "LIBVPL_VERSION at the release that sets CXX_LIB",
+  "next": "send a small PR citing #197",
+  "evidence": [
+   "docs/upstream-patches-media.md#64-libvpl-cxx_lib-is-never-set"
+  ]
+ },
+ {
+  "id": "83",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "fraunhoferhhi/vvdec",
+  "change": "warning waivers and --allow-shlib-undefined",
+  "paths": [
+   "linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::-Wno-error=maybe-uninitialized",
+   "linux/scripts/03-media/build/gstreamer/common/install-vvdec.sh::--allow-shlib-undefined"
+  ],
+  "class": "workaround",
+  "importance": "the riscv64 GCC 16 build stops on warnings and an undefined shared symbol",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "unexplained"
+  },
+  "retired_by": "n/a: the cause is unproven",
+  "next": "capture a riscv64 GCC 16 log; try -DVVDEC_ENABLE_WERROR=OFF",
+  "evidence": [
+   "docs/upstream-patches-media.md#83-vvdec"
+  ]
+ },
+ {
+  "id": "90",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "NVIDIA/DeepStream",
+  "change": "dsexample_lib's literal gcc becomes $(CC)",
+  "paths": [
+   "linux/scripts/05-frameworks/deepstream.sh::ds_patch_literal_compiler"
+  ],
+  "class": "required",
+  "importance": "a cross build archives an x86-64 object",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main and develop still have it"
+  },
+  "retired_by": "DEEPSTREAM_VERSION at a release using $(CC) there",
+  "next": "draft PR",
+  "evidence": [
+   "docs/upstream-patches-media.md#90-to-94-deepstream"
+  ]
+ },
+ {
+  "id": "91",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "NVIDIA/DeepStream",
+  "change": "GCC 16 compat header force-included; typedef waiver",
+  "paths": [
+   "linux/scripts/05-frameworks/deepstream.sh::gcc16-compat.h",
+   "linux/scripts/05-frameworks/deepstream.sh::-Wno-error=non-c-typedef-for-linkage"
+  ],
+  "class": "workaround",
+  "importance": "sources missing <cstdint> and <algorithm> fail under GCC 16",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "affected files unknown"
+  },
+  "retired_by": "DEEPSTREAM_VERSION at a release that includes its headers",
+  "next": "build without the force-include to list the files",
+  "evidence": [
+   "docs/upstream-patches-media.md#90-to-94-deepstream"
+  ]
+ },
+ {
+  "id": "92",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "NVIDIA/DeepStream",
+  "change": "helper libraries moved out of gst-plugins/",
+  "paths": [
+   "linux/scripts/05-frameworks/deepstream.sh::ds_fix_layout"
+  ],
+  "class": "workaround",
+  "importance": "the registry scan unloads a helper and crashes the next plugin",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "DEEPSTREAM_VERSION at a release installing helpers outside gst-plugins",
+  "next": "file a bug issue",
+  "evidence": [
+   "docs/upstream-patches-media.md#90-to-94-deepstream"
+  ]
+ },
+ {
+  "id": "93",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "NVIDIA/DeepStream",
+  "change": "NVCC_CFLAGS gives nvvideotestsrc the GStreamer includes",
+  "paths": [
+   "linux/scripts/05-frameworks/deepstream.sh::NVCC_CFLAGS"
+  ],
+  "class": "workaround",
+  "importance": "gst-nvvideotestsrc misses GStreamer headers outside /usr/include",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "DEEPSTREAM_VERSION at a release using pkg-config there",
+  "next": "PR with a pkg-config call",
+  "evidence": [
+   "docs/upstream-patches-media.md#90-to-94-deepstream"
+  ]
+ },
+ {
+  "id": "94",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "NVIDIA/DeepStream",
+  "change": "the new nvstreammux is selected",
+  "paths": [
+   "linux/Dockerfile.package::USE_NEW_NVSTREAMMUX"
+  ],
+  "class": "workaround",
+  "importance": "the legacy mux reads unmapped buffer data, NULL from GStreamer 1.28",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "DEEPSTREAM_VERSION at a release fixing the legacy mux",
+  "next": "issue with the two-line swap",
+  "evidence": [
+   "docs/upstream-patches-media.md#90-to-94-deepstream"
+  ]
+ },
+ {
+  "id": "95",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "mesa/mesa",
+  "change": "llvmpipe vector width forced to 256 bits",
+  "paths": [
+   "linux/Dockerfile.package::LP_NATIVE_VECTOR_WIDTH=256"
+  ],
+  "class": "workaround",
+  "importance": "lavapipe's BVH sort breaks with 4-lane llvmpipe on arm64 and riscv64",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "url:https://gitlab.freedesktop.org/mesa/mesa/-/commit/ebcfbe60",
+     "upstream": "merged"
+    }
+   ],
+   "note": "in Mesa 26.3"
+  },
+  "retired_by": "n/a: the image takes Ubuntu's Mesa, not a pin of ours",
+  "next": "drop when Ubuntu ships Mesa 26.3",
+  "evidence": [
+   "docs/upstream-patches-media.md#95-mesa-lavapipes-bvh-sort-needs-8-lane-subgroups"
+  ]
+ },
+ {
+  "id": "96",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "flet-dev/serious-python",
+  "change": "Flet download tasks run only when outputs are missing",
+  "paths": [
+   "linux/scripts/06-packaging/flet-build-toolchain.py::downloadDistArchive_"
+  ],
+  "class": "policy",
+  "importance": "an offline build tries to revalidate its archives online",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "the ETag check is intended"
+  },
+  "retired_by": "n/a: offline policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-patches-media.md#96-to-98-flet-and-python-build-standalone"
+  ]
+ },
+ {
+  "id": "97",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "flet-dev/flet",
+  "change": "Flet's tool pins replaced; pub get runs offline",
+  "paths": [
+   "linux/scripts/06-packaging/flet-build-shim.py::offline_first_run"
+  ],
+  "class": "policy",
+  "importance": "Flet fetches its own Flutter and JDK and resolves packages online",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: offline policy, never retires",
+  "next": "keep local; an offline flag is an optional request",
+  "evidence": [
+   "docs/upstream-patches-media.md#96-to-98-flet-and-python-build-standalone"
+  ]
+ },
+ {
+  "id": "98",
+  "group": "linux-media",
+  "lane": "linux",
+  "repo": "astral-sh/python-build-standalone",
+  "change": "Tcl and Tk build-host run paths scrubbed",
+  "paths": [
+   "linux/scripts/06-packaging/python-app-bundle.sh::python-relocate.py\" scrub",
+   "linux/scripts/06-packaging/python-relocate.py::def scrub"
+  ],
+  "class": "workaround",
+  "importance": "Tcl and Tk search the build host's /tools/deps/lib first",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "astral-sh/python-build-standalone#805",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: uv picks the standalone build; drop when #805 ships",
+  "next": "watch #805",
+  "evidence": [
+   "docs/upstream-patches-media.md#96-to-98-flet-and-python-build-standalone"
+  ]
+ }
+]

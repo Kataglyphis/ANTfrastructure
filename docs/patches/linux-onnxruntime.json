@@ -1,0 +1,453 @@
+[
+ {
+  "id": "3",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "microsoft/onnxruntime-genai",
+  "change": "riscv64 arm in cmake/target_platform.cmake",
+  "paths": [
+   "linux/scripts/patches/onnxruntime-genai/001-riscv64-target-platform.patch"
+  ],
+  "class": "required",
+  "importance": "configure stops at Unsupported architecture on riscv64",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main and v0.20.0 still lack it"
+  },
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release with a riscv64 arm",
+  "next": "draft PR",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#3-onnxruntime-genai-riscv64-is-not-a-known-target-platform"
+  ]
+ },
+ {
+  "id": "7",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "microsoft/onnxruntime",
+  "change": "Android Gradle Plugin 7.4.2 to 8.3.1, buildConfig opt-in",
+  "paths": [
+   "linux/scripts/patches/onnxruntime/001-android-gradle-agp8-compat.patch"
+  ],
+  "class": "required",
+  "importance": "the Android AAR build fails with current Gradle and JDK",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main still pins 7.4.2"
+  },
+  "retired_by": "ONNXRUNTIME_VERSION at the first release on AGP 8",
+  "next": "issue with the patch; AGP version is theirs",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#7-onnxruntime-android-gradle-plugin-742-is-too-old-for-current-tooling"
+  ]
+ },
+ {
+  "id": "26",
+  "group": "linux-onnxruntime",
+  "lane": "shared",
+  "repo": "microsoft/onnxruntime",
+  "change": "CUDA plugin `SHELL:--std c++20` joined to `-std=c++20`",
+  "paths": [
+   "linux/scripts/patches/onnxruntime/003-cuda-standard-sccache.patch",
+   "windows/scripts/build/Build-OnnxFromSource.ps1::ConvertTo-OrtCudaStandardText"
+  ],
+  "class": "optimisation",
+  "importance": "nothing breaks; every CUDA compile misses the cache",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "the defect is sccache's parser"
+  },
+  "retired_by": "SCCACHE_SOURCE_REV once sccache's nvcc table knows --std",
+  "next": "file the --std entry in sccache's nvcc argument table",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#26-onnxruntime-joined-cuda-standard-options-for-sccache"
+  ]
+ },
+ {
+  "id": "27",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "microsoft/onnxruntime",
+  "change": "MatMulNBits shared prepack takes PrePack's scale-fold guard",
+  "paths": [
+   "linux/scripts/patches/onnxruntime/004-mlas-shared-prepack-scales-guard.patch"
+  ],
+  "class": "required",
+  "importance": "riscv64 4-bit CompInt8 nodes fault on a null scale",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "open in v1.32.0"
+  },
+  "retired_by": "ONNXRUNTIME_VERSION at the first release with the guard",
+  "next": "draft PR; #34516 covers only x64",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#27-onnxruntime-matmulnbits-marks-unfolded-4-bit-scales-as-packed"
+  ]
+ },
+ {
+  "id": "99",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "microsoft/onnxruntime",
+  "change": "empty RUNPATH entries stripped from the plugins",
+  "paths": [
+   "linux/scripts/06-packaging/normalize-ort-run-paths.sh"
+  ],
+  "class": "policy",
+  "importance": "ld.so searches the working directory for the plugins' libraries",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "the official wheel has only $ORIGIN"
+  },
+  "retired_by": "n/a: the cause is our linker flags, not upstream",
+  "next": "find the empty entry in our flags",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
+  ]
+ },
+ {
+  "id": "100",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "microsoft/onnxruntime",
+  "change": "`<cstdint>` in dynamic_sparse_attention_impl.h",
+  "paths": [
+   "linux/scripts/patches/onnxruntime/002-cuda-dynamic-sparse-attention-cstdint.patch"
+  ],
+  "class": "required",
+  "importance": "nvcc fails under GCC 16 on uint32_t",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "open in v1.32.0"
+  },
+  "retired_by": "ONNXRUNTIME_VERSION at the first release with the include",
+  "next": "one-line PR",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
+  ]
+ },
+ {
+  "id": "101",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "microsoft/cpp_client_telemetry",
+  "change": "telemetry off: the 1DS SDK's sqlite fails GCC 16 -Werror",
+  "paths": [
+   "linux/scripts/03-media/build/onnxruntime/build/30-build-native.sh::--no_telemetry",
+   "linux/scripts/03-media/build/onnxruntime/build/60-build-genai.sh::--no_telemetry",
+   "linux/scripts/03-media/build/onnxruntime/android/build-android.sh::--no_telemetry"
+  ],
+  "class": "workaround",
+  "importance": "the build fails in the vendored sqlite",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "warning never captured"
+  },
+  "retired_by": "n/a: telemetry stays off by policy",
+  "next": "capture the GCC 16 warning, then report",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
+  ]
+ },
+ {
+  "id": "102",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "google/dawn",
+  "change": "`-Wno-error=invalid-constexpr` for Dawn under GCC 16",
+  "paths": [
+   "linux/scripts/03-media/build/onnxruntime/build/lib/common.sh::-Wno-error=invalid-constexpr"
+  ],
+  "class": "workaround",
+  "importance": "the WebGPU build fails on a constexpr diagnostic",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "diagnostic never captured"
+  },
+  "retired_by": "n/a: no defect named yet",
+  "next": "capture the diagnostic, then file with Dawn",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
+  ]
+ },
+ {
+  "id": "103",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "microsoft/onnxruntime",
+  "change": "onnxruntimeConfig.cmake written for the plugin builds",
+  "paths": [
+   "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh::onnxruntimeConfig.cmake"
+  ],
+  "class": "policy",
+  "importance": "the plugin EPs' find_package(onnxruntime) fails",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "ORT installs it through install(EXPORT)"
+  },
+  "retired_by": "n/a: upstream installs one; our staging drops it",
+  "next": "fix our staging of the prefix",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#99-to-103-onnx-runtime-build-workarounds"
+  ]
+ },
+ {
+  "id": "104",
+  "group": "linux-onnxruntime",
+  "lane": "shared",
+  "repo": "onnxruntime/onnxruntime-ep-amdgpu",
+  "change": "NodeComputeInfo base with a virtual destructor",
+  "paths": [
+   "linux/scripts/03-media/build/onnxruntime/build/patches/001-node-compute-info-lifetime.patch",
+   "windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1::001-node-compute-info-lifetime.patch"
+  ],
+  "class": "required",
+  "importance": "deleting through OrtNodeComputeInfo is undefined behaviour at cleanup",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "PRs are for collaborators only"
+  },
+  "retired_by": "ORT_AMDGPU_EP_COMMIT at the first commit with a virtual destructor",
+  "next": "issue with the patch attached",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
+  ]
+ },
+ {
+  "id": "105",
+  "group": "linux-onnxruntime",
+  "lane": "shared",
+  "repo": "onnxruntime/onnxruntime-ep-amdgpu",
+  "change": "owning Ort::KernelRegistry under a mutex",
+  "paths": [
+   "linux/scripts/03-media/build/onnxruntime/build/patches/002-kernel-registry-lifetime.patch",
+   "windows/scripts/build/Build-OrtAmdgpuEpFromSource.ps1::002-kernel-registry-lifetime.patch"
+  ],
+  "class": "required",
+  "importance": "the kernel registry leaks and its creation races",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "ORT_AMDGPU_EP_COMMIT at the first commit owning its registry",
+  "next": "issue with the patch, together with 104",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
+  ]
+ },
+ {
+  "id": "106",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "onnxruntime/onnxruntime-ep-amdgpu",
+  "change": "`-D__HIP_PLATFORM_AMD__=1` in CXXFLAGS",
+  "paths": [
+   "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh::-D__HIP_PLATFORM_AMD__=1"
+  ],
+  "class": "workaround",
+  "importance": "HIP headers may miss the platform define",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "upstream's scripts set it too"
+  },
+  "retired_by": "n/a: upstream's own scripts set the same flag",
+  "next": "drop it after a build without it passes",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
+  ]
+ },
+ {
+  "id": "107",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "onnxruntime/onnxruntime-ep-amdgpu",
+  "change": "FetchContent deps pinned and seeded by hash",
+  "paths": [
+   "linux/scripts/03-media/build/onnxruntime/build/35-build-migraphx-plugin-ep.sh::mgxep_seed_all",
+   "linux/scripts/03-media/build/onnxruntime/build/plugin-ep-seeds.txt"
+  ],
+  "class": "policy",
+  "importance": "unhashed downloads enter the build",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "eleven entries, no URL_HASH"
+  },
+  "retired_by": "n/a: our seeds stay under the hash rule",
+  "next": "issue asking for URL_HASH",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#104-to-107-amds-migraphx-plugin-ep"
+  ]
+ },
+ {
+  "id": "108",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "onnxruntime/onnxruntime-qnn",
+  "change": "build.py run with python -S",
+  "paths": [
+   "linux/scripts/03-media/build/onnxruntime/build/36-build-qnn-plugin-ep.sh::-S \"${QNNEP_SRC}/tools/ci_build/build.py\""
+  ],
+  "class": "workaround",
+  "importance": "build.py fails importing a missing helper when torch is importable",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "ORT_QNN_EP_VERSION at the first release without the import",
+  "next": "one-line PR",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#108-and-109-qualcomms-qnn-plugin-ep"
+  ]
+ },
+ {
+  "id": "109",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "onnxruntime/onnxruntime-qnn",
+  "change": "ort_core repointed to a local archive, SHA1 to SHA256",
+  "paths": [
+   "linux/scripts/03-media/build/onnxruntime/build/36-build-qnn-plugin-ep.sh::URL_HASH SHA256"
+  ],
+  "class": "policy",
+  "importance": "the fork fetches ORT core unverified by our SHA256 rule",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "SHA1 is the convention of the whole deps.txt"
+  },
+  "retired_by": "n/a: the one-ORT rule never retires",
+  "next": "keep; move the anchor at the v2.9.0 bump",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#108-and-109-qualcomms-qnn-plugin-ep"
+  ]
+ },
+ {
+  "id": "110",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "microsoft/onnxruntime-genai",
+  "change": "GenAI kept on the gil twin, no patch",
+  "paths": [
+   "linux/scripts/03-media/free-threaded-twins.txt::onnxruntime-genai|gil"
+  ],
+  "class": "policy",
+  "importance": "a free-threaded GenAI could race in a C API that is not thread safe",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "a feature issue saves nothing yet"
+  },
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION at the first release declaring free-threading",
+  "next": "none until upstream starts the work",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#110-and-111-genai-and-llguidance"
+  ]
+ },
+ {
+  "id": "111",
+  "group": "linux-onnxruntime",
+  "lane": "shared",
+  "repo": "guidance-ai/llguidance",
+  "change": "Cargo.lock bumps anyhow and crossbeam-epoch past two RustSec advisories",
+  "paths": [
+   "shared/upstream/llguidance/patches/0001-cargo-lock-security-bumps.patch",
+   "linux/scripts/03-media/build/onnxruntime/build/lib/llguidance-lock.sh::0001-cargo-lock-security-bumps.patch",
+   "windows/scripts/build/Build-OnnxGenaiFromSource.ps1::0001-cargo-lock"
+  ],
+  "class": "required",
+  "importance": "the shipped GenAI links crates with known advisories",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main still locks the old versions"
+  },
+  "retired_by": "ONNXRUNTIME_GENAI_VERSION once its deps.txt names a fixed llguidance",
+  "next": "lock PR, then ask GenAI to re-pin",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#110-and-111-genai-and-llguidance"
+  ]
+ },
+ {
+  "id": "112",
+  "group": "linux-onnxruntime",
+  "lane": "shared",
+  "repo": "ROCm/AMDMIGraphX",
+  "change": "explicit zero pads kept before MaxPool",
+  "paths": [
+   "linux/scripts/patches/migraphx/001-preserve-zero-pad-maxpool.patch",
+   "shared/upstream/migraphx/patches/0001-preserve-zero-pad-maxpool.patch"
+  ],
+  "class": "required",
+  "importance": "MaxPool after an explicit zero pad gives wrong results",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "ROCm/AMDMIGraphX#5537",
+     "upstream": "merged"
+    }
+   ],
+   "note": "merged after the rocm-10.2 tag"
+  },
+  "retired_by": "ROCM_VERSION at the first release after rocm-10.2 with #5537",
+  "next": "drop at the ROCm bump; until then give the Windows copy the Linux test hunks",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#112-and-113-migraphx"
+  ]
+ },
+ {
+  "id": "113",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "ROCm/AMDMIGraphX",
+  "change": "PythonModules.cmake takes the pinned Python and pybind11",
+  "paths": [
+   "linux/scripts/patches/migraphx/002-select-pinned-python.patch"
+  ],
+  "class": "policy",
+  "importance": "MIGraphX's scan may pick another Python than the pin",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: pin policy, never retires",
+  "next": "keep",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#112-and-113-migraphx"
+  ]
+ },
+ {
+  "id": "140",
+  "group": "linux-onnxruntime",
+  "lane": "linux",
+  "repo": "microsoft/onnxruntime",
+  "change": "onnxruntime-web build.ts drops the bundles of WASM variants we did not build",
+  "paths": [
+   "linux/scripts/03-media/build/onnxruntime/build/50-build-js.sh::patch_web_build_targets"
+  ],
+  "class": "workaround",
+  "importance": "the web bundle build fails on a missing asyncify or JSPI WASM",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "upstream builds every variant"
+  },
+  "retired_by": "n/a: needed while those WASM variants are skipped",
+  "next": "keep; an upstream skip option would be a feature request",
+  "evidence": [
+   "docs/upstream-patches-onnxruntime.md#140-onnxruntime-web-buildts-bundles-for-absent-wasm-variants"
+  ]
+ }
+]

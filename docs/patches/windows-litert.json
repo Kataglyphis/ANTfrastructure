@@ -1,0 +1,990 @@
+[
+ {
+  "id": "WL1",
+  "group": "windows-litert",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "tflite proto `CMakeLists.txt` become empty INTERFACE projects",
+  "paths": [
+   "windows/scripts/build/Build-LitertFromSource.ps1::proto_stub_"
+  ],
+  "class": "workaround",
+  "importance": "configure runs protoc generation it cannot do",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert"
+  ]
+ },
+ {
+  "id": "WL2",
+  "group": "windows-litert",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "a SHARED `tensorflowlite_c` target with the C API sources",
+  "paths": [
+   "windows/scripts/build/Build-LitertFromSource.ps1::tensorflowlite_c",
+   "windows/scripts/build/Build-LitertFromSource.ps1::Assert-LitertCapiSourceParity"
+  ],
+  "class": "required",
+  "importance": "the tflite plugin has no C API DLL to link",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "file issue: the export macro order",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl2"
+  ]
+ },
+ {
+  "id": "WL3",
+  "group": "windows-litert",
+  "lane": "windows",
+  "repo": "google/XNNPACK",
+  "change": "aarch64 `.S` kernels get an `.arch` line",
+  "paths": [
+   "windows/scripts/build/Build-LitertFromSource.ps1::Add-LitertArmAsmFeatures"
+  ],
+  "class": "workaround",
+  "importance": "the arm64 cross cannot assemble the kernels",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "issue: reuse the SME clang-cl branch",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl3"
+  ]
+ },
+ {
+  "id": "WL4",
+  "group": "windows-litert",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "`backports.strenum` only below Python 3.11",
+  "paths": [
+   "windows/scripts/patches/litert/002-setup-strenum-marker.patch",
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::patches\\litert"
+  ],
+  "class": "required",
+  "importance": "the wheel refuses Python 3.15",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#5298",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "LITERT_VERSION at a release with #5298",
+  "next": "+1 on #5298",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl4"
+  ]
+ },
+ {
+  "id": "WL5",
+  "group": "windows-litert",
+  "lane": "windows",
+  "repo": "google-ml-infra/rules_ml_toolchain",
+  "change": "drop `base_url = \"\"`",
+  "paths": [
+   "windows/scripts/patches/litert/003-rules-ml-toolchain-base-urls.patch"
+  ],
+  "class": "required",
+  "importance": "rules_python 2.2.0 refuses the argument",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "LITERT_VERSION once its rules_ml_toolchain has the fix",
+  "next": "PR removing the line",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl5"
+  ]
+ },
+ {
+  "id": "WL6",
+  "group": "windows-litert",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "an `x64_windows-clang-cl` platform",
+  "paths": [
+   "windows/scripts/patches/litert/004-platforms-windows-clang-cl.patch"
+  ],
+  "class": "workaround",
+  "importance": "the `@org_tensorflow` shim lacks the platform",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local: upstream uses MSVC",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert"
+  ]
+ },
+ {
+  "id": "WL7",
+  "group": "windows-litert",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "a Python 3.15 requirements lock",
+  "paths": [
+   "windows/scripts/patches/litert/requirements_lock_3_15.txt",
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::requirements_lock_"
+  ],
+  "class": "policy",
+  "importance": "the hermetic Python 3.15 has no lock",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "LITERT_VERSION once it ships a 3.15 lock",
+  "next": "keep until upstream ships one",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert"
+  ]
+ },
+ {
+  "id": "WL8",
+  "group": "windows-litert",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "prebuilts, pip and OpenVINO repos overridden",
+  "paths": [
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::New-LitertPrebuiltsRepo",
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::New-PipOverrideRepo",
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::OPENVINO_NATIVE_DIR"
+  ],
+  "class": "policy",
+  "importance": "unhashed floating fetches",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local (hash pinning)",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert"
+  ]
+ },
+ {
+  "id": "WL9",
+  "group": "windows-litert-trees",
+  "lane": "windows",
+  "repo": "protocolbuffers/protobuf",
+  "change": "java `context.h` includes `field_common.h`",
+  "paths": [
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::Invoke-LitertExternalRewrite"
+  ],
+  "class": "required",
+  "importance": "protoc's java generator does not compile",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [],
+   "note": "in protobuf v32.0"
+  },
+  "retired_by": "LITERT_VERSION once it pins protobuf v32.0 or later",
+  "next": "drop at LiteRT's protobuf bump",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl9"
+  ]
+ },
+ {
+  "id": "WL10",
+  "group": "windows-litert-trees",
+  "lane": "windows",
+  "repo": "protocolbuffers/protobuf",
+  "change": "`UntypedMessage` holds `unique_ptr`; `InsertField` rewritten",
+  "paths": [
+   "windows/scripts/patches/litert/untyped_message_insert_field.cc",
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::Get-LitertGetMessageSource"
+  ],
+  "class": "required",
+  "importance": "an incomplete type in a `std::variant` fails",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [],
+   "note": "v32.0 fixes it another way"
+  },
+  "retired_by": "LITERT_VERSION once it pins protobuf v32.0 or later",
+  "next": "build once at the protobuf bump, then drop",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl10"
+  ]
+ },
+ {
+  "id": "WL11",
+  "group": "windows-litert-trees",
+  "lane": "windows",
+  "repo": "protocolbuffers/protobuf",
+  "change": "objectivec and rust generators dropped from protoc",
+  "paths": [
+   "windows/scripts/build/Build-LitertWheelBazel.ps1::objectivec"
+  ],
+  "class": "optimisation",
+  "importance": "nothing; protoc builds two unused generators",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#trees-the-litert-wheel-fetches"
+  ]
+ },
+ {
+  "id": "WL12",
+  "group": "windows-litert-lm-bazel",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "WORKSPACE Highway becomes `LITERT_LM_HIGHWAY_VERSION`",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmBazel.ps1::Set-LitertLmHighwayPin"
+  ],
+  "class": "workaround",
+  "importance": "Highway 1.3.0 does not build here",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "google/highway#2705",
+     "upstream": "closed"
+    }
+   ]
+  },
+  "retired_by": "LITERT_LM_VERSION once its WORKSPACE names Highway 1.4.0",
+  "next": "drop at that LiteRT-LM bump",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-bazel-lane"
+  ]
+ },
+ {
+  "id": "WL13",
+  "group": "windows-litert-lm-bazel",
+  "lane": "windows",
+  "repo": "google/highway",
+  "change": "`HWY_DISABLED_TARGETS` drops the AVX-512 targets",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmBazel.ps1::HWY_DISABLED_TARGETS"
+  ],
+  "class": "workaround",
+  "importance": "the AVX-512 targets fail under clang-cl",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "re-test with each LLVM bump",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-bazel-lane"
+  ]
+ },
+ {
+  "id": "WL14",
+  "group": "windows-litert-lm-bazel",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "Dawn's source download gets a `sha256`",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmBazel.ps1::Set-LitertLmDawnSourcePin"
+  ],
+  "class": "policy",
+  "importance": "nothing breaks; the fetch is unhashed",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "draft PR to `third_party/dawn`",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl14"
+  ]
+ },
+ {
+  "id": "WL15",
+  "group": "windows-litert-lm-bazel",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "bare Android rules commented out",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmBazel.ps1::Edit-LitertLmAndroidRepository"
+  ],
+  "class": "workaround",
+  "importance": "a no-op on the pin",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-bazel-lane"
+  ]
+ },
+ {
+  "id": "WL16",
+  "group": "windows-litert-lm-bazel",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "minizip from the GitHub release, not zlib.net",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmBazel.ps1::zlib.net/fossils"
+  ],
+  "class": "workaround",
+  "importance": "the zlib.net fossils fetch is flaky",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-bazel-lane"
+  ]
+ },
+ {
+  "id": "WL17",
+  "group": "windows-litert-lm-bazel",
+  "lane": "windows",
+  "repo": "tensorflow/tensorflow",
+  "change": "`ANDROID_NDK_VERSION` emptied",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmBazel.ps1::ANDROID_NDK_VERSION"
+  ],
+  "class": "workaround",
+  "importance": "`int()` fails on a dotted NDK revision",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "one-line major-version parse",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl17"
+  ]
+ },
+ {
+  "id": "WL18",
+  "group": "windows-litert-lm-bazel",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "clang-cl toolchain, ISA floor, `/DEBUG:NONE`, `python3` shim",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmBazel.ps1::Write-BazelPython3Shim",
+   "windows/scripts/build/Build-LitertLmBazel.ps1::/DEBUG:NONE",
+   "windows/scripts/modules/WindowsBazel.Common.psm1::Get-BazelClangClArg"
+  ],
+  "class": "policy",
+  "importance": "the build would use MSVC and no ISA floor",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local choice",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-bazel-lane"
+  ]
+ },
+ {
+  "id": "WL19",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "minja `MINJA_EXAMPLE_ENABLE` typo",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::MINJA_EXAMPLE_ENABLE"
+  ],
+  "class": "workaround",
+  "importance": "minja's examples fail their `-Werror`",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL20",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "missing protos, stale abseil tag and LiteRT commit",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::Invoke-LitertLmDependencyPinPatches"
+  ],
+  "class": "workaround",
+  "importance": "the tag's CMake lane cannot configure",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL21",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "native `flatc`; the inner build forced to Release",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::native win flatc",
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::force-release-buildtype"
+  ],
+  "class": "workaround",
+  "importance": "Debug's STL breaks protobuf's constinit string",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL22",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "`engine_impl.cc` rename, placeholders, orphan sources",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::Invoke-LitertLmCoreEnginePatch",
+   "windows/scripts/build/Export-LitertLmBridge.ps1::Add-LiteRtLmV014OrphanSources"
+  ],
+  "class": "workaround",
+  "importance": "the engine library misses sources",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL23",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "re2 and ANTLR CRT settings",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::LiteRTLM-winfix re2-idl",
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::ANTLR_BUILD_STATIC"
+  ],
+  "class": "workaround",
+  "importance": "`/failifmismatch` rejects the mixed CRTs",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL24",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "`/WHOLEARCHIVE` link branch for clang",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::LiteRTLM-winfix link-spec"
+  ],
+  "class": "workaround",
+  "importance": "the clang link spec is GNU-only",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL25",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "`runtime_util_logging` STATIC; constrained-decoding sources",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::Invoke-LitertLmRuntimeSourceMapPatches"
+  ],
+  "class": "workaround",
+  "importance": "the runtime link misses symbols",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL26",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "`lib*.a` names mapped to `*.lib`",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::Invoke-LitertLmLibraryMapPatches"
+  ],
+  "class": "workaround",
+  "importance": "imports name GNU archives that do not exist",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL27",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "rustc's `*.lib` staged as `lib*.a` for the cxx bridge",
+  "paths": [
+   "windows/scripts/patches/litert-lm/rust-lib-stage.cmake",
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::LiteRTLM-winfix rust-lib-stage"
+  ],
+  "class": "workaround",
+  "importance": "undefined `rust::cxxbridge1` symbols at link",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL28",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "`SetWeightCacheFd` under `#if !_WIN32`",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::SetWeightCacheFd"
+  ],
+  "class": "workaround",
+  "importance": "a POSIX fd API on Windows",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL29",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "tokenizers ExternalProject on Ninja; `tokenizers_c.lib`",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::tokenizers_c.lib"
+  ],
+  "class": "workaround",
+  "importance": "the rust lib import names `libtokenizers_c.a`",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "mlc-ai/tokenizers-cpp#97",
+     "upstream": "merged"
+    }
+   ],
+   "note": "LiteRT-LM's import fixed on main"
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "drop at the LiteRT-LM bump",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl29"
+  ]
+ },
+ {
+  "id": "WL30",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "duplicate `tflite_profiling` proto rule; `atrace_profiler.cc`",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::LiteRTLM-winfix tflite-profiling-proto"
+  ],
+  "class": "workaround",
+  "importance": "duplicate targets; an Android-only source",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL31",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "`-isystem` for flatbuffers in the LiteRT flags",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::-isystem ${FLATBUFFERS_INCLUDE_DIR}"
+  ],
+  "class": "workaround",
+  "importance": "`flexbuffers.h` is not found",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL32",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "INTERFACE targets for constrained decoding; `SUPPORT_SRC` globs",
+  "paths": [
+   "windows/scripts/build/Export-LitertLmBridge.ps1::Invoke-LiteRtLmExportStubs",
+   "windows/scripts/build/Export-LitertLmBridge.ps1::Invoke-LiteRtLmSupportGraft"
+  ],
+  "class": "workaround",
+  "importance": "the tag links components it does not ship",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT-LM#3245",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "comment on #3245",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL33",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "protocolbuffers/protobuf",
+  "change": "upb generators skipped; the host protoc used",
+  "paths": [
+   "windows/scripts/patches/litert-lm/protobuf-upb-generators-skip.cmake",
+   "windows/scripts/patches/litert-lm/patch-assert.cmake",
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::WITH_PROTOC"
+  ],
+  "class": "workaround",
+  "importance": "`protoc-gen-upb` fails to link abseil",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL34",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google/sentencepiece",
+  "change": "sentencepiece's CLI tools skipped",
+  "paths": [
+   "windows/scripts/patches/litert-lm/sentencepiece-winfix.cmake"
+  ],
+  "class": "workaround",
+  "importance": "the spm tools fail to link abseil",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "the `-fPIC` and `minloglevel` parts went: fixed in v0.2.2"
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl34"
+  ]
+ },
+ {
+  "id": "WL35",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "tensorflow/tensorflow",
+  "change": "`model_building.h`: forward declarations before `Buffer`",
+  "paths": [
+   "windows/scripts/patches/litert-lm/tflite-model-building-friend.cmake"
+  ],
+  "class": "workaround",
+  "importance": "clang's MSVC friend extension rejects it",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL36",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "`dynamic_loading.cc` narrows a path with `.string()`",
+  "paths": [
+   "windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake"
+  ],
+  "class": "workaround",
+  "importance": "nothing since LiteRT v2.4.0",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": []
+  },
+  "retired_by": "LITERT_VERSION v2.4.0, passed",
+  "next": "delete this hunk",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl36"
+  ]
+ },
+ {
+  "id": "WL37",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "LiteRT tools set `EXCLUDE_FROM_ALL`",
+  "paths": [
+   "windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake"
+  ],
+  "class": "workaround",
+  "importance": "the tools build and fail",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "google-ai-edge/LiteRT#11532",
+     "upstream": "draft"
+    }
+   ]
+  },
+  "retired_by": "LITERT_VERSION at a release with #11532",
+  "next": "review or +1 on #11532",
+  "evidence": [
+   "docs/upstream-windows-litert.md#wl37"
+  ]
+ },
+ {
+  "id": "WL38",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT",
+  "change": "LiteRT DLLs made STATIC; examples deleted",
+  "paths": [
+   "windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake"
+  ],
+  "class": "workaround",
+  "importance": "duplicate runtimes and failing examples",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL39",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "API-skew guards for the pinned LiteRT",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::SetKernelBatchSize"
+  ],
+  "class": "workaround",
+  "importance": "calls into APIs the pinned LiteRT lacks",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL40",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "`CreateFromFd` returns `UnimplementedError`",
+  "paths": [
+   "windows/scripts/build/Export-LitertLmBridge.ps1::CreateFromFd"
+  ],
+  "class": "workaround",
+  "importance": "the API postdates the LiteRT pin",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL41",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "CRT pragmas, `crtcompat.cc`, `/alternatename`, stub archives",
+  "paths": [
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::crtcompat.cc",
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::Add-LitertLmStubArchives"
+  ],
+  "class": "workaround",
+  "importance": "the one-pass link misses CRT symbols",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ },
+ {
+  "id": "WL42",
+  "group": "windows-litert-lm-cmake",
+  "lane": "windows",
+  "repo": "google-ai-edge/LiteRT-LM",
+  "change": "rust-std's system libs as `#pragma comment(lib)`",
+  "paths": [
+   "windows/scripts/patches/litert-lm/cpu-affinity-rust-syslibs.cc",
+   "windows/scripts/build/Build-LitertLmFromSource.ps1::LiteRTLM-winfix rust-syslibs"
+  ],
+  "class": "workaround",
+  "importance": "`litert_lm_main` misses ws2_32, ntdll and others",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: dormant CMake lane; goes with it",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-litert.md#google-ai-edgelitert-lm-the-dormant-cmake-lane"
+  ]
+ }
+]

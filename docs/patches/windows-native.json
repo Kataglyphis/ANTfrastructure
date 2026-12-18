@@ -1,0 +1,1134 @@
+[
+ {
+  "id": "WN1",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "FindONNX: `add_library` for the IMPORTED ORT target",
+  "paths": [
+   "windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch"
+  ],
+  "class": "required",
+  "importance": "the configure fails on the chain ORT's imported target",
+  "status": {
+   "state": "draft-ready",
+   "refs": [],
+   "note": "draft in windows/upstream/opencv-findonnx-imported-target"
+  },
+  "retired_by": "OPENCV_VERSION at the first release with the FindONNX fix",
+  "next": "file the draft PR on `4.x`",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn1"
+  ]
+ },
+ {
+  "id": "WN2",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "NEON dotprod and fp16 probes accept clang-cl",
+  "paths": [
+   "windows/scripts/build/Build-OpencvFromSource.ps1::Invoke-OpencvArmPatches"
+  ],
+  "class": "required",
+  "importance": "arm64 loses the NEON fp16 and dotprod dispatch",
+  "status": {
+   "state": "draft-ready",
+   "refs": [
+    {
+     "ref": "opencv/opencv#25052",
+     "upstream": "open"
+    }
+   ],
+   "note": "draft in windows/upstream/opencv-neon-probes-clang-cl"
+  },
+  "retired_by": "OPENCV_VERSION at the first release whose probes accept clang-cl",
+  "next": "file the draft PR on `4.x`",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn2"
+  ]
+ },
+ {
+  "id": "WN3",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "CUDA allowed under clang-cl; clang-only flags kept from nvcc's host pass",
+  "paths": [
+   "windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch"
+  ],
+  "class": "workaround",
+  "importance": "OpenCV turns CUDA off for the clang-cl lane",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "patch 001, hunks 3 to 5"
+  },
+  "retired_by": "n/a: upstream refuses clang-cl as nvcc host on purpose",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn3"
+  ]
+ },
+ {
+  "id": "WN4",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "CMP0146 and CMP0148 set to `NEW`",
+  "paths": [
+   "windows/scripts/patches/opencv/001-cmake-clang-cl-compat.patch"
+  ],
+  "class": "workaround",
+  "importance": "CMake 4 deprecation noise; CMP0148 NEW is what needs the FindPythonInterp stub",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "patch 001, hunk 1"
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "drop the CMP0148 part with the stub (WN5)",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn5"
+  ]
+ },
+ {
+  "id": "WN5",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "a stub `FindPythonInterp.cmake`",
+  "paths": [
+   "windows/scripts/build/Build-OpencvFromSource.ps1::Initialize-OpencvPython"
+  ],
+  "class": "workaround",
+  "importance": "the configure misses FindPythonInterp once hunk 1 sets CMP0148 to NEW",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: the cause is ours",
+  "next": "drop the stub and hunk 1's CMP0148 change",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn5"
+  ]
+ },
+ {
+  "id": "WN6",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "arm64 `softfloat.cpp` typedefs become macros",
+  "paths": [
+   "windows/scripts/build/Build-OpencvFromSource.ps1::Invoke-OpencvSoftfloatPatch"
+  ],
+  "class": "workaround",
+  "importance": "`arm_neon.h` fails with a `__builtin_bit_cast` error on arm64",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "the issue draft is in out/"
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "file the issue proposing a rename",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn6"
+  ]
+ },
+ {
+  "id": "WN7",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "NEON probe flags given as cache overrides",
+  "paths": [
+   "windows/scripts/build/Build-OpencvFromSource.ps1::CPU_NEON_DOTPROD_FLAGS_ON"
+  ],
+  "class": "workaround",
+  "importance": "the arm64 probes get GCC's flag syntax",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "keep until the probe PR (WN2) lands",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#opencvopencv-and-opencv_contrib"
+  ]
+ },
+ {
+  "id": "WN8",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "`/FIcstring` and `/D_USE_MATH_DEFINES` on the configure line",
+  "paths": [
+   "windows/scripts/build/Build-OpencvFromSource.ps1::/FIcstring",
+   "windows/scripts/build/Build-OpencvFromSource.ps1::_USE_MATH_DEFINES"
+  ],
+  "class": "workaround",
+  "importance": "carotene misses `M_PI` and sources miss `<cstring>`",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#opencvopencv-and-opencv_contrib"
+  ]
+ },
+ {
+  "id": "WN9",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "gapi delay-loads dxcore, d3d12, dxgi and DirectML",
+  "paths": [
+   "windows/scripts/patches/opencv/cmake-hooks/POST_CREATE_MODULE_LIBRARY_opencv_gapi.cmake"
+  ],
+  "class": "policy",
+  "importance": "opencv_gapi hard-imports DLLs Server Core lacks",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local (Server Core)",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#opencvopencv-and-opencv_contrib"
+  ]
+ },
+ {
+  "id": "WN10",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "pkg-config on Windows for the chain FFmpeg",
+  "paths": [
+   "windows/scripts/patches/opencv/pkgconfig-shim.cmake"
+  ],
+  "class": "workaround",
+  "importance": "videoio does not find the chain FFmpeg",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: upstream runs pkg-config only on UNIX on purpose",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn10"
+  ]
+ },
+ {
+  "id": "WN11",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv",
+  "change": "ORT header tree staged; dnn's ORT download blocked",
+  "paths": [
+   "windows/scripts/build/Build-OpencvFromSource.ps1::HAVE_ONNXRUNTIME pre-empts"
+  ],
+  "class": "policy",
+  "importance": "dnn fetches a second ONNX Runtime",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: the one-ORT rule",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#opencvopencv-and-opencv_contrib"
+  ]
+ },
+ {
+  "id": "WN12",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv_contrib",
+  "change": "software popcount on `_M_ARM64` in cudafilters",
+  "paths": [
+   "windows/scripts/patches/opencv_contrib/002-arm64-cudafilters-popcount.patch"
+  ],
+  "class": "required",
+  "importance": "the arm64 CUDA build fails on the x86 `_mm_popcnt_u64`",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "5.x still has it"
+  },
+  "retired_by": "OPENCV_VERSION at the first release with an ARM64 popcount",
+  "next": "draft PR",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn12"
+  ]
+ },
+ {
+  "id": "WN13",
+  "group": "windows-opencv",
+  "lane": "windows",
+  "repo": "opencv/opencv_contrib",
+  "change": "gapi fluid: `_mm_setr_epi64x` only for real MSVC",
+  "paths": [
+   "windows/scripts/patches/opencv_contrib/003-gapi-fluid-clangcl-setr-epi64x.patch"
+  ],
+  "class": "required",
+  "importance": "the AVX2 build fails on an intrinsic clang-cl lacks",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "OPENCV_VERSION at the first release with the clang guard",
+  "next": "draft PR",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn13"
+  ]
+ },
+ {
+  "id": "WN14",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "ELF trampoline: `MATCHES 64` becomes x64 only",
+  "paths": [
+   "windows/scripts/build/Build-IreeFromSource.ps1::MSVC_C_ARCHITECTURE_ID MATCHES 64"
+  ],
+  "class": "required",
+  "importance": "arm64 assembles the x64 MASM trampoline and fails",
+  "status": {
+   "state": "draft-ready",
+   "refs": [],
+   "note": "draft in windows/upstream/iree-elf-arch-x64-match"
+  },
+  "retired_by": "IREE_VERSION at the first release with the x64 match",
+  "next": "file the draft PR (DCO)",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn14"
+  ]
+ },
+ {
+  "id": "WN15",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "i8mm ukernel tile drops `ALWAYS_INLINE inline`",
+  "paths": [
+   "windows/scripts/build/Build-IreeFromSource.ps1::iree_uk_mmt4d_tile_s8s4s32_1x8x16_arm_64_i8mm"
+  ],
+  "class": "required",
+  "importance": "the arm64 link misses the tile symbol",
+  "status": {
+   "state": "draft-ready",
+   "refs": [],
+   "note": "draft in windows/upstream/iree-ukernel-i8mm-linkage"
+  },
+  "retired_by": "IREE_VERSION at the first release with the linkage fix",
+  "next": "file the draft PR (DCO)",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn15"
+  ]
+ },
+ {
+  "id": "WN16",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "literal `ml64` becomes `${IREE_MASM_COMPILER}`",
+  "paths": [
+   "windows/scripts/build/Build-IreeFromSource.ps1::IREE_MASM_COMPILER"
+  ],
+  "class": "required",
+  "importance": "the build needs MSVC's ml64, which the clang lane lacks",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "IREE_VERSION at the first release with a MASM variable",
+  "next": "send with the ELF PR (WN14)",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn16"
+  ]
+ },
+ {
+  "id": "WN17",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "genrule `python3` becomes `${Python3_EXECUTABLE}`",
+  "paths": [
+   "windows/scripts/build/Build-IreeFromSource.ps1::Set-IreeGenrulePython"
+  ],
+  "class": "required",
+  "importance": "genrules fail: no image has a bare `python3`",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "IREE_VERSION at the first release with the configured Python",
+  "next": "draft PR",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#iree-orgiree"
+  ]
+ },
+ {
+  "id": "WN18",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "AVX-512 ukernel flags for clang-cl",
+  "paths": [
+   "windows/scripts/build/Build-IreeFromSource.ps1::Set-IreeX86KernelCmakeFlags"
+  ],
+  "class": "policy",
+  "importance": "our ISA floor overrides the kernels' `/arch`",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#iree-orgiree"
+  ]
+ },
+ {
+  "id": "WN19",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "HIP loader tries `amdhip64_7.dll` and `_6`, resetting the path per name",
+  "paths": [
+   "windows/scripts/build/Build-IreeFromSource.ps1::Invoke-IreeHipDylibNamePatch"
+  ],
+  "class": "required",
+  "importance": "the HIP driver finds no TheRock or Adrenalin runtime",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "IREE_VERSION at the first release that knows the versioned DLLs",
+  "next": "file issue (DCO PR)",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn19"
+  ]
+ },
+ {
+  "id": "WN20",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "local ROCm device bitcode path, empty test chip",
+  "paths": [
+   "windows/scripts/build/Build-IreeFromSource.ps1::Get-IreeRocmDeviceBitcodeArg"
+  ],
+  "class": "policy",
+  "importance": "nothing now; the default download works since v3.14.0",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "iree-org/iree#25133",
+     "upstream": "merged"
+    }
+   ]
+  },
+  "retired_by": "IREE_VERSION v3.14.0, already pinned",
+  "next": "keep only as an offline path, or drop it",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn20"
+  ]
+ },
+ {
+  "id": "WN21",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "`CleanEggInfo` no longer deletes the egg-info",
+  "paths": [
+   "windows/scripts/build/Build-IreeFromSource.ps1::Edit-IreeCleanEggInfo"
+  ],
+  "class": "workaround",
+  "importance": "the wheel build loses the egg-info it just made",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "reduce to a repro outside our tree, then file",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn21"
+  ]
+ },
+ {
+  "id": "WN22",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "abi3 off for the free-threaded twin",
+  "paths": [
+   "windows/scripts/build/Build-IreeFromSource.ps1::Get-IreeFreeThreadedCmakeArgs"
+  ],
+  "class": "required",
+  "importance": "the `cpXYt` twin builds abi3 modules it cannot load",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "file issue: the SOABI test never matches `cpXYt-win_amd64`",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#iree-orgiree"
+  ]
+ },
+ {
+  "id": "WN23",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "host tools copied to names without `.exe`",
+  "paths": [
+   "windows/scripts/build/Build-IreeFromSource.ps1::IREE names host tools without .exe"
+  ],
+  "class": "required",
+  "importance": "every Windows cross build misses its host tools",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "draft in out/"
+  },
+  "retired_by": "IREE_VERSION at the first release that adds `.exe`",
+  "next": "file the drafted issue",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#wn23"
+  ]
+ },
+ {
+  "id": "WN24",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "`enable-ehsc.cmake` project include",
+  "paths": [
+   "windows/scripts/patches/iree/enable-ehsc.cmake"
+  ],
+  "class": "workaround",
+  "importance": "nanobind compiles without `/EH` and fails",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "keep local; report to MLIR if it recurs",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#iree-orgiree"
+  ]
+ },
+ {
+  "id": "WN25",
+  "group": "windows-iree",
+  "lane": "windows",
+  "repo": "iree-org/iree",
+  "change": "compiler-rt builtins on the link line; DIA SDK off",
+  "paths": [
+   "windows/scripts/build/Build-IreeFromSource.ps1::Get-IreeCompilerRtCmakeArgs",
+   "windows/scripts/build/Build-IreeFromSource.ps1::-DLLVM_ENABLE_DIA_SDK=OFF"
+  ],
+  "class": "workaround",
+  "importance": "lld-link misses `__udivti3`; DIA dies on `atlbase.h`",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-opencv-iree.md#iree-orgiree"
+  ]
+ },
+ {
+  "id": "WN26",
+  "group": "windows-tvm",
+  "lane": "windows",
+  "repo": "apache/tvm",
+  "change": "ROCm runtime and `rocm.py` ported to Windows ROCm (rocm spike)",
+  "paths": [
+   "windows/scripts/build/Build-TvmFromSource.ps1::Get-TvmRocmPatchSpec"
+  ],
+  "class": "required",
+  "importance": "TVM sees no Windows ROCm device",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "apache/tvm#20545",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "TVM_COMMIT at a commit with #20545",
+  "next": "comment the `rocm.py` parts on #20545",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn26"
+  ]
+ },
+ {
+  "id": "WN27",
+  "group": "windows-tvm",
+  "lane": "windows",
+  "repo": "apache/tvm",
+  "change": "wheel versions pretended; arm64 wheels assembled by hand",
+  "paths": [
+   "windows/scripts/build/Build-TvmFromSource.ps1::SETUPTOOLS_SCM_PRETEND_VERSION",
+   "windows/scripts/modules/WindowsTvm.Common.psm1"
+  ],
+  "class": "policy",
+  "importance": "wheels carry no version; arm64 has no wheel",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-native.md#apachetvm"
+  ]
+ },
+ {
+  "id": "WN28",
+  "group": "windows-hailort",
+  "lane": "windows",
+  "repo": "hailo-ai/hailort",
+  "change": "x86 rounding intrinsics only for MSVC on x86 and x64",
+  "paths": [
+   "windows/scripts/patches/hailo/001-quantization-msvc-guard.patch"
+  ],
+  "class": "required",
+  "importance": "clang-cl and ARM64 fail on the MSVC intrinsics",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "master still has it"
+  },
+  "retired_by": "HAILORT_VERSION at the first code drop with the fix",
+  "next": "one forum post with the four patches",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn28"
+  ]
+ },
+ {
+  "id": "WN29",
+  "group": "windows-hailort",
+  "lane": "windows",
+  "repo": "hailo-ai/hailort",
+  "change": "`template<>` on two `nullptr_t` specialisations",
+  "paths": [
+   "windows/scripts/patches/hailo/002-ioctl-nullptr-template-specialization.patch"
+  ],
+  "class": "required",
+  "importance": "clang-cl rejects the specialisations",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "master still has it"
+  },
+  "retired_by": "HAILORT_VERSION at the first code drop with the fix",
+  "next": "one forum post with the four patches",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn28"
+  ]
+ },
+ {
+  "id": "WN30",
+  "group": "windows-hailort",
+  "lane": "windows",
+  "repo": "hailo-ai/hailort",
+  "change": "`LockedFile` destructor defined",
+  "paths": [
+   "windows/scripts/patches/hailo/003-windows-lockedfile-dtor.patch"
+  ],
+  "class": "required",
+  "importance": "the link fails on an undefined destructor",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "master still has it"
+  },
+  "retired_by": "HAILORT_VERSION at the first code drop with the fix",
+  "next": "one forum post with the four patches",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn28"
+  ]
+ },
+ {
+  "id": "WN31",
+  "group": "windows-hailort",
+  "lane": "windows",
+  "repo": "hailo-ai/hailort",
+  "change": "`_ARM64_=1` for an ARM64 target",
+  "paths": [
+   "windows/scripts/patches/hailo/004-cmake-target-arch-macro.patch"
+  ],
+  "class": "required",
+  "importance": "ARM64 builds with `_AMD64_` and fails",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "master still has it"
+  },
+  "retired_by": "HAILORT_VERSION at the first code drop with the fix",
+  "next": "one forum post with the four patches",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn28"
+  ]
+ },
+ {
+  "id": "WN32",
+  "group": "windows-llvm",
+  "lane": "windows",
+  "repo": "llvm/llvm-project",
+  "change": "AArch64 size of the async-EH nop after `EH_LABEL`",
+  "paths": [
+   "windows/scripts/patches/llvm/001-aarch64-ehlabel-size.patch"
+  ],
+  "class": "required",
+  "importance": "AArch64 jump tables miscompute branch offsets",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "llvm/llvm-project#219275",
+     "upstream": "merged"
+    }
+   ],
+   "note": "not on release/23.x"
+  },
+  "retired_by": "LLVM_WINDOWS_VERSION at the first release with #219275, likely 24.x",
+  "next": "drop at that bump",
+  "evidence": [
+   "docs/upstream-windows-native.md#llvmllvm-project"
+  ]
+ },
+ {
+  "id": "WN33",
+  "group": "windows-llvm",
+  "lane": "windows",
+  "repo": "llvm/llvm-project",
+  "change": "SEH pseudos report size zero",
+  "paths": [
+   "windows/scripts/patches/llvm/002-aarch64-seh-pseudo-size.patch"
+  ],
+  "class": "required",
+  "importance": "AArch64 branch offsets miscompute past SEH pseudos",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "llvm/llvm-project#219276",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "LLVM_WINDOWS_VERSION at the first release with #219276",
+  "next": "wait for review",
+  "evidence": [
+   "docs/upstream-windows-native.md#llvmllvm-project"
+  ]
+ },
+ {
+  "id": "WN34",
+  "group": "windows-llvm",
+  "lane": "windows",
+  "repo": "llvm/llvm-project",
+  "change": "aarch64 compiler-rt builtins grafted from the release archive",
+  "paths": [
+   "windows/scripts/build/Build-LlvmFromSource.ps1::Install-TargetCompilerRt",
+   "windows/scripts/host/Install-ScoopTools.ps1::compiler-rt builtins for aarch64"
+  ],
+  "class": "workaround",
+  "importance": "the arm64 cross lane has no `clang_rt.builtins-aarch64.lib`",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local; give the base layer's graft a sha256",
+  "evidence": [
+   "docs/upstream-windows-native.md#llvmllvm-project"
+  ]
+ },
+ {
+  "id": "WN35",
+  "group": "windows-llvm",
+  "lane": "windows",
+  "repo": "llvm/llvm-project",
+  "change": "lld as the default linker; DIA SDK off",
+  "paths": [
+   "windows/scripts/build/Build-LlvmFromSource.ps1::-DCLANG_DEFAULT_LINKER=lld",
+   "windows/scripts/build/Build-LlvmFromSource.ps1::-DLLVM_ENABLE_DIA_SDK=OFF"
+  ],
+  "class": "policy",
+  "importance": "clang-cl links with link.exe; DIA dies on ATL",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-native.md#llvmllvm-project"
+  ]
+ },
+ {
+  "id": "WN36",
+  "group": "windows-rocm",
+  "lane": "windows",
+  "repo": "ROCm/AMDMIGraphX",
+  "change": "a `CMakeLists.txt` for the sqlite amalgamation",
+  "paths": [
+   "windows/scripts/build/Build-MigraphxFromSource.ps1::Write-SqliteCmakeProject"
+  ],
+  "class": "workaround",
+  "importance": "the sqlite dependency has no build on Windows",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp"
+  ]
+ },
+ {
+  "id": "WN37",
+  "group": "windows-rocm",
+  "lane": "windows",
+  "repo": "ROCm/TheRock",
+  "change": "`nlohmann_jsonConfig.cmake` shim drops a missing `.natvis`",
+  "paths": [
+   "windows/scripts/modules/WindowsMigraphx.Common.psm1::natvis"
+  ],
+  "class": "workaround",
+  "importance": "MIGraphX's configure fails on a file the dist lacks",
+  "status": {
+   "state": "not-filed",
+   "refs": [
+    {
+     "ref": "ROCm/TheRock#8608",
+     "upstream": "draft"
+    }
+   ]
+  },
+  "retired_by": "ROCM_WINDOWS_RELEASE at the first release shipping the natvis",
+  "next": "file a short issue",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn37"
+  ]
+ },
+ {
+  "id": "WN38",
+  "group": "windows-rocm",
+  "lane": "windows",
+  "repo": "ROCm/TheRock",
+  "change": "rocm-cmake from source; MLIR and CK off",
+  "paths": [
+   "windows/scripts/build/Build-MigraphxFromSource.ps1::rocm_add_version_resource",
+   "windows/scripts/build/Build-MigraphxFromSource.ps1::-DMIGRAPHX_ENABLE_MLIR=OFF"
+  ],
+  "class": "workaround",
+  "importance": "the dist lacks `rocm_add_version_resource` and rocMLIR",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "ROCm/TheRock#10270",
+     "upstream": "merged"
+    },
+    {
+     "ref": "ROCm/TheRock#1912",
+     "upstream": "open"
+    }
+   ],
+   "note": "rocm-cmake fixed on main, not in 10.2"
+  },
+  "retired_by": "ROCM_WINDOWS_RELEASE at the first release with #10270 and rocMLIR",
+  "next": "drop rocm-cmake at the release with #10270",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn38"
+  ]
+ },
+ {
+  "id": "WN39",
+  "group": "windows-rocm",
+  "lane": "windows",
+  "repo": "pytorch/pytorch",
+  "change": "torchvision's HIP host compiler gets a launcher",
+  "paths": [
+   "windows/scripts/patches/pytorch/001-torchvision-host-sccache.patch"
+  ],
+  "class": "optimisation",
+  "importance": "nothing breaks; torchvision's host C++ misses the compiler cache",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp"
+  ]
+ },
+ {
+  "id": "WN40",
+  "group": "windows-rocm",
+  "lane": "windows",
+  "repo": "pytorch/pytorch",
+  "change": "`torch/_rocm_init.py` added after hipify",
+  "paths": [
+   "windows/scripts/build/Build-TorchRocmFromSource.ps1::Get-TorchRocmInitSource"
+  ],
+  "class": "policy",
+  "importance": "torch does not preload ROCm from `rocm_sdk`",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local; mirrors AMD's wheels",
+  "evidence": [
+   "docs/upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp"
+  ]
+ },
+ {
+  "id": "WN41",
+  "group": "windows-rocm",
+  "lane": "windows",
+  "repo": "pytorch/pytorch",
+  "change": "`Py_GIL_DISABLED=1` on `Python::Module` for the free-threaded twin",
+  "paths": [
+   "windows/scripts/build/Build-TorchRocmFromSource.ps1::Py_GIL_DISABLED=1"
+  ],
+  "class": "workaround",
+  "importance": "the twin links `python3XY.lib` from the reused GIL tree",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: our need comes from reusing the GIL build tree",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn41"
+  ]
+ },
+ {
+  "id": "WN42",
+  "group": "windows-rocm",
+  "lane": "windows",
+  "repo": "pytorch/vision",
+  "change": "lld-link and llvm-lib shims ahead of `link.exe`",
+  "paths": [
+   "windows/scripts/build/Build-TorchvisionRocmFromSource.ps1::New-TorchvisionLinkerShim"
+  ],
+  "class": "workaround",
+  "importance": "setuptools links with MSVC's link.exe",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp"
+  ]
+ },
+ {
+  "id": "WN43",
+  "group": "windows-rocm",
+  "lane": "windows",
+  "repo": "ggml-org/llama.cpp",
+  "change": "`-Wno-error=incompatible-pointer-types` and two warning flags",
+  "paths": [
+   "windows/scripts/build/Build-LlamaCppHipFromSource.ps1::-Wno-error=incompatible-pointer-types"
+  ],
+  "class": "workaround",
+  "importance": "AMD clang errors out on the HIP build",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "build without the flag to name file and line, then file",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn43"
+  ]
+ },
+ {
+  "id": "WN44",
+  "group": "windows-rocm",
+  "lane": "windows",
+  "repo": "ggml-org/llama.cpp",
+  "change": "our `ggml-hip.dll` grafted into the prebuilt CPU zip",
+  "paths": [
+   "windows/scripts/build/Install-LlamaCpp.ps1::Get-LlamaCppBackendSpec"
+  ],
+  "class": "policy",
+  "importance": "the HIP lane has no packaged llama.cpp",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp"
+  ]
+ },
+ {
+  "id": "WN45",
+  "group": "windows-tools",
+  "lane": "windows",
+  "repo": "shader-slang/slang",
+  "change": "SPIR-V `Invariant` added on `Position` by a binary edit",
+  "paths": [
+   "windows/scripts/modules/WindowsSlang.Common.psm1::Add-SpirvInvariantPosition"
+  ],
+  "class": "workaround",
+  "importance": "vertex positions lose `Invariant`, so depth passes can z-fight",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "shader-slang/slang#14772",
+     "upstream": "closed"
+    },
+    {
+     "ref": "shader-slang/slang#15222",
+     "upstream": "merged"
+    }
+   ]
+  },
+  "retired_by": "SLANG_VERSION at the first release with `[vk::invariant]`",
+  "next": "drop after that bump",
+  "evidence": [
+   "docs/upstream-windows-native.md#shader-vulkan-and-python-tools"
+  ]
+ },
+ {
+  "id": "WN46",
+  "group": "windows-tools",
+  "lane": "windows",
+  "repo": "shader-slang/slang",
+  "change": "WGSL depth-texture rewrites; a `@location` validator",
+  "paths": [
+   "windows/scripts/modules/WindowsSlang.Common.psm1::Test-WgslVaryingsAreLocated",
+   "windows/scripts/modules/WindowsSlang.Common.psm1::depthTexturePatches"
+  ],
+  "class": "workaround",
+  "importance": "WGSL output drops `@location` and fails validation",
+  "status": {
+   "state": "not-filed",
+   "refs": [
+    {
+     "ref": "shader-slang/slang#10802",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "reduce to a minimal shader on the pin, then join or open an issue",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn46"
+  ]
+ },
+ {
+  "id": "WN47",
+  "group": "windows-tools",
+  "lane": "windows",
+  "repo": "KhronosGroup/Vulkan-ValidationLayers",
+  "change": "`CL=/w`, `BUILD_WERROR=OFF`, no sccache",
+  "paths": [
+   "windows/scripts/build/Build-VulkanValidationLayers.ps1::-DBUILD_WERROR=OFF"
+  ],
+  "class": "workaround",
+  "importance": "warnings fail the build; the arm64 compile hung in sccache",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local; no source edit",
+  "evidence": [
+   "docs/upstream-windows-native.md#shader-vulkan-and-python-tools"
+  ]
+ },
+ {
+  "id": "WN48",
+  "group": "windows-tools",
+  "lane": "windows",
+  "repo": "python/cpython",
+  "change": "`Directory.Build.props` forces ClangCL and the ISA floor",
+  "paths": [
+   "windows/scripts/build/cpython-Directory.Build.props"
+  ],
+  "class": "policy",
+  "importance": "CPython builds with MSVC below our ISA floor",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-native.md#shader-vulkan-and-python-tools"
+  ]
+ },
+ {
+  "id": "WN49",
+  "group": "windows-tools",
+  "lane": "windows",
+  "repo": "python/cpython",
+  "change": "`sitecustomize.py` pins `EXT_SUFFIX` on cross",
+  "paths": [
+   "windows/scripts/modules/WindowsSourceBuild.Common.psm1::EXT_SUFFIX"
+  ],
+  "class": "workaround",
+  "importance": "the target interpreter imports no cross-built extension",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "the get_platform() patch is gone"
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep the cross part; the smoke checks the native name",
+  "evidence": [
+   "docs/upstream-windows-native.md#shader-vulkan-and-python-tools"
+  ]
+ },
+ {
+  "id": "WN50",
+  "group": "windows-tools",
+  "lane": "windows",
+  "repo": "python/cpython",
+  "change": "import libs copied into `<src>\\libs`; host CRT DLLs replaced on arm64",
+  "paths": [
+   "windows/scripts/modules/WindowsSourceBuild.Common.psm1::Install-CpythonInTreeImportLib",
+   "windows/scripts/modules/WindowsSourceBuild.Common.psm1::Copy-CpythonTargetCrt"
+  ],
+  "class": "workaround",
+  "importance": "extensions find no import lib; arm64 stages an ARM64EC CRT",
+  "status": {
+   "state": "wont-file",
+   "refs": [
+    {
+     "ref": "python/cpython#109669",
+     "upstream": "closed"
+    }
+   ]
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-native.md#wn50"
+  ]
+ }
+]

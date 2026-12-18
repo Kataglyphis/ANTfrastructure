@@ -16,23 +16,10 @@ or [`upstream/`](upstream/README.md) goes out without the owner's word.
 
 ## How to read the inventory
 
-Each row names the upstream, the local change, the file that makes it, its status and the next
-step. The status column uses these words:
-
-| Status | Meaning |
-| --- | --- |
-| filed | an upstream issue or pull request exists; its number is in the row |
-| draft ready | a patch and a description wait under `windows/upstream/` or `docs/upstream/` |
-| not filed | a genuine upstream defect with no submission yet |
-| superseded | someone else's open pull request carries the same fix |
-| fixed upstream | upstream `main` or a release has the fix; the pin predates it |
-| local | right for this build and wrong for everyone else; never file it |
-
-The next step is one of: draft PR, file issue, drop after bump or keep local (with the reason).
-A row marked "fixed upstream" is a version bump, not a submission.
-
-The drafts keep the A and B grades of the Linux page. A is a defect whose fix is in the shape
-upstream wants. B is a defect where a maintainer has a design call to make first.
+Every row is a record in `docs/patches/`. Both chains share [one schema](patch-register.md). It
+holds the class and the status with its upstream refs. It names the pin that retires a change and
+the next step. The drafts keep the Linux page's A and B grades. A is a defect fixed in upstream's
+shape. B is a defect where a maintainer must decide first.
 
 A local change takes one of four forms. [The patch catalogue](../windows/scripts/patches/README.md)
 says why each fix has the form it has:
@@ -49,7 +36,8 @@ says why each fix has the form it has:
 | [upstream-windows-onnxruntime.md](upstream-windows-onnxruntime.md) | ONNX Runtime, the trees it fetches (onnx, CUTLASS, KleidiAI, Dawn), its plugin EPs, onnxruntime-genai, llguidance |
 | [upstream-windows-media.md](upstream-windows-media.md) | GStreamer and its meson subprojects, gst-plugins-rs, meson, FFmpeg and its codecs |
 | [upstream-windows-litert.md](upstream-windows-litert.md) | LiteRT, LiteRT-LM, the trees their Bazel builds fetch, the generic shims |
-| [upstream-windows-native.md](upstream-windows-native.md) | OpenCV, IREE, TVM, HailoRT, LLVM, MIGraphX and TheRock, PyTorch, llama.cpp, Slang, CPython |
+| [upstream-windows-opencv-iree.md](upstream-windows-opencv-iree.md) | OpenCV, opencv_contrib, IREE |
+| [upstream-windows-native.md](upstream-windows-native.md) | TVM, HailoRT, LLVM, MIGraphX and TheRock, PyTorch, llama.cpp, Slang, CPython |
 | [upstream-windows-host.md](upstream-windows-host.md) | hcsshim and the Windows container host, BuildKit, the MSVC STL, sccache, the host tools |
 
 ## Send these first
@@ -69,15 +57,8 @@ A wrong result with no error comes first, then a fix that is already in upstream
 
 ## Drop on the next bump
 
-Upstream already has these fixes. Each goes when its pin moves past the fix:
-
-- GStreamer: the onnxinference wide path, the DTLS retry and the Vulkan library directory.
-  The prepared Vulkan draft is moot.
-- meson 1.13.0: both interpreter rewrites. The rewrite throws on the new layout.
-- onnx 1.23, through the next ORT bump: the `ScopedHandle` rewrite.
-- Slang: the binary `Invariant` edit, once a release carries `[vk::invariant]`.
-- LiteRT-LM: the Highway pin rewrite, once its WORKSPACE names Highway 1.4.0.
-- MIGraphX: the zero-pad patch, with the ROCm bump ([#5537](upstream-windows-native.md#rocm-migraphx-pytorch-llamacpp)).
+Upstream already has these fixes: the records in state `fixed-upstream`. Each goes when its pin
+moves past the fix. Its `retired_by` names the pin.
 
 ## Already filed
 
@@ -94,27 +75,4 @@ Upstream already has these fixes. Each goes when its pin moves past the fix:
 
 ## Before filing anything
 
-opencv#29788 reported a defect upstream had fixed weeks earlier. It cost a maintainer a
-triage cycle. Run these three checks before every submission:
-
-```sh
-# 1. Is the defect still on the branch you are targeting? Check the development branch and every
-#    active release branch, not only the pinned tag. OpenCV fixes a 4.x defect on 4.x.
-curl -fsSL https://raw.githubusercontent.com/<org>/<repo>/<branch>/<path>
-
-# 2. Has somebody already sent it? Search for the symbol the fix touches, not only the file.
-gh search prs --repo <org>/<repo> --state open '<symbol>'
-gh api "repos/<org>/<repo>/commits?path=<file>&sha=<branch>"
-#    GStreamer lives on GitLab, which gh cannot see:
-curl -fsSL "https://gitlab.freedesktop.org/api/v4/projects/gstreamer%2Fgstreamer/merge_requests?state=opened&search=<term>"
-
-# 3. Does the patch still apply?
-git apply --check -p1 --ignore-whitespace <the .patch>
-```
-
-Step 2 found that two prepared ORT submissions duplicated onnxruntime#29741. That search used
-the symbol `AbstractOperatorDesc`; a file-name search had missed it. If the defect is already
-fixed, the row becomes "fixed upstream" and the action is a version bump.
-
-`windows/scripts/tests/Test-PatchesApplyClean.ps1` runs step 3 for every static patch without a
-container rebuild.
+Run [the checklist](patch-register.md#before-filing-anything) before every submission.

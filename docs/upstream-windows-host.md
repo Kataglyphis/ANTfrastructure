@@ -29,53 +29,76 @@ Paths are under `windows/scripts/`.
 
 ## moby/buildkit on Windows
 
-| Change | Local file | Status | Next step |
-| --- | --- | --- | --- |
-| unlimited step logs; capped history; an explicit GC policy | `host/Install-NewHost.ps1:141-161`, `host/Set-BuildkitdGcpolicy.ps1`, `windows/buildkitd.toml` | local | keep local: the 2 MiB clip only drops bytes and never blocks, so there is no deadlock to report |
-| writes into a populated cache mount are lost, so caches stay container-local | `windows/Dockerfile:45`, `windows/Dockerfile.media-builder:410, 452`, `windows/Dockerfile.cache-mount-clean` | not filed; draft in `out/` | reproduce with plain file writes, then file |
-| a replaced file's name is stored lowercase, so site-packages merge from bind mounts | `windows/Dockerfile.media-merge-builder:138` | not filed | file issue with a repro |
-| bind-mount shapes that avoid `CreateComputeSystem` failures | `windows/Dockerfile:77`, `windows/Dockerfile.toolchain-builder:71`, `windows/Dockerfile.media-merge-builder:15` | not filed | file one issue per defect once each is reduced |
-| retries on `failed to mount {windows-layer}` | `modules/WindowsBuildDriver.Common.psm1:12-52` | local | keep local |
+<!-- generated:patch-register.windows-buildkit:start -->
+<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
+
+| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [WH1](#wh1) | moby/buildkit | unlimited step logs, capped history, an explicit GC policy | `windows/scripts/host/Install-NewHost.ps1::BUILDKIT_STEP_LOG_MAX_SIZE=-1`, `windows/scripts/host/Set-BuildkitdGcpolicy.ps1`, `windows/buildkitd.toml` | policy | heavy steps' logs clip at 2 MiB; the cache grows unbounded | wont-file | n/a: documented BuildKit settings, not a defect | keep local |
+| [WH2](#wh2) | moby/buildkit | caches kept container-local: writes into a populated cache mount are lost | `windows/Dockerfile::os error 3`, `windows/Dockerfile.media-builder`, `windows/Dockerfile.cache-mount-clean` | workaround | cache writes vanish with `os error 3` on rename | not-filed; BuildKit, hcsshim or the bind filter | n/a: no upstream fix yet | reduce to plain file writes and renames, then file |
+| [WH3](#wh3) | moby/moby | site-packages merged in one RUN from bind mounts | `windows/Dockerfile.media-merge-builder::Merge-SitePackageTree` | workaround | a `COPY` over a lower layer's file stores its name lowercase | filed; [moby/moby#42925](https://github.com/moby/moby/issues/42925) open | n/a: no upstream fix yet | add our BuildKit case and a repro to moby#42925 |
+| [WH4](#wh4) | moby/buildkit | bind-mount shapes that avoid `CreateComputeSystem` failures | `windows/Dockerfile::No WORKDIR/VOLUME`, `windows/Dockerfile.toolchain-builder`, `windows/Dockerfile.media-merge-builder` | workaround | steps fail at `hcs::CreateComputeSystem` | not-filed | n/a: no upstream fix yet | one minimal Dockerfile per shape on a clean host, then file |
+| [WH5](#mobybuildkit-on-windows) | moby/buildkit | retries on `failed to mount {windows-layer}` | `windows/scripts/modules/WindowsBuildDriver.Common.psm1::failed to mount \{windows-layer` | workaround | a transient layer-mount failure fails the chain | wont-file | n/a: local policy, never retires | keep local |
+
+<!-- generated:patch-register.windows-buildkit:end -->
 
 ## The compiler toolchain
 
-| Upstream | Change | Local file | Status | Next step |
-| --- | --- | --- | --- | --- |
-| [llvm/llvm-project](https://github.com/llvm/llvm-project) | the patched clang and lld | see [the LLVM rows](upstream-windows-native.md#llvmllvm-project) | filed | as listed there |
-| [microsoft/STL](https://github.com/microsoft/STL) | installed `yvals_core.h`: `_EMIT_STL_ERROR` empty under clang | `build/Build-OnnxGenaiFromSource.ps1:212-239` | local | file issue: the STL version gates reject the pinned clang |
-| VS Build Tools, MSBuild | ClangCL `LLVMInstallDir` forced; host CRT DLLs replaced on arm64 | `modules/WindowsSourceBuild.Common.psm1:703-720, 853-871` | local | keep local |
-| setuptools `_msvccompiler` | clang-cl, lld-link and llvm-lib copied as `cl.exe`, `link.exe`, `lib.exe` | `modules/WindowsSdistCompiler.Common.psm1:35-47`, `modules/WindowsSccacheShim.Build.psm1:72` | local | keep local |
-| meson | a forwarding `clang-cl.exe` that runs sccache | `modules/WindowsSccacheShim.Build.psm1:9-69` | not filed | ask meson whether dropping the launcher prefix is intended |
-| [microsoft/vcpkg](https://github.com/microsoft/vcpkg), `VCPKG_REF` | a clang-cl triplet with `CMAKE_RC_FLAGS=/DWIN32` | `host/Install-Vcpkg.ps1:29-46` | not filed | file issue: the rc code-page flag reaches clang-cl |
+The patched clang and lld are the [LLVM rows](upstream-windows-native.md#llvmllvm-project). The MSVC STL
+`yvals_core.h` edit is WO31 on [upstream-windows-onnxruntime.md](upstream-windows-onnxruntime.md), which owns the
+GenAI build that makes it.
+
+<!-- generated:patch-register.windows-toolchain:start -->
+<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
+
+| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [WH6](#the-compiler-toolchain) | VS Build Tools | ClangCL `LLVMInstallDir` forced; host CRT DLLs replaced on arm64 | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::LLVMInstallDir`, `windows/scripts/modules/WindowsSourceBuild.Common.psm1::Copy-CpythonTargetCrt` | workaround | MSBuild picks VS's bundled clang; arm64 stages the wrong CRT | wont-file | n/a: local policy, never retires | keep local |
+| [WH7](#the-compiler-toolchain) | pypa/setuptools | clang-cl, lld-link and llvm-lib staged as `cl.exe`, `link.exe`, `lib.exe` | `windows/scripts/modules/WindowsSdistCompiler.Common.psm1`, `windows/scripts/modules/WindowsSccacheShim.Build.psm1::New-LlvmLinkerShim` | workaround | sdists compile with VS's cl.exe | wont-file | n/a: local policy, never retires | keep local |
+| [WH8](#wh8) | mesonbuild/meson | a forwarding `clang-cl.exe` that runs sccache | `windows/scripts/modules/WindowsSccacheShim.Build.psm1::New-SccacheCompilerShim` | optimisation | nothing breaks; meson's clang-cl compiles miss the cache | not-filed | n/a: no upstream fix yet | file issue: `ClangClCCompiler` gets no launcher list |
+| [WH9](#wh9) | microsoft/vcpkg | a clang-cl triplet with `CMAKE_RC_FLAGS=/DWIN32` | `windows/scripts/host/Install-Vcpkg.ps1::-DCMAKE_RC_FLAGS=/DWIN32` | workaround | the rc code-page flag reaches clang-cl and fails | wont-file | n/a: an override in our own triplet is vcpkg's intended way | keep local |
+
+<!-- generated:patch-register.windows-toolchain:end -->
 
 ## mozilla/sccache
 
 Windows uses mozilla's release zip at `SCCACHE_WINDOWS_VERSION`. The source patches under
 `shared/upstream/sccache/` are Linux-only and graded on
-[upstreamable-patches.md](upstreamable-patches.md).
+[upstream-patches-toolchain.md](upstream-patches-toolchain.md). The nvcc launcher and the C++20 module gate
+left with sccache 0.18.0 and 0.19.0.
 
-| Change | Local file | Status | Next step |
-| --- | --- | --- | --- |
-| wait for uploads to drain before `--stop-server` | `modules/WindowsSourceBuild.Common.psm1:2670-2720` | not filed | file issue: a stopping server drops pending uploads |
-| failed S3 writes re-uploaded from the log | same module, :2780-2890 | not filed | file issue: failed writes are only counted |
-| the nvcc launcher stays opt-in | `Get-SourceCmakeLauncherArgs`, same module | removed: #2811 ships in 0.18.0, so every CMake configure wraps nvcc | none; `Build.CiCompilerCache.Tests.ps1` holds the pin at 0.19.0 or later |
-| a version gate for C++20 modules | `Restore-CiCompilerCache` in `modules/WindowsBuild.Common.psm1` | removed: [#2876](https://github.com/mozilla/sccache/pull/2876) ships in 0.19.0; `-RequireModuleSafeSccache` is obsolete and ignored | consumers drop the switch |
-| a stall watchdog | `modules/WindowsSourceBuild.Common.psm1:2066-2122` | kept: #2808 was closed as a broken cache mount, not fixed in sccache; 0.21.0's stall fix (#3047) is rustc's jobserver tokens | keep; drop only after a chain survives a deliberately broken local tier |
+<!-- generated:patch-register.windows-sccache:start -->
+<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
+
+| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [WH10](#wh10) | mozilla/sccache | wait for uploads to drain before `--stop-server` | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::Wait-SccacheUploadDrain` | workaround | a stopping server drops pending uploads to the slower levels | filed; [mozilla/sccache#2819](https://github.com/mozilla/sccache/issues/2819) open, [mozilla/sccache#2898](https://github.com/mozilla/sccache/issues/2898) open | SCCACHE_WINDOWS_VERSION at the first release with #2898 | follow #2898 |
+| [WH11](#mozillasccache) | mozilla/sccache | failed S3 writes re-uploaded from the log | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::Invoke-SccacheS3Reupload` | workaround | failed writes are only counted, so the shared level misses objects | not-filed | n/a: no upstream fix yet | file issue: failed background writes are only counted |
+| [WH12](#mozillasccache) | mozilla/sccache | a stall watchdog | `windows/scripts/modules/WindowsSourceBuild.Common.psm1::Start-SccacheStallGuard` | workaround | a hung server stalls a chain with no timeout | wont-file; [mozilla/sccache#2808](https://github.com/mozilla/sccache/issues/2808) closed | n/a: no sccache defect; #2808 was a broken cache mount | keep; drop after a chain survives a broken local tier |
+
+<!-- generated:patch-register.windows-sccache:end -->
 
 ## Host tools
 
-| Upstream | Change | Local file | Status | Next step |
-| --- | --- | --- | --- | --- |
-| [rust-lang/rustup](https://github.com/rust-lang/rustup) | a local `file://` dist mirror; `RUSTUP_IO_THREADS=1` | `host/Install-RustToolchain.ps1:39-135`, `modules/WindowsRustToolchain.Common.psm1` | not filed | file issue: the downloader deadlocks in small containers |
-| cargo | `cargo-retry.cmd` retries file-lock errors | `cargo-retry.cmd` | local | keep local |
-| NVIDIA CUDA | the network installer with a component list; stub `nv/target` headers | `host/Install-Cuda.ps1:102-207` | not filed | file issue with NVIDIA: the full installer exits silently in a container. Make the header stubs throw |
-| [dart-lang/dartdoc](https://github.com/dart-lang/dartdoc) | an unpinned global `dartdoc` replaces the SDK's | `modules/WindowsFlutter.Common.psm1:216-232` | fixed upstream | pin it to `DARTDOC_VERSION`, then drop it when the SDK bundles a fixed one |
-| [github/codeql](https://github.com/github/codeql) | SARIF rewritten to apply `paths-ignore` | `modules/WindowsCodeQL.Common.psm1:124-147` | not filed | file issue: traced C++ ignores `paths-ignore` |
-| NSIS, binaryen | a non-browser user agent; explicit wasm features | `host/Install-Nsis.ps1:77`, `modules/WindowsWasmOpt.Common.psm1` | local | keep local |
+<!-- generated:patch-register.windows-host-tools:start -->
+<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
 
-## Verification
+| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [WH13](#wh13) | rust-lang/rustup | a local `file://` dist mirror; `RUSTUP_IO_THREADS=1` | `windows/scripts/host/Install-RustToolchain.ps1::RUSTUP_IO_THREADS`, `windows/scripts/modules/WindowsRustToolchain.Common.psm1` | workaround | rustup's downloader hangs in small containers | wont-file; [rust-lang/rustup#3966](https://github.com/rust-lang/rustup/issues/3966) closed | n/a: `RUSTUP_IO_THREADS` is the intended lever | keep local |
+| [WH14](#host-tools) | rust-lang/cargo | `cargo-retry.cmd` retries file-lock errors | `windows/scripts/cargo-retry.cmd` | workaround | a cargo file-lock error fails the step | wont-file | n/a: local policy, never retires | keep local |
+| [WH15](#wh15) | NVIDIA CUDA | the network installer with a component list; stub `nv/target` headers | `windows/scripts/host/Install-Cuda.ps1::nv/target.h` | workaround | the full installer exits silently in a container | wont-file | n/a: closed source, no public tracker | keep; make the header stubs throw |
+| [WH16](#host-tools) | dart-lang/dartdoc | a pub-activated `dartdoc` replaces the SDK's | `windows/scripts/modules/WindowsFlutter.Common.psm1::Invoke-FlutterApiDocs` | workaround | the SDK's dartdoc 9.0.4 crashes on Flutter apps | fixed-upstream; fixed in dartdoc 9.0.9 | n/a: drops when the Flutter SDK bundles dartdoc 9.0.9 or later | pin it to `DARTDOC_VERSION` |
+| [WH17](#wh17) | github/codeql-action | SARIF rewritten to apply `paths-ignore` | `windows/scripts/modules/WindowsCodeQL.Common.psm1::Get-CodeScanningPathsIgnore` | workaround | traced C++ alerts land in ignored paths | wont-file; [github/codeql-action#3890](https://github.com/github/codeql-action/issues/3890) closed | n/a: CodeQL ignores `paths-ignore` for traced languages on purpose | keep local |
+| [WH18](#host-tools) | NSIS, WebAssembly/binaryen | a non-browser user agent; explicit wasm features | `windows/scripts/host/Install-Nsis.ps1::-UserAgent`, `windows/scripts/modules/WindowsWasmOpt.Common.psm1::Get-WasmOptFeatureFlag` | policy | the NSIS mirror refuses the default agent; wasm-opt guesses features | wont-file | n/a: local policy, never retires | keep local |
 
-The verification pass checked each row below against upstream's current code. [The verdicts](upstreamable-patches.md#verification-verdicts) are defined on the Linux page.
+<!-- generated:patch-register.windows-host-tools:end -->
+
+## Verification of the container host rows
+
+These rows grade the hand-kept table above; the other sections' rows are records.
+
+The verification pass checked each row below against upstream's current code. Verdicts: send (file it), filed, unclear, fixed (upstream has it) and skip (keep local).
 
 | Row | Verdict | Why | Evidence |
 | --- | --- | --- | --- |
@@ -85,14 +108,43 @@ The verification pass checked each row below against upstream's current code. [T
 | [hcsshim](#microsofthcsshim-and-the-windows-container-host): ExportLayer fails below ~25 GB free instead of reporting a full disk | skip | hcsshim only passes HCS's Win32 error through; the misleading message comes from the Windows storage stack, and hcsshim merges almost only internal work. Our free-space check stays. | [`WindowsBuildDriver.Common.psm1:448`](../windows/scripts/modules/WindowsBuildDriver.Common.psm1); no hcsshim issue on `ExportLayer` and disk space |
 | [Stevedore](#microsofthcsshim-and-the-windows-container-host): Stale daemon.json names a runtime it does not ship | fixed | The wrong default runtime is fixed since Stevedore 3.3.1 (#92). The stale `daemon.json` is a Docker Desktop leftover, not a Stevedore bug (#78). | [stevedore#92](https://github.com/slonopotamus/stevedore/issues/92), [stevedore#78](https://github.com/slonopotamus/stevedore/issues/78) |
 | [BuildKit (CNI on Windows)](#microsofthcsshim-and-the-windows-container-host): Windows CNI loader reads only .conf, not .conflist | skip | The cause is ours: BuildKit reads a `.conflist` when the path names one; only the Windows default names the `.conf`. Set `cniConfigPath` in `buildkitd.toml` to the `.conflist` and drop the derived `.conf`. | [`cni.go:46`](https://github.com/moby/buildkit/blob/7c4d1d286f/util/network/cniprovider/cni.go#L46), [`appdefaults_windows.go:17`](https://github.com/moby/buildkit/blob/7c4d1d286f/util/appdefaults/appdefaults_windows.go#L17) |
-| [BuildKit](#mobybuildkit-on-windows): 2 MiB step-log clip, once blamed for hanging heavy steps | skip | BuildKit's 2 MiB log clip only drops bytes and never blocks, so there is no deadlock: a RUN that printed about 10 MiB through `buildctl` on the Windows host finished in 178 s. The limit is documented and set by `BUILDKIT_STEP_LOG_MAX_SIZE` and `_SPEED`. | [`logs.go:22`](https://github.com/moby/buildkit/blob/7c4d1d286f/util/progress/logs/logs.go#L22) |
-| [BuildKit](#mobybuildkit-on-windows): Writes into a populated cache mount are lost | unclear | No BuildKit issue matches, and our symptom (`os error 3` on rename) is unreduced; hcsshim or the bind filter may own it. Reduce it to plain file writes and renames. | [BuildKit issue search](https://github.com/moby/buildkit/issues?q=windows+cache+mount), [`Dockerfile.media-builder:410`](../windows/Dockerfile.media-builder) |
-| [BuildKit](#mobybuildkit-on-windows): Replaced file's name stored lowercase | filed | The same behaviour, `COPY` over an existing file storing the name in lowercase, is moby#42925, open for years. Add our BuildKit case and a short repro there. | [moby#42925](https://github.com/moby/moby/issues/42925) |
-| [BuildKit](#mobybuildkit-on-windows): Bind-mount shapes trigger CreateComputeSystem failures | unclear | No issue matches, and no bind-mount shape is reduced on its own. One minimal Dockerfile per shape on a clean host decides between BuildKit and hcsshim. | [buildkit#5708](https://github.com/moby/buildkit/pull/5708), [`Dockerfile:77`](../windows/Dockerfile) |
-| [MSVC STL](#the-compiler-toolchain): yvals_core.h version gates reject the pinned clang | skip | STL1009 to STL1011 in `<experimental/coroutine>` under Clang are intended, and STL1000 does not fire for clang 23. The fix belongs with the header user that includes the experimental header. | [STL `coroutine:29`](https://github.com/microsoft/STL/blob/7581ffdf33/stl/inc/experimental/coroutine#L29-L37), [`yvals_core.h:906`](https://github.com/microsoft/STL/blob/7581ffdf33/stl/inc/yvals_core.h#L906) |
-| [meson](#the-compiler-toolchain): Ask whether dropping the compiler launcher prefix is intended | send | meson builds `ClangClCCompiler` with an empty launcher list, while MSVC `cl` gets the ccache or sccache prefix. A general bug with no issue, and the fix is small. | [`c.py:471`](https://github.com/mesonbuild/meson/blob/acab4a4d4b/mesonbuild/compilers/c.py#L471), [`detect.py:513`](https://github.com/mesonbuild/meson/blob/acab4a4d4b/mesonbuild/compilers/detect.py#L513) |
-| [vcpkg](#the-compiler-toolchain): clang-cl triplet: rc code-page flag reaches clang-cl | skip | vcpkg hard-codes `CMAKE_RC_FLAGS` for `rc.exe`, and our clang-cl and llvm-rc triplet is unsupported. An override in our own triplet is the intended way. | [vcpkg `windows.cmake:85`](https://github.com/microsoft/vcpkg/blob/e2ed80c4ec/scripts/toolchains/windows.cmake#L85), [vcpkg#51151](https://github.com/microsoft/vcpkg/pull/51151) |
-| [sccache](#mozillasccache): Drain pending uploads before --stop-server | filed | Background writes of the slower levels are lost on stop: issue #2819, with the open PR #2898 that bounds and drains them. | [sccache#2819](https://github.com/mozilla/sccache/issues/2819), [sccache#2898](https://github.com/mozilla/sccache/pull/2898), [`multilevel.rs:567`](https://github.com/mozilla/sccache/blob/14f2903/src/cache/multilevel.rs#L567) |
-| [rustup](#host-tools): Downloader deadlocks in small containers | skip | rustup hangs with few resources are known (#3966, closed as a duplicate of #3125); `RUSTUP_IO_THREADS` is the intended lever, and our `file://` mirror avoids it. | [rustup#3966](https://github.com/rust-lang/rustup/issues/3966), [rustup#3125](https://github.com/rust-lang/rustup/issues/3125) |
-| [NVIDIA CUDA installer](#host-tools): Full installer exits silently in a container | skip | The installer is closed source with no public tracker, Windows containers are unsupported, and our network-installer path is stable. | [`Install-Cuda.ps1:102`](../windows/scripts/host/Install-Cuda.ps1) |
-| [CodeQL](#host-tools): Traced C++ ignores paths-ignore | skip | `paths-ignore` not applying to compiled languages with manual or autobuild mode is intended, as a CodeQL maintainer confirmed (#3890). Filter the SARIF instead. | [codeql-action#3890](https://github.com/github/codeql-action/issues/3890) |
+
+## Evidence
+
+Each entry is what a check of upstream's current code found for one row.
+
+- <a id="wh1"></a>WH1, step logs: BuildKit's 2 MiB log clip only drops bytes and never blocks, so there is no
+  deadlock. A RUN that printed about 10 MiB through `buildctl` on the Windows host finished in 178 s. The limit is
+  documented and set by `BUILDKIT_STEP_LOG_MAX_SIZE` and `_SPEED`.
+  [`logs.go:22`](https://github.com/moby/buildkit/blob/7c4d1d286f/util/progress/logs/logs.go#L22)
+- <a id="wh2"></a>WH2, cache mounts: no BuildKit issue matches, and our symptom (`os error 3` on rename) is
+  unreduced; hcsshim or the bind filter may own it. Reduce it to plain file writes and renames.
+  [BuildKit issue search](https://github.com/moby/buildkit/issues?q=windows+cache+mount),
+  [`Dockerfile.media-builder`](../windows/Dockerfile.media-builder)
+- <a id="wh3"></a>WH3, lowercase names: `COPY` over an existing file storing the name in lowercase is moby#42925,
+  open for years. Add our BuildKit case and a short repro there.
+  [moby#42925](https://github.com/moby/moby/issues/42925)
+- <a id="wh4"></a>WH4, bind-mount shapes: no issue matches, and no shape is reduced on its own. One minimal
+  Dockerfile per shape on a clean host decides between BuildKit and hcsshim.
+  [buildkit#5708](https://github.com/moby/buildkit/pull/5708), [`Dockerfile`](../windows/Dockerfile)
+- <a id="wh8"></a>WH8, meson launcher: meson builds `ClangClCCompiler` with an empty launcher list, while MSVC `cl`
+  gets the ccache or sccache prefix. A general bug with no issue, and the fix is small.
+  [`c.py:471`](https://github.com/mesonbuild/meson/blob/acab4a4d4b/mesonbuild/compilers/c.py#L471),
+  [`detect.py:513`](https://github.com/mesonbuild/meson/blob/acab4a4d4b/mesonbuild/compilers/detect.py#L513)
+- <a id="wh9"></a>WH9, vcpkg: vcpkg hard-codes `CMAKE_RC_FLAGS` for `rc.exe`, and our clang-cl and llvm-rc triplet
+  is unsupported. An override in our own triplet is the intended way.
+  [vcpkg `windows.cmake:85`](https://github.com/microsoft/vcpkg/blob/e2ed80c4ec/scripts/toolchains/windows.cmake#L85),
+  [vcpkg#51151](https://github.com/microsoft/vcpkg/pull/51151)
+- <a id="wh10"></a>WH10, upload drain: background writes of the slower levels are lost on stop. That is issue
+  #2819, with the open PR #2898 that bounds and drains them.
+  [sccache#2819](https://github.com/mozilla/sccache/issues/2819), [sccache#2898](https://github.com/mozilla/sccache/pull/2898),
+  [`multilevel.rs:567`](https://github.com/mozilla/sccache/blob/14f2903/src/cache/multilevel.rs#L567)
+- <a id="wh13"></a>WH13, rustup: rustup hangs with few resources are known (#3966, closed as a duplicate of
+  #3125). `RUSTUP_IO_THREADS` is the intended lever, and our `file://` mirror avoids it.
+  [rustup#3966](https://github.com/rust-lang/rustup/issues/3966), [rustup#3125](https://github.com/rust-lang/rustup/issues/3125)
+- <a id="wh15"></a>WH15, CUDA installer: the installer is closed source with no public tracker, Windows containers
+  are unsupported, and our network-installer path is stable.
+  [`Install-Cuda.ps1`](../windows/scripts/host/Install-Cuda.ps1)
+- <a id="wh17"></a>WH17, CodeQL: `paths-ignore` not applying to compiled languages in manual or autobuild mode is
+  intended, as a CodeQL maintainer confirmed in #3890. Filter the SARIF instead.
+  [codeql-action#3890](https://github.com/github/codeql-action/issues/3890)

@@ -1,0 +1,421 @@
+[
+ {
+  "id": "WH1",
+  "group": "windows-buildkit",
+  "lane": "windows",
+  "repo": "moby/buildkit",
+  "change": "unlimited step logs, capped history, an explicit GC policy",
+  "paths": [
+   "windows/scripts/host/Install-NewHost.ps1::BUILDKIT_STEP_LOG_MAX_SIZE=-1",
+   "windows/scripts/host/Set-BuildkitdGcpolicy.ps1",
+   "windows/buildkitd.toml"
+  ],
+  "class": "policy",
+  "importance": "heavy steps' logs clip at 2 MiB; the cache grows unbounded",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: documented BuildKit settings, not a defect",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-host.md#wh1"
+  ]
+ },
+ {
+  "id": "WH2",
+  "group": "windows-buildkit",
+  "lane": "windows",
+  "repo": "moby/buildkit",
+  "change": "caches kept container-local: writes into a populated cache mount are lost",
+  "paths": [
+   "windows/Dockerfile::os error 3",
+   "windows/Dockerfile.media-builder",
+   "windows/Dockerfile.cache-mount-clean"
+  ],
+  "class": "workaround",
+  "importance": "cache writes vanish with `os error 3` on rename",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "BuildKit, hcsshim or the bind filter"
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "reduce to plain file writes and renames, then file",
+  "evidence": [
+   "docs/upstream-windows-host.md#wh2"
+  ]
+ },
+ {
+  "id": "WH3",
+  "group": "windows-buildkit",
+  "lane": "windows",
+  "repo": "moby/moby",
+  "change": "site-packages merged in one RUN from bind mounts",
+  "paths": [
+   "windows/Dockerfile.media-merge-builder::Merge-SitePackageTree"
+  ],
+  "class": "workaround",
+  "importance": "a `COPY` over a lower layer's file stores its name lowercase",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "moby/moby#42925",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "add our BuildKit case and a repro to moby#42925",
+  "evidence": [
+   "docs/upstream-windows-host.md#wh3"
+  ]
+ },
+ {
+  "id": "WH4",
+  "group": "windows-buildkit",
+  "lane": "windows",
+  "repo": "moby/buildkit",
+  "change": "bind-mount shapes that avoid `CreateComputeSystem` failures",
+  "paths": [
+   "windows/Dockerfile::No WORKDIR/VOLUME",
+   "windows/Dockerfile.toolchain-builder",
+   "windows/Dockerfile.media-merge-builder"
+  ],
+  "class": "workaround",
+  "importance": "steps fail at `hcs::CreateComputeSystem`",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "one minimal Dockerfile per shape on a clean host, then file",
+  "evidence": [
+   "docs/upstream-windows-host.md#wh4"
+  ]
+ },
+ {
+  "id": "WH5",
+  "group": "windows-buildkit",
+  "lane": "windows",
+  "repo": "moby/buildkit",
+  "change": "retries on `failed to mount {windows-layer}`",
+  "paths": [
+   "windows/scripts/modules/WindowsBuildDriver.Common.psm1::failed to mount \\{windows-layer"
+  ],
+  "class": "workaround",
+  "importance": "a transient layer-mount failure fails the chain",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-host.md#mobybuildkit-on-windows"
+  ]
+ },
+ {
+  "id": "WH6",
+  "group": "windows-toolchain",
+  "lane": "windows",
+  "repo": "VS Build Tools",
+  "change": "ClangCL `LLVMInstallDir` forced; host CRT DLLs replaced on arm64",
+  "paths": [
+   "windows/scripts/modules/WindowsSourceBuild.Common.psm1::LLVMInstallDir",
+   "windows/scripts/modules/WindowsSourceBuild.Common.psm1::Copy-CpythonTargetCrt"
+  ],
+  "class": "workaround",
+  "importance": "MSBuild picks VS's bundled clang; arm64 stages the wrong CRT",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-host.md#the-compiler-toolchain"
+  ]
+ },
+ {
+  "id": "WH7",
+  "group": "windows-toolchain",
+  "lane": "windows",
+  "repo": "pypa/setuptools",
+  "change": "clang-cl, lld-link and llvm-lib staged as `cl.exe`, `link.exe`, `lib.exe`",
+  "paths": [
+   "windows/scripts/modules/WindowsSdistCompiler.Common.psm1",
+   "windows/scripts/modules/WindowsSccacheShim.Build.psm1::New-LlvmLinkerShim"
+  ],
+  "class": "workaround",
+  "importance": "sdists compile with VS's cl.exe",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-host.md#the-compiler-toolchain"
+  ]
+ },
+ {
+  "id": "WH8",
+  "group": "windows-toolchain",
+  "lane": "windows",
+  "repo": "mesonbuild/meson",
+  "change": "a forwarding `clang-cl.exe` that runs sccache",
+  "paths": [
+   "windows/scripts/modules/WindowsSccacheShim.Build.psm1::New-SccacheCompilerShim"
+  ],
+  "class": "optimisation",
+  "importance": "nothing breaks; meson's clang-cl compiles miss the cache",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "file issue: `ClangClCCompiler` gets no launcher list",
+  "evidence": [
+   "docs/upstream-windows-host.md#wh8"
+  ]
+ },
+ {
+  "id": "WH9",
+  "group": "windows-toolchain",
+  "lane": "windows",
+  "repo": "microsoft/vcpkg",
+  "change": "a clang-cl triplet with `CMAKE_RC_FLAGS=/DWIN32`",
+  "paths": [
+   "windows/scripts/host/Install-Vcpkg.ps1::-DCMAKE_RC_FLAGS=/DWIN32"
+  ],
+  "class": "workaround",
+  "importance": "the rc code-page flag reaches clang-cl and fails",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: an override in our own triplet is vcpkg's intended way",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-host.md#wh9"
+  ]
+ },
+ {
+  "id": "WH10",
+  "group": "windows-sccache",
+  "lane": "windows",
+  "repo": "mozilla/sccache",
+  "change": "wait for uploads to drain before `--stop-server`",
+  "paths": [
+   "windows/scripts/modules/WindowsSourceBuild.Common.psm1::Wait-SccacheUploadDrain"
+  ],
+  "class": "workaround",
+  "importance": "a stopping server drops pending uploads to the slower levels",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "mozilla/sccache#2819",
+     "upstream": "open"
+    },
+    {
+     "ref": "mozilla/sccache#2898",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "SCCACHE_WINDOWS_VERSION at the first release with #2898",
+  "next": "follow #2898",
+  "evidence": [
+   "docs/upstream-windows-host.md#wh10"
+  ]
+ },
+ {
+  "id": "WH11",
+  "group": "windows-sccache",
+  "lane": "windows",
+  "repo": "mozilla/sccache",
+  "change": "failed S3 writes re-uploaded from the log",
+  "paths": [
+   "windows/scripts/modules/WindowsSourceBuild.Common.psm1::Invoke-SccacheS3Reupload"
+  ],
+  "class": "workaround",
+  "importance": "failed writes are only counted, so the shared level misses objects",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "file issue: failed background writes are only counted",
+  "evidence": [
+   "docs/upstream-windows-host.md#mozillasccache"
+  ]
+ },
+ {
+  "id": "WH12",
+  "group": "windows-sccache",
+  "lane": "windows",
+  "repo": "mozilla/sccache",
+  "change": "a stall watchdog",
+  "paths": [
+   "windows/scripts/modules/WindowsSourceBuild.Common.psm1::Start-SccacheStallGuard"
+  ],
+  "class": "workaround",
+  "importance": "a hung server stalls a chain with no timeout",
+  "status": {
+   "state": "wont-file",
+   "refs": [
+    {
+     "ref": "mozilla/sccache#2808",
+     "upstream": "closed"
+    }
+   ]
+  },
+  "retired_by": "n/a: no sccache defect; #2808 was a broken cache mount",
+  "next": "keep; drop after a chain survives a broken local tier",
+  "evidence": [
+   "docs/upstream-windows-host.md#mozillasccache"
+  ]
+ },
+ {
+  "id": "WH13",
+  "group": "windows-host-tools",
+  "lane": "windows",
+  "repo": "rust-lang/rustup",
+  "change": "a local `file://` dist mirror; `RUSTUP_IO_THREADS=1`",
+  "paths": [
+   "windows/scripts/host/Install-RustToolchain.ps1::RUSTUP_IO_THREADS",
+   "windows/scripts/modules/WindowsRustToolchain.Common.psm1"
+  ],
+  "class": "workaround",
+  "importance": "rustup's downloader hangs in small containers",
+  "status": {
+   "state": "wont-file",
+   "refs": [
+    {
+     "ref": "rust-lang/rustup#3966",
+     "upstream": "closed"
+    }
+   ]
+  },
+  "retired_by": "n/a: `RUSTUP_IO_THREADS` is the intended lever",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-host.md#wh13"
+  ]
+ },
+ {
+  "id": "WH14",
+  "group": "windows-host-tools",
+  "lane": "windows",
+  "repo": "rust-lang/cargo",
+  "change": "`cargo-retry.cmd` retries file-lock errors",
+  "paths": [
+   "windows/scripts/cargo-retry.cmd"
+  ],
+  "class": "workaround",
+  "importance": "a cargo file-lock error fails the step",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-host.md#host-tools"
+  ]
+ },
+ {
+  "id": "WH15",
+  "group": "windows-host-tools",
+  "lane": "windows",
+  "repo": "NVIDIA CUDA",
+  "change": "the network installer with a component list; stub `nv/target` headers",
+  "paths": [
+   "windows/scripts/host/Install-Cuda.ps1::nv/target.h"
+  ],
+  "class": "workaround",
+  "importance": "the full installer exits silently in a container",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: closed source, no public tracker",
+  "next": "keep; make the header stubs throw",
+  "evidence": [
+   "docs/upstream-windows-host.md#wh15"
+  ]
+ },
+ {
+  "id": "WH16",
+  "group": "windows-host-tools",
+  "lane": "windows",
+  "repo": "dart-lang/dartdoc",
+  "change": "a pub-activated `dartdoc` replaces the SDK's",
+  "paths": [
+   "windows/scripts/modules/WindowsFlutter.Common.psm1::Invoke-FlutterApiDocs"
+  ],
+  "class": "workaround",
+  "importance": "the SDK's dartdoc 9.0.4 crashes on Flutter apps",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [],
+   "note": "fixed in dartdoc 9.0.9"
+  },
+  "retired_by": "n/a: drops when the Flutter SDK bundles dartdoc 9.0.9 or later",
+  "next": "pin it to `DARTDOC_VERSION`",
+  "evidence": [
+   "docs/upstream-windows-host.md#host-tools"
+  ]
+ },
+ {
+  "id": "WH17",
+  "group": "windows-host-tools",
+  "lane": "windows",
+  "repo": "github/codeql-action",
+  "change": "SARIF rewritten to apply `paths-ignore`",
+  "paths": [
+   "windows/scripts/modules/WindowsCodeQL.Common.psm1::Get-CodeScanningPathsIgnore"
+  ],
+  "class": "workaround",
+  "importance": "traced C++ alerts land in ignored paths",
+  "status": {
+   "state": "wont-file",
+   "refs": [
+    {
+     "ref": "github/codeql-action#3890",
+     "upstream": "closed"
+    }
+   ]
+  },
+  "retired_by": "n/a: CodeQL ignores `paths-ignore` for traced languages on purpose",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-host.md#wh17"
+  ]
+ },
+ {
+  "id": "WH18",
+  "group": "windows-host-tools",
+  "lane": "windows",
+  "repo": "NSIS, WebAssembly/binaryen",
+  "change": "a non-browser user agent; explicit wasm features",
+  "paths": [
+   "windows/scripts/host/Install-Nsis.ps1::-UserAgent",
+   "windows/scripts/modules/WindowsWasmOpt.Common.psm1::Get-WasmOptFeatureFlag"
+  ],
+  "class": "policy",
+  "importance": "the NSIS mirror refuses the default agent; wasm-opt guesses features",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local policy, never retires",
+  "next": "keep local",
+  "evidence": [
+   "docs/upstream-windows-host.md#host-tools"
+  ]
+ }
+]

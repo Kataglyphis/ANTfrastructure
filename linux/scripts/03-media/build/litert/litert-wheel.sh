@@ -49,7 +49,7 @@ _litert_wheel_prepare_env() {
         /opt/scripts/patches/litert/001-env-var-overrides.patch \
         "${pip_pkg_dir}" \
         "LiteRT build_pip_package_with_cmake.sh env var overrides"
-    # Upstream's CMake header list lost pybind11_lib.h, which its Bazel shim still fetches; see docs/upstream-patches-media.md § 13.
+    # Upstream's CMake header list lost pybind11_lib.h, which its Bazel shim still fetches; see docs/upstream-patches-ml.md § 126.
     bash /opt/scripts/core/apply-patch.sh \
         /opt/scripts/patches/litert/002-tensorflow-headers-pybind11-lib.patch \
         "${LITERT_SRC}" \
