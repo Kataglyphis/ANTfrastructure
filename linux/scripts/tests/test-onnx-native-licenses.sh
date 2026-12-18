@@ -21,6 +21,10 @@ ensure_onnxruntime_symlink() { printf 'symlink <%s>\n' "$1" >> "$calls"; }
 symlink_output_libraries_into_usr_local() { printf 'publish <%s>\n' "$1" >> "$calls"; }
 # CON191's DNNL staging; test-onnx-dnnl-runtime.sh tests it, here only its call.
 stage_onnx_dnnl_runtime() { printf 'dnnl <%s>\n' "$3" >> "$calls"; }
+# The run path steps; test-onnx-dnnl-runtime.sh tests them, here their order before licences and publishing.
+onnx_dnnl_prefix() { printf '%s/%s/dnnl/install\n' "$1" "$2"; }
+onnx_final_run_paths() { printf 'runpath <%s> <%s>\n' "$1" "$2" >> "$calls"; }
+assert_onnx_final_run_paths() { printf 'assert <%s> <%s>\n' "$1" "$2" >> "$calls"; }
 
 for variant in cpu amd nvidia; do
   t_case "$variant preserves both source files byte-for-byte"
@@ -32,6 +36,9 @@ for variant in cpu amd nvidia; do
   t_assert_contains "$(cat "$calls")" "symlink <${output}>"
   t_assert_contains "$(cat "$calls")" "publish <${output}>"
   t_assert_contains "$(cat "$calls")" "dnnl <${output}>"
+  t_assert_eq "dnnl runpath assert publish" "$(grep -o -e '^dnnl' -e '^runpath' -e '^assert' -e '^publish' "$calls" | tr '\n' ' ' | sed 's/ $//')" "the run path is final before anything is published"
+  t_assert_contains "$(cat "$calls")" "runpath <${work}/build/Release/dnnl/install> <${output}/lib>"
+  t_assert_contains "$(cat "$calls")" "assert <${work}/build> <${output}/lib>"
 done
 
 t_case 'rebuilding replaces stale notices with the current checkout text'

@@ -36,40 +36,75 @@ _onnx_dnnl_copy() {
 # _onnx_run_path <ELF>: "RUNPATH <entries>" or "RPATH <entries>"; nothing for a file without one or that is no ELF.
 _onnx_run_path() { LC_ALL=C readelf -dW "$1" 2>/dev/null | sed -n 's/^.*(\(RUNPATH\|RPATH\)).*: \[\(.*\)\]$/\1 \2/p'; }
 
-# _onnx_dnnl_origin_entries <prefix> <entries>: the entries with the build tree's oneDNN lib dir as $ORIGIN, empty and repeated ones dropped; status 1 when none named it.
-_onnx_dnnl_origin_entries() {
-  local entry out="" rest="$2:" hit=1
-  while [ -n "${rest}" ]; do
-    entry="${rest%%:*}" rest="${rest#*:}"
-    case "${entry}" in "$1/lib" | "$1/lib64") entry="\$ORIGIN" hit=0 ;; "") continue ;; esac
-    case ":${out}:" in *":${entry}:"*) continue ;; esac
-    out="${out:+${out}:}${entry}"
+# _onnx_final_entries <prefix> <entries>: the entries with the build tree's oneDNN lib dir as $ORIGIN, empty and repeated ones dropped.
+_onnx_final_entries() {
+  local entry kept=":"
+  local -a parts=()
+  IFS=: read -r -a parts <<< "$2"
+  for entry in ${parts[@]+"${parts[@]}"}; do
+    [ "${entry}" != "$1/lib" ] && [ "${entry}" != "$1/lib64" ] || entry="\$ORIGIN"
+    [ -n "${entry}" ] || continue
+    [[ "${kept}" == *":${entry}:"* ]] || kept+="${entry}:"
   done
-  printf '%s\n' "${out}"
-  return "${hit}"
+  kept="${kept#:}"
+  printf '%s\n' "${kept%:}"
 }
 
-# onnx_dnnl_origin_run_paths <prefix> <dir>: an ELF in <dir> that searches the build tree for libdnnl.so.3 searches $ORIGIN, where it is staged.
-onnx_dnnl_origin_run_paths() {
-  local so tag have want got
-  while IFS= read -r so; do
-    read -r tag have < <(_onnx_run_path "${so}") || continue
-    want="$(_onnx_dnnl_origin_entries "$1" "${have}")" || continue
-    if [ "${tag}" = RPATH ]; then patchelf --force-rpath --set-rpath "${want}" "${so}" || return $?
-    else patchelf --set-rpath "${want}" "${so}" || return $?; fi
-    got="$(_onnx_run_path "${so}")"
-    [ "${got}" = "${tag} ${want}" ] || { printf "ERROR: %s: run path reads '%s' after patchelf, not '%s %s'\n" "${so}" "${got}" "${tag}" "${want}" >&2; return 1; }
-    info "ONNX Runtime: ${so##*/} searches \$ORIGIN for libdnnl.so.3, not ${1}/lib"
-  done < <(find "$2" -maxdepth 1 -type f -name '*.so*' | LC_ALL=C sort)
+# _onnx_set_run_path <ELF> <tag> <entries>: patchelf writes the entries under the same tag, or drops a run path left empty, and the read-back must match.
+_onnx_set_run_path() {
+  local -a op=(--set-rpath "$3")
+  [ -n "$3" ] || op=(--remove-rpath)
+  [ "$2" != RPATH ] || op=(--force-rpath "${op[@]}")
+  patchelf "${op[@]}" "$1" || return $?
+  if [ "$(_onnx_run_path "$1")" != "${3:+$2 $3}" ]; then
+    printf "ERROR: %s: run path reads '%s' after patchelf, not '%s'\n" "$1" "$(_onnx_run_path "$1")" "${3:+$2 $3}" >&2
+    return 1
+  fi
 }
+
+# _onnx_each_run_path <dir> <action> [args]: <action> [args] <ELF> <tag> <entries> for each ELF in <dir> with a run path; the first failure stops the walk.
+_onnx_each_run_path() {
+  local dir="$1" so row
+  shift
+  command -v readelf >/dev/null 2>&1 || { printf 'ERROR: readelf is required to read the ORT run paths in %s\n' "${dir}" >&2; return 1; }
+  while IFS= read -r so; do
+    row="$(_onnx_run_path "${so}")"
+    [ -n "${row}" ] || continue
+    [[ "${row}" != *$'\n'* ]] || { printf 'ERROR: %s has more than one run path row\n' "${so}" >&2; return 1; }
+    # Split by expansion, not read: the ORT build's common.sh sets IFS to newline and tab.
+    "$@" "${so}" "${row%% *}" "${row#* }" || return $?
+  done < <(find "${dir}" -maxdepth 1 -type f -name '*.so*' | LC_ALL=C sort)
+}
+
+# _onnx_finalize_one <prefix> <ELF> <tag> <entries>: one library rewritten to its final entries, when they differ.
+_onnx_finalize_one() {
+  local want
+  want="$(_onnx_final_entries "$1" "$4")"
+  [ "${want}" != "$4" ] || return 0
+  _onnx_set_run_path "$2" "$3" "${want}" || return $?
+  info "ONNX Runtime: ${2##*/} run path '$4' -> '${want}'"
+}
+
+# onnx_final_run_paths <prefix> <dir>: each ELF in <dir> gets its shipped run path before anything hashes it. See docs/ort-run-paths.md#the-core-leaves-the-build-with-its-final-run-path
+onnx_final_run_paths() { _onnx_each_run_path "$2" _onnx_finalize_one "$1"; }
+
+# _onnx_refuse_unfinal <build root> <ELF> <tag> <entries>: status 1 and the reason when the entries keep an empty one or the build root.
+_onnx_refuse_unfinal() {
+  case ":$4:" in
+    *::*) printf "ERROR: %s: run path '%s' has an empty entry\n" "$2" "$4" >&2; return 1 ;;
+    *":$1:"* | *":$1/"*) printf "ERROR: %s: run path '%s' names the build tree %s\n" "$2" "$4" "$1" >&2; return 1 ;;
+  esac
+}
+
+# assert_onnx_final_run_paths <build root> <dir>: refuse an ELF in <dir> whose run path keeps an empty entry or a directory under the build root.
+assert_onnx_final_run_paths() { _onnx_each_run_path "$2" _onnx_refuse_unfinal "$1"; }
 
 # stage_onnx_dnnl_runtime <build_dir> <config> <output_dir>: an output tree with the DNNL EP gets libdnnl.so.3 and licenses/oneDNN.
 stage_onnx_dnnl_runtime() {
   [ -e "$3/lib/libonnxruntime_providers_dnnl.so" ] || return 0
   local prefix
   prefix="$(onnx_dnnl_prefix "$1" "$2")"
-  _onnx_dnnl_copy "${prefix}" "$3/lib" "$3/licenses/oneDNN" || return $?
-  onnx_dnnl_origin_run_paths "${prefix}" "$3/lib"
+  _onnx_dnnl_copy "${prefix}" "$3/lib" "$3/licenses/oneDNN"
 }
 
 # _onnx_wheel_lacks_dnnl <python> <wheel>: true when the wheel holds the DNNL EP but not the libdnnl.so.3 it links.
@@ -79,10 +114,11 @@ names = set(zipfile.ZipFile(sys.argv[1]).namelist())
 sys.exit(0 if "onnxruntime/capi/libonnxruntime_providers_dnnl.so" in names and "onnxruntime/capi/libdnnl.so.3" not in names else 1)' "$2"
 }
 
-# _onnx_dnnl_fill_wheel_tree <prefix> <unpacked wheel>: capi/ gets libdnnl.so.3 and $ORIGIN run paths, licenses/ oneDNN's texts.
+# _onnx_dnnl_fill_wheel_tree <prefix> <unpacked wheel>: capi/ gets libdnnl.so.3 and its final run paths, licenses/ oneDNN's texts.
 _onnx_dnnl_fill_wheel_tree() {
   _onnx_dnnl_copy "$1" "$2/onnxruntime/capi" "$2/onnxruntime/licenses/oneDNN" || return $?
-  onnx_dnnl_origin_run_paths "$1" "$2/onnxruntime/capi"
+  onnx_final_run_paths "$1" "$2/onnxruntime/capi" || return $?
+  assert_onnx_final_run_paths "$1" "$2/onnxruntime/capi"
 }
 
 # _onnx_dnnl_repack_wheel <prefix> <wheel> <python>: one wheel unpacked, given libdnnl.so.3, the texts and $ORIGIN run paths, and packed under its own name.

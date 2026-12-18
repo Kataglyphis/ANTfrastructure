@@ -1,0 +1,18 @@
+[
+ {
+  "id": "ort-chain.run-path-pass-rewrites-proven-core",
+  "target": "linux/scripts/06-packaging/normalize-ort-run-paths.sh",
+  "find": "    if ort_run_path_proven \"${file}\" && ort_run_path_has_empty \"${file}\"; then",
+  "replace": "    if false; then",
+  "test": "bash linux/scripts/tests/test-ort-run-path-normalize.sh",
+  "why": "the packaging pass must refuse, not rewrite, a chain core whose proof and stamps name its bytes"
+ },
+ {
+  "id": "ort-chain.run-path-pass-core-sibling-unproven",
+  "target": "linux/scripts/06-packaging/normalize-ort-run-paths.sh",
+  "find": "find \"${1%/*}\" -maxdepth 1 -name",
+  "replace": "find \"$1\" -maxdepth 0 -name",
+  "test": "bash linux/scripts/tests/test-ort-run-path-normalize.sh",
+  "why": "a library beside the chain core is in the core's provenance manifest, so it is proven too"
+ }
+]

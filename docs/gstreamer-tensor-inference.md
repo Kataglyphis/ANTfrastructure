@@ -34,7 +34,7 @@ This page assesses the GStreamer tensor-inference elements in the Linux images: 
 
 ## Licences
 
-- LiteRT (TensorFlow Lite) is listed at v2.3.0 under Apache 2.0 in [third-party-licenses.md](third-party-licenses.md).
+- LiteRT (TensorFlow Lite) is listed at `LITERT_VERSION` under Apache 2.0 in [third-party-licenses.md](third-party-licenses.md).
 - The GStreamer original source texts are retained under the GStreamer prefix ([third-party-licenses.md](third-party-licenses.md#gstreamer-original-source-texts)).
 
 ## Options

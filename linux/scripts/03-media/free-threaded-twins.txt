@@ -11,7 +11,7 @@ iree-base-compiler|twin|IREE_VERSION=v3.14.0|third_party/llvm-project a7dcddcd, 
 apache-tvm|none|TVM_REF=v0.27.0|pyproject.toml: wheel.py-api = "py3", no CPython extension, so its one py3 wheel installs on X.Yt
 torchvision|none|TORCHVISION_VERSION=v0.29.2|setup.py: bdist_wheel tags py3-none and both extensions build with py_limited_api=True, one wheel for every CPython, free-threaded included
 onnxruntime-genai|gil|ONNXRUNTIME_GENAI_VERSION=v0.19.0|pybind11 2.13.6 and no py::mod_gil_not_used()
-ai-edge-litert|gil|LITERT_VERSION=v2.3.0|none of the wheel's 13 PYBIND11_MODULEs passes py::mod_gil_not_used(); only _pywrap_converter_api does, and the wheel does not ship it
+ai-edge-litert|gil|LITERT_VERSION=v2.5.0|none of the wheel's PYBIND11_MODULEs passes py::mod_gil_not_used(); only _pywrap_converter_api does, and the wheel does not ship it
 hailort|gil|HAILORT_VERSION=5.5.0|pyhailort's module declares no free-threading support
 libcamera|gil|LIBCAMERA_VERSION=v0.8.0|pycamera declares no free-threading support, and it ships in the tree, not as a wheel
 opencv|gil|OPENCV_VERSION=5.1.0|cv2 declares no free-threading support, and it ships in the tree, not as a wheel

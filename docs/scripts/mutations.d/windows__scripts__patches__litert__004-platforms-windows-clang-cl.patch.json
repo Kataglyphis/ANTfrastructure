@@ -1,0 +1,10 @@
+[
+ {
+  "id": "lib.litert-wheel-platform-without-clang-cl",
+  "target": "windows/scripts/patches/litert/004-platforms-windows-clang-cl.patch",
+  "find": "+        \"@bazel_tools//tools/cpp:clang-cl\",\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.LitertWheelPlatform.Tests.ps1 -ResultFile logs/code-quality/litert-wheel-platform.json",
+  "why": "without the clang-cl constraint @local_config_cc resolves its MSVC toolchain, and the wheel's compiler gate fails after the build"
+ }
+]

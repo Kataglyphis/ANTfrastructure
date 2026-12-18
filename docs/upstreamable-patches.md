@@ -115,8 +115,8 @@ The project pages' Verification tables use these verdicts.
 | 76 | Arm NN, ACL | `-Wno-array-bounds`, `Werror=0` | build scripts | unchecked | B | capture |
 | 13 | LiteRT | pip script assumes in-tree TensorFlow | `001` | open | B | file the issue |
 | 77 | LiteRT | C API expects `tensorflow/lite` | symlink | open | B | fold into 13 |
-| 78 | LiteRT | Samsung vendor code | stubbed | gated in v2.5.0 | ✔ | use the switch after v2.5.0 |
-| 79 | LiteRT | vendor SDK downloads have no hash | branched off | open | B | issue; re-derive at v2.5.0 |
+| 78 | LiteRT | Samsung vendor code | switched off | gated in v2.5.0 | ✔ | reduce the GCC ICE |
+| 79 | LiteRT | vendor SDK downloads have no hash | switched off | open | B | file the issue |
 | 80 | LiteRT | sentencepiece v0.2.0 lacks `<cstdint>` | examples pruned | open | A | PR bumping sentencepiece |
 | 81 | LiteRT | pywrap module named after TensorFlow | wheel rename | open | B | low-odds issue |
 | 82 | LiteRT | C API copy, policy minimum, clang waiver | build scripts | unchecked | B | capture |

@@ -8,17 +8,9 @@
   "why": "an output tree with the DNNL EP must get the libdnnl.so.3 it links"
  },
  {
-  "id": "ort-chain.dnnl-installed-run-path-kept",
-  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
-  "find": "  onnx_dnnl_origin_run_paths \"${prefix}\" \"$3/lib\"\n",
-  "replace": "  :\n",
-  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
-  "why": "an installed ORT library must not keep the build tree's oneDNN dir on its RUNPATH"
- },
- {
   "id": "ort-chain.dnnl-wheel-run-path-kept",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
-  "find": "  onnx_dnnl_origin_run_paths \"$1\" \"$2/onnxruntime/capi\"\n",
+  "find": "  onnx_final_run_paths \"$1\" \"$2/onnxruntime/capi\" || return $?\n",
   "replace": "  :\n",
   "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
   "why": "the DNNL wheel's libraries must search $ORIGIN, never the build tree a bundle refuses"
@@ -26,8 +18,8 @@
  {
   "id": "ort-chain.dnnl-run-path-not-origin",
   "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
-  "find": "entry=\"\\$ORIGIN\" hit=0",
-  "replace": "entry=\"$1/lib\" hit=0",
+  "find": "|| entry=\"\\$ORIGIN\"",
+  "replace": "|| entry=\"$1/lib\"",
   "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
   "why": "the build tree's oneDNN entry must become $ORIGIN, where libdnnl.so.3 is staged"
  },
@@ -54,5 +46,37 @@
   "replace": "sys.exit(1 if \"onnxruntime/capi/libonnxruntime_providers_dnnl.so\" in names",
   "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
   "why": "a DNNL wheel without libdnnl.so.3 must be repacked with it"
+ },
+ {
+  "id": "ort-chain.run-path-split-by-ifs",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "    \"$@\" \"${so}\" \"${row%% *}\" \"${row#* }\" || return $?",
+  "replace": "    read -r tag have <<< \"${row}\"; \"$@\" \"${so}\" \"${tag}\" \"${have}\" || return $?",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the ORT build's common.sh sets IFS to newline and tab, so a read split leaves the core's build-tree oneDNN entry and its empty entry in place"
+ },
+ {
+  "id": "ort-chain.run-path-empty-entry-kept",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "    [ -n \"${entry}\" ] || continue\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "an empty run path entry makes ld.so search the working directory, and the media build must drop it before the core is proved"
+ },
+ {
+  "id": "ort-chain.run-path-assert-empty-blind",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "    *::*) printf",
+  "replace": "    *::::*) printf",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the install tail must refuse a library that still carries an empty run path entry"
+ },
+ {
+  "id": "ort-chain.run-path-assert-build-tree-blind",
+  "target": "linux/scripts/03-media/build/onnxruntime/build/lib/dnnl-runtime.sh",
+  "find": "    *\":$1:\"* | *\":$1/\"*) printf",
+  "replace": "    *\":$1:\"*) printf",
+  "test": "bash linux/scripts/tests/test-onnx-dnnl-runtime.sh",
+  "why": "the install tail must refuse a library whose run path names a directory under the build tree"
  }
 ]
