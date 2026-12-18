@@ -1143,14 +1143,15 @@
   "class": "required",
   "importance": "clang-cl rejects the implicit conversion through `EncodableValue`'s explicit constructor, which MSVC accepts",
   "status": {
-   "state": "not-filed",
+   "state": "draft-ready",
    "refs": [],
-   "note": "kept local; the owner files nothing upstream"
+   "note": "main still has it; the PR waits for the owner"
   },
   "retired_by": "n/a: flet-client.pubspec.lock pins the plugin, and a moved pin fails Invoke-FletPluginPatch",
-  "next": "none unless the owner asks",
+  "next": "file when the owner says so",
   "evidence": [
-   "docs/upstream-windows-native.md#wn51"
+   "docs/upstream-windows-native.md#wn51",
+   "windows/upstream/battery-plus-clangcl-status-event/PR.md"
   ]
  },
  {
@@ -1165,14 +1166,15 @@
   "class": "required",
   "importance": "clang-cl finds no `Success` or `Error` overload for the implicit conversions MSVC accepts",
   "status": {
-   "state": "not-filed",
+   "state": "draft-ready",
    "refs": [],
-   "note": "kept local; the owner files nothing upstream"
+   "note": "main still has it; the PR waits for the owner"
   },
   "retired_by": "n/a: flet-client.pubspec.lock pins the plugin, and a moved pin fails Invoke-FletPluginPatch",
-  "next": "none unless the owner asks",
+  "next": "file when the owner says so",
   "evidence": [
-   "docs/upstream-windows-native.md#wn51"
+   "docs/upstream-windows-native.md#wn51",
+   "windows/upstream/connectivity-plus-clangcl-encodable-value/PR.md"
   ]
  },
  {
@@ -1187,14 +1189,15 @@
   "class": "required",
   "importance": "clang-cl does not look up a dependent base's injected name unqualified",
   "status": {
-   "state": "not-filed",
+   "state": "draft-ready",
    "refs": [],
-   "note": "kept local; the owner files nothing upstream"
+   "note": "main still has it; the PR waits for the owner"
   },
   "retired_by": "n/a: flet-client.pubspec.lock pins the plugin, and a moved pin fails Invoke-FletPluginPatch",
-  "next": "none unless the owner asks",
+  "next": "file when the owner says so",
   "evidence": [
-   "docs/upstream-windows-native.md#wn51"
+   "docs/upstream-windows-native.md#wn51",
+   "windows/upstream/share-plus-clangcl-winrt-names/PR.md"
   ]
  }
 ]

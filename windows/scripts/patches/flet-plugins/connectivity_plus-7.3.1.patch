@@ -1,5 +1,5 @@
 diff --git a/windows/connectivity_plus_plugin.cpp b/windows/connectivity_plus_plugin.cpp
-index 76b7a26..764c448 100644
+index 76b7a26..45077c2 100644
 --- a/windows/connectivity_plus_plugin.cpp
 +++ b/windows/connectivity_plus_plugin.cpp
 @@ -152,7 +152,8 @@ void ConnectivityPlusWindowsPlugin::HandleMethodCall(
@@ -7,8 +7,8 @@ index 76b7a26..764c448 100644
      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
    if (method_call.method_name().compare("check") == 0) {
 -    result->Success(EncodeConnectivityTypes(manager->GetConnectivityTypes()));
-+    result->Success(
-+        flutter::EncodableValue(EncodeConnectivityTypes(manager->GetConnectivityTypes())));
++    result->Success(flutter::EncodableValue(
++        EncodeConnectivityTypes(manager->GetConnectivityTypes())));
    } else {
      result->NotImplemented();
    }
@@ -17,8 +17,8 @@ index 76b7a26..764c448 100644
  
  void ConnectivityStreamHandler::AddConnectivityEvent() {
 -  sink->Success(EncodeConnectivityTypes(manager->GetConnectivityTypes()));
-+  sink->Success(
-+      flutter::EncodableValue(EncodeConnectivityTypes(manager->GetConnectivityTypes())));
++  sink->Success(flutter::EncodableValue(
++      EncodeConnectivityTypes(manager->GetConnectivityTypes())));
  }
  
  bool ConnectivityStreamHandler::TryStartListen() {

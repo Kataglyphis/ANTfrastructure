@@ -1,0 +1,30 @@
+From 7368c895f4fc60a91abc2dd6a083a7dd902660e1 Mon Sep 17 00:00:00 2001
+From: Jonas Heinle <jonasheinle@googlemail.com>
+Date: Fri, 18 Dec 2026 20:16:34 +0100
+Subject: [PATCH] fix(battery_plus): wrap the battery status event in an
+ EncodableValue
+
+EncodableValue's converting constructor is explicit, so passing a std::string to EventSink::Success relies on MSVC accepting the inherited std::variant constructor. clang-cl rejects it. Wrap it like the method channel path in the same file already does.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01E5kGgCGHfQbDpLocLMJdoo
+---
+ .../battery_plus/battery_plus/windows/battery_plus_plugin.cpp   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/packages/battery_plus/battery_plus/windows/battery_plus_plugin.cpp b/packages/battery_plus/battery_plus/windows/battery_plus_plugin.cpp
+index 868e584..d7a0985 100644
+--- a/packages/battery_plus/battery_plus/windows/battery_plus_plugin.cpp
++++ b/packages/battery_plus/battery_plus/windows/battery_plus_plugin.cpp
+@@ -90,7 +90,7 @@ BatteryStatusStreamHandler::BatteryStatusStreamHandler(
+ 
+ void BatteryStatusStreamHandler::AddStatusEvent(BatteryStatus status) {
+   if (status != BatteryStatus::Error) {
+-    _events->Success(_battery.GetStatusString());
++    _events->Success(flutter::EncodableValue(_battery.GetStatusString()));
+   } else {
+     _events->Error(std::to_string(_battery.GetError()),
+                    _battery.GetErrorString());
+-- 
+2.56.1.windows.2
+
