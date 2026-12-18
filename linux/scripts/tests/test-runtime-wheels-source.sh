@@ -28,15 +28,12 @@ _FNS+=$'\n'"$(rw_fns "${SCRIPTS}/01-core/build-helpers.sh" append_fresh_run_args
 
 # Recorders below the wrapper build; EXPORT_WHEELS=0 exports an empty /opt/wheels, EXPORT_RC fails the export.
 _STUBS="${RW_LANE_STUBS}"$'\n''trap_push() { printf "TRAP %s\n" "$1" >> "${BLOG}"; }
-cross_build_host_infix() { printf "%s" "${INFIX:-}"; }
 cross_build_platform() { printf "%s" "${CROSS_BUILD_PLATFORM-linux/amd64}"; }
-cross_variant() { :; }
 runtime_artifact_image_ref() { printf "repo:cross-android-other-%s" "$1"; }
 runtime_wrapper_tag() { printf "repo:latest-%s" "$1"; }
 cross_build_mem_divisor() { printf "%s" "${DIV:-1}"; }
 _runtime_resolve_parent_context() { printf -v "$3" "%s" "repo:latest-package-$2"; }
 append_runtime_image_output() { local -n _o=$1; _o+=(-t "$2"); }
-runtime_stage_context_dir() { printf "%s/%s-%s" "${WORK}" "$1" "$2"; }
 runtime_push_tag() { printf "PUSH %s\n" "$1" >> "${BLOG}"; }
 runtime_build_base_image() { printf "STEP base\n" >> "${BLOG}"; }
 runtime_build_package_image() { printf "STEP package\n" >> "${BLOG}"; [ -z "${PACKAGE_HOOK:-}" ] || eval "${PACKAGE_HOOK}"; }
@@ -172,9 +169,13 @@ _fresh
 RUNTIME_WHEELS_SOURCE='export' _run "${_LANE}" >/dev/null
 t_assert_eq "" "$(_nth export | grep -F 'WHEELS_IMAGE=' || true)" "no pin, infix or variant: the export reads Dockerfile.torch's default, as image mode does"
 
+_aa_lane() {  # <mode> <pin>: this run's one-manifest android layout under ARTIFACT_CONTEXT_ROOT
+  _fresh; _layout "${_ONE}"
+  RUNTIME_WHEELS_SOURCE="$1" ARTIFACT_CONTEXT_ROOT="${WORK}/aa" PIN="$2" _run "${_LANE}"
+}
+
 t_case "export under ARTIFACT_CONTEXT_ROOT: the android layout, only when it holds the pinned digest"
-_fresh; _layout "${_ONE}"
-_out="$(RUNTIME_WHEELS_SOURCE='export' ARTIFACT_CONTEXT_ROOT="${WORK}/aa" INFIX=-hostarm64 PIN="repo@${_D1}" PUBLISHED="repo@${_D2}" IMAGE_REPO=repo _run "${_LANE}")"
+_out="$(INFIX=-hostarm64 PUBLISHED="repo@${_D2}" IMAGE_REPO=repo _aa_lane export "repo@${_D1}")"
 t_assert_eq "" "$(grep '^REGISTRY' "${BLOG}" || true)" "the registry's android is never asked for"
 t_assert_contains "$(_nth export | tr '\n' ' ')" "--build-arg WHEELS_IMAGE=runtime_artifact --build-context runtime_artifact=oci-layout://${WORK}/aa-arm64 . " \
   "the export takes the layout the package build reads"
@@ -182,8 +183,7 @@ t_assert_contains "$(_nth export | tr '\n' ' ')" "--platform linux/amd64 --targe
 t_assert_contains "$(_nth wrapper | tr '\n' ' ')" "--platform linux/arm64" "the wrapper still builds the target platform"
 t_assert_eq "" "$(grep -E '^(create|export) ' "${NLOG}" || true)" "and never streams the rootfs through nerdctl export"
 t_assert_contains "$(_events)" "WRAPPER-SAW-WHEELS" "the wrapper still gets the staged directory"
-_fresh; _layout "${_ONE}"
-_out="$(RUNTIME_WHEELS_SOURCE='export' ARTIFACT_CONTEXT_ROOT="${WORK}/aa" INFIX=-hostarm64 PIN="repo@${_D2}" _run "${_LANE}")"
+_out="$(INFIX=-hostarm64 _aa_lane export "repo@${_D2}")"
 t_assert_contains "${_out}" "RUNTIME_ANDROID_PIN_arm64=repo@${_D2}, but the android layout ${WORK}/aa-arm64 holds ${_D1}" "a pin the layout does not hold is refused, naming both"
 t_assert_contains "${_out}" "CHAIN-RC=1" "and the arch fails"
 t_assert_eq "TRAP runtime_wheels_cleanup," "$(_events)" "before any build"
@@ -196,20 +196,18 @@ t_assert_contains "${_out}" "needs ARTIFACT_CONTEXT_MODE=oci" "a rootfs-director
 
 t_case "--no-push with the android tag published (0bdd398): both deliveries read this run's android, never the registry's"
 # The chain threads the layout's digest; the registry would answer with another one, which the lane never asks for.
-for _pulled in "" 1; do
-  _fresh; _layout "${_ONE}"
-  RUNTIME_WHEELS_SOURCE=image ARTIFACT_CONTEXT_ROOT="${WORK}/aa" PIN="repo@${_D1}" PUBLISHED="repo@${_D2}" IMAGE_REPO=repo \
-    LOCAL_DIGEST="${_D1}" PINNED_PULLED="${_pulled}" _run "${_LANE}" >/dev/null
-  t_assert_eq "--build-arg WHEELS_IMAGE=runtime_wheels --build-context runtime_wheels=${WORK}/wheels-arm64 . " "$(_wheels_tail)" \
-    "image mode, pin named locally='${_pulled}': the torch RUN mounts this run's wheelhouse"
-  _src="repo:cross-android-arm64"; [ -z "${_pulled}" ] || _src="repo@${_D1}"
-  t_assert_contains "$(cat "${NLOG}")" "create ${_src} /bin/true" "extracted from a local name holding ${_D1}"
-  t_assert_eq "" "$(grep -E "^create repo@${_D2}|^REGISTRY" "${NLOG}" "${BLOG}" || true)" "never from the published digest, and the registry is never asked"
-done
-_fresh; _layout "${_ONE}"
-_out="$(RUNTIME_WHEELS_SOURCE=image ARTIFACT_CONTEXT_ROOT="${WORK}/aa" PIN="repo@${_D1}" LOCAL_DIGEST="${_D2}" _run "${_LANE}")"
-t_assert_contains "${_out}" "no local image holds repo@${_D1} for arm64" "a store without this run's android fails rather than pulling"
-t_assert_eq "" "$(grep -E '^create ' "${NLOG}" || true)" "and nothing is extracted"
+_out="$(PUBLISHED="repo@${_D2}" IMAGE_REPO=repo LOCAL_DIGEST="${_D1}" _aa_lane image "repo@${_D1}")"
+t_assert_eq "" "$(printf '%s\n' "${_out}" | grep -F 'CHAIN-RC' || true)" "no-push image mode: nerdctl create repo@sha256 failed 'not found' though the tag held that digest"
+t_assert_eq "--build-arg WHEELS_IMAGE=runtime_wheels --build-context runtime_wheels=${WORK}/wheels-arm64 . " "$(_wheels_tail)" \
+  "image mode: the torch RUN mounts this run's wheelhouse"
+t_assert_contains "$(cat "${NLOG}")" "create repo:cross-android-arm64 /bin/true" "extracted through the android tag holding ${_D1}"
+t_assert_eq "" "$(grep -E '^create .*@sha256:' "${NLOG}" || true)" "no nerdctl create names a digest, which containerd would pull"
+t_assert_eq "" "$(grep -E "^REGISTRY" "${BLOG}" || true)" "and the registry is never asked"
+_out="$(LOCAL_DIGEST="${_D2}" _aa_lane image "repo@${_D1}")"
+t_assert_contains "${_out}" "no local image holds repo@${_D1} for arm64: repo:cross-android-arm64 holds ${_D2}" \
+  "a tag holding another android fails loudly, naming both digests"
+t_assert_contains "${_out}" "CHAIN-RC=1" "and the arch fails"
+t_assert_eq "" "$(grep -E '^create ' "${NLOG}" || true)" "nothing is extracted, and nothing is pulled"
 _fresh
 RUNTIME_WHEELS_SOURCE=image PUBLISHED="repo@${_D2}" IMAGE_REPO=repo _run "${_LANE}" >/dev/null
 t_assert_eq "--build-arg WHEELS_IMAGE=repo@${_D2} . " "$(_wheels_tail)" "a pushing run without a pin still resolves the published digest, unchanged"
