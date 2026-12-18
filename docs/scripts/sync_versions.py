@@ -19,6 +19,7 @@ from pin_rewrite import (
     transform_value,
     write_script_defaults,
 )
+from shell_fallbacks import check_shell_fallbacks, write_shell_fallbacks
 from source_pins import check_source_pins, write_source_pins
 
 START_MARKER = "<!-- generated:version-snapshot:start -->"
@@ -668,6 +669,7 @@ def main() -> int:
         result |= check_dockerfile_args(versions)
         result |= check_script_defaults(REPO_ROOT, versions)
         result |= check_source_pins(REPO_ROOT, versions)
+        result |= check_shell_fallbacks(REPO_ROOT, versions)
         result |= check_doc_literals(versions)
         result |= check_consumer_pins(versions, args.consumer_root, REPO_ROOT)
         return result | website_licenses("check")
@@ -676,6 +678,7 @@ def main() -> int:
     result = write_dockerfile_args(versions)
     result |= write_script_defaults(REPO_ROOT, versions)
     result |= write_source_pins(REPO_ROOT, versions)
+    result |= write_shell_fallbacks(REPO_ROOT, versions)
     result |= write_snapshot(render_snapshot())
     # A malformed marker must fail --write too, since the updater silently skips it.
     result |= validate_inline_marker_tokens()

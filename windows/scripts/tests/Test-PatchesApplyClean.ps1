@@ -37,26 +37,26 @@ if (-not $PatchRoot) { $PatchRoot = Join-Path (Split-Path $PSScriptRoot -Parent)
 if (-not (Test-Path $PatchRoot)) { throw "patch root not found: $PatchRoot" }
 if (-not $WorkDir) { $WorkDir = Join-Path ([System.IO.Path]::GetTempPath()) ("patchcheck_{0}" -f ([guid]::NewGuid().ToString('N'))) }
 
-# Refs come from versions.env; these literals are only the fallback when it is missing.
+# Refs come only from versions.env and tool-pins.env: a literal here went stale behind every bump.
 Import-Module (Join-Path $PSScriptRoot 'TestHarness.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path (Split-Path $PSScriptRoot -Parent) 'modules\WindowsSourceBuild.Common.psm1') -ErrorAction Stop
 $versionsFile = Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env'
 function Get-PatchRefs {
     param([hashtable]$FileVersions = @{}, [hashtable]$Versions = @{})
     $refs = @{
-        ONNXRUNTIME = 'v1.27.0'
+        ONNXRUNTIME               = ''
         ONNXRUNTIME_SOURCE_COMMIT = ''
-        ONNXRUNTIME_MIRROR = ''
-        OPENCV      = ''
-        FFMPEG      = 'master'
-        GSTREAMER   = '1.29.2'
-        GST_PLUGINS_RS = 'gstreamer-1.29.2'
-        LLVM        = 'llvmorg-23.1.0'
-        HAILORT     = 'v5.4.0'
-        MIGRAPHX    = '95672916ed289d4be9d230a9be732e1bbad97e8c'
-        LITERT      = 'v2.5.0'
-        LIBVPX      = '5ad3f2a5a9e0e39ac991dea9a8ec4681bad6010f'
-        PYTORCH     = 'v2.14.1'
+        ONNXRUNTIME_MIRROR        = ''
+        OPENCV                    = ''
+        FFMPEG                    = ''
+        GSTREAMER                 = ''
+        GST_PLUGINS_RS            = ''
+        LLVM                      = ''
+        HAILORT                   = ''
+        MIGRAPHX                  = ''
+        LITERT                    = ''
+        LIBVPX                    = ''
+        PYTORCH                   = ''
     }
     foreach ($entry in @(
             @{ Ref = 'ONNXRUNTIME'; Key = 'ONNXRUNTIME_VERSION' },
@@ -86,6 +86,12 @@ function Get-PatchRefs {
     }
     foreach ($k in $Versions.Keys) { $refs[$k] = $Versions[$k] }
     return $refs
+}
+
+# The refs a patch checkout needs but the pin files left empty; the ORT commit and mirror are optional.
+function Get-UnpinnedPatchRef {
+    param([Parameter(Mandatory)][hashtable]$Refs)
+    return @($Refs.Keys | Where-Object { $_ -notin 'ONNXRUNTIME_SOURCE_COMMIT', 'ONNXRUNTIME_MIRROR' -and -not $Refs[$_] } | Sort-Object)
 }
 
 function Get-PatchRepoMap {
@@ -119,6 +125,8 @@ if (Test-Path $versionsFile) {
     if (Test-Path -LiteralPath $toolPins) { $pins = ConvertFrom-VersionsEnv -Path $toolPins; foreach ($k in $pins.Keys) { $fileVersions[$k] = $pins[$k] } }
 }
 $defaultRefs = Get-PatchRefs -FileVersions $fileVersions -Versions $Versions
+$unpinned = @(Get-UnpinnedPatchRef -Refs $defaultRefs)
+if ($unpinned) { throw "versions.env and tool-pins.env pin no $($unpinned -join ', '); the drift gate has no fallback" }
 $repoMap = Get-PatchRepoMap -Refs $defaultRefs
 
 function Get-PatchTargetPaths {

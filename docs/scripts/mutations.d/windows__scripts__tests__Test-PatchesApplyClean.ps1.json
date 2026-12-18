@@ -160,6 +160,30 @@
   "why": "a refused clone is often transient; one attempt turns a GitLab hiccup into a red Windows lane"
  },
  {
+  "id": "windows-lane.patch-drift-no-literal-ref",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "        PYTORCH                   = ''\n",
+  "replace": "        PYTORCH                   = 'v2.14.1'\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
+  "why": "a literal ref outlives the bump that moves versions.env: this one stayed at torch 2.14.1 under 2.15.0"
+ },
+ {
+  "id": "windows-lane.patch-drift-unpinned-named",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "-and -not $Refs[$_] }",
+  "replace": "-and $false }",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
+  "why": "a ref the pin files leave empty must be named, or the gate clones an empty ref"
+ },
+ {
+  "id": "windows-lane.patch-drift-unpinned-refusal",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "$unpinned = @(Get-UnpinnedPatchRef -Refs $defaultRefs)\n",
+  "replace": "$unpinned = @()\n",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
+  "why": "the entry point must refuse an unpinned ref before it clones anything"
+ },
+ {
   "id": "windows-lane.patch-drift-flet-checked-by",
   "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
   "find": "        'flet-plugins'   = @{ CheckedBy = 'FletClient.Install.Tests.ps1 against flet-client.pubspec.lock' }\n",
