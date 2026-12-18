@@ -158,5 +158,21 @@
   "replace": "for ($attempt = 1; $attempt -le 1; $attempt++) {",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
   "why": "a refused clone is often transient; one attempt turns a GitLab hiccup into a red Windows lane"
+ },
+ {
+  "id": "windows-lane.patch-drift-flet-checked-by",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "        'flet-plugins'   = @{ CheckedBy = 'FletClient.Install.Tests.ps1 against flet-client.pubspec.lock' }\n",
+  "replace": "",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
+  "why": "the Flet plugin patches apply to pub packages, so the drift gate must hand them to the lock test instead of failing them as unmapped"
+ },
+ {
+  "id": "windows-lane.patch-drift-checked-by-skip",
+  "target": "windows/scripts/tests/Test-PatchesApplyClean.ps1",
+  "find": "    if ($spec.ContainsKey('CheckedBy')) {",
+  "replace": "    if ($false) {",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Patches.ApplyClean.Tests.ps1 -ResultFile logs/code-quality/patch-drift-mutation.json",
+  "why": "a patch another gate grades is skipped by name, not cloned against a repo it has no URL for"
  }
 ]

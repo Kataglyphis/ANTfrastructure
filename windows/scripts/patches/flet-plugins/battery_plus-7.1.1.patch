@@ -1,0 +1,13 @@
+diff --git a/windows/battery_plus_plugin.cpp b/windows/battery_plus_plugin.cpp
+index 868e584..d7a0985 100644
+--- a/windows/battery_plus_plugin.cpp
++++ b/windows/battery_plus_plugin.cpp
+@@ -90,7 +90,7 @@ BatteryStatusStreamHandler::BatteryStatusStreamHandler(
+ 
+ void BatteryStatusStreamHandler::AddStatusEvent(BatteryStatus status) {
+   if (status != BatteryStatus::Error) {
+-    _events->Success(_battery.GetStatusString());
++    _events->Success(flutter::EncodableValue(_battery.GetStatusString()));
+   } else {
+     _events->Error(std::to_string(_battery.GetError()),
+                    _battery.GetErrorString());

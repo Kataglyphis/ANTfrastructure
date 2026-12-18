@@ -10,7 +10,8 @@ param(
     [string]$Destination = 'C:\opt\flet-client',
     [string]$TrimScript = (Join-Path $PSScriptRoot '../../../linux/scripts/06-packaging/flet-client-trim.py'),
     [string]$LockFile = (Join-Path $PSScriptRoot '../../../linux/scripts/06-packaging/flet-client.pubspec.lock'),
-    [string]$VersionsEnvPath = (Join-Path $PSScriptRoot '../../../linux/scripts/01-core/versions.env')
+    [string]$VersionsEnvPath = (Join-Path $PSScriptRoot '../../../linux/scripts/01-core/versions.env'),
+    [string]$PatchDir = (Join-Path $PSScriptRoot '../patches/flet-plugins')
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot '../modules/WindowsScripts.Shared.psm1') -Force
@@ -73,10 +74,34 @@ function Get-FletClientSource {
         -Destination $WorkDir -StripComponents 1 -Description "flet $Version source"
 }
 
+# Each patch is <package>-<version>.patch, so a lock bump that moves a patched plugin fails here instead of patching other sources.
+function Invoke-FletPluginPatch {
+    param([Parameter(Mandatory)][string]$PatchDir, [Parameter(Mandatory)][string]$Lock, [Parameter(Mandatory)][string]$PubCache)
+    $lockText = [IO.File]::ReadAllText($Lock)
+    foreach ($patch in @(Get-ChildItem -LiteralPath $PatchDir -Filter '*.patch' -File | Sort-Object Name)) {
+        if ($patch.BaseName -notmatch '^(?<name>[a-z0-9_]+)-(?<version>\d[\w.+-]*)$') { throw "$($patch.Name): name it <package>-<version>.patch" }
+        $name = $Matches.name; $version = $Matches.version
+        if ($lockText -notmatch "(?m)^  ${name}:\r?\n(?:    .*\r?\n)*?    version: `"(?<pinned>[^`"]+)`"") { throw "$($patch.Name): the lock pins no $name" }
+        if ($Matches.pinned -ne $version) { throw "$($patch.Name): the lock pins $name $($Matches.pinned); regenerate the patch for it" }
+        $packageDir = Join-Path $PubCache "hosted\pub.dev\$name-$version"
+        if (-not (Test-Path -LiteralPath $packageDir -PathType Container)) { throw "$($patch.Name): pub get left no $packageDir" }
+        & git -C $packageDir apply --ignore-whitespace $patch.FullName | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "$($patch.Name) does not apply to $packageDir (exit $LASTEXITCODE)" }
+        Write-Host "Patched $name $version for clang-cl: $($patch.Name)"
+    }
+}
+
+# Flutter's template compiles with /WX; appended last, -Wno-error keeps clang-cl's extra warnings on upstream plugin code from failing the build.
+function Get-FletClangClTargets {
+    return @('<Project>', '  <ItemDefinitionGroup>', '    <ClCompile>',
+        '      <AdditionalOptions>%(AdditionalOptions) -Wno-error</AdditionalOptions>', '    </ClCompile>', '  </ItemDefinitionGroup>', '</Project>')
+}
+
 # Flutter runs CMake's Visual Studio generator with no toolset; a global MSBuild property is the one a generated project cannot override.
 function Invoke-FletWindowsBuild {
     param([Parameter(Mandatory)][string]$Flutter, [Parameter(Mandatory)][string]$ClientDir)
     Set-Content -LiteralPath (Join-Path $ClientDir 'Directory.Build.rsp') -Value '/p:PlatformToolset=ClangCL' -Encoding ascii
+    Set-Content -LiteralPath (Join-Path $ClientDir 'Directory.Build.targets') -Value (Get-FletClangClTargets) -Encoding ascii
     Invoke-WithProcessEnvironment -Environment (Get-ClangClToolsetEnvironment -Label 'Flet client') -ScriptBlock {
         Invoke-FletFlutter -Flutter $Flutter -ClientDir $ClientDir -Arguments 'build', 'windows', '--release'
     }
@@ -85,11 +110,13 @@ function Invoke-FletWindowsBuild {
 # Trims, locks and builds both clients; returns the Release folder that holds flet.exe.
 function Build-FletClient {
     param([Parameter(Mandatory)][string]$ClientDir, [Parameter(Mandatory)][string]$Flutter, [Parameter(Mandatory)][string]$Python,
-        [Parameter(Mandatory)][string]$TrimScript, [Parameter(Mandatory)][string]$Lock, [Parameter(Mandatory)]$Target)
+        [Parameter(Mandatory)][string]$TrimScript, [Parameter(Mandatory)][string]$Lock, [Parameter(Mandatory)]$Target,
+        [Parameter(Mandatory)][string]$PatchDir, [Parameter(Mandatory)][string]$PubCache)
     Invoke-FletTrim -Python $Python -TrimScript $TrimScript -ClientDir $ClientDir
     # The committed lock carries every hosted package's sha256; pub refuses a download that differs.
     Copy-Item -LiteralPath $Lock -Destination (Join-Path $ClientDir 'pubspec.lock') -Force
     Invoke-FletFlutter -Flutter $Flutter -ClientDir $ClientDir -Arguments 'pub', 'get', '--enforce-lockfile'
+    Invoke-FletPluginPatch -PatchDir $PatchDir -Lock $Lock -PubCache $PubCache
     Invoke-FletWindowsBuild -Flutter $Flutter -ClientDir $ClientDir
     Invoke-FletFlutter -Flutter $Flutter -ClientDir $ClientDir -Arguments 'build', 'web', '--wasm', '--release'
     $buildDir = Join-Path $ClientDir 'build'
@@ -124,7 +151,8 @@ try {
     Get-FletClientSource -Version $inputs.Version -Sha256 $inputs.Sha256 -WorkDir $work
     $clientDir = Join-Path $work 'client'
     $releaseDir = Build-FletClient -ClientDir $clientDir -Flutter (Join-Path $inputs.FlutterBin 'flutter.bat') -Python $Python `
-        -TrimScript $TrimScript -Lock $LockFile -Target $target
+        -TrimScript $TrimScript -Lock $LockFile -Target $target `
+        -PatchDir $PatchDir -PubCache $(if ($env:PUB_CACHE) { $env:PUB_CACHE } else { throw 'PUB_CACHE is not set; windows/Dockerfile sets it before this script' })
     $stamp = "flet=$($inputs.Version) flutter=$(Get-FlutterFrameworkVersion -FlutterBin $inputs.FlutterBin) extensions=none"
     Publish-FletClient -ReleaseDir $releaseDir -ClientDir $clientDir -Destination $Destination -Stamp $stamp
 } finally {

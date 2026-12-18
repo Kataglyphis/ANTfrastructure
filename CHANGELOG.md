@@ -24,6 +24,13 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — The Windows final stage builds and passes its smoke gate
+
+- The Flet client failed under the ClangCL toolset: `battery_plus`, `connectivity_plus` and `share_plus` hold C++ that only MSVC accepts. Three patches in `windows/scripts/patches/flet-plugins/` (WN51 to WN53) fix it, each bound to the plugin version the lock pins. `-Wno-error` after the projects' own options keeps the template's `/WX` off clang-cl's extra warnings on upstream code.
+- Smoke section 26 failed every clean image: `Get-RichHeaderFinding` returned a wrapped empty array, which `@()` counted as one finding. The test helper now collects findings as the gate does.
+- Section 14's floor counted the default-toolchain pair, which section 15 asserts: 14 is 3 again and 15 is 4.
+- WN51 to WN53 are ready to send as three plus_plugins PRs in `windows/upstream/`. They compile with both clang-cl and MSVC `cl` under `/W4 /WX`.
+
 ## 2026-12-17 — The ~141 s LSM boot hang is gone with the host update; Windows-Containers#647 is closed
 
 - The build host now runs Windows 11 26H2, build 26300.10253. On it `docker run --rm --isolation=process mcr.microsoft.com/windows/servercore@sha256:eeaa17ae… cmd /c echo hi`, the exact image from #647, takes 2.0 / 1.8 / 1.9 s, down from about 141 s. Inside it LSM is `RUNNING`, no event 7022 is logged and all 121 services settle. The current `servercore:ltsc2025` (`sha256:ff9b3cd9…`, 10.0.26100.34034) takes 1.5 to 1.8 s. The image is unchanged, so the host update fixed it; which KB between 26200.9278 and 26300.10253 did is unknown. A BuildKit `RUN` step through `buildctl` printed its output 7.6 s into the step, not after the ~141 s floor.

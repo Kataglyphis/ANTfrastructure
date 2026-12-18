@@ -32,9 +32,11 @@ function Assert-OneLinkerGateFinding {
     Assert-Match ([regex]::Escape((Get-Item -LiteralPath (Join-Path $Dir $File)).FullName + ': ' + $Reason)) $f[0] $Reason
 }
 
+# Collects the findings as section 26 of Test-Container.ps1 does, so a clean tree must count 0 there too.
 function Get-LinkerGateTestFinding {
     param([Parameter(Mandatory)][string]$Dir, [object[]]$Prebuilt = @(), [string]$Arch = 'amd64')
-    return @(Get-RichHeaderFinding -Root (Join-Path $Dir 'image') -Prebuilt $Prebuilt -WheelDir (Join-Path $Dir 'wheels') -Arch $Arch)
+    $findings = @(Get-RichHeaderFinding -Root (Join-Path $Dir 'image') -Prebuilt $Prebuilt -WheelDir (Join-Path $Dir 'wheels') -Arch $Arch)
+    return , $findings
 }
 
 Describe 'Test-PeRichHeader: the DOS stub decides, and a non-PE never passes' {

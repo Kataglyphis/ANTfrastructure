@@ -106,6 +106,8 @@ function Get-PatchRepoMap {
         'pytorch'        = @{ Url = 'https://github.com/pytorch/pytorch.git';        Ref = $Refs.PYTORCH }
         # Meson applies this patch to the wrap's port, though it sits with its consumer's patches.
         'libvpx'         = @{ Url = 'https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx.git'; Ref = $Refs.LIBVPX; Patches = @('002-libvpx-clangcl-simd-flags.patch') }
+        # Pub packages, not a git tree: the lock pins each version and FletClient.Install.Tests.ps1 fails a patch the lock no longer pins.
+        'flet-plugins'   = @{ CheckedBy = 'FletClient.Install.Tests.ps1 against flet-client.pubspec.lock' }
     }
 }
 
@@ -228,6 +230,9 @@ function Get-StaticPatchResult {
     $spec = $RepoMap[$repoKey]
     if (-not $spec) {
         return [pscustomobject]@{ Patch = $Patch.Name; Repo = $repoKey; Ref = '?'; Status = 'FAIL (no repo mapping - add it to $repoMap)' }
+    }
+    if ($spec.ContainsKey('CheckedBy')) {
+        return [pscustomobject]@{ Patch = $Patch.Name; Repo = $repoKey; Ref = '-'; Status = "SKIP (checked by $($spec.CheckedBy))" }
     }
     $targets = @(Get-PatchTargetPaths -PatchFile $Patch.FullName)
     if (-not $targets) {
