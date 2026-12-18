@@ -3,8 +3,8 @@ name: GHCR · cleanup
 
 on:
   schedule:
-    # Weekly cleanup (Sunday 03:00 UTC)
-    - cron: "0 3 * * 0"
+    # Every third day of the month at 03:00 UTC (1, 4, … 28, 31): month ends shorten one gap to one or two days.
+    - cron: "0 3 */3 * *"
   workflow_dispatch:
 
 permissions:
@@ -20,6 +20,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+
+      # Versions older than 30 days that carry only candidate-* tags, and that no live file names; their freed children go in the prune below.
+      - name: Delete stale candidate tags
+        env:
+          GH_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GHCR_DELETE_TAGS_CONFIRM: "1"
+        run: bash linux/host-config/ghcr-prune-candidates.sh
 
       # Needs only curl and python3, so it runs on the hosted runner, not in the image.
       - name: Prune stale package versions

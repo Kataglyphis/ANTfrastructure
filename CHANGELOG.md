@@ -24,6 +24,11 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — The GHCR cleanup runs every third day and deletes stale candidate tags
+
+- `ghcr-cleanup.yml` runs on days 1, 4, … 31 instead of Sundays, and first runs the new `ghcr-prune-candidates.sh`. That deletes versions older than 30 days that carry only `candidate-*` tags and that no tracked file names outside `CHANGELOG.md` and its archives, through `ghcr-candidate-tags.py --unreferenced-tags-file` and `ghcr-delete-tags.sh`. A dry run on 2026-12-18 selected 11 versions (13 tags) and kept the five plugin-proof receipts and two tags `BACKLOG.md` names.
+- Tests: `ghcr_candidate_tags_tests.py` (`UnreferencedTests`) and `ghcr_cleanup_workflow_tests.py` (cadence, step order, confirm and token).
+
 ## 2026-12-18 — The LiteRT 2.5 wheel finds `pybind11_lib.h` and compiles through sccache
 
 - The amd64 chain failed in `[litert 3/4]`: `interpreter_wrapper_pybind11.cc` includes `tensorflow/python/lib/core/pybind11_lib.h`, which LiteRT v2.5.0's CMake no longer fetches. v2.5.0 replaced its TensorFlow download with single hashed headers in `Findtensorflow_headers.cmake` and left this one out; the Bazel shim still fetches it. `patches/litert/002-tensorflow-headers-pybind11-lib.patch` adds it at the shim's TensorFlow v2.21.0 hash ([patch 13](docs/upstream-patches-media.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override), [failure](docs/linux-cross-failures.md#litert-wheel-tensorflowpythonlibcorepybind11_libh-file-not-found)).
