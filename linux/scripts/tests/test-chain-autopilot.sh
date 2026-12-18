@@ -11,6 +11,9 @@ set +e +o pipefail
 TIP=0123456789abcdef0123456789abcdef01234567
 work="$(t_mktemp -d)"
 eval "real_$(declare -f ap_chain_running)"
+eval "real_$(declare -f ap_published_revisions)"
+eval "real_$(declare -f ap_run_chain)"
+eval "real_$(declare -f ap_on_green)"
 
 # fresh: a new state dir and the default stubs, so no case reads another's records.
 fresh() {
@@ -25,6 +28,12 @@ fresh() {
   _runtime_local_digest() { printf '%s' "${LOCAL_DIGEST-sha256:aa}"; }
   ap_image_env_gate() { printf 'ENVGATE %s\n' "$1" >> "${work}/calls"; return "${ENV_RC:-0}"; }
   runtime_push_tag() { printf 'PUSH %s\n' "$1" >> "${work}/calls"; return "${PUSH_RC:-0}"; }
+  INDEX_REVS="" INDEX_RC=3
+  ap_published_revisions() { [ -z "${INDEX_REVS}" ] || tr ' ' '\n' <<< "${INDEX_REVS}"; return "${INDEX_RC}"; }
+  ap_wait() { printf 'WAIT\n' >> "${work}/calls"; [ ! -e "${AP_STATE}/stop" ]; }
+  ap_run_chain() { printf 'CHAIN %s %s\n' "$1" "$2" >> "${work}/calls"; return 0; }
+  ap_on_green() { printf 'GREEN %s %s\n' "$1" "$2" >> "${work}/calls"; }
+  AP_SHA=""
 }
 
 t_case "the rotation starts at its saved index and names the one after"
@@ -107,7 +116,7 @@ t_assert_eq "arm64 2" "$(ap_next_arch "${TIP}")" "no retry of the red pair"
 t_case "a green chain without a local wrapper is red, and nothing publishes"
 fresh nowrap
 LOCAL_DIGEST=""
-out="$(AP_SCRIPTS="${work}/none" ap_on_green "${TIP}" amd64 /x/t 2>&1)"
+out="$(AP_SCRIPTS="${work}/none" real_ap_on_green "${TIP}" amd64 /x/t 2>&1)"
 t_assert_grep "${AP_STATE}/attempts/${TIP}.amd64" "red no-wrapper"
 LOCAL_DIGEST=sha256:aa
 
@@ -115,7 +124,7 @@ t_case "a green chain hands its digest to a publish unit"
 fresh green
 mkdir -p "${work}/stubs"
 printf '#!/usr/bin/env bash\nprintf "UNIT %%s\\n" "$*" >> "%s/calls"\n' "${work}" > "${work}/stubs/run-user-unit.sh"
-AP_SCRIPTS="${work}/stubs" ap_on_green "${TIP}" arm64 /x/tree
+AP_SCRIPTS="${work}/stubs" real_ap_on_green "${TIP}" arm64 /x/tree
 t_assert_grep "${AP_STATE}/attempts/${TIP}.arm64" "green sha256:aa"
 t_assert_grep "${work}/calls" "--unit autopilot-publish-arm64 --max 6h --dir /x/tree"
 t_assert_grep "${work}/calls" "publish --sha ${TIP} --arch arm64 --digest sha256:aa"
@@ -228,5 +237,160 @@ t_assert_ok test -f "${AP_STATE}/attempts/${TIP}.arm64"
 AP_ARCH=riscv64
 t_assert_rc 1 ap_cmd_retry
 AP_SHA="" AP_ARCH=""
+
+# A develop with the pin A, the tip B after it, and C on a side branch that develop never reached.
+origin="${work}/origin.git" src="${work}/src"
+git init -q --bare -b develop "${origin}"
+git init -q -b develop "${src}"
+mkdir -p "${src}/linux/scripts"
+printf '#!/usr/bin/env bash\ngit rev-parse HEAD >> "%s/built"\n' "${work}" > "${src}/linux/scripts/build-cross-chain.sh"
+t_git_commit "${src}"; A="$(git -C "${src}" rev-parse HEAD)"
+printf 'b\n' > "${src}/b"; t_git_commit "${src}"; B="$(git -C "${src}" rev-parse HEAD)"
+git -C "${src}" push -q "${origin}" develop
+git -C "${src}" checkout -q -b side "${A}"
+printf 'c\n' > "${src}/c"; t_git_commit "${src}"; C="$(git -C "${src}" rev-parse HEAD)"
+git -C "${src}" push -q "${origin}" side
+git clone -q -b develop "${origin}" "${work}/repo"
+REAL_REPO="${AP_REPO}"
+
+t_case "a pin must be a full commit reachable from develop"
+fresh pinvalid
+AP_REPO="${work}/repo"
+t_assert_rc 0 ap_validate_pin "${A}"
+t_assert_rc 0 ap_validate_pin "${B}"
+t_assert_rc 1 ap_validate_pin "${A:0:12}"
+t_assert_rc 1 ap_validate_pin "$(printf '%s' "${A}" | tr 'a-f' 'A-F')"
+t_assert_rc 1 ap_validate_pin "${C}"
+t_assert_rc 1 ap_validate_pin "$(printf '%040d' 7)"
+t_assert_rc 1 ap_validate_pin develop
+AP_SHA="${C}"
+AP_ONCE=1
+t_assert_rc 1 ap_cmd_run
+AP_ONCE=0
+t_assert_eq "" "$(cat "${work}/calls")" "nothing built for a refused pin"
+
+t_case "a pinned worktree checks out the pinned commit, not the tip"
+fresh pintree
+AP_REPO="${work}/repo" AP_WORK_ROOT="${work}/trees"
+: > "${work}/built"
+t_assert_rc 0 real_ap_run_chain "${A}" amd64 "$(ap_tree_path "${A}" amd64)"
+t_assert_eq "${A}" "$(cat "${work}/built")"
+git -C "${work}/repo" worktree remove --force "$(ap_tree_path "${A}" amd64)"
+
+t_case "a pinned run builds the pin while the tip has moved on"
+fresh pinbuild
+AP_SHA="${A}"
+ap_tip() { printf '%s\n' "${B}"; }
+t_assert_rc 0 ap_iteration
+t_assert_grep "${work}/calls" "CHAIN ${A} amd64"
+t_assert_no_grep "${work}/calls" "${B}"
+t_assert_grep "${AP_STATE}/attempts/${A}.amd64" "started"
+
+t_case "a pinned run skips an arch published or seen at the pin"
+fresh pinskip
+AP_SHA="${A}"
+printf 'sha256:aa\n' > "${AP_STATE}/published/${A}.amd64"
+printf 'green sha256:bb\n' > "${AP_STATE}/attempts/${A}.arm64"
+t_assert_eq "riscv64 0" "$(ap_next_arch "${A}")"
+t_assert_rc 0 ap_iteration
+t_assert_grep "${work}/calls" "CHAIN ${A} riscv64"
+t_assert_no_grep "${work}/calls" "CHAIN ${A} a"
+
+t_case "a pinned run stops once every arch is published, and idles while one is not"
+fresh pindone
+AP_SHA="${A}"
+printf 'sha256:aa\n' > "${AP_STATE}/published/${A}.amd64"
+printf 'sha256:bb\n' > "${AP_STATE}/published/${A}.arm64"
+printf 'red rc=1 stage=media\n' > "${AP_STATE}/attempts/${A}.riscv64"
+t_assert_rc 0 ap_iteration
+t_assert_grep "${work}/calls" "WAIT"
+t_assert_no_grep "${work}/calls" "CHAIN"
+printf 'sha256:cc\n' > "${AP_STATE}/published/${A}.riscv64"
+BUSY=riscv64
+t_assert_rc 0 ap_iteration
+BUSY=""
+t_assert_rc 1 ap_iteration
+t_assert_grep "${AP_STATE}/status.json" '"event": "pin-done"'
+t_assert_no_grep "${work}/calls" "CHAIN"
+
+t_case "a pinned publish tries the index only when every arch of --arches is published"
+fresh pinindex
+AP_ARCHES="amd64,arm64"
+AP_SHA="${A}" AP_ARCH=amd64 AP_DIGEST=sha256:aa AP_TREE="${work}/tree"
+t_assert_rc 0 ap_cmd_publish
+t_assert_no_grep "${work}/calls" "INDEX"
+AP_ARCH=arm64
+t_assert_rc 0 ap_cmd_publish
+t_assert_grep "${work}/calls" "INDEX ap-${A:0:12} --image ghcr.io/.*:latest --target-arches amd64,arm64 --manifest-only --push"
+t_assert_no_grep "${work}/calls" "force"
+
+t_case "a pinned dry run lists each arch it builds or skips and builds nothing"
+fresh pindry
+AP_SHA="${A}" AP_DRY=1
+printf 'sha256:aa\n' > "${AP_STATE}/published/${A}.amd64"
+out="$( { log() { printf '%s\n' "$*"; }; ap_cmd_run; } 2>&1)"
+t_assert_contains "${out}" "pin ${A:0:12} amd64 skip: published"
+t_assert_contains "${out}" "pin ${A:0:12} riscv64 build: CROSS_RUN_ID=ap-${A:0:12}"
+t_assert_eq "" "$(cat "${work}/calls")" "no chain"
+t_assert_eq "" "$(ls "${AP_STATE}/attempts")" "no attempt"
+
+t_case "the default run still follows the tip and never stops on its own"
+fresh default
+ap_tip() { printf '%s\n' "${B}"; }
+t_assert_rc 0 ap_iteration
+t_assert_grep "${work}/calls" "CHAIN ${B} amd64"
+for a in amd64 arm64 riscv64; do printf 'sha256:x\n' > "${AP_STATE}/published/${B}.${a}"; done
+: > "${work}/calls"
+t_assert_rc 0 ap_iteration
+t_assert_grep "${work}/calls" "WAIT"
+t_assert_no_grep "${AP_STATE}/history.log" "pin-done"
+
+t_case "nothing older than the published index's commit moves it"
+fresh behind
+AP_REPO="${work}/repo"
+t_assert_rc 0 ap_not_behind_index "${A}"
+INDEX_RC=0 INDEX_REVS="${B} ${B}"
+t_assert_rc 1 ap_not_behind_index "${A}"
+t_assert_rc 0 ap_not_behind_index "${B}"
+INDEX_REVS="${A}"
+t_assert_rc 0 ap_not_behind_index "${B}"
+INDEX_REVS="$(printf '%040d' 9)"
+t_assert_rc 1 ap_not_behind_index "${B}"
+INDEX_RC=1 INDEX_REVS=""
+t_assert_rc 1 ap_not_behind_index "${B}"
+
+t_case "a run pinned behind the published index is refused before it builds"
+fresh behindrun
+AP_REPO="${work}/repo" AP_SHA="${A}" INDEX_RC=0 INDEX_REVS="${B}"
+AP_ONCE=1
+t_assert_rc 1 ap_cmd_run
+AP_ONCE=0
+t_assert_eq "" "$(cat "${work}/calls")" "nothing built"
+
+t_case "a green wrapper behind the published index is neither handed on nor pushed"
+fresh behindpub
+AP_REPO="${work}/repo" INDEX_RC=0 INDEX_REVS="${B}"
+AP_SCRIPTS="${work}/stubs" real_ap_on_green "${A}" amd64 /x/tree
+t_assert_no_grep "${work}/calls" "UNIT"
+t_assert_grep "${AP_STATE}/status.json" "publish-refused"
+t_assert_grep "${AP_STATE}/reap" "/x/tree"
+AP_SHA="${A}" AP_ARCH=amd64 AP_DIGEST=sha256:aa AP_TREE="${work}/tree"
+t_assert_rc 1 ap_cmd_publish
+t_assert_no_grep "${work}/calls" "PUSH"
+t_assert_eq 0 "$([ -e "${AP_STATE}/published/${A}.amd64" ] && echo 1 || echo 0)"
+
+t_case "the published index's commits come from its children's revision labels"
+mkdir -p "${work}/reg/01-core"
+printf '#!/usr/bin/env bash\n[ -z "${INSPECT_ERR}" ] || { printf "%%s\\n" "${INSPECT_ERR}" >&2; exit 1; }\nprintf "%%s" "${INSPECT_OUT}"\n' > "${work}/reg/nerdctl"
+chmod +x "${work}/reg/nerdctl"
+printf 'import os, sys\nrc = int(os.environ.get("LABEL_RC", "0"))\nprint("rev-" + sys.argv[1].rsplit("@", 1)[1] + "-" + sys.argv[2], end="") if rc == 0 else None\nsys.exit(rc)\n' > "${work}/reg/01-core/registry-config-label.py"
+idx='{"manifests":[{"digest":"sha256:a1","platform":{"os":"linux","architecture":"amd64"}},{"digest":"sha256:t1","platform":{"os":"unknown","architecture":"unknown"}},{"digest":"sha256:r1","platform":{"os":"linux","architecture":"riscv64"}}]}'
+out="$(NERDCTL_BIN="${work}/reg/nerdctl" AP_SCRIPTS="${work}/reg" INSPECT_OUT="${idx}" real_ap_published_revisions)"
+t_assert_eq "rev-sha256:a1-org.opencontainers.image.revision rev-sha256:r1-org.opencontainers.image.revision" "$(printf '%s' "${out}" | tr '\n' ' ')"
+t_assert_eq 3 "$(NERDCTL_BIN="${work}/reg/nerdctl" AP_SCRIPTS="${work}/reg" INSPECT_ERR="manifest unknown" t_rc real_ap_published_revisions)"
+t_assert_eq 1 "$(NERDCTL_BIN="${work}/reg/nerdctl" AP_SCRIPTS="${work}/reg" INSPECT_ERR="401 unauthorized" t_rc real_ap_published_revisions)"
+t_assert_eq 1 "$(NERDCTL_BIN="${work}/reg/nerdctl" AP_SCRIPTS="${work}/reg" INSPECT_OUT="${idx}" LABEL_RC=2 t_rc real_ap_published_revisions)"
+t_assert_eq 1 "$(NERDCTL_BIN="${work}/reg/nerdctl" AP_SCRIPTS="${work}/reg" INSPECT_OUT='{"config":{}}' t_rc real_ap_published_revisions)"
+AP_REPO="${REAL_REPO}"
 
 t_summary

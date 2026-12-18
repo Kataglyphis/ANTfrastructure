@@ -14,7 +14,6 @@ Describe 'driver preflight contract (Build-Buildkit.ps1)' {
         'Assert-Rdna4DriverFloor',
         'Assert-StageDiskHeadroom',
         # containerd/buildkitd infrastructure — BK lane only, and now the only lane.
-        'Assert-ShimPatch',
         'Assert-BuildkitdStepLogEnv',
         # The history gate on every exported image, in Invoke-BkHistoryGate.
         'Assert-ImageConfigPublishable',

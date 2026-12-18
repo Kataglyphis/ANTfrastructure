@@ -252,9 +252,8 @@ CROSS_VARIANT=nvidia|rocm       → (shared sdk) → gpu → media → android �
 - Install Stevedore and reboot, apply its post-install fixes, run nerdctl from admin shells with the
   CNI nat conf, and run images with `--isolation process`
   ([fixes](docs/windows-stevedore-and-docker.md)).
-- Keep the patched runhcs shim and `TcpTimedWaitDelay` = 30 s on every build host
-  ([R1](docs/windows-host-setup.md#r1-rebuild--deploy-the-patched-shim),
-  [C6](docs/windows-host-setup.md#c6-tcptimedwaitdelay--30-s-required-for-a-chain-without-idle-tails)).
+- Build only on Windows 26300.10253 or later, with the stock runhcs shim and `TcpTimedWaitDelay` = 30 s
+  ([C6](docs/windows-host-setup.md#c6-tcptimedwaitdelay--30-s-required-for-a-chain-without-idle-tails)).
 - Reclaim storage only through the delegated maintenance tasks
   ([rules](docs/windows-stevedore-and-docker.md#delegated-maintenance-invariants)) and
   `Clear-DiskSpace.ps1` ([reclaim](docs/windows-host-setup.md#host-disk-reclaim)).

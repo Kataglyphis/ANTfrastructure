@@ -33,6 +33,51 @@
 - Not changed: the shim patch and its gate. The canary is how a later change proves whether they are still needed.
 
 
+## 2026-12-18 — The GHCR cleanup runs every third day and deletes stale candidate tags
+
+- `ghcr-cleanup.yml` runs on days 1, 4, … 31 instead of Sundays, and first runs the new `ghcr-prune-candidates.sh`. That deletes versions older than 30 days that carry only `candidate-*` tags and that no tracked file names outside `CHANGELOG.md` and its archives, through `ghcr-candidate-tags.py --unreferenced-tags-file` and `ghcr-delete-tags.sh`. A dry run on 2026-12-18 selected 11 versions (13 tags) and kept the five plugin-proof receipts and two tags `BACKLOG.md` names.
+- Tests: `ghcr_candidate_tags_tests.py` (`UnreferencedTests`) and `ghcr_cleanup_workflow_tests.py` (cadence, step order, confirm and token).
+
+## 2026-12-18 — The Windows S3 re-upload recovers a failed sccache write
+
+- One transient S3 write failure stopped a Windows chain in media-merge on 2026-12-18. `Get-SccacheS3FailedPath` took every `service=s3` log line, read misses included, and named 4,403 objects instead of 1. It now takes only lines with `written=`, as the Linux lane's `write … failed` filter does.
+- Every re-upload failed before it left the host: `Invoke-WebRequest` rejects the SigV4 `Authorization` value for its commas. The PUT now passes `-SkipHeaderValidation`. `SourceBuild.SccacheS3Check.Tests.ps1` covers both, with two mutants.
+
+## 2026-12-18 — The chain autopilot builds one pinned commit while develop moves on
+
+- `chain-autopilot.sh run --sha <full-sha> [--arches …]` builds that commit for each arch instead of develop's tip, skips an arch already attempted or published there, lets the last publish try the index through every gate, and ends once every arch is published. The pin must be 40 hex and reachable from `origin/develop` ([pinned run](docs/chain-autopilot-pin.md)).
+- New guard: neither the pinned run, the hand-off to a publish unit nor the publish pushes a commit older than one the published `:latest` ships, read from its children's revision labels. An unreadable index or an unorderable revision is refused. The manifest lane had no such check.
+- 12 new `test-chain-autopilot.sh` cases against a real throwaway git remote and stubbed builds and registry, and 16 mutants (`cross-build.autopilot-pin-*`, `-behind-index-*`, `-index-*`, `-published-pair-skipped`, `handoff.reuse-published-index-absent`).
+- `lib-runtime-reuse.sh`'s `runtime_published_index` now owns the registry read, 404 included, that `runtime_published_arches` and the autopilot share.
+
+## 2026-12-18 — A `--no-push` wrapper extracts its wheels through the android tag
+
+- The a16ee54 amd64 `--no-push` chain failed its wrapper build after 3 s with `failed to resolve image: <repo>@sha256:49e10d00…: not found`, after its package build had copied the same digest from the layout. `runtime_android_store_ref` tried the pin first; `nerdctl image inspect` finds a `<repo>@sha256` by digest, so it passed, and `nerdctl create` in `runtime_wheels_context_dir` then tried to pull the unpushed ref.
+- `runtime_android_store_ref` now names only the android tag, after checking that its digest equals the pin, and fails naming both digests otherwise. The pin stays in the parent-digest label ([failure](docs/linux-cross-failures.md#a-no-push-wrapper-build-resolves-its-android-pin-in-the-registry)).
+- The fake nerdctl of the runtime-wheels suites now behaves like containerd: inspect matches by digest, create refuses `<repo>@sha256`. `test-no-push-android-pin.sh` runs the real extraction under the lane; mutants `wheels-source.no-push-store-ref-digest` and `wheels-source.no-push-store-ref-local-name`. Proved against the chain's local `cross-android-amd64`: create on the pin fails as in the log, the tag path exports 11 wheels and 7 free-threaded twins.
+
+## 2026-12-18 — The delegated reclaim retires unused `diag-*` images
+
+- `ReclaimBuildStorage`'s leftovers step now also selects `local/kataglyphis:diag-*` images that no kept container uses, so canary and probe images go without an elevated `Clear-DiskSpace.ps1`. Lookalike tags in other repositories stay. `Stevedore.Delegation.Policy.Tests.ps1` covers it with six mutants.
+- An installed host picks this up after the one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`.
+
+## 2026-12-18 — The patched runhcs shim is retired: Windows build 26300.10253 fixed the teardown
+
+- On Windows 11 build 26300.10253 with the stock shim (23,279,616 bytes), the media-core stages ran as `diag-` canaries from current develop: ONNX, FFmpeg, and OpenCV 3 times with `-NoCacheStage opencv` (about 1,415 objects compiled each). All five exported and unpacked with no `ExportLayer 0x3`; OpenCV's export took 12–15 s, where the 2026-08 teardown took 117 s.
+- Removed: `Assert-ShimPatch` and its state-file helpers, `Publish-ShimPatch.ps1`, `Install-NewHost.ps1`'s shim step (`-ShimPath`, `-SkipShim`, the pinned hcsshim fork build), `Test-HostSetup.ps1`'s shim checks, `windows/upstream/hcsshim-teardown-timeout/`, and the suites `NewHost.ShimFork` and `NewHost.ShimRecord`. Only hosts on that build or later are supported; there is no fallback.
+- `Set-ContainerdConfig.ps1` drops `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT` from the containerd service, and `Test-HostSetup.ps1` warns while it is still set. `Host.MaintenancePhases.Tests.ps1` proves the drop.
+- microsoft/hcsshim#2855 stays open upstream; whether to comment or close it is the owner's call.
+
+## 2026-12-18 — One generated, gated register for every local upstream change
+
+- The upstream inventories become 292 records in `docs/patches/*.json` (174 workaround, 71 required, 40 policy, 7 optimisation; 118 wont-file, 97 not-filed, 35 fixed-upstream, 32 filed, 8 draft-ready, 2 withdrawn). `docs/scripts/patch_register.py --write` renders the register tables between `generated:patch-register.*` markers on the Linux and Windows project pages ([schema](docs/patch-register.md)).
+- Each Verification verdict is folded into its record, the newer evidence-backed verdict winning; the Verification tables are gone and their evidence prose sits in the detail sections. Owner-verified states: sccache #3119 and #3124 merged (retired by `SCCACHE_SOURCE_REV` at or after b12d0face), SPIRV-Tools #6807 in Vulkan SDK 1.4.363.0, FFmpeg makedef fixed in n9.1, IREE #25133 in v3.14.0, no LiteRT C-API symlink needed since v2.4.0, gst 003 and 004 withdrawn.
+- The duplicate Windows inventories are gone: the `.patch` table and per-patch notes in `windows-sources-and-smoke.md`, and the catalogue in `windows/scripts/patches/README.md`, now only the patch-versus-inline policy. The ML half of `upstream-patches-media.md` moved to `upstream-patches-ml.md`, and OpenCV and IREE to `upstream-windows-opencv-iree.md`, to stay under the word cap. One filing checklist remains, on `patch-register.md`.
+- Newly recorded: the ORT web `build.ts` rewrite (140), LiteRT's `002-tensorflow-headers-pybind11-lib.patch` against google-ai-edge/LiteRT#13371 (126), and LiteRT-LM's `rust-lib-stage.cmake` and `cpu-affinity-rust-syslibs.cc`. The registered `tokenizers_libname_patch.cmake` did not exist; its record now names the inline edit.
+- New preflight gate `patch-register`: a patch file without a record, a gone path or symbol, an empty field, an unknown pin in `retired_by` or a stale table fails. 16 `test-patch-register.sh` cases and 24 mutants (`patch-register.*`).
+- The nightly workflow's `upstream-staleness` job runs `docs/scripts/upstream_staleness.py`: it compares every GitHub ref with `gh api` and keeps one hub issue listing the drifted records. 9 `test-upstream-staleness.sh` cases against a fake `gh`, 11 mutants under the `patch-register` gate (`patch-register.staleness-*`); the gate imports the job's state vocabulary, so the gate registry counts the job as its own file.
+- Left as on develop for open PRs #938 and #924: the hcsshim section of `upstream-windows-host.md`, its Verification rows, and the "Already filed" table of `upstream-windows-patches.md`.
+
 ## 2026-12-18 — The LiteRT 2.5 wheel finds `pybind11_lib.h` and compiles through sccache
 
 - The amd64 chain failed in `[litert 3/4]`: `interpreter_wrapper_pybind11.cc` includes `tensorflow/python/lib/core/pybind11_lib.h`, which LiteRT v2.5.0's CMake no longer fetches. v2.5.0 replaced its TensorFlow download with single hashed headers in `Findtensorflow_headers.cmake` and left this one out; the Bazel shim still fetches it. `patches/litert/002-tensorflow-headers-pybind11-lib.patch` adds it at the shim's TensorFlow v2.21.0 hash ([patch 13](docs/upstream-patches-media.md#13-litert-the-pip-build-script-hardcodes-what-a-cross-build-must-override), [failure](docs/linux-cross-failures.md#litert-wheel-tensorflowpythonlibcorepybind11_libh-file-not-found)).

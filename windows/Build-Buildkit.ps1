@@ -452,7 +452,6 @@ $archArgs = Get-BkArchArguments -TargetArch $TargetArch
 
 # Host preflight; see docs/windows-host-setup.md § Phase D.
 Assert-DiskHeadroom -Drive @($repoRoot) -MinFreeGb $MinFreeGb -Force:$SkipHostChecks
-Assert-ShimPatch -Force:$SkipHostChecks
 # The 2MiB step-log clip hides verdicts.
 Assert-BuildkitdStepLogEnv -Force:($SkipHostChecks -or $SkipStepLogGate)
 Assert-Rdna4DriverFloor -Force:($SkipHostChecks -or $SkipRdna4Gate)

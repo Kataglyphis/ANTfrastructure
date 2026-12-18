@@ -1,18 +1,34 @@
 [
- {
-  "test": "python3 linux/scripts/tests/ghcr_cleanup_workflow_tests.py PruneTests.test_both_packages_are_pruned_with_confirm_age_and_tag_guards",
-  "replace": "",
-  "find": "          GHCR_PKG: kataglyphis_beschleuniger-stages\n",
-  "why": "without its package name the second step prunes the public package again and the private stages keep every untagged version",
-  "id": "lib.ghcr-cleanup-stages-package",
-  "target": ".github/workflows/ghcr-cleanup.yml"
- },
- {
-  "test": "python3 linux/scripts/tests/ghcr_cleanup_workflow_tests.py PruneTests.test_only_the_stage_package_lowers_the_empty_inventory_guard",
-  "replace": "          MIN_TAGS: \"0\"\n",
-  "find": "          MIN_TAGS: \"3\"\n",
-  "why": "a zero guard lets an empty tag listing turn the stage prune into a registry wipe",
-  "id": "lib.ghcr-cleanup-stages-guard",
-  "target": ".github/workflows/ghcr-cleanup.yml"
- }
+  {
+    "test": "python3 linux/scripts/tests/ghcr_cleanup_workflow_tests.py PruneTests.test_both_packages_are_pruned_with_confirm_age_and_tag_guards",
+    "replace": "",
+    "find": "          GHCR_PKG: kataglyphis_beschleuniger-stages\n",
+    "why": "without its package name the second step prunes the public package again and the private stages keep every untagged version",
+    "id": "lib.ghcr-cleanup-stages-package",
+    "target": ".github/workflows/ghcr-cleanup.yml"
+  },
+  {
+    "test": "python3 linux/scripts/tests/ghcr_cleanup_workflow_tests.py PruneTests.test_only_the_stage_package_lowers_the_empty_inventory_guard",
+    "replace": "          MIN_TAGS: \"0\"\n",
+    "find": "          MIN_TAGS: \"3\"\n",
+    "why": "a zero guard lets an empty tag listing turn the stage prune into a registry wipe",
+    "id": "lib.ghcr-cleanup-stages-guard",
+    "target": ".github/workflows/ghcr-cleanup.yml"
+  },
+  {
+    "test": "python3 linux/scripts/tests/ghcr_cleanup_workflow_tests.py CandidateTests",
+    "replace": "          GHCR_DELETE_TAGS_CONFIRM: \"0\"\n",
+    "find": "          GHCR_DELETE_TAGS_CONFIRM: \"1\"\n",
+    "why": "without the confirm the candidate step only dry-runs and stale candidate tags keep their images forever",
+    "id": "lib.ghcr-cleanup-candidate-confirm",
+    "target": ".github/workflows/ghcr-cleanup.yml"
+  },
+  {
+    "test": "python3 linux/scripts/tests/ghcr_cleanup_workflow_tests.py PruneTests.test_it_runs_every_third_day",
+    "replace": "    - cron: \"0 3 * * 0\"",
+    "find": "    - cron: \"0 3 */3 * *\"",
+    "why": "the owner asked for a cleanup every third day, not weekly",
+    "id": "lib.ghcr-cleanup-cadence",
+    "target": ".github/workflows/ghcr-cleanup.yml"
+  }
 ]

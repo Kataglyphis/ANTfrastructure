@@ -1,0 +1,610 @@
+[
+ {
+  "id": "1",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "gcc-mirror/gcc",
+  "change": "libstdc++ `src/c++23` gets `-nostdinc++`",
+  "paths": [
+   "linux/scripts/02-toolchain/build-gcc.sh::_c23_mkin"
+  ],
+  "class": "required",
+  "importance": "a Canadian cross ships an empty C++23 `std` module",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "url:https://inbox.sourceware.org/gcc-patches/20260619094949.412620-1-erik@riscstar.com/",
+     "upstream": "open"
+    }
+   ],
+   "note": "someone else's patch, no replies"
+  },
+  "retired_by": "GCC_VERSION at the first release with the flag",
+  "next": "reply on the thread with our numbers",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#1-libstdc--nostdinc-for-srcc23"
+  ]
+ },
+ {
+  "id": "28",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "llvm/llvm-project",
+  "change": "lldb's `SymbolFileCTF` uses zlib without linking it",
+  "paths": [
+   "linux/scripts/02-toolchain/llvm-cross.sh::llvm_cross_stage_zlib_headers"
+  ],
+  "class": "workaround",
+  "importance": "the cross lldb CTF plugin cannot find `zlib.h`",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "main still has it"
+  },
+  "retired_by": "LLVM_RELEASE at the first release with the `LINK_LIBS` fix",
+  "next": "draft PR",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#28-llvm-lldbs-symbolfilectf-uses-zlib-without-linking-it"
+  ]
+ },
+ {
+  "id": "29",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "llvm/llvm-project",
+  "change": "AArch64 isel abort at 256-bit llvmpipe vectors; nothing changed locally",
+  "paths": [
+   "linux/Dockerfile.package::LP_NATIVE_VECTOR_WIDTH"
+  ],
+  "class": "workaround",
+  "importance": "consumers see an intermittent arm64 llvmpipe abort",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "unreduced"
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "capture the IR with `GALLIVM_DEBUG=dumpbc`, reproduce with `llc`",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#29-llvm-aarch64-instruction-selection-aborts-on-256-bit-vectors"
+  ]
+ },
+ {
+  "id": "30",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "mozilla/sccache",
+  "change": "`-iwithsysroot` read as a preprocessor path",
+  "paths": [
+   "shared/upstream/sccache/patches/0001-clang-iwithsysroot-preprocessor-path.patch"
+  ],
+  "class": "required",
+  "importance": "every emcc compile is non-cacheable",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "mozilla/sccache#3119",
+     "upstream": "merged"
+    }
+   ],
+   "note": "not in our pin"
+  },
+  "retired_by": "SCCACHE_SOURCE_REV at or after b12d0face",
+  "next": "drop at the re-pin",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
+  ]
+ },
+ {
+  "id": "31",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "mozilla/sccache",
+  "change": "no colour flag on a plain `.s`",
+  "paths": [
+   "shared/upstream/sccache/patches/0002-plainasm-no-diagnostics-color.patch"
+  ],
+  "class": "required",
+  "importance": "every cold-cache emcc configure fails under `-Werror`",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "mozilla/sccache#3124",
+     "upstream": "merged"
+    }
+   ],
+   "note": "not in our pin"
+  },
+  "retired_by": "SCCACHE_SOURCE_REV at or after b12d0face",
+  "next": "drop at the re-pin",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
+  ]
+ },
+ {
+  "id": "32",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "mozilla/sccache",
+  "change": "emcc and em++ launcher detection",
+  "paths": [
+   "shared/upstream/sccache/patches/0003-emcc-launcher-detection.patch"
+  ],
+  "class": "required",
+  "importance": "every em++ compile fails with `Compiler not supported`",
+  "status": {
+   "state": "draft-ready",
+   "refs": [],
+   "note": "main does not know emcc"
+  },
+  "retired_by": "SCCACHE_SOURCE_REV once both PRs merge",
+  "next": "file two PRs: probe environment, then emcc",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
+  ]
+ },
+ {
+  "id": "33",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "mozilla/sccache",
+  "change": "failed S3 writes re-uploaded; stale-socket and dead-level checks",
+  "paths": [
+   "linux/scripts/01-core/sccache-s3-level.sh::sccache_start_server"
+  ],
+  "class": "workaround",
+  "importance": "failed S3 writes are lost and one dead level stops the server",
+  "status": {
+   "state": "not-filed",
+   "refs": [
+    {
+     "ref": "mozilla/sccache#3095",
+     "upstream": "open"
+    }
+   ],
+   "note": "#3095 covers the dead server; the write retry is not filed"
+  },
+  "retired_by": "n/a: no upstream fix yet",
+  "next": "file the write-retry issue",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
+  ]
+ },
+ {
+  "id": "34",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "mozilla/sccache",
+  "change": "`EM_COMPILER_WRAPPER` cleared for a wrapped emcc",
+  "paths": [
+   "linux/scripts/01-core/sccache-launcher.sh::EM_COMPILER_WRAPPER"
+  ],
+  "class": "policy",
+  "importance": "em++ compiles deadlock the jobserver",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "our configuration"
+  },
+  "retired_by": "n/a: our launcher setup, never retires",
+  "next": "a sentence in the emcc PR",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
+  ]
+ },
+ {
+  "id": "35",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "mozilla/sccache",
+  "change": "`-B` compiler resolution avoided by a probe",
+  "paths": [
+   "linux/scripts/02-toolchain/probe-sccache.sh"
+  ],
+  "class": "workaround",
+  "importance": "sccache fails on a compiler it cannot identify",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "mozilla/sccache#1102",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "SCCACHE_SOURCE_REV once #1102 is fixed",
+  "next": "keep the probe",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
+  ]
+ },
+ {
+  "id": "36",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "mozilla/sccache",
+  "change": "cache-key suffix for module interface units",
+  "paths": [
+   "linux/scripts/01-core/sccache-module-buster.sh"
+  ],
+  "class": "workaround",
+  "importance": "a stale module object could be served; never reproduced",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "cause unproven"
+  },
+  "retired_by": "n/a: nothing to report upstream",
+  "next": "keep",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#30-to-36-sccache"
+  ]
+ },
+ {
+  "id": "37",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "google/XNNPACK",
+  "change": "pthreadpool and XNNPACK `FORCE` their own ccache launcher",
+  "paths": [
+   "linux/scripts/01-core/cmake-cache-linker.sh::append_cmake_compiler_cache_pin"
+  ],
+  "class": "workaround",
+  "importance": "fetched ORT, LiteRT and torch trees skip our compiler cache",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "also google/pthreadpool"
+  },
+  "retired_by": "n/a: the trees come at ORT, LiteRT and torch pins",
+  "next": "PR to each: no launcher override without `FORCE`",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#37-pthreadpool-and-xnnpack-force-their-own-ccache-launcher"
+  ]
+ },
+ {
+  "id": "38",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "LunarG Vulkan SDK",
+  "change": "compiler shims append `-Wno-error`",
+  "paths": [
+   "linux/scripts/02-toolchain/vulkan.sh::_cc_shim_dir"
+  ],
+  "class": "workaround",
+  "importance": "GCC 16 warnings fail `-Werror` SDK components",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "owner unknown"
+  },
+  "retired_by": "n/a: the warnings are uncaptured",
+  "next": "capture the warnings without the shims",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
+  ]
+ },
+ {
+  "id": "39",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "KhronosGroup/SPIRV-Tools",
+  "change": "`-DSPIRV_WERROR=OFF`",
+  "paths": [
+   "linux/scripts/02-toolchain/vulkan.sh::SPIRV_WERROR=OFF"
+  ],
+  "class": "workaround",
+  "importance": "GCC 16's `-Warray-bounds` on `timer.h` fails `-Werror`",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "KhronosGroup/SPIRV-Tools#6807",
+     "upstream": "merged"
+    }
+   ],
+   "note": "in SDK 1.4.363.0, at or below our pin"
+  },
+  "retired_by": "VULKAN_VERSION 1.4.363.0, already reached",
+  "next": "remove -DSPIRV_WERROR=OFF",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
+  ]
+ },
+ {
+  "id": "40",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "shader-slang/slang-rhi",
+  "change": "empty `SLANG_RHI_DAWN_URL` with WGPU off",
+  "paths": [
+   "linux/scripts/02-toolchain/vulkan.sh::SLANG_RHI_DAWN_URL"
+  ],
+  "class": "workaround",
+  "importance": "riscv64 stops at `Unsupported processor architecture`",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "VULKAN_VERSION once its slang-rhi guards the Dawn block",
+  "next": "draft PR guarding the block on WGPU",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
+  ]
+ },
+ {
+  "id": "41",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "SaschaWillems/VulkanCapsViewer",
+  "change": "`VULKAN_LOADER_INSTALL_DIR` passed explicitly",
+  "paths": [
+   "linux/scripts/02-toolchain/vulkan.sh::VULKAN_LOADER_INSTALL_DIR"
+  ],
+  "class": "workaround",
+  "importance": "the viewer links the host's `/lib/libvulkan.so`",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "VULKAN_VERSION once the viewer falls back to `find_package(Vulkan)`",
+  "next": "PR: `find_package(Vulkan)` fallback",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
+  ]
+ },
+ {
+  "id": "42",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "shader-slang/slang",
+  "change": "extra `copy-gfx-slang-modules` target",
+  "paths": [
+   "linux/scripts/02-toolchain/vulkan.sh::copy-gfx-slang-modules"
+  ],
+  "class": "workaround",
+  "importance": "the SDK ships without the `.slang` modules",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "shader-slang/slang#15206",
+     "upstream": "merged"
+    }
+   ],
+   "note": "in v2026.24.1, not in SDK 1.4.370.0"
+  },
+  "retired_by": "VULKAN_VERSION at the first SDK with slang v2026.24.1",
+  "next": "drop the target at that SDK",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
+  ]
+ },
+ {
+  "id": "43",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "LunarG Vulkan SDK",
+  "change": "global apt `assume-yes` for `./vulkansdk`",
+  "paths": [
+   "linux/scripts/02-toolchain/vulkan.sh::90assume-yes"
+  ],
+  "class": "policy",
+  "importance": "`./vulkansdk` aborts at the apt prompt",
+  "status": {
+   "state": "wont-file",
+   "refs": [],
+   "note": "the prompt is intended"
+  },
+  "retired_by": "n/a: the cause is ours",
+  "next": "pass `--skip-deps` instead",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#38-to-43-vulkan-sdk-components"
+  ]
+ },
+ {
+  "id": "44",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "shader-slang/slang",
+  "change": "`Invariant` added on `Position` after compile",
+  "paths": [
+   "linux/scripts/lib/slang-compile.sh::Invariant"
+  ],
+  "class": "workaround",
+  "importance": "vertex shaders lack an invariant `Position`",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "shader-slang/slang#15222",
+     "upstream": "merged"
+    }
+   ],
+   "note": "unreleased"
+  },
+  "retired_by": "SLANG_VERSION at the first release with `[vk::invariant]`",
+  "next": "drop the pass once consumers use the attribute",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#44-slang-invariant-on-position"
+  ]
+ },
+ {
+  "id": "45",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "apache/tvm-tirx",
+  "change": "FindLLVM cross fallback, static pick, `llvm::` kept local",
+  "paths": [
+   "linux/scripts/05-frameworks/tvm.sh::patch_tvm_findllvm_dylib_fallback"
+  ],
+  "class": "workaround",
+  "importance": "the cross build runs the target `llvm-config`; Torch-ROCm crashes",
+  "status": {
+   "state": "not-filed",
+   "refs": [],
+   "note": "FindLLVM moved to tvm-tirx"
+  },
+  "retired_by": "TVM_COMMIT once tvm-tirx carries the fix",
+  "next": "PR to tvm-tirx",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#45-and-46-tvm"
+  ]
+ },
+ {
+  "id": "46",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "apache/tvm",
+  "change": "`cxxabi.h` shim prefers GCC's header",
+  "paths": [
+   "linux/scripts/05-frameworks/tvm-llvm-compat.sh::cxxabi"
+  ],
+  "class": "workaround",
+  "importance": "probably nothing; it may never fire",
+  "status": {
+   "state": "wont-file",
+   "refs": []
+  },
+  "retired_by": "n/a: local shim",
+  "next": "confirm it fires, or delete it",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#45-and-46-tvm"
+  ]
+ },
+ {
+  "id": "47",
+  "group": "linux-toolchain",
+  "lane": "shared",
+  "repo": "cheshirekow/cmake_format",
+  "change": "vendored `re.Scanner` for Python 3.15",
+  "paths": [
+   "linux/scripts/lib/cmakelang-py315.py"
+  ],
+  "class": "workaround",
+  "importance": "cmake-format fails on Python 3.15",
+  "status": {
+   "state": "wont-file",
+   "refs": [
+    {
+     "ref": "cheshirekow/cmake_format#356",
+     "upstream": "closed"
+    }
+   ],
+   "note": "unmaintained; the same fix closed unmerged"
+  },
+  "retired_by": "n/a: upstream is unmaintained",
+  "next": "keep",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
+  ]
+ },
+ {
+  "id": "48",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "dart-lang/dartdoc",
+  "change": "theme follows `prefers-color-scheme`",
+  "paths": [
+   "linux/scripts/lib/dartdoc-build.sh::prefers-color-scheme"
+  ],
+  "class": "workaround",
+  "importance": "the API docs ignore the reader's dark mode",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "dart-lang/dartdoc#4360",
+     "upstream": "merged"
+    },
+    {
+     "ref": "dart-lang/dartdoc#4069",
+     "upstream": "open"
+    }
+   ],
+   "note": "in 10.1.0-wip, not in 10.0.0"
+  },
+  "retired_by": "DARTDOC_VERSION 10.1.0 or later",
+  "next": "drop the injection at 10.1.0",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
+  ]
+ },
+ {
+  "id": "49",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "flutter/flutter",
+  "change": "engine `compiler_prefix = \"ccache \"` replaced",
+  "paths": [
+   "linux/scripts/05-frameworks/flutter/riscv64-engine-lib.sh::compiler_prefix"
+  ],
+  "class": "workaround",
+  "importance": "the riscv64 engine compiles through ccache, not our launcher",
+  "status": {
+   "state": "not-filed",
+   "refs": []
+  },
+  "retired_by": "FLUTTER_RISCV64_MAIN_COMMIT once `BUILD.gn` takes a launcher argument",
+  "next": "issue or PR for a launcher gn argument",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
+  ]
+ },
+ {
+  "id": "50",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "flutter/flutter",
+  "change": "GCC's `libgcc_s` ahead of the engine's `_Unwind_*` exports",
+  "paths": [
+   "linux/scripts/06-packaging/bundle-loader.sh::gcc-unwinder"
+  ],
+  "class": "workaround",
+  "importance": "Flutter apps cannot catch another library's C++ exceptions",
+  "status": {
+   "state": "fixed-upstream",
+   "refs": [
+    {
+     "ref": "flutter/flutter#196451",
+     "upstream": "merged"
+    }
+   ],
+   "note": "not in stable; cherry-pick requested"
+  },
+  "retired_by": "FLUTTER_VERSION at the first stable with #196451",
+  "next": "drop after the stable bump",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
+  ]
+ },
+ {
+  "id": "51",
+  "group": "linux-toolchain",
+  "lane": "linux",
+  "repo": "trifectatechfoundation/sudo-rs",
+  "change": "`sudo` wrapper strips `--preserve-env*`",
+  "paths": [
+   "linux/Dockerfile.toolchain::preserve-env"
+  ],
+  "class": "workaround",
+  "importance": "`sudo --preserve-env` misbehaves in the image",
+  "status": {
+   "state": "filed",
+   "refs": [
+    {
+     "ref": "trifectatechfoundation/sudo-rs#1299",
+     "upstream": "open"
+    }
+   ]
+  },
+  "retired_by": "n/a: sudo-rs comes from Ubuntu, not a pin of ours",
+  "next": "re-test; at most a +1 on #1299",
+  "evidence": [
+   "docs/upstream-patches-toolchain.md#47-to-51-small-host-tools"
+  ]
+ }
+]

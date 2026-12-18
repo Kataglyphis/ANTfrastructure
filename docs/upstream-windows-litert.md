@@ -6,44 +6,52 @@ SPDX-License-Identifier: MIT
 # Windows upstream inventory: LiteRT and LiteRT-LM
 
 What the Windows LiteRT and LiteRT-LM builds change in upstream code, including the Bazel and
-CMake dependencies they fetch. Column meanings: [upstream-windows-patches.md](upstream-windows-patches.md).
-Paths are under
-`windows/scripts/build/` unless they start with `windows/`. `LS` is `Build-LitertFromSource.ps1`,
-`LW` is `Build-LitertWheelBazel.ps1`, `LMB` is `Build-LitertLmBazel.ps1` and `LMS` is
-`Build-LitertLmFromSource.ps1`.
+CMake dependencies they fetch. The tables are generated from `docs/patches/windows-litert.json`;
+[the schema](patch-register.md) defines the columns.
 
-Three lanes run: LS (LiteRT through CMake), LW (the LiteRT wheel through Bazel) and LMB (LiteRT-LM
-through Bazel). LMS and `Export-LitertLmBridge.ps1` are the frozen CMake fallback for LiteRT-LM.
+Three lanes run: `Build-LitertFromSource.ps1` (LiteRT through CMake), `Build-LitertWheelBazel.ps1` (the
+LiteRT wheel through Bazel) and `Build-LitertLmBazel.ps1` (LiteRT-LM through Bazel).
+`Build-LitertLmFromSource.ps1` and `Export-LitertLmBridge.ps1` are the frozen CMake fallback for LiteRT-LM.
 Nothing calls them today, so their edits and the shims under `windows/scripts/shims/` are dormant.
 
 ## google-ai-edge/LiteRT
 
 Pins: `LITERT_VERSION` with `LITERT_WINDOWS_SOURCE_COMMIT`. Repo:
-<https://github.com/google-ai-edge/LiteRT>.
+<https://github.com/google-ai-edge/LiteRT>. The GStreamer build copies `include\tflite` to
+`include\tensorflow\lite` for its tflite plugin ([WM10](upstream-windows-media.md#wm10)).
 
-| Change | Local file | Status | Next step |
-| --- | --- | --- | --- |
-| tflite proto `CMakeLists.txt` files become empty INTERFACE projects | LS:88-104 | local | keep local |
-| a SHARED `tensorflowlite_c` target is added, with every `core/c` source upstream's `tflite/c` target lists (v2.5.0 adds `c_api_create.cc`); `Assert-LitertCapiSourceParity` fails on a new one | LS:46-59, 106-144 | not filed | file issue: `TFL_STATIC_LIBRARY_BUILD` blanks `TFL_CAPI_EXPORT` before `TFL_COMPILE_LIBRARY` is checked |
-| XNNPACK aarch64 `.S` kernels get an `.arch` line; per-TU `-march` flags | LS:22-44, 211-233, arm64 cross only | not filed | file issue on [google/XNNPACK](https://github.com/google/XNNPACK): it adds the features only for GNU frontends |
-| `backports.strenum` marked `python_version<"3.11"` | `.../002-setup-strenum-marker.patch` | not filed | draft PR |
-| `rules_ml_toolchain` gets a patch that drops `base_url = ""` | `.../003-rules-ml-toolchain-base-urls.patch` | not filed | file issue on [google-ml-infra/rules_ml_toolchain](https://github.com/google-ml-infra/rules_ml_toolchain): rules_python 2.2.0 refuses the argument |
-| a `x64_windows-clang-cl` platform in `platforms/BUILD`, since v2.5.0's `@org_tensorflow` is a shim without TensorFlow's toolchains | `.../004-platforms-windows-clang-cl.patch` | local | keep local: upstream builds Windows with MSVC |
-| a Python 3.15 requirements lock | `windows/scripts/patches/litert/requirements_lock_3_15.txt` | local | keep local until upstream ships a 3.15 lock |
-| `@litert_prebuilts` and `@pypi__pip` overridden; OpenVINO fetch suppressed; hermetic Python from the image | LW:37-135 | local | keep local (hash pinning) |
-| `include\tflite` copied to `include\tensorflow\lite` | `Build-GstreamerFromSource.ps1:1556-1572` | consumer side | see [the GStreamer row](upstream-windows-media.md#gstreamergstreamer) |
+<!-- generated:patch-register.windows-litert:start -->
+<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
+
+| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [WL1](#google-ai-edgelitert) | google-ai-edge/LiteRT | tflite proto `CMakeLists.txt` become empty INTERFACE projects | `windows/scripts/build/Build-LitertFromSource.ps1::proto_stub_` | workaround | configure runs protoc generation it cannot do | wont-file | n/a: local choice | keep local |
+| [WL2](#wl2) | google-ai-edge/LiteRT | a SHARED `tensorflowlite_c` target with the C API sources | `windows/scripts/build/Build-LitertFromSource.ps1::tensorflowlite_c`, `windows/scripts/build/Build-LitertFromSource.ps1::Assert-LitertCapiSourceParity` | required | the tflite plugin has no C API DLL to link | not-filed | n/a: no upstream fix yet | file issue: the export macro order |
+| [WL3](#wl3) | google/XNNPACK | aarch64 `.S` kernels get an `.arch` line | `windows/scripts/build/Build-LitertFromSource.ps1::Add-LitertArmAsmFeatures` | workaround | the arm64 cross cannot assemble the kernels | not-filed | n/a: no upstream fix yet | issue: reuse the SME clang-cl branch |
+| [WL4](#wl4) | google-ai-edge/LiteRT | `backports.strenum` only below Python 3.11 | `windows/scripts/patches/litert/002-setup-strenum-marker.patch`, `windows/scripts/build/Build-LitertWheelBazel.ps1::patches\litert` | required | the wheel refuses Python 3.15 | filed; [google-ai-edge/LiteRT#5298](https://github.com/google-ai-edge/LiteRT/issues/5298) open | LITERT_VERSION at a release with #5298 | +1 on #5298 |
+| [WL5](#wl5) | google-ml-infra/rules_ml_toolchain | drop `base_url = ""` | `windows/scripts/patches/litert/003-rules-ml-toolchain-base-urls.patch` | required | rules_python 2.2.0 refuses the argument | not-filed | LITERT_VERSION once its rules_ml_toolchain has the fix | PR removing the line |
+| [WL6](#google-ai-edgelitert) | google-ai-edge/LiteRT | an `x64_windows-clang-cl` platform | `windows/scripts/patches/litert/004-platforms-windows-clang-cl.patch` | workaround | the `@org_tensorflow` shim lacks the platform | wont-file | n/a: local choice | keep local: upstream uses MSVC |
+| [WL7](#google-ai-edgelitert) | google-ai-edge/LiteRT | a Python 3.15 requirements lock | `windows/scripts/patches/litert/requirements_lock_3_15.txt`, `windows/scripts/build/Build-LitertWheelBazel.ps1::requirements_lock_` | policy | the hermetic Python 3.15 has no lock | wont-file | LITERT_VERSION once it ships a 3.15 lock | keep until upstream ships one |
+| [WL8](#google-ai-edgelitert) | google-ai-edge/LiteRT | prebuilts, pip and OpenVINO repos overridden | `windows/scripts/build/Build-LitertWheelBazel.ps1::New-LitertPrebuiltsRepo`, `windows/scripts/build/Build-LitertWheelBazel.ps1::New-PipOverrideRepo`, `windows/scripts/build/Build-LitertWheelBazel.ps1::OPENVINO_NATIVE_DIR` | policy | unhashed floating fetches | wont-file | n/a: local choice | keep local (hash pinning) |
+
+<!-- generated:patch-register.windows-litert:end -->
 
 ## Trees the LiteRT wheel fetches
 
-LW:149-202 rewrites these after the fetch; each anchor miss throws. The rewrites follow upstream
+`Invoke-LitertExternalRewrite` rewrites these after the fetch; each anchor miss throws. The rewrites follow upstream
 LiteRT's own `ci/build_pip_package_with_bazel_windows.ps1`, so ask LiteRT first whether the fixes
 belong in its `third_party` patches.
 
-| Upstream | Change | Status | Next step |
-| --- | --- | --- | --- |
-| [protocolbuffers/protobuf](https://github.com/protocolbuffers/protobuf) | java `context.h` includes `field_common.h` | not filed | file issue with LiteRT's pinned protobuf |
-| protobuf | `UntypedMessage` holds `unique_ptr`; a `GetMessage` accessor; `InsertField` rewritten (`windows/scripts/patches/litert/untyped_message_insert_field.cc`) | not filed | re-check on protobuf `main`, then file issue: an incomplete type in a `std::variant` |
-| protobuf | objectivec and rust generators dropped from protoc | local | keep local |
+<!-- generated:patch-register.windows-litert-trees:start -->
+<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
+
+| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [WL9](#wl9) | protocolbuffers/protobuf | java `context.h` includes `field_common.h` | `windows/scripts/build/Build-LitertWheelBazel.ps1::Invoke-LitertExternalRewrite` | required | protoc's java generator does not compile | fixed-upstream; in protobuf v32.0 | LITERT_VERSION once it pins protobuf v32.0 or later | drop at LiteRT's protobuf bump |
+| [WL10](#wl10) | protocolbuffers/protobuf | `UntypedMessage` holds `unique_ptr`; `InsertField` rewritten | `windows/scripts/patches/litert/untyped_message_insert_field.cc`, `windows/scripts/build/Build-LitertWheelBazel.ps1::Get-LitertGetMessageSource` | required | an incomplete type in a `std::variant` fails | fixed-upstream; v32.0 fixes it another way | LITERT_VERSION once it pins protobuf v32.0 or later | build once at the protobuf bump, then drop |
+| [WL11](#trees-the-litert-wheel-fetches) | protocolbuffers/protobuf | objectivec and rust generators dropped from protoc | `windows/scripts/build/Build-LitertWheelBazel.ps1::objectivec` | optimisation | nothing; protoc builds two unused generators | wont-file | n/a: local choice | keep local |
+
+<!-- generated:patch-register.windows-litert-trees:end -->
 
 Dropped at v2.5.0, which fixes them upstream: the OpenVINO plugins left the Windows wheel's package
 data, LiteRT's own `third_party/absl/source_location.patch` sets `ABSL_OPTION_USE_STD_SOURCE_LOCATION`
@@ -54,70 +62,78 @@ to 0, and highwayhash and snappy are no longer fetched, so their rewrites would 
 Pins: `LITERT_LM_VERSION`, `LITERT_LM_BAZEL_WINDOWS_VERSION`. Repo:
 <https://github.com/google-ai-edge/LiteRT-LM>.
 
-| Change | Local file | Status | Next step |
-| --- | --- | --- | --- |
-| WORKSPACE Highway 1.3.0 becomes `LITERT_LM_HIGHWAY_VERSION` | LMB:101-119 (`Set-LitertLmHighwayPin`) | fixed upstream in Highway 1.4.0 ([google/highway#2705](https://github.com/google/highway/issues/2705), closed) | drop when LiteRT-LM pins Highway 1.4.0 or later |
-| `HWY_DISABLED_TARGETS` turns off the AVX-512 targets | LMB:58 | local | keep local; re-test with each LLVM bump |
-| Dawn's source download gets a `sha256` through `patch_cmds` | LMB:72-83 | not filed | draft PR to LiteRT's `third_party/dawn/workspace.bzl`: the fetch is unhashed |
-| bare Android rules commented out | LMB:121-135 | local; a no-op on the pin | keep local |
-| minizip URL moves from zlib.net to the GitHub release | LMB:302-303 | local | keep local |
-| `ANDROID_NDK_VERSION` emptied for TF's `android_configure.bzl` | LMB:58, 307-310 | not filed | file issue on [tensorflow/tensorflow](https://github.com/tensorflow/tensorflow): `int()` on a dotted NDK revision |
-| clang-cl toolchain, ISA floor, `/DEBUG:NONE`, a `python3` shim | LMB:204-213, 321-334; `windows/scripts/modules/WindowsBazel.Common.psm1:66-143` | local | keep local |
+<!-- generated:patch-register.windows-litert-lm-bazel:start -->
+<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
+
+| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [WL12](#google-ai-edgelitert-lm-bazel-lane) | google-ai-edge/LiteRT-LM | WORKSPACE Highway becomes `LITERT_LM_HIGHWAY_VERSION` | `windows/scripts/build/Build-LitertLmBazel.ps1::Set-LitertLmHighwayPin` | workaround | Highway 1.3.0 does not build here | fixed-upstream; [google/highway#2705](https://github.com/google/highway/issues/2705) closed | LITERT_LM_VERSION once its WORKSPACE names Highway 1.4.0 | drop at that LiteRT-LM bump |
+| [WL13](#google-ai-edgelitert-lm-bazel-lane) | google/highway | `HWY_DISABLED_TARGETS` drops the AVX-512 targets | `windows/scripts/build/Build-LitertLmBazel.ps1::HWY_DISABLED_TARGETS` | workaround | the AVX-512 targets fail under clang-cl | wont-file | n/a: local choice | re-test with each LLVM bump |
+| [WL14](#wl14) | google-ai-edge/LiteRT | Dawn's source download gets a `sha256` | `windows/scripts/build/Build-LitertLmBazel.ps1::Set-LitertLmDawnSourcePin` | policy | nothing breaks; the fetch is unhashed | not-filed | n/a: no upstream fix yet | draft PR to `third_party/dawn` |
+| [WL15](#google-ai-edgelitert-lm-bazel-lane) | google-ai-edge/LiteRT-LM | bare Android rules commented out | `windows/scripts/build/Build-LitertLmBazel.ps1::Edit-LitertLmAndroidRepository` | workaround | a no-op on the pin | wont-file | n/a: local choice | keep local |
+| [WL16](#google-ai-edgelitert-lm-bazel-lane) | google-ai-edge/LiteRT-LM | minizip from the GitHub release, not zlib.net | `windows/scripts/build/Build-LitertLmBazel.ps1::zlib.net/fossils` | workaround | the zlib.net fossils fetch is flaky | wont-file | n/a: local choice | keep local |
+| [WL17](#wl17) | tensorflow/tensorflow | `ANDROID_NDK_VERSION` emptied | `windows/scripts/build/Build-LitertLmBazel.ps1::ANDROID_NDK_VERSION` | workaround | `int()` fails on a dotted NDK revision | not-filed | n/a: no upstream fix yet | one-line major-version parse |
+| [WL18](#google-ai-edgelitert-lm-bazel-lane) | google-ai-edge/LiteRT-LM | clang-cl toolchain, ISA floor, `/DEBUG:NONE`, `python3` shim | `windows/scripts/build/Build-LitertLmBazel.ps1::Write-BazelPython3Shim`, `windows/scripts/build/Build-LitertLmBazel.ps1::/DEBUG:NONE`, `windows/scripts/modules/WindowsBazel.Common.psm1::Get-BazelClangClArg` | policy | the build would use MSVC and no ISA floor | wont-file | n/a: local choice | keep local |
+
+<!-- generated:patch-register.windows-litert-lm-bazel:end -->
 
 ## google-ai-edge/LiteRT-LM, the dormant CMake lane
 
 [LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) is open and reports that
-the CMake lane is stale against Bazel. The rows marked "#3245" are covered by it. Their anchors
+the CMake lane is stale against Bazel. The rows filed under #3245 are covered by it. Their anchors
 target an older release, and most only warn on a miss, so several may be silent no-ops at the pin.
-Re-check them before adding anything to #3245.
+Re-check them before adding anything to #3245. Two sentencepiece edits went: upstream fixed both.
 
-| Change | Local file | Status | Next step |
-| --- | --- | --- | --- |
-| minja `MINJA_EXAMPLE_ENABLE` typo | LMS:153-155 | #3245 | comment on #3245 |
-| four missing protos; a stale abseil tag; a stale LiteRT commit | LMS:158-187 | #3245 | comment on #3245 |
-| native `flatc` on Windows; inner build forced to Release | LMS:190-206 | #3245 | comment on #3245 |
-| `engine_impl.cc` rename, placeholder sources, about 20 orphan sources added | LMS:697-747; `Export-LitertLmBridge.ps1:215-286` | #3245 | comment on #3245 |
-| re2, ANTLR and protobuf CRT settings | LMS:395-409, 784-789 | #3245 | comment on #3245 |
-| `/WHOLEARCHIVE` link branch for clang on Windows | LMS:415-425 | #3245 | comment on #3245 |
-| `runtime_util_logging` made STATIC; two constrained-decoding sources | LMS:796-812 | #3245 | comment on #3245 |
-| `lib*.a` names mapped to `*.lib` in the target maps | LMS:759-831 | #3245 | comment on #3245 |
-| `SetWeightCacheFd` under `#if !_WIN32` | LMS:333-338 | #3245 | comment on #3245 |
-| tokenizers ExternalProject rewritten for Ninja and `tokenizers_c.lib` | LMS:259-287; `windows/scripts/patches/litert-lm/tokenizers_libname_patch.cmake` | #3245; the tokenizers-cpp rename removed in #922, LiteRT-LM's own import is still renamed | file issue on tokenizers-cpp: key the name on the Windows ABI |
-| duplicate `tflite_profiling` proto rule; Android-only `atrace_profiler.cc` | LMS:290-304 | #3245 | comment on #3245 |
-| `-isystem` for flatbuffers in the LiteRT flags | LMS:317-322 | #3245 | comment on #3245 |
-| new INTERFACE targets for constrained decoding and the preprocessor; `SUPPORT_SRC` globs | `Export-LitertLmBridge.ps1:59-204` | #3245 | comment on #3245 |
-| protobuf: upb generators skipped, host protoc used | LMS:241-251; `windows/scripts/patches/litert-lm/protobuf-upb-generators-skip.cmake` | local | keep local |
-| sentencepiece: `-fPIC` stripped, CLI tools skipped | `windows/scripts/patches/litert-lm/sentencepiece-winfix.cmake` | `-fPIC` strip removed in #922; the CLI tool skip stays | file issue on [google/sentencepiece](https://github.com/google/sentencepiece): `-fPIC` keyed on the compiler id |
-| sentencepiece: duplicate `ABSL_FLAG(minloglevel)` dropped | same file | removed in #922 | file issue with the one above: an ODR clash with `absl_log_flags` |
-| TF `model_building.h`: forward declarations before `Buffer` | `windows/scripts/patches/litert-lm/tflite-model-building-friend.cmake` | local | keep local; clang's MSVC friend extension |
-| LiteRT `dynamic_loading.cc`: `std::filesystem::path` narrowed with `.string()` | `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` | not filed | check LiteRT `main`, then draft PR |
-| LiteRT tools set `EXCLUDE_FROM_ALL` | same file | not filed | file issue: the tools ignore `LITERT_BUILD_TOOLS` |
-| LiteRT DLLs made STATIC; examples deleted | same file | local | keep local |
-| API-skew guards (`SetKernelBatchSize`, `HasQuantization`, `SetPerformanceMode`, `kMinLoggerSeverity`) | LMS:341-389 | local | keep local; they follow the pinned LiteRT |
-| `CreateFromFd` returns `UnimplementedError`; LiteRT `support/` grafted | `Export-LitertLmBridge.ps1:139-212` | local | keep local |
-| CRT and Rust system-lib pragmas; `crtcompat.cc`; `/alternatename`; empty archive stubs | LMS:79-145, 433-625 | local | keep local (link workarounds) |
+<!-- generated:patch-register.windows-litert-lm-cmake:start -->
+<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
+
+| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [WL19](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | minja `MINJA_EXAMPLE_ENABLE` typo | `windows/scripts/build/Build-LitertLmFromSource.ps1::MINJA_EXAMPLE_ENABLE` | workaround | minja's examples fail their `-Werror` | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL20](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | missing protos, stale abseil tag and LiteRT commit | `windows/scripts/build/Build-LitertLmFromSource.ps1::Invoke-LitertLmDependencyPinPatches` | workaround | the tag's CMake lane cannot configure | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL21](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | native `flatc`; the inner build forced to Release | `windows/scripts/build/Build-LitertLmFromSource.ps1::native win flatc`, `windows/scripts/build/Build-LitertLmFromSource.ps1::force-release-buildtype` | workaround | Debug's STL breaks protobuf's constinit string | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL22](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | `engine_impl.cc` rename, placeholders, orphan sources | `windows/scripts/build/Build-LitertLmFromSource.ps1::Invoke-LitertLmCoreEnginePatch`, `windows/scripts/build/Export-LitertLmBridge.ps1::Add-LiteRtLmV014OrphanSources` | workaround | the engine library misses sources | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL23](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | re2 and ANTLR CRT settings | `windows/scripts/build/Build-LitertLmFromSource.ps1::LiteRTLM-winfix re2-idl`, `windows/scripts/build/Build-LitertLmFromSource.ps1::ANTLR_BUILD_STATIC` | workaround | `/failifmismatch` rejects the mixed CRTs | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL24](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | `/WHOLEARCHIVE` link branch for clang | `windows/scripts/build/Build-LitertLmFromSource.ps1::LiteRTLM-winfix link-spec` | workaround | the clang link spec is GNU-only | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL25](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | `runtime_util_logging` STATIC; constrained-decoding sources | `windows/scripts/build/Build-LitertLmFromSource.ps1::Invoke-LitertLmRuntimeSourceMapPatches` | workaround | the runtime link misses symbols | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL26](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | `lib*.a` names mapped to `*.lib` | `windows/scripts/build/Build-LitertLmFromSource.ps1::Invoke-LitertLmLibraryMapPatches` | workaround | imports name GNU archives that do not exist | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL27](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | rustc's `*.lib` staged as `lib*.a` for the cxx bridge | `windows/scripts/patches/litert-lm/rust-lib-stage.cmake`, `windows/scripts/build/Build-LitertLmFromSource.ps1::LiteRTLM-winfix rust-lib-stage` | workaround | undefined `rust::cxxbridge1` symbols at link | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL28](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | `SetWeightCacheFd` under `#if !_WIN32` | `windows/scripts/build/Build-LitertLmFromSource.ps1::SetWeightCacheFd` | workaround | a POSIX fd API on Windows | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL29](#wl29) | google-ai-edge/LiteRT-LM | tokenizers ExternalProject on Ninja; `tokenizers_c.lib` | `windows/scripts/build/Build-LitertLmFromSource.ps1::tokenizers_c.lib` | workaround | the rust lib import names `libtokenizers_c.a` | fixed-upstream; [mlc-ai/tokenizers-cpp#97](https://github.com/mlc-ai/tokenizers-cpp/issues/97) merged; LiteRT-LM's import fixed on main | n/a: dormant CMake lane; goes with it | drop at the LiteRT-LM bump |
+| [WL30](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | duplicate `tflite_profiling` proto rule; `atrace_profiler.cc` | `windows/scripts/build/Build-LitertLmFromSource.ps1::LiteRTLM-winfix tflite-profiling-proto` | workaround | duplicate targets; an Android-only source | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL31](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | `-isystem` for flatbuffers in the LiteRT flags | `windows/scripts/build/Build-LitertLmFromSource.ps1::-isystem ${FLATBUFFERS_INCLUDE_DIR}` | workaround | `flexbuffers.h` is not found | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL32](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | INTERFACE targets for constrained decoding; `SUPPORT_SRC` globs | `windows/scripts/build/Export-LitertLmBridge.ps1::Invoke-LiteRtLmExportStubs`, `windows/scripts/build/Export-LitertLmBridge.ps1::Invoke-LiteRtLmSupportGraft` | workaround | the tag links components it does not ship | filed; [google-ai-edge/LiteRT-LM#3245](https://github.com/google-ai-edge/LiteRT-LM/issues/3245) open | n/a: dormant CMake lane; goes with it | comment on #3245 |
+| [WL33](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | protocolbuffers/protobuf | upb generators skipped; the host protoc used | `windows/scripts/patches/litert-lm/protobuf-upb-generators-skip.cmake`, `windows/scripts/patches/litert-lm/patch-assert.cmake`, `windows/scripts/build/Build-LitertLmFromSource.ps1::WITH_PROTOC` | workaround | `protoc-gen-upb` fails to link abseil | wont-file | n/a: dormant CMake lane; goes with it | keep local |
+| [WL34](#wl34) | google/sentencepiece | sentencepiece's CLI tools skipped | `windows/scripts/patches/litert-lm/sentencepiece-winfix.cmake` | workaround | the spm tools fail to link abseil | wont-file; the `-fPIC` and `minloglevel` parts went: fixed in v0.2.2 | n/a: dormant CMake lane; goes with it | keep local |
+| [WL35](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | tensorflow/tensorflow | `model_building.h`: forward declarations before `Buffer` | `windows/scripts/patches/litert-lm/tflite-model-building-friend.cmake` | workaround | clang's MSVC friend extension rejects it | wont-file | n/a: dormant CMake lane; goes with it | keep local |
+| [WL36](#wl36) | google-ai-edge/LiteRT | `dynamic_loading.cc` narrows a path with `.string()` | `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` | workaround | nothing since LiteRT v2.4.0 | fixed-upstream | LITERT_VERSION v2.4.0, passed | delete this hunk |
+| [WL37](#wl37) | google-ai-edge/LiteRT | LiteRT tools set `EXCLUDE_FROM_ALL` | `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` | workaround | the tools build and fail | filed; [google-ai-edge/LiteRT#11532](https://github.com/google-ai-edge/LiteRT/issues/11532) draft | LITERT_VERSION at a release with #11532 | review or +1 on #11532 |
+| [WL38](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT | LiteRT DLLs made STATIC; examples deleted | `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` | workaround | duplicate runtimes and failing examples | wont-file | n/a: dormant CMake lane; goes with it | keep local |
+| [WL39](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | API-skew guards for the pinned LiteRT | `windows/scripts/build/Build-LitertLmFromSource.ps1::SetKernelBatchSize` | workaround | calls into APIs the pinned LiteRT lacks | wont-file | n/a: dormant CMake lane; goes with it | keep local |
+| [WL40](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | `CreateFromFd` returns `UnimplementedError` | `windows/scripts/build/Export-LitertLmBridge.ps1::CreateFromFd` | workaround | the API postdates the LiteRT pin | wont-file | n/a: dormant CMake lane; goes with it | keep local |
+| [WL41](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | CRT pragmas, `crtcompat.cc`, `/alternatename`, stub archives | `windows/scripts/build/Build-LitertLmFromSource.ps1::crtcompat.cc`, `windows/scripts/build/Build-LitertLmFromSource.ps1::Add-LitertLmStubArchives` | workaround | the one-pass link misses CRT symbols | wont-file | n/a: dormant CMake lane; goes with it | keep local |
+| [WL42](#google-ai-edgelitert-lm-the-dormant-cmake-lane) | google-ai-edge/LiteRT-LM | rust-std's system libs as `#pragma comment(lib)` | `windows/scripts/patches/litert-lm/cpu-affinity-rust-syslibs.cc`, `windows/scripts/build/Build-LitertLmFromSource.ps1::LiteRTLM-winfix rust-syslibs` | workaround | `litert_lm_main` misses ws2_32, ntdll and others | wont-file | n/a: dormant CMake lane; goes with it | keep local |
+
+<!-- generated:patch-register.windows-litert-lm-cmake:end -->
 
 ## The generic shims
 
-Only LMS reads `windows/scripts/shims/`: `dlfcn.h` over `LoadLibrary`, `unistd.h` with `setenv`
-over `_putenv_s`, `alloca.h` and `crtcompat.cc`. They are local and dormant with LMS.
+Only `Build-LitertLmFromSource.ps1` reads `windows/scripts/shims/`: `dlfcn.h` over `LoadLibrary`, `unistd.h` with `setenv`
+over `_putenv_s`, `alloca.h` and `crtcompat.cc`. They are local and dormant with that lane.
 
-## Verification
+## Evidence
 
-The verification pass checked each row below against upstream's current code. [The verdicts](upstreamable-patches.md#verification-verdicts) are defined on the Linux page.
+What the check against upstream's current code found, per record.
 
-| Row | Verdict | Why | Evidence |
-| --- | --- | --- | --- |
-| [LiteRT](#google-ai-edgelitert): TFL_STATIC_LIBRARY_BUILD blanks TFL_CAPI_EXPORT before COMPILE_LIBRARY check | send | `c_api_types.h` checks `TFL_STATIC_LIBRARY_BUILD` before `TFL_COMPILE_LIBRARY`, and the define is PUBLIC, so a Windows shared build exports no C API. Reorder the macros or make it PRIVATE. | [`c_api_types.h:55`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/tflite/core/c/c_api_types.h#L55), [`tflite/CMakeLists.txt:714`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/tflite/CMakeLists.txt#L714), [`c/CMakeLists.txt:73`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/tflite/c/CMakeLists.txt#L73) |
-| [XNNPACK](#google-ai-edgelitert): aarch64 .S kernels need .arch lines for non-GNU frontends | send | XNNPACK gives the aarch64 `.S` kernels only `/arch:armv8.2` under the MSVC frontend, but SME already has a clang-cl branch. Reuse that branch; medium confidence, not built. | [XNNPACK `CMakeLists.txt:1200`](https://github.com/google/XNNPACK/blob/5dbaecf736/CMakeLists.txt#L1200-L1221) |
-| [LiteRT](#google-ai-edgelitert): backports.strenum marked python_version<3.11 | filed | PR #5298 makes exactly our change, `backports.strenum` only below Python 3.11, and is open. Add a +1 there. | [LiteRT#5298](https://github.com/google-ai-edge/LiteRT/pull/5298), [`setup_with_binary.py:220`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/ci/tools/python/wheel/setup_with_binary.py#L220) |
-| [rules_ml_toolchain](#google-ai-edgelitert): Drop base_url='' that rules_python 2.2.0 refuses | send | rules_ml_toolchain still passes `base_url = ""`, which rules_python 2.x no longer knows. Removing the line is trivial and ends our patch inside a patch. | [rules_ml_toolchain `python_register_toolchain.bzl:69`](https://github.com/google-ml-infra/rules_ml_toolchain/blob/0a71423c94/py/python_register_toolchain.bzl#L69-L71) |
-| [protobuf](#trees-the-litert-wheel-fetches): java context.h includes field_common.h | fixed | protobuf v32.0 and later include `field_common.h` in `java/context.h`. LiteRT v2.3.0 still pins 31.1, so the patch goes with LiteRT's protobuf bump. | [protobuf commit](https://github.com/protocolbuffers/protobuf/commit/3765ff4fb855e08bb5e8ef692c539e2048eae366), [`context.h:15`](https://github.com/protocolbuffers/protobuf/blob/9d64a3a23c/src/google/protobuf/compiler/java/context.h#L15) |
-| [protobuf](#trees-the-litert-wheel-fetches): UntypedMessage: incomplete type in std::variant | fixed | From protobuf v32.0 `UntypedMessage` holds its values through `unique_ptr`, a different fix from ours. Build once under clang-cl at LiteRT's protobuf bump. | [protobuf commit](https://github.com/protocolbuffers/protobuf/commit/3b1ba48c73), [`untyped_message.h:243`](https://github.com/protocolbuffers/protobuf/blob/9d64a3a23c/src/google/protobuf/json/internal/untyped_message.h#L243) |
-| [LiteRT (third_party/dawn)](#google-ai-edgelitert-lm-bazel-lane): Dawn source download gets a sha256 | send | The Dawn download in `third_party/dawn/workspace.bzl` still has no sha256. A one-line hash is a supply-chain gain for everyone and ends our `patch_cmd`. | [`workspace.bzl:206`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff4c/third_party/dawn/workspace.bzl#L206) |
-| [TensorFlow](#google-ai-edgelitert-lm-bazel-lane): android_configure.bzl int() on a dotted NDK revision | send | `android_configure.bzl` still calls `int()` on a dotted NDK revision, in TensorFlow and LiteRT's copy. A one-line major-version parse, though it only tidies our environment. | [tensorflow `android_configure.bzl:70`](https://github.com/tensorflow/tensorflow/blob/1d59e426ec/third_party/android/android_configure.bzl#L70-L71) |
-| [tokenizers-cpp](#google-ai-edgelitert-lm-the-dormant-cmake-lane): Key the library name on the Windows ABI | fixed | tokenizers-cpp tests `WIN32` instead of `MSVC` since #97, and LiteRT-LM pins a fixed commit from v0.20.1. LiteRT-LM's own import is fixed on `main`, not in v0.20.2. | [tokenizers-cpp `CMakeLists.txt:128`](https://github.com/mlc-ai/tokenizers-cpp/blob/c586c52f93/CMakeLists.txt#L128-L132), [tokenizers-cpp#97](https://github.com/mlc-ai/tokenizers-cpp/pull/97) |
-| [sentencepiece](#google-ai-edgelitert-lm-the-dormant-cmake-lane): -fPIC keyed on the compiler id, not the platform | fixed | sentencepiece sets `-fPIC` only under `if(NOT WIN32)` since v0.2.2, which LiteRT-LM pins from v0.20.1. Our strip does nothing. | [sentencepiece `CMakeLists.txt:305`](https://github.com/google/sentencepiece/blob/9a5cb47/src/CMakeLists.txt#L305-L307) |
-| [sentencepiece](#google-ai-edgelitert-lm-the-dormant-cmake-lane): Duplicate ABSL_FLAG(minloglevel) clashes with absl_log_flags | fixed | sentencepiece dropped its own `minloglevel` flag for `absl::log`, and `src/error.cc` is gone in v0.2.2. Our required regex patch would now fail if the dormant lane ran. | [sentencepiece commit](https://github.com/google/sentencepiece/commit/7d25ca771b) |
-| [LiteRT](#google-ai-edgelitert-lm-the-dormant-cmake-lane): dynamic_loading.cc narrows std::filesystem::path with .string() | fixed | Since LiteRT v2.4.0 `dynamic_loading.cc` is not compiled under WIN32 and `dynamic_loading_windows.cc` takes over. The `path.string()` narrowing is moot. | [`CMakeLists.txt:62`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/litert/core/CMakeLists.txt#L62) |
-| [LiteRT](#google-ai-edgelitert-lm-the-dormant-cmake-lane): Tools ignore LITERT_BUILD_TOOLS | filed | Open PR #11532 declares `LITERT_BUILD_TOOLS` and wraps `add_subdirectory(tools)`; LiteRT-LM already passes the option. Review or +1 there. | [LiteRT#11532](https://github.com/google-ai-edge/LiteRT/pull/11532), [`CMakeLists.txt:446`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/litert/CMakeLists.txt#L446) |
+- <a id="wl2"></a>WL2, the C API exports: `c_api_types.h` checks `TFL_STATIC_LIBRARY_BUILD` before `TFL_COMPILE_LIBRARY`, and the define is PUBLIC, so a Windows shared build exports no C API. Reorder the macros or make it PRIVATE. [`c_api_types.h:55`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/tflite/core/c/c_api_types.h#L55), [`tflite/CMakeLists.txt:714`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/tflite/CMakeLists.txt#L714), [`c/CMakeLists.txt:73`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/tflite/c/CMakeLists.txt#L73)
+- <a id="wl3"></a>WL3, XNNPACK: the aarch64 `.S` kernels get only `/arch:armv8.2` under the MSVC frontend, but SME already has a clang-cl branch. Reuse that branch; medium confidence, not built. [XNNPACK `CMakeLists.txt:1200`](https://github.com/google/XNNPACK/blob/5dbaecf736/CMakeLists.txt#L1200-L1221)
+- <a id="wl4"></a>WL4, `backports.strenum`: PR #5298 makes exactly our change and is open. Add a +1 there. [LiteRT#5298](https://github.com/google-ai-edge/LiteRT/pull/5298), [`setup_with_binary.py:220`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/ci/tools/python/wheel/setup_with_binary.py#L220)
+- <a id="wl5"></a>WL5, rules_ml_toolchain: it still passes `base_url = ""`, which rules_python 2.x no longer knows. Removing the line is trivial and ends our patch inside a patch. [`python_register_toolchain.bzl:69`](https://github.com/google-ml-infra/rules_ml_toolchain/blob/0a71423c94/py/python_register_toolchain.bzl#L69-L71)
+- <a id="wl9"></a>WL9, protobuf `java/context.h`: protobuf v32.0 and later include `field_common.h` there. The rewrite goes when LiteRT pins that protobuf. [protobuf commit](https://github.com/protocolbuffers/protobuf/commit/3765ff4fb855e08bb5e8ef692c539e2048eae366), [`context.h:15`](https://github.com/protocolbuffers/protobuf/blob/9d64a3a23c/src/google/protobuf/compiler/java/context.h#L15)
+- <a id="wl10"></a>WL10, `UntypedMessage`: from protobuf v32.0 it holds its values through `unique_ptr`, a different fix from ours. Build once under clang-cl at LiteRT's protobuf bump. [protobuf commit](https://github.com/protocolbuffers/protobuf/commit/3b1ba48c73), [`untyped_message.h:243`](https://github.com/protocolbuffers/protobuf/blob/9d64a3a23c/src/google/protobuf/json/internal/untyped_message.h#L243)
+- <a id="wl14"></a>WL14, Dawn: the download in `third_party/dawn/workspace.bzl` still has no sha256. A one-line hash is a supply-chain gain for everyone and ends our `patch_cmd`. [`workspace.bzl:206`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff4c/third_party/dawn/workspace.bzl#L206)
+- <a id="wl17"></a>WL17, `android_configure.bzl`: it still calls `int()` on a dotted NDK revision, in TensorFlow and in LiteRT's copy. A one-line major-version parse, though it only tidies our environment. [`android_configure.bzl:70`](https://github.com/tensorflow/tensorflow/blob/1d59e426ec/third_party/android/android_configure.bzl#L70-L71)
+- <a id="wl29"></a>WL29, tokenizers-cpp: it tests `WIN32` instead of `MSVC` since #97, and LiteRT-LM pins a fixed commit from v0.20.1. LiteRT-LM's own import is fixed on `main`, not in v0.20.2. [`CMakeLists.txt:128`](https://github.com/mlc-ai/tokenizers-cpp/blob/c586c52f93/CMakeLists.txt#L128-L132), [tokenizers-cpp#97](https://github.com/mlc-ai/tokenizers-cpp/pull/97)
+- <a id="wl34"></a>WL34, sentencepiece: it sets `-fPIC` only under `if(NOT WIN32)` since v0.2.2, and it dropped its own `minloglevel` flag for `absl::log`. Both of our edits for them are gone. [`CMakeLists.txt:305`](https://github.com/google/sentencepiece/blob/9a5cb47/src/CMakeLists.txt#L305-L307), [sentencepiece commit](https://github.com/google/sentencepiece/commit/7d25ca771b)
+- <a id="wl36"></a>WL36, `dynamic_loading.cc`: since LiteRT v2.4.0 it is not compiled under WIN32, and `dynamic_loading_windows.cc` takes over. The narrowing is moot. [`CMakeLists.txt:62`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/litert/core/CMakeLists.txt#L62)
+- <a id="wl37"></a>WL37, LiteRT tools: draft PR #11532 declares `LITERT_BUILD_TOOLS` and wraps `add_subdirectory(tools)`; LiteRT-LM already passes the option. Review or +1 there. [LiteRT#11532](https://github.com/google-ai-edge/LiteRT/pull/11532), [`CMakeLists.txt:446`](https://github.com/google-ai-edge/LiteRT/blob/e2499bc3ff/litert/CMakeLists.txt#L446)

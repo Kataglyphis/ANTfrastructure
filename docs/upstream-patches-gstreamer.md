@@ -11,6 +11,36 @@ inventory](upstreamable-patches.md) exists, with the text to send where one is r
 GStreamer and cerbero review on `gitlab.freedesktop.org`. A new account there needs a permission
 request on the wiki first, so start that early.
 
+## Register
+
+The rows come from `docs/patches/linux-gstreamer.json`; [the schema](patch-register.md) defines the columns.
+
+<!-- generated:patch-register.linux-gstreamer:start -->
+<!-- Written by docs/scripts/patch_register.py --write from docs/patches/; edit the records, not this table. -->
+
+| ID | Upstream | Change | Where | Class | Breaks without it | Status | Retired by | Next |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [5](#5-gstreamer-the-lame-probe-checks-the-header-and-ignores-the-library) | gstreamer/gstreamer | the lame probe requires the library | `linux/scripts/patches/gstreamer/002-lame-probe-tighten.patch` | required | a sysroot with `lame.h` but no `libmp3lame` fails at link | not-filed; main still has it | GSTREAMER_VERSION at the first release with the fix | draft MR |
+| [8](#8-gst-plugins-rs-the-cargo-wrapper-clobbers-rustflags-withdrawn) | gstreamer/gstreamer | cargo wrapper prepends `RUSTFLAGS` | `linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch` | workaround | nothing: upstream merges `RUSTFLAGS`; ours doubles each flag | withdrawn; still applied | n/a: withdrawn; goes with 9 | delete with 9 |
+| [9](#9-gst-plugins-rs-cargo_build_target-never-reaches-cargo-withdrawn) | gstreamer/gstreamer | `CARGO_BUILD_TARGET` forwarded to cargo | `linux/scripts/patches/gstreamer/003-cargo-wrapper-cross-rust-target.patch`, `linux/scripts/patches/gstreamer/004-meson-build-cargo-build-target.patch` | workaround | the cross target misses cargo while `cross-meson.sh` hides it | withdrawn; still applied | n/a: withdrawn; leaves when `cross-meson.sh` passes the target | put `--target` in the meson `rust` list, delete 003 and 004 |
+| [10](#10-gstreamer-opencv-5-moved-symbols-into-new-headers-fixed-upstream) | gstreamer/gstreamer | OpenCV 5 header includes | `linux/scripts/patches/gstreamer/005a-opencv5-segmentation-geometry-include.patch`, `linux/scripts/patches/gstreamer/005b-opencv5-cameracalibrate-objdetect-include.patch` | required | `ext/opencv` fails to compile against OpenCV 5 | fixed-upstream; [gstreamer/gstreamer!12338](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12338) merged; not in 1.29.2 | GSTREAMER_VERSION 1.29.3 or later | drop after the bump |
+| [11](#11-gstreamer-opencv-5-dropped-the-cascade-classifier-elements-fixed-upstream) | gstreamer/gstreamer | OpenCV 5 cascade elements removed | `linux/scripts/patches/gstreamer/005c-opencv5-remove-cascade-elements.patch` | workaround | `ext/opencv` fails to compile against OpenCV 5 | fixed-upstream; [gstreamer/gstreamer!12338](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12338) merged; upstream keeps the elements | GSTREAMER_VERSION 1.29.3 or later | drop after the bump; three elements return |
+| [12](#12-gst-libav-codec-ids-removed-from-ffmpeg-8-fixed-upstream) | gstreamer/gstreamer | gst-libav defines codec IDs FFmpeg 8 removed | `linux/scripts/patches/gstreamer/006-libav-removed-codec-fallbacks.patch` | required | gst-libav fails to compile against FFmpeg 8 | fixed-upstream; [gstreamer/gstreamer!12217](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/12217) merged; in 1.28.6, not in 1.29.2 | GSTREAMER_VERSION 1.29.3 or later | drop after the bump |
+| [22](#22-gst-devtools-the-ssim-validate-plugin-fails-init-outside-gst-validate) | gstreamer/gstreamer | SSIM validate plugin init returns TRUE outside gst-validate | `linux/scripts/patches/gstreamer/007-validate-ssim-register-outside-validate.patch` | required | every plain GStreamer process blacklists the plugin | not-filed; main still has it | GSTREAMER_VERSION at the first release with the fix | draft MR |
+| [52](#52-to-54-gstreamer-build-workarounds) | gstreamer/gstreamer | TFLite linked into the cross compiler's library dirs | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::_gst_tflite_symlink_for_meson` | workaround | the tflite plugin is not built in a cross build | not-filed | GSTREAMER_VERSION once the probe tries `dependency()` | one MR with the Windows path probe |
+| [53](#52-to-54-gstreamer-build-workarounds) | gstreamer/gstreamer | riscv64 builds GIR targets first | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::prebuild_gstreamer_riscv_targets` | workaround | the riscv64 build misses generated headers | not-filed; cause unproven | n/a: no defect captured | capture a riscv64 log without the prebuild |
+| [54](#52-to-54-gstreamer-build-workarounds) | mesonbuild/meson | meson 1.11.2 pinned on riscv64 | `linux/scripts/03-media/build/gstreamer/common/setup-gstreamer.sh::MESON-GI` | workaround | the riscv64 GI cross build cannot resolve glib | not-filed; [mesonbuild/meson#16297](https://github.com/mesonbuild/meson/issues/16297) merged; #16297 may fix it; untested | n/a: unproven whether meson 1.13 fixes it | re-test with meson 1.13 and no pin |
+| [55](#55-and-56-gst-plugins-rs-dependencies) | gstreamer/gst-plugins-rs | csound-sys `[0i8; 64usize]` made untyped | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::0i8; 64usize` | workaround | csound-sys fails where `char` is unsigned | not-filed; gst-plugins-rs locks csound-sys 0.1.2 | GSTREAMER_VERSION once gst-plugins-rs locks csound-sys 0.2.0 | MR bumping csound |
+| [56](#55-and-56-gst-plugins-rs-dependencies) | rust-skia/rust-skia | skia plugin off on riscv64 | `linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh::csound skia` | workaround | no skia plugin on riscv64 | wont-file; unchecked | n/a: nothing patched | optional issue |
+| [15](#15-cerbero-dropping-the-m4-build-tool-dependency-local-only) | gstreamer/cerbero | `m4` build-tool dependency dropped | `linux/scripts/patches/cerbero/001-drop-m4-dependency.patch` | optimisation | nothing breaks; cerbero builds its own `m4` | wont-file | n/a: local choice | keep |
+| [17](#17-cerbero-glib-does-not-declare-its-libiconv-dependency-on-android) | gstreamer/cerbero | glib declares libiconv on Android at every API level | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::override_glib_libiconv_dep` | workaround | Android glib may fail on `undefined symbol: libiconv_open` | not-filed; main still has it | GSTREAMER_VERSION once `glib.recipe` declares the dependency | draft MR |
+| [18](#18-cerbero-the-soundtouch-tarball-checksum-is-stale-fixed-upstream) | gstreamer/cerbero | soundtouch checksum re-pinned | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::override_soundtouch_codeberg_checksum` | workaround | the Android build fails the soundtouch checksum | fixed-upstream; [gstreamer/cerbero#587](https://gitlab.freedesktop.org/gstreamer/cerbero/-/issues/587) closed; not in 1.29.2 | GSTREAMER_VERSION past 1.29.2 | delete after the bump |
+| [19](#19-cerbero-the-pkg-config-redirect-a-withdrawn-report) | gstreamer/cerbero | pkg-config sources redirected to macports | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::PKGCFG-MIRROR` | policy | nothing breaks; an availability choice | wont-file; our 404 came from a path cerbero never uses | n/a: local availability choice | drop the drafted issue |
+| [57](#57-and-58-cerbero-source-hosts) | gstreamer/cerbero | spandsp fetched from the fdo mirror | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::SPANDSP-MIRROR` | workaround | spandsp's host answers 403 | not-filed | GSTREAMER_VERSION once the recipe names the mirror | MR moving the URL to the mirror |
+| [58](#57-and-58-cerbero-source-hosts) | gstreamer/cerbero | zbar fetched from the Wayback Machine | `linux/scripts/03-media/build/gstreamer/android/build-android-from-source.sh::ZBAR-MIRROR` | workaround | an intermittent bot check failed the zbar fetch | wont-file; the mirror copy exists and the host answers again | n/a: nothing broken upstream | test without the redirect, then drop it |
+
+<!-- generated:patch-register.linux-gstreamer:end -->
+
 ## 5. GStreamer: the lame probe checks the header and ignores the library
 
 `linux/scripts/patches/gstreamer/002-lame-probe-tighten.patch`, applied by
@@ -25,7 +55,8 @@ have_lame = cc.has_header_symbol('lame/lame.h', 'lame_init')
 
 `lame_dep` is looked up and then never consulted. A cross sysroot with `lame/lame.h` but no linkable
 `libmp3lame` configures the plugin, which then fails at link. The fix requires both. The same "probe
-the header, forget the library" shape is worth a look across the other `ext/` probes.
+the header, forget the library" shape is worth a look across the other `ext/` probes. No open MR
+covers it ([`meson.build:27`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-plugins-good/ext/lame/meson.build#L27)).
 
 ```
 lame: require the library, not just the header
@@ -99,7 +130,8 @@ registry's recursive scan also reaches. `gst_validate_ssim_init()` returns FALSE
 not initialized, so every plain GStreamer process blacklists the plugin. The gapplication plugin
 returns TRUE in the same case. Returning TRUE registers nothing in the core registry, and gst-validate
 still loads it from its own registry
-([measured](linux-cross-failures.md#the-core-registry-blacklists-libgstvalidatessimso)).
+([measured](linux-cross-failures.md#the-core-registry-blacklists-libgstvalidatessimso)). No MR competes
+([`gstvalidatessim.c:755`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-devtools/validate/plugins/ssim/gstvalidatessim.c#L755)).
 
 ```
 validate: ssim: do not fail plugin init outside gst-validate
@@ -128,7 +160,8 @@ restores the recipe from a backup and warns when upstream's text has moved.
 `recipes/glib.recipe` declares the libiconv dependency only below Android API 28. Other Android
 recipes install GNU libiconv's renaming `iconv.h` anyway, and nothing orders them against glib. When
 glib configures after that header appears, it links without `-liconv` and fails on
-`undefined symbol: libiconv_open`.
+`undefined symbol: libiconv_open`. fontconfig, libass and zbar always pull libiconv, and no MR
+addresses the race ([`glib.recipe:146`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/glib.recipe#L146)).
 
 ```
 glib: declare the libiconv dependency on Android regardless of API level
@@ -162,27 +195,34 @@ for the record.
 `distfiles.macports.org`. The freedesktop primary answers. The redirect stays local as an
 availability choice. Nothing is broken upstream: our 404 came from the flat
 `src/mirror/pkg-config-0.29.2.tar.gz`, but cerbero falls back to `src/mirror/pkg-config/`, which
-answers, so there is nothing to report.
+answers, so there is nothing to report
+([`source.py:109`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/cerbero/build/source.py#L109),
+[`config.py:45`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/cerbero/config.py#L45),
+[mirror copy](https://gstreamer.freedesktop.org/src/mirror/pkg-config/pkg-config-0.29.2.tar.gz)).
 
 ## 52 to 54. GStreamer build workarounds
 
 - 52. gst-plugins-bad's `ext/tflite/meson.build` finds TensorFlow Lite with `cc.find_library` only and
   never asks pkg-config. `_gst_tflite_symlink_for_meson` in `build-gstreamer-monorepo.sh` therefore
   links the library into the cross compiler's own library directories. Upstream should try
-  `dependency()` first.
+  `dependency()` first, in one MR with the Windows path probe
+  ([`meson.build:41`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-plugins-bad/ext/tflite/meson.build#L41)).
 - 53. `prebuild_gstreamer_riscv_targets` in the same script builds `gmodule-visibility.h` and the
   Graphene GIR before `meson compile` on riscv64. It looks like a missing dependency edge, but the
-  reason is not written down. Reproduce it before filing anything.
+  reason is not written down. A riscv64 log without the prebuild shows whose edge is missing.
 - 54. `setup-gstreamer.sh` pins meson 1.11.2 on riscv64 (`MESON-GI`), because meson 1.12 cannot
   resolve gobject-introspection's `subproject('glib')` in the cross build. meson PR #16297, in
-  1.13.0rc3, repairs such build-machine subprojects; re-test the cross build without the pin.
+  1.13.0rc3, repairs such build-machine subprojects; re-test the cross build without the pin
+  ([meson#16297](https://github.com/mesonbuild/meson/pull/16297),
+  [meson#16294](https://github.com/mesonbuild/meson/issues/16294)).
 
 ## 55 and 56. gst-plugins-rs dependencies
 
 - 55. csound-sys 0.1.2 writes `[0i8; 64usize]` for C `char` arrays, which breaks where `char` is
   unsigned. `build-gstreamer-monorepo.sh` rewrites it to `[0; 64usize]` in the extracted crate.
   csound-sys 0.2.0 fixed it, but gst-plugins-rs still locks the old crate, and the newer csound
-  crate changes its API. Ask gst-plugins-rs for the bump.
+  crate changes its API. Ask gst-plugins-rs for the bump to csound 0.3.0
+  ([`Cargo.lock:2564`](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs/-/blob/b294363/Cargo.lock#L2564)).
 - 56. skia's gn build passes a clang-only `--target`, so the skia plugin is off on riscv64. Nothing
   is patched.
 
@@ -191,23 +231,11 @@ answers, so there is nothing to report.
 `cerbero_redirect_source_host` in `build-android-from-source.sh` moves two recipe URLs:
 
 - 57. spandsp's host, soft-switch.org, answers 403; the freedesktop mirror serves the same tarball.
-  Send an MR moving the recipe there, as upstream did for soundtouch.
+  Send an MR moving the recipe there, as upstream did for soundtouch in
+  [cerbero!2308](https://gitlab.freedesktop.org/gstreamer/cerbero/-/merge_requests/2308)
+  ([`spandsp.recipe:10`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/spandsp.recipe#L10)).
 - 58. zbar's host sits behind an intermittent bot check, and we fetch from the Wayback Machine. The
-  freedesktop mirror has no zbar; ask for a copy there.
-
-## Verification
-
-The verification pass checked each row below against upstream's current code. [The verdicts](upstreamable-patches.md#verification-verdicts) are defined on the Linux page.
-
-| Row | Verdict | Why | Evidence |
-| --- | --- | --- | --- |
-| [5](#5-gstreamer-the-lame-probe-checks-the-header-and-ignores-the-library) | send | `have_lame` still checks only the header and ignores `lame_dep`. An obviously right one-liner; no open MR covers it. | [`meson.build:27`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-plugins-good/ext/lame/meson.build#L27) |
-| [22](#22-gst-devtools-the-ssim-validate-plugin-fails-init-outside-gst-validate) | send | `gst_validate_ssim_init` still returns FALSE outside gst-validate, while the application path returns TRUE. A one-liner with no competing MR. | [`gstvalidatessim.c:755`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-devtools/validate/plugins/ssim/gstvalidatessim.c#L755) |
-| [17](#17-cerbero-glib-does-not-declare-its-libiconv-dependency-on-android) | send | `glib.recipe` still declares libiconv on Android only below API 28, while fontconfig, libass and zbar always pull it. The race remains and no MR addresses it. | [`glib.recipe:146`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/glib.recipe#L146) |
-| [19](#19-cerbero-the-pkg-config-redirect-a-withdrawn-report) | skip | The cause is ours: cerbero's fallback is the namespaced `src/mirror/pkg-config/` path, which answers 200. Our 404 came from the flat path cerbero never uses; drop the drafted issue and keep the primary redirect local. | [`source.py:109`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/cerbero/build/source.py#L109), [`config.py:45`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/cerbero/config.py#L45), [mirror copy](https://gstreamer.freedesktop.org/src/mirror/pkg-config/pkg-config-0.29.2.tar.gz) |
-| [52](#52-to-54-gstreamer-build-workarounds) | send | The tflite plugin uses only `cc.find_library`, never `dependency()`. Trying `dependency()` first is small and general; send it in one MR with the Windows path probe. | [`meson.build:41`](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/blob/e5a4de677023/subprojects/gst-plugins-bad/ext/tflite/meson.build#L41) |
-| [53](#52-to-54-gstreamer-build-workarounds) | unclear | Why `gmodule-visibility.h` and the Graphene GIR must be built first is not recorded. A riscv64 log without the prebuild shows whose dependency edge is missing. | [`build-gstreamer-monorepo.sh:20`](../linux/scripts/03-media/build/gstreamer/common/build-gstreamer-monorepo.sh) |
-| [54](#52-to-54-gstreamer-build-workarounds) | unclear | The cause is ours to test: meson PR #16297, in 1.13.0rc3, repairs failed build-machine subprojects such as glib. Run the riscv64 cross build with 1.13.0rc3 and without the 1.11.2 pin. | [meson#16297](https://github.com/mesonbuild/meson/pull/16297), [meson#16294](https://github.com/mesonbuild/meson/issues/16294) |
-| [55](#55-and-56-gst-plugins-rs-dependencies) | send | gst-plugins-rs still locks csound 0.1.8 and csound-sys 0.1.2, while csound 0.3.0 with a bindgen csound-sys 0.2.0 is on crates.io. A bump MR, with the API changes, ends our `sed`. | [`Cargo.lock:2564`](https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs/-/blob/b294363/Cargo.lock#L2564) |
-| [57](#57-and-58-cerbero-source-hosts) | send | soft-switch.org redirects to probellum.com and answers 403, and the fdo mirror copy has the same sha256. Pointing the URL at the mirror is the same one-liner as the merged soundtouch MR !2308. | [`spandsp.recipe:10`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/spandsp.recipe#L10), [cerbero!2308](https://gitlab.freedesktop.org/gstreamer/cerbero/-/merge_requests/2308) |
-| [58](#57-and-58-cerbero-source-hosts) | skip | The fdo mirror copy of zbar exists with the right sha256, and cerbero falls back to it. The primary URL also answers cerbero's user agent now. | [mirror copy](https://gstreamer.freedesktop.org/src/mirror/zbar/zbar-0.23.93.tar.gz), [`zbar.recipe:11`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/zbar.recipe#L11) |
+  The fdo mirror now holds zbar with the right sha256, cerbero falls back to it, and the primary
+  answers cerbero's user agent again, so test without the redirect and drop it
+  ([mirror copy](https://gstreamer.freedesktop.org/src/mirror/zbar/zbar-0.23.93.tar.gz),
+  [`zbar.recipe:11`](https://gitlab.freedesktop.org/gstreamer/cerbero/-/blob/7eb81b0/recipes/zbar.recipe#L11)).

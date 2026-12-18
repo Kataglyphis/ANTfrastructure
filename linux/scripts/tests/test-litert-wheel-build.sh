@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The LiteRT wheel needs pybind11_lib.h from patch 002 and must compile through the one compiler cache; see docs/upstream-patches-media.md § 13
+# The LiteRT wheel needs pybind11_lib.h from patch 002 and must compile through the one compiler cache; see docs/upstream-patches-ml.md § 126
 set -u
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${TESTS_DIR}/test-harness.sh"
