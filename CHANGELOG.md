@@ -24,6 +24,22 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — The ORT core leaves the media build with its final run path (CON307)
+
+- The amd64 chain on 0bdd398 went red in the runtime smoke. The packaging pass dropped the trailing empty entry
+  of the core's `$ORIGIN:<build dir>/dnnl/install/lib:` run path, one byte, after the WebGPU receipt and the
+  genai, openvino-ep, opencv, gstreamer and ffmpeg `ort-provenance` stamps had hashed it.
+- Root cause: the 2026-12-16 oneDNN `$ORIGIN` rewrite split readelf's row with `read`, but the ORT build's
+  `lib/common.sh` sets `IFS` to newline and tab. The value came out empty, the rewrite skipped every library
+  without a word, and its fixture test sourced the helper alone under the default `IFS`.
+- By owner decision ("fix at build time"), `finalize_onnx_native_output` now sets every run path in the output's
+  `lib/` before strip, proof and stamps: oneDNN's build dir becomes `$ORIGIN`, and empty and repeated entries go.
+  The repacked DNNL wheel's `capi/` gets the same step. `assert_onnx_final_run_paths` fails the build on an empty
+  entry or a build-tree path that is left.
+- `normalize-ort-run-paths.sh` stays as the safety net for the plugins and refuses a dirty library beside a chain
+  core instead of rewriting it. `test-onnx-dnnl-runtime.sh` reproduces the miss on the `build_native_cpu` layout
+  under the build's `IFS`; the new and retargeted mutation recipes bite. The rules: `docs/ort-run-paths.md`.
+
 ## 2026-12-18 — Flutter extracts its artifacts without restoring owners in the package stage
 
 - The amd64 chain went red in the package stage: Flutter, running as root, failed to extract

@@ -499,6 +499,8 @@ finalize_onnx_native_output() {
   verify_onnxruntime_core_header "${output_dir}" "${src_dir}" "${build_dir}"
   copy_onnx_libraries_to_output "${build_dir}" "${build_config}" "${output_dir}"
   stage_onnx_dnnl_runtime "${build_dir}" "${build_config}" "${output_dir}" || return $?
+  onnx_final_run_paths "$(onnx_dnnl_prefix "${build_dir}" "${build_config}")" "${output_dir}/lib" || return $?
+  assert_onnx_final_run_paths "${build_dir}" "${output_dir}/lib" || return $?
   stage_onnx_native_licenses "${src_dir}" "${output_dir}" || return $?
   ensure_onnxruntime_symlink "${output_dir}"
   symlink_output_libraries_into_usr_local "${output_dir}"
