@@ -5,9 +5,13 @@ SPDX-License-Identifier: MIT
 
 # Upstream issue draft — filed at microsoft/Windows-Containers
 
-The text for the container **boot** hang. It is already filed by us as
-[Windows-Containers#647](https://github.com/microsoft/Windows-Containers/issues/647): add new
-evidence there, and do not file this draft again.
+The text for the container **boot** hang. It was filed by us as
+[Windows-Containers#647](https://github.com/microsoft/Windows-Containers/issues/647) and is
+**closed**: the hang does not reproduce on host build 26300.10253, with the same image digest,
+so the fix came with the host update. Do not file this draft again; if the hang returns, reopen
+#647 with the new host build. The text below is kept as filed, with one error:
+the image's `lsm.dll` is 10.0.26100.6725 (image build 26100.33296), not 10.0.26100.9278 as
+the issue text states; 9278 was the host's revision. The closing comment on #647 corrects it.
 
 Do **not** frame it as re-opening
 [#547](https://github.com/microsoft/Windows-Containers/issues/547) — its own

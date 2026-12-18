@@ -2756,9 +2756,9 @@ function Get-SccacheS3StatsVerdict {
 }
 
 function Get-SccacheS3FailedPath {
-    # The S3 keys the server log names in failed writes, each once.
+    # The S3 keys the server log names in failed writes, each once; a read that missed carries range=, not written=.
     param([AllowNull()][AllowEmptyCollection()][string[]]$Line)
-    return @(@($Line) | ForEach-Object { [regex]::Matches("$_", 'service=s3 name=\S+ path=([A-Za-z0-9_./-]+)') } |
+    return @(@($Line) | ForEach-Object { [regex]::Matches("$_", 'service=s3 name=\S+ path=([A-Za-z0-9_./-]+) written=\d') } |
         ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
 }
 
@@ -2813,7 +2813,8 @@ function Invoke-SccacheS3Reupload {
                 $null = Invoke-WebRequest -Uri "$($WebdavEndpoint.TrimEnd('/'))/$p" -Method Get -OutFile $file -TimeoutSec 600
                 $body = [IO.File]::ReadAllBytes($file)
                 $request = New-SccacheS3Request -Method PUT -Path $p -Body $body
-                $null = Invoke-WebRequest -Uri $request.Uri -Method Put -Headers $request.Headers -Body $body -TimeoutSec 600
+                # SigV4's Authorization value holds commas, which the header validation rejects as malformed.
+                $null = Invoke-WebRequest -Uri $request.Uri -Method Put -Headers $request.Headers -SkipHeaderValidation -Body $body -TimeoutSec 600
                 $recovered++
             } catch {
                 [Console]::Error.WriteLine("sccache-drain| re-upload: $p`: $($_.Exception.Message)")

@@ -13,7 +13,7 @@ issue drafts below live here too.
 | file | what it is |
 | --- | --- |
 | `hcsshim-lost-shutdown-notification-issue.md` | Windows lane, unrelated to the Linux register |
-| `windows-containers-lsm-session-event-hang.md` | Windows lane, the container boot hang (issue draft for microsoft/Windows-Containers) |
+| `windows-containers-lsm-session-event-hang.md` | Windows lane, the container boot hang (filed as microsoft/Windows-Containers#647, closed: fixed by the host update) |
 
 The two staged OpenCV FFmpeg 8 commits are gone: OpenCV 5.1.0 carries them upstream
 (opencv#30513), so the port they were staged for is moot

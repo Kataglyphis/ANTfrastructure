@@ -31,6 +31,45 @@
 - Section 14's floor counted the default-toolchain pair, which section 15 asserts: 14 is 3 again and 15 is 4.
 - WN51 to WN53 are ready to send as three plus_plugins PRs in `windows/upstream/`. They compile with both clang-cl and MSVC `cl` under `/W4 /WX`.
 
+## 2026-12-17 — The ~141 s LSM boot hang is gone with the host update; Windows-Containers#647 is closed
+
+- The build host now runs Windows 11 26H2, build 26300.10253. On it `docker run --rm --isolation=process mcr.microsoft.com/windows/servercore@sha256:eeaa17ae… cmd /c echo hi`, the exact image from #647, takes 2.0 / 1.8 / 1.9 s, down from about 141 s. Inside it LSM is `RUNNING`, no event 7022 is logged and all 121 services settle. The current `servercore:ltsc2025` (`sha256:ff9b3cd9…`, 10.0.26100.34034) takes 1.5 to 1.8 s. The image is unchanged, so the host update fixed it; which KB between 26200.9278 and 26300.10253 did is unknown. A BuildKit `RUN` step through `buildctl` printed its output 7.6 s into the step, not after the ~141 s floor.
+- #647 is closed with that evidence. The closing comment also corrects the issue's image `lsm.dll` version: 10.0.26100.6725 (image build 26100.33296), not 26100.9278, which was the host's revision.
+- Updated: the #647 rows in `docs/upstream-windows-host.md` (status and the verification verdict, now `fixed`) and `docs/upstream-windows-patches.md`, the header of the filed draft `docs/upstream/windows-containers-lsm-session-event-hang.md`, its line in `docs/upstream/README.md`, and the `Find-LsmEventHolder.ps1` section of `docs/windows-diagnostic-probes.md`.
+- Not changed: the teardown workaround. The patched `containerd-shim-runhcs-v1` (hcsshim#2855), `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m` and the `Assert-ShimPatch` gate stay. The lost exit notification predates the boot hang and hit filesystem-heavy containers. Trivial `--rm` containers now tear down in about 2 s, but heavy stages are not retested with the stock shim. The LSM diagnostics stay for a regression; nothing local was ever shipped against the boot hang.
+
+## 2026-12-17 — The BuildKit driver runs a teardown canary, and -NoCacheStage works on cache-mount stages
+
+- `Build-Buildkit.ps1 -CanaryTarget <target> -CanaryTag <diag- tag>` solves only that target, from the existing stage images, to a `diag-` tag. Every other solve is skipped, so no stage tag is replaced; publish gates still run. `Assert-BkCanaryArgs` refuses a target without a tag, a tag without a target, and a tag outside `docker.io/local/kataglyphis:diag-*`. This is the live form of the OpenCV teardown canary in `docs/windows-build-lanes.md`, whose old command named a target that no longer exists.
+- Fixed: `-NoCacheStage` crashed on every Dockerfile with cache mounts, such as `Dockerfile.media-builder`. `Get-BkFreshRunArguments` read `$script:BkFreshRunId` before anything set it, which StrictMode turns into an error, so a fresh run of one media stage never started. It now mints the id on first use.
+- `windows/scripts/tests/BuildKit.TeardownCanary.Tests.ps1` covers the routing, the guard and the fresh-run id; its three mutation cases each go red when their fix is reverted.
+- `test-wsl-quality.sh` now skips on Git Bash (`t_skip_unless` a Linux shell). There Windows resolves the real `pwsh.exe` ahead of the suite's stub, so its interop cases failed for the host's sake and blocked every pre-push from Git Bash that selected it. It still runs in full under WSL and Linux.
+- Not changed: the shim patch and its gate. The canary is how a later change proves whether they are still needed.
+
+
+## 2026-12-18 — The GHCR cleanup runs every third day and deletes stale candidate tags
+
+- `ghcr-cleanup.yml` runs on days 1, 4, … 31 instead of Sundays, and first runs the new `ghcr-prune-candidates.sh`. That deletes versions older than 30 days that carry only `candidate-*` tags and that no tracked file names outside `CHANGELOG.md` and its archives, through `ghcr-candidate-tags.py --unreferenced-tags-file` and `ghcr-delete-tags.sh`. A dry run on 2026-12-18 selected 11 versions (13 tags) and kept the five plugin-proof receipts and two tags `BACKLOG.md` names.
+- Tests: `ghcr_candidate_tags_tests.py` (`UnreferencedTests`) and `ghcr_cleanup_workflow_tests.py` (cadence, step order, confirm and token).
+
+## 2026-12-18 — The Windows S3 re-upload recovers a failed sccache write
+
+- One transient S3 write failure stopped a Windows chain in media-merge on 2026-12-18. `Get-SccacheS3FailedPath` took every `service=s3` log line, read misses included, and named 4,403 objects instead of 1. It now takes only lines with `written=`, as the Linux lane's `write … failed` filter does.
+- Every re-upload failed before it left the host: `Invoke-WebRequest` rejects the SigV4 `Authorization` value for its commas. The PUT now passes `-SkipHeaderValidation`. `SourceBuild.SccacheS3Check.Tests.ps1` covers both, with two mutants.
+
+## 2026-12-18 — The chain autopilot builds one pinned commit while develop moves on
+
+- `chain-autopilot.sh run --sha <full-sha> [--arches …]` builds that commit for each arch instead of develop's tip, skips an arch already attempted or published there, lets the last publish try the index through every gate, and ends once every arch is published. The pin must be 40 hex and reachable from `origin/develop` ([pinned run](docs/chain-autopilot-pin.md)).
+- New guard: neither the pinned run, the hand-off to a publish unit nor the publish pushes a commit older than one the published `:latest` ships, read from its children's revision labels. An unreadable index or an unorderable revision is refused. The manifest lane had no such check.
+- 12 new `test-chain-autopilot.sh` cases against a real throwaway git remote and stubbed builds and registry, and 16 mutants (`cross-build.autopilot-pin-*`, `-behind-index-*`, `-index-*`, `-published-pair-skipped`, `handoff.reuse-published-index-absent`).
+- `lib-runtime-reuse.sh`'s `runtime_published_index` now owns the registry read, 404 included, that `runtime_published_arches` and the autopilot share.
+
+## 2026-12-18 — A `--no-push` wrapper extracts its wheels through the android tag
+
+- The a16ee54 amd64 `--no-push` chain failed its wrapper build after 3 s with `failed to resolve image: <repo>@sha256:49e10d00…: not found`, after its package build had copied the same digest from the layout. `runtime_android_store_ref` tried the pin first; `nerdctl image inspect` finds a `<repo>@sha256` by digest, so it passed, and `nerdctl create` in `runtime_wheels_context_dir` then tried to pull the unpushed ref.
+- `runtime_android_store_ref` now names only the android tag, after checking that its digest equals the pin, and fails naming both digests otherwise. The pin stays in the parent-digest label ([failure](docs/linux-cross-failures.md#a-no-push-wrapper-build-resolves-its-android-pin-in-the-registry)).
+- The fake nerdctl of the runtime-wheels suites now behaves like containerd: inspect matches by digest, create refuses `<repo>@sha256`. `test-no-push-android-pin.sh` runs the real extraction under the lane; mutants `wheels-source.no-push-store-ref-digest` and `wheels-source.no-push-store-ref-local-name`. Proved against the chain's local `cross-android-amd64`: create on the pin fails as in the log, the tag path exports 11 wheels and 7 free-threaded twins.
+
 ## 2026-12-18 — The delegated reclaim retires unused `diag-*` images
 
 - `ReclaimBuildStorage`'s leftovers step now also selects `local/kataglyphis:diag-*` images that no kept container uses, so canary and probe images go without an elevated `Clear-DiskSpace.ps1`. Lookalike tags in other repositories stay. `Stevedore.Delegation.Policy.Tests.ps1` covers it with six mutants.
