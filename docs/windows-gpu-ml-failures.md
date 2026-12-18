@@ -132,7 +132,7 @@ now reads the proof from stdout alone and shows stderr only when the proof fails
 
 ## `torch owns no compiled module, so its wheel is no binary build` on the riscv64 torch twin
 
-The media stage's store check then says the twin is missing, and the twin pass logs `torch wheel lacks torch/_C*.so`.
+The media stage's store check then says the twin is missing, and the twin pass logs `turned BUILD_PYTHON off`.
 scikit-build-core sets `Python_FIND_ABI=ANY;ANY;ANY;ON` for a `3.Xt` interpreter. CMake 4.4.5's cross FindPython
 fails with any set `FIND_ABI`. torch then reports `missing components: Development.Module NumPy` and turns
 `BUILD_PYTHON` off, so the wheel has no `_C`. The twin unsets both `FIND_ABI` values and fails without

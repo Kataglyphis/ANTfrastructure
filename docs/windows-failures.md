@@ -191,9 +191,9 @@ and reverses them to the canonical export; it proves no plugin compilation.
 
 **Symptom.** Stevedore docker build: `runtime "com.docker.hcsshim.v1" binary not installed`
 
-**Cause.** Service default runtime uses `hcsshim-v1` shim which isn't shipped
+**Cause.** Stevedore older than 3.3.1 defaults to the `hcsshim-v1` runtime, whose shim it does not ship
 
-**Fix.** Change to `runhcs-v1`: `sc config stevedore binPath="..." --default-runtime=io.containerd.runhcs.v1"` (see docs/windows-stevedore-and-docker.md § Fix 2)
+**Fix.** Install the current Stevedore (see docs/windows-stevedore-and-docker.md § Fix 2)
 
 ### `failed to create TTRPC connection`
 
@@ -201,7 +201,7 @@ and reverses them to the canonical export; it proves no plugin compilation.
 
 **Cause.** Shim binary mismatch (runhcs copied as hcsshim)
 
-**Fix.** Remove the bad shim copy: `del "C:\Program Files\Stevedore\bin\containerd-shim-hcsshim-v1.exe"`. Apply Fix 2 instead.
+**Fix.** Remove the bad shim copy: `del "C:\Program Files\Stevedore\bin\containerd-shim-hcsshim-v1.exe"`, then install Stevedore 3.3.1 or later (Fix 2).
 
 ### Stevedore service won't start (1053 timeout)
 

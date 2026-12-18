@@ -34,8 +34,8 @@
  {
   "id": "wheels.torch-ft-requires-build-python",
   "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
-  "find": "    if ! grep -qx -e 'BUILD_PYTHON:BOOL=ON' \"${src_dir}/build/CMakeCache.txt\" 2>/dev/null; then",
-  "replace": "    if false; then",
+  "find": "    if grep -qx -e 'BUILD_PYTHON:BOOL=ON' \"${src_dir}/build/CMakeCache.txt\" 2>/dev/null; then",
+  "replace": "    if true; then",
   "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
   "why": "torch only warns when it turns BUILD_PYTHON off, so a twin without _C would be stored and fail only at the media stage's final store check"
  },
@@ -62,5 +62,29 @@
   "replace": "tar -xzf",
   "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
   "why": "root in the rootless media build cannot chown to the torch tarball's uid 454766, so the fetch fails"
+ },
+ {
+  "id": "wheels.torch-c-ext-abi-tag",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "    if grep -qE \" torch/_C\\.cpython-${pyabi}-[^/]*\\.so$\" <<<\"${listing}\"; then",
+  "replace": "    if grep -qE \" torch/_C[^/]*\\.so$\" <<<\"${listing}\"; then",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "an untagged or other-ABI _C is the defect the removed injection papered over; the target interpreter does not import it"
+ },
+ {
+  "id": "wheels.torch-c-ext-unlistable",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "        warn \"cannot list ${wheel_path}: ${listing}\"\n        return 1",
+  "replace": "        warn \"cannot list ${wheel_path}: ${listing}\"\n        return 0",
+  "test": "bash linux/scripts/tests/test-torch-wheelhouse.sh",
+  "why": "a wheel unzip cannot read is no proof of a _C, so it fails rather than passes"
+ },
+ {
+  "id": "wheels.torch-ft-calls-build-python-check",
+  "target": "linux/scripts/05-frameworks/torch/torch-build-lib.sh",
+  "find": "    _torch_require_build_python \"the free-threaded configure\" || return 1\n",
+  "replace": "",
+  "test": "bash linux/scripts/tests/test-free-threaded-wheels.sh",
+  "why": "the twin's configure can turn BUILD_PYTHON off on its own, and only the cache says so"
  }
 ]

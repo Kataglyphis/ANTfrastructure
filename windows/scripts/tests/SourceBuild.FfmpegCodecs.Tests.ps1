@@ -31,6 +31,31 @@ Describe 'Add-CodecPcSystemLib (x265 4.2 static lib needs advapi32)' {
     }
 }
 
+Describe 'Assert-X265CmakeCompatible (x265 configures under CMake 4 without a policy minimum)' {
+    BeforeAll {
+        . (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\build\Build-FfmpegCodecs.ps1' -FunctionName 'Assert-X265CmakeCompatible')
+        function Test-Cml([string]$Text) {
+            Invoke-InTestDir -Files @{ 'CMakeLists.txt' = $Text } -Body { param($d) Assert-X265CmakeCompatible (Join-Path $d 'CMakeLists.txt') }
+        }
+    }
+
+    It 'passes x265 4.2''s own header and refuses what 4.1 shipped, so the dropped CMAKE_POLICY_VERSION_MINIMUM cannot be needed again (mutation)' {
+        Test-Cml "if(POLICY CMP0042)`n    cmake_policy(SET CMP0042 NEW)`nendif()`ncmake_minimum_required (VERSION 2.8.8...3.10) # OBJECT libraries require 2.8.8`n"
+        Assert-Throws { Test-Cml "cmake_minimum_required (VERSION 2.8.8) # OBJECT libraries require 2.8.8`n" } -MessagePattern 'policy version 2\.8\.8, below'
+        Assert-Throws { Test-Cml "cmake_minimum_required (VERSION 2.8.8...3.4)`n" } -MessagePattern 'policy version 3\.4, below'
+        Assert-Throws { Test-Cml "cmake_minimum_required (VERSION 3.10)`ncmake_policy(SET CMP0025 OLD)`n" } -MessagePattern 'sets a policy OLD'
+        Assert-Throws { Test-Cml "project(x265)`n" } -MessagePattern 'no cmake_minimum_required'
+    }
+
+    It 'pins an x265 that declares the range, and the configure passes no policy minimum' {
+        $pins = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'linux\scripts\01-core\versions.env')
+        Assert-True ($pins -match '(?m)^X265_VERSION=(\d+\.\d+)\r?$') 'X265_VERSION is a plain release'
+        Assert-True ([version]$Matches[1] -ge [version]'4.2') "X265_VERSION=$($Matches[1]) predates 4.2's 2.8.8...3.10: restore -DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+        $script = Get-Content -Raw -LiteralPath (Join-Path (Get-RepoRoot) 'windows\scripts\build\Build-FfmpegCodecs.ps1')
+        Assert-Match "(?m)^Assert-X265CmakeCompatible \(Join-Path \`$x265Root 'source\\CMakeLists\.txt'\)" $script 'the x265 source is checked before it configures'
+    }
+}
+
 Describe 'FFmpeg codec Meson compiler environment' {
     BeforeAll {
         $sharedEnvironment = (Get-ScriptFunctionDefinition -ScriptPath 'windows\scripts\modules\WindowsScripts.Shared.psm1' -FunctionName 'Invoke-WithProcessEnvironment').ToString()
