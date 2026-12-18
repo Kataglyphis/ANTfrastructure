@@ -31,12 +31,62 @@
 - New suite `BuildDriver.Rdna4DriverFloor.Tests.ps1`, 12 tests; four new mutation recipes (the comparison, the floor value, the package-scheme guard and the `CNVersion` read) and the reworked in-suite case are all caught.
 - W-BK-01: `windows-failures.md`, `windows-host-setup.md`, `windows-diagnostic-probes.md` and `windows-build-lanes.md` no longer say the 2 MiB step-log clip deadlocks a step. BuildKit's `util/progress/logs/logs.go` drops the bytes past the clip, and a RUN that printed 200,000 lines (about 10 MiB) through `buildctl` on the Windows host finished in 178 s. `BUILDKIT_STEP_LOG_MAX_SIZE=-1` and `Assert-BuildkitdStepLogEnv` stay, so a heavy step's verdicts and stats still reach the log.
 
+## 2026-12-18 — The ORT core leaves the media build with its final run path (CON307)
+
+- The amd64 chain on 0bdd398 went red in the runtime smoke. The packaging pass dropped the trailing empty entry
+  of the core's `$ORIGIN:<build dir>/dnnl/install/lib:` run path, one byte, after the WebGPU receipt and the
+  genai, openvino-ep, opencv, gstreamer and ffmpeg `ort-provenance` stamps had hashed it.
+- Root cause: the 2026-12-16 oneDNN `$ORIGIN` rewrite split readelf's row with `read`, but the ORT build's
+  `lib/common.sh` sets `IFS` to newline and tab. The value came out empty, the rewrite skipped every library
+  without a word, and its fixture test sourced the helper alone under the default `IFS`.
+- By owner decision ("fix at build time"), `finalize_onnx_native_output` now sets every run path in the output's
+  `lib/` before strip, proof and stamps: oneDNN's build dir becomes `$ORIGIN`, and empty and repeated entries go.
+  The repacked DNNL wheel's `capi/` gets the same step. `assert_onnx_final_run_paths` fails the build on an empty
+  entry or a build-tree path that is left.
+- `normalize-ort-run-paths.sh` stays as the safety net for the plugins and refuses a dirty library beside a chain
+  core instead of rewriting it. `test-onnx-dnnl-runtime.sh` reproduces the miss on the `build_native_cpu` layout
+  under the build's `IFS`; the new and retargeted mutation recipes bite. The rules: `docs/ort-run-paths.md`.
+
+## 2026-12-18 — Flutter extracts its artifacts without restoring owners in the package stage
+
+- The amd64 chain went red in the package stage: Flutter, running as root, failed to extract
+  the Gradle wrapper because tar could not restore an owner id that rootless BuildKit does not
+  map. `fc_flutter` now runs Flutter with `TAR_OPTIONS=--no-same-owner`.
+- `test-flet-client.sh` checks that every Flutter call carries it; a new mutation recipe
+  proves the check.
+
+## 2026-12-17 — The package build selects riscv64's engine store through a stage
+
+- The amd64 chain went red in the runtime lane: the Dockerfile frontend refused
+  `COPY --from=${FLUTTER_ENGINE_FROM}` ("variable expansion is not supported for --from"),
+  because the ARG was stage-scoped. `FLUTTER_ENGINE_FROM` is now a global ARG, and
+  `FROM ${FLUTTER_ENGINE_FROM} AS flutter-engine-src` names the selected store for the COPY.
+- `test-flet-client.sh` fails if the ARG leaves the global scope or any Linux Dockerfile
+  expands a variable in `--from`; two new mutation recipes prove it.
+
+## 2026-12-17 — uv.lock is the only copy of its pins: the committed uv exports are gone
+
+- `linux/scripts/cmake-format.requirements.txt` and `linux/scripts/lib/dartdoc-guides.requirements.txt` are deleted. The hosted Renovate App bumps a `uv.lock` but cannot regenerate an export, so every lock bump turned `verify-uv-exports.sh` red. A reader now makes the hashed file where it reads it with `linux/scripts/01-core/uv-lock-export.sh <project> <output>` (`uv export --frozen`, overrides cleared, every pin hashed).
+- Readers moved: `Dockerfile.torch` copies `quality/dartdoc/` and the helper, and `setup-torch-venv.sh` installs a temporary export with `--require-hashes`. `dartdoc-build.sh` and the runtime smoke read the parser pin from such an export. The four `linux-x64.yml` installs export into `RUNNER_TEMP`, and setup-uv installs the `versions.env` uv. `uv_pip_install_locked_project` exports through the same helper (`--locked --python <venv>`), so one function runs `uv export`, and an export's own exit code reaches the caller. cmake-format already installed from `quality/cmake-format` on both platforms; no consumer read either file by path.
+- Retired with the exports: `.github/renovate-uv-exports.json`, `renovate-uv-exports.sh`, `renovate_uv_exports.py`, the planner's `uv-exports` mode, the `--apply` regeneration step and its suite, and the `pip_requirements` exclusion in `.github/renovate.json`.
+- `verify-uv-exports.sh` keeps its gate name. It now runs `uv_lock_single_source.py check`, which fails on a committed export of any tracked lock, a live file that names a retired export, or a reader of a path that is gone. Then it exports each lock a reader names with `--locked`. `tests/test-uv-lock-single-source.sh` covers the helper and the guard. The torch image takes effect at its next rebuild.
+
 ## 2026-12-17 — The upstream inventories carry the verification pass's verdicts
 
 - Today's verification pass re-checked 175 rows of the Linux, Windows and consumer upstream inventories against upstream's current code: 80 send, 13 filed, 29 unclear, 20 fixed, 33 skip. Each owning page now ends with a Verification table (verdict, a one-line reason, the evidence link), and `docs/upstreamable-patches.md` defines the five verdicts once.
 - Facts the pass proved wrong are corrected: BuildKit's 2 MiB log clip drops bytes and never blocks (W-BK-01); cargokit's `build_pod.sh` was a lint finding, not a build break (4d); the arm64 `vcruntime140_1.dll` is ARM64EC by Microsoft's intent, and CPython closed #109669 as not planned; the LSM boot hang is already filed as Windows-Containers#647; the libstdc++ `-nostdinc++` patch is already on `gcc-patches@`, so the step is a reply; TVM's FindLLVM moved to apache/tvm-tirx with the defect intact; entries 90 to 94 belong to NVIDIA/DeepStream; ORT's empty `RUNPATH` (99) and missing CMake package (103) are ours; entry 26 belongs in sccache's nvcc argument table; cerbero's pkg-config fallback works, so that report is withdrawn (19).
 - The pages now say how each upstream takes contributions where it matters: Hailo only on its forum, onnxruntime-ep-amdgpu as issues with the patch (pull requests are for collaborators), IREE with a DCO sign-off, and LiteRT's maintainers do not support CMake pip builds.
 - Not changed: no build script or patch; nothing was filed upstream. `windows-failures.md`, `windows-host-setup.md` and `windows-diagnostic-probes.md` still describe an observed log-clip deadlock, which the pass's code reading contradicts; that needs a re-test, not an edit.
+
+## 2026-12-17 — LiteRT v2.5.0 on both lanes, with its vendor switches in place of our patches
+
+- `LITERT_VERSION` moves from v2.3.0 to v2.5.0, with the Windows source commit, the cp314 wheel URL and its two sha256 pins. Every vendor edit was re-derived against the v2.5.0 tree.
+- The vendor SDK downloads (QAIRT, NeuroPilot, LiteCore) now sit behind upstream's `LITERT_ENABLE_<VENDOR>` switches. Both lanes pass them off instead of rewriting `if()` lines or staging stub header dirs, and `litert_vendor_off` fails the stage when a switch no longer gates its download. Android now also keeps NeuroPilot's unhashed S3 fetch off.
+- `LITERT_SAMSUNG_DISPATCH=0` passes `LITERT_ENABLE_SAMSUNG=OFF` and patches nothing; the cross lane passes the same switch in place of the stubbed Samsung directory.
+- The Linux lane builds `vendors/` only with a staged QAIRT, so amd64 and riscv64 no longer build the Google Tensor and Arm dispatch libraries; nothing shipped or gated them.
+- The Eigen mirror regex takes v2.5.0's hashed TensorFlow-mirror URL as well as GitLab's.
+- Windows: patch `004` declares the `x64_windows-clang-cl` platform, since `@org_tensorflow` is now a shim. Patch `001` (OpenVINO) and the absl, highwayhash and snappy rewrites are dropped as fixed upstream or no longer fetched. The injected `tensorflowlite_c` adds `c_api_create.cc`, and `Assert-LitertCapiSourceParity` fails on a C API source upstream adds later.
+- LiteRT-LM stays at 0.20.1: its Bazel lane pins its own LiteRT commit and never reads `LITERT_VERSION`.
 
 ## 2026-12-17 — The consumer upstream inventory is tracked, and MIGraphX's zero-pad fix is merged
 

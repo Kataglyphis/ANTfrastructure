@@ -18,8 +18,8 @@
  {
   "id": "mutations.ci-same-setup",
   "target": ".github/workflows/linux-x64.yml",
-  "find": "      - name: Install pytest (mutation-gate baselines)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pyyaml\n      # Pinned by hash:",
-  "replace": "      # Pinned by hash:",
+  "find": "      - name: Install pytest (mutation-gate baselines)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pytest\n      # Unpinned runner convenience, owned by no image: docs/dependency-rewrite-driver.md#what-this-costs\n      - name: Install PyYAML (renovate_audit.py's real YAML parser)\n        if: steps.receipt.outputs.proved != 'true'\n        run: pip install --quiet pyyaml\n      # Hash-pinned from quality/dartdoc",
+  "replace": "      # Hash-pinned from quality/dartdoc",
   "test": "bash linux/scripts/tests/test-mutation-gate.sh -k callsites",
   "why": "without pytest and PyYAML the baselines fail unmutated and every entry under them reads vacuous (2026-09-07)"
  },

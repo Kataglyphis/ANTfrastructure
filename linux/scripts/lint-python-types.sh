@@ -71,7 +71,7 @@ mapfile -d '' -t quality_files < <(git ls-files -z -- '.claude/hooks/*.py' 'docs
   'linux/scripts/lib/fetch-data-lock.py' 'linux/scripts/lib/dartdoc-guides.py' 'linux/scripts/lib/stage-ort-web.py' 'linux/scripts/lib/docs-family-menu.py' 'linux/scripts/lib/graphviz-page.py' \
   'linux/scripts/renovate_audit.py' 'linux/scripts/renovate_cmake.py' 'linux/scripts/renovate_gradle.py' \
   'linux/scripts/renovate_locator.py' 'linux/scripts/renovate_pep_git.py' \
-  'linux/scripts/renovate_planner.py' 'linux/scripts/renovate_uv_exports.py' \
+  'linux/scripts/renovate_planner.py' 'linux/scripts/uv_lock_single_source.py' \
   'linux/scripts/verify_*.py' \
   'linux/scripts/tests/*.py' 'linux/scripts/gate_scope.py' 'linux/scripts/quality_allow.py' \
   'linux/scripts/lang_units.py' 'linux/scripts/quality_report*.py' \
@@ -85,7 +85,7 @@ mapfile -d '' -t parameter_return_files < <(git ls-files -z -- \
   'linux/scripts/append-operational-memory.py' 'linux/scripts/operational_memory*.py' \
   'linux/scripts/tests/operational_memory_tests.py' \
   'linux/scripts/renovate_audit.py' 'linux/scripts/renovate_cmake.py' 'linux/scripts/renovate_gradle.py' 'linux/scripts/renovate_locator.py' \
-  'linux/scripts/renovate_pep_git.py' 'linux/scripts/renovate_planner.py' 'linux/scripts/renovate_uv_exports.py' \
+  'linux/scripts/renovate_pep_git.py' 'linux/scripts/renovate_planner.py' 'linux/scripts/uv_lock_single_source.py' \
   'linux/scripts/verify_large_files.py' 'linux/scripts/verify_masked_assignments.py' \
   'linux/scripts/verify_consumer_inventory.py' 'linux/scripts/verify_package_names.py' \
   'linux/scripts/01-core/download-webdav-files.py' \

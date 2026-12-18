@@ -107,7 +107,7 @@ SIGKILL of the suite still skips the trap.
 
 **Symptom.** Without the pin: the arm64 cross LLVM build fails at `lib/liblldb.so`, and the install step then reports `file INSTALL cannot find` for `libLLVMTableGen.a`. With the pin: `no target libxml2 at /usr/lib/aarch64-linux-gnu/libxml2.so`, when the arm64 `libxml2-dev` install failed.
 
-**Cause.** The arm64 `libxml2-dev` install failed, so no arm64 `libxml2.so` existed. `FindLibXml2` then fell back to the build host's x86-64 copy, and the link line named it. The apt cause has its own entry below.
+**Cause.** The arm64 `libxml2-dev` install failed, so no arm64 `libxml2.so` existed. `FindLibXml2` then fell back to the build host's x86-64 copy, and the link line named it.
 
 **Fix.** `_llvm_cross_libxml2_cmake_args` in `linux/scripts/02-toolchain/llvm-cross.sh` pins `LIBXML2_LIBRARY` and `LIBXML2_INCLUDE_DIR` to the target triplet's copy. CMake keeps a pre-set `LIBXML2_LIBRARY` and skips its search. A missing target copy stops the build.
 
@@ -117,15 +117,15 @@ SIGKILL of the suite still skips the trap.
 
 **Cause.** The arm64 `resolute-security` index publishes `libgcc-s1` `16-20260322-1ubuntu1.1`. The amd64 index does not, and the host keeps `16-20260322-1ubuntu1`. `Multi-Arch: same` requires equal versions, so apt cannot install the arm64 copy next to the amd64 one.
 
-**Fix.** `cross_pin_foreign_libgcc` in `linux/scripts/01-core/cross-apt.sh` pins each installed foreign `libgcc-s1`, and the target's, with its `gcc-N-base`, to the newer of the host's installed and candidate `libgcc-s1`. It runs before each target install, and `install_host_packages` runs it before each host install in a cross build. A pin whose version the foreign index lacks stops the stage with that message. A clean container with `apt-get -s` resolves the arm64 set that way, and `libc6` needs no pin.
+**Fix.** `cross_pin_foreign_libgcc` in `linux/scripts/01-core/cross-apt.sh` pins each installed foreign `libgcc-s1`, and the target's, with its `gcc-N-base`, to the newer of the host's installed and candidate `libgcc-s1`. It runs before each target install, and `install_host_packages` runs it before each host install in a cross build. A pin whose version the foreign index lacks stops the stage with that message.
 
 ### `Breaks: libgcc-s1 (!= …)` in the riscv64 media stage
 
-**Symptom.** The riscv64 media stage stops in the onnxruntime `--step cpu` step with `E: Unable to satisfy dependencies`. The solver reports `libgcc-s1:riscv64 : Breaks: libgcc-s1 (!= 16-20260322-1ubuntu1) but 16-20260322-1ubuntu1.1 is to be installed`. The TVM and host-package steps earlier in the stage print the same conflict.
+**Symptom.** The riscv64 media stage stops in the onnxruntime `--step cpu` step with `E: Unable to satisfy dependencies`. The solver reports `libgcc-s1:riscv64 : Breaks: libgcc-s1 (!= 16-20260322-1ubuntu1) but 16-20260322-1ubuntu1.1 is to be installed`.
 
 **Cause.** The media stage's apt update gave the amd64 host `libgcc-s1` `16-20260322-1ubuntu1.1`. The riscv64 copy, installed earlier, stays at `16-20260322-1ubuntu1`, because the riscv64 `resolute-security` index has no `libgcc-s1` yet. `Multi-Arch: same` forbids the pair, so no host install that needs 1.1 can run.
 
-**Fix.** `cross_pin_foreign_libgcc` takes the newest host version that every foreign index offers. While one lags, it moves the host's packages of the gcc source down to the newest version every index has and holds them there with `/etc/apt/preferences.d/000-cross-gcc-multiarch.pref` (`Package: src:gcc-16`) and says so on stderr. So no host install moves gcc past the foreign copies. Once every index offers the candidate, the next pin follows it and removes the file. The image then ships the held version until that run. The riscv64 build of `1ubuntu1.1` failed on Launchpad, and that update only touches libstdc++'s pb_ds headers. Check the index with `curl -s http://ports.ubuntu.com/ubuntu-ports/dists/resolute-security/main/binary-riscv64/Packages.gz | gunzip | grep -A8 '^Package: libgcc-s1$'`. The pin reads the index of every installed arch. A target switch prunes the sources of the arch before it, so the pin first restores them with `cross_ensure_installed_foreign_arch_sources` and runs `apt-get update`. CPython cross staging has the same trap one layer later: the restored file outlives the wiped lists, so `_python_cross_target_apt_index` checks for the arch's index, not the file. A stage that resets apt must keep the hold file too: Dockerfile.media's reset deletes every other preference, but not `000-cross-gcc-multiarch.pref`.
+**Fix.** `cross_pin_foreign_libgcc` takes the newest host version that every foreign index offers. While one lags, it moves the host's packages of the gcc source down to the newest version every index has and holds them there with `/etc/apt/preferences.d/000-cross-gcc-multiarch.pref` (`Package: src:gcc-16`) and says so on stderr. So no host install moves gcc past the foreign copies. Once every index offers the candidate, the next pin follows it and removes the file. Check the index with `curl -s http://ports.ubuntu.com/ubuntu-ports/dists/resolute-security/main/binary-riscv64/Packages.gz | gunzip | grep -A8 '^Package: libgcc-s1$'`. The pin reads the index of every installed arch. A target switch prunes the sources of the arch before it, so the pin first restores them with `cross_ensure_installed_foreign_arch_sources` and runs `apt-get update`. CPython cross staging has the same trap one layer later: the restored file outlives the wiped lists, so `_python_cross_target_apt_index` checks for the arch's index, not the file. A stage that resets apt must keep the hold file too: Dockerfile.media's reset deletes every other preference, but not `000-cross-gcc-multiarch.pref`.
 
 ### `exec format error` on a foreign-arch build
 
@@ -134,6 +134,14 @@ SIGKILL of the suite still skips the trap.
 **Cause.** QEMU/binfmt not registered after host reboot
 
 **Fix.** `linux/scripts/setup-rootless-binfmt.sh` — NOT the tonistiigi container: that installs into the wrong namespace under rootless nerdctl (see *Host prerequisite: QEMU/binfmt* in `docs/linux-cross-builds.md`)
+
+### Flutter cannot extract the Gradle wrapper in the package stage
+
+**Symptom.** `install-flet-client.sh` stops with `tar: gradle/wrapper: Cannot change ownership to uid 397546` and `Flutter could not download and/or extract ... gradle-wrapper.tgz`.
+
+**Cause.** Flutter runs as root, so GNU tar restores the archive's owner ids, which rootless BuildKit cannot map.
+
+**Fix.** `fc_flutter` runs Flutter with `TAR_OPTIONS=--no-same-owner`; `test-flet-client.sh` checks every call.
 
 ### `no space left on device`
 
@@ -239,7 +247,7 @@ autostart task checks it.
 - `GIT_REPOSITORY_AND_TAG_TO_URL_eigen=ON` turns the clone into an archive download of the *same* pinned commit — how the C-API/wheel configure paths already fetch it;
 - `<content>_MATCH`/`_REPLACE` rewrite that archive URL. A `;` in the replacement makes it a cmake **list**, which `ExternalProject` downloads "in turn until one succeeds".
 
-The second URL is TensorFlow's byte-identical mirror (`tf_mirror_urls()` in `third_party/eigen3/workspace.bzl`). If the regex stops matching, the URL is left as it is.
+The regex yields both URLs, mirror first, and keeps the SHA256 `eigen.cmake` declares. An unmatched URL is left as it is.
 
 ### `logging.sh: line NNN: action: unbound variable` instead of the real error
 

@@ -104,13 +104,17 @@ _elf() {
   printf 'int ort_fixture(void) { return 1; }\n' > "${out}.c"
   cc -shared -fPIC -o "${out}" "${out}.c" "$@"
 }
+# The prerequisites of every case that links, reads and patches a fixture ELF.
+_needs_elf_tools() {
+  t_needs cc command -v cc
+  t_needs readelf command -v readelf
+  t_needs patchelf command -v patchelf
+  t_needs "real symlinks (ln -s copies under Git Bash)" t_posix_symlinks
+}
 _run_path() { LC_ALL=C readelf -dW "$1" | sed -n 's/^.*(\(RUNPATH\|RPATH\)).*: \[\(.*\)\]$/\1 \2/p'; }
 
 t_case "a staged library that searched the build tree for libdnnl.so.3 searches \$ORIGIN instead, and its other entries stay"
-t_needs cc command -v cc
-t_needs readelf command -v readelf
-t_needs patchelf command -v patchelf
-t_needs "real symlinks (ln -s copies under Git Bash)" t_posix_symlinks
+_needs_elf_tools
 _tree "${work}/b5"
 mkdir -p "${work}/o5/lib"
 _p5="${work}/b5/Release/dnnl/install"
@@ -119,6 +123,7 @@ _elf "${work}/o5/lib/libonnxruntime.so.1.31.1" "-Wl,-rpath,${_p5}/lib" -Wl,--dis
 _elf "${work}/o5/lib/libother.so" "-Wl,-rpath,/opt/keep" -Wl,--enable-new-dtags
 _other="$(cksum < "${work}/o5/lib/libother.so")"
 t_assert_eq 0 "$(t_rc stage_onnx_dnnl_runtime "${work}/b5" Release "${work}/o5")"
+t_assert_eq 0 "$(t_rc onnx_final_run_paths "${_p5}" "${work}/o5/lib")"
 t_assert_eq 'RUNPATH $ORIGIN:/opt/keep' "$(_run_path "${work}/o5/lib/libonnxruntime_providers_dnnl.so")"
 t_assert_eq 'RPATH $ORIGIN' "$(_run_path "${work}/o5/lib/libonnxruntime.so.1.31.1")" "a DT_RPATH stays a DT_RPATH"
 t_assert_eq "${_other}" "$(cksum < "${work}/o5/lib/libother.so")" "a library that never named the build tree keeps its bytes"
@@ -138,10 +143,64 @@ mkdir -p "${work}/x5"
 t_assert_eq 'RUNPATH $ORIGIN' "$(_run_path "${work}/x5/onnxruntime/capi/onnxruntime_pybind11_state.so")"
 t_assert_ok test -s "${work}/x5/onnxruntime/capi/libdnnl.so.3"
 
-t_case "the native build, its free-threaded twin and the install tail all call the DNNL staging"
+# _runpath_elf <out> <run path>: a fixture library with that DT_RUNPATH, as the ORT build links it.
+_runpath_elf() { _elf "$1" "-Wl,-rpath,$2" -Wl,--enable-new-dtags; }
+
+# The IFS the ORT build's lib/common.sh sets, which every native build script runs under.
+_BUILD_IFS="$(grep -m1 -e '^IFS=' "${LIB}/common.sh")"
+# _finalize_as_built <build dir> <output dir>: the install tail's run path steps, under the build's IFS.
+_finalize_as_built() {
+  eval "${_BUILD_IFS}"
+  stage_onnx_dnnl_runtime "$1" Release "$2" || return $?
+  onnx_final_run_paths "$1/Release/dnnl/install" "$2/lib" || return $?
+  assert_onnx_final_run_paths "$1" "$2/lib"
+}
+
+t_case "the native-cpu tree as the chain built it: the core leaves the install tail with \$ORIGIN only, under the build's IFS"
+_needs_elf_tools
+t_assert_ok test -n "${_BUILD_IFS}"
+_b6="${work}/opt/onnxruntime/build_native_cpu"
+_p6="${_b6}/Release/dnnl/install"
+_tree "${_b6}"
+mkdir -p "${work}/o6/lib"
+_runpath_elf "${work}/o6/lib/libonnxruntime.so.1.31.1" "\$ORIGIN:${_p6}/lib:"
+_runpath_elf "${work}/o6/lib/libonnxruntime_providers_dnnl.so" "\$ORIGIN:${_p6}/lib:"
+_elf "${work}/o6/lib/libonnxruntime_providers_shared.so"
+_shared="$(cksum < "${work}/o6/lib/libonnxruntime_providers_shared.so")"
+t_assert_eq "RUNPATH \$ORIGIN:${_p6}/lib:" "$(_run_path "${work}/o6/lib/libonnxruntime.so.1.31.1")" "the fixture has the shipped shape"
+t_assert_eq 0 "$(t_rc _finalize_as_built "${_b6}" "${work}/o6")"
+t_assert_eq 'RUNPATH $ORIGIN' "$(_run_path "${work}/o6/lib/libonnxruntime.so.1.31.1")" "no build-tree path, no empty entry"
+t_assert_eq 'RUNPATH $ORIGIN' "$(_run_path "${work}/o6/lib/libonnxruntime_providers_dnnl.so")"
+t_assert_eq "${_shared}" "$(cksum < "${work}/o6/lib/libonnxruntime_providers_shared.so")" "a library without a run path keeps its bytes"
+
+t_case "an empty entry goes without the DNNL EP too, wherever it sits, and a run path of only empty entries is removed"
+mkdir -p "${work}/o7/lib"
+_runpath_elf "${work}/o7/lib/libonnxruntime_providers_y.so" ":\$ORIGIN::/opt/keep:/opt/keep"
+_runpath_elf "${work}/o7/lib/libonnxruntime.so.1.31.1" "\$ORIGIN:"
+_elf "${work}/o7/lib/libonnxruntime_providers_x.so" "-Wl,-rpath,:" -Wl,--disable-new-dtags
+t_assert_eq 0 "$(t_rc _finalize_as_built "${work}/b7" "${work}/o7")"
+t_assert_eq 'RUNPATH $ORIGIN' "$(_run_path "${work}/o7/lib/libonnxruntime.so.1.31.1")"
+t_assert_eq "" "$(_run_path "${work}/o7/lib/libonnxruntime_providers_x.so")"
+t_assert_eq 'RUNPATH $ORIGIN:/opt/keep' "$(_run_path "${work}/o7/lib/libonnxruntime_providers_y.so")" "leading and inner empty entries and a repeat go"
+
+t_case "the install tail refuses a library that still names the build tree or an empty entry"
+mkdir -p "${work}/o8/lib"
+_runpath_elf "${work}/o8/lib/libonnxruntime.so.1.31.1" "\$ORIGIN:${_b6}/Release/_deps/x"
+_out="$(assert_onnx_final_run_paths "${_b6}" "${work}/o8/lib" 2>&1)"; _rc=$?
+t_assert_eq 1 "${_rc}"
+t_assert_contains "${_out}" "names the build tree ${_b6}"
+_runpath_elf "${work}/o8/lib/libonnxruntime.so.1.31.1" "\$ORIGIN:"
+_out="$(assert_onnx_final_run_paths "${_b6}" "${work}/o8/lib" 2>&1)"; _rc=$?
+t_assert_eq 1 "${_rc}"
+t_assert_contains "${_out}" "has an empty entry"
+t_assert_eq 0 "$(t_rc assert_onnx_final_run_paths "${_b6}" "${work}/o6/lib")" "the finalized tree passes"
+
+t_case "the native build, its free-threaded twin and the install tail all call the DNNL staging and the run path steps"
 t_assert_contains "$(cat "${LIB}/../30-build-native.sh")" 'add_onnx_dnnl_runtime_to_wheels "${NATIVE_CPU_BUILD_DIR}/${NATIVE_CPU_CONFIG}/dist"'
 t_assert_contains "$(cat "${LIB}/common.sh")" 'add_onnx_dnnl_runtime_to_wheels "${build_dir}/${config}/dist"'
 t_assert_contains "$(cat "${LIB}/common.sh")" 'stage_onnx_dnnl_runtime "${build_dir}" "${build_config}" "${output_dir}" || return $?'
+t_assert_contains "$(cat "${LIB}/common.sh")" 'onnx_final_run_paths "$(onnx_dnnl_prefix "${build_dir}" "${build_config}")" "${output_dir}/lib" || return $?'
+t_assert_contains "$(cat "${LIB}/common.sh")" 'assert_onnx_final_run_paths "${build_dir}" "${output_dir}/lib" || return $?'
 t_assert_contains "$(cat "${_T_SCRIPTS}/06-packaging/python-app-bundle.sh")" 'ALLOWED_UNRESOLVED=()'
 
 t_summary

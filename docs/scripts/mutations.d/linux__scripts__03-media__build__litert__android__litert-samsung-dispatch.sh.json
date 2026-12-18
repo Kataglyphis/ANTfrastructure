@@ -10,7 +10,7 @@
  {
   "id": "lib.litert-samsung-off-still-fetches",
   "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
-  "find": "        0) _litert_samsung_dispatch_off \"$1\" \"$2\" ;;\n",
+  "find": "        0) _litert_samsung_dispatch_off \"$1\" ;;\n",
   "replace": "        0) _litert_samsung_dispatch_on \"$2\" ;;\n",
   "test": "bash linux/scripts/tests/test-litecore-pin.sh",
   "why": "switch 0 would still fetch LiteCore from Samsung's 403 portal and fail the android stage"
@@ -18,18 +18,18 @@
  {
   "id": "lib.litert-samsung-off-args-enable",
   "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
-  "find": "\"-DLITERT_ENABLE_SAMSUNG:BOOL=OFF\"",
-  "replace": "\"-DLITERT_ENABLE_SAMSUNG:BOOL=ON\"",
+  "find": "    litert_vendor_off LITERT_SAMSUNG_CMAKE_ARGS \"${vendors}\" LITERT_ENABLE_SAMSUNG",
+  "replace": "    LITERT_SAMSUNG_CMAKE_ARGS=(\"-DLITERT_ENABLE_SAMSUNG:BOOL=ON\") && : litert_vendor_off LITERT_SAMSUNG_CMAKE_ARGS \"${vendors}\" LITERT_ENABLE_SAMSUNG",
   "test": "bash linux/scripts/tests/test-litecore-pin.sh",
-  "why": "switch 0 would configure the Samsung dispatch on with a stub header dir, and the build fails on graph_wrapper_api.h"
+  "why": "switch 0 would configure the Samsung dispatch on, and v2.5.0 would fetch LiteCore unhashed from Samsung's 403 portal"
  },
  {
-  "id": "lib.litert-samsung-off-force-enable-live",
+  "id": "lib.litert-samsung-off-gate-unchecked",
   "target": "linux/scripts/03-media/build/litert/android/litert-samsung-dispatch.sh",
-  "find": "    litert_vendors_branch_off \"${vendors}\" KATAGLYPHIS-NO-SAMSUNG-DISPATCH",
-  "replace": "    : litert_vendors_branch_off \"${vendors}\" KATAGLYPHIS-NO-SAMSUNG-DISPATCH",
+  "find": "LITERT_ENABLE_SAMSUNG 'if(LITERT_ENABLE_SAMSUNG AND NOT LITECORE_HEADERS_DIR)' || return 1",
+  "replace": "LITERT_ENABLE_SAMSUNG 'option(LITERT_ENABLE_SAMSUNG' || return 1",
   "test": "bash linux/scripts/tests/test-litecore-pin.sh",
-  "why": "the stub LITECORE_HEADERS_DIR would force-enable the Samsung dispatch upstream turns on for any header dir"
+  "why": "an anchor that no longer names the download gate would pass a tree where the switch no longer stops the LiteCore fetch"
  },
  {
   "id": "lib.litert-samsung-on-download-failure-swallowed",

@@ -181,7 +181,7 @@ _section_root() {
   t_case "a root file ignores suffixes and other projects' requirement paths"
   _root_c="$(_consumer plain)"
   printf '%s\n' \
-    'uv pip install -r linux/scripts/cmake-format.requirements.txt' \
+    'uv pip install -r linux/scripts/tool.requirements.txt' \
     'uv pip install -r /tmp/requirements.txt' \
     'uv pip install -r scripts/requirements.txt' \
     'uv pip install -r requirements.txt.bak' >> "${_root_c}/scripts/build.sh"

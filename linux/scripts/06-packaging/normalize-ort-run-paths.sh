@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# An empty run path entry makes ld.so search the working directory, so the packaging pass drops it from ORT's libraries once (CON307).
+# An empty run path entry makes ld.so search the working directory; the media build leaves the chain core clean, and this pass fixes the rest (CON307).
 
 _ORT_RUN_PATH_PASS_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The gate's roots: the pass and check_ort_run_paths read the same libraries.
@@ -46,7 +46,22 @@ ort_run_path_fix() {
   echo "ORT run path of ${file##*/}: '${value}' -> '${clean}'"
 }
 
-# <root>...: every ORT ELF library under the roots, GenAI's left to its own producer; each with an empty entry is fixed.
+# <ELF file>: true when its run path has an empty entry, the one thing the pass would change.
+ort_run_path_has_empty() {
+  local rows
+  rows="$(ort_run_path_read "$1")" || ort_run_path_die "readelf cannot read $1"
+  if [ -z "${rows}" ]; then return 1; fi
+  if [ "$(ort_run_path_clean "${rows#* }")" = "${rows#* }" ]; then return 1; fi
+  return 0
+}
+
+# <ELF file>: true when it sits beside a chain core, so the WebGPU proof or the ort-provenance manifests name its bytes.
+ort_run_path_proven() {
+  if [ -z "$(find "${1%/*}" -maxdepth 1 -name 'libonnxruntime.so*' -print -quit 2>/dev/null)" ]; then return 1; fi
+  return 0
+}
+
+# <root>...: every ORT ELF library under the roots, GenAI's left to its own producer; each with an empty entry is fixed, and a proven one is refused.
 ort_run_path_pass() {
   local file n=0 fixed=0
   local -a files=()
@@ -55,6 +70,9 @@ ort_run_path_pass() {
     case "${file}" in *genai* | *GenAI*) continue ;; esac
     [ "$(head -c 4 "${file}" 2>/dev/null | tail -c 3)" = ELF ] || continue
     n=$((n + 1))
+    if ort_run_path_proven "${file}" && ort_run_path_has_empty "${file}"; then
+      ort_run_path_die "${file} beside the chain core still has an empty run path entry; the media build must leave it final (docs/ort-run-paths.md#the-core-leaves-the-build-with-its-final-run-path)"
+    fi
     if ort_run_path_fix "${file}"; then fixed=$((fixed + 1)); fi
   done
   [ "${n}" -gt 0 ] || ort_run_path_die "no ORT library under: $*"

@@ -56,14 +56,13 @@ check_relocatable_python() {
 check_dartdoc_guide_parser() {
   local image_tag="$1" target_arch="$2" pin out=""
   echo "--- Functional: /opt/venv carries the dartdoc guide renderer's parser (DARTDOC-PARSER) ---"
-  pin="$(bash -c 'source "$1" && _dartdoc_build_parser_pin "$2"' _ \
-    "${_PYRT_DARTDOC_LIB}/dartdoc-build.sh" "${_PYRT_DARTDOC_LIB}/dartdoc-guides.requirements.txt" 2>/dev/null)" || pin=""
+  pin="$(bash -c 'source "$1" && _dartdoc_build_locked_pin' _ "${_PYRT_DARTDOC_LIB}/dartdoc-build.sh" 2>/dev/null)" || pin=""
   if [ -n "${pin}" ]; then
     out="$(_rt_run /opt/venv/bin/python3 -I -c 'import markdown_it; print("markdown_it", markdown_it.__version__)' 2>&1)" || true
     printf '%s\n' "${out}" | sed 's/^/  /'
   fi
   if [ -z "${pin}" ]; then
-    fail "DARTDOC-PARSER: no markdown-it-py pin read from ${_PYRT_DARTDOC_LIB}/dartdoc-guides.requirements.txt, so the image goes unchecked"
+    fail "DARTDOC-PARSER: no markdown-it-py pin read from quality/dartdoc's uv.lock beside ${_PYRT_DARTDOC_LIB}, so the image goes unchecked"
   elif [[ $'\n'"${out}"$'\n' == *$'\n'"markdown_it ${pin}"$'\n'* ]]; then
     pass "DARTDOC-PARSER: /opt/venv/bin/python3 imports markdown-it-py ${pin} on ${target_arch}"
   else
