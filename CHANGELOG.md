@@ -24,6 +24,11 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — The test-impact summary names the tier that runs
+
+- `run-tests.sh` passes `RUN_TESTS_TIER` to `test_impact.py select`. A unit-only pre-push run used to print `tier all`; it now prints `tier unit` and names the suites it leaves to the nightly integration job ([selector](docs/test-tiers.md#how-the-selector-picks)).
+- `test-test-impact.sh` checks the summary's tier with and without `RUN_TESTS_TIER`, and that a unit run through `run-tests.sh` names the integration suite it leaves out; mutation `script-tests.selector-tier` proves it.
+
 ## 2026-12-17 — Four workarounds whose upstream fix is in our pins are removed; the sccache stall watchdog stays
 
 - **sccache nvcc opt-in (W-SCC-02).** `Get-SourceCmakeLauncherArgs` passes the CUDA launcher with C and C++ to every configure; `SCCACHE_CUDA_LAUNCHER`, `OPENCV_CUDA_LAUNCHER` and `GENAI_CUDA_LAUNCHER` are gone from `Dockerfile.media-builder`, with their mappings and the deadlock probe's build arg. mozilla/sccache#2811 ships in 0.18.0; the pin is 0.21.0.

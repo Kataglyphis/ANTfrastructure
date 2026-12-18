@@ -190,6 +190,16 @@ _section_runner() {
   out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_RANGE=base...HEAD RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh 2>&1)"; rc=$?
   t_assert_eq 0 "${rc}" "green: ${out}"
   t_assert_eq "test-a.sh test-b.sh test-e.sh" "$(printf '%s\n' "${out}" | sed -n 's/^== \(.*\) ==$/\1/p' | tr '\n' ' ' | sed 's/ $//')" "three suites ran"
+  t_assert_contains "${out}" "suites, tier unit" "the selector's summary names the tier run-tests.sh runs"
+  t_assert_eq 1 "$(t_rc grep -q 'tier all' <<<"${out}")" "a unit run never reports tier all"
+  out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_RANGE=base...HEAD bash linux/scripts/tests/run-tests.sh 2>&1)"
+  t_assert_contains "${out}" "suites, tier all" "without RUN_TESTS_TIER the summary says all"
+
+  t_case "a unit run through run-tests.sh names the integration suites it leaves out"
+  _fixture; _change linux/scripts/lib/thing.sh
+  out="$(cd "${W}" && RUN_TESTS_JOBS=2 RUN_TESTS_RANGE=base...HEAD RUN_TESTS_TIER=unit bash linux/scripts/tests/run-tests.sh 2>&1)"; rc=$?
+  t_assert_eq 0 "${rc}" "green: ${out}"
+  t_assert_contains "${out}" "left to the nightly integration job: test-f.sh"
 
   t_case "a selector that cannot run makes run-tests.sh run every suite"
   _fixture; _change linux/scripts/alpha.sh
