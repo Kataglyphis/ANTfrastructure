@@ -24,6 +24,14 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — Flutter extracts its artifacts without restoring owners in the package stage
+
+- The amd64 chain went red in the package stage: Flutter, running as root, failed to extract
+  the Gradle wrapper because tar could not restore an owner id that rootless BuildKit does not
+  map. `fc_flutter` now runs Flutter with `TAR_OPTIONS=--no-same-owner`.
+- `test-flet-client.sh` checks that every Flutter call carries it; a new mutation recipe
+  proves the check.
+
 ## 2026-12-17 — The package build selects riscv64's engine store through a stage
 
 - The amd64 chain went red in the runtime lane: the Dockerfile frontend refused
