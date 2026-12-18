@@ -31,6 +31,20 @@
 - New suite `BuildDriver.Rdna4DriverFloor.Tests.ps1`, 12 tests; four new mutation recipes (the comparison, the floor value, the package-scheme guard and the `CNVersion` read) and the reworked in-suite case are all caught.
 - W-BK-01: `windows-failures.md`, `windows-host-setup.md`, `windows-diagnostic-probes.md` and `windows-build-lanes.md` no longer say the 2 MiB step-log clip deadlocks a step. BuildKit's `util/progress/logs/logs.go` drops the bytes past the clip, and a RUN that printed 200,000 lines (about 10 MiB) through `buildctl` on the Windows host finished in 178 s. `BUILDKIT_STEP_LOG_MAX_SIZE=-1` and `Assert-BuildkitdStepLogEnv` stay, so a heavy step's verdicts and stats still reach the log.
 
+## 2026-12-18 — A `--no-push` chain's runtime lane reads only this run's android
+
+- The amd64 chain at 0bdd398 shipped stale `onnxruntime_dnnl` wheels and IREE 3.13.0 while
+  3.14.0 was pinned: the run threaded no android pin, so the torch RUN mounted `/opt/wheels` from
+  the published `cross-android-amd64` while the package copied this run's layout, and both images
+  recorded the published digest as their parent. Owner decision: use this run's android.
+- `cross_no_push_android_pins` exports each arch's `RUNTIME_ANDROID_PIN_<arch>` from the android
+  layout this run exported. Under `ARTIFACT_CONTEXT_ROOT`, `runtime_android_pin` never falls back
+  to the registry and refuses a pin the layout does not hold; the wheel extraction starts from a
+  local image holding that digest. A pushing chain is unchanged.
+- New suite `test-no-push-android-pin.sh` replays the 0bdd398 case; `test-runtime-wheels-source.sh`
+  and `test-runtime-wheels-context.sh` run the real pin function. Eight new mutation recipes;
+  `wheels-source.nopush-published-ref` now guards the pinned export ref.
+
 ## 2026-12-18 — The ORT core leaves the media build with its final run path (CON307)
 
 - The amd64 chain on 0bdd398 went red in the runtime smoke. The packaging pass dropped the trailing empty entry

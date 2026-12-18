@@ -1698,26 +1698,24 @@ BuildKit 0.28.1 with a containerd worker, while the host runs a rootless OCI wor
 
 **The A/B.** Run it through the chain: the runtime lane's disk watch
 (`_chain_disk_watch_start runtime` in `build-cross-chain.sh`), whose mid-lane prune is
-the suspected eviction, runs only there. Both modes read the same published android,
-and nothing is published:
+the suspected eviction, runs only there. Both modes read this run's android, and nothing
+is published:
 
 ```bash
 mkdir -p logs/build-logs
 for m in image export; do
-  CROSS_LOCAL_CONTEXT_HANDOFF=0 RUNTIME_WHEELS_SOURCE=$m \
-    bash linux/scripts/build-cross-chain.sh --only runtime --no-push \
+  RUNTIME_WHEELS_SOURCE=$m \
+    bash linux/scripts/build-cross-chain.sh --no-push \
       --target-arches amd64,arm64,riscv64 2>&1 | tee "logs/build-logs/wheels-ab-$m.log"
 done
 ```
 
 - `--no-push` hands the lane `--skip-manifest` and no `--push`, so no wrapper and no
   manifest leave the host.
-- `--only runtime` builds no android: the chain pulls the published
-  `cross-android-<arch>`, and both modes resolve its registry digest.
-- `CROSS_LOCAL_CONTEXT_HANDOFF=0` is required. With the handoff on, the lane looks for
-  an android layout this run never wrote. On the cross host `export` would also be
-  refused there, as on every `--no-push` chain whose android tag is published
-  ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)).
+- The whole chain runs: a `--no-push` runtime lane reads only the android layout its
+  own run exported, so `--only runtime` is refused there
+  ([why](linux-cross-builds.md#the-wrappers-wheelhouse-two-deliveries)). With a frozen
+  closure every stage before runtime is a cache hit.
 
 **Mechanism check only.** `build-runtime-manifest.sh` on its own runs the same two
 paths without the disk watch. Nothing then prunes between the package build and the

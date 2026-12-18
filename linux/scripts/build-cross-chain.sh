@@ -177,6 +177,7 @@ run_runtime_stage() {
     unset ARTIFACT_CONTEXT_ROOT 2>/dev/null || true
     unset ARTIFACT_CONTEXT_MODE 2>/dev/null || true
   fi
+  cross_no_push_android_pins || { _chain_status_emit runtime failed; return 1; }
   # Sampler runs FOR the duration of the helper; stopped on both paths.
   local _rt_rc=0
   _chain_disk_watch_start runtime

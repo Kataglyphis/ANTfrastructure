@@ -612,6 +612,28 @@ parallel_loop_harvest() {
   done
 }
 
+# --no-push: export each arch's android pin from the layout this run wrote; with none the lane fails, never reads the registry.
+cross_no_push_android_pins() {
+  local arch dir digests var repo
+  [ "${CROSS_NO_PUSH:-0}" = "1" ] || return 0
+  if [ -z "${ARTIFACT_CONTEXT_ROOT:-}" ]; then
+    warn "[stage runtime] --no-push without this run's android layout (CROSS_LOCAL_CONTEXT_HANDOFF=0?); the runtime lane never falls back to the published android"
+    return 1
+  fi
+  for arch in $(arch_list_to_words "${TARGET_ARCHES}"); do
+    dir="$(runtime_artifact_context_dir "${arch}")" || return 1
+    digests="$(oci_layout_digests "${dir}")"
+    if [ -z "${digests}" ] || [ "${digests}" != "${digests%%$'\n'*}" ]; then
+      warn "[stage runtime] ${arch}: the android layout ${dir} names ${digests:-no manifest}, not one; refusing the published android in its place"
+      return 1
+    fi
+    repo="$(cross_android_tag "${arch}")" || return 1
+    var="$(runtime_android_pin_varname "${arch}")"
+    export "${var}=${repo%:*}@${digests}"
+    log "[stage runtime] ${arch}: android ${!var} from this run's layout ${dir}"
+  done
+}
+
 # The one place the orchestrator's state becomes build-runtime-manifest.sh's arguments.
 cross_stage_assemble_runtime_helper_args() {
   local -n _arha_out=${1}
