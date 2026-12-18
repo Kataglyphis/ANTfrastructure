@@ -33,7 +33,7 @@ owns it ([writing-docs.md](writing-docs.md)).
 | 2026-08-27 | — | With no launcher on disk, both Rust wrapper paths fall back to bare sccache, never to no cache. | not recorded | [docs/build-cache-tiers.md](build-cache-tiers.md) |
 | 2026-08-31 | — | windows/build.ps1, the docker-classic lane, is deleted. | It could not build base, and its merge target could not pass the smoke gate. | [docs/windows-build-lanes.md](windows-build-lanes.md) |
 | 2026-09-01 | — | Our build always wins over the distro copy, in ld.so, PATH, PKG_CONFIG_PATH and PYTHONPATH. | not recorded | [AGENTS.md](../AGENTS.md) |
-| 2026-09-01 | — | The reference host runs hcsshim built from the Kataglyphis fork, not from the local patch file. | not recorded | [windows/upstream/hcsshim-teardown-timeout/README.md](../windows/upstream/hcsshim-teardown-timeout/README.md) |
+| 2026-09-01 | — | The reference host runs hcsshim built from the Kataglyphis fork, not from the local patch file. | not recorded | retired 2026-12-18 with the patched shim (CHANGELOG) |
 | 2026-09-02 | — | riscv64 ships no scipy, scikit-learn or pandas. | PyPI has no riscv64 wheels for them, and a source build means BLAS, LAPACK and Fortran. | [docs/cross-build-verification.md](cross-build-verification.md) |
 | 2026-09-09 | — | Every repo upgrades dependencies with Renovate as a local CLI; the Renovate GitHub App is never installed. | not recorded | [AGENTS.md](../AGENTS.md), [docs/dependency-updates.md](dependency-updates.md), [docs/ftp-deploys.md](ftp-deploys.md) |
 | 2026-09-10 | — | renovate-local.sh --apply updates every ecosystem a repo has, not only gitlinks. | not recorded | [docs/dependency-updates.md](dependency-updates.md) |

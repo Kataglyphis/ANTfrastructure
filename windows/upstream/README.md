@@ -13,9 +13,6 @@ Windows-lane third-party change — including what must stay local and what
 upstream has already fixed — is
 [`docs/upstream-windows-patches.md`](../../docs/upstream-windows-patches.md).
 
-`hcsshim-teardown-timeout/` is older and different: that PR **is** filed
-(microsoft/hcsshim#2855). Its own README carries the status.
-
 ## Ready to send
 
 | Directory | Upstream | Branch | Where it goes | Grade |
