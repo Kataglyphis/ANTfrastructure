@@ -479,11 +479,8 @@ windows/upstream/        prepared upstream submissions (not build inputs), one
                          its README.md for the index, and
                          docs/upstream-windows-patches.md for the graded
                          register of EVERY local third-party change.
-                         hcsshim-teardown-timeout/ is the one already FILED
-                         (microsoft/hcsshim#2855) and also carries ISSUE.md,
-                         the deployed 45min local patch and the rebuild
-                         recipe; the other 14 are prepared and UNSENT - do
-                         not post without the owner saying so.
+                         They are prepared and UNSENT - do not post without
+                         the owner saying so.
 shared/agentic-loop/     cross-platform data: prompts/*.md — the single source
                          for the default planner/refactor-planner/executor task
                          prompts read by BOTH WindowsAgenticLoop.Common.psm1

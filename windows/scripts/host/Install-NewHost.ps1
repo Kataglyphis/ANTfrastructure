@@ -5,9 +5,6 @@
 
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
 param(
-    # A prebuilt patched shim to deploy instead of building one.
-    [string]$ShimPath = '',
-
     # Port the dufs sccache L2 server listens on (docs standard: 5000).
     [string]$SccachePort = '5000',
 
@@ -20,8 +17,6 @@ param(
     # Seconds a closed connection stays in TIME_WAIT, which every container teardown waits out (#179); 30 is the floor.
     [ValidateRange(30, 300)][int]$TcpTimedWaitDelay = 30,
 
-    # Skip rebuilding/deploying the shim (you are SURE it is patched already).
-    [switch]$SkipShim,
     # Skip the CNI conflist authorship + apply-containerd-config (incl. .conf).
     [switch]$SkipCni,
     # Skip the GC policy + buildkitd step-log env + buildkitd restart.
@@ -132,7 +127,7 @@ function Invoke-StepCni {
 
     # Hashtable splat: an array binds by position and would pass '-ReportOnly' as $ServiceName.
     $acArgs = @{ ReportOnly = $ReportOnly }
-    Write-HostMaintenanceMessage 'containerd : applying Set-ContainerdConfig.ps1 (debug flags, teardown env, Defender, .conf derive)'
+    Write-HostMaintenanceMessage 'containerd : applying Set-ContainerdConfig.ps1 (debug flags, Defender, .conf derive)'
     & (Join-Path $scriptRoot 'Set-ContainerdConfig.ps1') @acArgs
 }
 
@@ -174,134 +169,7 @@ function Invoke-StepGcPolicy {
     & (Join-Path $scriptRoot 'Set-BuildkitdGcpolicy.ps1') @gcArgs
 }
 
-# ── Step 3: patched runhcs shim (build if needed, then deploy) ─────────────────
-
-# A Stevedore/containerd update replaces the binary and leaves the record, so only a hash match proves the patch is live.
-function Test-RecordedShimLive {
-    param([Parameter(Mandatory)][string]$RecordPath, [Parameter(Mandatory)][string]$ShimExe)
-    if (-not (Test-Path -LiteralPath $RecordPath) -or -not (Test-Path -LiteralPath $ShimExe)) { return $false }
-    try { $record = Get-Content -Raw -LiteralPath $RecordPath | ConvertFrom-Json } catch { return $false }
-    # Under Set-StrictMode a missing property throws, so the record is asked for its sha256 rather than read.
-    $recorded = if ($null -ne $record) { $record.PSObject.Properties['sha256'] } else { $null }
-    if ($null -eq $recorded -or -not $recorded.Value) { return $false }
-    return (Test-FileSha256 -Path $ShimExe -Expected ([string]$recorded.Value))
-}
-
-function Invoke-StepShim {
-    if ($SkipShim) { Write-HostMaintenanceMessage 'shim       : skipped (-SkipShim)'; return }
-    Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsBuildDriver.Common.psm1') -Force
-    $hostBuild = Get-HostWindowsBuild
-    if (-not $ShimPath -and -not (Test-ShimPatchRequired -HostBuild $hostBuild)) {
-        Write-HostMaintenanceMessage "shim       : not needed on build $hostBuild (the stock shim tears heavy layers down cleanly)"
-        return
-    }
-
-    $shimExe = "$env:ProgramFiles\Stevedore\bin\containerd-shim-runhcs-v1.exe"
-    $installedSize = if (Test-Path $shimExe) { (Get-Item $shimExe).Length } else { 0 }
-    $json = 'C:\ProgramData\kataglyphis\shim-patch.json'
-    $recorded = Test-Path $json
-    if ($recorded) {
-        try { $null = Get-Content -Raw $json | ConvertFrom-Json } catch { $recorded = $false }
-    }
-
-    if (Test-RecordedShimLive -RecordPath $json -ShimExe $shimExe) {
-        Write-HostMaintenanceMessage 'shim       : the live shim is the recorded patched one (SHA256 match) - skipping'
-        return
-    }
-    if ($installedSize -gt 0 -and $recorded) {
-        Write-HostMaintenanceMessage 'shim       : the live shim is NOT the recorded one (a Stevedore/containerd update replaced it) - redeploying' 'Yellow'
-    }
-    if ($installedSize -gt 0 -and $installedSize -ne 23279616 -and -not $recorded) {
-        Write-HostMaintenanceMessage ('shim       : installed binary ({0:N0} B) is NOT stock but no recorded hash - deploy once to record it' -f $installedSize) 'Yellow'
-    }
-
-    $build = $ShimPath
-    if (-not $build) {
-        $build = Invoke-BuildPatchedShim
-    } elseif (-not (Test-Path $build)) {
-        throw "-ShimPath not found: $build"
-    }
-
-    if ($ReportOnly) {
-        Write-HostMaintenanceMessage "shim       : would deploy $build"
-        return
-    }
-    # Hashtable splat; without the 5m knob the fork's shim keeps the stock 30 s (docs/windows-host-setup.md § R1).
-    $dsp = @{
-        ShimPath           = $build
-        Force              = $Force
-        ServiceEnvironment = @('CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m')
-    }
-    Write-HostMaintenanceMessage 'shim       : deploying the patched runhcs shim (env-configurable, TEARDOWN_TIMEOUT=5m)'
-    & (Join-Path $scriptRoot 'Publish-ShimPatch.ps1') @dsp
-}
-
-function Sync-ShimForkCheckout {
-    # Fetch by SHA, re-pinning a reused work dir too, so an old tree is never rebuilt.
-    param([Parameter(Mandatory)][string]$Git, [Parameter(Mandatory)][string]$Work, [Parameter(Mandatory)][string]$Pin)
-    $head = & $Git -C $Work rev-parse HEAD 2>$null
-    if ($LASTEXITCODE -eq 0 -and $head -eq $Pin) { return $false }
-    & $Git -C $Work fetch --depth 1 origin $Pin | ForEach-Object { Write-Host $_ }
-    if ($LASTEXITCODE -ne 0) { throw "cannot fetch the pinned fork commit $Pin (branch moved?)" }
-    & $Git -C $Work checkout --detach $Pin | ForEach-Object { Write-Host $_ }
-    if ($LASTEXITCODE -ne 0) { throw "cannot check out the pinned fork commit $Pin" }
-    return $true
-}
-
-function Invoke-BuildPatchedShim {
-    # The fork carries the env-var patch, so the build asserts it instead of applying one; see docs/windows-host-setup.md § R1.
-    $forkUrl = 'https://github.com/Kataglyphis/hcsshim.git'
-    $forkBranch = 'feature/configurable-teardown-timeout'
-    $forkPin = '04a9bdaaffdcdb13148de4581fe93271a19eedf8'
-    $work = Join-Path $env:TEMP 'kataglyphis-hcsshim-fork'
-    $src = Join-Path $work 'cmd\containerd-shim-runhcs-v1\task_hcs.go'
-    $exeOut = Join-Path $work 'containerd-shim-runhcs-v1.exe'
-
-    if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
-        Write-HostMaintenanceMessage 'shim       : Go not found - installing via scoop'
-        if ($ReportOnly) { return $exeOut }
-        $scoop = Join-Path $env:USERPROFILE 'scoop\shims\scoop.cmd'
-        if (-not (Test-Path $scoop)) { throw "scoop not found ($scoop) - install a patched shim via -ShimPath instead" }
-        & $scoop install go
-        if ($LASTEXITCODE -ne 0) { throw 'scoop install go failed' }
-    }
-
-    $git = (Get-Command git -ErrorAction SilentlyContinue).Source
-    if (-not (Test-Path (Join-Path $work '.git'))) {
-        if ($ReportOnly) {
-            Write-HostMaintenanceMessage 'shim       : would clone the hcsshim fork and pin the env-configurable teardown commits'
-            return $exeOut
-        }
-        Write-HostMaintenanceMessage 'shim       : cloning the hcsshim fork (shallow, branch pinned by commit)'
-        if (-not $git) { throw 'git not found - install Git for Windows, or pass -ShimPath' }
-        Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
-        if (Test-Path $work) { throw "cannot clear the shim work dir: $work" }
-        & $git clone --depth 1 --branch $forkBranch $forkUrl $work
-        if ($LASTEXITCODE -ne 0) { throw "hcsshim fork clone failed ($forkBranch)" }
-    }
-    if (-not $git) { throw 'git not found - install Git for Windows, or pass -ShimPath' }
-    if (Sync-ShimForkCheckout -Git $git -Work $work -Pin $forkPin) {
-        Write-HostMaintenanceMessage "shim       : fork tree checked out at the pin $($forkPin.Substring(0, 12))"
-    }
-    if (-not (Test-Path $src)) { throw "task_hcs.go not found at $src - unexpected hcsshim layout?" }
-
-    # A tree without the knob builds a green binary that silently keeps the defect.
-    $raw = Get-Content -Raw $src
-    if ($raw -notmatch 'CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT') {
-        throw "the pinned fork tree lacks the CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT knob at $src - refusing to build a silently stock shim"
-    }
-    Write-HostMaintenanceMessage 'shim       : fork tree carries the env-configurable teardown knob (pin verified)' 'Green'
-
-    Push-Location $work
-    try {
-        & go build .\cmd\containerd-shim-runhcs-v1
-        if ($LASTEXITCODE -ne 0) { throw "go build failed (exit $LASTEXITCODE)" }
-    } finally { Pop-Location }
-    Write-HostMaintenanceMessage ("shim       : built $exeOut ({0:N0} B)" -f (Get-Item $exeOut).Length) 'Green'
-    return $exeOut
-}
-
-# ── Step 4: dufs sccache L2 server + logon task + machine endpoint env ─────────
+# ── Step 3: dufs sccache L2 server + logon task + machine endpoint env ─────────
 function Resolve-DufsExecutable {
     $dufsCmd = Get-Command dufs -ErrorAction SilentlyContinue
     if (-not $dufsCmd) {
@@ -397,7 +265,7 @@ function Invoke-StepDufs {
     Test-DufsEndpoint -Endpoint $endpoint
 }
 
-# ── Step 5: TcpTimedWaitDelay (#179) ───────────────────────────────────────────
+# ── Step 4: TcpTimedWaitDelay (#179) ───────────────────────────────────────────
 
 # $null when nothing changes, else the change as text; a pure function so the decision is testable without the registry.
 function Get-TcpTimeWaitChange {
@@ -424,7 +292,7 @@ function Invoke-StepTcpTimeWait {
     }
 }
 
-# ── Step 6: delegated build-storage maintenance ───────────────────────────────
+# ── Step 5: delegated build-storage maintenance ───────────────────────────────
 
 function Invoke-MaintenanceInstaller {
     # A child pwsh keeps the installer's exit and strict mode out of this run.
@@ -449,7 +317,6 @@ $script:RebootNeeded = $false
 
 if (-not $SkipCni)         { Invoke-StepCni }
 if (-not $SkipGcPolicy)    { Invoke-StepGcPolicy }
-if (-not $SkipShim)        { Invoke-StepShim }
 if (-not $SkipDufs)        { Invoke-StepDufs }
 if (-not $SkipTcpTimeWait) { Invoke-StepTcpTimeWait }
 

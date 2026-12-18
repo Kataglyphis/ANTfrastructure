@@ -8,10 +8,7 @@ param(
     [string]$StevedoreBin = "$env:ProgramFiles\Stevedore\bin",
     [string]$CniConfDir = 'C:\Program Files\containerd\cni\conf',
     [string]$SccacheEndpoint = $env:SCCACHE_WEBDAV_ENDPOINT,
-    [int]$MinFreeGb = 40,
-    # Patched runhcs shim sizes; extend as hcsshim moves (see AGENTS.md).
-    [long[]]$PatchedShimSize = @(25332736, 25329664),
-    [long[]]$StockShimSize = @(23279616)
+    [int]$MinFreeGb = 40
 )
 
 Set-StrictMode -Version Latest
@@ -148,77 +145,20 @@ Test-HostCniSubnet -Conflist $conflist -BareConf $bareConf -HaveList:$haveList -
 
 Test-HostCniConfiguration -CniConfDir $CniConfDir
 
-# --- Phase C: shim, gcpolicy, service config ---------------------------------
-
-Import-Module (Join-Path $scriptAssetRoot 'modules\WindowsBuildDriver.Common.psm1') -Force
-$hostBuild = Get-HostWindowsBuild
-$shimPatchRequired = Test-ShimPatchRequired -HostBuild $hostBuild
-
-function Test-HostShimPatch {
-param([string]$StevedoreBin, [string]$ModuleRoot, [long[]]$PatchedShimSize, [long[]]$StockShimSize)
-# SHA256 against Publish-ShimPatch.ps1's record, like Assert-ShimPatch; size is only a loudly-flagged fallback.
-$shim = Join-Path $StevedoreBin 'containerd-shim-runhcs-v1.exe'
-$shimFix = 'pwsh -File windows\scripts\host\Publish-ShimPatch.ps1 -ShimPath <build>  (admin)'
-if (-not (Test-Path $shim)) {
-    Write-Check FAIL "runhcs shim missing at $shim"
-} else {
-    $size = (Get-Item $shim).Length
-    $shimState = $null
-    if (-not $script:shimPatchRequired) {
-        Write-Check PASS ('runhcs shim: the stock shim is fine on build {0} ({1:N0} bytes live)' -f $script:hostBuild, $size)
-        return
-    }
-    try {
-        $shimStatePath = Get-ShimPatchStatePath
-        if (Test-Path $shimStatePath) { $shimState = Get-Content $shimStatePath -Raw | ConvertFrom-Json }
-    } catch {
-        Write-Check WARN 'could not read the recorded shim hash' $_.Exception.Message
-    }
-    if ($shimState -and $shimState.sha256 -and $shimState.shimPath -eq $shim) {
-        $liveHash = (Get-FileHash -Algorithm SHA256 -Path $shim).Hash
-        if ($liveHash -eq $shimState.sha256) {
-            Write-Check PASS ('runhcs shim matches the deployed patch (SHA256 {0}…, deployed {1})' -f $liveHash.Substring(0, 12), $shimState.deployedAt)
-        } elseif ($shimState.stockSha256 -and $liveHash -eq $shimState.stockSha256) {
-            Write-Check FAIL 'runhcs shim was REVERTED TO STOCK - the teardown-timeout patch is gone' `
-                'heavy media layers WILL fail with hcsshim::ExportLayer 0x3, hours into a build' $shimFix
-        } else {
-            Write-Check FAIL ('runhcs shim CHANGED since deployment (recorded {0}…, live {1}…)' -f $shimState.sha256.Substring(0, 12), $liveHash.Substring(0, 12)) `
-                'most likely a Stevedore/containerd update; the patch cannot be assumed present' $shimFix
-        }
-    } elseif ($PatchedShimSize -contains $size) {
-        Write-Check WARN ('runhcs shim looks PATCHED by SIZE only ({0:N0} bytes) - no recorded hash on this host' -f $size) `
-            'the size table rots as hcsshim moves; record the hash instead' `
-            'pwsh -File windows\scripts\host\Publish-ShimPatch.ps1 -ShimPath <build>  (admin) - writes the hash state file'
-    } elseif ($StockShimSize -contains $size) {
-        Write-Check FAIL ('runhcs shim is STOCK ({0:N0} bytes) - the teardown-timeout patch was reverted' -f $size) `
-            'heavy media layers WILL fail with hcsshim::ExportLayer 0x3, hours into a build' $shimFix
-    } else {
-        Write-Check WARN ('runhcs shim size {0:N0} is neither known-patched nor known-stock, and no hash is recorded' -f $size) `
-            'probably a newer patched build; re-run Publish-ShimPatch.ps1 to record its hash' $shimFix
-    }
-}
-}
-
-Test-HostShimPatch -StevedoreBin $StevedoreBin -ModuleRoot $scriptAssetRoot -PatchedShimSize $PatchedShimSize -StockShimSize $StockShimSize
+# --- Phase C: gcpolicy, service config ---------------------------------------
 
 # Under StrictMode an absent registry value throws on member access, so probe Properties.Name first.
 function Test-HostServiceConfiguration {
 $cProps = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\containerd' -ErrorAction SilentlyContinue
 $cEnv = if ($cProps -and $cProps.PSObject.Properties.Name -contains 'Environment') { @($cProps.Environment) } else { @() }
-if (-not $script:shimPatchRequired) {
-    Write-Check PASS "shim teardown env var not needed on build $script:hostBuild (the stock shim ignores it)"
-} elseif ($cEnv -and ($cEnv -join ';') -match 'CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=') {
-    Write-Check PASS 'containerd service carries the shim teardown env var'
-} else {
-    Write-Check WARN 'CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT not set on the containerd service' `
-        'REQUIRED for a shim built from the upstream patch (its defaults stay 30s); harmless for a fixed-constant build' `
-        'pwsh -File windows\scripts\host\Set-ContainerdConfig.ps1  (admin)'
+if (($cEnv -join ';') -match 'CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=') {
+    Write-Check WARN 'containerd still carries the retired shim teardown env var' 'the stock shim ignores it' 'pwsh -File windows\scripts\host\Set-ContainerdConfig.ps1  (admin) removes it'
 }
 
 # #179: a container's teardown waits out every TIME_WAIT it left, and only the host's value bounds it (read at boot).
 $tcpProps = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -ErrorAction SilentlyContinue
 $tcpWait = if ($tcpProps -and $tcpProps.PSObject.Properties.Name -contains 'TcpTimedWaitDelay') { [int]$tcpProps.TcpTimedWaitDelay } else { $null }
-$tcpFix = 'pwsh -File windows\scripts\host\Install-NewHost.ps1 -SkipCni -SkipGcPolicy -SkipShim -SkipDufs  (admin), then reboot'
+$tcpFix = 'pwsh -File windows\scripts\host\Install-NewHost.ps1 -SkipCni -SkipGcPolicy -SkipDufs  (admin), then reboot'
 if ($tcpWait -eq 30) {
     Write-Check PASS 'TcpTimedWaitDelay 30 s: an sccache RUN reaches DONE ~30 s after its last line, not ~120 s (live from the boot after it was set)'
 } elseif ($null -eq $tcpWait) {

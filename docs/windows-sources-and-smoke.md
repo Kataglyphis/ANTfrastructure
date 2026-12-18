@@ -278,18 +278,8 @@ mid-chain failure recovery, and the RDNA4 A/B history. Four things an agent gets
   topic; do not restate them.
 - **`nerdctl` needs an ADMIN shell**: containerd's pipe is Administrator-only upstream, with no
   `--group` equivalent. No pipe-ACL hacks; do not re-litigate it.
-- **Every Stevedore/containerd update reverts the patched runhcs shim.** Put
-  `windows/scripts/host/Publish-ShimPatch.ps1 -ReportOnly` in your post-update routine.
-  - The deployed shim is the **`upstream-env` variant built from the owner's
-    fork** (`Kataglyphis/hcsshim@feature/configurable-teardown-timeout`). It is patched in effect
-    only while the **containerd** service `Environment` carries
-    `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m`, a **Go duration string**; a bare number
-    silently means stock 30 s.
-  - So an update reverts TWO things: the binary AND (via reinstall) possibly that env value. Check
-    both, restore both with `Publish-ShimPatch.ps1 -ShimPath <fork build> -ServiceEnvironment
-    CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT=5m`. A changed env value needs a containerd restart
-    (the shim inherits containerd's environment at spawn).
-  - **It can also wipe the buildkitd service `Environment`** (the `BUILDKIT_STEP_LOG_MAX_SIZE=-1` /
+- **A Stevedore/containerd update can reset host configuration.**
+  - **It can wipe the buildkitd service `Environment`** (the `BUILDKIT_STEP_LOG_MAX_SIZE=-1` /
     `BUILDKIT_STEP_LOG_MAX_SPEED=-1` keys that prevent the 2 MiB step-log clip). Check with
     `(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\buildkitd' -Name Environment).Environment`
     after any update; if empty, re-apply via `Install-NewHost.ps1` or the registry
