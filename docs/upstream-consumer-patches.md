@@ -16,7 +16,7 @@ commented on or changed.
 
 ## How to read the inventory
 
-The grades are the [Linux page's](upstreamable-patches.md#how-to-read-the-inventory): A is ready to
+The grades: A is ready to
 file, B needs work first, C stays local, ✔ is fixed upstream and drops at the bump, W is withdrawn.
 A dash means someone else has already reported it. The Upstream column says `open` when the defect is
 on upstream's main branch and nothing is filed, a number when an issue exists, and `unverified` when
@@ -189,7 +189,10 @@ These were found and are not local changes to upstream code:
 
 ## Verification
 
-The verification pass checked each row below against upstream's current code. [The verdicts](upstreamable-patches.md#verification-verdicts) are defined on the Linux page.
+The verification pass checked each row below against upstream's current code. The verdicts: send
+means open and not filed, filed means add our evidence there, unclear names the capture that
+decides, fixed means drop ours at the bump, and skip names the local fix. The hub's own records use
+[the register's status words](patch-register.md#status) instead.
 
 | Row | Verdict | Why | Evidence |
 | --- | --- | --- | --- |

@@ -32,7 +32,7 @@ KNOWN_SLUGS=(crlf-guard crlf-blobs shellcheck stdout-returns copy-coverage addon
              cmake-format \
              cmake-presets \
              test-deps \
-             doc-links doc-dupes doc-moves doc-prose sbom)
+             doc-links doc-dupes doc-moves doc-prose patch-register sbom)
 # Before the hooks and Python checks: the proof-receipt verifier reads the list on a bare runner.
 if [ "${1:-}" = --list-gates ]; then printf '%s\n' "${KNOWN_SLUGS[@]}"; exit 0; fi
 
@@ -220,6 +220,9 @@ run_check doc-moves "moved doc pages" ${PREFLIGHT_PYTHON} docs/scripts/verify_do
 
 # Prose rates only fall: each page against its file in docs/scripts/doc-prose/. See docs/code-quality-tooling.md#doc-prose-doc-prose
 run_check doc-prose "docs prose ratchet" ${PREFLIGHT_PYTHON} linux/scripts/verify_doc_prose.py
+
+# Every local upstream change has a complete record and the register tables match them. See docs/patch-register.md#the-gate-patch-register
+run_check patch-register "local patch register" ${PREFLIGHT_PYTHON} docs/scripts/patch_register.py --check
 
 # The curated SBOM covers the source-built (copyleft) components syft cannot read.
 if [ -f docs/scripts/generate_sbom.py ]; then
