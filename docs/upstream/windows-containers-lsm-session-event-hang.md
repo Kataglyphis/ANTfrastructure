@@ -19,8 +19,8 @@ short comment there pointing at the new issue is worth more than a comment on
 547. Upstream state verified 2026-09-02.
 
 Companion drafts: [`hcsshim-lost-shutdown-notification-issue.md`](hcsshim-lost-shutdown-notification-issue.md)
-(the teardown half, not yet filed) and `../../windows/upstream/hcsshim-teardown-timeout/`
-(the shim-timeout PR this project runs on, filed as hcsshim#2855).
+(the teardown half, not yet filed) and hcsshim#2855, the shim-timeout PR this project
+ran on until Windows build 26300.10253 made it unnecessary.
 
 **Everything below the line is the issue text. Do not paste this header.**
 

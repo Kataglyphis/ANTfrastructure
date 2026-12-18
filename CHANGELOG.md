@@ -29,6 +29,18 @@
 - One transient S3 write failure stopped a Windows chain in media-merge on 2026-12-18. `Get-SccacheS3FailedPath` took every `service=s3` log line, read misses included, and named 4,403 objects instead of 1. It now takes only lines with `written=`, as the Linux lane's `write … failed` filter does.
 - Every re-upload failed before it left the host: `Invoke-WebRequest` rejects the SigV4 `Authorization` value for its commas. The PUT now passes `-SkipHeaderValidation`. `SourceBuild.SccacheS3Check.Tests.ps1` covers both, with two mutants.
 
+## 2026-12-18 — The delegated reclaim retires unused `diag-*` images
+
+- `ReclaimBuildStorage`'s leftovers step now also selects `local/kataglyphis:diag-*` images that no kept container uses, so canary and probe images go without an elevated `Clear-DiskSpace.ps1`. Lookalike tags in other repositories stay. `Stevedore.Delegation.Policy.Tests.ps1` covers it with six mutants.
+- An installed host picks this up after the one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`.
+
+## 2026-12-18 — The patched runhcs shim is retired: Windows build 26300.10253 fixed the teardown
+
+- On Windows 11 build 26300.10253 with the stock shim (23,279,616 bytes), the media-core stages ran as `diag-` canaries from current develop: ONNX, FFmpeg, and OpenCV 3 times with `-NoCacheStage opencv` (about 1,415 objects compiled each). All five exported and unpacked with no `ExportLayer 0x3`; OpenCV's export took 12–15 s, where the 2026-08 teardown took 117 s.
+- Removed: `Assert-ShimPatch` and its state-file helpers, `Publish-ShimPatch.ps1`, `Install-NewHost.ps1`'s shim step (`-ShimPath`, `-SkipShim`, the pinned hcsshim fork build), `Test-HostSetup.ps1`'s shim checks, `windows/upstream/hcsshim-teardown-timeout/`, and the suites `NewHost.ShimFork` and `NewHost.ShimRecord`. Only hosts on that build or later are supported; there is no fallback.
+- `Set-ContainerdConfig.ps1` drops `CONTAINERD_SHIM_RUNHCS_V1_TEARDOWN_TIMEOUT` from the containerd service, and `Test-HostSetup.ps1` warns while it is still set. `Host.MaintenancePhases.Tests.ps1` proves the drop.
+- microsoft/hcsshim#2855 stays open upstream; whether to comment or close it is the owner's call.
+
 ## 2026-12-18 — One generated, gated register for every local upstream change
 
 - The upstream inventories become 292 records in `docs/patches/*.json` (174 workaround, 71 required, 40 policy, 7 optimisation; 118 wont-file, 97 not-filed, 35 fixed-upstream, 32 filed, 8 draft-ready, 2 withdrawn). `docs/scripts/patch_register.py --write` renders the register tables between `generated:patch-register.*` markers on the Linux and Windows project pages ([schema](docs/patch-register.md)).
