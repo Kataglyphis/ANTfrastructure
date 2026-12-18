@@ -601,7 +601,7 @@ guarded was gutted.
 Every key in `_ADVERTISED_VERSION_KEYS` (`PYTHON_MAJOR_MINOR`, `GCC_VERSION`,
 `LLVM_RELEASE`, `GSTREAMER_VERSION`, `VULKAN_VERSION`, …) is compared against what
 the image *has* — the venv interpreter, `gcc -dumpfullversion`, `clang --version`,
-`gst-inspect-1.0 --version`, the resolved `/opt/vulkan/active` path. This exists
+`gst-inspect-1.0 --version`, the Vulkan loader. This exists
 because all three wrappers shipped Ubuntu's Python **3.14.4** while advertising
 `PYTHON_VERSION=3.14.7`; an env label that contradicts the interpreter is worse
 than no label, since everything downstream reasons from it. There is **no
@@ -735,6 +735,7 @@ sha whose bytes name a non-chain root is FOREIGN.
 | `ELSEWHERE` | a chain-identical copy outside the chain prefixes and `*/site-packages/onnxruntime/capi` |
 | `UNRESOLVED` | an importer's `ld.so` order lands on nothing, or on a non-reference file |
 | `UNREGISTERED` | an ORT-ABI user outside `ort_census_contract` |
+| `FOREIGN-STALE`, `LINKED` | see [a browser-private ORT](browser-private-ort.md) |
 | `STAMP` | a present consumer without a G2 stamp naming this image's chain core library |
 | `DIST` | two distributions own `onnxruntime/` |
 | `NONE` | no probe marker, an empty reference set, or no ORT found |
@@ -997,14 +998,14 @@ advertised-vs-actual gate (`_ADVERTISED_VERSION_KEYS`) nor listed in `EXCUSED`
 with a reason. A stale excuse fails too, so the table cannot rot.
 
 The smoke's HAVE side must be an *independent* measurement, never a re-read of
-the value the image advertises. `VULKAN_VERSION` used to fail this: it parsed
-the version out of `/opt/vulkan/active`, a directory named by the very ARG being
-checked, so the row could never disagree. It now reads the loader
-(`vulkaninfo`), falling back to `VK_HEADER_VERSION` in the SDK header.
+the advertised value. `VULKAN_VERSION` once parsed `/opt/vulkan/active`, a directory
+named by the ARG it checked. It now reads the loader (`vulkaninfo`), else
+`VK_HEADER_VERSION`. Both give major.minor.patch, so the row compares the SDK version's
+first three parts. Its revision (`1.4.363.1`) is proven by `VULKAN_SDK_DIR`, which
+requires exactly `/opt/vulkan/<VULKAN_VERSION>`.
 
-Both sides are normalised before comparison: a leading `v` is stripped from the
-advertised git tag, and the measured value is cut to its numeric prefix so a
-`.dev0+<sha>` trailer (as `iree-base-runtime` carries) still compares equal.
+Both sides are normalised: the advertised tag loses a leading `v`, and the measured
+value keeps its numeric prefix, so a `.dev0+<sha>` trailer (`iree-base-runtime`) compares equal.
 
 ### Distro package names (`pkg-names`)
 

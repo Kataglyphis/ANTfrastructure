@@ -73,7 +73,8 @@ $(_extract _consumer_ort_env_probe)
 $(_extract _consumer_test_runtimes_probe)
 $(_extract _consumer_gnu_time_probe)
 $(_extract _consumer_image_tools_probe)
-$(_extract _consumer_app_tools_probe)"
+$(_extract _consumer_app_tools_probe)
+$(_extract _consumer_esp32_probe)"
 
 _CC_HOST_TOOL_BIN="${_FN_CACHE}/host tool bin"
 _CC_HOST_TOOL_MARK="${_FN_CACHE}/host-tool-executed"
@@ -418,6 +419,7 @@ $(_extract _consumer_free_threaded_verdict)
 $(_extract _consumer_gnu_time_verdict)
 $(_extract _rt_tool_pin)
 $(_extract _consumer_image_tool_want)
+$(_extract _consumer_esp32_payload_verdict)
 $(_extract _consumer_image_tool_verdict)"
 # _cc_tr <probe> <arch> <row>
 _cc_tr() {
@@ -634,6 +636,8 @@ FACT flet-build-present yes
 FACT flet-build 1.1.4 prereqs=ok
 FACT flet-client-present yes
 FACT flet-client flet=1.1.4 flutter=3.50.2 extensions=none ldd=yes web=yes
+ENV esp32-env /opt/esp32/env.sh
+FACT esp32-payload-off no
 FACT esp32-present yes
 FACT esp32 espup=0.19.0 espflash=4.6.0 rust=1.97.0.0 idf=5.5.6 esp-who=b6ac2be404f6 hello=yes'
 _cc_tool() {
@@ -646,7 +650,7 @@ _cc_tool() {
 
 t_case "the host-run probe prints every fact the tool rows read"
 for _f in auditwheel rust-codegen slangc-present slangc vulkan-dev googletest playwright-present playwright appimage-inspect libsecret \
-          mingw-present mingw flet-build-present flet-build flet-client-present flet-client esp32-present esp32; do
+          mingw-present mingw flet-build-present flet-build flet-client-present flet-client esp32-payload-off esp32-present esp32; do
   t_assert_contains "${_CC_RAW}" "FACT ${_f} " "the ${_f} fact is printed"
 done
 for _r in ${_CC_TOOL_ROWS}; do
@@ -673,6 +677,27 @@ t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/web=yes/web=no}" amd64 flet-client
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/hello=yes/hello=no}" amd64 esp32)" "BAD esp32" "ESP-IDF's hello_world did not build"
 t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/idf=5.5.6/idf=5.4.2}" amd64 esp32)" "BAD esp32" "ESP-IDF off its pin"
 t_assert_contains "$(_cc_tool 'FACT other yes' arm64 libsecret)" "NOFACT libsecret no FACT libsecret line"
+
+t_case "a :latest without the ESP stack SKIPs esp32, as the Android rows do"
+_CC_ESP_OFF='ENV esp32-env 
+FACT esp32-payload-off yes
+FACT esp32-present no
+FACT esp32 none'
+t_assert_contains "$(_cc_tool "${_CC_ESP_OFF}" amd64 esp32)" "SKIP esp32 the ESP stack is not in this image: :latest-esp carries it"
+t_assert_contains "$(_cc_tool "${_CC_ESP_OFF}" arm64 esp32)" "SKIP esp32"
+t_assert_contains "$(_cc_tool "${_CC_ESP_OFF}" amd64 esp32)" "ASSERTED 0" "a SKIP is not an assertion"
+
+t_case "an ESP payload-off image that still advertises ESP32_ENV is BAD, and a probe without the fact proves nothing"
+t_assert_contains "$(_cc_tool "${_CC_ESP_OFF/ENV esp32-env /ENV esp32-env /opt/esp32/env.sh}" amd64 esp32)" \
+  "BAD esp32 ESP32_ENV=/opt/esp32/env.sh while /opt/esp32 says the image ships no ESP toolchain"
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK/FACT esp32-payload-off no/}" amd64 esp32)" "NOFACT esp32 no FACT esp32-payload-off line"
+t_assert_contains "$(_cc_tool "${_CC_TOOLS_OK}" amd64 esp32)" "OK esp32 " "a payload that is there is judged in full"
+
+t_case "the ESP probe reports payload-off from the marker or an absent tree, beside ESP32_ENV"
+_esp_probe="$(_extract _consumer_esp32_probe)"
+t_assert_contains "${_esp_probe}" "[ -f /opt/esp32/.esp32-off ] || [ ! -e /opt/esp32 ]" "the installer's off marker, or no tree"
+t_assert_contains "${_esp_probe}" "printf 'ENV esp32-env %s\\n' \"\${ESP32_ENV:-}\"" "the env the add-on sets"
+t_assert_contains "$(_extract _consumer_app_tools_probe)" "_consumer_esp32_probe" "the :latest probe still runs it"
 
 t_case "riscv64 exempts playwright and esp32, arm64 and riscv64 exempt mingw and flet-build, each re-checked"
 for _c in riscv64:playwright riscv64:esp32 arm64:mingw riscv64:mingw arm64:flet-build riscv64:flet-build; do

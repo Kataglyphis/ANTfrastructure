@@ -574,4 +574,62 @@ t_assert_contains "${_out}" "--ref"$'\n'"${_refs_dir}/cpu/lib" "a chain ORT by i
 t_assert_contains "${_out}" "--ref"$'\n'"${_refs_dir}/web" "ORT Web by its root (OmniAccelerANT's ObservANT page, TP-W8.10)"
 t_assert_eq 0 "$(printf '%s\n' "${_out}" | grep -c -- "${_refs_dir}/absent" || true)" "an absent reference is no reference"
 
+# Playwright's Firefox ships its own ORT: a foreign, browser-private copy, registered by the hashes the verified zip yields.
+_FF=/opt/ms-playwright/firefox-1572/firefox
+XUL_SHA="$(printf 'e%.0s' {1..64})"
+_FF_WANT="$(ort_census_foreign_want playwright-firefox amd64)"
+_ff() {
+  _fact BIN "${FOREIGN_SHA}" "${_FF}/libonnxruntime.so" '/builds/worker/fetches/onnxruntime|/builds/worker/fetches/onnxruntime/include' name
+  _fact USE "${_FF}/libxul.so" - OrtGetApiBase - "${XUL_SHA}"
+}
+_ffpins() {
+  _fact FMETA playwright-firefox "${1:-${_FF_WANT}}"
+  _fact FPIN playwright-firefox "${FOREIGN_SHA}" "${_FF}/libonnxruntime.so"
+  _fact FPIN playwright-firefox "${XUL_SHA}" "${_FF}/libxul.so"
+}
+
+t_case "Firefox's ORT is FOREIGN and libxul UNREGISTERED without its manifest"
+_out="$(_v "$(_base; _ff; _done)")"
+t_assert_contains "${_out}" "FOREIGN	${_FF}/libonnxruntime.so	built under /builds/worker/fetches/onnxruntime"
+t_assert_contains "${_out}" "UNREGISTERED	${_FF}/libxul.so"
+
+t_case "registered by the census contract, at the bytes its manifest pins, both hold"
+t_assert_contains "$(ort_census_contract)" "playwright-firefox||foreign:/opt/ms-playwright/ort-foreign.sha256"
+t_assert_eq "" "$(_v "$(_base; _ff; _ffpins; _done)")" "clean"
+t_assert_eq "revision=$(sed -n 's/^PLAYWRIGHT_FIREFOX_REVISION=//p' "${TESTS_DIR}/../01-core/tool-pins.env") zip=$(sed -n 's/^PLAYWRIGHT_FIREFOX_LINUX_X64_SHA256=//p' "${TESTS_DIR}/../01-core/tool-pins.env")" \
+  "${_FF_WANT}" "the header the pins imply"
+
+t_case "a registered copy whose bytes changed is FOREIGN, its user too (mutation)"
+t_assert_contains "$(_v "$(_base; _ff | sed "s/${FOREIGN_SHA}/${CHAIN_SHA}/"; _ffpins; _done)")" \
+  "FOREIGN	${_FF}/libonnxruntime.so	playwright-firefox's browser-private ORT changed: sha ${CHAIN_SHA}"
+t_assert_contains "$(_v "$(_base; _ff | sed "s/${XUL_SHA}/${FOREIGN_SHA}/"; _ffpins; _done)")" \
+  "FOREIGN	${_FF}/libxul.so	playwright-firefox's browser-private ORT changed"
+
+t_case "a manifest the pins did not write is FOREIGN: a Firefox bump re-pins it, nothing else may (mutation)"
+t_assert_contains "$(_v "$(_base; _ff; _ffpins 'revision=1571 zip=abc'; _done)")" \
+  "FOREIGN	playwright-firefox	its manifest was written for 'revision=1571 zip=abc', but the pins say '${_FF_WANT}'"
+t_assert_contains "$(_v "$(_base; _ff; _ffpins | grep -v FMETA; _done)")" "its manifest was written for ''" "a manifest without its header"
+t_assert_eq "" "$(ort_census_foreign_want playwright-firefox riscv64)" "riscv64 pins no Firefox"
+
+t_case "a pinned path the scan never met is FOREIGN-STALE; an unpinned libxul stays UNREGISTERED (mutation)"
+t_assert_contains "$(_v "$(_base; _ff | grep -v libxul; _ffpins; _done)")" "FOREIGN-STALE	${_FF}/libxul.so"
+t_assert_contains "$(_v "$(_base; _ff; _fact USE /opt/other/libxul.so - OrtGetApiBase - "${XUL_SHA}"; _ffpins; _done)")" "UNREGISTERED	/opt/other/libxul.so"
+
+t_case "nothing may link against the browser-private copy (mutation)"
+t_assert_contains "$(_v "$(_base; _ff; _ffpins; _fact RES /opt/app/libapp.so libonnxruntime.so "${_FF}/libonnxruntime.so" "${FOREIGN_SHA}"; _done)")" \
+  "LINKED	/opt/app/libapp.so	libonnxruntime.so resolves to playwright-firefox's browser-private ORT ${_FF}/libonnxruntime.so"
+
+t_case "the probe reads the manifest as FMETA and FPIN rows, and a foreign entry has no stamp"
+_fimg="${_work}/fimg"
+mkdir -p "${_fimg}/opt/ms-playwright"
+printf '# revision=1572 zip=abc\n%s  %s\n' "${XUL_SHA}" "${_FF}/libxul.so" > "${_fimg}/opt/ms-playwright/ort-foreign.sha256"
+_ffacts="$(_probe --root "$(_ort_host_dir "${_fimg}")" --contract 'playwright-firefox||foreign:/opt/ms-playwright/ort-foreign.sha256')"
+t_assert_contains "${_ffacts}" "FMETA	playwright-firefox	revision=1572 zip=abc"
+t_assert_contains "${_ffacts}" "FPIN	playwright-firefox	${XUL_SHA}	${_FF}/libxul.so"
+t_assert_eq 0 "$(printf '%s\n' "${_ffacts}" | grep -c '^STAMP' || true)" "no G2 stamp is asked of a browser"
+rm "${_fimg}/opt/ms-playwright/ort-foreign.sha256"
+t_assert_eq 0 "$(_probe --root "$(_ort_host_dir "${_fimg}")" --contract 'playwright-firefox||foreign:/opt/ms-playwright/ort-foreign.sha256' | grep -c -e '^FPIN' -e '^FMETA' || true)" \
+  "no manifest, no registration"
+t_assert_contains "$(cat "${TESTS_DIR}/../../Dockerfile.torch")" "ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright" "the installer writes the manifest where the contract reads it"
+
 t_summary

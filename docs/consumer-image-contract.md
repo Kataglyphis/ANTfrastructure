@@ -161,8 +161,8 @@ have read as a documented exception on that arch. Until 2026-09-05 the
 fact, so a riscv64 appimagetool could never have been noticed; that is what
 `_consumer_exempt_fact` fixes.
 
-The Android SDK is not exempt anywhere. The parity table asserts the
-`android-sdk` prefix on every arch. The row is *skipped*, not exempted, only when the
+The Android SDK is not exempt anywhere. `:latest-android`'s smoke asserts the
+`android-sdk` prefix. The row is *skipped*, not exempted, only when the
 image says it ships no SDK. Every `:latest` since the add-on split has no `/opt/android`
 at all, which skips the row too. Two writers put the marker `/opt/android/.android-payload-off`
 there:
@@ -171,12 +171,13 @@ there:
   NDK for `linux-x86_64` only, so there is nothing to install.
 - `prune-host-payload.sh` writes the marker on amd64 only, when `HOST_PAYLOAD` is off. On arm64 and riscv64 it removes `/opt/android` instead (CON342). They are off by default since 2026-10-13
   ([why](artifact-copy-completeness.md#the-host-payload-stays-with-the-host-that-runs-it)).
-  Until then `/opt/android-sdk/platform-tools` was in all three shipped arches, as
-  measured on 2026-09-04, though only amd64 can run it.
 
 A payload-off image leaves `ANDROID_HOME` and `ANDROID_SDK_ROOT` empty. The row fails one
 that still sets either, because a consumer would find an empty SDK behind the variable.
 A missing fact is still `NOFACT`.
+
+The `esp32` row is handled alike: no `/opt/esp32`, or its `.esp32-off`, skips it, and a set
+`ESP32_ENV` then fails it. [`esp-smoke`](addon-images.md#the-esp-add-on-latest-esp) judges it.
 
 ### The Flatpak runtimes ship with the image
 
@@ -737,7 +738,7 @@ with the pins (`_consumer_image_tool_verdict`). A tool that is missing or off it
 | `mingw` | a PE built by `x86_64-w64-mingw32-gcc`, and `rustc --target x86_64-pc-windows-gnu` (CON239) | Ubuntu, `install-rust.sh` | amd64 |
 | `flet-build` | Flet's Android build prerequisites: libpython and the PyO3 config per ABI, the Rust Android targets, writable caches, the template | `FLET_BUILD_VERSION` | `:latest-android`, amd64 |
 | `flet-client` | Flet's desktop and web client built on the image's Flutter, its libraries resolving ([below](#flets-desktop-and-web-client)) | `FLET_BUILD_VERSION`, `FLUTTER_VERSION` | amd64, arm64; riscv64 unproven (CON70) |
-| `esp32` | `$ESP32_ENV`: ESP-IDF's `hello_world` built for esp32s3, and `rustc +esp` naming the Xtensa target (CON309) | `ESPUP_*`, `ESPFLASH_*`, `ESP_RUST_TOOLCHAIN_VERSION`, `ESP_IDF_*`, `ESP_WHO_COMMIT` | amd64, arm64 |
+| `esp32` | `$ESP32_ENV`: ESP-IDF's `hello_world` for esp32s3, and `rustc +esp` naming the Xtensa target (CON309) | `ESPUP_*`, `ESPFLASH_*`, `ESP_RUST_TOOLCHAIN_VERSION`, `ESP_IDF_*`, `ESP_WHO_COMMIT` | `:latest-esp`: amd64, arm64 |
 
 The `flet-build` row checks prerequisites only. A real `flet-build build apk` is a lane step
 ([below](#flet-builds-android-apks-offline)). On `:latest` the row is `SKIP`: that image ships no Android payload.
