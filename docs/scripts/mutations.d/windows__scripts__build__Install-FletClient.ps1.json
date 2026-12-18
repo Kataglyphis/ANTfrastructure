@@ -18,18 +18,18 @@
  {
   "id": "linker-select.flet-rsp-toolset",
   "target": "windows/scripts/build/Install-FletClient.ps1",
-  "find": "-Value '/p:PlatformToolset=ClangCL'",
-  "replace": "-Value '/p:Configuration=Release'",
+  "find": "return @('/p:LinkToolExe=lld-link.exe', ",
+  "replace": "return @(",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
-  "why": "Flutter's generator keeps the MSVC toolset, so flet.exe and its plugins link with link.exe"
+  "why": "without LinkToolExe the generated projects link with MSVC's link.exe, so flet.exe and its plugins carry a Rich header"
  },
  {
   "id": "linker-select.flet-image-llvm",
   "target": "windows/scripts/build/Install-FletClient.ps1",
-  "find": "Invoke-WithProcessEnvironment -Environment (Get-ClangClToolsetEnvironment -Label 'Flet client') -ScriptBlock {",
-  "replace": "& {",
+  "find": "Get-FletLinkerResponse -LlvmBin $llvmBin)",
+  "replace": "Get-FletLinkerResponse -LlvmBin 'C:\\llvm\\bin')",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only FletClient.Install.Tests.ps1 -ResultFile logs/code-quality/flet-clangcl-mutation.json",
-  "why": "the ClangCL toolset compiles the client with VS's bundled LLVM, not the image's"
+  "why": "the link must use the image's lld-link, the one beside the clang-cl on PATH"
  },
  {
   "id": "linker-select.flet-rich-gate",

@@ -30,5 +30,13 @@
   "replace": "if ($at -lt 0) { [void]$roots.Add(",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/test-results/image-linker-gate-mutation.json",
   "why": "no site-packages is read, so an own wheel's file passes under the PyPI entry"
+ },
+ {
+  "id": "linker-select.image-gate-clean-counts-zero",
+  "target": "windows/scripts/modules/WindowsLinkerGate.Common.psm1",
+  "find": "    return $findings.ToArray()\n}",
+  "replace": "    return , $findings.ToArray()\n}",
+  "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Build.ImageLinkerGate.Tests.ps1 -ResultFile logs/code-quality/linker-gate-clean-mutation.json",
+  "why": "section 26 collects the findings with @(), and a wrapped empty array counted as one finding on a clean image"
  }
 ]

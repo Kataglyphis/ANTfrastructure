@@ -73,13 +73,17 @@ function Get-FletClientSource {
         -Destination $WorkDir -StripComponents 1 -Description "flet $Version source"
 }
 
-# Flutter runs CMake's Visual Studio generator with no toolset; a global MSBuild property is the one a generated project cannot override.
+# A global MSBuild property is one Flutter's generated projects cannot override; cl compiles, as the plugins hold C++ clang-cl rejects.
+function Get-FletLinkerResponse {
+    param([Parameter(Mandatory)][string]$LlvmBin)
+    return @('/p:LinkToolExe=lld-link.exe', "/p:LinkToolPath=$LlvmBin")
+}
+
 function Invoke-FletWindowsBuild {
     param([Parameter(Mandatory)][string]$Flutter, [Parameter(Mandatory)][string]$ClientDir)
-    Set-Content -LiteralPath (Join-Path $ClientDir 'Directory.Build.rsp') -Value '/p:PlatformToolset=ClangCL' -Encoding ascii
-    Invoke-WithProcessEnvironment -Environment (Get-ClangClToolsetEnvironment -Label 'Flet client') -ScriptBlock {
-        Invoke-FletFlutter -Flutter $Flutter -ClientDir $ClientDir -Arguments 'build', 'windows', '--release'
-    }
+    $llvmBin = Join-Path (Get-ClangClToolsetEnvironment -Label 'Flet client').LLVMInstallDir 'bin'
+    Set-Content -LiteralPath (Join-Path $ClientDir 'Directory.Build.rsp') -Value (Get-FletLinkerResponse -LlvmBin $llvmBin) -Encoding ascii
+    Invoke-FletFlutter -Flutter $Flutter -ClientDir $ClientDir -Arguments 'build', 'windows', '--release'
 }
 
 # Trims, locks and builds both clients; returns the Release folder that holds flet.exe.

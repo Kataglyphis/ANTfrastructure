@@ -24,6 +24,11 @@
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
 
+## 2026-12-18 — The Windows final stage builds and passes its smoke gate
+
+- The Flet client failed under the ClangCL toolset: `window_manager`, `battery_plus` and `connectivity_plus` hold C++ that only `cl` accepts. `cl` compiles it again, and `/p:LinkToolExe=lld-link.exe` keeps every PE free of the Rich header.
+- Smoke section 26 failed every clean image: `Get-RichHeaderFinding` returned a wrapped empty array, which `@()` counted as one finding. The test helper now collects findings as the gate does.
+
 ## 2026-12-18 — The delegated reclaim retires unused `diag-*` images
 
 - `ReclaimBuildStorage`'s leftovers step now also selects `local/kataglyphis:diag-*` images that no kept container uses, so canary and probe images go without an elevated `Clear-DiskSpace.ps1`. Lookalike tags in other repositories stay. `Stevedore.Delegation.Policy.Tests.ps1` covers it with six mutants.

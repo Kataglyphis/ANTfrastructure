@@ -14,7 +14,7 @@ BeforeAll {
     # In BeforeAll, not at file scope: Pester 6 discovery does not carry file-scope functions into the It blocks.
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Install-FletClient.ps1' -FunctionName @(
             'Get-FletHostArchitecture', 'Get-FletClientTarget', 'Get-FletBuildInputs', 'Get-FlutterFrameworkVersion',
-            'Invoke-FletFlutter', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletClientSource', 'Build-FletClient', 'Publish-FletClient'))
+            'Invoke-FletFlutter', 'Get-FletLinkerResponse', 'Invoke-FletWindowsBuild', 'Invoke-FletTrim', 'Get-FletClientSource', 'Build-FletClient', 'Publish-FletClient'))
     . (Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/build/Save-PinnedTarball.ps1' -FunctionName 'Save-PinnedTarball')
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1') -Force
     Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsTargetArch.Common.psm1') -Force
@@ -175,7 +175,7 @@ Describe 'Build-FletClient over fakes' {
             param($Flutter, $ClientDir, $Arguments)
             $script:flutterCalls += ,($Arguments -join ' ')
             $rsp = Join-Path $ClientDir 'Directory.Build.rsp'
-            $toolset = if (Test-Path -LiteralPath $rsp) { (Get-Content -Raw -LiteralPath $rsp).Trim() } else { 'none' }
+            $toolset = if (Test-Path -LiteralPath $rsp) { @(Get-Content -LiteralPath $rsp) -join ';' } else { 'none' }
             $script:toolsetSeen += ,"$($Arguments -join ' ')|$toolset|$env:LLVMInstallDir|$env:LLVMToolsVersion"
             Write-FakeFlutterOutput -ClientDir $ClientDir -Arguments $Arguments
         }
@@ -183,10 +183,10 @@ Describe 'Build-FletClient over fakes' {
 
     BeforeEach { $script:flutterCalls = @(); $script:toolsetSeen = @() }
 
-    It 'builds the desktop client with the ClangCL toolset on the image''s LLVM, and only that build (mutation)' {
-        $client = New-ScratchDir 'client-clangcl'
+    It 'builds the desktop client with MSVC''s compiler and the image''s lld-link, and only that build (mutation)' {
+        $client = New-ScratchDir 'client-lldlink'
         $null = Invoke-FletAmd64Build $client 'flutter.bat' 'python3' 'trim-clangcl.py'
-        ($script:toolsetSeen | Where-Object { $_ -like 'build windows*' }) | Should -Be 'build windows --release|/p:PlatformToolset=ClangCL|C:\fake-llvm|23'
+        ($script:toolsetSeen | Where-Object { $_ -like 'build windows*' }) | Should -Be 'build windows --release|/p:LinkToolExe=lld-link.exe;/p:LinkToolPath=C:\fake-llvm\bin||' 'no ClangCL toolset: the plugins hold C++ clang-cl rejects'
         ($script:toolsetSeen | Where-Object { $_ -like 'pub get*' }) | Should -Be 'pub get --enforce-lockfile|none||'
         Should -Invoke Get-ClangClToolsetEnvironment -Times 1 -Exactly -ParameterFilter { $Label -eq 'Flet client' }
     }
