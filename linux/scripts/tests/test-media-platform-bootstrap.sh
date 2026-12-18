@@ -19,6 +19,8 @@ cp "${TESTS_DIR}/../01-core/wheelhouse-manifest.sh" "${WORK}/core/wheelhouse-man
 cp "${TESTS_DIR}/../01-core/wheelhouse-manifest.sh" "${WORK}/linux/scripts/01-core/wheelhouse-manifest.sh"
 cp "${TESTS_DIR}/../01-core/ubuntu-mirror.sh" "${WORK}/core/ubuntu-mirror.sh"
 cp "${TESTS_DIR}/../01-core/ubuntu-mirror.sh" "${WORK}/linux/scripts/01-core/ubuntu-mirror.sh"
+cp "${TESTS_DIR}/../01-core/uv-lock-export.sh" "${WORK}/core/uv-lock-export.sh"
+cp "${TESTS_DIR}/../01-core/uv-lock-export.sh" "${WORK}/linux/scripts/01-core/uv-lock-export.sh"
 printf 'echo POISON\nelf_unresolved_needed() { :; }\n' > "${WORK}/poison/01-core/platform.sh"
 write_platform() {
   printf 'echo "%s"\nelf_unresolved_needed() { :; }\n' "$2" > "$1"

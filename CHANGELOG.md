@@ -31,6 +31,30 @@
 - Kept: FFmpeg's replacement `makedef`, because n9.1's own runs MSVC's `lib.exe` and `dumpbin.exe` on win32 and writes an empty export list unchecked. IREE's local ROCm bitcode path, because IREE's fetch is ROCm 10.1's bitcode against our 10.2, hashed outside `versions.env`. The toolchain file's target Python, which IREE's FindPython reads too. Stevedore's Fix 1, a Docker Desktop leftover.
 - Guards: pin floors in `SourceBuild.UpstreamFixPins.Tests.ps1`, `SourceBuild.FfmpegCodecs.Tests.ps1` and `test-torch-wheelhouse.sh`, each with a mutation recipe. Not covered: no Windows chain or riscv64 torch build ran, so the removals are proved against upstream source and unit fixtures only.
 
+## 2026-12-18 — Flutter extracts its artifacts without restoring owners in the package stage
+
+- The amd64 chain went red in the package stage: Flutter, running as root, failed to extract
+  the Gradle wrapper because tar could not restore an owner id that rootless BuildKit does not
+  map. `fc_flutter` now runs Flutter with `TAR_OPTIONS=--no-same-owner`.
+- `test-flet-client.sh` checks that every Flutter call carries it; a new mutation recipe
+  proves the check.
+
+## 2026-12-17 — The package build selects riscv64's engine store through a stage
+
+- The amd64 chain went red in the runtime lane: the Dockerfile frontend refused
+  `COPY --from=${FLUTTER_ENGINE_FROM}` ("variable expansion is not supported for --from"),
+  because the ARG was stage-scoped. `FLUTTER_ENGINE_FROM` is now a global ARG, and
+  `FROM ${FLUTTER_ENGINE_FROM} AS flutter-engine-src` names the selected store for the COPY.
+- `test-flet-client.sh` fails if the ARG leaves the global scope or any Linux Dockerfile
+  expands a variable in `--from`; two new mutation recipes prove it.
+
+## 2026-12-17 — uv.lock is the only copy of its pins: the committed uv exports are gone
+
+- `linux/scripts/cmake-format.requirements.txt` and `linux/scripts/lib/dartdoc-guides.requirements.txt` are deleted. The hosted Renovate App bumps a `uv.lock` but cannot regenerate an export, so every lock bump turned `verify-uv-exports.sh` red. A reader now makes the hashed file where it reads it with `linux/scripts/01-core/uv-lock-export.sh <project> <output>` (`uv export --frozen`, overrides cleared, every pin hashed).
+- Readers moved: `Dockerfile.torch` copies `quality/dartdoc/` and the helper, and `setup-torch-venv.sh` installs a temporary export with `--require-hashes`. `dartdoc-build.sh` and the runtime smoke read the parser pin from such an export. The four `linux-x64.yml` installs export into `RUNNER_TEMP`, and setup-uv installs the `versions.env` uv. `uv_pip_install_locked_project` exports through the same helper (`--locked --python <venv>`), so one function runs `uv export`, and an export's own exit code reaches the caller. cmake-format already installed from `quality/cmake-format` on both platforms; no consumer read either file by path.
+- Retired with the exports: `.github/renovate-uv-exports.json`, `renovate-uv-exports.sh`, `renovate_uv_exports.py`, the planner's `uv-exports` mode, the `--apply` regeneration step and its suite, and the `pip_requirements` exclusion in `.github/renovate.json`.
+- `verify-uv-exports.sh` keeps its gate name. It now runs `uv_lock_single_source.py check`, which fails on a committed export of any tracked lock, a live file that names a retired export, or a reader of a path that is gone. Then it exports each lock a reader names with `--locked`. `tests/test-uv-lock-single-source.sh` covers the helper and the guard. The torch image takes effect at its next rebuild.
+
 ## 2026-12-17 — The upstream inventories carry the verification pass's verdicts
 
 - Today's verification pass re-checked 175 rows of the Linux, Windows and consumer upstream inventories against upstream's current code: 80 send, 13 filed, 29 unclear, 20 fixed, 33 skip. Each owning page now ends with a Verification table (verdict, a one-line reason, the evidence link), and `docs/upstreamable-patches.md` defines the five verdicts once.

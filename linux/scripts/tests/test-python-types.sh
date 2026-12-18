@@ -162,7 +162,7 @@ printf 'import pytest\ndef answer() -> int:\n    return 42\n' > "${ROOT}/linux/s
 printf 'import yaml\ndef answer() -> int:\n    return 42\n' > "${ROOT}/linux/scripts/renovate_audit.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/renovate_pep_git.py"
 printf 'def _plan() -> int:\n    return 42\n' > "${ROOT}/linux/scripts/renovate_planner.py"
-printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/renovate_uv_exports.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/uv_lock_single_source.py"
 printf 'def _plan() -> int:\n    return 42\n' > "${ROOT}/linux/scripts/renovate_cmake.py"
 printf 'def _plan() -> int:\n    return 42\n' > "${ROOT}/linux/scripts/renovate_gradle.py"
 printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/llm-stack/gateway/render_apisix.py"
@@ -395,13 +395,13 @@ t_assert_contains "${out}" "ANN202"
 t_assert_contains "${out}" "rc=1"
 printf 'def _plan() -> int:\n    return 42\n' > "${ROOT}/linux/scripts/renovate_planner.py"
 
-t_case "a type error in the uv export planner fails the strict scope"
-printf 'def answer(value: int) -> int:\n    return "wrong"\n' > "${ROOT}/linux/scripts/renovate_uv_exports.py"
+t_case "a type error in the uv lock guard fails the strict scope"
+printf 'def answer(value: int) -> int:\n    return "wrong"\n' > "${ROOT}/linux/scripts/uv_lock_single_source.py"
 out="$(_run)"
 t_assert_contains "${out}" "ty quality gate failed (exit 1)"
-t_assert_contains "${out}" "renovate_uv_exports.py"
+t_assert_contains "${out}" "uv_lock_single_source.py"
 t_assert_contains "${out}" "invalid-explicit-return"
-printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/renovate_uv_exports.py"
+printf 'def answer(value: int) -> int:\n    return value\n' > "${ROOT}/linux/scripts/uv_lock_single_source.py"
 
 t_case "native acceptance and Cargo helper staging remain in strict types and public annotations"
 for target in linux/scripts/image-acceptance-ci.py linux/scripts/06-packaging/stage-cargo-native-helper.py; do
@@ -493,7 +493,7 @@ parameter_targets=(
   linux/scripts/tests/smoke-query-contract-tests.py \
   linux/jetson-webcam/app.py \
   linux/scripts/develop_red.py linux/scripts/layer-audit.py \
-  linux/scripts/renovate_audit.py linux/scripts/renovate_cmake.py linux/scripts/renovate_gradle.py linux/scripts/renovate_locator.py linux/scripts/renovate_pep_git.py linux/scripts/renovate_planner.py linux/scripts/renovate_uv_exports.py \
+  linux/scripts/renovate_audit.py linux/scripts/renovate_cmake.py linux/scripts/renovate_gradle.py linux/scripts/renovate_locator.py linux/scripts/renovate_pep_git.py linux/scripts/renovate_planner.py linux/scripts/uv_lock_single_source.py \
   linux/scripts/verify_large_files.py linux/scripts/verify_masked_assignments.py \
   linux/scripts/verify_consumer_inventory.py linux/scripts/verify_package_names.py \
   linux/llm-stack/gateway/render_apisix.py linux/llm-stack/tests/test_gateway_render.py \

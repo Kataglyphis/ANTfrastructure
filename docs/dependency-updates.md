@@ -130,6 +130,10 @@ Moved to [Dependency pins and lockfiles](dependency-pins-and-lockfiles.md#lockfi
 
 Moved to [Dependency pins and lockfiles](dependency-pins-and-lockfiles.md#lock-file-maintenance).
 
+## uv exports are made, not committed
+
+Moved to [Dependency pins and lockfiles](dependency-pins-and-lockfiles.md#uv-exports-are-made-not-committed).
+
 ## How the submodule half follows default branches
 
 Moved to [Dependency pins and lockfiles](dependency-pins-and-lockfiles.md#how-the-submodule-half-follows-default-branches).

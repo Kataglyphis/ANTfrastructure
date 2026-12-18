@@ -51,16 +51,17 @@ pub extern "C" fn ant_probe_original_child() -> i32 {
 
 #[no_mangle]
 pub extern "C" fn ant_probe_native_statuses() -> i32 {
+    // A loaded host can need over 100 ms to start a shell; the slept exits fail any limit that short.
     let cases = [
-        ("exit 42", Some(42), None, false),
-        ("kill -TERM $$", None, Some(15), false),
-        ("exec /bin/sleep 10", None, Some(9), true),
+        ("sleep 0.2; exit 42", Some(42), None, false, Duration::from_secs(5)),
+        ("sleep 0.2; kill -TERM $$", None, Some(15), false, Duration::from_secs(5)),
+        ("exec /bin/sleep 10", None, Some(9), true, Duration::from_millis(100)),
     ];
-    for (source, code, signal, timeout) in cases {
+    for (source, code, signal, timeout, limit) in cases {
         let result = isolated_helper::run(
             Path::new("/bin/sh"),
             &["-c".into(), source.into()],
-            Duration::from_millis(100),
+            limit,
         );
         let Ok(result) = result else {
             return 1001;

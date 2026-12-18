@@ -272,14 +272,6 @@
   "why": "a tool install must not replace a chain-owned ONNX Runtime with PyPI bytes"
  },
  {
-  "id": "python.locked-project-empty-export",
-  "target": "linux/scripts/01-core/python_uv.sh",
-  "find": "  if [ \"$status\" -eq 0 ] && ! grep -qE '^[[:space:]]*[[:alnum:]][[:alnum:]_.-]*(\\[[^]]+\\])?==' \"$output\"; then",
-  "replace": "  if false; then",
-  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
-  "why": "a successful but empty export cannot produce a green tool install"
- },
- {
   "id": "python.locked-project-cleanup-companion",
   "target": "linux/scripts/01-core/python_uv.sh",
   "find": "  declare -F uv_image_overlay_cleanup >/dev/null || { printf 'ERROR: uv-image-overlay cleanup is missing\\n' >&2; return 1; }",
@@ -290,8 +282,8 @@
  {
   "id": "python.locked-project-export",
   "target": "linux/scripts/01-core/python_uv.sh",
-  "find": "    --locked --no-dev --no-emit-project --format requirements-txt --output-file \"$output\" >/dev/null || status=$?",
-  "replace": "    --no-dev --no-emit-project --format requirements-txt --output-file \"$output\" >/dev/null || status=$?",
+  "find": "  uv_lock_export --locked --python \"$venv_python\" \"$project\" \"$output\" || status=$?",
+  "replace": "  uv_lock_export --python \"$venv_python\" \"$project\" \"$output\" || status=$?",
   "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
   "why": "a tool install must refuse an outdated lock instead of resolving a new one"
  },
@@ -306,18 +298,10 @@
  {
   "id": "python.locked-project-export-failure",
   "target": "linux/scripts/01-core/python_uv.sh",
-  "find": "    --locked --no-dev --no-emit-project --format requirements-txt --output-file \"$output\" >/dev/null || status=$?",
-  "replace": "    --locked --no-dev --no-emit-project --format requirements-txt --output-file \"$output\" >/dev/null || true",
+  "find": "  uv_lock_export --locked --python \"$venv_python\" \"$project\" \"$output\" || status=$?",
+  "replace": "  uv_lock_export --locked --python \"$venv_python\" \"$project\" \"$output\" || true",
   "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
   "why": "a failed lock export must stop before package installation and reach the caller"
- },
- {
-  "id": "python.tool-export-working-directory-isolation",
-  "target": "linux/scripts/01-core/python_uv.sh",
-  "find": "env -u UV_PYTHON -u UV_PROJECT_ENVIRONMENT -u UV_WORKING_DIR -u UV_PROJECT uv export",
-  "replace": "env -u UV_PYTHON -u UV_PROJECT_ENVIRONMENT -u UV_PROJECT uv export",
-  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
-  "why": "relative tool projects must use the caller's working directory"
  },
  {
   "id": "python.tool-install-working-directory-isolation",
@@ -366,5 +350,21 @@
   "replace": "      info \"uv_ensure_installed: ${uv_found} is uv ${uv_have}",
   "test": "bash linux/scripts/tests/test-uv-ensure-installed.sh",
   "why": "an install behind a stale uv earlier on PATH leaves every other shell on the stale one"
+ },
+ {
+  "id": "python.locked-project-venv-interpreter",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "uv_lock_export --locked --python \"$venv_python\" ",
+  "replace": "uv_lock_export --locked ",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "the export must resolve the lock's markers for the venv it installs into, not for whatever python uv finds"
+ },
+ {
+  "id": "python.locked-project-shared-export",
+  "target": "linux/scripts/01-core/python_uv.sh",
+  "find": "  source \"${_MODULE_DIR}/uv-lock-export.sh\" && declare -F uv_lock_export >/dev/null || { printf 'ERROR: uv-lock-export.sh is missing\\n' >&2; return 1; }",
+  "replace": "  source \"${_MODULE_DIR}/uv-lock-export.sh\" || true",
+  "test": "bash linux/scripts/tests/test-uv-locked-project.sh",
+  "why": "a core tree without the shared export must fail by name before a tool install starts"
  }
 ]

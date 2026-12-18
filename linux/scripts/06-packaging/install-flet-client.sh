@@ -59,7 +59,8 @@ fc_source() {
 fc_flutter() {
   local work="$1"
   shift
-  (cd "${work}/client" && "${FLUTTER_ROOT}/bin/flutter" --suppress-analytics "$@")
+  # Flutter extracts its artifact tarballs as root; their owner ids do not map in rootless BuildKit: docs/linux-cross-failures.md#flutter-cannot-extract-the-gradle-wrapper-in-the-package-stage
+  (cd "${work}/client" && TAR_OPTIONS="--no-same-owner${TAR_OPTIONS:+ ${TAR_OPTIONS}}" "${FLUTTER_ROOT}/bin/flutter" --suppress-analytics "$@")
 }
 
 # The framework version flutter itself reports, which the stamp carries for the contract row.

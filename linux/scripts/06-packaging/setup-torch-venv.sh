@@ -30,6 +30,8 @@ source_required_symbol wheelhouse_manifest 'FATAL: wheelhouse-manifest.sh (wheel
   /opt/scripts/core/wheelhouse-manifest.sh "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core/wheelhouse-manifest.sh"
 source_required_symbol apt_update_retry 'FATAL: ubuntu-mirror.sh (apt_update_retry) not found' \
   /opt/scripts/core/ubuntu-mirror.sh "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core/ubuntu-mirror.sh"
+source_required_symbol uv_lock_export 'FATAL: uv-lock-export.sh (uv_lock_export) not found' \
+  /opt/scripts/core/uv-lock-export.sh "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../01-core/uv-lock-export.sh"
 
 cross_skip() {
   if [ "${BUILD_MODE}" = "cross" ]; then
@@ -348,8 +350,13 @@ verify_torch_import_or_fail() {
 # After the extras, so the guide renderer's pin wins over the markdown-it-py myst-parser pulled in. docs/shared-script-libraries.md#the-parser-in-the-image
 install_dartdoc_guide_parser() {
   cross_skip "dartdoc guide parser" && return 0
-  uv pip install --python "${VENV}/bin/python" --require-hashes \
-    -r /opt/scripts/packaging/dartdoc-guides.requirements.txt
+  local req rc=0
+  req="$(mktemp --suffix=.txt)"
+  # The project's uv.lock is the only copy of the pin; the export lives as long as this install.
+  uv_lock_export /opt/scripts/packaging/dartdoc "${req}" \
+    && uv pip install --python "${VENV}/bin/python" --require-hashes -r "${req}" || rc=$?
+  rm -f -- "${req}"
+  [ "${rc}" -eq 0 ] || { echo "ERROR: the dartdoc guide parser did not install from quality/dartdoc's uv.lock (exit ${rc})" >&2; exit 1; }
   dartdoc_guide_parser_requirers_met
 }
 
@@ -362,7 +369,7 @@ dartdoc_guide_parser_requirers_met() {
     return 0
   fi
   printf '%s\n' "${broken:-${out}}" | sed 's/^/  /' >&2
-  echo "ERROR: ${VENV} holds a package whose markdown-it-py or mdurl requirement dartdoc-guides.requirements.txt breaks (uv pip check exit ${rc})" >&2
+  echo "ERROR: ${VENV} holds a package whose markdown-it-py or mdurl requirement quality/dartdoc's uv.lock breaks (uv pip check exit ${rc})" >&2
   exit 1
 }
 

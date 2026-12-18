@@ -850,7 +850,7 @@ include one where they do not.
 
 Rules for the Renovate drivers and the update writers. Each item is one rule.
 
-- Renovate drivers require `renovate-cli.sh` and `renovate-git.sh` beside `renovate-say.sh`. The local driver also requires `renovate-node.sh`, `renovate-submodules.sh` and `renovate-uv-exports.sh`. `renovate_planner.py` carries `renovate_uv_exports.py`. Preserve dry-run, rollback and nonempty-list policies.
+- Renovate drivers require `renovate-cli.sh` and `renovate-git.sh` beside `renovate-say.sh`. The local driver also requires `renovate-node.sh` and `renovate-submodules.sh`. Preserve dry-run, rollback and nonempty-list policies.
 - Reject invalid Renovate entrypoints before executing their help probe. Valid wrappers still require the live delegation check.
 - Exact `--submodule-path` selections filter writes only. Retain the complete direct-gitlink scan and reject unknown or repeated paths.
 - Gradle wrapper updates change only the version in one distribution URL. Duplicate properties and checksum-pinned archives refuse before writing.
