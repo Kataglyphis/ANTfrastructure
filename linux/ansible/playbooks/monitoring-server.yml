@@ -69,7 +69,8 @@
         content: |
           [{% for a in server_tasmota_addresses %}
             {% set probe = monitoring_probes | default([]) | selectattr('target', 'search', '//' ~ (a | regex_escape) ~ '([:/]|$)') | first | default({}) %}
-            {"targets": ["{{ a }}"], "labels": {"instance": "{{ probe.name | default(a) }}", "host": "{{ probe.host | default(probe.name) | default(a) }}"}}{{ '' if loop.last else ',' }}
+            {"targets": ["{{ a }}"],
+             "labels": {"instance": "{{ probe.name | default(a) }}", "host": "{{ probe.host | default(probe.name) | default(a) }}"}}{{ '' if loop.last else ',' }}
           {% endfor %}]
         mode: "0600"
       vars:
