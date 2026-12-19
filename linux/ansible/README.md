@@ -17,6 +17,7 @@ and SSH config for this machine's fleet live here.
 | `srv-1` | Ubuntu 26.04 server, reached over WireGuard | SSH (as root) |
 | `sbc-1` | SpacemiT K3 (riscv-class SBC), Ubuntu 26.04 | SSH |
 | `himbeergsaelzweckle` | Raspberry Pi 4 (8 GB), Debian 13, root on a USB SSD | SSH |
+| `himbeergsaelzlight` | Raspberry Pi Zero 2 W | SSH |
 | `win-1` | Windows 11 ARM Pro | SSH + PowerShell (`ansible.windows`) |
 
 ## What is installed (2026-10-02)
@@ -117,14 +118,14 @@ this way; any apt-based Linux works, not only Pis):
 
 ```bash
 cd linux/ansible
-# 1. inventory: add the host key, values in gitignored host_vars:
-mkdir inventory/host_vars/<name> && cp inventory/host_vars/private.yml.example inventory/host_vars/<name>/private.yml  # fill in
+# 1. a hosts.yml entry, gitignored host_vars:
+mkdir inventory/host_vars/<name> && cp inventory/host_vars/private.yml.example inventory/host_vars/<name>/private.yml
 # 2. hand out the key:
 ssh-copy-id -i .ssh/id_ed25519.pub <user>@<address>
 ssh-keyscan -t ed25519 <address> >> .ssh/known_hosts
-# 2. grant unattended sudo (once, with the become password):
+# 3. passwordless sudo, once:
 ~/venvs/ansible/bin/ansible-playbook playbooks/bootstrap-fleet.yml --limit <name> -K
-# 3. prove it:
+# 4. prove it:
 ~/venvs/ansible/bin/ansible-playbook playbooks/ping.yml
 ```
 
