@@ -101,6 +101,21 @@ services:
       - ../monitoring/blackbox:/etc/blackbox:ro
       - ../monitoring/generated/trust:/etc/caddy-trust:ro
 
+  # The Tasmota devices' health from their status JSON (../monitoring/devices.md).
+  json-exporter:
+    container_name: json-exporter
+    image: prometheuscommunity/json-exporter:v0.8.0
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 64m
+    command:
+      - --config.file=/etc/json-exporter/json-exporter.yml
+      - --web.listen-address=127.0.0.1:7979
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - ../monitoring/json-exporter:/etc/json-exporter:ro
+
   grafana:
     container_name: grafana
     image: grafana/grafana:13.4.0
