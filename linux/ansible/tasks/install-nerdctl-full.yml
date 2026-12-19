@@ -1,9 +1,10 @@
 ---
 # nerdctl-full in /usr/local with rootful containerd, as pi-2 has it; upgrades stay with ../../host-config/install-nerdctl-full.sh.
-- name: Download nerdctl-full and its checksums
+- name: Download nerdctl-full and its checksums to /var/tmp, since a Pi Zero's /tmp is a RAM disk smaller than the 290 MB tarball
   ansible.builtin.get_url:
     url: "https://github.com/containerd/nerdctl/releases/download/v{{ nerdctl_full_version }}/nerdctl-full-{{ nerdctl_full_version }}-linux-{{ nerdctl_arch }}.tar.gz"
-    dest: "/tmp/nerdctl-full-{{ nerdctl_full_version }}-linux-{{ nerdctl_arch }}.tar.gz"
+    dest: "/var/tmp/nerdctl-full-{{ nerdctl_full_version }}-linux-{{ nerdctl_arch }}.tar.gz"
+    tmp_dest: /var/tmp
     checksum: "sha256:https://github.com/containerd/nerdctl/releases/download/v{{ nerdctl_full_version }}/SHA256SUMS"
     mode: "0644"
   vars:
