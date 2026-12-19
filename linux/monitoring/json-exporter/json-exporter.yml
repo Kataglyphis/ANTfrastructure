@@ -1,0 +1,42 @@
+# The Tasmota devices' own health, read from their status JSON (/cm?cmnd=Status 0); see ../devices.md.
+modules:
+  tasmota:
+    metrics:
+      - name: tasmota_uptime_seconds
+        help: Seconds since the device last started
+        path: "{.StatusSTS.UptimeSec}"
+        valuetype: gauge
+        labels: {topic: "{.Status.Topic}"}
+      - name: tasmota_wifi_signal_dbm
+        help: Wi-Fi signal strength in dBm
+        path: "{.StatusSTS.Wifi.Signal}"
+        valuetype: gauge
+        labels: {topic: "{.Status.Topic}"}
+      - name: tasmota_wifi_link_count
+        help: Wi-Fi connections since the start; more than one is a reconnect
+        path: "{.StatusSTS.Wifi.LinkCount}"
+        valuetype: counter
+        labels: {topic: "{.Status.Topic}"}
+      - name: tasmota_mqtt_count
+        help: MQTT connections since the start; more than one is a reconnect
+        path: "{.StatusSTS.MqttCount}"
+        valuetype: counter
+        labels: {topic: "{.Status.Topic}"}
+      - name: tasmota_heap_kilobytes
+        help: Free heap in kB
+        path: "{.StatusSTS.Heap}"
+        valuetype: gauge
+        labels: {topic: "{.Status.Topic}"}
+      - name: tasmota_boot_count
+        help: Starts since the firmware was flashed
+        path: "{.StatusPRM.BootCount}"
+        valuetype: counter
+        labels: {topic: "{.Status.Topic}"}
+      - name: tasmota
+        type: object
+        help: The firmware and chip, always 1; join on instance for the topic
+        path: "{.StatusFWR}"
+        labels:
+          version: "{.Version}"
+          hardware: "{.Hardware}"
+        values: {info: 1}

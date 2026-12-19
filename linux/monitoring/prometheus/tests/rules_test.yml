@@ -4,6 +4,7 @@ rule_files:
   - ../rules/health.yml
   - ../rules/monitoring.yml
   - ../rules/services.yml
+  - ../rules/devices.yml
 
 evaluation_interval: 1m
 
@@ -203,3 +204,39 @@ tests:
           - exp_labels: {severity: none}
             exp_annotations: {summary: "The monitoring evaluates its rules and hands alerts to Alertmanager"}
 
+  - name: a Tasmota device that restarts, loses its Wi-Fi or runs low on heap is reported
+    interval: 1m
+    input_series:
+      - series: 'tasmota_uptime_seconds{job="tasmota", instance="tasmota-93", topic="tasmota_1DFA2B"}'
+        values: '600+60x10 0+60x30'
+      - series: 'tasmota_wifi_signal_dbm{job="tasmota", instance="tasmota-93", topic="tasmota_1DFA2B"}'
+        values: '-60x10 -85x80'
+      - series: 'tasmota_wifi_link_count{job="tasmota", instance="tasmota-93", topic="tasmota_1DFA2B"}'
+        values: '1x10 2 3 4 4x30'
+      - series: 'tasmota_heap_kilobytes{job="tasmota", instance="tasmota-93", topic="tasmota_1DFA2B"}'
+        values: '22x10 8x30'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: DeviceRestarted, exp_alerts: []}
+      - eval_time: 12m
+        alertname: DeviceRestarted
+        exp_alerts:
+          - exp_labels: {severity: warning, job: tasmota, instance: tasmota-93, topic: tasmota_1DFA2B}
+            exp_annotations: {summary: "tasmota-93 restarted"}
+      - {eval_time: 40m, alertname: DeviceWifiWeak, exp_alerts: []}
+      - eval_time: 75m
+        alertname: DeviceWifiWeak
+        exp_alerts:
+          - exp_labels: {severity: warning, job: tasmota, instance: tasmota-93, topic: tasmota_1DFA2B}
+            exp_annotations: {summary: "tasmota-93 has a weak Wi-Fi signal (-85 dBm)"}
+      - {eval_time: 10m, alertname: DeviceWifiReconnects, exp_alerts: []}
+      - eval_time: 14m
+        alertname: DeviceWifiReconnects
+        exp_alerts:
+          - exp_labels: {severity: warning, job: tasmota, instance: tasmota-93, topic: tasmota_1DFA2B}
+            exp_annotations: {summary: "tasmota-93 lost its Wi-Fi 3 times in an hour"}
+      - {eval_time: 20m, alertname: DeviceHeapLow, exp_alerts: []}
+      - eval_time: 28m
+        alertname: DeviceHeapLow
+        exp_alerts:
+          - exp_labels: {severity: warning, job: tasmota, instance: tasmota-93, topic: tasmota_1DFA2B}
+            exp_annotations: {summary: "tasmota-93 has only 8 kB of free heap"}

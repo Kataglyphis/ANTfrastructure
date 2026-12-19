@@ -12,7 +12,7 @@
     server_smart_hosts: >-
       {{ groups['linux'] | map('extract', hostvars) | selectattr('smart_device', 'defined')
          | map(attribute='inventory_hostname') | list }}
-    server_services: [prometheus, alertmanager, grafana, blackbox, loki, caddy]
+    server_services: [prometheus, alertmanager, grafana, blackbox, json-exporter, loki, caddy]
     # Pinned grafana.com revisions; see ../../monitoring/README.md#dashboards.
     server_dashboards:
       - {file: node-exporter-full.json, id: 1860, revision: 46}
@@ -61,6 +61,19 @@
              "labels": {"instance": "{{ p.name }}", "module": "{{ p.module | default('http_2xx') }}", "host": "{{ p.host | default(p.name) }}"}}{{ '' if loop.last else ',' }}
           {% endfor %}]
         mode: "0600"
+
+    # Each device is named as its probe is, so ServiceDown and the device alerts speak of the same instance.
+    - name: Write the Tasmota devices from stock_tasmota_devices and bitshake_device_url
+      ansible.builtin.copy:
+        dest: "{{ server_generated }}/targets/tasmota.json"
+        content: |
+          [{% for a in server_tasmota_addresses %}
+            {% set probe = monitoring_probes | default([]) | selectattr('target', 'search', '//' ~ (a | regex_escape) ~ '([:/]|$)') | first | default({}) %}
+            {"targets": ["{{ a }}"], "labels": {"instance": "{{ probe.name | default(a) }}", "host": "{{ probe.host | default(probe.name) | default(a) }}"}}{{ '' if loop.last else ',' }}
+          {% endfor %}]
+        mode: "0600"
+      vars:
+        server_tasmota_addresses: "{{ stock_tasmota_devices | default([]) + ([bitshake_device_url | urlsplit('netloc')] if bitshake_device_url is defined else []) }}"
 
     - name: Read Home Assistant's secrets for the alert webhook
       ansible.builtin.slurp:
@@ -241,6 +254,7 @@
       loop:
         - {service: caddy, paths: [caddy]}
         - {service: grafana, paths: [grafana/provisioning]}
+        - {service: json-exporter, paths: [json-exporter]}
       loop_control:
         label: "{{ item.service }}"
       register: server_restarts

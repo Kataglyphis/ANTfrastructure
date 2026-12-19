@@ -1,0 +1,31 @@
+# The Tasmota devices' own health, read through the JSON exporter (../../devices.md); ServiceDown covers a device that does not answer.
+groups:
+  - name: devices
+    rules:
+      - alert: DeviceRestarted
+        expr: resets(tasmota_uptime_seconds[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} restarted"
+
+      # Below -80 dBm Tasmota drops MQTT messages and reconnects.
+      - alert: DeviceWifiWeak
+        expr: tasmota_wifi_signal_dbm < -80
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} has a weak Wi-Fi signal ({{ $value }} dBm)"
+
+      - alert: DeviceWifiReconnects
+        expr: increase(tasmota_wifi_link_count[1h]) >= 3
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.instance }} lost its Wi-Fi {{ $value | printf "%.0f" }} times in an hour'
+
+      # An ESP8266 plug runs at about 22 kB free; under 10 kB it starts to fail its web and MQTT requests.
+      - alert: DeviceHeapLow
+        expr: tasmota_heap_kilobytes < 10
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} has only {{ $value }} kB of free heap"

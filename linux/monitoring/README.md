@@ -178,8 +178,7 @@ has a `name` (its `instance` label), a `target` (a URL, or `host:port`), a `modu
 | `tcp_connect` | the port accepts a connection (the NAS share, Garage, MQTT) |
 | `dns_external` | a resolver outside the home network answers a name (`internet-dns`) |
 
-On 2026-12-01 these are Home Assistant, Semaphore, Grafana, the webserver, the three cat cams, the three Tasmota plugs,
-the bitShake reader, Nextcloud, the NAS share, Garage and MQTT. A new probe is a line in the list; the next night's
+On 2026-12-01 these are Home Assistant, Semaphore, Grafana, the webserver, the three cat cams, the four [Tasmota devices](devices.md), Nextcloud, the NAS share, Garage and MQTT. A new probe is a line in the list; the next night's
 server run picks it up.
 
 ## Semaphore

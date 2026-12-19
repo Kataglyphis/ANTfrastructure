@@ -45,6 +45,19 @@ scrape_configs:
   - job_name: blackbox
     static_configs:
       - targets: ["127.0.0.1:9115"]
+  # The Tasmota devices of the inventory (stock_tasmota_devices, bitshake_device_url), each read through the JSON exporter.
+  - job_name: tasmota
+    metrics_path: /probe
+    params:
+      module: [tasmota]
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/tasmota.json"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+        replacement: http://${1}/cm?cmnd=Status%200
+      - target_label: __address__
+        replacement: 127.0.0.1:7979
   # Semaphore's /api/metrics, behind the login in ../homeassistant/semaphore.env that the server playbook hands over as a file.
   - job_name: semaphore
     metrics_path: /api/metrics
