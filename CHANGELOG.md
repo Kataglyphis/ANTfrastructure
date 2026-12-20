@@ -23,6 +23,10 @@
 > [`through 2026-08-13`](docs/changelog-archive-2026-08-13.md).
 > Archive when this file passes ~700 lines; never delete. Cut on a DATE boundary.
 
+## 2026-12-20 — Windows-host suites: injectable bench clock and an apt-fixture skip (#974)
+
+- `bench-torch-cpu.py` divided by zero when instant fake-environment ops left every perf_counter sample at 0.0; the clock is now injectable and the run-flow tests drive a deterministic ticking clock, 42 tests OK on Windows and Linux. `test-apt-update-selection.sh` skips with rc=77 off Linux because its fixture embeds POSIX absolute paths a Windows python cannot execute; the guard reason joins the documented skip list in `docs/cross-build-verification.md`.
+
 ## 2026-12-20 — WL36 retired: the `dynamic_loading.cc` narrowing hunk is deleted
 
 - LiteRT v2.4.0 stopped compiling `core/dynamic_loading.cc` under WIN32 (`litert/core/CMakeLists.txt` sets it `HEADER_FILE_ONLY`; `dynamic_loading_windows.cc` takes over), and the pin is already v2.5.0. The hunk in `windows/scripts/patches/litert-lm/litert-patcher-winfix.cmake` still rewrote that dead file on every build; it is deleted, the WL36 record is retired (294 records now), and the `Add-FileBlockOnce` marker in `Build-LitertLmFromSource.ps1` moves from `LiteRTLM-winfix dynamic-loading` to `LiteRTLM-winfix`. Verified against the pinned v2.5.0 tree with the real `patch_file_content`: patcher runs with and without the hunk differ in exactly one file (`dynamic_loading.cc`), which the Windows build does not compile, and every other hunk applies unchanged.
