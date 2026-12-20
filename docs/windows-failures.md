@@ -157,7 +157,7 @@ and reverses them to the canonical export; it proves no plugin compilation.
 
 **Cause.** The failed layer mount leaked the ref in buildkitd's memory. No build holds it, yet no prune can free it.
 
-**Fix.** Run `Invoke-StevedoreMaintenance.ps1 -Apply` again. An installation with the leak release restarts buildkitd once and goes on ([leaked BuildKit holds](windows-stevedore-and-docker.md#leaked-buildkit-holds)). An older installation needs the one elevated reinstall first.
+**Fix.** Run `Invoke-StevedoreMaintenance.ps1 -Apply -RecurringOnly` again for the recurring policy. An installed one-shot refuses that mode; use [its separately approved Apply](windows-delegated-one-shot.md#preview-and-apply) instead. An installation with the leak release restarts buildkitd once and goes on ([leaked BuildKit holds](windows-stevedore-and-docker.md#leaked-buildkit-holds)). An older installation needs the one elevated reinstall first.
 
 ### `nerdctl --namespace buildkit images` lists nothing in an admin shell
 

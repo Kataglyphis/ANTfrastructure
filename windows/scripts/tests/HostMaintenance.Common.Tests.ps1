@@ -207,3 +207,44 @@ Describe 'Host container records' {
         Assert-Equal 2.5 (Measure-HostSum @(1, 1.5))
     }
 }
+
+Describe 'Host canonical maintenance helpers' {
+    Import-Module (Join-Path (Get-RepoRoot) 'windows\scripts\modules\WindowsHostMaintenance.Common.psm1') -Force
+
+    It 'uses lowercase SHA256 for canonical receipt text' {
+        $expected = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+        Assert-Equal $expected (ConvertTo-HostSha256Hex 'abc')
+        Invoke-HostMaintenanceFunctionMutations -FunctionName 'ConvertTo-HostSha256Hex' -Case @(
+            @{ Find = '[Security.Cryptography.SHA256]::HashData'; Replace = '[Security.Cryptography.MD5]::HashData'; Expected = 'SHA-256 test vector' },
+            @{ Find = '.ToLowerInvariant()'; Replace = ''; Expected = 'SHA-256 test vector' }
+        ) -Body {
+            Assert-Equal 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' (ConvertTo-MutHostSha256Hex 'abc') 'SHA-256 test vector'
+        }
+    }
+
+    It 'compares identities and selection complements case-sensitively' {
+        Invoke-HostMaintenanceFunctionMutations -FunctionName 'Assert-HostIdentityEqual', 'ConvertTo-HostIdentityLines', 'Get-HostUnselectedRecords' -Case @(
+            @{ Find = 'if (($expectedLines -join "`n") -cne ($actualLines -join "`n"))'; Replace = 'if ($false)'; Expected = 'expected an exception' },
+            @{ Find = '$_.$Property -cnotin $selectedValues'; Replace = '$_.$Property -notin $selectedValues'; Expected = 'case-sensitive complement' }
+        ) -Body {
+            $expected = @([pscustomobject]@{ Tag = 'a'; Id = '1' })
+            $actual = @([pscustomobject]@{ Tag = 'A'; Id = '2' })
+            Assert-Throws { Assert-MutHostIdentityEqual $expected $actual @('Tag') 'identity drift' } -MessagePattern 'identity drift'
+            Assert-Equal 'a' (@(Get-MutHostUnselectedRecords @($expected[0], $actual[0]) $actual 'Tag' | ForEach-Object Tag) -join '|') 'case-sensitive complement'
+        }
+    }
+
+    It 'reads image listing rows and refuses blank, invalid or incomplete input correctly' {
+        Invoke-HostMaintenanceFunctionMutations -FunctionName 'ConvertTo-HostImageListing' -Case @(
+            @{ Find = "if (`$null -eq `$row -or `$null -eq `$row.PSObject.Properties['Name'] -or `$null -eq `$row.PSObject.Properties['ID'])"; Replace = 'if ($false)'; Expected = 'expected an exception' },
+            @{ Find = 'if ([string]::IsNullOrWhiteSpace($line)) { continue }'; Replace = ''; Expected = 'identity is unknown' },
+            @{ Find = 'try { $row = $line | ConvertFrom-Json -ErrorAction Stop } catch { throw "Invalid $Context response." }'; Replace = '$row = $line | ConvertFrom-Json -ErrorAction Stop'; Expected = 'does not match' }
+        ) -Body {
+            $row = [pscustomobject]@{ Name = 'local/example:tag'; ID = 'sha256:' + ('a' * 64) }
+            $json = $row | ConvertTo-Json -Compress
+            Assert-Equal 1 @(ConvertTo-MutHostImageListing @('', $json) 'image listing').Count 'listing row'
+            Assert-Throws { ConvertTo-MutHostImageListing @('{}') 'image listing' } -MessagePattern 'identity is unknown'
+            Assert-Throws { ConvertTo-MutHostImageListing @('{bad') 'image listing' } -MessagePattern 'Invalid image listing response'
+        }
+    }
+}

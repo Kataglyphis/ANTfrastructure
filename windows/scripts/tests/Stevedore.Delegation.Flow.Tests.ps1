@@ -6,7 +6,12 @@
 function New-DelegationFlowSnapshot {
     param($From, [long]$FreeBytes, [string[]]$DropContainer = @(), [string[]]$DropImage = @())
     [pscustomobject]@{ Images = @($From.Images | Where-Object { $_.Tag -cnotin $DropImage }); Containers = @($From.Containers | Where-Object { $_.Id -cnotin $DropContainer })
-        CacheMounts = @($From.CacheMounts); FreeBytes = $FreeBytes; UnusedPrivateRegularBytes = $From.UnusedPrivateRegularBytes; Husks = @(); HusksListed = $false }
+        CacheMounts = @($From.CacheMounts); FreeBytes = $FreeBytes; UnusedPrivateRegularBytes = $From.UnusedPrivateRegularBytes; Husks = @(); HusksListed = $false; OneShotImages = @($From.OneShotImages) }
+}
+
+function New-DelegationPreviewResult {
+    param($Snapshot)
+    return @{ before = $Snapshot; steps = @(); target_met = $false; state = 'failed'; raw_exit = 1; ladder_estimate = $false }
 }
 
 function New-DelegationFlowState {
@@ -62,7 +67,7 @@ function Invoke-DelegationHuskOutcome {
         $state.Before.Husks = @((New-HostHuskRecord $husks.selected), (New-HostHuskRecord $husks.kept -Reason 'renamed 1 days ago; kept 7 days for recovery'))
         $state.OnApply = { foreach ($name in $Remove) { if ([IO.Directory]::Exists($husks[$name])) { [IO.Directory]::Delete($husks[$name]) } } }.GetNewClosure()
         $state.Expected = $Expected
-        if (-not $Expected) { $state.Verify = { param($result) Assert-Equal 'applied|applied|skipped' (@($result.steps | ForEach-Object state) -join '|') } }
+        if (-not $Expected) { $state.Verify = { param($result) Assert-Equal 'skipped|applied|applied|skipped' (@($result.steps | ForEach-Object state) -join '|') } }
         Invoke-DelegationFlowRun $state -Find $Find -Replace $Replace
     }
 }
@@ -74,7 +79,7 @@ function Invoke-DelegationPartialRun {
     $state.Expected = 'unexpected snapshot: after-cache'
     $state.Verify = {
         param($result)
-        Assert-Equal 'leftovers=applied|cache=started' (@($result.steps | ForEach-Object { '{0}={1}' -f $_.step, $_.state }) -join '|') 'a failed run must still say what it applied'
+        Assert-Equal 'one-shot=skipped|leftovers=applied|cache=started' (@($result.steps | ForEach-Object { '{0}={1}' -f $_.step, $_.state }) -join '|') 'a failed run must still say what it applied'
         Assert-NotNull $result.after 'after must be the last verified snapshot'
         Assert-Equal 60GB $result.after.FreeBytes 'after must be the last verified snapshot'
         Assert-Equal 1 $result.raw_exit
@@ -82,14 +87,40 @@ function Invoke-DelegationPartialRun {
     Invoke-DelegationFlowRun $state -Find $Find -Replace $Replace
 }
 
+function Assert-DelegationFlowReceipt {
+    param($State, [string]$ExpectedCalls, [string]$ExpectedStates, [bool]$TargetMet, [string]$CallReason, [string]$StateReason)
+    $result = Invoke-DelegationFlowResult $State
+    Assert-Equal $ExpectedCalls ($State.Calls -join '|') $CallReason
+    Assert-Equal $ExpectedStates (($result.steps | ForEach-Object state) -join '|') $StateReason
+    Assert-True $result.preservation_verified
+    Assert-Equal $TargetMet $result.target_met 'target receipt'
+    return $result
+}
+
 function Assert-DelegationFlowApply {
     param($State)
-    $result = Invoke-DelegationFlowResult $State
-    Assert-Equal 'preview:leftovers|idle|apply:leftovers|preview:cache|idle|apply:cache' ($State.Calls -join '|') 'apply must stay selected'
-    Assert-Equal 'applied|applied|skipped' (($result.steps | ForEach-Object state) -join '|') 'idle cache goes even above the target'
-    Assert-Match 'target already met' $result.steps[2].reason
-    Assert-True $result.preservation_verified
-    Assert-True $result.target_met
+    $result = Assert-DelegationFlowReceipt $State 'preview:leftovers|idle|apply:leftovers|preview:cache|idle|apply:cache' 'skipped|applied|applied|skipped' $true 'apply must stay selected' 'idle cache goes even above the target'
+    Assert-Match 'target already met' $result.steps[3].reason
+}
+
+function Assert-DelegationPreviewSelection {
+    param($Rows, [int]$ImageRow, [string]$ExpectedImage, [int]$ContainerRow, [string]$ExpectedContainers)
+    Assert-Equal 'one-shot|leftovers|cache|intermediates' (($Rows | ForEach-Object step) -join '|')
+    Assert-Equal $ExpectedImage ($Rows[$ImageRow].images -join '|')
+    Assert-Equal $ExpectedContainers ($Rows[$ContainerRow].containers -join '|')
+}
+
+function Invoke-DelegationPreviewMutation {
+    param([string[]]$FunctionName, [Parameter(Mandatory)][scriptblock]$Body, [object[]]$Case)
+    Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1' -FunctionName $FunctionName `
+        -Prelude ($script:helperPrelude + "`n" + 'Import-Module $State.Policy -ErrorAction Stop') -FixtureState $script:policyOnly -IncludeControl -Body $Body -Case $Case
+}
+
+function Assert-DelegationRemainingSkips {
+    param($Rows, [string]$Property)
+    Assert-Match 'No stopped build-step' $Rows[1].$Property
+    Assert-Match 'No unused private regular cache' $Rows[2].$Property
+    Assert-Match 'No media-branch image' $Rows[3].$Property
 }
 
 Describe 'Delegated maintenance execution flow' {
@@ -97,6 +128,7 @@ Describe 'Delegated maintenance execution flow' {
         Import-Module (Join-Path $PSScriptRoot 'Stevedore.Delegation.Fixture.psm1') -ErrorAction Stop
         Import-Module (Join-Path $PSScriptRoot 'HostMaintenance.Fixture.psm1') -ErrorAction Stop
         . (Get-DelegationFixtureFunctions Flow)
+        $script:helperPrelude = Get-DelegationHelperPrelude
         $script:policyOnly = [pscustomobject]@{ Policy = Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1' }
     }
 
@@ -113,7 +145,7 @@ Describe 'Delegated maintenance execution flow' {
             $result = Invoke-DelegationFlowResult $State
             $expected = @('leftovers', 'cache', 'intermediates' | ForEach-Object { "preview:$_|idle|apply:$_" }) -join '|'
             Assert-Equal $expected ($State.Calls -join '|')
-            Assert-Equal 'applied|applied|applied' (($result.steps | ForEach-Object state) -join '|')
+            Assert-Equal 'skipped|applied|applied|applied' (($result.steps | ForEach-Object state) -join '|')
             Assert-Equal 170GB $result.after.FreeBytes
             Assert-True $result.target_met
         }
@@ -129,8 +161,9 @@ Describe 'Delegated maintenance execution flow' {
             Assert-Equal 0 $State.Calls.Count 'exhausted storage must not be pruned again'
             Assert-False $result.target_met
             Assert-Equal 0 $result.raw_exit
-            Assert-Match 'No unused private regular cache' $result.steps[1].reason
-            Assert-Match 'No media-branch image' $result.steps[2].reason
+            Assert-Match 'No pinned one-shot identity remains' $result.steps[0].reason
+            Assert-Match 'No unused private regular cache' $result.steps[2].reason
+            Assert-Match 'No media-branch image' $result.steps[3].reason
         }
     }
 
@@ -145,10 +178,11 @@ Describe 'Delegated maintenance execution flow' {
             Invoke-InTestDir {
                 param($dir)
                 Set-Content -LiteralPath (Join-Path $dir 'Clear-DiskSpace.ps1') -Encoding utf8 -Value @'
-param([switch]$StevedoreOnly, [string[]]$ImageTag, [string[]]$ExpectedImageId, [string[]]$ContainerId, [string[]]$ExpectedContainerImageId,
+param([switch]$StevedoreOnly, [string[]]$ImageTag, [string[]]$ExpectedImageId, [string[]]$ExpectedImageManifest, [string[]]$ContainerId, [string[]]$ExpectedContainerImageId,
     [switch]$RegularCache, [switch]$AllUnusedCache, [int]$KeepGB, [switch]$StoreHusksOnly, [string[]]$HuskPath, [switch]$Apply)
 $mode = if ($StoreHusksOnly) { 'husks' } else { 'store' }
 Add-Content -LiteralPath (Join-Path $PSScriptRoot 'calls.log') -Value ('{0}:{1}:{2}:{3}:{4}' -f $mode, ((@($ContainerId) + @($HuskPath) | Where-Object { $_ }) -join ','), "$($RegularCache.IsPresent)$(if ($AllUnusedCache) { '+all' })", $Apply.IsPresent, $KeepGB)
+Add-Content -LiteralPath (Join-Path $PSScriptRoot 'manifests.log') -Value ((@($ExpectedImageId) + @($ExpectedImageManifest)) -join '|')
 exit ([int](Test-Path -LiteralPath (Join-Path $PSScriptRoot "refuse-$mode")))
 '@
                 $calls = Join-Path $dir 'calls.log'
@@ -161,16 +195,22 @@ exit ([int](Test-Path -LiteralPath (Join-Path $PSScriptRoot "refuse-$mode")))
                 Invoke-MutDelegatedCanonicalReclaim -Root $dir -Plan ([pscustomobject]@{ Images = @(); Containers = @(); Husks = @(); RegularCache = $true })
                 Invoke-MutDelegatedCanonicalReclaim -Root $dir -Plan ([pscustomobject]@{ Images = @(); Containers = @(); Husks = @(); RegularCache = $false })
                 Assert-Equal 'store::True+all:False:150' (@(Get-Content -LiteralPath $calls | Where-Object { $_ }) -join '|') 'an empty plan must not call the reclaim script; a cache step prunes all unused cache'
+                $manifestLog = Join-Path $dir 'manifests.log'
+                Set-Content -LiteralPath $manifestLog -Value $null
+                $imagePlan = [pscustomobject]@{ Images = @([pscustomobject]@{ Tag = 'local/kataglyphis:bk-windows-torch-rocm'; Config = 'sha256:' + ('a' * 64); Manifest = 'sha256:' + ('c' * 64) }); Containers = @(); Husks = @(); RegularCache = $false }
+                Invoke-MutDelegatedCanonicalReclaim -Root $dir -Plan $imagePlan
+                Assert-Equal ('sha256:' + ('a' * 64) + '|sha256:' + ('c' * 64)) (@(Get-Content -LiteralPath $manifestLog | Where-Object { $_ }) -join '|') 'manifest and config reach the canonical selector'
                 $null = New-Item -ItemType File -Path (Join-Path $dir 'refuse-husks')
                 Assert-Throws { Invoke-MutDelegatedCanonicalReclaim -Root $dir -Plan $plan -Apply } -MessagePattern 'Store husk reclaim refused or failed'
             }
         }
         Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1' -FunctionName 'Invoke-DelegatedCanonicalReclaim' -Body $exercise -IncludeControl `
-            -Prelude 'Import-Module $State.Policy -ErrorAction Stop' -FixtureState $script:policyOnly -Case @(
+            -Prelude ($script:helperPrelude + "`n" + 'Import-Module $State.Policy -ErrorAction Stop') -FixtureState $script:policyOnly -Case @(
             @{ Find = "if (`$LASTEXITCODE -ne 0) { throw 'Store husk reclaim refused or failed; retain the complete transcript.' }"; Replace = ''; Expected = 'expected an exception' }
             @{ Find = '-HuskPath @($Plan.Husks | ForEach-Object Path) -Apply:$Apply'; Replace = '-HuskPath @($Plan.Husks | ForEach-Object Path)'; Expected = 'husks:C:.*:False:False:0\]' }
             @{ Find = 'KeepGB = Get-DelegatedFreeTargetGB'; Replace = 'KeepGB = 100'; Expected = 'aims at the delegated target' }
             @{ Find = 'if ($Plan.Husks.Count) {'; Replace = 'if ($true) {'; Expected = 'an empty plan must not call' }
+            @{ Find = 'ExpectedImageManifest = @($Plan.Images | ForEach-Object Manifest)'; Replace = ''; Expected = 'manifest and config reach the canonical selector' }
             @{ Find = 'AllUnusedCache = [bool]$Plan.RegularCache'; Replace = 'AllUnusedCache = $false'; Expected = 'prunes all unused cache' }
         )
     }
@@ -196,13 +236,12 @@ exit ([int](Test-Path -LiteralPath (Join-Path $PSScriptRoot "refuse-$mode")))
             foreach ($free in 160GB, 120GB) {
                 $snapshot = New-DelegationFixtureSnapshot
                 $snapshot.FreeBytes = $free
-                $result = @{ before = $snapshot; steps = @(); target_met = $false; state = 'failed'; raw_exit = 1 }
+                $result = New-DelegationPreviewResult $snapshot
                 Complete-MutDelegatedMaintenancePreview $result
-                Assert-Equal ('{0}|preview|0|3' -f ($free -eq 160GB)) ('{0}|{1}|{2}|{3}' -f $result.target_met, $result.state, $result.raw_exit, @($result.steps).Count) 'a preview reports the target as its ladder sees it'
+                Assert-Equal ('{0}|preview|0|4' -f ($free -eq 160GB)) ('{0}|{1}|{2}|{3}' -f $result.target_met, $result.state, $result.raw_exit, @($result.steps).Count) 'a preview reports the target as its ladder sees it'
             }
         }
-        Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1' -FunctionName 'Complete-DelegatedMaintenancePreview', 'Get-DelegatedLadderPreview' `
-            -Prelude 'Import-Module $State.Policy -ErrorAction Stop' -FixtureState $script:policyOnly -IncludeControl -Body $exercise -Case @(
+        Invoke-DelegationPreviewMutation -FunctionName 'Complete-DelegatedMaintenancePreview', 'Copy-DelegatedLadderSnapshot', 'Get-DelegatedLadderPreview' -Body $exercise -Case @(
             @{ Find = '$Result.target_met = $Result.before.FreeBytes -ge (Get-DelegatedFreeTargetGB) * 1GB'; Replace = ''; Expected = 'reports the target as its ladder sees it' }
             @{ Find = '-ge (Get-DelegatedFreeTargetGB) * 1GB'; Replace = '-ge 100GB'; Expected = 'reports the target as its ladder sees it' }
         )
@@ -216,16 +255,61 @@ exit ([int](Test-Path -LiteralPath (Join-Path $PSScriptRoot "refuse-$mode")))
             $snapshot = New-DelegationFixtureSnapshot
             $snapshot.FreeBytes = 50GB
             $rows = @(Get-MutDelegatedLadderPreview $snapshot)
-            Assert-Equal 'leftovers|cache|intermediates' (($rows | ForEach-Object step) -join '|')
-            Assert-Equal '||' (($rows | ForEach-Object skip) -join '|')
-            Assert-Equal ('3' * 64) ($rows[0].containers -join '|')
-            Assert-Equal 'True' ([string]$rows[1].regular_cache)
-            Assert-Equal $snapshot.Images[1].Tag ($rows[2].images -join '|')
+            Assert-DelegationPreviewSelection $rows -ImageRow 3 -ExpectedImage $snapshot.Images[1].Tag -ContainerRow 1 -ExpectedContainers ('3' * 64)
+            Assert-Match 'No pinned one-shot identity remains' $rows[0].skip
+            Assert-Equal '||' (@($rows[1..3] | ForEach-Object skip) -join '|')
+            Assert-Equal 'True' ([string]$rows[2].regular_cache)
             $snapshot.FreeBytes = 170GB
-            Assert-Match 'target already met' @(Get-MutDelegatedLadderPreview $snapshot)[2].skip
+            Assert-Match 'target already met' @(Get-MutDelegatedLadderPreview $snapshot)[3].skip
         }
-        Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1' -FunctionName 'Get-DelegatedLadderPreview' -FixtureState $script:policyOnly `
-            -Prelude 'Import-Module $State.Policy -ErrorAction Stop' -Body $exercise
+        Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Task.psm1' -FunctionName 'Copy-DelegatedLadderSnapshot', 'Get-DelegatedLadderPreview' -FixtureState $script:policyOnly `
+            -Prelude ($script:helperPrelude + "`n" + 'Import-Module $State.Policy -ErrorAction Stop') -Body $exercise
+    }
+
+    It 'projects one-shot selections out of later preview rows and marks the estimate' {
+        $exercise = {
+            param($State)
+            $snapshot = New-DelegationFixtureSnapshot
+            $identity = Set-DelegationFixtureOneShotIdentity $snapshot -ImageIndex 1
+            $snapshot.UnusedPrivateRegularBytes = 0
+            $result = New-DelegationPreviewResult $snapshot
+            Complete-MutDelegatedMaintenancePreview $result
+            Assert-True $result.ladder_estimate 'preview marks its estimate'
+            $rows = $result.steps
+            Assert-DelegationPreviewSelection $rows -ImageRow 0 -ExpectedImage $identity.Tag -ContainerRow 0 -ExpectedContainers ('3' * 64)
+            Assert-Equal '' ($rows[1].containers -join '|') 'leftovers do not repeat one-shot containers'
+            Assert-Equal '' ($rows[3].images -join '|') 'intermediates do not repeat one-shot images'
+            Assert-DelegationRemainingSkips $rows 'skip'
+        }
+        Invoke-DelegationPreviewMutation -FunctionName 'Complete-DelegatedMaintenancePreview', 'Copy-DelegatedLadderSnapshot', 'Get-DelegatedLadderPreview' -Body $exercise -Case @(
+            @{ Find = "`$copy.Images = @(Get-HostUnselectedRecords `$Snapshot.Images `$Plan.Images 'Tag')"; Replace = '$copy.Images = @($Snapshot.Images)'; Expected = 'intermediates do not repeat one-shot images' },
+            @{ Find = "`$copy.Containers = @(Get-HostUnselectedRecords `$Snapshot.Containers `$Plan.Containers 'Id')"; Replace = '$copy.Containers = @($Snapshot.Containers)'; Expected = 'leftovers do not repeat one-shot containers' },
+            @{ Find = '$Result.ladder_estimate = $true'; Replace = ''; Expected = 'preview marks its estimate' }
+        )
+    }
+
+    It 'applies exact one-shot identities and refreshes husks before the recurring ladder' {
+        $newState = {
+            $state = New-DelegationFlowState
+            $before = $state.Before
+            $identity = Set-DelegationFixtureOneShotIdentity $before -ImageIndex 1
+            $before.UnusedPrivateRegularBytes = 0
+            $after = New-DelegationFlowSnapshot $before 140GB -DropContainer ('3' * 64) -DropImage $identity.Tag
+            $after.HusksListed = $true
+            $state.Snapshots = @{ 'pre-one-shot' = $before; 'after-one-shot' = $after }
+            $state.Plan = Get-DelegatedRetirementPlan $before
+            return $state
+        }
+        $exercise = {
+            param($State)
+            $result = Assert-DelegationFlowReceipt $State 'preview:one-shot|idle|apply:one-shot|husks:after-one-shot' 'applied|skipped|skipped|skipped' $false 'the one-shot refreshes the next leftovers snapshot' 'one-shot step states'
+            Assert-Equal '1|1|0' ('{0}|{1}|{2}' -f $result.steps[0].images, $result.steps[0].containers, $result.steps[0].husks)
+            Assert-DelegationRemainingSkips $result.steps 'reason'
+        }
+        Invoke-DelegationModuleFixture -Kind Flow -State (& $newState) -Body $exercise
+        Assert-Throws {
+            Invoke-DelegationModuleFixture -Kind Flow -State (& $newState) -Find '-HuskSource $huskSource' -Replace '' -Body $exercise
+        } -MessagePattern 'husks:after-one-shot'
     }
 
     It 'mutation-tests that apply, both preservation boundaries and the skip stay wired' {

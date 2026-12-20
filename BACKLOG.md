@@ -49,11 +49,6 @@ Effort S/M/L, impact ★ … ★★★, as in the refactoring backlog.
   fixtures; no predecessor result transfers to that merged source.
       Blocked 2026-12-08: needs the owner's Windows host and real administrator runs; this build host is Linux.
 
-- [b] Accept the reclaim-ladder delegation (manifest schema 2) on the current host: the owner's
-  one elevated `Install-StevedoreMaintenance.ps1 -Apply -Replace`, then an ordinary-user preview
-  and Apply with scheduler/ACL readback, retained identities, the husk outcome and measured free
-  bytes. Until then the repo's client refuses the installed schema-1 tasks. The earlier pilot does not prove it.
-      Blocked 2026-12-13: needs the owner's elevated install on this Windows host; the agent then runs the preview and Apply.
 - [b] Preserve an independent fresh-machine acceptance: real administrator
   setup, non-admin invocation, ACL/task readback, idle refusal, interrupted
   setup recovery, before/after identities and actual capacity. Cover an empty
@@ -762,6 +757,25 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       transcribed correctly on Linux, then on each further target. Left: the owner's recording; the Windows, Web
       and Android runs.
 ## Open — Linux image (all arches)
+
+- [ ] **CON353 — make the Linux image tool contract explicit and prove it on every arch** [M, ★★].
+      Found 2026-12-20 while qualifying the local gates. Keep the two image surfaces distinct.
+      The full `:latest` needs its build toolchain (GCC/G++, Clang/LLVM, Cargo/rustc,
+      CMake/Ninja and pkg-config), sccache, the Rust code-generation tools, and the
+      package inspectors (binutils/readelf, patchelf, auditwheel, squashfs-tools with
+      mksquashfs/unsquashfs and appimage-inspect). `:latest-gates` intentionally carries
+      only the fast lint tools: no pwsh, compiler, Rust, Node or Chrome
+      ([gates-image.md](docs/gates-image.md)).
+      The Windows-cross fixtures also name llvm-rc, lld-link, llvm-readobj, clang-cl and
+      pwsh. Assign those explicitly to the bare runner or the full image; do not add them
+      to `:latest-gates` by accident. nerdctl, BuildKit and QEMU are host-lane tools, and
+      the GL dispatch libraries remain at the host driver boundary (CON175), not new
+      image packages by default.
+      At qualification time the local `:latest` lacked squashfs-tools; the WSL host also
+      lacked cargo/rustc/clang/sccache/llvm-rc, which is not evidence about the image.
+      Done when an inventory derived from the Dockerfiles and contract rows names each
+      required tool and the next chain proves it on amd64, arm64 and riscv64. CON197,
+      CON214 and CON222 keep their own acceptance criteria.
 
 - [b] **Re-enable Samsung Exynos dispatch once LiteCore is reachable or mirrored** [S, ★].
       Since 2026-12-15 Samsung's portal answers HTTP 403 for AI LiteCore v1.2.0, even to the

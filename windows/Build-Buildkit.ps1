@@ -312,7 +312,7 @@ $Stages = $variantPlan.Stages
 $isNvidia = $Variant -eq 'nvidia'
 
 $script:LogDir = Join-Path $repoRoot 'logs\windows-build-logs'
-$script:StageDiskReclaim = { & pwsh -NoProfile -File (Join-Path $repoRoot 'windows\scripts\host\Invoke-StevedoreMaintenance.ps1') -Apply -WaitSeconds 1800 | Out-Host; $LASTEXITCODE }
+$script:StageDiskReclaim = { & pwsh -NoProfile -File (Join-Path $repoRoot 'windows\scripts\host\Invoke-StevedoreMaintenance.ps1') -Apply -RecurringOnly -WaitSeconds 1800 | Out-Host; $LASTEXITCODE }
 New-Item -Path $script:LogDir -ItemType Directory -Force | Out-Null
 # Per-run id in every stage-log name, so run N never truncates run N-1's evidence.
 $script:RunId = if ($ParentRunId) { "$ParentRunId-$($MediaBranches -join '+')" } else { (Get-Date).ToString('yyyyMMdd-HHmmss') }

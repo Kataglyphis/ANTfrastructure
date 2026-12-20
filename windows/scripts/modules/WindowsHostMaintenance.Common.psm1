@@ -302,8 +302,47 @@ function Measure-HostSum {
     return $total
 }
 
+function ConvertTo-HostSha256Hex {
+    # Hash receipts must use the same UTF-8 bytes and lowercase hex on every caller.
+    param([AllowEmptyString()][string]$Text)
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($Text))).ToLowerInvariant()
+}
+
+function ConvertTo-HostIdentityLines {
+    param([AllowEmptyCollection()][object[]]$InputObject, [Parameter(Mandatory)][string[]]$Property)
+    $lines = foreach ($item in @($InputObject)) {
+        $values = foreach ($name in $Property) { $item.$name }
+        $values -join '|'
+    }
+    return @($lines | Sort-Object)
+}
+
+function Assert-HostIdentityEqual {
+    param([AllowEmptyCollection()][object[]]$Expected, [AllowEmptyCollection()][object[]]$Actual, [Parameter(Mandatory)][string[]]$Property, [Parameter(Mandatory)][string]$Message)
+    $expectedLines = @(ConvertTo-HostIdentityLines $Expected $Property)
+    $actualLines = @(ConvertTo-HostIdentityLines $Actual $Property)
+    if (($expectedLines -join "`n") -cne ($actualLines -join "`n")) { throw $Message }
+}
+
+function Get-HostUnselectedRecords {
+    param([AllowEmptyCollection()][object[]]$InputObject, [AllowEmptyCollection()][object[]]$Selected, [Parameter(Mandatory)][string]$Property)
+    $selectedValues = @($Selected | ForEach-Object { $_.$Property })
+    return @($InputObject | Where-Object { $_.$Property -cnotin $selectedValues })
+}
+
+function ConvertTo-HostImageListing {
+    param([AllowEmptyCollection()][string[]]$Listing, [Parameter(Mandatory)][string]$Context)
+    $rows = foreach ($line in @($Listing)) {
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+        try { $row = $line | ConvertFrom-Json -ErrorAction Stop } catch { throw "Invalid $Context response." }
+        if ($null -eq $row -or $null -eq $row.PSObject.Properties['Name'] -or $null -eq $row.PSObject.Properties['ID']) { throw "$Context identity is unknown." }
+        $row
+    }
+    return @($rows)
+}
+
 Export-ModuleMember -Function @(
-    'Measure-HostSum',
+    'Measure-HostSum', 'ConvertTo-HostSha256Hex', 'ConvertTo-HostIdentityLines', 'Assert-HostIdentityEqual', 'Get-HostUnselectedRecords', 'ConvertTo-HostImageListing',
     'Open-ExclusiveFile', 'Get-HostNonReparseItem', 'Assert-HostIdentityPairs', 'Get-HostDisposableContainerLabel', 'Get-HostOptionalValue', 'Assert-HostDistinct', 'Get-HostContainerKind', 'ConvertTo-HostContainerRecord',
     'New-HostMaintenanceLog',
     'Write-HostStep',

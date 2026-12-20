@@ -30,7 +30,7 @@ Describe 'Delegated immutable image inventory' {
             }
             Assert-Throws { ConvertTo-MutDelegatedImageTags @('{"Name":"example/store:current"}') } -MessagePattern 'identity is unknown'
         }
-        Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1' -FunctionName 'ConvertTo-DelegatedImageTags', 'ConvertTo-DelegatedImageInventory' -Body $exercise
+        Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1' -FunctionName 'ConvertTo-DelegatedImageTags', 'ConvertTo-DelegatedImageInventory' -Prelude (Get-DelegationHelperPrelude) -Body $exercise
     }
 
     It 'resolves raw digest-qualified aliases through one immutable manifest lookup' {
@@ -121,13 +121,17 @@ function Invoke-DelegatedStoreCommand { param(`$Tool, `$Arguments, `$LogRoot, `$
 "@
         $exercise = {
             param($State)
-            $manifest = [pscustomobject]@{ tools = @([pscustomobject]@{ name = 'buildctl.exe'; path = 'buildctl.exe' }); buildkit = 'npipe:fixture'; store_root = [IO.Path]::GetPathRoot([IO.Path]::GetTempPath()) }
+            $identity = New-DelegationFixtureImage 'local/kataglyphis:bk-windows-torch-rocm' 'a'
+            $manifest = [pscustomobject]@{ tools = @([pscustomobject]@{ name = 'buildctl.exe'; path = 'buildctl.exe' }); buildkit = 'npipe:fixture'; store_root = [IO.Path]::GetPathRoot([IO.Path]::GetTempPath())
+                one_shot = @($identity) }
             $snapshot = Get-MutDelegatedStoreSnapshot $manifest fixture before -Tolerant
             Assert-Equal '10|BuildKit is active or unknown.' ('{0}|{1}' -f $snapshot.UnusedPrivateRegularBytes, ($snapshot.Issues -join ';')) 'an in-use or shared record is not reclaimable cache'
+            Assert-Equal $identity.Config (@($snapshot.OneShotImages | ForEach-Object Config) -join '|') 'snapshot identities'
         }
         Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1' -FunctionName 'Get-DelegatedStoreSnapshot', 'Invoke-DelegatedSnapshotPart', 'Get-DelegatedUsageSummary', 'Read-DelegatedBuildkitState', 'Invoke-DelegatedDaemonCommand' `
             -Prelude $prelude -FixtureState $state -IncludeControl -Body $exercise -Case @(
-            @{ Find = "Where-Object type -CEQ 'regular') private_unused_bytes)"; Replace = "Where-Object type -CEQ 'regular') bytes)"; Expected = 'not reclaimable cache' }
+            @{ Find = "Where-Object type -CEQ 'regular') private_unused_bytes)"; Replace = "Where-Object type -CEQ 'regular') bytes)"; Expected = 'not reclaimable cache' },
+            @{ Find = 'if ($Manifest.PSObject.Properties[''one_shot'']) { $oneShot = @($Manifest.one_shot) }'; Replace = ''; Expected = 'snapshot identities' }
         )
     }
 

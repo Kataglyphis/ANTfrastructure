@@ -4,7 +4,47 @@ Set-StrictMode -Version Latest
 
 function New-DelegationFixtureImage {
     param([string]$Tag, [string]$Digit)
-    [pscustomobject]@{ Tag = $Tag; Manifest = 'sha256:' + ($Digit * 64); Config = 'sha256:' + ($Digit * 64) }
+    # Manifest and config must drift independently in selection tests.
+    $config = ($Digit + '0') * 32
+    [pscustomobject]@{ Tag = $Tag; Manifest = 'sha256:' + ($Digit * 64); Config = 'sha256:' + $config }
+}
+
+function New-DelegationFixtureDisposableRecord {
+    param([string]$Id = ('5' * 64), [string]$Image = '')
+    [pscustomobject]@{ Id = $Id; Image = $Image; Status = 'exited'; Running = $false; Disposable = $true; Kind = 'nerdctl' }
+}
+
+function Set-DelegationFixtureOneShotIdentity {
+    param($Snapshot, [int]$ImageIndex = 0, [string]$Tag = '', [string]$Manifest = '', [string]$Config = '', [switch]$DockerIO)
+    $identity = $Snapshot.Images[$ImageIndex]
+    if (-not $Tag) { $Tag = $identity.Tag }
+    if ($DockerIO) { $Tag = 'docker.io/' + $Tag }
+    if (-not $Manifest) { $Manifest = $identity.Manifest }
+    if (-not $Config) { $Config = $identity.Config }
+    $Snapshot.OneShotImages = @([pscustomobject]@{ Tag = $Tag; Manifest = $Manifest; Config = $Config })
+    return $identity
+}
+
+function New-DelegationFixtureReferrerSnapshot {
+    $snapshot = New-DelegationFixtureSnapshot
+    $snapshot.Containers += New-DelegationFixtureDisposableRecord
+    $null = Set-DelegationFixtureOneShotIdentity $snapshot -ImageIndex 1
+    return $snapshot
+}
+
+function New-DelegationFixtureReferencedSnapshot {
+    param([ValidateSet('Config', 'Manifest')][string]$Reference = 'Config')
+    $snapshot = New-DelegationFixtureSnapshot
+    $identity = Set-DelegationFixtureOneShotIdentity $snapshot
+    $snapshot.Containers[0].Image = if ($Reference -ceq 'Config') { $identity.Config } else { $identity.Manifest }
+    return $snapshot
+}
+
+function New-DelegationFixtureMissingSnapshot {
+    $snapshot = New-DelegationFixtureSnapshot
+    $null = Set-DelegationFixtureOneShotIdentity $snapshot
+    $snapshot.Images = @($snapshot.Images | Select-Object -Skip 1)
+    return $snapshot
 }
 
 function New-DelegationFixtureSnapshot {
@@ -22,7 +62,7 @@ function New-DelegationFixtureSnapshot {
         [pscustomobject]@{ Id = '3' * 64; Image = $images[1].Config; Status = 'exited'; Running = $false; Disposable = $true; Kind = 'nerdctl' }
         [pscustomobject]@{ Id = '4' * 64; Image = $images[2].Config; Status = 'exited'; Running = $true; Disposable = $true; Kind = 'nerdctl' }
     )
-    [pscustomobject]@{ Images = $images; Containers = $containers; CacheMounts = @('cache-one', 'cache-two'); FreeBytes = 50GB; UnusedPrivateRegularBytes = 1GB; Husks = @(); HusksListed = $true }
+    [pscustomobject]@{ Images = $images; Containers = $containers; CacheMounts = @('cache-one', 'cache-two'); FreeBytes = 50GB; UnusedPrivateRegularBytes = 1GB; Husks = @(); HusksListed = $true; OneShotImages = @() }
 }
 
 function New-DelegationFixtureTaskState {
@@ -98,6 +138,18 @@ function New-DelegationFixtureCollection {
     return $collection
 }
 
+function New-DelegationFixtureLayout {
+    param([string]$Folder = '\Fixture')
+    return [pscustomobject]@{ Root = 'C:\fixture'; Folder = $Folder; Task = 'ReclaimBuildStorage'; OneShotTask = 'ReclaimBuildStorageOneShot' }
+}
+
+function New-DelegationFixtureFolderService {
+    param($Folder)
+    $service = [pscustomobject]@{ Folder = $Folder }
+    $service | Add-Member -MemberType ScriptMethod -Name GetFolder -Value { param($Path) $this.Folder }
+    return $service
+}
+
 function New-DelegationFixtureService {
     $definition = [pscustomobject]@{
         Principal = [pscustomobject]@{ UserId = ''; LogonType = 0; RunLevel = 0 }
@@ -126,21 +178,81 @@ function Get-DelegationFixtureFunctions {
     param([ValidateSet('Policy', 'Containers', 'Flow', 'Manifest', 'Task', 'Inventory')][string]$Kind)
     $entries = switch ($Kind) {
         Inventory { @('modules/WindowsStevedoreDelegation.Inventory.psm1', @('Assert-DelegatedStoreIdle', 'ConvertTo-DelegatedImageTags', 'ConvertTo-DelegatedImageInventory')) }
-        Policy { @('modules/WindowsStevedoreDelegation.Policy.psm1', @('Get-DelegatedFreeTargetGB', 'Get-DelegatedRetirementPlan', 'Assert-DelegatedPreservation', 'Get-DelegatedReclaimSteps', 'Get-DelegatedStepPlan', 'Get-DelegatedStepSkipReason', 'Assert-DelegatedHuskOutcome')) }
+        Policy { @('modules/WindowsStevedoreDelegation.Policy.psm1', @('Get-DelegatedFreeTargetGB', 'ConvertTo-DelegatedImageTag', 'Test-DelegatedImageReferenced', 'Get-DelegatedOneShotSelection', 'Test-DelegatedProtectedImageTag', 'Get-DelegatedRecurringImageSelection', 'Get-DelegatedDiagImageSelection', 'Get-DelegatedRetirementPlan', 'Assert-DelegatedPreservation', 'Get-DelegatedReclaimSteps', 'Get-DelegatedStepPlan', 'Get-DelegatedStepSkipReason', 'Assert-DelegatedHuskOutcome')) }
         Containers { @('modules/WindowsHostMaintenance.Common.psm1', @('Assert-HostIdentityPairs', 'Get-HostDisposableContainerLabel', 'Assert-HostTaskAbsentState', 'Get-HostContainerStatus', 'Get-HostOptionalValue', 'Get-HostContainerKind', 'ConvertTo-HostContainerRecord')); @('host/Clear-DiskSpace.ps1', @('Get-StevedoreTargets', 'Get-StevedoreInspection', 'Assert-StevedoreContainerTarget', 'Invoke-StevedoreRemoval')) }
-        Flow { @('tests/Stevedore.Delegation.Flow.Tests.ps1', @('New-DelegationFlowSnapshot', 'New-DelegationFlowState', 'Invoke-DelegationCacheDrift', 'Assert-DelegationFlowApply', 'Invoke-DelegationFlowResult', 'Invoke-DelegationFlowRun', 'Invoke-DelegationHuskOutcome', 'Invoke-DelegationPartialRun')); @('modules/WindowsStevedoreDelegation.Policy.psm1', @('Get-DelegatedFreeTargetGB', 'Get-DelegatedRetirementPlan')) }
-        Manifest { @('tests/Stevedore.Delegation.Manifest.Tests.ps1', @('New-DelegationManifestState', 'Get-DelegationManifestCases', 'Assert-DelegationManifestRefusal')); @('modules/WindowsStevedoreDelegation.Security.psm1', @('Get-DelegatedMaintenancePayload')) }
-        Task { @('modules/WindowsStevedoreDelegation.Security.psm1', @('Get-DelegatedMaintenanceSddl')); @('modules/WindowsStevedoreDelegation.Task.psm1', @('New-DelegatedMaintenanceTask', 'Assert-DelegatedMaintenanceTaskDefinition', 'Assert-DelegatedMaintenanceTask')) }
+        Flow { @('tests/Stevedore.Delegation.Flow.Tests.ps1', @('New-DelegationFlowSnapshot', 'New-DelegationPreviewResult', 'New-DelegationFlowState', 'Invoke-DelegationCacheDrift', 'Assert-DelegationFlowReceipt', 'Assert-DelegationFlowApply', 'Assert-DelegationRemainingSkips', 'Assert-DelegationPreviewSelection', 'Invoke-DelegationPreviewMutation', 'Invoke-DelegationFlowResult', 'Invoke-DelegationFlowRun', 'Invoke-DelegationHuskOutcome', 'Invoke-DelegationPartialRun')); @('modules/WindowsStevedoreDelegation.Policy.psm1', @('Get-DelegatedFreeTargetGB', 'ConvertTo-DelegatedImageTag', 'Test-DelegatedImageReferenced', 'Get-DelegatedOneShotSelection', 'Test-DelegatedProtectedImageTag', 'Get-DelegatedRecurringImageSelection', 'Get-DelegatedDiagImageSelection', 'Get-DelegatedRetirementPlan')) }
+        Manifest { @('tests/Stevedore.Delegation.Manifest.Tests.ps1', @('New-DelegationManifestState', 'New-DelegationManifestIdentity', 'Set-DelegationManifestPlanJson', 'Set-DelegationManifestPayloadFile', 'Get-DelegationManifestHash', 'Get-DelegationManifestCases', 'Assert-DelegationManifestRefusal', 'Assert-DelegationManifestMutation')); @('modules/WindowsStevedoreDelegation.Security.psm1', @('Get-DelegatedMaintenancePayload', 'Get-DelegatedMaintenanceOneShotIdentities', 'Get-DelegatedMaintenanceOneShotFile', 'Assert-DelegatedMaintenanceOneShotPolicy', 'Assert-DelegatedMaintenanceOneShotIdentities', 'Read-DelegatedMaintenanceOneShotPlan')) }
+        Task { @('tests/Stevedore.Delegation.Task.Tests.ps1', @('Assert-DelegationCallOrder', 'Assert-DelegationOneShotTask', 'Write-DelegationApprovalFixture', 'Update-DelegationApprovalReceiptHash', 'Assert-DelegatedWorkerApprovalBoundary', 'Assert-DelegatedOwnerApprovalWriteBoundary', 'Assert-DelegatedPreviewConsumptionBoundary', 'Invoke-DelegationOwnerApprovalMutation')); @('modules/WindowsStevedoreDelegation.Security.psm1', @('Get-DelegatedMaintenanceSddl', 'Get-DelegatedMaintenanceLayout', 'Get-DelegatedMaintenanceOneShotIdentities')); @('modules/WindowsStevedoreDelegation.Task.psm1', @('New-DelegatedMaintenanceTask', 'Assert-DelegatedMaintenanceTaskDefinition', 'Assert-DelegatedMaintenanceTask', 'Get-DelegatedMaintenanceTaskName', 'Read-DelegatedMaintenanceCompletion', 'Get-DelegatedOneShotApprovalHash', 'Assert-DelegatedOneShotPreviewRunId', 'Get-DelegatedOneShotPreviewApprovalHash', 'Get-DelegatedOneShotPreviewReceiptHash', 'Get-DelegatedOneShotOwnerApprovalPath', 'New-DelegatedOneShotOwnerApproval', 'Read-DelegatedOneShotOwnerApproval', 'Write-DelegatedOneShotOwnerApproval', 'Assert-DelegatedOneShotApproval')) }
     }
+    $entries += @('modules/WindowsHostMaintenance.Common.psm1', @('ConvertTo-HostSha256Hex', 'ConvertTo-HostIdentityLines', 'Assert-HostIdentityEqual', 'Get-HostUnselectedRecords', 'ConvertTo-HostImageListing'))
     $parts = for ($i = 0; $i -lt $entries.Count; $i += 2) {
         Get-ScriptFunctionDefinition -ScriptPath ('windows/scripts/' + $entries[$i]) -FunctionName $entries[$i + 1]
     }
     return [scriptblock]::Create(($parts -join "`n"))
 }
 
+function Get-DelegationHelperPrelude {
+    $parts = @(
+        Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/modules/WindowsHostMaintenance.Common.psm1' -FunctionName 'ConvertTo-HostSha256Hex', 'ConvertTo-HostIdentityLines', 'Assert-HostIdentityEqual', 'Get-HostUnselectedRecords', 'ConvertTo-HostImageListing'
+        Get-ScriptFunctionDefinition -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Security.psm1' -FunctionName 'Get-DelegatedMaintenanceOneShotIdentities', 'Get-DelegatedMaintenanceOneShotFile'
+    )
+    return (($parts | ForEach-Object ToString) -join "`n")
+}
+
+function Get-DelegationApprovalFunctionSets {
+    return @{
+        Client = @('Get-DelegatedMaintenanceTaskName', 'Get-DelegatedOneShotApprovalHash', 'Assert-DelegatedOneShotPreviewRunId', 'Assert-DelegatedOneShotApproval', 'Start-DelegatedMaintenance')
+        Owner = @('Get-DelegatedOneShotApprovalHash', 'Assert-DelegatedOneShotPreviewRunId', 'Get-DelegatedOneShotPreviewApprovalHash', 'Get-DelegatedOneShotPreviewReceiptHash', 'Get-DelegatedOneShotOwnerApprovalPath', 'New-DelegatedOneShotOwnerApproval', 'Assert-DelegatedOneShotPreviewReceipt', 'Read-DelegatedOneShotPreviewApproval', 'Assert-DelegatedOneShotOwnerApprovalTime', 'Read-DelegatedOneShotOwnerApproval')
+    }
+}
+
+function Get-DelegationTaskStubPrelude {
+    param([switch]$RecordAssertion, [switch]$Worker)
+    $assertion = if ($RecordAssertion) { '$Task | Add-Member -NotePropertyName AssertedOneShot -NotePropertyValue $OneShot.IsPresent' } else { '' }
+    $workerText = @'
+function Read-DelegatedMaintenanceManifest { param($Root) [pscustomobject]@{} }
+function Get-DelegatedMaintenanceLayout { New-DelegationFixtureLayout }
+function Get-DelegatedMaintenanceTaskName { param($Layout, [switch]$Preview, [string]$OneShotApprovalSha256 = '') 'ReclaimBuildStorage' }
+function Get-DelegatedOneShotApprovalHash { param($Manifest) '' }
+function Get-DelegatedOneShotPreviewApprovalHash { param($Manifest, $RunId) '' }
+function Assert-DelegatedWorkerOneShotApproval { param($Root, $Manifest, [switch]$ReportOnly, [string]$OneShotApprovalSha256 = '') $State.Calls.Add('approval') }
+function Open-ExclusiveFile {
+    param($LiteralPath, $Mode)
+    if ($State.FailLock) { $State.Calls.Add('lock-failed'); throw 'lock busy' }
+    $State.Current = $true; $State.Calls.Add('lock')
+    $lock = [pscustomobject]@{}
+    $lock | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $State.Current = $false; $State.Calls.Add('unlock') }
+    return $lock
+}
+function Start-Transcript { [CmdletBinding()] param($LiteralPath) }
+function Stop-Transcript { [CmdletBinding()] param() }
+function Connect-DelegatedMaintenanceScheduler { }
+function Get-DelegatedMaintenanceCurrentInstance { param($Service, $Task) '{fixture}' }
+function Assert-DelegatedMaintenanceOverlap { $State.Calls.Add('idle') }
+function Invoke-DelegatedLeakRelease { param($Manifest, $LogRoot) $State.Calls.Add('release'); $true }
+function Get-DelegatedStoreSnapshot { param($Manifest, $LogRoot, $Name, $HuskSource, [switch]$Tolerant) $State.Calls.Add('snapshot:' + $Name + ':' + $Tolerant); [pscustomobject]@{} }
+function Get-DelegatedRetirementPlan { param($Snapshot) }
+function Complete-DelegatedMaintenancePreview { param($Result) $State.Calls.Add('preview') }
+function Complete-DelegatedMaintenanceRun { param($Root, $Manifest, $Result, $LogRoot) $State.Calls.Add('run') }
+function Set-Content {
+    [CmdletBinding()] param([string]$LiteralPath, [Parameter(ValueFromPipeline)]$Value, [string]$Encoding)
+    $name = [IO.Path]::GetFileName($LiteralPath)
+    if ($name -ceq 'result.json') { $name = 'result' } elseif ($name.EndsWith('.tmp')) { $name = 'temporary' }
+    $State.Calls.Add('write:' + $name + ':' + $State.Current)
+}
+function Move-Item { [CmdletBinding()] param([string]$LiteralPath, [string]$Destination, [switch]$Force) $State.Calls.Add('move:' + [IO.Path]::GetFileName($Destination) + ':' + $State.Current) }
+'@
+    if (-not $Worker) { $workerText = '' }
+    return @"
+function New-DelegatedMaintenanceTask { param(`$Service, `$Root, [switch]`$ReportOnly, [string]`$OneShotApprovalSha256 = '') [pscustomobject]@{ ReportOnly = `$ReportOnly.IsPresent; Approval = `$OneShotApprovalSha256 } }
+function Assert-DelegatedMaintenanceTask { param(`$Task, `$Definition, `$ReaderSid, [switch]`$OneShot) $assertion }
+$workerText
+"@
+}
+
 function New-DelegationFixtureEmptySnapshot {
     param([long]$FreeBytes, [object[]]$Husks = @())
-    [pscustomobject]@{ Images = @(); Containers = @(); CacheMounts = @(); FreeBytes = $FreeBytes; UnusedPrivateRegularBytes = 0; Husks = $Husks; HusksListed = $true }
+    [pscustomobject]@{ Images = @(); Containers = @(); CacheMounts = @(); FreeBytes = $FreeBytes; UnusedPrivateRegularBytes = 0; Husks = $Husks; HusksListed = $true; OneShotImages = @() }
 }
 
 function New-DelegationFixtureRetainedSnapshot {
@@ -167,6 +279,28 @@ function New-DelegationFixtureMutation {
 function New-DelegationFixtureResult {
     param($State)
     return @{ before = $State.Before; plan = $State.Plan; after = $null; steps = @(); preservation_verified = $false; target_met = $false; state = 'failed'; raw_exit = 1 }
+}
+
+function New-DelegationApprovalManifest {
+    param([string]$Tag = 'local/kataglyphis:bk-windows-torch-rocm', [string]$Digit = 'a')
+    $identity = New-DelegationFixtureImage $Tag $Digit
+    return [pscustomobject]@{ installed_utc = '2026-12-19T00:00:00Z'; one_shot = @($identity); reader_sid = 'S-1-5-21-1-2-3-1001' }
+}
+
+function New-DelegationFixturePreviewReceipt {
+    param([string]$Hash, [int]$RawExit = 0, [string]$StartedUtc = '2026-12-19T00:30:00Z', [string]$RunId = 'preview-one')
+    return [ordered]@{ state = 'preview'; raw_exit = $RawExit; report_only = $true; run_id = $RunId; started_utc = $StartedUtc;
+        completed_utc = '2026-12-19T01:00:00Z'; one_shot_approval_sha256 = $Hash; one_shot_preview_approval_sha256 = '' }
+}
+
+function Write-DelegationFixtureOwnerApproval {
+    param([string]$Path, $Approval)
+    $Approval | ConvertTo-Json | Set-Content -LiteralPath $Path
+}
+
+function Write-DelegationFixturePreviewReceipt {
+    param([string]$Path, $Receipt)
+    $Receipt | ConvertTo-Json | Set-Content -LiteralPath $Path
 }
 
 function New-DelegationCompletionState {
@@ -204,18 +338,22 @@ function Read-DelegatedContainerdJson { param($Manifest,$Arguments,$LogRoot,$Nam
 Import-Module $State.Policy -ErrorAction Stop
 function Invoke-DelegatedCanonicalReclaim { param($Root,$Plan,[switch]$Apply) $State.Calls.Add($(if($Apply){'apply'}else{'preview'}) + ':' + $Plan.Step); if ($Apply -and $State.OnApply) { & $State.OnApply } }
 function Assert-DelegatedMaintenanceOverlap { $State.Calls.Add('idle') }
-function Get-DelegatedStoreSnapshot { param($Manifest,$LogRoot,$Name) if (-not $State.Snapshots.ContainsKey($Name)) { throw "unexpected snapshot: $Name" }; return $State.Snapshots[$Name] }
+function Get-DelegatedStoreSnapshot { param($Manifest,$LogRoot,$Name,[string]$HuskSource='') if (-not $State.Snapshots.ContainsKey($Name)) { throw "unexpected snapshot: $Name" }; if ($HuskSource) { $State.Calls.Add("husks:$Name") }; return $State.Snapshots[$Name] }
 '@
         }
         Manifest {
             $module = 'WindowsStevedoreDelegation.Security.psm1'
-            $names = @('Read-DelegatedMaintenanceManifest', 'Assert-DelegatedMaintenancePolicy', 'Get-DelegatedMaintenancePayload', 'Get-DelegatedMaintenanceSddl')
+            $names = @('Read-DelegatedMaintenanceManifest', 'Assert-DelegatedMaintenancePolicy', 'Assert-DelegatedMaintenanceOneShotPolicy', 'Get-DelegatedMaintenancePayload', 'Get-DelegatedMaintenanceSddl', 'Assert-DelegatedMaintenanceOneShotIdentities', 'Read-DelegatedMaintenanceOneShotPlan')
             $prelude = @'
 Import-Module (Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsHostMaintenance.Common.psm1') -ErrorAction Stop
 function Get-DelegatedMaintenanceLayout { [pscustomobject]@{Root=$State.Root;Tools=$State.ToolsRoot} }
 function Assert-DelegatedMaintenancePath { param($Path,[switch]$Trusted) }
-function Get-Content { param($LiteralPath,[switch]$Raw) $State.Manifest | ConvertTo-Json -Depth 12 }
-function Get-FileHash { param($LiteralPath,$Algorithm) [pscustomobject]@{Hash=('a'*64)} }
+function Get-Content { param($LiteralPath,[switch]$Raw) if ($LiteralPath -like '*one-shot-images.json') { return $State.OneShotJson }; $State.Manifest | ConvertTo-Json -Depth 12 }
+function Get-FileHash {
+    param($LiteralPath,$Algorithm)
+    $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes([string]$LiteralPath))).ToLowerInvariant()
+    [pscustomobject]@{Hash=$hash}
+}
 '@
         }
         Completion {
@@ -247,6 +385,7 @@ function Read-DelegatedContainerdJson {
 '@
         }
     }
+    $prelude = (Get-DelegationHelperPrelude) + "`n" + $prelude
     return @{ ScriptPath = 'windows/scripts/modules/' + $module; FunctionName = $names; FixtureState = $State; Prelude = $prelude }
 }
 
@@ -281,7 +420,7 @@ function Invoke-DelegationCallFixture {
     $state = [pscustomobject]@{ Calls = [Collections.Generic.List[string]]::new(); Current = $null }
     $recorders = @(foreach ($name in $Record.Keys) { "function $name { `$State.Calls.Add('$($Record[$name])') }" })
     Invoke-WithFunctionModule -ScriptPath "windows/scripts/modules/WindowsStevedoreDelegation.$Module.psm1" -FunctionName $FunctionName `
-        -Prelude (($recorders + $Prelude) -join "`n") -FixtureState $state -Body $Body
+        -Prelude ((@(Get-DelegationHelperPrelude) + $recorders + $Prelude) -join "`n") -FixtureState $state -Body $Body
 }function Assert-DelegationFixtureRemovalCommand {
     $ast = Get-TestScriptAst -ScriptPath (Join-Path (Get-RepoRoot) 'windows/scripts/host/Clear-DiskSpace.ps1')
     $function = @($ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq 'Invoke-StevedoreRemoval' }, $true))[0]
@@ -292,4 +431,4 @@ function Invoke-DelegationCallFixture {
     Assert-Match ([regex]::Escape("$" + "command = if (`$Container) { 'rm' } else { 'rmi' }")) $function.Body.Extent.Text
 }
 
-Export-ModuleMember -Function Assert-DelegationCalls, New-DelegationFixtureUsageRow, Get-DelegationFixtureHistory, Invoke-DelegationCallFixture, New-DelegationCompletionState, Invoke-DelegationModuleFixture, Assert-DelegationFixtureRemovalCommand, Get-DelegationFixtureFunctions, New-DelegationFixtureRetainedSnapshot, New-DelegationFixtureEmptySnapshot, Assert-DelegationFixtureSelection, New-DelegationFixtureMutation, New-DelegationFixtureResult, New-DelegationFixtureImage, New-DelegationFixtureSnapshot, New-DelegationFixtureContainer, New-DelegationFixtureTaskState, New-DelegationFixtureStepContainer, New-DelegationFixtureService, New-DelegationFixtureTask
+Export-ModuleMember -Function Assert-DelegationCalls, New-DelegationFixtureUsageRow, Get-DelegationFixtureHistory, Invoke-DelegationCallFixture, New-DelegationCompletionState, New-DelegationApprovalManifest, New-DelegationFixturePreviewReceipt, Write-DelegationFixturePreviewReceipt, Write-DelegationFixtureOwnerApproval, Invoke-DelegationModuleFixture, Assert-DelegationFixtureRemovalCommand, Get-DelegationFixtureFunctions, New-DelegationFixtureRetainedSnapshot, New-DelegationFixtureEmptySnapshot, Assert-DelegationFixtureSelection, New-DelegationFixtureMutation, New-DelegationFixtureResult, New-DelegationFixtureImage, New-DelegationFixtureSnapshot, New-DelegationFixtureContainer, New-DelegationFixtureTaskState, New-DelegationFixtureStepContainer, New-DelegationFixtureService, New-DelegationFixtureLayout, New-DelegationFixtureFolderService, New-DelegationFixtureTask, New-DelegationFixtureDisposableRecord, Set-DelegationFixtureOneShotIdentity, New-DelegationFixtureReferrerSnapshot, New-DelegationFixtureReferencedSnapshot, New-DelegationFixtureMissingSnapshot, Get-DelegationHelperPrelude, Get-DelegationApprovalFunctionSets, Get-DelegationTaskStubPrelude

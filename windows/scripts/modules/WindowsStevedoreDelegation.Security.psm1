@@ -39,16 +39,19 @@ function Get-DelegatedMaintenanceLayout {
         Tools = Join-Path $programFiles 'Stevedore\bin'
         Folder = '\ANTfrastructureMaintenanceV2'
         Task = 'ReclaimBuildStorage'
+        OneShotTask = 'ReclaimBuildStorageOneShot'
     }
 }
 
 function Get-DelegatedMaintenanceSddl {
-    param([Parameter(Mandatory)][string]$ReaderSid, [switch]$Directory, [switch]$Task)
+    param([Parameter(Mandatory)][string]$ReaderSid, [switch]$Directory, [switch]$Task, [switch]$OneShot)
     if ($ReaderSid -cnotmatch '^S-1-(?:5-21-\d+-\d+-\d+-\d+|12-1-\d+-\d+-\d+-\d+)$') {
         throw 'A specific local, domain or Entra user SID is required.'
     }
+    if ($OneShot -and -not $Task) { throw 'A one-shot ACL is task-only.' }
     $inherit = if ($Directory) { 'OICI' } else { '' }
-    $rights = if ($Task) { 'GRGX' } else { '0x1200a9' }
+    # The one-shot reader can inspect status but lacks TASK_EXECUTE (0x20); only an elevated owner can start it.
+    $rights = if ($OneShot) { 'GR' } elseif ($Task) { 'GRGX' } else { '0x1200a9' }
     $full = if ($Task) { 'GA' } else { 'FA' }
     return "O:BAG:BAD:P(A;$inherit;$full;;;SY)(A;$inherit;$full;;;BA)(A;$inherit;$rights;;;$ReaderSid)"
 }
@@ -144,13 +147,62 @@ function Get-DelegatedMaintenancePayload {
     )
 }
 
+function Assert-DelegatedMaintenanceOneShotIdentities {
+    param([AllowEmptyCollection()][object[]]$Identities)
+    if ($Identities.Count -gt 64) { throw 'One-shot plan has too many identities.' }
+    $tags = @()
+    foreach ($identity in $Identities) {
+        if ($null -eq $identity) { throw 'One-shot identity is null.' }
+        foreach ($name in 'Tag', 'Manifest', 'Config') {
+            if ($null -eq $identity.PSObject.Properties[$name]) { throw "One-shot identity lacks $name." }
+        }
+        if ($identity.Tag -isnot [string] -or $identity.Tag -cnotmatch '^[a-z0-9][a-z0-9._:/-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$') { throw 'One-shot image tag is invalid.' }
+        if ($identity.Manifest -isnot [string] -or $identity.Manifest -cnotmatch '^sha256:[0-9a-f]{64}$') { throw 'One-shot manifest ID is invalid.' }
+        if ($identity.Config -isnot [string] -or $identity.Config -cnotmatch '^sha256:[0-9a-f]{64}$') { throw 'One-shot config ID is invalid.' }
+        $tags += $identity.Tag -creplace '^docker.io/', ''
+    }
+    if (@($tags | Group-Object -CaseSensitive | Where-Object { $_.Count -ne 1 }).Count) { throw 'One-shot plan contains duplicate tags.' }
+}
+
+function Read-DelegatedMaintenanceOneShotPlan {
+    param([Parameter(Mandatory)][string]$Path)
+    $plan = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -ErrorAction Stop
+    if ($null -eq $plan.PSObject.Properties['schema'] -or $plan.schema -ne 1 -or
+        $null -eq $plan.PSObject.Properties['images'] -or $plan.images -isnot [Array]) { throw 'One-shot plan schema differs.' }
+    $identities = @($plan.images)
+    $null = Assert-DelegatedMaintenanceOneShotIdentities $identities
+    return $identities
+}
+
+function Get-DelegatedMaintenanceOneShotIdentities {
+    param($Manifest)
+    if ($null -eq $Manifest.PSObject.Properties['one_shot']) { return @() }
+    return @($Manifest.one_shot)
+}
+
+function Get-DelegatedMaintenanceOneShotFile {
+    param($Manifest)
+    return @($Manifest.files | Where-Object { $_.path -ceq 'one-shot-images.json' })
+}
+
+function Assert-DelegatedMaintenanceOneShotPolicy {
+    param($Manifest)
+    if ($null -eq $manifest.PSObject.Properties['one_shot'] -or $manifest.one_shot -isnot [Array]) { throw 'Installed one-shot policy differs.' }
+    $identities = @(Get-DelegatedMaintenanceOneShotIdentities $Manifest)
+    $null = Assert-DelegatedMaintenanceOneShotIdentities $identities
+    $oneShotFiles = @(Get-DelegatedMaintenanceOneShotFile $Manifest)
+    if ($oneShotFiles.Count -gt 1 -or ($identities.Count -gt 0 -and $oneShotFiles.Count -ne 1) -or
+        ($identities.Count -eq 0 -and $oneShotFiles.Count -ne 0)) { throw 'Installed one-shot payload differs.' }
+}
+
 function Assert-DelegatedMaintenancePolicy {
     param($Manifest)
-    if ($manifest.schema -eq 1) { throw 'Installed maintenance is schema 1; reinstall it with Install-StevedoreMaintenance.ps1 -Apply -Replace.' }
-    if ($manifest.schema -ne 2 -or $manifest.keep_gib -ne 150 -or $manifest.namespace -cne 'buildkit') { throw 'Installed maintenance policy differs.' }
+    if ($manifest.schema -lt 3) { throw "Installed maintenance schema $($manifest.schema) is older; reinstall it with Install-StevedoreMaintenance.ps1 -Apply -Replace." }
+    if ($manifest.schema -ne 3 -or $manifest.keep_gib -ne 150 -or $manifest.namespace -cne 'buildkit') { throw 'Installed maintenance policy differs.' }
     if ($manifest.buildkit -cne 'npipe:////./pipe/buildkitd' -or $manifest.containerd -cne '\\.\pipe\containerd-containerd') { throw 'Installed daemon endpoints differ.' }
     if ($manifest.files.Count -le @(Get-DelegatedMaintenancePayload).Count -or $manifest.tools.Count -ne 2) { throw 'Installed closure is incomplete.' }
     if ((@($manifest.tools | ForEach-Object name | Sort-Object) -join '|') -cne 'buildctl.exe|nerdctl.exe') { throw 'Installed tool names differ.' }
+    $null = Assert-DelegatedMaintenanceOneShotPolicy $manifest
 }
 
 function Revoke-DelegatedMaintenance {
@@ -162,7 +214,7 @@ function Revoke-DelegatedMaintenance {
     $service = Connect-DelegatedMaintenanceScheduler
     $folder = Get-DelegatedMaintenanceFolder $service $layout.Folder
     $tasks = if ($null -ne $folder) { @($folder.GetTasks(1)) } else { @() }
-    if (@($tasks | Where-Object { $_.Name -cnotin @('InspectBuildStorage', $layout.Task) }).Count) { throw 'Unexpected tasks exist; no revocation performed.' }
+    if (@($tasks | Where-Object { $_.Name -cnotin @('InspectBuildStorage', $layout.Task, $layout.OneShotTask) }).Count) { throw 'Unexpected tasks exist; no revocation performed.' }
     foreach ($task in $tasks) { if (Test-DelegatedMaintenanceTaskActive $task) { throw 'Maintenance is active; nothing stopped or removed.' } }
     $archive = $layout.Root + '.revoked-' + [datetime]::UtcNow.ToString('yyyyMMddTHHmmssfffffffZ')
     if ((Split-Path $archive -Parent) -cne (Split-Path $layout.Root -Parent) -or (Test-Path -LiteralPath $archive)) { throw 'Revocation archive target differs.' }
@@ -193,6 +245,11 @@ function Read-DelegatedMaintenanceManifest {
         if (-not $target.StartsWith($Root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Installed file escapes the maintenance root.' }
         Assert-DelegatedMaintenancePath $target -Trusted
         if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() -cne $file.sha256) { throw "Installed maintenance file changed: $($file.path)" }
+    }
+    $oneShotFile = @(Get-DelegatedMaintenanceOneShotFile $Manifest)
+    if ($oneShotFile.Count -eq 1) {
+        $identities = @(Read-DelegatedMaintenanceOneShotPlan (Join-Path $Root $oneShotFile[0].path))
+        Assert-HostIdentityEqual @(Get-DelegatedMaintenanceOneShotIdentities $manifest) $identities @('Tag', 'Manifest', 'Config') 'Installed one-shot plan and manifest differ.'
     }
     foreach ($tool in $manifest.tools) {
         if ($tool.path -cne (Join-Path $layout.Tools $tool.name)) { throw 'Installed tool location differs.' }

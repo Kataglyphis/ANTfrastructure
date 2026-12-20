@@ -10,7 +10,7 @@
  {
   "id": "windows-lane.delegation-merge",
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
-  "find": "if (-not @($Snapshot.Images | Where-Object { ($_.Tag -creplace '^docker.io/', '') -ceq $merge }).Count) { continue }",
+  "find": "if (-not @($Snapshot.Images | Where-Object { (ConvertTo-DelegatedImageTag $_.Tag) -ceq $merge }).Count) { continue }",
   "replace": "if ($false) { continue }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
   "why": "A corresponding merged image is required before branch retirement"
@@ -18,7 +18,7 @@
  {
   "id": "windows-lane.delegation-reference",
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
-  "find": "if ($image.Config -cin $inUse -or $image.Manifest -cin $inUse) { continue }",
+  "find": "if (Test-DelegatedImageReferenced $image $ProtectedContainers) { continue }",
   "replace": "if ($false) { continue }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-HarnessSuite.ps1 -Only Stevedore.Delegation.Portable.Tests.ps1",
   "why": "Retained containers protect their referenced image"
@@ -138,24 +138,24 @@
  {
   "id": "windows-lane.delegation-step-narrows-images",
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
-  "find": "'intermediates' { $branchImages } default { @() }",
-  "replace": "'intermediates' { $branchImages } default { $branchImages }",
+  "find": "'intermediates' { $branchImages }\n        default { @() }",
+  "replace": "'intermediates' { $branchImages }\n        default { $branchImages }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
   "why": "only the intermediates step may remove a media-branch image"
  },
  {
   "id": "windows-lane.delegation-step-narrows-containers",
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
-  "find": "{ $containers = @(); $husks = @() }",
-  "replace": "{ $husks = @() }",
+  "find": "} elseif ($Step -and $Step -cne 'leftovers') { $containers = @() }",
+  "replace": "} elseif ($false) { $containers = @() }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
-  "why": "only the leftovers step may remove a stopped build-step container"
+  "why": "only leftovers and the one-shot referrer filter may remove a stopped container"
  },
  {
   "id": "windows-lane.delegation-step-narrows-husks",
   "target": "windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1",
-  "find": "{ $containers = @(); $husks = @() }",
-  "replace": "{ $containers = @() }",
+  "find": "if ($Step -and $Step -cne 'leftovers') { $husks = @() }",
+  "replace": "if ($false) { $husks = @() }",
   "test": "pwsh -NoProfile -File windows/scripts/tests/Invoke-Tests.ps1 -Only Stevedore.Delegation.Policy.Tests.ps1 -ResultFile logs/test-results/delegation-policy-mutation.json",
   "why": "only the leftovers step may remove a store husk"
  }

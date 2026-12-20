@@ -652,9 +652,8 @@ Set-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Services\buildkitd `
 
 ### C3. Deploy the GC policy + build-history cap (REQUIRED — not optional tuning)
 
-Skipping this cost this project twice: buildkitd's computed defaults evicted
-the multi-hour VS Build Tools layer between two runs, and unlimited build
-history pinned a 414 GB store at `Reclaimable: 0B`. The repo policy
+Computed defaults evicted the multi-hour VS Build Tools layer; unlimited history pinned a 414 GB
+store at `Reclaimable: 0B`. The repo policy
 (`windows/buildkitd.toml`: three GC tiers, `reservedSpace = 150GB`, plus the
 `[history] maxAge/maxEntries` cap) is deployed by:
 
@@ -669,14 +668,14 @@ reference host's C:. Reproduce the INVARIANTS, not the numbers —
 `minFreeSpace` a trigger well above the ~25 GB danger band (the toml's main
 tier uses 60 GB; 30 GB left GC no runway on 2026-08-07), `[history]` unchanged
 everywhere. **Re-run the apply script
-after every repo-side toml change** — deploy is a copy, nothing syncs
-automatically (this host ran a stale copy for hours after the `[history]`
-section landed).
+after every repo-side toml change** — deploy is a copy, nothing syncs automatically.
 
 The [delegated maintenance](windows-stevedore-and-docker.md#delegated-maintenance-and-new-hosts)
-is separate from daemon GC. `Install-NewHost.ps1` installs or upgrades it; on its own, run
-`Install-StevedoreMaintenance.ps1 -Apply -Replace` once from Administrator PowerShell 7. After
-that a normal user reads and reclaims build storage without UAC. It never recovers idle services.
+is separate from daemon GC. `Install-NewHost.ps1` or `Install-StevedoreMaintenance.ps1 -Apply -Replace`
+installs it once from Administrator PowerShell 7. A normal user then reads and reclaims without UAC;
+setup starts no cleanup and delegates no administrator token. Recurring Apply and the build gate use
+`-RecurringOnly` and refuse an installed plan. [One-shot plans](windows-delegated-one-shot.md) need
+separate elevated Owner approval; clear them before builds.
 
 Full story: [`windows-build-lanes.md`](windows-build-lanes.md#store-gc)
 § Store GC. Verify:
@@ -1208,7 +1207,7 @@ Afterwards the `.bak-<stamp>` husks are exactly what
 The chain's host preflight needs 40 GB free on C:. When it refuses, run these in order, each from a shell in the repo root.
 
 1. Read (normal shell): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1`. The delegated preview lists the build storage, the store husks and what each reclaim step would remove. It deletes nothing.
-2. Reclaim (normal shell, no build in flight): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -WaitSeconds 1800`. It removes leftovers, eligible husks and all unused cache, then media branches only below 150 GiB free. It restarts buildkitd first when a failed mount left records held.
+2. Reclaim (normal shell, no build in flight): `.\windows\scripts\host\Invoke-StevedoreMaintenance.ps1 -Apply -RecurringOnly -WaitSeconds 1800`. It removes leftovers, husks and unused cache, then media branches below 150 GiB; held mount records restart buildkitd first. An installed [one-shot plan](windows-delegated-one-shot.md) refuses this mode.
 3. On a host without the delegated tasks: `.\windows\scripts\host\Free-BuildDiskSpace.ps1` reports, and `-Apply` from an elevated shell reclaims.
 4. If C: is still below 40 GB, the receipt says what stayed and why, for example a husk inside its recovery week. Freeing more is the owner's call.
 

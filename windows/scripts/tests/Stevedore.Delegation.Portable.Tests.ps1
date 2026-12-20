@@ -17,7 +17,8 @@ Describe 'Portable delegated maintenance controls' {
     }
 
     It 'accepts empty image and container inventories under strict mode' {
-        $prelude = 'function Invoke-DelegatedContainerdCommand { param($Manifest,$Arguments,$LogRoot,$Name) return @() }'
+        Import-Module (Join-Path $PSScriptRoot 'Stevedore.Delegation.Fixture.psm1') -ErrorAction Stop
+        $prelude = (Get-DelegationHelperPrelude) + "`n" + 'function Invoke-DelegatedContainerdCommand { param($Manifest,$Arguments,$LogRoot,$Name) return @() }'
         Invoke-WithFunctionModule -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Inventory.psm1' `
             -FunctionName 'Get-DelegatedContainerdInventory', 'ConvertTo-DelegatedImageTags' -Prelude $prelude -Body {
                 Set-StrictMode -Version Latest
@@ -41,6 +42,18 @@ Describe 'Portable delegated maintenance controls' {
         Assert-Equal 1 (Get-DelegatedRetirementPlan $snapshot).Images.Count 'manifest references remain protected'
         $snapshot.Images[2].Tag = 'local/kataglyphis:bk-windows-media-rocm'
         Assert-Equal 0 (Get-DelegatedRetirementPlan $snapshot).Images.Count 'a different lane does not prove a merge'
+    }
+
+    It 'keeps final SDK and unrelated tags out of the recurring selector' {
+        Import-Module (Join-Path $PSScriptRoot 'Stevedore.Delegation.Fixture.psm1') -ErrorAction Stop
+        . (Get-DelegationFixtureFunctions Policy)
+        $snapshot = New-DelegationFixtureEmptySnapshot 50GB
+        $snapshot.Images = @(
+            New-DelegationFixtureImage 'local/kataglyphis:bk-windows-sdk-nvidia' 's'
+            New-DelegationFixtureImage 'local/kataglyphis:bk-windows-media-nvidia' 'm'
+            New-DelegationFixtureImage 'local/kataglyphis:bk-windows-unrelated-nvidia' 'u'
+        )
+        Assert-Equal 0 (Get-DelegatedRetirementPlan $snapshot).Images.Count 'final SDK and unrelated tags remain protected'
     }
 
     It 'requires an exact disposable marker and known full container identities' {

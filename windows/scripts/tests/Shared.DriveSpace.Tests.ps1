@@ -92,7 +92,9 @@ Describe 'Shared disk free-space probing' {
         Assert-Equal 1 @(Get-TestScriptCommands -ScriptPath 'windows/scripts/host/Test-HostSetup.ps1' -Name Get-DriveFreeSpaceGb).Count
         $driver = [IO.File]::ReadAllText((Join-Path (Get-RepoRoot) 'windows/Build-Buildkit.ps1'))
         Assert-Match 'Assert-StageDiskHeadroom [^\r\n]*-Reclaim \$script:StageDiskReclaim' $driver 'every stage gate may reclaim'
-        Assert-Match '\$script:StageDiskReclaim = \{ & pwsh -NoProfile -File \(Join-Path \$repoRoot ''windows\\scripts\\host\\Invoke-StevedoreMaintenance\.ps1''\) -Apply' $driver 'the reclaim is the delegated one, without elevation'
+        $reclaimPattern = '\$script:StageDiskReclaim = \{ & pwsh -NoProfile -File \(Join-Path \$repoRoot ''windows\\scripts\\host\\Invoke-StevedoreMaintenance\.ps1''\) -Apply -RecurringOnly -WaitSeconds 1800'
+        Assert-Match $reclaimPattern $driver 'the build gate is recurring-only and delegated, without elevation'
+        Assert-Throws { Assert-Match $reclaimPattern ($driver.Replace(' -RecurringOnly', '')) 'the build gate is recurring-only and delegated, without elevation' } -MessagePattern 'the build gate is recurring-only'
         $root = Join-Path (Get-RepoRoot) 'windows/scripts/modules/WindowsScripts.Shared.psm1'
         $result = Test-ColdModuleCommands -ModulePath $root -CommandName Get-DriveFreeSpaceGb
         Assert-Equal 0 $result.ExitCode $result.Output

@@ -114,7 +114,8 @@ the split. Where a rule, a mechanism, a change or a decision goes inside one rep
 | ROCm on the Windows lane | [`windows-rocm.md`](windows-rocm.md) |
 | NVIDIA runtime provenance | [`windows-nvidia-runtime-evidence-2026-10-30.md`](windows-nvidia-runtime-evidence-2026-10-30.md) |
 | clang-cl sanitizers | [`windows-clang-cl-sanitizers.md`](windows-clang-cl-sanitizers.md) |
-| Stevedore fixes, delegated maintenance, ghcr login, service recovery | [`windows-stevedore-and-docker.md`](windows-stevedore-and-docker.md) |
+| Stevedore fixes, recurring delegated maintenance, ghcr login, service recovery | [`windows-stevedore-and-docker.md`](windows-stevedore-and-docker.md) |
+| Delegated one-shot image plans, approval, task ACL and receipts | [`windows-delegated-one-shot.md`](windows-delegated-one-shot.md) |
 | Fresh Windows host setup, SSH agent, RustDesk, host disk reclaim | [`windows-host-setup.md`](windows-host-setup.md) |
 | Where a Windows system drive's space goes | [`windows-disk-usage.md`](windows-disk-usage.md) |
 | GPU test runs on a Windows host | [`windows-gpu-test-runs.md`](windows-gpu-test-runs.md) |
@@ -248,5 +249,6 @@ The one-line rules under each project priority live on these pages.
 | [repository-family.md § Reuse invariants](repository-family.md#reuse-invariants) |
 | [third-party-licenses.md § Source-original notice invariants](third-party-licenses.md#source-original-notice-invariants) |
 | [windows-stevedore-and-docker.md § Delegated maintenance invariants](windows-stevedore-and-docker.md#delegated-maintenance-invariants) |
+| [windows-delegated-one-shot.md § One-shot invariants](windows-delegated-one-shot.md#one-shot-invariants) |
 | [branch-and-release-strategy.md § Release invariants](branch-and-release-strategy.md#release-invariants) |
 | [windows-host-setup.md § Host disk reclaim](windows-host-setup.md#host-disk-reclaim) |

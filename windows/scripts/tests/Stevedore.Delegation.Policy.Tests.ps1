@@ -8,6 +8,31 @@ Describe 'Delegated Stevedore retention' {
         Import-Module (Join-Path $PSScriptRoot 'Stevedore.Delegation.Fixture.psm1') -ErrorAction Stop
         Import-Module (Join-Path $PSScriptRoot 'HostMaintenance.Fixture.psm1') -ErrorAction Stop
         . (Get-DelegationFixtureFunctions Policy)
+        $script:helperPrelude = Get-DelegationHelperPrelude
+        function Assert-DelegationReferrerPlan {
+            param($Plan, [string]$SelectedMessage, [string]$PreservedMessage)
+            Assert-True (('5' * 64) -cin @($Plan.PreservedContainers | ForEach-Object Id)) $PreservedMessage
+            Assert-Equal ('3' * 64) (($Plan.Containers | ForEach-Object Id) -join '|') $SelectedMessage
+            Assert-Equal 3 $Plan.PreservedContainers.Count
+        }
+        function Assert-DelegationOneShotImagePlan {
+            param($Snapshot, $Identity)
+            $plan = Get-DelegatedStepPlan -Step one-shot -Snapshot $Snapshot
+            Assert-Equal $Identity.Tag (($plan.Images | ForEach-Object Tag) -join '|')
+            return $plan
+        }
+        function Assert-DelegationOneShotDriftRefusal {
+            param($Snapshot, [ValidateSet('Manifest', 'Config')][string]$Field, [Parameter(Mandatory)][scriptblock]$Selection)
+            $drift = 'sha256:' + ('f' * 64)
+            if ($Field -ceq 'Manifest') { $null = Set-DelegationFixtureOneShotIdentity $Snapshot -Manifest $drift }
+            else { $null = Set-DelegationFixtureOneShotIdentity $Snapshot -Config $drift }
+            Assert-Throws { & $Selection $Snapshot } -MessagePattern 'Pinned one-shot identity changed'
+        }
+        function Invoke-DelegationPolicyMutation {
+            param([string[]]$FunctionName = @('ConvertTo-DelegatedImageTag', 'Test-DelegatedImageReferenced', 'Test-DelegatedProtectedImageTag', 'Get-DelegatedOneShotSelection', 'Get-DelegatedRecurringImageSelection', 'Get-DelegatedDiagImageSelection', 'Get-DelegatedRetirementPlan'), [Parameter(Mandatory)][scriptblock]$Body, [object[]]$Case)
+            Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1' -FunctionName $FunctionName `
+                -Prelude $script:helperPrelude -IncludeControl -Body $Body -Case $Case
+        }
     }
 
     It 'selects only completed branch tags and marked stopped containers' {
@@ -40,11 +65,10 @@ Describe 'Delegated Stevedore retention' {
             Assert-Equal 0 (Get-MutDelegatedRetirementPlan $snapshot -Step cache).Images.Count 'the cache step removes no image'
             Assert-Equal 2 (Get-MutDelegatedRetirementPlan $snapshot).Images.Count 'the whole plan carries the diag- images'
         }
-        $policy = 'windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1'
-        Invoke-TestFunctionMutations -Body $diagRetirement -FunctionName 'Get-DelegatedRetirementPlan' -ScriptPath $policy -IncludeControl -Case @(
+        Invoke-DelegationPolicyMutation -Body $diagRetirement -Case @(
             @{ Find = "'leftovers' { `$diagImages }"; Replace = "'leftovers' { @() }"; Expected = 'only unused diag- tags' }
             @{ Find = "'intermediates' { `$branchImages }"; Replace = "'intermediates' { @(`$branchImages) + @(`$diagImages) }"; Expected = 'not media branches' }
-            @{ Find = '-and $_.Config -cnotin $inUse -and $_.Manifest -cnotin $inUse'; Replace = ''; Expected = 'only unused diag- tags' }
+            @{ Find = '-and -not (Test-DelegatedImageReferenced $_ $ProtectedContainers)'; Replace = ''; Expected = 'only unused diag- tags' }
             @{ Find = ':diag-[a-z0-9][a-z0-9._-]*$'; Replace = ':diag-'; Expected = 'only unused diag- tags' }
             @{ Find = "'^(?:docker.io/)?local/kataglyphis:diag-"; Replace = "'diag-"; Expected = 'only unused diag- tags' }
             @{ Find = "'' { @(`$branchImages) + @(`$diagImages) }"; Replace = "'' { `$branchImages }"; Expected = 'carries the diag- images' }
@@ -64,7 +88,7 @@ Describe 'Delegated Stevedore retention' {
             $selected = @((Get-MutDelegatedRetirementPlan $snapshot).Images | ForEach-Object Tag) -join '|'
             Assert-Equal 'local/kataglyphis:bk-windows-media-core-onnx-nvidia-arm64' $selected 'a lane-and-arch branch retires only beside its own merge'
         }
-        Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1' -FunctionName 'Get-DelegatedRetirementPlan' -IncludeControl -Body $exercise -Case @(
+        Invoke-DelegationPolicyMutation -Body $exercise -Case @(
             @{ Find = '(?<lane>-(?:nvidia|rocm))?(?<arch>-arm64)?$'; Replace = '(?:(?<lane>-(?:nvidia|rocm))|(?<arch>-arm64))?$'; Expected = 'retires only beside its own merge' }
             @{ Find = "+ `$Matches['lane'] + `$Matches['arch']"; Replace = "+ `$Matches['lane']"; Expected = 'retires only beside its own merge' }
         )
@@ -90,8 +114,8 @@ Describe 'Delegated Stevedore retention' {
         }
     }
 
-    It 'splits the plan into leftovers, cache and media-branch steps' {
-        Assert-Equal 'leftovers|cache|intermediates' ((Get-DelegatedReclaimSteps) -join '|')
+    It 'splits the plan into one-shot, leftovers, cache and media-branch steps' {
+        Assert-Equal 'one-shot|leftovers|cache|intermediates' ((Get-DelegatedReclaimSteps) -join '|')
         $snapshot = New-DelegationFixtureSnapshot
         $snapshot.Husks = @(
             New-HostHuskRecord 'C:\ProgramData\Docker.bak-20260821-171434'
@@ -112,6 +136,139 @@ Describe 'Delegated Stevedore retention' {
         Assert-Throws { Get-DelegatedStepPlan -Step leftovers -Snapshot $unlisted } -MessagePattern 'lists the store husks'
     }
 
+    It 'selects one-shot identities exactly and refuses drift or kept references' {
+        $snapshot = New-DelegationFixtureSnapshot
+        $snapshot.Containers = @()
+        $identity = Set-DelegationFixtureOneShotIdentity $snapshot
+        $plan = Assert-DelegationOneShotImagePlan $snapshot $identity
+        Assert-Equal '' (Get-DelegatedStepSkipReason -Plan $plan -Snapshot $snapshot)
+
+        $disposable = New-DelegationFixtureReferrerSnapshot
+        $identity = $disposable.Images[1]
+        $plan = Assert-DelegationOneShotImagePlan $disposable $identity
+        Assert-DelegationReferrerPlan $plan 'the worker removes a disposable referrer first' 'an unrelated disposable container stays for leftovers'
+
+        $absent = New-DelegationFixtureMissingSnapshot
+        $plan = Get-DelegatedStepPlan -Step one-shot -Snapshot $absent
+        Assert-Equal 0 $plan.Images.Count 'an absent pinned identity is already complete'
+        Assert-Match 'No pinned one-shot identity remains' (Get-DelegatedStepSkipReason -Plan $plan -Snapshot $absent)
+
+        $drift = New-DelegationFixtureSnapshot
+        $drift.Containers = @()
+        Assert-DelegationOneShotDriftRefusal $drift Manifest { param($Snapshot) Get-DelegatedStepPlan -Step one-shot -Snapshot $Snapshot }
+        $configDrift = New-DelegationFixtureSnapshot
+        $configDrift.Containers = @()
+        Assert-DelegationOneShotDriftRefusal $configDrift Config { param($Snapshot) Get-DelegatedStepPlan -Step one-shot -Snapshot $Snapshot }
+
+        $prefix = New-DelegationFixtureSnapshot
+        $prefix.Containers = @()
+        $identity = Set-DelegationFixtureOneShotIdentity $prefix -ImageIndex 1 -DockerIO
+        Assert-Equal $identity.Tag ((Get-DelegatedStepPlan -Step one-shot -Snapshot $prefix).Images[0].Tag) 'a plan prefix matches the raw inventory tag'
+        $prefixInverse = New-DelegationFixtureSnapshot
+        $prefixInverse.Containers = @()
+        $identity = Set-DelegationFixtureOneShotIdentity $prefixInverse -ImageIndex 1
+        $prefixInverse.Images[1].Tag = 'docker.io/' + $identity.Tag
+        Assert-Equal $prefixInverse.Images[1].Tag ((Get-DelegatedStepPlan -Step one-shot -Snapshot $prefixInverse).Images[0].Tag) 'an inventory prefix remains the removal selector'
+        $duplicate = New-DelegationFixtureSnapshot
+        $duplicate.Containers = @()
+        $identity = Set-DelegationFixtureOneShotIdentity $duplicate
+        $alias = $identity.PSObject.Copy()
+        $alias.Tag = 'docker.io/' + $identity.Tag
+        $duplicate.Images += $alias
+        Assert-Throws { Get-DelegatedStepPlan -Step one-shot -Snapshot $duplicate } -MessagePattern 'Pinned one-shot identity changed'
+
+        $referenced = New-DelegationFixtureReferencedSnapshot
+        Assert-Throws { Get-DelegatedStepPlan -Step one-shot -Snapshot $referenced } -MessagePattern 'Pinned one-shot image is still referenced'
+        $manifestReferenced = New-DelegationFixtureReferencedSnapshot -Reference Manifest
+        Assert-Throws { Get-DelegatedStepPlan -Step one-shot -Snapshot $manifestReferenced } -MessagePattern 'Pinned one-shot image is still referenced'
+    }
+
+    It 'mutation-tests exact one-shot identities, references and disposable referrers' {
+        $exercise = {
+            $source = New-DelegationFixtureSnapshot
+            $identity = Set-DelegationFixtureOneShotIdentity $source -ImageIndex 1
+            $selected = @(Get-MutDelegatedOneShotSelection $source -ProtectedContainers @($source.Containers[0], $source.Containers[2]))
+            Assert-Equal $identity.Tag (($selected | ForEach-Object Tag) -join '|') 'exact identity'
+            $prefix = New-DelegationFixtureSnapshot
+            $identity = Set-DelegationFixtureOneShotIdentity $prefix -ImageIndex 1 -DockerIO
+            $selected = @(Get-MutDelegatedOneShotSelection $prefix)
+            Assert-Equal $identity.Tag (($selected | ForEach-Object Tag) -join '|') 'prefix-normalized identity'
+            $missing = New-DelegationFixtureMissingSnapshot
+            Assert-Equal 0 @(Get-MutDelegatedOneShotSelection $missing).Count 'missing identity stays complete'
+            $drift = New-DelegationFixtureSnapshot
+            Assert-DelegationOneShotDriftRefusal $drift Manifest { param($Snapshot) Get-MutDelegatedOneShotSelection $Snapshot }
+            $configDrift = New-DelegationFixtureSnapshot
+            Assert-DelegationOneShotDriftRefusal $configDrift Config { param($Snapshot) Get-MutDelegatedOneShotSelection $Snapshot }
+            $referenced = New-DelegationFixtureReferencedSnapshot
+            Assert-Throws { Get-MutDelegatedOneShotSelection $referenced -ProtectedContainers @($referenced.Containers[0]) } -MessagePattern 'Pinned one-shot image is still referenced'
+            $manifestReferenced = New-DelegationFixtureReferencedSnapshot -Reference Manifest
+            Assert-Throws { Get-MutDelegatedOneShotSelection $manifestReferenced -ProtectedContainers @($manifestReferenced.Containers[0]) } -MessagePattern 'Pinned one-shot image is still referenced'
+        }
+        Invoke-DelegationPolicyMutation -Body $exercise -Case @(
+            @{ Find = '(ConvertTo-DelegatedImageTag $_.Tag) -ceq $normalizedTag'; Replace = '$false'; Expected = 'exact identity' },
+            @{ Find = '(ConvertTo-DelegatedImageTag $_.Tag) -ceq $normalizedTag'; Replace = '$_.Tag -ceq $identity.Tag'; Expected = 'prefix-normalized identity' },
+            @{ Find = "return `$Tag -creplace '^docker.io/', ''"; Replace = 'return $Tag'; Expected = 'prefix-normalized identity' },
+            @{ Find = 'if (-not $tagged.Count) { continue }'; Replace = 'if ($false) { continue }'; Expected = 'Pinned one-shot identity changed' },
+            @{ Find = 'if ($tagged.Count -ne 1 -or $tagged[0].Manifest -cne $identity.Manifest -or $tagged[0].Config -cne $identity.Config)'; Replace = 'if ($false)'; Expected = 'expected an exception' },
+            @{ Find = '$tagged[0].Manifest -cne $identity.Manifest'; Replace = '$false'; Expected = 'expected an exception' },
+            @{ Find = '$tagged[0].Config -cne $identity.Config'; Replace = '$false'; Expected = 'expected an exception' },
+            @{ Find = 'if (Test-DelegatedImageReferenced $tagged[0] $ProtectedContainers)'; Replace = 'if ($false)'; Expected = 'expected an exception' },
+            @{ Find = '$Image.Config -cin $references'; Replace = '$false'; Expected = 'expected an exception' },
+            @{ Find = '-or $Image.Manifest -cin $references'; Replace = ''; Expected = 'expected an exception' }
+        )
+        $containerExercise = {
+            $snapshot = New-DelegationFixtureReferrerSnapshot
+            $plan = Get-MutDelegatedRetirementPlan $snapshot -Step one-shot
+            Assert-DelegationReferrerPlan $plan 'disposable referrers stay selected' 'unrelated disposable stays for leftovers'
+        }
+        Invoke-DelegationPolicyMutation -Body $containerExercise -Case @(
+            @{ Find = '$containers = @($containers | Where-Object { $_.Image -cin $imageIds })'; Replace = '$containers = @()'; Expected = 'disposable referrers stay selected' },
+            @{ Find = '$containers = @($containers | Where-Object { $_.Image -cin $imageIds })'; Replace = '$containers = @($containers | Where-Object { $true })'; Expected = 'unrelated disposable stays for leftovers' }
+        )
+    }
+
+    It 'mutation-tests the recurring protected-tag boundary' {
+        $exercise = {
+            Assert-True (Test-MutDelegatedProtectedImageTag 'local/kataglyphis:bk-windows-torch-rocm') 'protected final'
+            Assert-True (Test-MutDelegatedProtectedImageTag 'local/kataglyphis:bk-winarm64') 'protected arm64 final'
+            Assert-True (Test-MutDelegatedProtectedImageTag 'local/kataglyphis:bk-winarm64-nvidia') 'protected arm64 nvidia final'
+            Assert-True (Test-MutDelegatedProtectedImageTag 'example/other:bk-windows-media-core-onnx-nvidia') 'unrelated registry'
+            Assert-False (Test-MutDelegatedProtectedImageTag 'local/kataglyphis:bk-windows-media-core-onnx-nvidia') 'branch remains selectable'
+        }
+        Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1' -FunctionName 'ConvertTo-DelegatedImageTag', 'Test-DelegatedProtectedImageTag' -IncludeControl -Body $exercise -Case @(
+            @{ Find = 'if ($normalized -cnotmatch ''^local/kataglyphis:'') { return $true }'; Replace = 'if ($false) { return $true }'; Expected = 'unrelated registry' },
+            @{ Find = 'winamd64|winarm64|windows-'; Replace = 'winamd64|windows-'; Expected = 'protected arm64 final' },
+            @{ Find = 'return $normalized -cmatch $protected'; Replace = 'return $false'; Expected = 'protected final' },
+            @{ Find = 'return $normalized -cmatch $protected'; Replace = 'return $true'; Expected = 'branch remains selectable' }
+        )
+    }
+
+    It 'keeps final parent handoff and unrelated tags out of the recurring selector' {
+        foreach ($tag in @(
+            'local/kataglyphis:bk-winamd64-rocm', 'local/kataglyphis:bk-winarm64',
+            'local/kataglyphis:bk-winarm64-nvidia', 'local/kataglyphis:bk-windows-torch-rocm',
+            'local/kataglyphis:bk-windows-media-rocm', 'local/kataglyphis:bk-windows-sdk-nvidia',
+            'local/kataglyphis:bk-windows-tensorrt-sdk-nvidia', 'local/kataglyphis:bk-windows-toolchain-rocm',
+            'local/kataglyphis:bk-windows-base', 'local/kataglyphis:bk-windows-media-llama-rocm',
+            'local/kataglyphis:bk-windows-media-migraphx-rocm', 'example/other:bk-windows-media-core-onnx-nvidia'
+        )) {
+            Assert-True (Test-DelegatedProtectedImageTag $tag) $tag
+        }
+        Assert-False (Test-DelegatedProtectedImageTag 'local/kataglyphis:bk-windows-media-core-onnx-nvidia')
+        $snapshot = New-DelegationFixtureEmptySnapshot 50GB
+        $snapshot.Images = @(
+            New-DelegationFixtureImage 'local/kataglyphis:bk-windows-media-core-onnx-nvidia' 'a'
+            New-DelegationFixtureImage 'local/kataglyphis:bk-windows-media-nvidia' 'b'
+            New-DelegationFixtureImage 'local/kataglyphis:bk-windows-torch-rocm' 'c'
+            New-DelegationFixtureImage 'local/kataglyphis:bk-winamd64-rocm' 'd'
+            New-DelegationFixtureImage 'local/kataglyphis:bk-windows-media-llama-rocm' 'e'
+            New-DelegationFixtureImage 'example/other:bk-windows-media-core-onnx-nvidia' 'f'
+        )
+        $plan = Get-DelegatedRetirementPlan $snapshot
+        Assert-Equal 1 $plan.Images.Count
+        Assert-Equal $snapshot.Images[0].Tag $plan.Images[0].Tag
+    }
+
     It 'runs leftovers and idle cache whenever present and media branches only below the target' {
         $exercise = {
             $snapshot = New-DelegationFixtureSnapshot
@@ -127,6 +284,7 @@ Describe 'Delegated Stevedore retention' {
             Assert-Match 'No unused private regular cache' (Get-MutDelegatedStepSkipReason $plans.cache $snapshot)
             $empty = New-DelegationFixtureEmptySnapshot 50GB
             Assert-Match 'No diag- image, no stopped build-step' (Get-MutDelegatedStepSkipReason (Get-DelegatedStepPlan -Step leftovers -Snapshot $empty) $empty)
+            Assert-Match 'No pinned one-shot identity remains' (Get-MutDelegatedStepSkipReason (Get-DelegatedStepPlan -Step one-shot -Snapshot $empty) $empty)
             Assert-Match 'No media-branch image' (Get-MutDelegatedStepSkipReason (Get-DelegatedStepPlan -Step intermediates -Snapshot $empty) $empty)
             $huskOnly = New-DelegationFixtureEmptySnapshot 170GB -Husks (New-HostHuskRecord 'C:\ProgramData\Docker.bak-20200101-000000')
             $huskPlan = Get-DelegatedStepPlan -Step leftovers -Snapshot $huskOnly
@@ -139,6 +297,7 @@ Describe 'Delegated Stevedore retention' {
             Assert-Equal '' (Get-MutDelegatedStepSkipReason (Get-DelegatedStepPlan -Step leftovers -Snapshot $diagOnly) $diagOnly) 'a diag- image alone is a leftover'
         }
         $cases = @(
+            New-DelegationFixtureMutation "if (`$Plan.Step -ceq 'one-shot') {" 'if ($false) {' 'No pinned one-shot identity remains'
             New-DelegationFixtureMutation "if (`$Plan.Step -ceq 'intermediates' -and `$Snapshot.FreeBytes -ge `$TargetBytes)" 'if ($false)' 'target already met'
             New-DelegationFixtureMutation "`$Plan.Step -ceq 'intermediates' -and `$Snapshot.FreeBytes" '$Snapshot.FreeBytes' 'idle cache goes even above the target'
             New-DelegationFixtureMutation 'if ($Plan.RegularCache -and $Snapshot.UnusedPrivateRegularBytes -le 0)' 'if ($false)' 'No unused private regular cache'
@@ -172,8 +331,8 @@ Describe 'Delegated Stevedore retention' {
         $after = New-DelegationFixtureRetainedSnapshot $plan
         Assert-DelegatedPreservation $plan $after
         $cases = @(
-            @{ Find = 'if (($before -join "`n") -cne ($after -join "`n"))'; Replace = 'if ($false)'; Expected = 'expected an exception' ; Field = 'image' }
-            @{ Find = 'if (($beforeContainers -join "`n") -cne ($afterContainers -join "`n"))'; Replace = 'if ($false)'; Expected = 'expected an exception'; Field = 'container' }
+            @{ Find = "Assert-HostIdentityEqual `$Plan.PreservedImages `$Snapshot.Images @('Tag', 'Manifest', 'Config') 'Retained image identities differ.'"; Replace = ''; Expected = 'expected an exception' ; Field = 'image' }
+            @{ Find = "Assert-HostIdentityEqual `$Plan.PreservedContainers `$Snapshot.Containers @('Id', 'Image', 'Status') 'Retained container identities differ.'"; Replace = ''; Expected = 'expected an exception'; Field = 'container' }
             @{ Find = 'if ((@($Plan.CacheMounts | Sort-Object) -join "`n") -cne (@($Snapshot.CacheMounts | Sort-Object) -join "`n"))'; Replace = 'if ($false)'; Expected = 'expected an exception'; Field = 'cache' }
         )
         foreach ($case in $cases) {
@@ -187,7 +346,7 @@ Describe 'Delegated Stevedore retention' {
                 if ($field -eq 'cache') { $changed.CacheMounts = @('cache-one') }
                 Assert-Throws { Assert-MutDelegatedPreservation $keep $changed } -MessagePattern 'differ'
             }
-            Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1' -FunctionName 'Assert-DelegatedPreservation' `
+            Invoke-TestFunctionMutations -ScriptPath 'windows/scripts/modules/WindowsStevedoreDelegation.Policy.psm1' -FunctionName 'Assert-DelegatedPreservation' -Prelude $script:helperPrelude `
                 -BodyArgumentList @($case.Field) -IncludeControl -Find $case.Find -Replace $case.Replace -Expected $case.Expected -Body $exercise
         }
     }
