@@ -270,5 +270,13 @@
   "replace": "  if false; then\n    warn \"[stage runtime] --no-push without",
   "test": "bash linux/scripts/tests/test-no-push-android-pin.sh",
   "why": "a --no-push runtime lane without this run's layout must fail before it starts"
+ },
+ {
+  "id": "cross-build.ingest-lock-is-transient",
+  "target": "linux/scripts/01-core/cross-stage-build.sh",
+  "find": "|ingest ref .* is locked: unavailable|",
+  "replace": "|__never_matches_ingest_lock__|",
+  "test": "bash linux/scripts/tests/test-cross-stage-build-cmd.sh",
+  "why": "a registry ingest lock during a concurrent layer upload is transient; without this arm the stage fails instead of retrying the cached push"
  }
 ]

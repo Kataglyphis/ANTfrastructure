@@ -36,12 +36,12 @@ cross_stage_log_redirect() {
   fi
 }
 
-# No log means transient; anchor every status: docs/readme-and-docs-gates.md#the-retry-classifier-anchor-every-status-and-dns-is-transient
+# No log means transient; anchor every status: docs/readme-and-docs-gates.md#the-retry-classifier-anchored-statuses-and-transient-registry-failures
 _cross_stage_push_error_is_transient() {
   local log_file="${1:-}"
   [ -n "${log_file}" ] && [ -r "${log_file}" ] || return 0
   tail -n 300 "${log_file}" 2>/dev/null | grep -qiE \
-    'use of closed network connection|failed to do request|failed to copy|error reading from server|unexpected EOF|i/o timeout|TLS handshake timeout|connection reset by peer|connection refused|temporarily unavailable|(500|502|503|504) (Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out)|too many requests|toomanyrequests|(status|code):? ?429([^0-9]|$)|could not resolve host|temporary failure in name resolution|name or service not known|network is unreachable'
+    'use of closed network connection|failed to do request|failed to copy|error reading from server|unexpected EOF|i/o timeout|TLS handshake timeout|connection reset by peer|connection refused|ingest ref .* is locked: unavailable|temporarily unavailable|(500|502|503|504) (Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out)|too many requests|toomanyrequests|(status|code):? ?429([^0-9]|$)|could not resolve host|temporary failure in name resolution|name or service not known|network is unreachable'
 }
 
 # push_retry_delay <attempt> <max> <base> <log>: the linear backoff, or 1 when no retry may follow (both push paths).

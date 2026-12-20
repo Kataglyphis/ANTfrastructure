@@ -421,11 +421,11 @@ run concurrently. These are ignored outputs, not source shipped by a commit.
 Consumer support is unaffected: a consumer's own `.gitleaks.toml` anchors its paths
 relative to its own tree too, which is exactly what scanning from inside gives it.
 
-### The retry classifier: anchor every status, and DNS is transient
+### The retry classifier: anchored statuses and transient registry failures
 
 `_cross_stage_push_error_is_transient` (`01-core/cross-stage-build.sh`) decides
-whether a failed stage is worth retrying, by grepping the log tail. Two defects
-found by real chains on 2026-09-08, both now pinned by mutations:
+whether a failed stage is worth retrying, by grepping the log tail. Three defects
+found by real chains, all now pinned by mutations:
 
 * **Anchor every HTTP status to its status TEXT or to a `status:` label.** A bare
   `[^0-9]429[^0-9]` matched BuildKit's own elapsed-time prefix — `#15 429.0 <cmd>`
@@ -434,18 +434,20 @@ found by real chains on 2026-09-08, both now pinned by mutations:
   before the cap. The `(500|502|503|504)` arm beside it always required the status
   text and so never had the bug; that asymmetry is the tell. The same trap waits
   at 4290–4299 s, which is where a long LLVM step sits.
-* **DNS belongs in the list.** A source stage clones from github, and a blip
-  reading `Could not resolve host` killed a whole chain at `sdk-riscv64` — the
-  STAGE BARRIER takes every arch down with it, so one failed lookup cost the run.
+* **DNS belongs in the list.** A source-stage clone blip reading
+  `Could not resolve host` killed a whole chain at `sdk-riscv64`; the STAGE
+  BARRIER takes every arch down, so one failed lookup cost the run.
   `could not resolve host`, `temporary failure in name resolution`, `name or
   service not known` and `network is unreachable` are all retryable now.
+* **Registry ingest locks are transient.** A concurrent layer upload can report
+  `ingest ref … is locked: unavailable`; retry the cached push instead of
+  rebuilding the stage.
 
-Both survived because `test-cross-stage-build-cmd.sh` STUBBED the classifier to
+They survived because `test-cross-stage-build-cmd.sh` STUBBED the classifier to
 `[ "${TRANSIENT:-0}" = "1" ]`, so its regex had zero coverage while the file
-looked well tested. Twelve assertions now drive the SHIPPED function. **A stub of the
-unit under test is not coverage of it** — the same shape the `code-size.*`
-mutations had while every one of them drove a fixture tree and none could see the
-real `SCAN` (`code-size.llm-stack-is-a-subject` now does).
+looked well tested. Thirteen assertions now drive the SHIPPED function. **A stub of
+the unit under test is not coverage** — `code-size.*` likewise drove fixtures
+without seeing the real `SCAN` (`code-size.llm-stack-is-a-subject` now does).
 
 ### Generated data is not source, and git alone cannot say so
 

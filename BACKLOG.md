@@ -777,6 +777,7 @@ GenAI. The plan, the contract and every `LAI-*` ID: [`docs/language-ai.md`](docs
       required tool and the next chain proves it on amd64, arm64 and riscv64. CON197,
       CON214 and CON222 keep their own acceptance criteria.
 
+
 - [b] **Re-enable Samsung Exynos dispatch once LiteCore is reachable or mirrored** [S, ★].
       Since 2026-12-15 Samsung's portal answers HTTP 403 for AI LiteCore v1.2.0, even to the
       owner logged in, and neither this host nor the asset mirror holds a copy, so
@@ -2787,6 +2788,37 @@ moves its pin. The consumer steps are in the three repos' BACKLOGs.
       consumer adoption PRs carry the renames, each in its own repo.
 
 ## Open — hub tooling and the dev host
+
+- [ ] **CON354 — no assertion-free suite may pass as a test** [S, ★★]. Found 2026-12-20:
+      `linux/scripts/tests/test-workspace-fixture.sh` matches the suite discovery glob but only defines
+      `t_fixture_workspace_init`; the runner prints its name and counts a green suite with no assertion.
+      Done when the helper keeps its frozen path with real fixture assertions or moves after the consumer
+      inventory, and `run-tests.sh` refuses a discovered suite that proves nothing. Mutation-test the new
+      guard with an empty suite.
+- [ ] **CON355 — every prerequisite probe checks every named tool** [S, ★★]. Found 2026-12-20:
+      `test-install-playwright-browsers.sh` uses `command -v unzip zip`; Bash returns success when only
+      the first name exists, so a missing `zip` became a cascade of fixture failures instead of one clear
+      prerequisite failure. Done when each required tool is probed separately and the missing-`zip`
+      mutation fails with one named prerequisite, not downstream `cp` errors.
+- [ ] **CON356 — the wheel-smoke compiled fixture works on every pinned interpreter** [S, ★].
+      Found 2026-12-20: `test-wheel-smoke.sh` searches for `xxsubtype.*.so`; uv CPython 3.15.2 has no such
+      module, while the canonical Actions CPython 3.15.3 and Ubuntu's 3.14 provide it. An empty search
+      result currently becomes downstream `cp` and compiled-module failures. Done when the fixture uses a
+      compiled module present on every supported interpreter, or names its interpreter requirement and
+      fails immediately with one clear prerequisite message.
+- [ ] **CON357 — reproduce and classify the loaded ORT Rust suite outlier** [M, ★]. Found 2026-12-20:
+      one pre-push selection rejected `test-ort-plugin-rust.sh`; the full bare run and an isolated rerun
+      passed 16/16, and the hook removed its temporary log before classification. Done when repeated loaded
+      runs preserve the failing suite log and identify the root cause, or the suite is proved stable under
+      the same parallelism and host load with its timeout and cache behavior recorded.
+- [ ] **CON358 — lifted-module cleanup must preserve pre-existing nested exports** [M, ★★]. Found 2026-12-20:
+      `Invoke-WithFunctionModule` removes a lifted root with `Remove-Module -Force`; a prelude that imports
+      `WindowsStevedoreDelegation.Security.psm1` also removes `WindowsScripts.Shared` exports. On pwsh 7.6
+      the next `New-TestDir` then has neither the shared function nor the 7.7 cmdlet; pwsh 7.7 masked the
+      module-lifetime bug. `New-TestDir` is now self-contained, but the cleanup still drops exports other
+      suites may read. Done when cleanup removes only the lifted root and preserves every pre-existing
+      module's exports and state, with a two-lift regression that checks the second lift's command lookup
+      on pwsh 7.6 and 7.7; mutation-test the preservation guard.
 
 - [b] **CON62 — the privileged lanes under `wslc` on a Windows host** [M, ★★]. Blocked
       upstream. The owner retired Rancher Desktop for `wslc` on Windows on 2026-12-14
